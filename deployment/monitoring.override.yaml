@@ -1,0 +1,30 @@
+# Set NOC_PROMETHEUS_IMAGE to the reviewed offline OCI digest for your installation.
+services:
+  api:
+    environment:
+      NOC_METRICS_TOKEN_FILE: /run/secrets/metrics_token
+    secrets: [metrics_token]
+  prometheus:
+    image: ${NOC_PROMETHEUS_IMAGE:?Set an approved Prometheus OCI image digest}
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=15d
+    ports: ["127.0.0.1:9090:9090"]
+    secrets: [metrics_token]
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./prometheus-rules.yml:/etc/prometheus/noc-rules.yml:ro
+      - prometheus_data:/prometheus
+    networks: [backend]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    depends_on:
+      api: {condition: service_started}
+secrets:
+  metrics_token: {file: ../.local/deployment/secrets/metrics_token}
+volumes:
+  prometheus_data:

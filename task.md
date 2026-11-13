@@ -1,0 +1,228 @@
+# AETHER ATLAS — project task status
+
+**Infrastructure Intelligence Platform**  
+**See Everything. Understand Everything. Control Everything.**
+
+Updated: 13 November 2026 · Implementation version 0.1.0 · Database schema 020.
+
+Latest increment: 13 November 2026. Guided numeric-policy editor now supports exact series identity, inclusive thresholds/hysteresis, explicit sampled delays/freshness and independent missing-value alarms. Current-source structural validation binds exact input/canonical hashes without operational writes; proposal and independent approval remain separate. [Runbook](docs/METRIC_CONDITIONS.md), [verification](artifacts/verification/numeric-policy-editor-020.json). Real-sample preview/backtest, browser/live commissioning and the full roadmap remain open.
+
+Previous increment: 13 November 2026. Collector backout console now supports exact original/current plan upload, independent approval, inspected operator completion reports and independent expired-claim review. Retained scope/provenance/Go-hash checks and stale draft/submission fences preserve both admission and restart fences. [Runbook](docs/COLLECTOR_BACKOUT.md), [verification](artifacts/verification/collector-backout-console-020.json). Browser/live authority, postbackout restart, expired approval/source renewal, custody/holds and the full roadmap remain open.
+
+Previous increment: 13 November 2026. Paging evidence now connects current/retired deliveries and bounded retained claim/result/callback history to alert and incident investigations. Both-endpoint authority, query-bound continuation and obsolete-request fences preserve uncertainty; failed requests no longer fabricate gateway acceptance from delivery callbacks. [Runbook](docs/PAGING_EVIDENCE.md), [verification](artifacts/verification/paging-evidence-020.json). Live/browser/recipient/enterprise qualification and the full roadmap remain open.
+
+Previous increment: 13 November 2026. Controlled monitoring-loop acceptance is prepared for real Telegraf/HTTPS/PostgreSQL/VictoriaMetrics, worker paging, explicit callbacks, incident response and separately assessed recovery. The runner rejects skips/incomplete evidence and preserves prior records. Only compilation, harness guards and related regressions are verified here; sockets and disposable services are unavailable. [Runbook](docs/MONITORING_LOOP_ACCEPTANCE.md), [verification](artifacts/verification/monitoring-loop-harness-020.json). GOV-001/G1 and production readiness remain unqualified.
+
+Previous increment: 13 November 2026. Expired consumed-backout review/retry now retains complete original source/claim/review history and signs exact local evidence into a fresh replacement source. The host rechecks the unchanged original/current layout before claim/exchange while preserving both spools and the permanent release block. [Runbook](docs/COLLECTOR_BACKOUT.md), [evidence](artifacts/verification/collector-backout-retry-020.json). Postbackout reconciliation/restart, expired approval/unclaimed-source renewal, custody/holds, quotas and production recovery qualification remain open.
+
+Previous increment: 13 November 2026. Original-preserving backout now binds exact original evidence and the actual reviewed current spool under separate independent approval/current signed claim. Both spools, identities and restart fence survive exchange and interruption. [Runbook](docs/COLLECTOR_BACKOUT.md), [evidence](artifacts/verification/collector-backout-020.json). Consumed-backout review/retry, postbackout reconciliation/restart, duplicate/rejected delivery handling, custody/holds, quotas and operational qualification remain open; B-41 stays incomplete.
+
+Previous increment: 13 November 2026. Selected native rebuilding now stages exactly approved unchanged frames under a fresh signed claim and preserves every original record/fence through an atomic exchange. Installed Telegraf restores/emits the chosen record from a separate disposable copy; current source delivery/local release remain unqualified. [Evidence](artifacts/verification/collector-selected-replay-020.json) includes full selection, crash, deadline-rewind and delayed fresh-release challenge checks. B-41, local release/rollback, quotas and production qualification remain open.
+
+12 November admission increment: Collector operational admission now commits both coverage clocks/recovery, numeric state, paging/audit/cursors and metadata in one revalidated workspace transaction. Replaced configuration/profile/site/source/credentials and later conflicts cannot commit partial evidence. Prior collector-definition clocks cannot qualify new-profile coverage. See [current source verification and limitations](artifacts/verification/collector-admission-020.json).
+
+Source-sample/console increment: accepted sample freshness retains accepting-configuration provenance, preserves unknown versus zero age and leaves local backlog age unverified. Collector panels fence obsolete responses across requests/configuration/account/site/authority changes and clear failed sample refreshes. See [snapshot verification](artifacts/verification/collector-evidence-020.json).
+
+12 November increment: bounded collector-query response validation now rejects foreign scope, malformed/partial/ambiguous evidence and unscoped store metadata without changing collector health. Focused tests preserve true zero and empty-result semantics; installed telemetry qualification remains open. See [source and qualification details](docs/TELEGRAF_COLLECTION.md).
+
+**Overall: the local engineering foundation is built; the complete enterprise product and production qualification are unfinished.** Deployment stays on premises. The target is 10,000 devices, 20 sites, 5 isolated operational workspaces and 100 concurrent operators; those numbers have not been demonstrated.
+
+Checked items below mean the described code or artifact exists. They do not mean its complete requirement, production milestone or real-infrastructure acceptance gate has passed. Open items include missing implementation and completed code still requiring operational proof.
+
+The [Enterprise Feature Gap Register v1.0](docs/ENTERPRISE_FEATURE_GAP_REGISTER.md) consolidates 309 capabilities with stable IDs, missing work, acceptance, priorities and full JSON/CSV dependency/security/API/evidence records. It preserves all original requirements and acceptance gates; all full-scope qualification remains open. Use its P0/P1/P2/P3 ordering with the [execution gates](docs/EXECUTION_ROADMAP.md).
+
+## Finished implementation and artifacts
+
+- [x] Guided numeric-policy editor and current-source draft validation: exact tags, explicit finite thresholds/strict hysteresis/sampled delays/freshness, independent gap alarms, canonical review/Go hash interoperability and retained draft/rebind/obsolete-response/duplicate-submit safeguards. Structural validation changes no policy/detector/alert/audit/paging records; independent approval remains separate. [Runbook](docs/METRIC_CONDITIONS.md), [evidence](artifacts/verification/numeric-policy-editor-020.json); sample preview/backtest, native browser and live plugin/identity/unit commissioning remain open.
+- [x] Collector backout operator console: exact plan upload/disclosure, independent restoration approval, operator-only inspected reports and independent expired-claim review; original/current and Go claim-hash checks, stale-file/draft fencing and duplicate-submit guards. Backout episodes suppress old repair reset/release controls. [Runbook](docs/COLLECTOR_BACKOUT.md), [evidence](artifacts/verification/collector-backout-console-020.json); browser/live host/API qualification, renewal and postbackout restart remain open.
+- [x] Paging evidence in investigations: current/retired delivery states, original deadlines and bounded retained claim/result/callback pages, both-endpoint scope/current cursor authority, unchanged retired snapshots and obsolete-request rejection. Lost responses remain distinct from acceptance. [Runbook](docs/PAGING_EVIDENCE.md), [evidence](artifacts/verification/paging-evidence-020.json); live/browser/recipient/capacity qualification remains open.
+
+- [x] Expired consumed-backout review/retry: exact current local layout evidence, independent current claim review, bounded complete attempt history, separately signed replacement source and same-lock host revalidation preserve originals/current data and restart blocking. Installed Telegraf retry uses test keys/API claim doubles. [Runbook](docs/COLLECTOR_BACKOUT.md), [evidence](artifacts/verification/collector-backout-retry-020.json); operational acceptance and postbackout restart remain open.
+
+- [x] Original-preserving collector backout: exact original/current evidence, independent current approval, admission-generation fencing, separate signed one-use host claim and atomic directory exchange preserve both spools and managed fence. Read-only inspection covers pre/postexchange interruption without resuming saved authority. [Runbook](docs/COLLECTOR_BACKOUT.md), [evidence](artifacts/verification/collector-backout-020.json). Postbackout reconciliation/restart, consumed-backout retry and full recovery acceptance remain unfinished.
+
+- [x] Selected native rebuilding: complete exact ordered frame partitions, unchanged raw replay bytes, per-output contiguous native WAL indexes, private stage sync, v2 intent/completion binding and original/replacement inspection. [Runbook](docs/COLLECTOR_SELECTED_REPLAY.md) and [evidence](artifacts/verification/collector-selected-replay-020.json). The original index list is retained; staged count is separate from delivered replay. Local release/rollback and actual source delivery remain unfinished.
+
+- [x] Source-bound local quarantine-all: exact archive/manifest/configuration/full-record selection checks, fresh one-use claim under both managed locks, synchronized atomic directory exchange, retained original bytes/fence, private intent/completion records and read-only interruption inspection. [Runbook](docs/COLLECTOR_QUARANTINE.md) and [evidence](artifacts/verification/collector-quarantine-020.json); selected rebuilding/replay, local release/rollback, quotas and operating qualification remain unfinished.
+
+- [x] Collector host authority foundation: exact retained current snapshots, separate Ed25519 trust, managed host challenges and one-use short API claims with current actor/credential/profile/approval checks, durable local intent/retry and duplicate-use rejection. [Runbook](docs/COLLECTOR_AUTHORIZATION.md) and [evidence](artifacts/verification/collector-authority-020.json); selected replay, local release/rollback and operational qualification remain unfinished.
+
+- [x] Optional managed Linux collector launch/fence/capture foundation: exact reviewed binary/configuration bindings, inherited revision-wide lease, durable restart intent, owned-process signaling and kernel-verified locked capture. [Commissioning runbook](docs/COLLECTOR_HOST_FENCING.md) and [evidence](artifacts/verification/collector-host-fence-020.json); signed/current-claim qualification, selected replay, local release/rollback and real installed acceptance remain unfinished.
+
+- [x] Collector repair admission-fence and review controls: exact evidence/selection proposals, independent approval/report/release, current-member/binding checks, durable generation fencing of in-flight ingress and explicit post-release original-source evidence. Contextual console and API exist; [evidence](artifacts/verification/collector-repair-020.json) separates fixture/installed-native checks from unfinished local quarantine/replay, custody and operational qualification.
+- [x] Bounded offline native Telegraf 1.40.3 WAL capture: exact configuration/segments and scalar/source-clock preservation, hashed decoder inode, changed/unsafe/recovery-state rejection and private no-overwrite archives for batch review. [Evidence](artifacts/verification/collector-wal-export-020.json) covers Go/Python and installed synthetic export/restart controls; live backlog, quotas, approved fenced repair and actual delivery qualification remain open.
+- [x] Optional collector-host capacity alarms: exact config/collector/revision binding before read-only spool inspection, durable pressure/unverified hysteresis, independent gateway outbox/retry/recovery ordering and a separate systemd service profile. [Evidence](artifacts/verification/collector-capacity-watchdog-020.json) covers local filesystem/state/fixture behavior; installed permissions, actual delivery/shortage, quota enforcement and backlog qualification remain open.
+
+- [x] Atomic collector operational admission after external-store acceptance: revalidated collector/asset/source/site/profile and credential hash/generation, both coverage receipts/recovery plus numeric/paging/audit/cursor/metadata state, whole-transaction rollback and retained accepting-definition history. Configuration-bound coverage rejects old/unbound provenance. Install matching API/worker builds and independently approve a new collector revision; external store writes and live qualification remain separate. See [admission details](docs/TELEGRAF_COLLECTION.md).
+
+- [x] Accepted source-sample provenance/freshness and collector request-context guards: explicit missing/clock/prior-configuration states, newest-source age independent of unknown queued age, immutable identical-retry version, separate heartbeat/sample snapshots and obsolete/failed-result clearing. Matching API/console builds are required; installed/browser qualification remains open. See [collection evidence](docs/TELEGRAF_COLLECTION.md).
+
+- [x] Read-only collector disk-capacity inspector with declared usage/reserve limits, bounded safe traversal, explicit unverified state and private no-overwrite evidence. Real Telegraf WAL metadata was inspected before restart and after synthetic backlog drain; queue emptiness/sample age and quota enforcement remain unverified. See [buffering and capacity](docs/COLLECTOR_BUFFERING.md).
+
+- [x] Product identity: AETHER ATLAS name, descriptor, exact tagline, console/sign-in branding, browser metadata, local favicon and API title.
+- [x] Build documentation: product requirements, recommended stack, architecture/decisions, API/data model, threat model, deployment, roadmap and acceptance register.
+- [x] Consolidated enterprise feature gap register, editable catalogue, complete JSON/CSV exports and deterministic generator/checker. Source/planning validation does not qualify live capabilities.
+- [x] Local development foundation: Go API/workers/`nocctl`, React/TypeScript/Vite console, PostgreSQL migrations and development launcher. Local console address: `http://127.0.0.1:9258` when the services are running.
+- [x] Initial deployment tooling: Compose definitions, generated private local HTTPS/OIDC configuration, service credentials and migration/build commands.
+- [x] Application authorization: workspace memberships, roles/site scopes, session/CSRF/revocation controls, PostgreSQL forced-RLS definitions, scoped queries and streams. Live identity/RLS qualification remains open below.
+- [x] Workspace activation, suspension and archival with job/page fencing and retained-evidence access. Complete removal remains unfinished.
+- [x] Durable event receipts/jobs, idempotency, source occurrence/clock ordering, stale-transition rejection, worker leases and mapping quarantine/replay controls.
+- [x] Asset/service records, technical/business ownership, approved impact/urgency matrices and reviewed asset-to-service relationships.
+- [x] Source-neutral inventory snapshot/review framework, drift/absence handling and atomic reviewed imports of up to 50 devices. Native discovery producers remain unfinished.
+- [x] Monitoring profiles/templates with independent approval, explicit expected checks, immutable revisions, freshness/coverage states and retained observations.
+- [x] Scheduled missing/stale-stream alarms, commissioning grace, maintenance/routing integration, source-clock recovery and worker-lag measurements.
+- [x] Device check history and monitoring-change journals with retained profile/receipt provenance and scoped pagination.
+- [x] Telegraf enrollment and fixed Linux-host, vSphere, SNMPv3-interface, HTTP and TCP templates; approved config export; numeric ingress/local VictoriaMetrics transport and scoped sample queries.
+- [x] Approved numeric condition implementation: exact collector/asset/site/series binding, independent policy approval, inclusive thresholds with strict hysteresis, sampled firing/recovery windows, fresh ordered/replay/conflict safeguards, atomic alert/audit/paging state and retired-detector operator validation. Collector/alert controls are contextual; real device/store/browser qualification, guided configuration, rates and compound/enum logic remain open. See [numeric conditions](docs/METRIC_CONDITIONS.md).
+- [x] Optional per-rule numeric evidence-gap alarms: independently approved delay/grace/severity, separate threshold and missing-value state, durable shared-worker evaluation without traffic, stream-policy/pause/resume controls, fresh-evidence-only recovery, retirement/assessment fences and scoped contextual UI. Healthy heartbeats cannot substitute for selected values. See [implementation and qualification limits](docs/NUMERIC_EVIDENCE_COVERAGE.md).
+- [x] Execution roadmap and candidate pilot matrix: delivery/evidence gates, product focus, explicit stack/storage decisions and unqualified vendor/version/owner records; see [roadmap](docs/EXECUTION_ROADMAP.md) and [matrix](docs/PILOT_SUPPORT_MATRIX.md).
+- [x] Optional reviewed Telegraf disk buffering: synchronized native WAL, private collector/revision-separated directories, protected systemd state directory and legacy configuration compatibility. Installed-binary SIGKILL/restart test restores original samples; disk capacity and live delivery qualification remain open.
+- [x] Priority command-center API and UI: full scoped totals beyond snapshot pagination, firing faults/ownership, original acknowledgement deadlines, current paging failures, collector freshness, major communication commitments, recorded service evidence and recent alert/incident updates. Discovered blast-radius ranking and browser qualification remain unfinished.
+- [x] Whole-query server sorting and personal browser views: response priority/oldest/owner/latest-update/original alert deadline orders, scoped keyset pagination, URL sort continuity, atomic current-authority restore, account/workspace-separated validated local definitions and explicit deadline/future-clock labels. Shared/install-side saved views and browser/load qualification remain open. See [scope and evidence](docs/QUEUE_VIEWS.md).
+- [x] Bounded explicit bulk acknowledgement/assignment: 1–50 selected IDs with captured versions, current actor/site/target checks, savepoint-isolated per-record conflicts/unavailability, atomic successful changes/outcomes/audit/retry state and permission-rechecked replay. Same-tab reload/reauthentication recovery, synchronous duplicate-submit fencing and complete-result validation have focused native-browser evidence. Additive schema-020 authority function/grants and indexed same-site paging lookup require reapplying current definitions. Full-console/live/browser/load qualification and cross-device attempt retrieval remain open; see [bulk response](docs/BULK_ALERT_TRIAGE.md).
+- [x] Eight primary navigation modes with contextual destinations; URL-preserved workspace/view/search/filter/sort/selection/page cursor and bounded previous-page trail; per-view context restored within a session. Canonical record lookup, authority/query-bound cached data, server sorting and linked investigation width are implemented; browser/history qualification and broader panel state remain open.
+- [x] Response cockpit and controlled alert/incident owner assignment: verified eligible-member context, current scoped paging/incident/grouped-signal metadata, original deadlines, distinct gateway/delivery/engagement states, ownership history and recovery-review links. Assignment is separate from acknowledgement; valid prior ownership survives another operator's acknowledgement. Live/browser/concurrency qualification remains open.
+- [x] Incident deadline and recovery-readiness presentation: complete permitted open workstream/communication totals, earliest known valid deadline, invalid/overdue/owner attention, historical/restricted evidence states and existing grouped-validation/command-stand-down requirements. Canonical validation text and native coordination/evidence links are available. Full browser/operational proof remains open; see [scope and evidence](docs/RESPONSE_READINESS.md).
+- [x] Keyboard-operable investigation-width control with URL/session continuity, retained reassignment drafts and explicit current-version/eligible-target review. Browser resizing/focus/reconnection proof remains open.
+- [x] Alert acknowledgement/ownership, incident timelines/transitions, restoration evidence, controlled reopening, operational/restricted notes and audit.
+- [x] Problem investigations, reviewed hypotheses/workarounds, known errors, corrective tasks and incident relationships.
+- [x] Major-incident command/comms roles, workstreams, decision/update records, cadence, review tasks and frozen handover commitments.
+- [x] On-call schedules and weekly rotations, timezone/DST handling, reviewed exceptions, atomic replacements and explicit coverage-loss review.
+- [x] Primary/secondary/fallback paging intents, fixed acknowledgement deadlines, retry/lease controls, authenticated callbacks and independently reviewed final-fallback resends.
+- [x] Maintenance approval/expiry/re-evaluation, runbooks and shift-handover workflows.
+- [x] Bounded scoped incident/coverage reports, metadata-only search and audited formula-protected CSV exports.
+- [x] Initial platform metrics/readiness, separate-host watchdog code/systemd template and redacted local doctor/support export.
+- [x] Watchdog freshness: new random request challenges, mandatory exact protocol/echo for healthy observations, replay/status-only/late-response rejection and preserved outage/recovery hysteresis. API echoes validated challenges after existing readiness checks; ordinary probes remain supported. Matching gateway commissioning and real separate-host/TLS qualification remain open. See [protocol and limits](docs/WATCHDOG.md).
+- [x] Retention-policy approval, immediate holds, reviewed inventory compaction, append-only deletion ledger and signed checkpoints.
+- [x] Recovery tooling: signed logical backup/manifests, encryption/key-recovery plumbing, complete-content capture, quarantine/access/evidence reconciliation and independent original-reference/recovery-review checks. Live recovery/release qualification remains open.
+- [x] Offline artifact key generation/signing/verification foundation. Complete disconnected installer/update acceptance remains open.
+
+Detailed implementation evidence: [build status](docs/BUILD_STATUS.md), [branding verification](artifacts/verification/aether-atlas-branding-020.json), [historical verification](artifacts/verification/summary.json), [Telegraf host-input verification](artifacts/verification/telegraf-installed-host-020.json) and [collector disk buffering](docs/COLLECTOR_BUFFERING.md).
+
+## Verification completed
+
+- [x] Selected native increment: 11 selected tests, 15 quarantine-all regressions, nine authority regressions, 28 host and 13 export regressions; 27 targeted Go race groups, 15 API contracts, vet and all-command/CLI builds. Installed Telegraf all-record and selected exercises preserve originals/fence; selected replay restores/emits one original record only from an isolated copy. Initial vet/CLI build ran out of `/tmp` space; successful builds use workspace scratch. Full SQL/HTTPS/systemd/release/rollback/delivery/scale acceptance remains open. See [evidence](artifacts/verification/collector-selected-replay-020.json).
+
+- [x] Local quarantine-all increment: 15 Linux/filesystem/signature/interruption checks, nine authority regressions, 28 host regressions and 13 export regressions; one installed Telegraf 1.40.3 native-spool preservation/empty-replacement/fenced-restart exercise. Current API authority and gob decoding are explicit doubles in filesystem fixtures; installed Telegraf uses a real decoder and test signing keys with a doubled claim. Selected replay, rollback/local release, HTTPS/SQL/systemd/device/storage-power-loss and full recovery acceptance remain open. See [evidence](artifacts/verification/collector-quarantine-020.json).
+
+- [x] Collector-admission increment: 71 targeted backend race cases plus six authority/ingress cases pass without skips or final failures; eight new top-level regression cases cover the defect and safeguards. Thirteen API contracts, Go vet and API/worker/CLI builds pass. The pre-fix failure is retained as evidence: HTTP 412 still produced two current checks under the replacement profile. Tests use domain/handler fixtures; installed concurrent pgx/RLS/credential/store/browser qualification remains open. See [verification](artifacts/verification/collector-admission-020.json).
+
+- [x] Collector-evidence increment: 30 targeted backend race cases pass without skips, 71 frontend source/static cases and 12 API contracts pass; strict production build, hydrated fixture typing and Go vet/API build pass. Installed Telegraf native-WAL exercise is included in the targeted run using an isolated synthetic sink. Eight browser DOM cases are prepared but not executed because native Chromium cannot open required sandbox sockets. VCS stamping is unavailable in this workspace; API build uses `-buildvcs=false`. Installed HTTP/store/identity/RLS/gateway and actual queued-sample-age qualification remain open. See [verification](artifacts/verification/collector-evidence-020.json).
+
+- [x] Watchdog freshness increment: full backend race suite 295 passed, nine conditional skips, zero failures; Go vet and API/worker/CLI builds pass. Python suite 84 passed/43 skipped, plus two new read-only preflight cases passed. Fresh challenge/replay/status-only/deadline/recovery-fence tests prove bounded source behavior. The first five-minute suite timeout is retained; the completed ten-minute run includes the full 64-revision history case. Actual TLS/gateway/separate-host and operator acceptance remain open. See [verification and limitations](artifacts/verification/watchdog-freshness-020.json).
+
+- [x] Pending bulk-response recovery: 66 frontend regressions and strict production build pass; all 12 Playwright cases and the hydrated fixture type-check. Eight native Chromium 157 component-boundary checks pass, including actual page reload/sessionStorage, duplicate-submit fencing, malformed-success uncertainty, scope separation, cleanup/refresh failures and same-identity replay. Pending reviews also retain same-tab reauthentication semantics in code/fixtures. Full-console Playwright execution is socket-blocked; installed identity/gateway, cross-device retrieval and operator/accessibility acceptance remain open. See [current evidence](artifacts/verification/triage-recovery-020.json).
+
+- [x] Queue ordering/personal-view increment: 284 top-level backend race cases passed, eight conditional skips and zero failures; seven focused queue/search race cases and nine API contracts passed. All 48 frontend regressions and the strict production build pass; Go vet and API/worker/CLI builds pass. Cache identities include account and structured site/query scope, and obsolete pages cannot update investigations. Seven Playwright browser fixtures are discovered and their test source type-checks; native Chromium launch is blocked by sandbox socket permissions, so browser/accessibility/history/storage-race acceptance remains open. See [verification record](artifacts/verification/queue-order-020.json).
+
+- [x] Numeric evidence-coverage increment: 278 top-level backend race cases passed, eight conditional skips and zero failures; 38 focused numeric/coverage race cases, 39 frontend cases and eight API contracts passed. Strict frontend build, Go vet and API/worker/CLI builds passed; static actual-TSX previews at 900/320 pixels were inspected. Live installation, identity/RLS, device/store/gateway/browser and HA/restore/scale qualification remains open. See [current verification record](artifacts/verification/numeric-evidence-coverage-020.json).
+
+- [x] Numeric-condition increment: full final backend race suite 267 top-level cases passed, eight conditional skips; all 11 focused numeric cases passed. All 35 frontend TSX/markup/callback/state cases and seven API contracts pass; strict frontend build, Go vet and API/worker/CLI builds pass. Native actual-TSX screenshots at 900/320 pixels are limited static evidence; live pgx/identity/device/store/paging/browser/HA/restore/scale gates remain open. See [verification record](artifacts/verification/metric-conditions-020.json).
+
+- [x] Frontend strict TypeScript checking and Vite production build; Go vet and API/worker/CLI binary builds.
+- [x] Backend domain/HTTP/race checks, including isolation, event ordering, workflows, paging, evidence and recovery fixtures. Latest full response-readiness race baseline: 256 top-level cases passed, eight conditional cases skipped (seven live qualifications and one optional native collector exercise). That baseline preceded the terminal-owner labeling refinement; nine final focused response cases pass against current source. Historical collector-focused checks passed ten cases. See [response-readiness verification](artifacts/verification/response-readiness-020.json), [earlier cockpit verification](artifacts/verification/response-cockpit-020.json) and [collector verification](artifacts/verification/collector-buffering-020.json).
+- [x] Complete frontend suite after the response-readiness update: 29 TSX/markup/callback/state/transfer/readiness regressions pass, with strict production build, Go checks and six API contract cases. Native browser/DOM and live installation acceptance remain open.
+- [x] Actual-TSX offline Chromium screenshots inspected at 900 and 320 pixels. This verifies limited static presentation; protocol/DOM/keyboard automation failed on socket restrictions and full application browser/accessibility qualification remains open.
+- [x] Command-center verification: three focused backend race cases (including the exact generated SQL in standalone PostgreSQL) and 14 frontend TSX/markup/callback/navigation/URL-state regressions. The root test command includes frontend tests; actual browser/isolation/load qualification remains open. See [command-center evidence](artifacts/verification/command-center-020.json).
+- [x] Real standalone PostgreSQL migration/constraint/permission/recovery-SQL checks in prior verification. These do not prove live pgx connection pools or RLS concurrency.
+- [x] API route/operation, connector authentication and mutation-CSRF contract checks.
+- [x] Deployment YAML parsing and local documentation-link checks.
+- [x] Installed Telegraf 1.40.3 Linux-host input/JSON normalization exercise, with recorded sandbox input limitations.
+- [x] Installed Telegraf 1.40.3 native disk-versus-memory crash/restart exercise; actual recovered JSON passes NOC ingress and old replay leaves gap alarms firing. The output/store are explicitly isolated test substitutes.
+
+## Not finished — collection and monitoring
+
+- [ ] Finish B-41: measured storage/outage/backpressure budgets, safe expired/rejected-backlog repair, staged config deployment/acknowledgement/rollback and raw telemetry retention/backup/capacity qualification.
+- [ ] Qualify the oldest local queued-sample age and outage/drain envelope separately from newest accepted-source freshness; execute the prepared collector DOM lifecycle cases on a permitted browser host. Qualify the implemented configuration/profile/credential-replacement and whole-domain rollback schedules with live concurrent PostgreSQL/RLS/transport. External store writes remain outside the operational transaction.
+- [ ] Add reviewed per-VM/host/interface asset discovery and mapping; resource appearance/disappearance, migration and host/cluster relationships.
+- [ ] Qualify approved CPU/disk/probe numeric policies and optional evidence-gap alarms against real units, identities, disappearance/untrusted evidence and device failures/recovery. Qualify the implemented guided editor/structural validation; add real-sample preview/backtest, compound/enum logic and counter-rate semantics. Deterministic threshold/hysteresis/window and selected-value gap code is implemented; heartbeat/sample coverage and device/service availability remain separate.
+- [ ] Implement network scanning, LLDP/CDP neighbors and ARP/MAC-derived discovery/topology.
+- [ ] Decide and implement a NOC-owned endpoint agent if required; the current collector is third-party Telegraf.
+- [ ] Add Hyper-V, Proxmox/KVM and Docker/Kubernetes discovery/coverage; public-cloud coverage is optional for a deployment that uses it.
+- [ ] Complete VMware datastore/snapshot/HA/vMotion inventory/events and the representative version/permissions matrix.
+- [ ] Add qualified vendor firewall HA/VPN/session/licence profiles, load balancers/ADCs, storage/SAN and backup-system job/missed-backup/restore-test monitoring.
+- [ ] Add external database/application, SD-WAN/ISP/BGP and directory/DNS/DHCP/NTP service profiles.
+- [ ] Add wireless controller/AP detail and UPS/generator/temperature/humidity/door-sensor profiles.
+- [ ] Add inventory-wide certificate and licence expiry ownership, warning windows and reconciliation.
+- [ ] Add real-user/end-user experience instrumentation and qualified synthetic probe locations/semantics.
+
+## Not finished — operator and integration features
+
+- [ ] B-31: discovered topology and redundancy-aware, explainable service impact.
+- [ ] B-32: local NetBox/IPAM synchronization with field ownership and conflict handling.
+- [ ] B-33: protected device configuration backup, diff, drift and validated restore.
+- [ ] B-34: local syslog/log/trace/flow ingestion and investigation; qualified gNMI/streaming telemetry later.
+- [ ] B-35/B-27: genuine service/platform SLIs, availability interval semantics, SLOs, error budgets and burn-rate decisions.
+- [ ] B-36: local ITSM synchronization; native change risk/approval/scheduling/backout/post-review workflow remains absent.
+- [ ] B-37: approved privileged diagnostics gateway and audited device sessions.
+- [ ] B-38/M9: isolated approved remediation, rollback and optional local evidence-based AI assistance with measured quality.
+- [ ] Complete the investigation cockpit: qualified complete remote paging-attempt/callback provenance and recipient evidence, commissioned recovery-proof and service-impact views, discovered impact ranking and wider action commands. Qualify implemented bulk triage, owner/paging/related-record presentation, incident workstream/communications deadlines and recorded recovery/closure requirements on real infrastructure and browsers.
+- [ ] Finish browser-qualified workflow continuity, wider panel-state/preferences and governed shared/install-side saved views with synchronization. Whole-query sorting, atomic restore and account/workspace-separated personal browser definitions are implemented. URL search/filter/sort/selection/page/width state still needs real history/reload, storage/concurrent-edit and request-race tests.
+- [ ] Saved/custom dashboards and wall-screen mode; broader saved-view/command-center performance qualification.
+- [ ] Dedicated mobile/on-call, poor-link/push behavior and device/browser qualification.
+- [ ] Native qualified Teams/Slack/Telegram adapters or equivalent commissioned notification channels.
+- [ ] Approved stakeholder directories, actual communications delivery and a scoped status-page workflow.
+- [ ] General outbound webhooks, subscriptions and integration service-account management. Local authenticated APIs already exist.
+- [ ] Arabic localization and RTL layout support.
+- [ ] Full scenario training/simulation lifecycle, replay and scoring beyond development synthetic data.
+- [ ] Native carrier/supplier ticket workflows and automatic incident recurrence/trend analytics.
+- [ ] Capacity planning and forecasting, background enterprise reports and complete monitoring/telemetry retention/removal/hold enforcement.
+
+## Not finished — real infrastructure and release acceptance
+
+- [ ] Start/verify the complete installed stack on an authorized local host; current source/build checks do not establish a running commissioned installation.
+- [ ] Live PostgreSQL/pgx/RLS/pooling/concurrency and cross-workspace isolation tests.
+- [ ] Real local OIDC/AD/LDAP, identity revocation and emergency-access qualification.
+- [ ] Actual Telegraf service/HTTP/TLS → NOC → VictoriaMetrics delivery; representative host, vCenter, SNMP and probe targets.
+- [ ] Collector store/network/restart/dedup/backlog-age, disk exhaustion/corruption, power-loss and credential-change exercises.
+- [ ] Real primary/fallback paging delivery, acknowledgement deadlines, callbacks, rotations/replacements/resends and separate-host watchdog failure exercises.
+- [ ] Browser smoke, keyboard/screen-reader/accessibility, responsiveness and large live queue interaction checks.
+- [ ] Complete signed offline install/update bundles, SBOM/provenance, hardware/node preflight, disconnected upgrades, migration compatibility and rollback.
+- [ ] Actual protected backup/encryption/key custody, isolated complete restore/reference inspection, PITR and independently authorized recovery release.
+- [ ] Local HA failover/fencing exercises with measured recovery objectives across app, database, identity, ingress, cache and paging failure domains.
+- [ ] Sustained/burst/load/storage/WAL tests against the 10,000-device/100-operator target; prove fair processing during concentrated storms.
+- [ ] Security review and full trust-boundary/artifact/diagnostic abuse acceptance on the installed product.
+- [ ] Named accountable owners, actual device/vendor support matrix, staffing coverage, training records, supplier agreements and operational sign-off.
+- [ ] Complete all applicable [F-001–F-045 requirements](docs/PRODUCT_REQUIREMENTS.md) and [AC-01–AC-44 acceptance scenarios](docs/TESTING_AND_ACCEPTANCE.md) with evidence matching their full scope. No full production milestone is claimed complete.
+
+## Build order from here
+
+1. **P0 — prove the operational loop:** real critical alert → deduplicate → establish evidence-based impact → acknowledge/assign → page → create/coordinate incident → detect recovery → close with proof. Exercise browser, PostgreSQL isolation, identity, collector/store, gateway and restart/restore on representative infrastructure. Set a measured operator task-time target and retain the results.
+2. **P1 — enterprise NOC capabilities:** selected discovery/topology, vendor packs, device configuration backup/diff/verified restore, explainable correlation, service availability/SLOs and required NetBox/ITSM/protocol/log integrations. Add approved shared views, dashboards/wallboards and Arabic/RTL where required. Privileged execution, credential isolation, approvals and containment precede remediation. Move an exact capability forward when the pilot depends on it.
+3. **P2/P3 — measured expansion:** advanced correlation/anomaly detection, forecasting, governed remediation, broader virtualization/containers/APM/tracing, mobile and supplier workflows; optional local AI, federation and marketplace follow trustworthy data and current-authority controls. P0 buffering, numeric-policy, bulk-triage, browser and recovery qualification remain release gates.
+4. Complete M3–M5 reliable estate/response/pilot evidence, including operational drills, retained evidence, reports and named ownership; complete M6 disconnected installation/upgrade/rollback and M7 HA/PITR/security/SLI/load acceptance.
+5. Deliver and qualify remaining M8/v1 and M9/v2 capabilities. Defer new standalone modules until the operational loop and its immediate dependencies are qualified; preserve all original requirements and acceptance gates.
+
+## Product critique checked against current code
+
+The critique is broadly supported; numerical scores are subjective and a source audit cannot replace operator/browser evaluation.
+
+| Claim | Current finding |
+| --- | --- |
+| Too many navigation areas | Correct at the time of review; now eight primary modes expose the same 22 destinations contextually. Operator/browser validation remains open. |
+| Basic overview | Correct at the time of review; now includes server-ranked faults, ownership, overdue acknowledgement/paging/freshness counts, major communications, recorded service health and recent updates. Incident investigation now includes workstream/communications deadlines and recovery requirements. Discovered impact ranking, full paging history and operational/browser proof remain open. |
+| URL workflow continuity missing | Correct at the time of review; workspace/view/search/filter/sort/selection/cursors now persist in links with session view restoration, server queue ordering and atomic personal-view restore. Actual browser Back/Forward/reload, shared-view synchronization and broader panel state remain open; investigation width is implemented and linked. |
+| No command palette or keyboard support | Needs correction: a navigation palette with Cmd/Ctrl+K and Escape exists. Action-oriented commands and complete keyboard/browser qualification remain to do. |
+| No deadlines, evidence timelines or impact assessment | Needs correction: notification deadlines, record timelines, approved component/service links and incident impact/urgency assessment exist. The incident cockpit now unifies workstream/communications deadlines and recorded recovery/closure requirements. Complete attempt/evidence history, discovered topology and operational proof remain unfinished. |
+| Unknown/stale health missing | Needs correction: explicit unknown/stale/disconnected states exist. Dashboard prioritization and evidence confidence across sources remain unfinished. |
+| Frontend testing too weak | The latest retained run passes 66 frontend regressions, strict typing/build, type-checks 12 Playwright cases and passes eight focused native Chromium component checks including actual reload and pending-result recovery. Full-console installed interaction/accessibility/reconnection/conflict/performance qualification remains open. |
+| Production/device qualification missing | Confirmed: isolated host-input/WAL tests and standalone SQL checks cover limited behavior. Complete live infrastructure, restore/HA/load, supported vendor matrix and operator trials remain open. |
+| Too much breadth for a compelling first release | Valid product-risk assessment. Prioritize the operational loop and expose supporting modules contextually; keep the enterprise roadmap intact. |
+
+The larger 22-area maturity checklist is reviewed in [maturity review](docs/MATURITY_REVIEW.md). It is a roadmap, not an absence inventory; broad vendor/AI/protocol coverage is prioritized against the supported pilot rather than treated as universal P0.
+
+## Stack and build commands
+
+Current core: **Go + React/TypeScript/Vite + PostgreSQL + Telegraf + local VictoriaMetrics**. Local identity uses Keycloak/OIDC; initial packaging uses Compose and signed offline artifacts. Redis, local secrets-vault and redundant production host profiles remain architecture/commissioning work where required.
+
+```bash
+make install
+make dev
+make check
+make test
+make build
+```
+
+Use the documented Go 1.26.10/Node 24/PostgreSQL 17 development environment. These commands require the corresponding tools, dependencies and permitted local services. See [development/commissioning](docs/DEVELOPMENT.md), [technology stack](docs/TECH_STACK.md), [implementation roadmap](docs/IMPLEMENTATION_ROADMAP.md) and [current feature gap register](docs/IMPLEMENTATION_GAP_REGISTER.md).
+
+Keep this file current when implementation, qualification or release evidence changes. A green unit test or successful build alone does not close a real-infrastructure acceptance task.

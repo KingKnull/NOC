@@ -1,0 +1,29 @@
+[Unit]
+Description=AETHER ATLAS managed collector commissioning path
+After=network-online.target
+Wants=network-online.target
+Conflicts=telegraf-noc.service telegraf.service
+
+[Service]
+Type=simple
+User=telegraf
+Group=telegraf
+EnvironmentFile=/etc/telegraf/noc.env
+EnvironmentFile=/etc/telegraf/noc-host.env
+StateDirectory=telegraf-noc
+StateDirectoryMode=0700
+ExecStart=/usr/bin/python3 /opt/aether-atlas/scripts/collector-host.py run --config /etc/telegraf/telegraf.conf --collector ${NOC_COLLECTOR_ID} --revision ${NOC_CONFIG_REVISION} --configuration-sha256 ${NOC_CONFIGURATION_SHA256} --control-root /var/lib/telegraf-noc/control --binary /usr/bin/telegraf --binary-sha256 ${NOC_TELEGRAF_SHA256}
+Restart=on-failure
+RestartPreventExitStatus=2
+RestartSec=5
+TimeoutStopSec=15
+KillMode=control-group
+UMask=0077
+LimitCORE=0
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

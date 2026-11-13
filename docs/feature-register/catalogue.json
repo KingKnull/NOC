@@ -1,0 +1,5294 @@
+{
+  "review_date": "2026-11-05",
+  "scope": "Consolidated inventory of the supplied enterprise gap audit, current source implementations, original F-001\u2013F-045 requirements and AC-01\u2013AC-44 release gates. Optional expansions remain explicit; no production capability or vendor compatibility is certified.",
+  "columns": [
+    "id",
+    "feature",
+    "implementation",
+    "priority",
+    "milestone",
+    "complexity",
+    "missing_functionality",
+    "acceptance_criteria",
+    "data_requirement"
+  ],
+  "evidence_policy": [
+    "Missing, partial and implemented describe code scope. Qualification is a separate state; no row is qualified for its complete enterprise release scope.",
+    "Architectural gaps identify missing engine-level capabilities; they can overlap implementation and qualification gaps.",
+    "Current source references are authoritative pointers, not an independent security certification or proof of every requirement in a referenced document.",
+    "Passing fixtures, static screenshots and local component checks are retained evidence with their actual limits; they do not replace real supported device, identity, gateway, failover or restoration tests.",
+    "Keep observations, inference, operator validation, external confirmation and uncertainty distinguishable in stored evidence, APIs and presentation.",
+    "Preserve original requirements and release gates; optional expansion does not convert the on-premises installation into hosted SaaS.",
+    "Require measured workload envelopes separately for devices/interfaces, metric samples, logs, alert events, notification attempts, queries, sessions, data volume and backlog drainage.",
+    "Owners remain unassigned until actual people accept responsibility; relative complexity and priorities are planning judgments, not promised delivery dates.",
+    "Exports retain overlapping gap_kinds; a partial implementation can also be unqualified and an architectural gap. Qualification activities are assurance work, not missing functional modules."
+  ],
+  "classification": {
+    "implementation": [
+      "missing",
+      "partial",
+      "implemented"
+    ],
+    "qualification": "unqualified for full declared release scope",
+    "architectural_gap": "additional engine-level gap flag"
+  },
+  "complexity_scale": {
+    "S": "Bounded single-component work",
+    "M": "Several coordinated components",
+    "L": "Substantial integration or workflow",
+    "XL": "New engine or distributed assurance programme",
+    "uncertainty": "Preliminary relative estimates; scope, hardware, staffing and external integration availability can materially change them."
+  },
+  "audit_corrections": [
+    "The current workspace includes Go, React, migrations and tests; the ZIP-only limitation in the supplied assessment does not describe this review's available evidence.",
+    "Basic RTL direction, light/dark theme and density preferences exist. Arabic localization and fully qualified RTL behavior remain missing or unqualified.",
+    "Native SNMP trap/inform ingestion is missing; it is not an implemented trap adapter awaiting only qualification.",
+    "Telegraf's generic SNMP/vSphere/probe templates are implemented foundations, not vendor/model/firmware support packs.",
+    "SMTP, SMS and voice are external gateway commissioning targets. The current application implements a fixed HTTPS paging contract, not native provider-specific adapters.",
+    "Incident, problem, major-incident, on-call/calendar/replacement and reviewed-resend workflows already exist; completing integration and qualification takes priority over rebuilding them.",
+    "Current inventory source drift is not network-device configuration drift. NOC database backup is not device configuration backup.",
+    "Same-tab pending-batch reload/reauthentication recovery and complete-result validation now have focused Chromium evidence; full-console accessibility and installed workflows remain open.",
+    "Watchdog readiness now requires challenge-v1 freshness. Gateway/separate-host commissioning remains open and TLS/nonce evidence cannot establish service recovery or collector truth.",
+    "TanStack, Radix/Tailwind/ECharts, chi/sqlc/goose, Redis HA and other architecture-table choices must not be mistaken for current application dependencies or deployed services."
+  ],
+  "lab_candidate": {
+    "status": "Unqualified local authoring/lab candidate",
+    "os": "Debian GNU/Linux 13.7 (trixie)",
+    "postgresql": "17.11",
+    "telegraf": "1.40.3 (41b45388)",
+    "limits": "No supported network-device, IdP, paging recipient, disconnected installation, Ubuntu 24.04 or multi-node HA acceptance is established."
+  },
+  "architectural_gaps": [
+    "NET-001",
+    "NET-008",
+    "NET-011",
+    "NET-021",
+    "INT-001",
+    "INT-003",
+    "INT-005",
+    "INT-009",
+    "INT-013",
+    "CFG-001",
+    "AUT-001",
+    "TEL-009",
+    "TEL-011",
+    "TEL-012",
+    "INTEG-001",
+    "INTEG-006"
+  ],
+  "domains": [
+    {
+      "id": "NET",
+      "name": "A. Discovery, topology and asset intelligence",
+      "engine": "Discovery",
+      "requirements": [
+        "F-012",
+        "F-024",
+        "F-025",
+        "F-037"
+      ],
+      "acceptance": [
+        "AC-09",
+        "AC-37",
+        "AC-38"
+      ],
+      "references": [
+        "backend/internal/platform/inventory.go",
+        "backend/internal/platform/inventory_bulk.go",
+        "backend/internal/platform/inventory_test.go",
+        "docs/INVENTORY_RECONCILIATION.md",
+        "docs/CONNECTOR_ENGINEERING.md"
+      ],
+      "dependencies": [
+        "Declared estate and source identity authority",
+        "Approved management scopes, protocols and credentials",
+        "Versioned source-neutral snapshots and explicit operator review"
+      ],
+      "security": [
+        "Recheck current workspace/site authority at read, execution and export; bound inputs, work and retained data.",
+        "Keep secrets in local credential references; record approvals and outcomes without manufacturing health or delivery.",
+        "Discovery must not silently adopt assets, overwrite owned fields or equate missing discovery with a confirmed outage.",
+        "Neighbor/link evidence must retain source/time/confidence and represent cycles and redundant paths."
+      ],
+      "api_database": "Current inventory endpoints stage complete source snapshots and reviewed candidates; PostgreSQL stores workspace-scoped inventory/asset provenance. Native scanning/topology producers and graph APIs are absent.",
+      "competitors": [
+        "LibreNMS",
+        "NetBox",
+        "SolarWinds"
+      ],
+      "features": [
+        [
+          "NET-001",
+          "Active network discovery engine",
+          "missing",
+          "P1",
+          "v1",
+          "XL",
+          "Approved bounded scans and resource identity reconciliation are absent.",
+          "Scan an approved subnet, respect exclusions/rate limits and stage deduplicated candidates without automatic adoption.",
+          "Scan plans/jobs, destination scope, observed identity and review receipts."
+        ],
+        [
+          "NET-002",
+          "Reviewed source-neutral inventory import",
+          "implemented",
+          "P0",
+          "Pilot",
+          "M",
+          "Installed source ingestion, absence semantics and operator review remain unqualified.",
+          "Replay a complete source snapshot; retain appearance/drift/absence evidence and require current-authority review.",
+          "Existing snapshot/candidate/import APIs; installed provenance and conflict evidence."
+        ],
+        [
+          "NET-003",
+          "ARP and MAC discovery",
+          "missing",
+          "P1",
+          "v1",
+          "L",
+          "No protocol-derived ARP/MAC acquisition or endpoint reconciliation.",
+          "Join approved ARP/FDB observations with aging and multi-interface ambiguity; stale entries cannot establish live presence.",
+          "Timestamped ARP/FDB observations, interface binding and identity candidates."
+        ],
+        [
+          "NET-004",
+          "LLDP and CDP neighbor discovery",
+          "missing",
+          "P1",
+          "v1",
+          "L",
+          "No neighbor acquisition or qualified chassis/port mapping.",
+          "Reconcile reciprocal and one-sided neighbor evidence; preserve age and conflicts without inventing links.",
+          "Neighbor observations with protocol, chassis/port identities and freshness."
+        ],
+        [
+          "NET-005",
+          "Physical and logical link mapping",
+          "missing",
+          "P1",
+          "v1",
+          "L",
+          "Ports, circuits, VLANs and logical links lack native graph representation.",
+          "Represent distinct physical/logical relationships with endpoints, provenance and conflicts.",
+          "Versioned interface/link/circuit entities and scoped graph queries."
+        ],
+        [
+          "NET-006",
+          "Inventory source drift review",
+          "implemented",
+          "P0",
+          "Pilot",
+          "M",
+          "Live source conflict/authority and lifecycle qualification remain open.",
+          "Review owned-field drift, reject stale versions and retain competing-source evidence.",
+          "Existing candidate decisions and asset/source bindings; authority test traces."
+        ],
+        [
+          "NET-007",
+          "Topology history and change tracking",
+          "missing",
+          "P2",
+          "v2",
+          "L",
+          "No graph history or topology change comparison.",
+          "Compare topology at two times and attribute changes to source observations without rewriting history.",
+          "Temporal graph snapshots, edge validity intervals and scoped diff API."
+        ],
+        [
+          "NET-008",
+          "Automatic network topology",
+          "missing",
+          "P1",
+          "v1",
+          "XL",
+          "Discovery observations are not reconciled into a qualified topology graph.",
+          "Build a reproducible graph from approved evidence; unknown links remain unknown and cycles are supported.",
+          "Topology reconciliation jobs, graph versions and node/edge evidence."
+        ],
+        [
+          "NET-009",
+          "Redundancy-aware topology and impact",
+          "missing",
+          "P1",
+          "v1",
+          "XL",
+          "No path/redundancy evaluation for alternate links or HA members.",
+          "Exercise alternate-path loss and total-path loss; single-link failure must not imply unavailable redundant service.",
+          "Path groups, failure domains and versioned reachability evaluation."
+        ],
+        [
+          "NET-010",
+          "VMware inventory and migrations",
+          "partial",
+          "P1",
+          "v1",
+          "L",
+          "Generic inventory and vSphere metrics lack datastore/snapshot/HA/vMotion discovery.",
+          "Track supported VM identity across host migration and retain datastore/cluster relationships and absent-source uncertainty.",
+          "vCenter resource bindings, lifecycle events and migration relationship history."
+        ],
+        [
+          "NET-011",
+          "Native hypervisor resource discovery",
+          "missing",
+          "P1",
+          "v1",
+          "XL",
+          "No resource-specific VM/host/cluster discovery producer.",
+          "Discover a declared hypervisor estate and reconcile appearance, migration and disappearance with review.",
+          "Connector-specific resource snapshots mapped to stable source-neutral candidates."
+        ],
+        [
+          "NET-012",
+          "Hyper-V discovery",
+          "missing",
+          "P2",
+          "v2",
+          "L",
+          "No supported Hyper-V host/VM/cluster acquisition.",
+          "Discover a supported Hyper-V version with least-privilege access and stable migrated VM identities.",
+          "Hyper-V capability/version profile and host/VM/cluster resource bindings."
+        ],
+        [
+          "NET-013",
+          "Proxmox and KVM discovery",
+          "missing",
+          "P2",
+          "v2",
+          "L",
+          "No Proxmox/libvirt resource discovery or lifecycle adapter.",
+          "Reconcile supported nodes, guests and migration events without duplicate asset adoption.",
+          "Cluster/node/guest identities, API permissions and lifecycle snapshots."
+        ],
+        [
+          "NET-014",
+          "Docker discovery",
+          "missing",
+          "P2",
+          "v2",
+          "L",
+          "No container inventory producer.",
+          "Track short-lived containers by stable runtime identities and distinguish replacement from restart.",
+          "Runtime scopes, image/container identities and lifecycle retention rules."
+        ],
+        [
+          "NET-015",
+          "Kubernetes discovery",
+          "missing",
+          "P2",
+          "v2",
+          "XL",
+          "No cluster/node/workload/service relationship discovery.",
+          "Reconcile a declared cluster using scoped credentials and bounded watch recovery after disconnection.",
+          "Cluster UIDs, resource versions, workload relationships and replay cursors."
+        ],
+        [
+          "NET-016",
+          "NetBox and IPAM synchronization",
+          "missing",
+          "P1",
+          "v1",
+          "L",
+          "No field-authority/conflict-aware NetBox adapter.",
+          "Import and reconcile approved NetBox fields; retain conflicts and prevent bidirectional update loops.",
+          "External object/version mappings, field ownership and reviewed sync receipts."
+        ],
+        [
+          "NET-017",
+          "Resource relationship and migration mapping",
+          "partial",
+          "P1",
+          "v1",
+          "L",
+          "Reviewed service links exist; automatic resource relationship/migration inference is absent.",
+          "Retain observed versus operator-confirmed relationships through resource migration.",
+          "Typed relationship provenance, validity intervals and reconciliation proposals."
+        ],
+        [
+          "NET-018",
+          "Hardware lifecycle and warranty intelligence",
+          "missing",
+          "P2",
+          "v2",
+          "M",
+          "No warranty/EOL/EOS source and lifecycle warning workflow.",
+          "Display versioned vendor lifecycle evidence with ownership and unknown dates.",
+          "Asset lifecycle metadata, source validity and renewal obligations."
+        ],
+        [
+          "NET-019",
+          "Network path analysis",
+          "missing",
+          "P1",
+          "v1",
+          "L",
+          "No bounded diagnostic path model or route evidence.",
+          "Compare approved route/path observations, alternate paths and unreachable/unknown hops.",
+          "Diagnostic plan/receipt and time-bound path evidence linked to topology."
+        ],
+        [
+          "NET-020",
+          "Public-cloud discovery",
+          "missing",
+          "P3",
+          "Optional",
+          "XL",
+          "No optional approved-account cloud resource adapter.",
+          "Discover only approved accounts/regions and remain functional with cloud connectors disabled.",
+          "Account scopes, cloud resource IDs and reviewed lifecycle snapshots."
+        ],
+        [
+          "NET-021",
+          "IP address management and conflict detection",
+          "missing",
+          "P1",
+          "v1",
+          "L",
+          "No native prefix/address allocation, utilization or conflict engine.",
+          "Reconcile declared allocation authority with observations and flag conflicting addresses without automatic reassignment.",
+          "Prefixes, addresses, allocation ownership, utilization and conflict evidence."
+        ],
+        [
+          "NET-022",
+          "Atomic reviewed fleet import batches",
+          "implemented",
+          "P0",
+          "Pilot",
+          "M",
+          "Bounded import/repair exists; installed concurrency/browser/large-estate qualification remains open.",
+          "Import up to 50 reviewed candidates atomically with stable replay, owner fields and explicit abandonment.",
+          "Existing snapshot/batch/candidate version and import outcome records."
+        ]
+      ]
+    },
+    {
+      "id": "MON",
+      "name": "B/C. Infrastructure, host and protocol monitoring packs",
+      "engine": "Monitoring",
+      "requirements": [
+        "F-004",
+        "F-010",
+        "F-014",
+        "F-037"
+      ],
+      "acceptance": [
+        "AC-05",
+        "AC-10",
+        "AC-23",
+        "AC-28"
+      ],
+      "references": [
+        "backend/internal/platform/collectors.go",
+        "backend/internal/platform/collectors_test.go",
+        "backend/internal/platform/coverage.go",
+        "docs/TELEGRAF_COLLECTION.md",
+        "docs/PILOT_SUPPORT_MATRIX.md",
+        "backend/internal/platform/monitoring_templates.go",
+        "docs/MONITORING_TEMPLATES.md"
+      ],
+      "dependencies": [
+        "Telegraf and approved local metrics backend",
+        "Exact model/firmware/plugin/OID/API/units definitions",
+        "Scoped resource mapping, source freshness and tested recovery"
+      ],
+      "security": [
+        "Recheck current workspace/site authority at read, execution and export; bound inputs, work and retained data.",
+        "Keep secrets in local credential references; record approvals and outcomes without manufacturing health or delivery.",
+        "Use least-privilege target credentials, verified TLS/SNMPv3 and explicit outbound destinations.",
+        "Do not claim universal vendor support, truthful recovery or device health from a successful generic response."
+      ],
+      "api_database": "Current approved fixed host/vSphere/SNMPv3/HTTP/TCP templates feed scoped sample/check APIs. New packs need immutable capability/units/resource mappings and qualified failure/recovery definitions, not just a new asset type.",
+      "competitors": [
+        "Zabbix",
+        "Checkmk",
+        "PRTG",
+        "LibreNMS"
+      ],
+      "features": [
+        [
+          "MON-001",
+          "Linux host monitoring",
+          "partial",
+          "P0",
+          "Pilot",
+          "M",
+          "Telegraf host templates lack full installed profile/failure qualification.",
+          "On the declared Linux version detect selected host breaches and missing values; clear only from fresh matching evidence.",
+          "Versioned host checks, selected series/units, freshness and recovery receipts."
+        ],
+        [
+          "MON-002",
+          "SNMPv3 interface monitoring",
+          "partial",
+          "P0",
+          "Pilot",
+          "L",
+          "Generic templates are not model/firmware-qualified interface packs.",
+          "Verify supported OIDs, interface identity, wrap/reset behavior and disconnect/recovery on a named device.",
+          "Device profile/version/OID/units and stable interface mappings."
+        ],
+        [
+          "MON-003",
+          "SNMP traps and informs",
+          "missing",
+          "P1",
+          "v1",
+          "L",
+          "No native trap/inform receiver, authentication or durable acknowledgment.",
+          "Authenticate supported traps, persist before inform acknowledgment and deduplicate retransmissions.",
+          "Trap receiver identities, receipts, OID normalization and bounded replay state."
+        ],
+        [
+          "MON-004",
+          "BGP monitoring",
+          "missing",
+          "P1",
+          "v1",
+          "L",
+          "No peer/session/route profile and freshness semantics.",
+          "Detect supported peer state changes and separate absent collection from confirmed session loss.",
+          "Peer identities, state observations, route counts and versioned rules."
+        ],
+        [
+          "MON-005",
+          "OSPF monitoring",
+          "missing",
+          "P2",
+          "v2",
+          "L",
+          "No adjacency/area/route profiles.",
+          "Verify adjacency failures and recovery on declared versions with stale data retained as unknown.",
+          "Area/neighbor identities and adjacency evidence."
+        ],
+        [
+          "MON-006",
+          "VPN tunnel monitoring",
+          "missing",
+          "P1",
+          "v1",
+          "L",
+          "No supported tunnel identity/state/traffic profiles.",
+          "Distinguish administratively disabled, failed and unobserved tunnels on a declared platform.",
+          "Tunnel inventory, peer bindings and state/counter definitions."
+        ],
+        [
+          "MON-007",
+          "SD-WAN monitoring",
+          "missing",
+          "P2",
+          "v2",
+          "L",
+          "No overlay/underlay/link-quality or controller profiles.",
+          "Evaluate supported path/overlay failures and redundant-path behavior with fresh evidence.",
+          "Controller/site/path identities, SLA probes and state profiles."
+        ],
+        [
+          "MON-008",
+          "ISP and circuit monitoring",
+          "missing",
+          "P1",
+          "v1",
+          "L",
+          "No circuit/provider dependency and signal pack.",
+          "Correlate declared circuit tests with carrier ownership; preserve unknown and redundant path states.",
+          "Circuit/provider/service bindings, checks and escalation contacts."
+        ],
+        [
+          "MON-009",
+          "Wireless controller monitoring",
+          "missing",
+          "P2",
+          "v2",
+          "L",
+          "No supported controller health/capacity/HA profile.",
+          "Exercise declared controller failures, failover and stale collection.",
+          "Controller profiles, resource identities and HA/check evidence."
+        ],
+        [
+          "MON-010",
+          "Wireless access point detail",
+          "missing",
+          "P2",
+          "v2",
+          "L",
+          "No AP/radio/client detail or replacement reconciliation.",
+          "Track supported AP/radio health and distinguish client absence from collection loss.",
+          "AP/radio identities, bounded client metrics and source permissions."
+        ],
+        [
+          "MON-011",
+          "Load balancer and ADC monitoring",
+          "missing",
+          "P1",
+          "v1",
+          "L",
+          "No virtual-service/pool/member/HA profiles.",
+          "Detect member and pool failure with redundancy and independently probe service behavior.",
+          "Virtual service/pool/member links and state/probe evidence."
+        ],
+        [
+          "MON-012",
+          "Firewall HA monitoring",
+          "missing",
+          "P1",
+          "v1",
+          "L",
+          "No supported firewall cluster/failover profile.",
+          "Detect member failure and split/unknown HA state without inferring service recovery.",
+          "HA member roles, failover events and independent service probes."
+        ],
+        [
+          "MON-013",
+          "Firewall sessions and licences",
+          "missing",
+          "P2",
+          "v2",
+          "M",
+          "No supported session utilization or licence-state pack.",
+          "Verify thresholds, units, licence expiry and missing API values on a declared version.",
+          "Session/limit/licence identities and versioned conditions."
+        ],
+        [
+          "MON-014",
+          "SAN and storage monitoring",
+          "missing",
+          "P1",
+          "v1",
+          "L",
+          "No array/volume/path/replication profiles.",
+          "Exercise capacity, degraded paths and replication failures with retained unknown evidence.",
+          "Array/volume/path identities, units and redundancy mappings."
+        ],
+        [
+          "MON-015",
+          "Backup-job monitoring",
+          "missing",
+          "P1",
+          "v1",
+          "L",
+          "No external backup job/last-success/restore-test adapter.",
+          "Detect failed and missed backups; job success cannot substitute for restore verification.",
+          "Job schedules, completion receipts, freshness and independent restore evidence."
+        ],
+        [
+          "MON-016",
+          "UPS and generator monitoring",
+          "missing",
+          "P2",
+          "v2",
+          "L",
+          "No qualified power-system profile.",
+          "Verify mains/battery/runtime/transfer failures on supported hardware with safe qualification scenarios.",
+          "Power topology, sensor units and vendor/state mappings."
+        ],
+        [
+          "MON-017",
+          "Environmental and door sensors",
+          "missing",
+          "P3",
+          "Optional",
+          "M",
+          "No qualified facility sensor profiles.",
+          "Verify sensor thresholds and disconnected-sensor uncertainty with approved physical simulations.",
+          "Sensor type/unit/location and source freshness definitions."
+        ],
+        [
+          "MON-018",
+          "Certificate expiry monitoring",
+          "missing",
+          "P1",
+          "v1",
+          "M",
+          "Application TLS diagnostics do not provide estate-wide certificate inventory.",
+          "Track supported certificate endpoints/chains and alert on approved expiry windows without bypassing TLS validation.",
+          "Certificate fingerprint, endpoint ownership, validity and renewal obligations."
+        ],
+        [
+          "MON-019",
+          "Licence expiry monitoring",
+          "missing",
+          "P2",
+          "v2",
+          "M",
+          "No inventory-wide entitlement source or expiry workflow.",
+          "Record entitlement provenance and alert named owners at declared warning windows.",
+          "Entitlement IDs, validity intervals and source/owner metadata."
+        ],
+        [
+          "MON-020",
+          "Windows Server monitoring",
+          "missing",
+          "P1",
+          "v1",
+          "L",
+          "No approved Windows service/hardware/counter profile.",
+          "Qualify least-privilege collection and selected failure/recovery states on declared Windows versions.",
+          "Windows capability/permission profile, counters and service identities."
+        ],
+        [
+          "MON-021",
+          "Hardware health and sensors",
+          "missing",
+          "P1",
+          "v1",
+          "L",
+          "No qualified BMC/Redfish/IPMI hardware profile.",
+          "Verify supported component/sensor failures and stale BMC data with secure transport.",
+          "Hardware component IDs, sensor units, BMC permissions and check mappings."
+        ],
+        [
+          "MON-022",
+          "Service and process monitoring",
+          "partial",
+          "P1",
+          "v1",
+          "M",
+          "Generic checks lack supported process/service identities and restart semantics.",
+          "Detect selected service/process failures and verify independent functional recovery.",
+          "Service/process identity, expected state, freshness and synthetic probe binding."
+        ],
+        [
+          "MON-023",
+          "Patch compliance monitoring",
+          "missing",
+          "P2",
+          "v2",
+          "L",
+          "No approved patch baseline and package inventory comparison.",
+          "Evaluate selected OS baseline with evidence age and explicit exceptions.",
+          "Package/patch inventory, approved baseline versions and exception records."
+        ],
+        [
+          "MON-024",
+          "VMware metric monitoring",
+          "partial",
+          "P1",
+          "v1",
+          "L",
+          "Basic vSphere templates lack full health, datastore and HA qualification.",
+          "Qualify declared vCenter/ESXi permissions, resource mappings and fresh recovery evidence.",
+          "vSphere profile versions, selected counters and resource bindings."
+        ],
+        [
+          "MON-025",
+          "Hyper-V monitoring",
+          "missing",
+          "P2",
+          "v2",
+          "L",
+          "No supported Hyper-V resource/health pack.",
+          "Detect supported host/guest failures with collection-loss uncertainty.",
+          "Hyper-V counter/state profiles and stable resource check identities."
+        ],
+        [
+          "MON-026",
+          "Proxmox and KVM monitoring",
+          "missing",
+          "P2",
+          "v2",
+          "L",
+          "No supported node/guest/cluster health pack.",
+          "Exercise supported node/guest faults and migration without false clears.",
+          "Node/guest profile versions, counter definitions and lifecycle checks."
+        ],
+        [
+          "MON-027",
+          "Kubernetes monitoring",
+          "missing",
+          "P2",
+          "v2",
+          "XL",
+          "No qualified cluster/node/workload signal and health model.",
+          "Detect declared workload/control-plane faults without equating readiness with service recovery.",
+          "Cluster/workload check mappings, freshness and independent service probes."
+        ],
+        [
+          "MON-028",
+          "Container resource monitoring",
+          "missing",
+          "P2",
+          "v2",
+          "L",
+          "No approved runtime/cgroup resource pack.",
+          "Evaluate supported resource limits and replacement identities; reset counters remain explicit.",
+          "Runtime/container IDs, cgroup units/limits and counter semantics."
+        ],
+        [
+          "MON-029",
+          "Database service monitoring",
+          "missing",
+          "P1",
+          "v1",
+          "L",
+          "NOC PostgreSQL readiness does not monitor external database services.",
+          "Qualify supported database connection, query, replication and capacity checks with scoped credentials.",
+          "Database/service profile, query allowlist, permissions and state checks."
+        ],
+        [
+          "MON-030",
+          "Application performance monitoring",
+          "missing",
+          "P2",
+          "v2",
+          "XL",
+          "No application request/latency/error instrumentation and investigation pipeline.",
+          "Evaluate a declared application profile with bounded ingestion, privacy and service linkage.",
+          "Request measurements, application identities, retention and query contracts."
+        ],
+        [
+          "MON-031",
+          "Real-user monitoring",
+          "missing",
+          "P2",
+          "v2",
+          "XL",
+          "No browser instrumentation or privacy-governed experience model.",
+          "Collect approved experience signals with consent/privacy controls and separate sampling gaps.",
+          "Session/page aggregates, sampling policy and scoped retention/search APIs."
+        ],
+        [
+          "MON-032",
+          "Synthetic monitoring locations",
+          "partial",
+          "P1",
+          "v1",
+          "L",
+          "HTTP/TCP templates lack qualified distributed locations and functional service assertions.",
+          "Probe a declared service from approved locations; retain failed versus unavailable probes and independent recovery.",
+          "Probe/location identity, expected assertions and freshness/deadline evidence."
+        ],
+        [
+          "MON-033",
+          "DNS monitoring and analytics",
+          "missing",
+          "P1",
+          "v1",
+          "M",
+          "No supported recursive/authoritative DNS health profile.",
+          "Verify declared records/resolvers, latency and failure modes while distinguishing DNS from probe failure.",
+          "Resolver/zone/record checks and answer/time/failure evidence."
+        ],
+        [
+          "MON-034",
+          "DHCP monitoring",
+          "missing",
+          "P1",
+          "v1",
+          "L",
+          "No scope/pool/lease allocation health profile.",
+          "Detect exhausted pools and allocation failures on supported servers with privacy-safe lease evidence.",
+          "DHCP server/scope/pool identity, utilization and allocation checks."
+        ],
+        [
+          "MON-035",
+          "NTP and clock synchronization monitoring",
+          "missing",
+          "P1",
+          "v1",
+          "M",
+          "Local time configuration does not provide estate clock-drift monitoring.",
+          "Detect drift/source loss with bounded uncertainty and trusted measurement references.",
+          "Clock/source identities, offset/jitter units and evidence confidence."
+        ],
+        [
+          "MON-036",
+          "Disaster recovery site monitoring",
+          "missing",
+          "P1",
+          "v1",
+          "L",
+          "No independent secondary-site readiness and dependency pack.",
+          "Verify secondary services, replication and independent reachability without relying solely on the primary site.",
+          "DR site/dependency checks, replicated-data age and independent probe receipts."
+        ],
+        [
+          "MON-037",
+          "Cisco vendor monitoring pack",
+          "missing",
+          "P1",
+          "v1",
+          "L",
+          "No published tested Cisco model/firmware/OID/permission matrix.",
+          "Qualify the selected Cisco device with breach, collection loss and recovery cases.",
+          "Immutable Cisco capabilities, supported versions and profile evidence."
+        ],
+        [
+          "MON-038",
+          "MikroTik vendor monitoring pack",
+          "missing",
+          "P1",
+          "v1",
+          "L",
+          "No tested RouterOS/model monitoring pack.",
+          "Qualify selected RouterOS interface/tunnel/resource checks and identity behavior.",
+          "MikroTik model/version/units/permission profile and test receipts."
+        ],
+        [
+          "MON-039",
+          "Fortinet vendor monitoring pack",
+          "missing",
+          "P1",
+          "v1",
+          "L",
+          "No tested FortiOS/model health/HA pack.",
+          "Verify selected Fortinet HA/tunnel/resource failures and independently checked recovery.",
+          "Fortinet version/OID/API profile and HA/service bindings."
+        ],
+        [
+          "MON-040",
+          "Huawei vendor monitoring pack",
+          "missing",
+          "P1",
+          "v1",
+          "L",
+          "No tested Huawei model/firmware pack.",
+          "Verify selected Huawei interfaces/peers/resources and stale evidence semantics.",
+          "Huawei version/profile manifests and supported check evidence."
+        ],
+        [
+          "MON-041",
+          "Juniper vendor monitoring pack",
+          "missing",
+          "P1",
+          "v1",
+          "L",
+          "No tested Junos/model pack.",
+          "Qualify selected Juniper interfaces/routing/HA with failure and recovery traces.",
+          "Junos profile/version/permissions and check mappings."
+        ],
+        [
+          "MON-042",
+          "HPE hardware monitoring pack",
+          "missing",
+          "P1",
+          "v1",
+          "L",
+          "No qualified HPE platform/sensor pack.",
+          "Verify selected HPE management interfaces, sensor failures and recovery.",
+          "HPE model/firmware/sensor/permission manifest."
+        ],
+        [
+          "MON-043",
+          "Dell hardware monitoring pack",
+          "missing",
+          "P1",
+          "v1",
+          "L",
+          "No qualified Dell platform/sensor pack.",
+          "Verify selected Dell management interfaces, sensor failures and recovery.",
+          "Dell model/firmware/sensor/permission manifest."
+        ],
+        [
+          "MON-044",
+          "Monitoring template governance",
+          "implemented",
+          "P0",
+          "Pilot",
+          "M",
+          "Immutable shared/site definitions exist; actual vendor/profile and browser qualification remain open.",
+          "Independently approve exact templates and reject expired/retired/stale definitions without losing historical provenance.",
+          "Existing template family/revision/approval/expiry records."
+        ],
+        [
+          "MON-045",
+          "Expected-check profiles and explicit source bindings",
+          "implemented",
+          "P0",
+          "Pilot",
+          "M",
+          "Profile bindings exist; real resource mapping, units and completeness qualification remain open.",
+          "Bind logical checks to exact source identities and retain unprofiled/missing/disabled/error states.",
+          "Existing expected-check profiles, device approvals and logical-to-source mappings."
+        ]
+      ]
+    },
+    {
+      "id": "TEL",
+      "name": "D. Collectors, telemetry and data reliability",
+      "engine": "Monitoring",
+      "requirements": [
+        "F-008",
+        "F-010",
+        "F-011",
+        "F-027",
+        "F-033",
+        "F-037"
+      ],
+      "acceptance": [
+        "AC-05",
+        "AC-08",
+        "AC-15",
+        "AC-18",
+        "AC-23",
+        "AC-28",
+        "AC-40"
+      ],
+      "references": [
+        "backend/internal/platform/collectors.go",
+        "backend/internal/platform/telemetry_store.go",
+        "backend/internal/platform/collector_buffer_test.go",
+        "scripts/smoke-telegraf-buffer.py",
+        "docs/COLLECTOR_BUFFERING.md",
+        "docs/TELEGRAF_COLLECTION.md",
+        "backend/internal/platform/coverage_history.go",
+        "docs/MONITORING_HISTORY.md",
+        "backend/internal/platform/telemetry_query.go",
+        "backend/internal/platform/telemetry_query_test.go",
+        "scripts/check-collector-buffer.py",
+        "tests/integration/test_collector_buffer_check.py",
+        "backend/internal/platform/collector_freshness.go",
+        "backend/internal/platform/collector_freshness_test.go",
+        "api/openapi.json",
+        "backend/internal/platform/collector_admission_test.go",
+        "backend/internal/platform/coverage.go",
+        "docs/MONITORING_COVERAGE.md",
+        "watchdog/watchdog.py",
+        "watchdog/collector-capacity.example.json",
+        "deployment/noc-collector-capacity.service",
+        "tests/integration/test_collector_capacity_watchdog.py",
+        "docs/WATCHDOG.md",
+        "scripts/export-collector-wal.py",
+        "backend/internal/collectorwal/metric.go",
+        "backend/cmd/noc-wal-decode/main.go",
+        "tests/integration/test_collector_wal_export.py",
+        "docs/COLLECTOR_WAL_EXPORT.md",
+        "backend/internal/platform/collector_repair.go",
+        "backend/internal/platform/collector_repair_test.go",
+        "frontend/src/CollectorRepairPanel.tsx",
+        "docs/COLLECTOR_REPAIR.md",
+        "scripts/collector-host.py",
+        "scripts/smoke-collector-host.py",
+        "tests/integration/test_collector_host.py",
+        "deployment/telegraf-noc-managed.service",
+        "deployment/noc-host.env.example",
+        "docs/COLLECTOR_HOST_FENCING.md",
+        "backend/internal/collectorauth/proof.go",
+        "backend/internal/collectorauth/proof_test.go",
+        "backend/internal/platform/collector_host_authority.go",
+        "backend/internal/platform/collector_host_authority_test.go",
+        "backend/cmd/nocctl/collector_authority.go",
+        "scripts/collector-authority.py",
+        "tests/integration/test_collector_authority.py",
+        "docs/COLLECTOR_AUTHORIZATION.md",
+        "scripts/collector-quarantine.py",
+        "scripts/smoke-collector-quarantine.py",
+        "tests/integration/test_collector_quarantine.py",
+        "docs/COLLECTOR_QUARANTINE.md",
+        "tests/integration/test_collector_selected.py",
+        "docs/COLLECTOR_SELECTED_REPLAY.md",
+        "scripts/collector-release.py",
+        "tests/integration/test_collector_release.py",
+        "docs/COLLECTOR_LOCAL_RELEASE.md",
+        "backend/internal/collectorauth/backout.go",
+        "backend/internal/collectorauth/backout_test.go",
+        "backend/internal/platform/collector_backout.go",
+        "backend/internal/platform/collector_backout_test.go",
+        "scripts/collector-backout.py",
+        "tests/integration/test_collector_backout.py",
+        "docs/COLLECTOR_BACKOUT.md",
+        "backend/internal/collectorauth/backout_retry.go",
+        "backend/internal/platform/collector_backout_retry.go"
+      ],
+      "dependencies": [
+        "Approved Telegraf configuration and per-resource binding",
+        "VictoriaMetrics/local selected telemetry stores",
+        "Measured source, disk, label-cardinality and recovery budgets"
+      ],
+      "security": [
+        "Recheck current workspace/site authority at read, execution and export; bound inputs, work and retained data.",
+        "Keep secrets in local credential references; record approvals and outcomes without manufacturing health or delivery.",
+        "Reject before acceptance when safe storage is unavailable; retain accepted identities through replay.",
+        "External telemetry stores must enforce scope, retention/holds and secret redaction independently of PostgreSQL RLS."
+      ],
+      "api_database": "Current connector/sample query APIs and PostgreSQL config/receipt metadata wrap local VictoriaMetrics. Durable raw sample/log/flow lifecycle, sustained quotas and central rollout records need additional contracts.",
+      "competitors": [
+        "Telegraf",
+        "Datadog",
+        "Prometheus"
+      ],
+      "features": [
+        [
+          "TEL-001",
+          "Approved Telegraf enrollment and configuration",
+          "implemented",
+          "P0",
+          "Pilot",
+          "M",
+          "Real identity, plugin and operator commissioning remain unqualified.",
+          "Enroll and independently approve a scoped collector; reject changed or revoked configuration at use.",
+          "Existing collector identity/config/approval/heartbeat APIs and immutable config versions."
+        ],
+        [
+          "TEL-002",
+          "Metric ingestion and local VictoriaMetrics",
+          "partial",
+          "P0",
+          "Pilot",
+          "L",
+          "Bounded returned-series and final export authority/binding validation are implemented; full installed acceptance and store outage qualification remain open.",
+          "Validate returned scope/finite ordered matrix evidence, reject partial or malformed queries, recheck export session/site/bindings and preserve zero versus absent values.",
+          "Sample/receipt contracts, scoped label bindings, bounded query evidence and actual store acceptance evidence."
+        ],
+        [
+          "TEL-003",
+          "Collector disk buffering",
+          "partial",
+          "P0",
+          "Pilot",
+          "L",
+          "Capture, capacity alarms, current claims, all/selected rebuilding, release/reblocking, original-preserving backout and reviewed expired-claim retry exist. Retry preserves complete claim history, actual current/original spools and both fences, with installed Telegraf evidence under test authority. Postbackout reconciliation/restart, approval/source renewal, live API/store delivery, custody/holds, quotas and outage/recovery qualification remain incomplete.",
+          "Restart during a bounded outage, retain accepted samples and expose exact loss/backlog limits.",
+          "Buffer configuration approvals, backlog/loss measurements and durable replay cursors."
+        ],
+        [
+          "TEL-004",
+          "Backpressure and sustained rate budgets",
+          "partial",
+          "P0",
+          "Pilot",
+          "L",
+          "Request bounds do not implement sustained installation/workspace/source quotas.",
+          "Apply measured rate/burst budgets and communicate retry/backpressure without silent loss.",
+          "Admission budgets, quota state, throttling receipts and retry hints."
+        ],
+        [
+          "TEL-005",
+          "Storage capacity and cardinality controls",
+          "partial",
+          "P0",
+          "Production",
+          "L",
+          "Local capacity inspection and pinned-config durable capacity alarms exist; enforced quota/reserve, sustained cardinality/admission and actual shortage/gateway qualification remain incomplete.",
+          "Exercise label explosions and storage pressure; reject before unsafe acceptance and preserve operational queues.",
+          "Cardinality budgets, store capacity/reserve measurements and admission decisions."
+        ],
+        [
+          "TEL-006",
+          "Telemetry retention, deletion and legal holds",
+          "partial",
+          "P0",
+          "Production",
+          "L",
+          "PostgreSQL retention does not enforce complete external sample-store holds/deletion.",
+          "Prove scoped expiry and held-data preservation in the actual external store and restored copy.",
+          "External data-class manifests, hold mappings and verified deletion receipts."
+        ],
+        [
+          "TEL-007",
+          "Collector freshness and selected-value coverage",
+          "implemented",
+          "P0",
+          "Pilot",
+          "M",
+          "Accepted-source/configuration-bound check freshness and atomic operational admission exist; oldest queued age and installed disconnect/replacement/credential/failure qualification remain open.",
+          "A healthy heartbeat cannot substitute for missing selected samples; old/unbound clocks cannot become current under a bound collector profile, and failed admission cannot commit partial coverage/recovery.",
+          "Accepting-definition sample/check metadata, bound profile and immutable receipt history; qualified source/freshness and separate backlog-age evidence."
+        ],
+        [
+          "TEL-008",
+          "Collector configuration canary and rollback",
+          "missing",
+          "P1",
+          "v1",
+          "L",
+          "No central staged rollout/health gate/automatic bounded rollback.",
+          "Deploy exact config to a canary, stop on defined failures and restore the prior approved config.",
+          "Rollout cohorts, immutable config artifacts, health gates and rollback receipts."
+        ],
+        [
+          "TEL-009",
+          "Log ingestion and search",
+          "missing",
+          "P1",
+          "v1",
+          "XL",
+          "No dedicated durable log pipeline, store or investigation API.",
+          "Persist approved logs with bounded retention/search, scope isolation and explicit ingestion loss.",
+          "Log schemas/receipts, selected store, index budgets and authorized search APIs."
+        ],
+        [
+          "TEL-010",
+          "Syslog ingestion",
+          "missing",
+          "P1",
+          "v1",
+          "L",
+          "No syslog listener/parser/durable receipt path.",
+          "Normalize supported syslog transport formats and declare UDP loss or durable TLS acknowledgment limits.",
+          "Sender/transport identity, parser versions and durable log receipts."
+        ],
+        [
+          "TEL-011",
+          "Network flow ingestion and analysis",
+          "missing",
+          "P1",
+          "v1",
+          "XL",
+          "No exporter/template/flow pipeline or top-talker investigation.",
+          "Ingest declared flow protocols with sampling/template-loss semantics and bounded query budgets.",
+          "Exporter/template state, flow records, sampling metadata and retention/query contracts."
+        ],
+        [
+          "TEL-012",
+          "Distributed tracing pipeline",
+          "missing",
+          "P2",
+          "v2",
+          "XL",
+          "No span ingestion/store/query or trace-service mapping.",
+          "Retain authorized sampled traces; partial traces remain explicit and sensitive attributes are redacted.",
+          "Trace/span schemas, sampler/retention policy and scoped query APIs."
+        ],
+        [
+          "TEL-013",
+          "NetFlow adapter",
+          "missing",
+          "P1",
+          "v1",
+          "L",
+          "No version-qualified NetFlow parser/exporter lifecycle.",
+          "Replay supported NetFlow versions, missing templates and exporter resets without fabricated traffic totals.",
+          "NetFlow exporter/version/template/sequence state and ingestion receipts."
+        ],
+        [
+          "TEL-014",
+          "sFlow adapter",
+          "missing",
+          "P1",
+          "v1",
+          "L",
+          "No sampled counter/packet ingestion or scaling semantics.",
+          "Decode declared sFlow versions and report sampling uncertainty and sequence gaps.",
+          "sFlow agent identity, sample rates, sequence state and normalized records."
+        ],
+        [
+          "TEL-015",
+          "IPFIX adapter",
+          "missing",
+          "P1",
+          "v1",
+          "L",
+          "No IPFIX template/enterprise-field handling.",
+          "Handle template expiry, unknown fields and restarts with explicit undecodable/lost evidence.",
+          "Observation domains, template versions and field mappings."
+        ],
+        [
+          "TEL-016",
+          "Log, metric and trace correlation",
+          "missing",
+          "P2",
+          "v2",
+          "XL",
+          "No qualified cross-signal investigation joins.",
+          "Link signals by declared resource/time identities and display uncertain or partial joins.",
+          "Cross-signal identity/time mappings and scoped investigation queries."
+        ],
+        [
+          "TEL-017",
+          "gNMI streaming telemetry",
+          "missing",
+          "P2",
+          "v2",
+          "L",
+          "No supported subscription/encoding/path adapter.",
+          "Reconnect declared subscriptions, preserve gaps and validate paths/units on supported devices.",
+          "Subscription versions, path schemas, sequence/freshness and reconnect state."
+        ],
+        [
+          "TEL-018",
+          "Multi-site collectors and proxies",
+          "partial",
+          "P0",
+          "Production",
+          "XL",
+          "Site-scoped collectors exist; distributed partition/buffering and repair are unqualified.",
+          "Partition a supported site, bound buffering and resume without cross-site leakage or false health.",
+          "Site transport identities, queue quotas, replay cursors and health evidence."
+        ],
+        [
+          "TEL-019",
+          "Collector upgrade lifecycle",
+          "missing",
+          "P1",
+          "v1",
+          "L",
+          "No staged binary/plugin compatibility upgrade controller.",
+          "Upgrade a declared canary and roll back on health loss with exact artifact identity.",
+          "Collector artifact/version compatibility, rollout cohorts and rollback receipts."
+        ],
+        [
+          "TEL-020",
+          "Telemetry backlog recovery throughput",
+          "partial",
+          "P0",
+          "Production",
+          "L",
+          "Original/current-preserving backout and expired consumed-claim retry now retain exact local evidence, independent reviews and complete bounded attempt history under fresh signed authority. Installed native-spool retry uses test keys/API doubles. Postbackout reconciliation/restart, expired approval/unclaimed-source renewal, production custody/holds, duplicate/rejected-record handling and measured live drain/recovery remain incomplete.",
+          "Drain the declared outage backlog while preserving live ingestion and response deadlines; distinguish newest accepted-source age from independently measured oldest queued age.",
+          "Separate per-source queued age/bytes, accepted-source freshness, drain rates and capacity qualification evidence."
+        ],
+        [
+          "TEL-021",
+          "Duplicate, delayed and out-of-order telemetry",
+          "partial",
+          "P0",
+          "Pilot",
+          "M",
+          "Detector tests exist; full producer/store replay contract remains unqualified.",
+          "Replay duplicates and stale samples across restart; stale evidence cannot clear a current occurrence.",
+          "Sample identity/time/sequence contracts and accepted/rejected replay evidence."
+        ],
+        [
+          "TEL-022",
+          "Retained device check evidence history",
+          "implemented",
+          "P0",
+          "Pilot",
+          "M",
+          "Retained accepting-definition history exists; installed provenance/retention/browser/storage qualification remains open.",
+          "Read chronological/exact-check evidence with original admission/profile provenance and current site authorization.",
+          "Existing immutable observation receipts with original profile/collector-definition provenance and scoped chronological history."
+        ]
+      ]
+    },
+    {
+      "id": "DET",
+      "name": "E1. Deterministic detection and alert policy",
+      "engine": "Monitoring",
+      "requirements": [
+        "F-006",
+        "F-007",
+        "F-014",
+        "F-015",
+        "F-016",
+        "F-038",
+        "F-039"
+      ],
+      "acceptance": [
+        "AC-06",
+        "AC-07",
+        "AC-12",
+        "AC-25",
+        "AC-26",
+        "AC-27",
+        "AC-32"
+      ],
+      "references": [
+        "backend/internal/platform/events.go",
+        "backend/internal/platform/metric_conditions.go",
+        "backend/internal/platform/metric_coverage.go",
+        "backend/internal/platform/metric_conditions_test.go",
+        "docs/METRIC_CONDITIONS.md",
+        "docs/NUMERIC_EVIDENCE_COVERAGE.md",
+        "backend/internal/platform/monitoring_timeline.go",
+        "docs/MONITORING_TIMELINE.md"
+      ],
+      "dependencies": [
+        "Fresh ordered source evidence and exact condition identities",
+        "Immutable policy versions and reviewed effective intervals",
+        "Durable receipts, detector state and original response deadlines"
+      ],
+      "security": [
+        "Recheck current workspace/site authority at read, execution and export; bound inputs, work and retained data.",
+        "Keep secrets in local credential references; record approvals and outcomes without manufacturing health or delivery.",
+        "Never convert missing data into zero or stale/retired evidence into a fresh clear.",
+        "Policy previews must be bounded, side-effect free and explicit about unknown evidence and applied versions."
+      ],
+      "api_database": "Current event ingress, policy/condition proposal/approval/retirement and alert APIs retain source and assessed state. Rates, enums and compound conditions require explicitly versioned semantics and evidence.",
+      "competitors": [
+        "Zabbix",
+        "Checkmk",
+        "Prometheus"
+      ],
+      "features": [
+        [
+          "DET-001",
+          "Event normalization",
+          "implemented",
+          "P0",
+          "Pilot",
+          "M",
+          "Installed producer schema/version and malformed-input acceptance remain unqualified.",
+          "Normalize approved source events with stable resource/severity/provenance; reject invalid envelopes before receipt.",
+          "Existing event envelope/source mapping and retained normalization version."
+        ],
+        [
+          "DET-002",
+          "Event deduplication and occurrence identity",
+          "implemented",
+          "P0",
+          "Pilot",
+          "M",
+          "Concurrent live ingress/restart qualification remains open.",
+          "Duplicate and reordered events must retain one logical response occurrence and original obligations.",
+          "Existing receipts/dedup keys/occurrence transitions and replay evidence."
+        ],
+        [
+          "DET-003",
+          "Severity and alert policy governance",
+          "implemented",
+          "P0",
+          "Pilot",
+          "M",
+          "Real policy approval/change and source-version qualification remain open.",
+          "Apply the exact independently approved policy and retain assessed versus reported severity.",
+          "Existing immutable policies/approval/effective versions and alert evidence."
+        ],
+        [
+          "DET-004",
+          "Numeric threshold detection",
+          "implemented",
+          "P0",
+          "Pilot",
+          "M",
+          "Selected real series/units and store failure qualification remain open.",
+          "Breach and clear exact approved series with fresh valid values; missing samples cannot become zero.",
+          "Existing numeric rule versions and retained sampled evidence."
+        ],
+        [
+          "DET-005",
+          "Hysteresis and sampled windows",
+          "implemented",
+          "P0",
+          "Pilot",
+          "M",
+          "Live timing/jitter/restart and threshold-profile qualification remain open.",
+          "Test oscillation, delayed samples and restart; clear only after the declared fresh window.",
+          "Existing condition window/hysteresis state and sample/time evidence."
+        ],
+        [
+          "DET-006",
+          "Missing and untrusted evidence alarms",
+          "implemented",
+          "P0",
+          "Pilot",
+          "M",
+          "Live disconnect and per-rule retirement qualification remain open.",
+          "Raise evidence-loss concern when selected values disappear despite heartbeat; retain breach independently.",
+          "Existing coverage rule state, freshness and uncertainty transitions."
+        ],
+        [
+          "DET-007",
+          "Rate-of-change detection",
+          "missing",
+          "P1",
+          "v1",
+          "M",
+          "No approved rate-of-change rule semantics.",
+          "Evaluate slope using declared sampling/timestamp rules; gaps and resets remain unknown.",
+          "Versioned derivative rule, units/time horizon and contributing samples."
+        ],
+        [
+          "DET-008",
+          "Counter-rate calculations",
+          "missing",
+          "P1",
+          "v1",
+          "M",
+          "No qualified wrap/reset/discontinuity rate evaluator.",
+          "Handle declared widths, resets and missed intervals without false traffic spikes.",
+          "Counter width/reset metadata, discontinuity marker and rate evidence."
+        ],
+        [
+          "DET-009",
+          "Compound and enum conditions",
+          "missing",
+          "P1",
+          "v1",
+          "L",
+          "No versioned multi-signal Boolean/enum condition evaluator.",
+          "Evaluate approved compounds with explicit three-valued unknown semantics and timing windows.",
+          "Expression schema, operand provenance and deterministic evaluation history."
+        ],
+        [
+          "DET-010",
+          "Alert storm control",
+          "partial",
+          "P0",
+          "Production",
+          "L",
+          "Bounded worker/dedup controls do not prove storm fairness and operational throughput.",
+          "Apply a declared storm workload without losing critical response deadlines; disclose throttled/coalesced events.",
+          "Admission/fairness policies, storm measurements and retained suppression counters."
+        ],
+        [
+          "DET-011",
+          "Explainable suppression and maintenance",
+          "partial",
+          "P1",
+          "v1",
+          "L",
+          "Maintenance/source policy foundations lack complete explainable event suppression.",
+          "Show exact scope/reason/expiry and retained evidence for each suppression; unknown dependencies cannot hide faults.",
+          "Suppression decisions, policy/version/window and operator review."
+        ],
+        [
+          "DET-012",
+          "Dynamic thresholds",
+          "missing",
+          "P2",
+          "v2",
+          "L",
+          "No governed baseline training/threshold revision.",
+          "Evaluate baseline quality with missing-data treatment and reversible operator approval.",
+          "Baseline cohorts, candidate thresholds, evaluation metrics and approval versions."
+        ],
+        [
+          "DET-013",
+          "Anomaly detection",
+          "missing",
+          "P2",
+          "v2",
+          "XL",
+          "No measured anomaly model or feedback lifecycle.",
+          "Measure false positives and misses on held-out operational data and expose confidence/limitations.",
+          "Model/data versions, anomaly evidence, feedback and validation cohorts."
+        ],
+        [
+          "DET-014",
+          "Condition proposal, preview and retirement",
+          "implemented",
+          "P0",
+          "Pilot",
+          "M",
+          "Installed operator/authority and lifecycle behavior remain unqualified.",
+          "Preview without side effects; retire exact versions and prevent historical samples reviving them.",
+          "Existing condition proposals/preview/approval/retirement histories."
+        ],
+        [
+          "DET-015",
+          "Replay-safe detection through worker restart",
+          "partial",
+          "P0",
+          "Pilot",
+          "L",
+          "Domain checks exist; live transaction/lease/restart proof remains open.",
+          "Crash during event processing and preserve occurrence identity, state and response deadlines.",
+          "Durable processed receipts/state versions and live restart traces."
+        ],
+        [
+          "DET-016",
+          "Monitoring change and detector journal",
+          "implemented",
+          "P0",
+          "Pilot",
+          "M",
+          "Append-only transitions exist; full interval reconstruction and live sequencing remain unqualified.",
+          "Retain exact profile/baseline/transition/retirement order with receipt-driven recovery and monotonic commit sequence.",
+          "Existing monitoring journal, detector transitions and profile snapshots."
+        ],
+        [
+          "DET-017",
+          "Ingress mapping quarantine and reviewed replay",
+          "implemented",
+          "P0",
+          "Pilot",
+          "M",
+          "Repair/replay exists; actual upstream reconciliation and concurrent authority remain unqualified.",
+          "Quarantine invalid identities/order/clocks and replay only after authorized repair without a duplicate occurrence.",
+          "Existing quarantine reason/evidence, repaired source mappings and replay receipts."
+        ]
+      ]
+    },
+    {
+      "id": "INT",
+      "name": "E2/F. Correlation, service intelligence and SLOs",
+      "engine": "Intelligence",
+      "requirements": [
+        "F-013",
+        "F-015",
+        "F-016",
+        "F-024",
+        "F-028",
+        "F-039",
+        "F-042"
+      ],
+      "acceptance": [
+        "AC-11",
+        "AC-27",
+        "AC-33",
+        "AC-37",
+        "AC-41"
+      ],
+      "references": [
+        "backend/internal/platform/service_context.go",
+        "backend/internal/platform/service_context_test.go",
+        "backend/internal/platform/incident_links.go",
+        "docs/SERVICE_CONTEXT.md",
+        "docs/DETECTION_AND_RELIABILITY.md"
+      ],
+      "dependencies": [
+        "Owned service catalogues and validated component/graph relationships",
+        "Qualified service signals and unknown-interval semantics",
+        "Versioned evaluation policies and measured inference quality"
+      ],
+      "security": [
+        "Recheck current workspace/site authority at read, execution and export; bound inputs, work and retained data.",
+        "Keep secrets in local credential references; record approvals and outcomes without manufacturing health or delivery.",
+        "Inference must retain provenance/confidence and cannot suppress faults solely on an unqualified dependency.",
+        "SLO denominators must retain no-data intervals, policy changes and exclusions without inventing availability."
+      ],
+      "api_database": "Current service catalogue/component-link and incident impact/urgency APIs retain manual assessed context. A graph/correlation engine and service interval/SLO/error-budget entities are not implemented.",
+      "competitors": [
+        "ScienceLogic",
+        "BigPanda",
+        "Datadog"
+      ],
+      "features": [
+        [
+          "INT-001",
+          "Cross-device event correlation",
+          "missing",
+          "P1",
+          "v1",
+          "XL",
+          "No bounded multi-resource correlation engine.",
+          "Group declared related faults with retained members, reasons and uncertainty; unrelated critical faults remain visible.",
+          "Correlation policies/groups, member occurrence IDs and explainable decisions."
+        ],
+        [
+          "INT-002",
+          "Manual service catalogue and component links",
+          "implemented",
+          "P0",
+          "Pilot",
+          "M",
+          "Installed ownership/link review and source reconciliation remain unqualified.",
+          "Review current owned components and record incident impact without claiming discovered topology.",
+          "Existing service/component links and scoped impact/urgency assessments."
+        ],
+        [
+          "INT-003",
+          "Dependency-based correlation",
+          "missing",
+          "P1",
+          "v1",
+          "XL",
+          "No qualified dependency evaluator for grouping/suppression.",
+          "Use a versioned verified dependency graph; stale or unverified edges cannot justify hiding failures.",
+          "Dependency graph versions, propagation rules and evidence-bound correlation decisions."
+        ],
+        [
+          "INT-004",
+          "Root-cause analysis",
+          "missing",
+          "P1",
+          "v1",
+          "XL",
+          "No evidence-based causal hypothesis evaluation.",
+          "Evaluate declared fault cases and distinguish candidate cause from independently confirmed cause.",
+          "Causal hypotheses, supporting/contradicting evidence and confidence/review records."
+        ],
+        [
+          "INT-005",
+          "Service dependency intelligence",
+          "partial",
+          "P1",
+          "v1",
+          "XL",
+          "Manual links exist; functional dependencies, redundancy and automatic service state evaluation are absent.",
+          "Evaluate supported AND/OR dependencies, cycles and unknown inputs without false service restoration.",
+          "Typed dependency rules, graph versions and service evaluation evidence."
+        ],
+        [
+          "INT-006",
+          "Probable-cause ranking",
+          "missing",
+          "P2",
+          "v2",
+          "L",
+          "No measured ranking and operator feedback loop.",
+          "Rank candidate causes against labelled incidents and expose evidence, confidence and omissions.",
+          "Ranking policy/model versions, cohorts, scores and confirmed outcomes."
+        ],
+        [
+          "INT-007",
+          "Automatic incident recurrence detection",
+          "missing",
+          "P2",
+          "v2",
+          "L",
+          "Problem cohorts exist; automatic recurrence matching is absent.",
+          "Identify repeated supported fault signatures with explainable matching and reviewed grouping.",
+          "Recurrence signatures/cohorts, evaluation metrics and operator decisions."
+        ],
+        [
+          "INT-008",
+          "Service impact assessment",
+          "partial",
+          "P1",
+          "v1",
+          "L",
+          "Recorded operator impact exists; automated validated dependency impact is absent.",
+          "Show separate observed, inferred and operator-confirmed impact with graph/version provenance.",
+          "Existing incident assessment plus computed impact snapshots and provenance."
+        ],
+        [
+          "INT-009",
+          "Service availability interval engine",
+          "missing",
+          "P1",
+          "v1",
+          "XL",
+          "No authoritative service interval/unknown/exclusion calculation.",
+          "Rebuild availability from immutable evidence and represent no-data, degraded and unverified intervals explicitly.",
+          "Service interval ledger, evaluation policy and exclusion/provenance records."
+        ],
+        [
+          "INT-010",
+          "SLI and SLO definitions",
+          "missing",
+          "P1",
+          "v1",
+          "L",
+          "No governed service objective, denominator or window entities.",
+          "Version approved objectives and compute SLIs with documented missing-data/exclusion rules.",
+          "SLI formulas, SLO versions, windows and eligible interval references."
+        ],
+        [
+          "INT-011",
+          "Error-budget calculation",
+          "missing",
+          "P1",
+          "v1",
+          "L",
+          "No trusted budget consumption calculation.",
+          "Recompute a declared objective's budget from exact eligible intervals and retain policy changes.",
+          "Budget periods, consumption entries, exclusions and calculation versions."
+        ],
+        [
+          "INT-012",
+          "Error-budget burn-rate alerts",
+          "missing",
+          "P1",
+          "v1",
+          "L",
+          "No multi-window burn-rate detection or response contract.",
+          "Trigger declared multi-window burn alerts with deterministic restart and unknown-input behavior.",
+          "Burn-rule versions, window evidence and linked alert occurrences."
+        ],
+        [
+          "INT-013",
+          "Historical SLA and service-level intelligence",
+          "partial",
+          "P1",
+          "v1",
+          "XL",
+          "Incident metadata reports do not establish contractual availability or SLA compliance.",
+          "Calculate an approved service contract using qualified intervals and explicitly report unverifiable periods.",
+          "SLA contract versions, eligibility/exclusions, interval references and compliance results."
+        ],
+        [
+          "INT-014",
+          "Maintenance impact simulation",
+          "missing",
+          "P1",
+          "v1",
+          "L",
+          "No governed dependency simulation of proposed maintenance.",
+          "Simulate exact graph/version and outage scope without side effects; disclose unsupported/unknown dependencies.",
+          "Simulation plans, input graph snapshots and impact result artifacts."
+        ],
+        [
+          "INT-015",
+          "Independent operational truth model",
+          "partial",
+          "P0",
+          "Pilot",
+          "L",
+          "Several workflows distinguish observations/assessment; uniform API/timeline truth labels remain incomplete.",
+          "Trace one incident through observed, inferred, operator-confirmed, external-confirmed and unknown states; inferred recovery cannot display as verified.",
+          "Evidence provenance/confidence and verification state across incident/service APIs."
+        ]
+      ]
+    },
+    {
+      "id": "OPS",
+      "name": "F. Incident, problem, change and NOC workflows",
+      "engine": "Operations",
+      "requirements": [
+        "F-017",
+        "F-019",
+        "F-020",
+        "F-021",
+        "F-022",
+        "F-023"
+      ],
+      "acceptance": [
+        "AC-11",
+        "AC-12",
+        "AC-16",
+        "AC-24",
+        "AC-26",
+        "AC-29",
+        "AC-42"
+      ],
+      "references": [
+        "backend/internal/platform/actions.go",
+        "backend/internal/platform/problems.go",
+        "backend/internal/platform/major_incidents.go",
+        "backend/internal/platform/response_commitments.go",
+        "docs/PROBLEM_MANAGEMENT.md",
+        "docs/MAJOR_INCIDENTS.md",
+        "docs/RESPONSE_COORDINATION.md",
+        "backend/internal/platform/response_context.go",
+        "docs/RESPONSE_READINESS.md"
+      ],
+      "dependencies": [
+        "Current eligible ownership and scoped evidence",
+        "Independent reviews, original commitments and observable recovery",
+        "Local operational ownership and integration authority"
+      ],
+      "security": [
+        "Recheck current workspace/site authority at read, execution and export; bound inputs, work and retained data.",
+        "Keep secrets in local credential references; record approvals and outcomes without manufacturing health or delivery.",
+        "Reauthorize replay and handoff; acknowledgement, assignment, delivery and recovery remain separate facts.",
+        "Restricted notes, independent approvals and irreversible change/recovery actions require explicit scoped authority."
+      ],
+      "api_database": "Current incident/problem/major/maintenance/handover/runbook APIs use optimistic versions and retained scoped timelines. Native change/carrier/simulation and delivery workflows require new governed records and APIs.",
+      "competitors": [
+        "ServiceNow",
+        "PagerDuty"
+      ],
+      "features": [
+        [
+          "OPS-001",
+          "Incident lifecycle and timeline",
+          "implemented",
+          "P0",
+          "Pilot",
+          "M",
+          "Live source-to-incident and independently validated closure remain unqualified.",
+          "Create, assign, hand over and close a scoped incident using current versions and retained recovery evidence.",
+          "Existing incident/action/timeline/version records and installed trace."
+        ],
+        [
+          "OPS-002",
+          "Problem investigations",
+          "implemented",
+          "P0",
+          "Pilot",
+          "M",
+          "Installed review, linked-incident integration and corrective outcome qualification remain open.",
+          "Review cause/workaround independently and close only with required corrective evidence.",
+          "Existing problem/evidence/review/corrective-work APIs."
+        ],
+        [
+          "OPS-003",
+          "Known-error database",
+          "implemented",
+          "P1",
+          "v1",
+          "M",
+          "Real recurrence linking/search and access qualification remain open.",
+          "Publish reviewed known errors and link scoped incidents without exposing restricted evidence.",
+          "Existing known-error/version/workaround records and link/search evidence."
+        ],
+        [
+          "OPS-004",
+          "Major incident command",
+          "implemented",
+          "P0",
+          "Pilot",
+          "L",
+          "Actual command staffing, communication delivery and live handover remain unqualified.",
+          "Exercise command roles, cadence, workstreams, recovery validation and reviewed stand-down.",
+          "Existing major-command/commitment/handover histories and installed receipts."
+        ],
+        [
+          "OPS-005",
+          "Owner assignment and response handover",
+          "implemented",
+          "P0",
+          "Pilot",
+          "M",
+          "Real eligibility/commit races and operator handover remain unqualified.",
+          "Assign eligible current owners; preserve original obligations and reject stale/unauthorized handoff.",
+          "Existing ownership/version/commitment/timeline records."
+        ],
+        [
+          "OPS-006",
+          "Maintenance windows",
+          "implemented",
+          "P0",
+          "Pilot",
+          "M",
+          "Installed overlap/expiry and suppression qualification remain open.",
+          "Apply exact scoped windows and retain observations; expired maintenance cannot suppress new faults.",
+          "Existing maintenance intervals and policy/evidence references."
+        ],
+        [
+          "OPS-007",
+          "Native change-management lifecycle",
+          "missing",
+          "P1",
+          "v1",
+          "L",
+          "Maintenance records are not governed native changes.",
+          "Track proposed, approved, executed, validated and reviewed changes with exact implementation/backout artifacts.",
+          "Change entities, artifact versions, lifecycle transitions and review receipts."
+        ],
+        [
+          "OPS-008",
+          "Change approval workflow",
+          "missing",
+          "P1",
+          "v1",
+          "M",
+          "No independent approval tied to exact change scope/artifacts.",
+          "Reject self/stale/unauthorized approval and invalidate approval when scoped content changes.",
+          "Change approval versions, separation-of-duty and expiry state."
+        ],
+        [
+          "OPS-009",
+          "Change scheduling",
+          "missing",
+          "P1",
+          "v1",
+          "M",
+          "No governed change calendar and execution windows.",
+          "Schedule exact approved changes with timezone and maintenance coordination; execution outside authority is rejected.",
+          "Change schedule occurrences, windows and maintenance bindings."
+        ],
+        [
+          "OPS-010",
+          "Change risk assessment",
+          "missing",
+          "P1",
+          "v1",
+          "L",
+          "No evidence-backed risk assessment or review policy.",
+          "Assess approved scope against dependencies and backout evidence while exposing unknowns.",
+          "Versioned risk assessments, evidence, policy and review decisions."
+        ],
+        [
+          "OPS-011",
+          "Change collision detection",
+          "missing",
+          "P2",
+          "v2",
+          "L",
+          "No shared-resource/dependency collision evaluation.",
+          "Detect overlapping supported changes on shared resources and preserve explainable conflict evidence.",
+          "Change resource/dependency bindings and collision evaluation records."
+        ],
+        [
+          "OPS-012",
+          "Supplier and carrier tickets",
+          "missing",
+          "P2",
+          "v2",
+          "L",
+          "External links exist; supplier ticket ownership/sync/deadlines are absent.",
+          "Create and reconcile a declared carrier ticket without duplicate side effects or lost deadlines.",
+          "Supplier identity, external ticket/version mapping and durable sync receipts."
+        ],
+        [
+          "OPS-013",
+          "Runbook guidance and reviewed completion",
+          "implemented",
+          "P0",
+          "Pilot",
+          "M",
+          "Installed procedure quality, operator completion and recovery linkage remain unqualified.",
+          "Present the exact scoped runbook and retain evidence-backed step completion without assuming remote execution.",
+          "Existing runbook versions and incident completion/evidence records."
+        ],
+        [
+          "OPS-014",
+          "Scheduled workers and response commitments",
+          "implemented",
+          "P0",
+          "Pilot",
+          "M",
+          "Real concurrent transaction/fencing and restart qualification remain open.",
+          "Crash a worker and preserve due commitments with current authority and bounded retries.",
+          "Existing durable jobs, leases, commitment deadlines and outcome histories."
+        ],
+        [
+          "OPS-015",
+          "Bulk triage and safe replay",
+          "implemented",
+          "P0",
+          "Pilot",
+          "M",
+          "Focused browser checks exist; installed full-console and cross-device attempt recovery remain open.",
+          "Repeat reviewed acknowledgments/assignments after ambiguous response and recover only verified per-record outcomes.",
+          "Existing batch identity/version/result journal; durable attempt retrieval extension."
+        ],
+        [
+          "OPS-016",
+          "Incident link and evidence governance",
+          "implemented",
+          "P0",
+          "Pilot",
+          "M",
+          "Installed restricted-evidence and stale-reference qualification remain open.",
+          "Link only currently authorized records; preserve historical evidence without granting source access.",
+          "Existing scoped links/reviews/evidence provenance and version checks."
+        ],
+        [
+          "OPS-017",
+          "Training and simulation lifecycle",
+          "partial",
+          "P2",
+          "v2",
+          "L",
+          "Labelled development training exists; production-safe scenarios/scoring/replay are absent.",
+          "Run isolated training scenarios without real pages or privileged actions and retain scored replay.",
+          "Training scenario/version/session/score entities and execution isolation."
+        ],
+        [
+          "OPS-018",
+          "Incident response-readiness projection",
+          "implemented",
+          "P0",
+          "Pilot",
+          "M",
+          "Permitted totals/deadlines exist; installed workflow and complete recovery validation remain unqualified.",
+          "Show all permitted active obligations and current recovery/stand-down requirements, with restricted/history labels.",
+          "Existing response commitments/readiness snapshots and canonical validation links."
+        ]
+      ]
+    },
+    {
+      "id": "CFG",
+      "name": "G. Network configuration management",
+      "engine": "Operations",
+      "requirements": [
+        "F-026",
+        "F-029",
+        "F-043",
+        "F-044"
+      ],
+      "acceptance": [
+        "AC-31",
+        "AC-36",
+        "AC-39",
+        "AC-43"
+      ],
+      "references": [
+        "docs/CONNECTOR_ENGINEERING.md",
+        "docs/IMPLEMENTATION_ROADMAP.md",
+        "docs/THREAT_MODEL.md",
+        "docs/TESTING_AND_ACCEPTANCE.md"
+      ],
+      "dependencies": [
+        "Supported device acquisition/restore adapters",
+        "Protected versioned configuration storage",
+        "Approved isolated privileged execution and target validation"
+      ],
+      "security": [
+        "Recheck current workspace/site authority at read, execution and export; bound inputs, work and retained data.",
+        "Keep secrets in local credential references; record approvals and outcomes without manufacturing health or delivery.",
+        "Protect configuration secrets and encryption keys; redact before operator diffs/exports.",
+        "Bind restore/deploy approval to exact device, artifact hash, current authority, timeout and verified backout."
+      ],
+      "api_database": "No device configuration API/store exists. Add workspace/device-bound version manifests, protected content references, redacted diffs, scheduling/drift records and separate reviewed execution/verification receipts.",
+      "competitors": [
+        "Oxidized",
+        "SolarWinds"
+      ],
+      "features": [
+        [
+          "CFG-001",
+          "Network configuration acquisition engine",
+          "missing",
+          "P1",
+          "v1",
+          "XL",
+          "No supported device configuration collector or protected repository.",
+          "Acquire an approved device configuration with exact target/artifact identity and protected secret handling.",
+          "Device acquisition jobs, protected artifact references and provenance manifests."
+        ],
+        [
+          "CFG-002",
+          "Versioned configuration repository and snapshots",
+          "missing",
+          "P1",
+          "v1",
+          "L",
+          "No immutable device configuration versions or snapshot retention.",
+          "Retain exact immutable snapshots with source/time/hash and scoped encrypted access.",
+          "Configuration versions, encrypted objects, manifests and retention/hold mappings."
+        ],
+        [
+          "CFG-003",
+          "Configuration comparison and diff",
+          "missing",
+          "P1",
+          "v1",
+          "M",
+          "No structured or redacted configuration comparison.",
+          "Compare exact device versions and redact secrets before display/export while retaining protected originals.",
+          "Redacted diff artifacts, parser versions and source configuration references."
+        ],
+        [
+          "CFG-004",
+          "Configuration drift detection",
+          "missing",
+          "P1",
+          "v1",
+          "L",
+          "Inventory drift does not compare device configuration against approved baseline.",
+          "Detect semantic drift against exact approved baseline and retain unknown acquisition outcomes.",
+          "Baseline versions, normalized configuration evidence and drift occurrences."
+        ],
+        [
+          "CFG-005",
+          "Change attribution and history",
+          "missing",
+          "P1",
+          "v1",
+          "M",
+          "No device change provenance/actor linkage.",
+          "Distinguish observed change from confirmed actor attribution and link authorized change receipts.",
+          "Change history, device/artifact versions and actor/evidence provenance."
+        ],
+        [
+          "CFG-006",
+          "Approved configuration deployment",
+          "missing",
+          "P1",
+          "v1",
+          "XL",
+          "No governed device write adapter or execution gateway.",
+          "Execute only exact approved device/artifact under current authority and fencing; retain partial/unknown outcomes.",
+          "Deployment approvals, execution receipts, fencing and pre/post artifact hashes."
+        ],
+        [
+          "CFG-007",
+          "Configuration compliance policies",
+          "missing",
+          "P2",
+          "v2",
+          "L",
+          "No governed device baseline/compliance evaluator.",
+          "Evaluate exact policy/config versions and disclose unsupported syntax or unknown acquisition.",
+          "Compliance policies, versioned findings, exceptions and evidence."
+        ],
+        [
+          "CFG-008",
+          "Configuration backup scheduling",
+          "missing",
+          "P1",
+          "v1",
+          "M",
+          "No scheduled device collection with missed-backup alarms.",
+          "Run bounded backups for declared devices and track missed/failed/unknown acquisition separately.",
+          "Device backup schedules, due obligations and acquisition receipts."
+        ],
+        [
+          "CFG-009",
+          "Configuration restoration",
+          "missing",
+          "P1",
+          "v1",
+          "XL",
+          "No reviewed device restore or independently checked functional outcome.",
+          "Restore an exact protected backup on a qualification device and verify service behavior before claiming recovery.",
+          "Restore plan/approval/artifact/fencing and independent verification receipts."
+        ],
+        [
+          "CFG-010",
+          "Pre-change and post-change validation",
+          "missing",
+          "P1",
+          "v1",
+          "L",
+          "No declared device/service pre/post validation contract.",
+          "Preserve baseline tests, execute approved change and keep success unverified if health checks fail.",
+          "Versioned validation plans, observations and approval-bound result records."
+        ],
+        [
+          "CFG-011",
+          "Configuration secret redaction",
+          "missing",
+          "P1",
+          "v1",
+          "M",
+          "No protected configuration parser/redaction policy.",
+          "Verify declared secret patterns cannot appear in diffs, logs or exports while authorized restore retains originals.",
+          "Redaction policy/parser versions and protected/unprotected artifact separation."
+        ],
+        [
+          "CFG-012",
+          "Rollback verification",
+          "missing",
+          "P1",
+          "v1",
+          "L",
+          "No exact prior-state rollback execution and independent service validation.",
+          "Force a partial deployment, roll back approved prior configuration and verify dependencies before release.",
+          "Backout artifacts, execution/unknown receipts and independent validation evidence."
+        ]
+      ]
+    },
+    {
+      "id": "AUT",
+      "name": "H. Diagnostics, automation and local AI",
+      "engine": "Operations",
+      "requirements": [
+        "F-029",
+        "F-030",
+        "F-043"
+      ],
+      "acceptance": [
+        "AC-31",
+        "AC-43",
+        "AC-44"
+      ],
+      "references": [
+        "backend/internal/diagnostics/diagnostics.go",
+        "backend/internal/diagnostics/diagnostics_test.go",
+        "docs/LOCAL_DIAGNOSTICS.md",
+        "docs/THREAT_MODEL.md",
+        "docs/IMPLEMENTATION_ROADMAP.md"
+      ],
+      "dependencies": [
+        "Approved local gateway/vault and immutable action artifacts",
+        "Enforceable target/actor/deadline/fencing/containment",
+        "Measured independent validation and reversible recovery paths"
+      ],
+      "security": [
+        "Recheck current workspace/site authority at read, execution and export; bound inputs, work and retained data.",
+        "Keep secrets in local credential references; record approvals and outcomes without manufacturing health or delivery.",
+        "Approval must not authorize arbitrary network execution; remote side effects need stable identities and downstream fencing.",
+        "AI retrieval/actions obey source authorization and remain optional; inference cannot become verified operational truth."
+      ],
+      "api_database": "Local nocctl doctor/support export is bounded and read-only. Device execution needs approval/execution/session/lease/artifact/verification APIs and durable gateway receipts; AI needs scoped retrieval/evaluation records.",
+      "competitors": [
+        "Checkmk",
+        "ServiceNow"
+      ],
+      "features": [
+        [
+          "AUT-001",
+          "Privileged execution gateway",
+          "missing",
+          "P1",
+          "v1",
+          "XL",
+          "No isolated remote execution service with enforceable target/action authority.",
+          "Reject arbitrary destinations/actions, stale approvals and expired fencing; preserve partial or unknown side effects.",
+          "Gateway action/target approvals, stable execution IDs, leases and receipts."
+        ],
+        [
+          "AUT-002",
+          "Vault-backed credential retrieval",
+          "missing",
+          "P1",
+          "v1",
+          "L",
+          "Environment/local secret references do not provide governed per-action vault retrieval.",
+          "Retrieve least-privilege credentials only for an authorized action and revoke access after expiry.",
+          "Credential references, vault policy/lease bindings and redacted access receipts."
+        ],
+        [
+          "AUT-003",
+          "SSH device diagnostics",
+          "missing",
+          "P1",
+          "v1",
+          "L",
+          "No approved device SSH command adapter.",
+          "Run only approved read-only commands against pinned target identity with bounded output/time.",
+          "Command allowlists, host-key bindings, session plans and redacted results."
+        ],
+        [
+          "AUT-004",
+          "Audited device sessions",
+          "missing",
+          "P1",
+          "v1",
+          "L",
+          "No device session transcript/custody lifecycle.",
+          "Record authorized command/output provenance and protect secrets with retained session audit.",
+          "Session IDs, target/actor authority, transcript artifacts and retention controls."
+        ],
+        [
+          "AUT-005",
+          "Approved remote commands",
+          "missing",
+          "P1",
+          "v1",
+          "L",
+          "No immutable approved remote action definition.",
+          "Bind approval to exact command/artifact/target and reject replay under revoked authority.",
+          "Action definitions, approval versions, execution IDs and idempotency receipts."
+        ],
+        [
+          "AUT-006",
+          "Execution isolation and containment",
+          "missing",
+          "P1",
+          "v1",
+          "XL",
+          "No remote execution sandbox, resource bounds or containment.",
+          "Contain a runaway action with defined CPU/output/network limits and verified cancellation semantics.",
+          "Execution policies, resource limits, cancellation/fencing and containment receipts."
+        ],
+        [
+          "AUT-007",
+          "Execution timeout and stale-holder fencing",
+          "missing",
+          "P1",
+          "v1",
+          "L",
+          "No downstream device operation authority/fencing enforcement.",
+          "Expire a lease mid-action; the stale executor cannot initiate another authorized effect.",
+          "Monotonic deadlines, fencing tokens and gateway-enforced operation receipts."
+        ],
+        [
+          "AUT-008",
+          "Automated remediation",
+          "missing",
+          "P2",
+          "v2",
+          "XL",
+          "No approved bounded automation using qualified recovery actions.",
+          "Run one declared remediation only after gateway/approval/credential prerequisites pass; ambiguous results remain unverified.",
+          "Remediation policies, trigger evidence, action approvals and verified outcomes."
+        ],
+        [
+          "AUT-009",
+          "Remediation rollback",
+          "missing",
+          "P2",
+          "v2",
+          "XL",
+          "No approved backout orchestration or service verification.",
+          "Force partial remediation and validate exact approved backout with independent health checks.",
+          "Backout plans/artifacts, execution receipts and service verification evidence."
+        ],
+        [
+          "AUT-010",
+          "Local platform diagnostics and support export",
+          "implemented",
+          "P0",
+          "Pilot",
+          "M",
+          "Installed permission/redaction and actual deployment checks remain unqualified.",
+          "Run bounded read-only diagnostics and export authorized redacted support evidence.",
+          "Existing nocctl doctor/support manifest and source/config identities."
+        ],
+        [
+          "AUT-011",
+          "Local AI investigation assistant",
+          "missing",
+          "P3",
+          "Optional",
+          "XL",
+          "No optional authorized retrieval/model/evaluation workflow.",
+          "Evaluate recommendations with source authorization, citations and uncertainty; operate fully with AI disabled.",
+          "Model/retrieval/data versions, scoped evidence citations and evaluation results."
+        ],
+        [
+          "AUT-012",
+          "AI-assisted remediation with approval",
+          "missing",
+          "P3",
+          "Optional",
+          "XL",
+          "No evaluated AI proposal path bound to governed execution.",
+          "Treat AI output as a proposal and require exact current human approval and gateway controls.",
+          "Proposal/evidence/model versions linked to immutable approved actions."
+        ],
+        [
+          "AUT-013",
+          "Predictive operational analytics",
+          "missing",
+          "P3",
+          "Optional",
+          "XL",
+          "No validated predictive model and uncertainty reporting.",
+          "Evaluate held-out forecasts against operational outcomes with known limits and missing-data handling.",
+          "Model/cohort versions, confidence intervals and feedback evidence."
+        ]
+      ]
+    },
+    {
+      "id": "PAG",
+      "name": "I. Paging, on-call and stakeholder delivery",
+      "engine": "Operations",
+      "requirements": [
+        "F-018",
+        "F-019",
+        "F-033",
+        "F-038"
+      ],
+      "acceptance": [
+        "AC-13",
+        "AC-20",
+        "AC-25",
+        "AC-29"
+      ],
+      "references": [
+        "backend/internal/platform/paging.go",
+        "backend/internal/platform/callbacks.go",
+        "backend/internal/platform/oncall_calendar.go",
+        "backend/internal/platform/paging_reconciliation.go",
+        "docs/RESPONSE_COORDINATION.md",
+        "docs/ONCALL_CALENDARS.md",
+        "docs/WATCHDOG.md",
+        "watchdog/watchdog.py",
+        "artifacts/verification/watchdog-freshness-020.json"
+      ],
+      "dependencies": [
+        "Commissioned local gateways and independent fallback recipients",
+        "Eligible responder/duty identities and stable delivery references",
+        "Fresh endpoint readiness, durable deadlines and authenticated callbacks"
+      ],
+      "security": [
+        "Recheck current workspace/site authority at read, execution and export; bound inputs, work and retained data.",
+        "Keep secrets in local credential references; record approvals and outcomes without manufacturing health or delivery.",
+        "Transport acceptance, confirmed delivery and human engagement must never be conflated.",
+        "Lost responses retain ambiguity; enforce duplicate-risk review, original deadlines and independent failure domains."
+      ],
+      "api_database": "Current routes/calendar/intents/reconciliation/callback APIs persist notification metadata and delivery history. Native channel adapters, stakeholder directories/publication and push registration require new scoped transport contracts.",
+      "competitors": [
+        "PagerDuty"
+      ],
+      "features": [
+        [
+          "PAG-001",
+          "On-call schedules and eligible duty selection",
+          "implemented",
+          "P0",
+          "Pilot",
+          "M",
+          "Real identity/availability and installed route selection remain unqualified.",
+          "Select currently eligible scoped primary/secondary/fallback duty and reject revoked or ended duties.",
+          "Existing duty/routes/eligibility versions and selection evidence."
+        ],
+        [
+          "PAG-002",
+          "Weekly and alternating rotations",
+          "implemented",
+          "P0",
+          "Pilot",
+          "M",
+          "Installed calendar/browser and mixed-version qualification remain open.",
+          "Project exact rotation occurrences and preserve stable duty identity through replay.",
+          "Existing immutable calendar/rotation occurrences and projection history."
+        ],
+        [
+          "PAG-003",
+          "Timezone and DST decisions",
+          "implemented",
+          "P0",
+          "Pilot",
+          "M",
+          "Live operator/timezone data compatibility remains unqualified.",
+          "Exercise skipped/repeated hours with approved explicit decisions and correct UTC duty boundaries.",
+          "Existing timezone/DST policies, exception reviews and occurrence identities."
+        ],
+        [
+          "PAG-004",
+          "Exceptions and atomic replacement shifts",
+          "implemented",
+          "P0",
+          "Pilot",
+          "M",
+          "Real commit races/cutover and coverage-loss qualification remain open.",
+          "Cut over or withdraw exact replacement duties atomically; preserve attempted-page identity.",
+          "Existing replacement approvals, source-duty loss review and cutoff receipts."
+        ],
+        [
+          "PAG-005",
+          "Primary, secondary and fallback paging",
+          "implemented",
+          "P0",
+          "Pilot",
+          "L",
+          "Actual recipient delivery/engagement and independent fallback remain unqualified.",
+          "Dispatch to declared recipients and demonstrate fallback when the primary gateway is unavailable.",
+          "Existing route/intents/attempt histories plus commissioned gateway/recipient evidence."
+        ],
+        [
+          "PAG-006",
+          "Acknowledgment deadlines and escalation",
+          "implemented",
+          "P0",
+          "Pilot",
+          "M",
+          "Live acknowledgment/escalation races and restart qualification remain open.",
+          "Race acknowledgment with escalation; preserve original deadlines and exactly recorded outcomes.",
+          "Existing due commitments, acknowledgment states and escalation receipts."
+        ],
+        [
+          "PAG-007",
+          "Retry, lease and ambiguous outcome handling",
+          "implemented",
+          "P0",
+          "Pilot",
+          "L",
+          "Real accepted-but-response-lost and stale-worker gateway tests remain unqualified.",
+          "Lose a gateway response after acceptance; retain delivery uncertainty and original obligations.",
+          "Existing attempts/leases/delivery references and ambiguity history."
+        ],
+        [
+          "PAG-008",
+          "Authenticated gateway callbacks",
+          "implemented",
+          "P0",
+          "Pilot",
+          "M",
+          "Actual gateway authentication/replay and ordering qualification remain open.",
+          "Reject forged/stale/mismatched callbacks and distinguish transport, delivery and human acknowledgment.",
+          "Existing callback signatures/nonces/timestamps and matched delivery receipts."
+        ],
+        [
+          "PAG-009",
+          "Reviewed final-fallback resend",
+          "implemented",
+          "P0",
+          "Pilot",
+          "M",
+          "Real duplicate-risk review and recipient evidence remain unqualified.",
+          "Independently approve a resend with new delivery identity while retaining historical deadlines/callback boundaries.",
+          "Existing resend proposals/reviews, attempt links and original obligations."
+        ],
+        [
+          "PAG-010",
+          "SMTP delivery through local gateway",
+          "partial",
+          "P0",
+          "Pilot",
+          "L",
+          "HTTPS transport exists; no native SMTP adapter or commissioned mail delivery.",
+          "Commission the selected local gateway and confirm recipient delivery versus accepted/unknown mail outcome.",
+          "Gateway channel capability/version, dispatch references and recipient receipts."
+        ],
+        [
+          "PAG-011",
+          "SMS delivery through local gateway",
+          "partial",
+          "P0",
+          "Pilot",
+          "L",
+          "No native SMS adapter or commissioned SMS recipient path.",
+          "Verify selected SMS gateway delivery receipts and unavailable/ambiguous fallback behavior.",
+          "SMS gateway capability, dispatch/delivery evidence and redacted recipient mapping."
+        ],
+        [
+          "PAG-012",
+          "Voice calling through local gateway",
+          "partial",
+          "P0",
+          "Pilot",
+          "L",
+          "No native voice adapter or qualified responder engagement.",
+          "Verify call acceptance, connection and human acknowledgment separately on the selected gateway.",
+          "Voice transport/engagement event mappings and authenticated receipts."
+        ],
+        [
+          "PAG-013",
+          "Telegram integration",
+          "missing",
+          "P1",
+          "v1",
+          "M",
+          "No declared native or gateway-owned Telegram connector qualification.",
+          "Verify scoped chat destinations, receipt limits and fallback when Telegram is unavailable.",
+          "Channel capability/config approvals and destination/delivery mappings."
+        ],
+        [
+          "PAG-014",
+          "Microsoft Teams integration",
+          "missing",
+          "P1",
+          "v1",
+          "M",
+          "No declared native or gateway-owned Teams connector qualification.",
+          "Verify approved Teams destinations, authenticated acknowledgment and uncertain delivery behavior.",
+          "Teams adapter capability, secret references and authenticated receipt mappings."
+        ],
+        [
+          "PAG-015",
+          "Slack integration",
+          "missing",
+          "P1",
+          "v1",
+          "M",
+          "No declared native or gateway-owned Slack connector qualification.",
+          "Verify approved Slack destinations and acknowledgment identity without equating HTTP acceptance with engagement.",
+          "Slack adapter capability/destination scopes and delivery/engagement receipts."
+        ],
+        [
+          "PAG-016",
+          "Mobile push notifications",
+          "missing",
+          "P2",
+          "v2",
+          "L",
+          "No device registration/revocation or push delivery workflow.",
+          "Register authorized devices, revoke lost devices and retain ambiguous push outcomes.",
+          "Account/device registration, push token references and delivery receipts."
+        ],
+        [
+          "PAG-017",
+          "Native mobile on-call application",
+          "missing",
+          "P2",
+          "v2",
+          "XL",
+          "No dedicated mobile app or offline/poor-link interaction lifecycle.",
+          "Acknowledge under poor connectivity with stable request identity, reauthorization and clear pending outcome.",
+          "Mobile session/device lifecycle, attempt retrieval and notification bindings."
+        ],
+        [
+          "PAG-018",
+          "Actual stakeholder communication delivery",
+          "missing",
+          "P1",
+          "v1",
+          "L",
+          "Internal issued-update records do not deliver to stakeholder recipients.",
+          "Send an exact reviewed update to authorized recipients and retain delivery uncertainty and retry history.",
+          "Stakeholder directory, reviewed publication/delivery jobs and receipts."
+        ],
+        [
+          "PAG-019",
+          "Public status page publication",
+          "missing",
+          "P2",
+          "Optional",
+          "L",
+          "No approved public publication boundary or status service.",
+          "Publish only reviewed public fields and distinguish inferred from verified service recovery.",
+          "Publication approvals, public service mappings and isolated status snapshots."
+        ],
+        [
+          "PAG-020",
+          "Gateway readiness freshness commissioning",
+          "partial",
+          "P0",
+          "Pilot",
+          "M",
+          "challenge-v1 code exists; matching real API/gateway TLS and separate-host commissioning remain open.",
+          "Reject replayed/status-only/late readiness replies; only fresh verified readiness may clear the watchdog outage.",
+          "Existing challenge-v1 contract and probe evidence; gateway deployment/version records."
+        ]
+      ]
+    },
+    {
+      "id": "UI",
+      "name": "J. Operator console and portals",
+      "engine": "Operations",
+      "requirements": [
+        "F-005",
+        "F-009",
+        "F-040"
+      ],
+      "acceptance": [
+        "AC-14",
+        "AC-22",
+        "AC-34"
+      ],
+      "references": [
+        "frontend/src/App.tsx",
+        "frontend/src/consoleLocation.ts",
+        "frontend/src/CommandCenter.tsx",
+        "frontend/src/triageJournal.ts",
+        "frontend/e2e/console.spec.ts",
+        "docs/UI_ACCEPTANCE.md",
+        "docs/QUEUE_VIEWS.md",
+        "frontend/src/triageResult.ts",
+        "artifacts/verification/triage-recovery-020.json",
+        "frontend/src/MonitoringTimelinePanel.tsx",
+        "frontend/src/CollectorPanel.tsx",
+        "frontend/src/collectorEvidence.ts",
+        "frontend/tests/collector-evidence.test.mjs",
+        "frontend/tests/support/browser-collector.tsx",
+        "scripts/smoke-collector-evidence.mjs"
+      ],
+      "dependencies": [
+        "Current scoped APIs and stable query/record identities",
+        "Accessible browser behavior under concurrency and poor connectivity",
+        "Authoritative server state and explicit stale/unknown presentation"
+      ],
+      "security": [
+        "Recheck current workspace/site authority at read, execution and export; bound inputs, work and retained data.",
+        "Keep secrets in local credential references; record approvals and outcomes without manufacturing health or delivery.",
+        "Stored views/preferences grant no authority and must not leak other accounts/sites.",
+        "Preserve reviewed mutation identities/versions and keyboard/focus state; avoid stale request results and misleading success."
+      ],
+      "api_database": "Current React console uses bounded collection/detail/SSE APIs, URL state and browser-local settings/views. Shared views/dashboard/portal/mobile state needs governed account/workspace records and reauthorized APIs.",
+      "competitors": [
+        "PRTG",
+        "PagerDuty",
+        "SolarWinds"
+      ],
+      "features": [
+        [
+          "UI-001",
+          "Priority command center",
+          "implemented",
+          "P0",
+          "Pilot",
+          "M",
+          "Installed operators, live update and response prioritization remain unqualified.",
+          "Show server-ranked permitted work with original deadlines, ownership and evidence uncertainty.",
+          "Existing summary/queue APIs and command-center projections."
+        ],
+        [
+          "UI-002",
+          "Alert investigation and response cockpit",
+          "partial",
+          "P0",
+          "Pilot",
+          "L",
+          "Context panels include provenance/freshness and request-bound telemetry evidence; full linked investigation/recovery browser workflow remains unqualified.",
+          "Complete triage-to-verified-recovery with evidence, owner, delivery outcome and next action visible.",
+          "Existing response/detail APIs plus remaining contextual investigation contracts."
+        ],
+        [
+          "UI-003",
+          "Navigation palette and eight-mode navigation",
+          "implemented",
+          "P1",
+          "v1",
+          "S",
+          "Installed keyboard/focus and operator usability remain unqualified.",
+          "Navigate supported modes through keyboard and palette with preserved scoped selection.",
+          "Existing navigation/location state and focus/keyboard behavior."
+        ],
+        [
+          "UI-004",
+          "URL state and deep-link restoration",
+          "implemented",
+          "P0",
+          "Pilot",
+          "M",
+          "Full browser reconnect/authorization and link restoration remain unqualified.",
+          "Reload/deep-link scoped search/filter/page/selection and reject unavailable unauthorized selections.",
+          "Existing URL parser/serializer and authorized collection/detail state."
+        ],
+        [
+          "UI-005",
+          "Server-side whole-query queue sorting",
+          "implemented",
+          "P0",
+          "Pilot",
+          "M",
+          "Live pagination/concurrency and operator acceptance remain unqualified.",
+          "Sort the full eligible queue with query/authority-bound pages, deterministic ties and no misleading stale results.",
+          "Existing queue order/cursor/query-binding contracts."
+        ],
+        [
+          "UI-006",
+          "Personal browser-local saved views",
+          "partial",
+          "P1",
+          "v1",
+          "M",
+          "Local views exist; governed account-side synchronization is absent.",
+          "Restore exact supported query/layout state without granting access across accounts/workspaces.",
+          "Existing browser view schema plus versioned account-side preference APIs."
+        ],
+        [
+          "UI-007",
+          "Shared saved views",
+          "missing",
+          "P1",
+          "v1",
+          "M",
+          "No governed workspace view sharing and version lifecycle.",
+          "Share exact view definitions with current authority and handle stale/conflicting edits.",
+          "Workspace view/version/owner/access records and reauthorized read/write APIs."
+        ],
+        [
+          "UI-008",
+          "Custom dashboards",
+          "missing",
+          "P1",
+          "v1",
+          "L",
+          "No approved dashboard definitions or bounded cross-panel queries.",
+          "Create scoped dashboards with independently bounded queries and explicit stale/no-data states.",
+          "Dashboard/layout definitions, widget query bindings and access policy."
+        ],
+        [
+          "UI-009",
+          "Dashboard widget framework",
+          "missing",
+          "P1",
+          "v1",
+          "L",
+          "No supported custom widget schema/capability lifecycle.",
+          "Render approved widgets with bounded inputs and accessible unknown/error presentation.",
+          "Widget capability/schema versions, bindings and query budgets."
+        ],
+        [
+          "UI-010",
+          "Wallboard mode",
+          "missing",
+          "P1",
+          "v1",
+          "M",
+          "No dedicated wall display with stale/session-expiry behavior.",
+          "Show approved service/queue state on a wall display and visibly signal stale or revoked sessions.",
+          "Wallboard definition, refresh policy and scoped display session controls."
+        ],
+        [
+          "UI-011",
+          "Responsive mobile operator experience",
+          "partial",
+          "P1",
+          "v1",
+          "L",
+          "Responsive foundations exist; dedicated poor-link/touch workflow remains unqualified.",
+          "Complete mobile triage and acknowledgment with visible pending/unknown outcomes and safe replay.",
+          "Responsive state/interaction contracts and durable attempt retrieval."
+        ],
+        [
+          "UI-012",
+          "Keyboard navigation qualification",
+          "partial",
+          "P0",
+          "Production",
+          "M",
+          "Focused fixture checks exist; all installed console workflows lack keyboard acceptance.",
+          "Complete critical workflows without pointer input with stable focus, dialogs and reconnect behavior.",
+          "Focus/navigation contracts and browser/operator evidence."
+        ],
+        [
+          "UI-013",
+          "Screen-reader qualification",
+          "missing",
+          "P0",
+          "Production",
+          "M",
+          "No complete screen-reader acceptance evidence.",
+          "Complete critical workflow using selected screen reader/browser and verify meaningful status announcements.",
+          "Accessible labels/live regions and supported assistive-technology evidence."
+        ],
+        [
+          "UI-014",
+          "Accessibility acceptance",
+          "partial",
+          "P0",
+          "Production",
+          "L",
+          "Semantic foundations exist; installed WCAG/operator acceptance remains open.",
+          "Qualify declared accessibility criteria across keyboard, contrast, zoom, dialogs and live updates.",
+          "Accessibility acceptance matrix, defect records and verified component behavior."
+        ],
+        [
+          "UI-015",
+          "Arabic localization",
+          "missing",
+          "P1",
+          "v1",
+          "L",
+          "English text has no complete Arabic resource/translation lifecycle.",
+          "Review Arabic operational terminology and local dates/numbers across critical workflows.",
+          "Locale dictionaries, formatting policy, translation review and language preference."
+        ],
+        [
+          "UI-016",
+          "RTL layout and bidirectional content",
+          "partial",
+          "P1",
+          "v1",
+          "L",
+          "Basic direction preference exists; complete Arabic/bidirectional qualification is absent.",
+          "Verify RTL layout while preserving readable IPs/IDs/code and correct keyboard/focus behavior.",
+          "Direction preference plus component-level bidirectional layout contracts."
+        ],
+        [
+          "UI-017",
+          "Theme and density preferences",
+          "implemented",
+          "P1",
+          "v1",
+          "S",
+          "Installed contrast/viewport/identity persistence remain unqualified.",
+          "Restore selected theme/density and maintain accessible critical status at supported sizes.",
+          "Existing browser preferences and style tokens."
+        ],
+        [
+          "UI-018",
+          "Pending-batch recovery and verified results",
+          "implemented",
+          "P0",
+          "Pilot",
+          "M",
+          "Same-tab fixture evidence exists; full installed/cross-device attempt recovery remains open.",
+          "Reload or reauthenticate after ambiguous batch submission and release pending state only after complete valid outcomes.",
+          "Existing session journal/result validators; server-side attempt retrieval extension."
+        ],
+        [
+          "UI-019",
+          "Multi-tenant customer portal",
+          "missing",
+          "P2",
+          "Optional",
+          "XL",
+          "No delegated customer portal or customer lifecycle model.",
+          "Restrict customer views/actions to approved installation/workspace scope with adversarial isolation.",
+          "Customer delegations, portal sessions and separate scoped projections."
+        ],
+        [
+          "UI-020",
+          "Executive service-health portal",
+          "missing",
+          "P2",
+          "Optional",
+          "L",
+          "No business-facing governed service-health portal.",
+          "Expose approved qualified service state and unknown intervals without restricted incident data.",
+          "Executive audience/visibility policy and service snapshot APIs."
+        ],
+        [
+          "UI-021",
+          "Scoped live streams and reconnect continuity",
+          "implemented",
+          "P0",
+          "Pilot",
+          "M",
+          "SSE/cursor and collector request/context guards exist; installed reconnect, revocation, failed-refresh and stale-result browser qualification remain open.",
+          "Reconnect using scoped cursors, reject foreign streams and superseded replies, clear failed-refresh samples and refresh safely after revocation or missed history.",
+          "Existing SSE/cursor/snapshot contracts and identity/configuration/request-bound collector refresh state."
+        ],
+        [
+          "UI-022",
+          "Monitoring evidence and change-history investigation",
+          "implemented",
+          "P0",
+          "Pilot",
+          "M",
+          "Lazy history panels exist; complete browser paging/focus/permission acceptance remains open.",
+          "Inspect scoped device receipts and detector changes with retained provenance and explicit missing history.",
+          "Existing history/timeline API bindings and contextual panel state."
+        ]
+      ]
+    },
+    {
+      "id": "REP",
+      "name": "K. Reports, operational KPIs and capacity analytics",
+      "engine": "Intelligence",
+      "requirements": [
+        "F-008",
+        "F-028",
+        "F-033",
+        "F-042"
+      ],
+      "acceptance": [
+        "AC-17",
+        "AC-18",
+        "AC-33",
+        "AC-41"
+      ],
+      "references": [
+        "backend/internal/platform/reports.go",
+        "backend/internal/platform/metrics.go",
+        "backend/internal/platform/reports_test.go",
+        "docs/REPORTS_AND_EXPORTS.md",
+        "docs/PLATFORM_METRICS.md"
+      ],
+      "dependencies": [
+        "Immutable eligible events/intervals and original timestamps",
+        "Declared KPI formulas/denominators and unknown handling",
+        "Measured workloads, background query/storage budgets and data authority"
+      ],
+      "security": [
+        "Recheck current workspace/site authority at read, execution and export; bound inputs, work and retained data.",
+        "Keep secrets in local credential references; record approvals and outcomes without manufacturing health or delivery.",
+        "Reports must reauthorize execution/download, protect restricted evidence and escape active spreadsheet content.",
+        "Incomplete intervals/cohorts cannot yield invented uptime, MTTR, success rates or predictive confidence."
+      ],
+      "api_database": "Current bounded incident/coverage metadata reports and authenticated platform metrics exist. Historical KPIs, SLOs, forecasting and background report schedules require interval/measurement/report-job entities and audited downloads.",
+      "competitors": [
+        "Datadog",
+        "ServiceNow",
+        "SolarWinds"
+      ],
+      "features": [
+        [
+          "REP-001",
+          "Scoped metadata reports and CSV export",
+          "implemented",
+          "P0",
+          "Pilot",
+          "M",
+          "Installed query budgets, authorization and spreadsheet handling remain unqualified.",
+          "Reproduce declared metadata formulas with current scope and bounded escaped CSV output.",
+          "Existing report query/formulas/export API and source references."
+        ],
+        [
+          "REP-002",
+          "Historical SLA reports",
+          "missing",
+          "P1",
+          "v1",
+          "L",
+          "No contractual historical interval-based SLA reporting.",
+          "Reproduce an approved SLA window with explicit unknown periods and exclusions.",
+          "SLA versions, eligible interval references and report calculation artifacts."
+        ],
+        [
+          "REP-003",
+          "SLO compliance and error-budget reports",
+          "missing",
+          "P1",
+          "v1",
+          "L",
+          "No trusted objective/window/budget reporting.",
+          "Report exact SLO/budget versions with denominators, missing data and consumption evidence.",
+          "SLO/budget calculation records and scoped report queries."
+        ],
+        [
+          "REP-004",
+          "Historical availability reports",
+          "missing",
+          "P1",
+          "v1",
+          "L",
+          "Incident lists do not yield qualified uptime intervals.",
+          "Recompute service uptime/degraded/unknown periods from qualified interval evidence.",
+          "Availability interval/report schema and policy/exclusion references."
+        ],
+        [
+          "REP-005",
+          "Mean time to detect (MTTD)",
+          "missing",
+          "P1",
+          "v1",
+          "M",
+          "No operational failure-start/detection measurement cohort.",
+          "Calculate MTTD only where failure start is known and disclose unknown/censored cohorts.",
+          "Fault-start provenance, detection timestamps and cohort formula versions."
+        ],
+        [
+          "REP-006",
+          "Mean time to acknowledge (MTTA)",
+          "missing",
+          "P1",
+          "v1",
+          "M",
+          "No first-class acknowledgment KPI/cohort reporting.",
+          "Measure eligible detection-to-human-ack intervals preserving escalation and unresolved cohorts.",
+          "Detection/ack timestamps, eligible cohorts and aggregate definitions."
+        ],
+        [
+          "REP-007",
+          "Mean time to restore or resolve (MTTR)",
+          "missing",
+          "P1",
+          "v1",
+          "M",
+          "No governed distinction between verified restoration and incident resolution metrics.",
+          "Report separately approved restore/resolve intervals and retain unverified/open incidents.",
+          "Verified recovery/resolution timestamps and versioned KPI formulas."
+        ],
+        [
+          "REP-008",
+          "Mean time between failures (MTBF)",
+          "missing",
+          "P2",
+          "v2",
+          "M",
+          "No qualified operating-time and failure recurrence model.",
+          "Compute only from declared service operating intervals and confirmed failure episodes.",
+          "Operating interval/failure episode ledger and eligible cohort definitions."
+        ],
+        [
+          "REP-009",
+          "Alert noise and false-positive analytics",
+          "missing",
+          "P1",
+          "v1",
+          "L",
+          "No reviewed actionable/incorrect detection cohorts and denominators.",
+          "Compute noise and false-positive rates from adjudicated eligible outcomes and disclose unevaluated alerts.",
+          "Operator outcome labels, evaluation cohorts and formula/provenance records."
+        ],
+        [
+          "REP-010",
+          "Deduplication effectiveness analytics",
+          "missing",
+          "P1",
+          "v1",
+          "M",
+          "No operational duplicate/received-event ratio reporting.",
+          "Reconcile receipt counts and duplicates over exact source windows without double counting retries.",
+          "Received/dedup event counters, source windows and cohort records."
+        ],
+        [
+          "REP-011",
+          "Paging delivery and engagement analytics",
+          "missing",
+          "P1",
+          "v1",
+          "L",
+          "No confirmed-delivery/eligible-attempt reporting distinct from engagement.",
+          "Report confirmed delivery, unknown outcomes and responder acknowledgment separately with exact denominators.",
+          "Delivery/engagement receipts, eligible attempts and aggregate definitions."
+        ],
+        [
+          "REP-012",
+          "Coverage completeness and collector-health KPIs",
+          "partial",
+          "P0",
+          "Pilot",
+          "M",
+          "Scoped coverage/backlog metrics exist; estate eligibility and complete KPI reporting remain incomplete.",
+          "Measure expected versus monitored assets plus freshness/backlog/lag without treating unknown inventory as covered.",
+          "Expected asset/check cohorts, coverage history and collector measurements."
+        ],
+        [
+          "REP-013",
+          "Recovery verification rate",
+          "missing",
+          "P1",
+          "v1",
+          "M",
+          "No independently verified recovery cohort reporting.",
+          "Count only incidents with required independent validation; show open/unverified outcomes.",
+          "Incident verification provenance, eligibility and aggregate formula versions."
+        ],
+        [
+          "REP-014",
+          "Incident recurrence analytics",
+          "missing",
+          "P2",
+          "v2",
+          "L",
+          "Manual problem cohorts lack automatic trend/recurrence reporting.",
+          "Report reviewed recurrence cohorts and matching uncertainty without claiming causal identity.",
+          "Recurrence grouping/evaluation records and trend query APIs."
+        ],
+        [
+          "REP-015",
+          "Operator workload analytics",
+          "missing",
+          "P1",
+          "v1",
+          "M",
+          "No eligible queue/action/task-time workload model.",
+          "Measure workload and task times with declared interpretation and privacy controls.",
+          "Task/action/shift cohorts, measurement consent and aggregate definitions."
+        ],
+        [
+          "REP-016",
+          "Capacity forecasting",
+          "missing",
+          "P2",
+          "v2",
+          "L",
+          "No validated historical workload/capacity forecast.",
+          "Backtest forecast against measured workloads and disclose uncertainty and unsupported extrapolation.",
+          "History/cohort/model versions, capacity limits and confidence intervals."
+        ],
+        [
+          "REP-017",
+          "Network bandwidth forecasting",
+          "missing",
+          "P2",
+          "v2",
+          "L",
+          "No qualified counter-rate history and forecast.",
+          "Backtest per-link forecast using reset-aware rates and explicit missing periods.",
+          "Interface-rate history, forecast versions and confidence/evaluation records."
+        ],
+        [
+          "REP-018",
+          "Storage growth forecasting",
+          "missing",
+          "P2",
+          "v2",
+          "L",
+          "No verified storage/retention growth model.",
+          "Predict declared storage horizon using measured ingest/retention and evaluate against actual growth.",
+          "Storage usage/retention history and versioned forecast artifacts."
+        ],
+        [
+          "REP-019",
+          "CPU and memory trend forecasting",
+          "missing",
+          "P2",
+          "v2",
+          "L",
+          "No approved host resource trend/forecast model.",
+          "Evaluate declared resource trends with gaps, workload changes and prediction limits.",
+          "Resource history, forecast cohorts and validation metrics."
+        ],
+        [
+          "REP-020",
+          "Infrastructure utilization reports",
+          "missing",
+          "P1",
+          "v1",
+          "M",
+          "No qualified multi-resource utilization aggregation.",
+          "Report supported units/limits/periods and retain unknown or incompatible resource samples.",
+          "Resource profile/limit mappings, interval aggregates and report formulas."
+        ],
+        [
+          "REP-021",
+          "Scheduled PDF and executive reports",
+          "missing",
+          "P2",
+          "v2",
+          "L",
+          "No background rendering, scheduling or governed report delivery.",
+          "Generate authorized immutable reports on schedule with current access and retained delivery uncertainty.",
+          "Report schedule/job/artifact/delivery records and reauthorized downloads."
+        ],
+        [
+          "REP-022",
+          "Cross-site comparison",
+          "missing",
+          "P2",
+          "v2",
+          "M",
+          "No comparable per-site metric/cohort normalization.",
+          "Compare eligible sites using identical formulas/windows and disclose coverage differences.",
+          "Site cohort/formula mappings and scoped comparison queries."
+        ],
+        [
+          "REP-023",
+          "Custom report builder",
+          "missing",
+          "P2",
+          "v2",
+          "L",
+          "No governed custom formula/query definition builder.",
+          "Execute approved bounded report definitions without arbitrary SQL or authority expansion.",
+          "Versioned report schemas, field allowlists, budgets and access policy."
+        ],
+        [
+          "REP-024",
+          "Platform SLIs and backlog metrics",
+          "partial",
+          "P0",
+          "Production",
+          "M",
+          "Authenticated gauges exist; release SLIs and sustained envelopes are unproven.",
+          "Measure receipt/query latency, original backlog age and failures on the declared workload.",
+          "Existing Prometheus metrics plus SLI definitions and qualification measurements."
+        ],
+        [
+          "REP-025",
+          "Network traffic and top-talker analytics",
+          "missing",
+          "P2",
+          "v2",
+          "L",
+          "No flow-backed traffic attribution/search reports.",
+          "Report sampled traffic by declared scopes with template-loss/sampling uncertainty and privacy controls.",
+          "Normalized flow aggregates, sampling metadata and authorized report queries."
+        ]
+      ]
+    },
+    {
+      "id": "SEC",
+      "name": "L. Identity, isolation, evidence and security governance",
+      "engine": "Trust",
+      "requirements": [
+        "F-001",
+        "F-002",
+        "F-003",
+        "F-010",
+        "F-031",
+        "F-041",
+        "F-044"
+      ],
+      "acceptance": [
+        "AC-01",
+        "AC-02",
+        "AC-03",
+        "AC-04",
+        "AC-05",
+        "AC-17",
+        "AC-19",
+        "AC-31",
+        "AC-36"
+      ],
+      "references": [
+        "backend/internal/platform/auth.go",
+        "backend/internal/platform/recovery.go",
+        "backend/internal/platform/retention.go",
+        "backend/db/runtime_grants.sql",
+        "backend/internal/evidence/checkpoint.go",
+        "docs/THREAT_MODEL.md",
+        "docs/PROTECTED_EVIDENCE.md",
+        "backend/internal/platform/collectors.go",
+        "backend/internal/platform/actions.go",
+        "backend/internal/platform/collector_admission_test.go"
+      ],
+      "dependencies": [
+        "Local IdP/vault/PKI and non-owner runtime roles",
+        "Independent keys, protected evidence and explicit trust boundaries",
+        "Adversarial current-authority tests and operating custody"
+      ],
+      "security": [
+        "Recheck current workspace/site authority at read, execution and export; bound inputs, work and retained data.",
+        "Keep secrets in local credential references; record approvals and outcomes without manufacturing health or delivery.",
+        "Host root/database superusers remain highly trusted; RLS is not protection against those powers.",
+        "Hash/signature validity authenticates bytes/provenance within a trust model, not the truth/completeness of observations."
+      ],
+      "api_database": "Current membership/session/RLS/audit/retention/recovery APIs and CLI proofs exist. Full secret/grant/certificate/key custody, artifact distribution and external evidence lifecycle need commissioned controls and scoped durable records.",
+      "competitors": [
+        "ServiceNow",
+        "NetBox"
+      ],
+      "features": [
+        [
+          "SEC-001",
+          "Workspace membership, RBAC and site scoping",
+          "implemented",
+          "P0",
+          "Pilot",
+          "L",
+          "Live API/worker/concurrent authority qualification remains open.",
+          "Attempt cross-workspace/site reads, mutations and jobs under current/revoked authority; all are denied.",
+          "Existing membership/role/site composite keys and request/job authorization."
+        ],
+        [
+          "SEC-002",
+          "Forced PostgreSQL RLS and runtime roles",
+          "implemented",
+          "P0",
+          "Pilot",
+          "L",
+          "Standalone SQL exists; live pgx/pool/concurrent worker qualification remains open.",
+          "Exercise non-owner runtime roles and pooled concurrent transactions without scope leakage or bypass.",
+          "Existing forced policies/runtime grants plus live role/pool evidence."
+        ],
+        [
+          "SEC-003",
+          "Local OIDC and MFA federation",
+          "partial",
+          "P0",
+          "Pilot",
+          "L",
+          "Token validation exists; actual local IdP/MFA/session lifecycle is unqualified.",
+          "Commission the selected local IdP and verify issuer/audience/key rotation/MFA and revoked access.",
+          "Existing OIDC/session bindings plus IdP version/policy and authentication evidence."
+        ],
+        [
+          "SEC-004",
+          "AD and LDAP identity integration",
+          "missing",
+          "P1",
+          "v1",
+          "L",
+          "No direct LDAP adapter; local OIDC federation to AD/LDAP is unqualified.",
+          "Qualify declared AD/LDAP federation through the chosen IdP or reviewed direct adapter with outage/revocation behavior.",
+          "Federation/group mappings, source versions and session/membership reconciliation."
+        ],
+        [
+          "SEC-005",
+          "Session revocation and recovery access fencing",
+          "implemented",
+          "P0",
+          "Pilot",
+          "L",
+          "Installed identity/cache/worker revocation races remain unqualified.",
+          "Revoke sessions/credentials and reject in-flight/replayed privileged actions across restart and recovery.",
+          "Existing session/token generations, installation quarantine and access reconciliation."
+        ],
+        [
+          "SEC-006",
+          "Credential and secret lifecycle",
+          "partial",
+          "P0",
+          "Production",
+          "L",
+          "Connector rotation/revocation and in-flight collector hash/generation rechecks exist; production key/secret lifecycle, custody and installed concurrent rotation qualification remain open.",
+          "Rotate and revoke declared credentials without leaking them or silently retaining obsolete access.",
+          "Secret reference/version/custody policy, rotation records and revocation receipts."
+        ],
+        [
+          "SEC-007",
+          "Certificate and PKI lifecycle",
+          "partial",
+          "P0",
+          "Production",
+          "L",
+          "TLS trust configuration exists; managed issuing/rotation/revocation lifecycle is incomplete.",
+          "Rotate approved service certificates and trust roots with documented failure and revocation behavior.",
+          "Certificate/trust version manifests, custody and commissioning records."
+        ],
+        [
+          "SEC-008",
+          "Privileged access management",
+          "missing",
+          "P1",
+          "v1",
+          "L",
+          "No governed elevation/session lifecycle beyond current roles.",
+          "Authorize exact bounded privilege with independent review and revoke it at expiry.",
+          "Privileged grant/request/session records and enforcement receipts."
+        ],
+        [
+          "SEC-009",
+          "Just-in-time administrative access",
+          "missing",
+          "P1",
+          "v1",
+          "L",
+          "No time-bound reviewed elevation mechanism.",
+          "Expire a reviewed grant and reject stale/replayed administrative operations.",
+          "Grant scope/version/expiry, reviewer identity and audit evidence."
+        ],
+        [
+          "SEC-010",
+          "Audit trail and scoped evidence",
+          "implemented",
+          "P0",
+          "Pilot",
+          "M",
+          "Installed protected storage/export and completeness qualification remain open.",
+          "Retain authorized mutation provenance and detect declared alteration relative to trusted reference.",
+          "Existing chained audit/evidence references and scoped verification APIs."
+        ],
+        [
+          "SEC-011",
+          "Audit export and cryptographic verification",
+          "partial",
+          "P0",
+          "Production",
+          "L",
+          "Bounded proofs exist; complete archive export/custody/omission model is incomplete.",
+          "Verify exact archive bytes against trusted checkpoints and disclose undetectable source omission limits.",
+          "Archive manifests, signed references, authorized export and verification receipts."
+        ],
+        [
+          "SEC-012",
+          "Retention tiers, holds and deletion ledger",
+          "partial",
+          "P0",
+          "Production",
+          "L",
+          "Governed inventory/control-plane retention exists; all data classes/external copies remain incomplete.",
+          "Preserve held content and audit exact eligible deletions across active/archive/restore states.",
+          "Existing policy/hold/ledger plus complete data-class/external-copy manifests."
+        ],
+        [
+          "SEC-013",
+          "Signed source and access checkpoints",
+          "implemented",
+          "P0",
+          "Production",
+          "L",
+          "Separate-key evidence exists; live custody/publication/restore acceptance remains unqualified.",
+          "Verify source/access bindings under independent keys and reject mismatched installation/checkpoint identities.",
+          "Existing checkpoint capture/signature manifests and trusted publication references."
+        ],
+        [
+          "SEC-014",
+          "Recovery evidence reconciliation and quarantine",
+          "partial",
+          "P0",
+          "Production",
+          "XL",
+          "Inventory/access import foundations exist; complete held-content and release qualification remain open.",
+          "Restore isolated data, revoke obsolete access, reconcile held/deleted content and retain fence until review.",
+          "Existing recovery receipts/plans plus all-data-class release evidence."
+        ],
+        [
+          "SEC-015",
+          "Production key custody and rotation",
+          "partial",
+          "P0",
+          "Production",
+          "L",
+          "Signing/encryption tooling exists; named custodians, recovery and rotation remain unqualified.",
+          "Recover and rotate separately held keys on a qualification installation and reject old unauthorized signatures.",
+          "Key identities, custodians, rotation/recovery ceremony and trusted key versions."
+        ],
+        [
+          "SEC-016",
+          "SSRF and DNS rebinding resistance",
+          "partial",
+          "P0",
+          "Production",
+          "L",
+          "Approved destinations/TLS bounds exist; adversarial DNS/network qualification remains open.",
+          "Attempt redirects/rebinding/private destination escapes and reject unauthorized network paths.",
+          "Destination/trust policies and resolver/connection authorization evidence."
+        ],
+        [
+          "SEC-017",
+          "Supply-chain scanning and dependency controls",
+          "partial",
+          "P0",
+          "Production",
+          "M",
+          "Dependency/bundle checks exist; continuous vulnerability handling and operating review remain incomplete.",
+          "Scan exact shipped artifacts, reconcile findings and retain approved mitigation/expiry decisions.",
+          "Dependency manifests, vulnerability findings and release risk decisions."
+        ],
+        [
+          "SEC-018",
+          "SBOM and artifact provenance",
+          "partial",
+          "P0",
+          "Production",
+          "L",
+          "Signed bundle foundation exists; complete offline SBOM/provenance qualification remains open.",
+          "Verify shipped BOM/provenance against exact binaries/images and reject tampered or unsupported artifacts.",
+          "Release SBOM, build provenance, signature/trust and compatibility manifests."
+        ],
+        [
+          "SEC-019",
+          "Independent penetration testing",
+          "missing",
+          "P0",
+          "Production",
+          "L",
+          "No independent installed assessment and findings acceptance evidence.",
+          "Assess declared attack surfaces and resolve critical findings or retain formal residual-risk acceptance.",
+          "Assessment scope/build identities, findings, retests and named risk approvals."
+        ],
+        [
+          "SEC-020",
+          "Security policy and compliance reporting",
+          "missing",
+          "P2",
+          "v2",
+          "L",
+          "No governed control mapping and evidence-based compliance reports.",
+          "Map declared controls to actual evidence and show untested/failed controls explicitly.",
+          "Control/policy versions, evidence references and compliance review records."
+        ],
+        [
+          "SEC-021",
+          "Vulnerability exposure integration",
+          "missing",
+          "P2",
+          "v2",
+          "L",
+          "No authorized scanner/feed asset exposure adapter.",
+          "Map supported exposure evidence to exact assets/versions and retain matching uncertainty.",
+          "Scanner/feed capability, asset matching provenance and finding lifecycle."
+        ],
+        [
+          "SEC-022",
+          "Workspace activation, pause and archive",
+          "implemented",
+          "P0",
+          "Pilot",
+          "M",
+          "Installed lifecycle/current-authority and full removal acceptance remain unqualified.",
+          "Pause/archive a workspace and fence new jobs/pages while preserving authorized evidence.",
+          "Existing workspace lifecycle/version/generation and archive blocker records."
+        ],
+        [
+          "SEC-023",
+          "Workspace removal and complete purge controls",
+          "partial",
+          "P0",
+          "Production",
+          "L",
+          "Archive and bounded inventory compaction exist; complete removal across all stores is absent.",
+          "Execute approved removal only after retention/hold checks and verify all declared replicas/backups handling.",
+          "Removal plans, data-class manifests, hold checks and verified purge receipts."
+        ],
+        [
+          "SEC-024",
+          "Evidence integrity versus source truth",
+          "partial",
+          "P0",
+          "Production",
+          "M",
+          "Cryptographic foundations exist; complete declared omission/provenance assurance argument remains open.",
+          "Demonstrate detectable alteration/omission within the stated trust model and disclose unobservable source loss.",
+          "Trust-model version, expected manifests and evidence verification results."
+        ],
+        [
+          "SEC-025",
+          "Restricted operational notes and independent reviews",
+          "implemented",
+          "P0",
+          "Pilot",
+          "M",
+          "Audience/approval foundations exist; installed export/revocation and separation-of-duty remain unqualified.",
+          "Restrict note/history access by current authority and reject self-review where independent approval is required.",
+          "Existing audience-scoped notes, reviewer identities and approval histories."
+        ]
+      ]
+    },
+    {
+      "id": "DEP",
+      "name": "M. Installation, upgrades, HA and recovery",
+      "engine": "Trust",
+      "requirements": [
+        "F-004",
+        "F-032",
+        "F-033",
+        "F-034",
+        "F-036",
+        "F-037",
+        "F-038",
+        "F-045"
+      ],
+      "acceptance": [
+        "AC-08",
+        "AC-18",
+        "AC-19",
+        "AC-20",
+        "AC-21",
+        "AC-23",
+        "AC-25",
+        "AC-28",
+        "AC-29",
+        "AC-30",
+        "AC-35"
+      ],
+      "references": [
+        "backend/cmd/nocctl/main.go",
+        "backend/internal/bundle/bundle.go",
+        "backend/internal/recovery/backup.go",
+        "backend/internal/recovery/review_proofs.go",
+        "deployment/compose.yaml",
+        "docs/INSTALLATION_AND_UPGRADES.md",
+        "docs/RECOVERY_REVIEW.md",
+        "watchdog/watchdog.py",
+        "deployment/noc-collector-capacity.service"
+      ],
+      "dependencies": [
+        "Declared deployment BOM/topology and approved artifacts",
+        "Real isolated restores, independent keys/config/external data",
+        "Multi-node fault injection, fencing and measured workload/RPO/RTO"
+      ],
+      "security": [
+        "Recheck current workspace/site authority at read, execution and export; bound inputs, work and retained data.",
+        "Keep secrets in local credential references; record approvals and outcomes without manufacturing health or delivery.",
+        "No unverified restored data or revoked identity is released; keep quarantine until reconciled review.",
+        "Offline signatures cannot establish functional safety, compatibility, HA or complete disaster recovery without installed tests."
+      ],
+      "api_database": "Current Compose/configuration generator and nocctl migration/bundle/backup/recovery tools exist. Full installer/compatibility/node/BOM/PITR/HA lifecycle requires versioned release manifests, commissioning state and verified restoration records.",
+      "competitors": [
+        "Zabbix",
+        "Checkmk"
+      ],
+      "features": [
+        [
+          "DEP-001",
+          "Linux deployment and release bill of materials",
+          "partial",
+          "P0",
+          "Pilot",
+          "L",
+          "Compose/CLI exist; supported installed OS/topology/BOM remain unqualified.",
+          "Install the exact release on the declared Linux candidate and retain actual binaries/services/configuration identities.",
+          "Release BOM/topology/version manifests and installation commissioning record."
+        ],
+        [
+          "DEP-002",
+          "Disconnected offline installation",
+          "partial",
+          "P0",
+          "Production",
+          "L",
+          "Bundle tooling exists; clean genuinely disconnected installation is unqualified.",
+          "Install from signed media without external network/package access and complete declared readiness checks.",
+          "Offline artifact/dependency manifest, trust roots and installation evidence."
+        ],
+        [
+          "DEP-003",
+          "Signed artifact verification",
+          "implemented",
+          "P0",
+          "Production",
+          "M",
+          "Installed trust/custody and tamper/downgrade rejection remain unqualified.",
+          "Reject modified/untrusted artifacts and verify exact accepted release identity offline.",
+          "Existing bundle manifests/signatures and installed trust policy."
+        ],
+        [
+          "DEP-004",
+          "Upgrade management",
+          "partial",
+          "P0",
+          "Production",
+          "L",
+          "Migration/bundle foundations lack qualified mixed-version and failure lifecycle.",
+          "Upgrade supported versions with preserved data/authority and explicit interruption outcomes.",
+          "Compatibility matrix, upgrade plans/checkpoints and migration receipts."
+        ],
+        [
+          "DEP-005",
+          "Application and database rollback",
+          "partial",
+          "P0",
+          "Production",
+          "L",
+          "No complete qualified binary/schema/data rollback path.",
+          "Interrupt a declared upgrade and restore a compatible state without releasing stale authority or losing accepted obligations.",
+          "Rollback artifacts, schema compatibility and verified data/state reconciliation."
+        ],
+        [
+          "DEP-006",
+          "Multi-node deployment and API/worker failover",
+          "partial",
+          "P0",
+          "Production",
+          "XL",
+          "Target HA architecture exists; complete supported deployment/failure qualification is absent.",
+          "Fail supported nodes during work and preserve authority, occurrence identity and original obligations.",
+          "Node/topology identities, leader/lease state and failover traces."
+        ],
+        [
+          "DEP-007",
+          "PostgreSQL HA and fencing",
+          "missing",
+          "P0",
+          "Production",
+          "XL",
+          "No qualified shipped Patroni/etcd failover topology or stale-writer fencing.",
+          "Partition primary/replica during transactions and prevent dual authorized writers while measuring recovery.",
+          "Supported DB HA topology/config, fencing and failover/transaction evidence."
+        ],
+        [
+          "DEP-008",
+          "Redis HA and dependency behavior",
+          "missing",
+          "P0",
+          "Production",
+          "L",
+          "Planned Sentinel/HA dependencies are not qualified deployed services.",
+          "For any claimed Redis role, fail/partition it and prove preserved PostgreSQL authority and stated degraded behavior.",
+          "Actual Redis role/topology/BOM, failover and cache-loss evidence."
+        ],
+        [
+          "DEP-009",
+          "Database backup integrity",
+          "implemented",
+          "P0",
+          "Production",
+          "L",
+          "Backup tooling exists; genuine installed backup/reference qualification remains open.",
+          "Capture exact declared backup scope and verify integrity against independent original reference.",
+          "Existing backup manifests/digests plus live original/backup evidence."
+        ],
+        [
+          "DEP-010",
+          "Backup encryption and key recovery",
+          "partial",
+          "P0",
+          "Production",
+          "L",
+          "Crypto storage plumbing exists; real tool/key custody and recovery remain unqualified.",
+          "Encrypt, independently recover keys and restore on isolated infrastructure with exact integrity verification.",
+          "Encrypted artifact/key identities, custody/recovery receipts and restore proof."
+        ],
+        [
+          "DEP-011",
+          "Independent backup verification",
+          "partial",
+          "P0",
+          "Production",
+          "L",
+          "Signed review/reference tooling exists; genuine independent full restoration remains unqualified.",
+          "Verify a separately restored complete backup against trusted original and detect declared corruption/omission.",
+          "Independent restore/reference manifests, verifier identity and authenticated review."
+        ],
+        [
+          "DEP-012",
+          "Point-in-time recovery",
+          "missing",
+          "P0",
+          "Production",
+          "XL",
+          "No commissioned WAL/archive/PITR qualification.",
+          "Restore to declared target times around committed operations and measure actual RPO/RTO.",
+          "WAL/archive identities, target timeline, restore plan and reconciled verification receipts."
+        ],
+        [
+          "DEP-013",
+          "Complete isolated disaster restoration",
+          "partial",
+          "P0",
+          "Production",
+          "XL",
+          "NOC database/control-plane tooling lacks qualified complete external data/config/key restoration.",
+          "Restore all declared stores/config/keys in quarantine and verify service and evidence before release.",
+          "Full dependency/backup manifest, isolated restore plan and independent service proof."
+        ],
+        [
+          "DEP-014",
+          "Recovery quarantine and reviewed release",
+          "partial",
+          "P0",
+          "Production",
+          "XL",
+          "Durable fencing exists; all-workspace independent operational release remains unqualified.",
+          "Reject readiness/pages/actions until access/data/service reconciliation and independent review succeed.",
+          "Existing quarantine/review receipts plus complete release requirements and signed decisions."
+        ],
+        [
+          "DEP-015",
+          "Measured RPO and RTO",
+          "missing",
+          "P0",
+          "Production",
+          "L",
+          "Targets exist; real loss/recovery timing evidence is absent.",
+          "Measure data loss and restoration time for the declared simultaneous-failure and recovery scope.",
+          "Failure/commit/restore timestamps, lost-data inventory and qualification measurements."
+        ],
+        [
+          "DEP-016",
+          "Monitoring the NOC and authenticated readiness",
+          "implemented",
+          "P0",
+          "Pilot",
+          "M",
+          "Readiness/metrics fixtures exist; installed dependency health/freshness remain unqualified.",
+          "Fail declared dependencies and retain explicit not-ready/unknown state; validate challenge-v1 when requested.",
+          "Existing readiness challenge/metrics contract and installed health evidence."
+        ],
+        [
+          "DEP-017",
+          "Independent external watchdog",
+          "partial",
+          "P0",
+          "Pilot",
+          "L",
+          "Freshness-bound endpoint watchdog and optional local capacity alarms exist; actual separate-host/systemd/gateway/power-loss qualification remains open.",
+          "Remove primary API/DB/network/gateway and still notify through the independent path; detect watchdog failure.",
+          "Independent host/topology/trust identities, probe intervals and recipient/self-health evidence."
+        ],
+        [
+          "DEP-018",
+          "Supported deployment compatibility matrix",
+          "partial",
+          "P0",
+          "Pilot",
+          "M",
+          "Pilot matrix documents exist; declared device/OS/IdP/gateway configurations lack accepted evidence.",
+          "List exact qualified versions and reject universal support claims from generic templates.",
+          "Support configuration/version/evidence records and incompatibility/upgrade policy."
+        ],
+        [
+          "DEP-019",
+          "Measured enterprise capacity envelope",
+          "missing",
+          "P0",
+          "Production",
+          "XL",
+          "10,000-device/100-operator/event-rate targets remain unproven.",
+          "Measure combined samples/logs/alerts/pages/queries/backlog workload with stated latency/failure limits.",
+          "Hardware/data/cardinality/workload manifests and measured qualification results."
+        ],
+        [
+          "DEP-020",
+          "Degraded-mode correctness",
+          "partial",
+          "P0",
+          "Pilot",
+          "L",
+          "Individual fail-closed paths exist; full component/site/identity degraded contract remains unqualified.",
+          "Fail DB/store/gateway/IdP/site and document what continues, stops or queues without false success.",
+          "Versioned degraded-mode matrix, state transitions and failure/recovery evidence."
+        ],
+        [
+          "DEP-021",
+          "Recovery evidence preservation requirements",
+          "partial",
+          "P0",
+          "Production",
+          "L",
+          "Sophisticated preservation code exists; declared guarantees and full live qualification remain incomplete.",
+          "Retain integrity, key recovery, quarantine, retention and audit guarantees through simplified restore design.",
+          "Threat/guarantee mapping, retained artifacts and design-review/recovery evidence."
+        ]
+      ]
+    },
+    {
+      "id": "INTEG",
+      "name": "Additional integrations, connector ecosystem and product extensions",
+      "engine": "Operations",
+      "requirements": [
+        "F-004",
+        "F-010",
+        "F-011",
+        "F-023",
+        "F-025",
+        "F-027",
+        "F-035"
+      ],
+      "acceptance": [
+        "AC-05",
+        "AC-23",
+        "AC-24",
+        "AC-31",
+        "AC-38",
+        "AC-40",
+        "AC-42"
+      ],
+      "references": [
+        "docs/CONNECTOR_ENGINEERING.md",
+        "docs/IMPLEMENTATION_ROADMAP.md",
+        "docs/IMPLEMENTATION_GAP_REGISTER.md",
+        "backend/internal/platform/inventory.go",
+        "api/openapi.json"
+      ],
+      "dependencies": [
+        "Actual demand, scoped external system ownership and supported versions",
+        "Versioned connector capability/failure contracts",
+        "Local credential isolation, reconciliation and bounded transport"
+      ],
+      "security": [
+        "Recheck current workspace/site authority at read, execution and export; bound inputs, work and retained data.",
+        "Keep secrets in local credential references; record approvals and outcomes without manufacturing health or delivery.",
+        "External adapters must not bypass authorization, approved destinations, secret controls or field ownership.",
+        "Optional portals/federation/cloud integrations preserve on-premises operation and explicit per-installation/workspace trust."
+      ],
+      "api_database": "Current authenticated local APIs and source-neutral ingress/inventory contracts exist. SDK, general outbound subscriptions, synchronization/federation and account/portal lifecycles need explicit versioned contracts and audit/state models.",
+      "competitors": [
+        "NetBox",
+        "ServiceNow",
+        "Datadog"
+      ],
+      "features": [
+        [
+          "INTEG-001",
+          "Connector SDK and extension architecture",
+          "missing",
+          "P1",
+          "v1",
+          "XL",
+          "Documented contracts lack a shipped versioned SDK and governed extension lifecycle.",
+          "Implement a reference local adapter using validated capability/schema/failure contracts and isolated credentials.",
+          "SDK contract versions, capability registry and approved connector artifacts."
+        ],
+        [
+          "INTEG-002",
+          "Connector lifecycle and compatibility",
+          "partial",
+          "P1",
+          "v1",
+          "L",
+          "Collector approvals exist; general connector compatibility/upgrade/retirement lifecycle is absent.",
+          "Commission, upgrade, revoke and retire a supported adapter with preserved source identities.",
+          "Connector/version/capability/compatibility records and lifecycle receipts."
+        ],
+        [
+          "INTEG-003",
+          "Connector schema and capability declarations",
+          "partial",
+          "P1",
+          "v1",
+          "M",
+          "Fixed template schemas exist; general validated capability registry is absent.",
+          "Reject unsupported schemas/capabilities and bind accepted data to exact connector versions.",
+          "Capability manifests, schema versions and validation/admission receipts."
+        ],
+        [
+          "INTEG-004",
+          "Connector test harness",
+          "partial",
+          "P1",
+          "v1",
+          "L",
+          "Fixed collector fixtures exist; general vendor adapter qualification harness is absent.",
+          "Replay malformed, duplicate, delayed and unavailable-source cases for a declared connector contract.",
+          "Harness scenario/version/result artifacts and supported capability matrix."
+        ],
+        [
+          "INTEG-005",
+          "General outbound webhooks",
+          "missing",
+          "P1",
+          "v1",
+          "L",
+          "Paging/callback transport does not provide managed event subscriptions.",
+          "Dispatch authorized versioned events with durable identity, bounded retry and explicit ambiguous receipt state.",
+          "Subscription/secret/destination versions, outbox receipts and retry/expiry state."
+        ],
+        [
+          "INTEG-006",
+          "Local ITSM synchronization",
+          "missing",
+          "P1",
+          "v1",
+          "XL",
+          "No supported conflict-aware local incident/change/CMDB adapter.",
+          "Reconcile approved fields and remote failures without duplicate tickets or authority overwrite.",
+          "External record/version bindings, field authority and durable sync/conflict receipts."
+        ],
+        [
+          "INTEG-007",
+          "Authenticated documented local API",
+          "implemented",
+          "P0",
+          "Pilot",
+          "M",
+          "OpenAPI/local source/operator paths exist; installed integration acceptance remains open.",
+          "Run declared authenticated workflows against current schema and enforce workspace/site boundaries.",
+          "Existing OpenAPI/local endpoints and version compatibility evidence."
+        ],
+        [
+          "INTEG-008",
+          "Integration service accounts",
+          "partial",
+          "P1",
+          "v1",
+          "M",
+          "Collector credentials exist; general narrowly scoped integration identity lifecycle is absent.",
+          "Grant only approved API capabilities and revoke credentials without stale request access.",
+          "Service account/capability/token versions, expiry and audit records."
+        ],
+        [
+          "INTEG-009",
+          "CMDB synchronization",
+          "missing",
+          "P1",
+          "v1",
+          "L",
+          "No general field-authority/lifecycle CMDB adapter.",
+          "Reconcile declared asset relationships and conflicts while preserving source and operator ownership.",
+          "External asset/version mapping, relationship authority and sync review receipts."
+        ],
+        [
+          "INTEG-010",
+          "Packet capture integration",
+          "missing",
+          "P2",
+          "Optional",
+          "L",
+          "No approved bounded packet acquisition/artifact investigation workflow.",
+          "Capture only approved destinations/time/size with privacy controls and immutable evidence provenance.",
+          "Capture approvals/plans, protected artifacts, budgets and access/retention receipts."
+        ],
+        [
+          "INTEG-011",
+          "Multi-site federation",
+          "missing",
+          "P3",
+          "Optional",
+          "XL",
+          "Multi-site collectors do not provide independent-installation federation.",
+          "Federate approved summaries across isolated installations with explicit authority and partition semantics.",
+          "Installation trust/delegation versions, summary replication and conflict/revocation state."
+        ],
+        [
+          "INTEG-012",
+          "API integration marketplace",
+          "missing",
+          "P3",
+          "Optional",
+          "XL",
+          "No governed reusable connector distribution/catalogue.",
+          "Distribute exact reviewed signed connector artifacts with capability/compatibility declarations and offline install support.",
+          "Connector package/catalogue/provenance/trust and installation receipts."
+        ],
+        [
+          "INTEG-013",
+          "Connector credential isolation",
+          "partial",
+          "P0",
+          "Pilot",
+          "L",
+          "Local reference/scoping foundations lack general per-adapter credential isolation qualification.",
+          "A compromised test connector cannot read another connector's credentials or expand destination scope.",
+          "Per-connector credential/trust policies, execution identity and access receipts."
+        ],
+        [
+          "INTEG-014",
+          "Connector health and failure/recovery contracts",
+          "partial",
+          "P0",
+          "Pilot",
+          "L",
+          "Heartbeat/freshness exists; complete general adapter failure/capacity contracts remain open.",
+          "Declare loss/buffering/freshness and recovery semantics; disconnected connectors cannot imply healthy assets.",
+          "Connector health/capacity contract versions, backlog/loss and recovery observations."
+        ],
+        [
+          "INTEG-015",
+          "Connector configuration approval",
+          "partial",
+          "P1",
+          "v1",
+          "M",
+          "Telegraf independent approval exists; generic adapter change governance is absent.",
+          "Bind approval to exact schema/config/destination and revoke it after material changes.",
+          "Connector proposals/config hashes, independent approvals and lifecycle versions."
+        ]
+      ]
+    },
+    {
+      "id": "GOV",
+      "name": "Operating assurance and release acceptance",
+      "engine": "Trust",
+      "requirements": [
+        "F-035",
+        "F-038",
+        "F-041",
+        "F-042",
+        "F-045"
+      ],
+      "acceptance": [
+        "AC-18",
+        "AC-19",
+        "AC-20",
+        "AC-21",
+        "AC-24",
+        "AC-25",
+        "AC-30",
+        "AC-31",
+        "AC-33",
+        "AC-35"
+      ],
+      "references": [
+        "docs/EXECUTION_ROADMAP.md",
+        "docs/PILOT_SUPPORT_MATRIX.md",
+        "docs/TESTING_AND_ACCEPTANCE.md",
+        "docs/THREAT_MODEL.md",
+        "docs/OPERATIONS_TEMPLATES.md",
+        "docs/MONITORING_LOOP_ACCEPTANCE.md",
+        "backend/internal/platform/monitoring_loop_live_test.go",
+        "scripts/qualify-monitoring-loop.py",
+        "artifacts/verification/monitoring-loop-harness-020.json"
+      ],
+      "dependencies": [
+        "Named accountable owners and supported estate access",
+        "Mission/threat/failure contracts with reproducible evidence",
+        "Independent review and explicit residual-risk decisions"
+      ],
+      "security": [
+        "Recheck current workspace/site authority at read, execution and export; bound inputs, work and retained data.",
+        "Keep secrets in local credential references; record approvals and outcomes without manufacturing health or delivery.",
+        "Neither a qualitative score nor the label DARPA-level is a certification.",
+        "Scope production experiments, isolate qualification infrastructure and retain residual-risk approval/expiry."
+      ],
+      "api_database": "Existing requirements/acceptance/roadmaps are documents. Qualification registers need source/build/configuration/evidence identities, named reviews, limits, retest triggers and no implicit production status.",
+      "competitors": [
+        "Zabbix",
+        "ServiceNow",
+        "PagerDuty"
+      ],
+      "features": [
+        [
+          "GOV-001",
+          "Live operational-loop pilot qualification",
+          "missing",
+          "P0",
+          "Pilot",
+          "XL",
+          "Controlled component lab scenario and guarded runner are prepared; no completed live execution or real supported collect/detect/page/ack/recover/verify trace.",
+          "Pass a supported collector-to-store-to-alert-to-page-to-incident-to-independent-recovery scenario with exact versions.",
+          "Qualification run manifest, timestamps, recipient/verification evidence and named review."
+        ],
+        [
+          "GOV-002",
+          "Failure semantics and allowed conclusions",
+          "partial",
+          "P0",
+          "Pilot",
+          "L",
+          "Controlled lab assertions now distinguish replay, acceptance/delivery/engagement and numeric clear/assessment; live and comprehensive multi-failure outcome qualification remain incomplete.",
+          "Define duplicate/reorder/disconnect/ambiguous delivery/partial recovery/dependency failure outcomes and pass them.",
+          "Failure contract/scenario versions, allowed-state assertions and evidence."
+        ],
+        [
+          "GOV-003",
+          "Deterministic CI fault and race tests",
+          "partial",
+          "P0",
+          "Pilot",
+          "L",
+          "Substantial tests exist; full simultaneous-failure/installed-path coverage remains incomplete.",
+          "Inject deterministic component/worker failures and assert preserved authority, obligations and explicit uncertainty.",
+          "Scenario seeds, source/build identities, results and coverage/skip limits."
+        ],
+        [
+          "GOV-004",
+          "Multi-node qualification chaos",
+          "missing",
+          "P0",
+          "Production",
+          "XL",
+          "No realistic multi-node partition/storage/simultaneous-failure qualification.",
+          "Fail DB while dispatch runs and exercise network/storage/failover faults within isolated limits.",
+          "Qualification topology, fault timeline, workload and invariant evidence."
+        ],
+        [
+          "GOV-005",
+          "Controlled production resilience experiments",
+          "missing",
+          "P2",
+          "v2",
+          "L",
+          "No approved bounded experiment/abort/rollback operating programme.",
+          "Run only declared experiments with explicit blast radius, stop criteria and verified rollback.",
+          "Experiment approval, scope, rollback/abort policy and actual outcome records."
+        ],
+        [
+          "GOV-006",
+          "Formal alert occurrence model",
+          "missing",
+          "P1",
+          "v1",
+          "L",
+          "No checked formal occurrence state-machine model.",
+          "Model duplicate/reorder/restart and prove one logical occurrence cannot fork response lifecycles.",
+          "Versioned model, assumptions, invariant checks and implementation conformance scenarios."
+        ],
+        [
+          "GOV-007",
+          "Formal notification obligation model",
+          "missing",
+          "P1",
+          "v1",
+          "L",
+          "No checked deadline/ambiguity/escalation model.",
+          "Check retries and ambiguous outcomes cannot erase original escalation obligations.",
+          "Notification model, liveness assumptions and counterexample/conformance evidence."
+        ],
+        [
+          "GOV-008",
+          "Formal lease and fencing model",
+          "missing",
+          "P1",
+          "v1",
+          "L",
+          "No checked stale-holder authority model.",
+          "Model lease expiry/partition and prove stale holders cannot perform authorized effects under declared enforcement.",
+          "Lease/gateway model, enforcement assumptions and conformance tests."
+        ],
+        [
+          "GOV-009",
+          "Formal workspace isolation model",
+          "missing",
+          "P1",
+          "v1",
+          "L",
+          "No bounded checked request/job/worker authority model.",
+          "Model scope changes/replay/concurrency and show no cross-workspace authorized operation.",
+          "Authority model, threat assumptions and adversarial implementation traces."
+        ],
+        [
+          "GOV-010",
+          "Formal recovery and quarantine model",
+          "missing",
+          "P1",
+          "v1",
+          "L",
+          "No checked reconciliation/release state machine.",
+          "Prove unverified restored data/access cannot transition into trusted operational state.",
+          "Recovery model, release predicates and implementation conformance evidence."
+        ],
+        [
+          "GOV-011",
+          "Formal evidence verification model",
+          "missing",
+          "P1",
+          "v1",
+          "L",
+          "No checked integrity/omission/provenance model with explicit trusted references.",
+          "Check declared alteration/omission detection and document source truth/completeness assumptions.",
+          "Evidence model, trusted-reference assumptions and adversarial conformance artifacts."
+        ],
+        [
+          "GOV-012",
+          "Independent security assurance argument",
+          "missing",
+          "P0",
+          "Production",
+          "L",
+          "Threat model exists; independent mission/threat/assurance review remains open.",
+          "Review declared claims against evidence and independent assessment without certification-style labels.",
+          "Mission/threat/claim-evidence argument, reviewer identity and findings decisions."
+        ],
+        [
+          "GOV-013",
+          "Residual-risk register and release acceptance",
+          "partial",
+          "P0",
+          "Production",
+          "M",
+          "Templates exist; named acceptance/expiry and release decisions are absent.",
+          "List outstanding risks with accountable acceptance, expiry and retest triggers for exact release scope.",
+          "Risk IDs, evidence, accountable decisions and release approval records."
+        ],
+        [
+          "GOV-014",
+          "Operator cognitive load and task acceptance",
+          "missing",
+          "P0",
+          "Production",
+          "L",
+          "No measured real-operator triage/response/recovery study.",
+          "Measure task time/errors for declared workflows, conflicts/reconnects and uncertainty comprehension.",
+          "Task protocols, operator cohort, consent, measurements and acceptance review."
+        ],
+        [
+          "GOV-015",
+          "Operational staffing, training and ownership",
+          "partial",
+          "P0",
+          "Pilot",
+          "L",
+          "Workflow roles/templates exist; actual organizational coverage and accepted ownership remain unproven.",
+          "Assign accountable owners, exercise handover/escalation and retain completed operator training evidence.",
+          "Named role acceptance, coverage/training records and operating procedure versions."
+        ],
+        [
+          "GOV-016",
+          "Exit-based roadmap and supported release control",
+          "partial",
+          "P0",
+          "Pilot",
+          "M",
+          "Roadmap/gates exist; accepted scope/owner/evidence transitions remain open.",
+          "Tie release claims to passed exit criteria and exact BOM; retain unqualified scope and retest triggers.",
+          "Feature/gate statuses, scope/version manifests, evidence and accountable reviews."
+        ],
+        [
+          "GOV-017",
+          "Supplier and local dependency governance",
+          "partial",
+          "P1",
+          "v1",
+          "M",
+          "Procedure templates exist; real support/ownership/failure obligations remain unproven.",
+          "Assign local system/vendor owners and execute escalation/restore obligations for supported dependencies.",
+          "Dependency contracts, accepted owners, support windows and exercise evidence."
+        ]
+      ]
+    }
+  ],
+  "feature_prerequisites": {
+    "NET-001": [
+      "NET-002",
+      "INTEG-013"
+    ],
+    "NET-003": [
+      "NET-002",
+      "MON-002"
+    ],
+    "NET-004": [
+      "NET-002",
+      "MON-002"
+    ],
+    "NET-005": [
+      "NET-004",
+      "NET-017"
+    ],
+    "NET-007": [
+      "NET-008"
+    ],
+    "NET-008": [
+      "NET-003",
+      "NET-004",
+      "NET-005"
+    ],
+    "NET-009": [
+      "NET-008"
+    ],
+    "NET-010": [
+      "NET-011",
+      "MON-024"
+    ],
+    "NET-011": [
+      "NET-002",
+      "INTEG-001"
+    ],
+    "NET-012": [
+      "NET-011"
+    ],
+    "NET-013": [
+      "NET-011"
+    ],
+    "NET-014": [
+      "NET-002",
+      "INTEG-001"
+    ],
+    "NET-015": [
+      "NET-002",
+      "INTEG-001"
+    ],
+    "NET-016": [
+      "NET-002",
+      "INTEG-003"
+    ],
+    "NET-017": [
+      "NET-002"
+    ],
+    "NET-018": [
+      "NET-002"
+    ],
+    "NET-019": [
+      "NET-008",
+      "AUT-001"
+    ],
+    "NET-020": [
+      "NET-002",
+      "INTEG-013"
+    ],
+    "NET-021": [
+      "NET-002",
+      "NET-003"
+    ],
+    "NET-022": [
+      "NET-002"
+    ],
+    "TEL-001": [
+      "SEC-001",
+      "SEC-006"
+    ],
+    "TEL-002": [
+      "TEL-001",
+      "MON-045"
+    ],
+    "TEL-003": [
+      "TEL-001",
+      "TEL-004",
+      "TEL-005"
+    ],
+    "TEL-004": [
+      "TEL-001"
+    ],
+    "TEL-005": [
+      "TEL-001"
+    ],
+    "TEL-006": [
+      "SEC-012"
+    ],
+    "TEL-007": [
+      "TEL-001",
+      "MON-045"
+    ],
+    "TEL-008": [
+      "TEL-001",
+      "TEL-007"
+    ],
+    "TEL-009": [
+      "TEL-004",
+      "TEL-005",
+      "TEL-006",
+      "INTEG-013"
+    ],
+    "TEL-010": [
+      "TEL-009"
+    ],
+    "TEL-011": [
+      "TEL-004",
+      "TEL-005",
+      "TEL-006"
+    ],
+    "TEL-012": [
+      "TEL-004",
+      "TEL-005",
+      "TEL-006"
+    ],
+    "TEL-013": [
+      "TEL-011"
+    ],
+    "TEL-014": [
+      "TEL-011"
+    ],
+    "TEL-015": [
+      "TEL-011"
+    ],
+    "TEL-016": [
+      "TEL-009",
+      "TEL-012",
+      "TEL-002"
+    ],
+    "TEL-017": [
+      "INTEG-001",
+      "TEL-004"
+    ],
+    "TEL-018": [
+      "TEL-003",
+      "TEL-007"
+    ],
+    "TEL-019": [
+      "TEL-008",
+      "SEC-018"
+    ],
+    "TEL-020": [
+      "TEL-003",
+      "TEL-004"
+    ],
+    "TEL-021": [
+      "TEL-002",
+      "DET-002"
+    ],
+    "TEL-022": [
+      "MON-045"
+    ],
+    "DET-001": [
+      "SEC-001"
+    ],
+    "DET-002": [
+      "DET-001"
+    ],
+    "DET-003": [
+      "DET-001"
+    ],
+    "DET-004": [
+      "TEL-002",
+      "DET-003"
+    ],
+    "DET-005": [
+      "DET-004"
+    ],
+    "DET-006": [
+      "DET-004",
+      "TEL-007"
+    ],
+    "DET-007": [
+      "TEL-002",
+      "DET-004"
+    ],
+    "DET-008": [
+      "TEL-002",
+      "MON-002"
+    ],
+    "DET-009": [
+      "DET-004",
+      "DET-006"
+    ],
+    "DET-010": [
+      "DET-002",
+      "TEL-004"
+    ],
+    "DET-011": [
+      "OPS-006",
+      "DET-003"
+    ],
+    "DET-012": [
+      "DET-004",
+      "REP-009"
+    ],
+    "DET-013": [
+      "DET-012"
+    ],
+    "DET-014": [
+      "DET-003"
+    ],
+    "DET-015": [
+      "DET-002",
+      "OPS-014"
+    ],
+    "DET-016": [
+      "MON-045",
+      "DET-014"
+    ],
+    "DET-017": [
+      "DET-002"
+    ],
+    "INT-001": [
+      "DET-002",
+      "NET-017"
+    ],
+    "INT-003": [
+      "INT-001",
+      "INT-005"
+    ],
+    "INT-004": [
+      "INT-003",
+      "INT-015"
+    ],
+    "INT-005": [
+      "INT-002",
+      "NET-009"
+    ],
+    "INT-006": [
+      "INT-004",
+      "REP-014"
+    ],
+    "INT-007": [
+      "OPS-002",
+      "DET-002"
+    ],
+    "INT-008": [
+      "INT-005",
+      "INT-015"
+    ],
+    "INT-009": [
+      "INT-005",
+      "TEL-007",
+      "INT-015"
+    ],
+    "INT-010": [
+      "INT-009"
+    ],
+    "INT-011": [
+      "INT-010"
+    ],
+    "INT-012": [
+      "INT-011",
+      "DET-005"
+    ],
+    "INT-013": [
+      "INT-009",
+      "INT-010"
+    ],
+    "INT-014": [
+      "INT-005",
+      "OPS-007"
+    ],
+    "OPS-001": [
+      "SEC-001",
+      "DET-002"
+    ],
+    "OPS-002": [
+      "OPS-001",
+      "OPS-016"
+    ],
+    "OPS-003": [
+      "OPS-002"
+    ],
+    "OPS-004": [
+      "OPS-001",
+      "OPS-014"
+    ],
+    "OPS-005": [
+      "SEC-001",
+      "OPS-001"
+    ],
+    "OPS-007": [
+      "OPS-001",
+      "OPS-006"
+    ],
+    "OPS-008": [
+      "OPS-007",
+      "SEC-025"
+    ],
+    "OPS-009": [
+      "OPS-008"
+    ],
+    "OPS-010": [
+      "OPS-008",
+      "INT-005"
+    ],
+    "OPS-011": [
+      "OPS-009",
+      "INT-005"
+    ],
+    "OPS-012": [
+      "OPS-001",
+      "INTEG-005"
+    ],
+    "OPS-013": [
+      "OPS-001"
+    ],
+    "OPS-015": [
+      "OPS-005",
+      "UI-018"
+    ],
+    "OPS-017": [
+      "OPS-001",
+      "AUT-006"
+    ],
+    "OPS-018": [
+      "OPS-004",
+      "OPS-014"
+    ],
+    "CFG-001": [
+      "INTEG-013",
+      "SEC-006"
+    ],
+    "CFG-002": [
+      "CFG-001",
+      "SEC-012"
+    ],
+    "CFG-003": [
+      "CFG-002",
+      "CFG-011"
+    ],
+    "CFG-004": [
+      "CFG-003"
+    ],
+    "CFG-005": [
+      "CFG-002",
+      "OPS-007"
+    ],
+    "CFG-006": [
+      "AUT-001",
+      "AUT-002",
+      "AUT-005",
+      "CFG-010"
+    ],
+    "CFG-007": [
+      "CFG-003"
+    ],
+    "CFG-008": [
+      "CFG-001",
+      "OPS-014"
+    ],
+    "CFG-009": [
+      "CFG-002",
+      "AUT-001",
+      "CFG-010",
+      "CFG-012"
+    ],
+    "CFG-010": [
+      "MON-032",
+      "OPS-008"
+    ],
+    "CFG-011": [
+      "CFG-001",
+      "SEC-006"
+    ],
+    "CFG-012": [
+      "CFG-002",
+      "AUT-001",
+      "CFG-010"
+    ],
+    "AUT-001": [
+      "SEC-001",
+      "SEC-006"
+    ],
+    "AUT-002": [
+      "SEC-006",
+      "AUT-001"
+    ],
+    "AUT-003": [
+      "AUT-001",
+      "AUT-002"
+    ],
+    "AUT-004": [
+      "AUT-003",
+      "SEC-012"
+    ],
+    "AUT-005": [
+      "AUT-001",
+      "SEC-025"
+    ],
+    "AUT-006": [
+      "AUT-001"
+    ],
+    "AUT-007": [
+      "AUT-001",
+      "GOV-008"
+    ],
+    "AUT-008": [
+      "AUT-002",
+      "AUT-005",
+      "AUT-006",
+      "AUT-007",
+      "AUT-009"
+    ],
+    "AUT-009": [
+      "AUT-005",
+      "CFG-010"
+    ],
+    "AUT-011": [
+      "INT-015",
+      "SEC-025"
+    ],
+    "AUT-012": [
+      "AUT-011",
+      "AUT-008"
+    ],
+    "AUT-013": [
+      "REP-016",
+      "INT-015"
+    ],
+    "PAG-001": [
+      "SEC-001"
+    ],
+    "PAG-002": [
+      "PAG-001"
+    ],
+    "PAG-003": [
+      "PAG-002"
+    ],
+    "PAG-004": [
+      "PAG-003"
+    ],
+    "PAG-005": [
+      "PAG-001",
+      "PAG-007"
+    ],
+    "PAG-006": [
+      "PAG-005"
+    ],
+    "PAG-008": [
+      "PAG-007"
+    ],
+    "PAG-009": [
+      "PAG-007",
+      "SEC-025"
+    ],
+    "PAG-010": [
+      "PAG-005",
+      "PAG-008"
+    ],
+    "PAG-011": [
+      "PAG-005",
+      "PAG-008"
+    ],
+    "PAG-012": [
+      "PAG-005",
+      "PAG-008"
+    ],
+    "PAG-013": [
+      "INTEG-001",
+      "PAG-007"
+    ],
+    "PAG-014": [
+      "INTEG-001",
+      "PAG-007"
+    ],
+    "PAG-015": [
+      "INTEG-001",
+      "PAG-007"
+    ],
+    "PAG-016": [
+      "SEC-005",
+      "PAG-007"
+    ],
+    "PAG-017": [
+      "PAG-016",
+      "UI-011",
+      "UI-018"
+    ],
+    "PAG-018": [
+      "OPS-004",
+      "INTEG-005"
+    ],
+    "PAG-019": [
+      "PAG-018",
+      "INT-009"
+    ],
+    "PAG-020": [
+      "DEP-016"
+    ],
+    "UI-001": [
+      "OPS-018",
+      "PAG-006"
+    ],
+    "UI-002": [
+      "OPS-001",
+      "INT-015",
+      "UI-022"
+    ],
+    "UI-007": [
+      "UI-006",
+      "SEC-001"
+    ],
+    "UI-008": [
+      "UI-009",
+      "UI-007"
+    ],
+    "UI-009": [
+      "INTEG-007"
+    ],
+    "UI-010": [
+      "UI-008",
+      "SEC-005"
+    ],
+    "UI-011": [
+      "UI-018",
+      "SEC-005"
+    ],
+    "UI-012": [
+      "UI-002"
+    ],
+    "UI-013": [
+      "UI-012"
+    ],
+    "UI-014": [
+      "UI-012",
+      "UI-013"
+    ],
+    "UI-015": [
+      "UI-016"
+    ],
+    "UI-018": [
+      "SEC-005"
+    ],
+    "UI-019": [
+      "SEC-001",
+      "SEC-002"
+    ],
+    "UI-020": [
+      "INT-009",
+      "SEC-001"
+    ],
+    "UI-022": [
+      "TEL-022",
+      "DET-016"
+    ],
+    "REP-001": [
+      "SEC-001"
+    ],
+    "REP-002": [
+      "INT-013"
+    ],
+    "REP-003": [
+      "INT-011"
+    ],
+    "REP-004": [
+      "INT-009"
+    ],
+    "REP-005": [
+      "DET-002",
+      "INT-015"
+    ],
+    "REP-006": [
+      "PAG-006"
+    ],
+    "REP-007": [
+      "OPS-001",
+      "INT-015"
+    ],
+    "REP-008": [
+      "INT-009"
+    ],
+    "REP-009": [
+      "OPS-001"
+    ],
+    "REP-010": [
+      "DET-002"
+    ],
+    "REP-011": [
+      "PAG-008"
+    ],
+    "REP-012": [
+      "TEL-007",
+      "NET-002"
+    ],
+    "REP-013": [
+      "INT-015",
+      "OPS-001"
+    ],
+    "REP-014": [
+      "INT-007"
+    ],
+    "REP-015": [
+      "OPS-005"
+    ],
+    "REP-016": [
+      "DEP-019",
+      "REP-024"
+    ],
+    "REP-017": [
+      "DET-008",
+      "REP-016"
+    ],
+    "REP-018": [
+      "TEL-005",
+      "REP-016"
+    ],
+    "REP-019": [
+      "MON-001",
+      "REP-016"
+    ],
+    "REP-020": [
+      "TEL-002"
+    ],
+    "REP-021": [
+      "REP-001",
+      "PAG-018"
+    ],
+    "REP-022": [
+      "REP-012",
+      "REP-020"
+    ],
+    "REP-023": [
+      "REP-001",
+      "SEC-001"
+    ],
+    "REP-025": [
+      "TEL-011"
+    ],
+    "SEC-003": [
+      "SEC-001",
+      "SEC-005"
+    ],
+    "SEC-004": [
+      "SEC-003"
+    ],
+    "SEC-008": [
+      "SEC-001",
+      "SEC-025"
+    ],
+    "SEC-009": [
+      "SEC-008",
+      "SEC-005"
+    ],
+    "SEC-011": [
+      "SEC-010",
+      "SEC-013"
+    ],
+    "SEC-014": [
+      "SEC-005",
+      "SEC-012",
+      "SEC-013"
+    ],
+    "SEC-015": [
+      "SEC-013"
+    ],
+    "SEC-018": [
+      "DEP-003"
+    ],
+    "SEC-019": [
+      "SEC-016",
+      "DEP-001"
+    ],
+    "SEC-020": [
+      "SEC-010",
+      "SEC-019"
+    ],
+    "SEC-021": [
+      "NET-002",
+      "INTEG-001"
+    ],
+    "SEC-023": [
+      "SEC-012",
+      "SEC-022"
+    ],
+    "SEC-024": [
+      "SEC-013"
+    ],
+    "DEP-002": [
+      "DEP-001",
+      "SEC-018"
+    ],
+    "DEP-004": [
+      "DEP-002",
+      "DEP-005"
+    ],
+    "DEP-005": [
+      "DEP-013"
+    ],
+    "DEP-006": [
+      "DEP-007",
+      "DEP-008"
+    ],
+    "DEP-009": [
+      "SEC-012"
+    ],
+    "DEP-010": [
+      "DEP-009",
+      "SEC-015"
+    ],
+    "DEP-011": [
+      "DEP-010",
+      "SEC-013"
+    ],
+    "DEP-012": [
+      "DEP-007",
+      "DEP-011"
+    ],
+    "DEP-013": [
+      "DEP-011",
+      "TEL-006"
+    ],
+    "DEP-014": [
+      "DEP-013",
+      "SEC-014"
+    ],
+    "DEP-015": [
+      "DEP-012",
+      "DEP-014"
+    ],
+    "DEP-017": [
+      "DEP-016",
+      "PAG-020"
+    ],
+    "DEP-018": [
+      "DEP-001"
+    ],
+    "DEP-019": [
+      "TEL-005",
+      "DET-010",
+      "REP-024"
+    ],
+    "DEP-020": [
+      "DEP-016",
+      "PAG-007"
+    ],
+    "DEP-021": [
+      "DEP-011",
+      "SEC-024"
+    ],
+    "INTEG-001": [
+      "INTEG-003",
+      "INTEG-004"
+    ],
+    "INTEG-002": [
+      "TEL-001",
+      "INTEG-003"
+    ],
+    "INTEG-004": [
+      "INTEG-003"
+    ],
+    "INTEG-005": [
+      "SEC-001",
+      "INTEG-013"
+    ],
+    "INTEG-006": [
+      "INTEG-005",
+      "INTEG-009"
+    ],
+    "INTEG-008": [
+      "SEC-001",
+      "SEC-005"
+    ],
+    "INTEG-009": [
+      "NET-002",
+      "INTEG-003"
+    ],
+    "INTEG-010": [
+      "AUT-001",
+      "SEC-012"
+    ],
+    "INTEG-011": [
+      "INTEG-008",
+      "SEC-002"
+    ],
+    "INTEG-012": [
+      "INTEG-001",
+      "SEC-018"
+    ],
+    "INTEG-013": [
+      "SEC-006"
+    ],
+    "INTEG-014": [
+      "TEL-007"
+    ],
+    "INTEG-015": [
+      "TEL-001",
+      "INTEG-003"
+    ],
+    "GOV-001": [
+      "TEL-002",
+      "DET-004",
+      "PAG-010",
+      "OPS-001",
+      "INT-015",
+      "DEP-018"
+    ],
+    "GOV-002": [
+      "INT-015"
+    ],
+    "GOV-003": [
+      "GOV-002"
+    ],
+    "GOV-004": [
+      "GOV-003",
+      "DEP-006"
+    ],
+    "GOV-005": [
+      "GOV-004",
+      "GOV-013"
+    ],
+    "GOV-006": [
+      "GOV-002"
+    ],
+    "GOV-007": [
+      "GOV-002"
+    ],
+    "GOV-008": [
+      "GOV-002"
+    ],
+    "GOV-009": [
+      "GOV-002"
+    ],
+    "GOV-010": [
+      "GOV-002"
+    ],
+    "GOV-011": [
+      "SEC-024"
+    ],
+    "GOV-012": [
+      "SEC-019",
+      "GOV-013"
+    ],
+    "GOV-014": [
+      "UI-014",
+      "GOV-001"
+    ],
+    "GOV-016": [
+      "GOV-013",
+      "DEP-018"
+    ],
+    "MON-001": [
+      "TEL-001",
+      "MON-044"
+    ],
+    "MON-002": [
+      "TEL-001",
+      "MON-044"
+    ],
+    "MON-003": [
+      "TEL-001",
+      "MON-044"
+    ],
+    "MON-004": [
+      "TEL-001",
+      "MON-044"
+    ],
+    "MON-005": [
+      "TEL-001",
+      "MON-044"
+    ],
+    "MON-006": [
+      "TEL-001",
+      "MON-044"
+    ],
+    "MON-007": [
+      "TEL-001",
+      "MON-044"
+    ],
+    "MON-008": [
+      "TEL-001",
+      "MON-044"
+    ],
+    "MON-009": [
+      "TEL-001",
+      "MON-044"
+    ],
+    "MON-010": [
+      "TEL-001",
+      "MON-044"
+    ],
+    "MON-011": [
+      "TEL-001",
+      "MON-044"
+    ],
+    "MON-012": [
+      "TEL-001",
+      "MON-044"
+    ],
+    "MON-013": [
+      "TEL-001",
+      "MON-044"
+    ],
+    "MON-014": [
+      "TEL-001",
+      "MON-044"
+    ],
+    "MON-015": [
+      "TEL-001",
+      "MON-044"
+    ],
+    "MON-016": [
+      "TEL-001",
+      "MON-044"
+    ],
+    "MON-017": [
+      "TEL-001",
+      "MON-044"
+    ],
+    "MON-018": [
+      "TEL-001",
+      "MON-044"
+    ],
+    "MON-019": [
+      "TEL-001",
+      "MON-044"
+    ],
+    "MON-020": [
+      "TEL-001",
+      "MON-044"
+    ],
+    "MON-021": [
+      "TEL-001",
+      "MON-044"
+    ],
+    "MON-022": [
+      "TEL-001",
+      "MON-044"
+    ],
+    "MON-023": [
+      "TEL-001",
+      "MON-044"
+    ],
+    "MON-024": [
+      "TEL-001",
+      "MON-044"
+    ],
+    "MON-025": [
+      "TEL-001",
+      "MON-044"
+    ],
+    "MON-026": [
+      "TEL-001",
+      "MON-044"
+    ],
+    "MON-027": [
+      "TEL-001",
+      "MON-044"
+    ],
+    "MON-028": [
+      "TEL-001",
+      "MON-044"
+    ],
+    "MON-029": [
+      "TEL-001",
+      "MON-044"
+    ],
+    "MON-030": [
+      "TEL-001",
+      "MON-044"
+    ],
+    "MON-031": [
+      "TEL-001",
+      "MON-044"
+    ],
+    "MON-032": [
+      "TEL-001",
+      "MON-044"
+    ],
+    "MON-033": [
+      "TEL-001",
+      "MON-044"
+    ],
+    "MON-034": [
+      "TEL-001",
+      "MON-044"
+    ],
+    "MON-035": [
+      "TEL-001",
+      "MON-044"
+    ],
+    "MON-036": [
+      "TEL-001",
+      "MON-044"
+    ],
+    "MON-037": [
+      "TEL-001",
+      "MON-044"
+    ],
+    "MON-038": [
+      "TEL-001",
+      "MON-044"
+    ],
+    "MON-039": [
+      "TEL-001",
+      "MON-044"
+    ],
+    "MON-040": [
+      "TEL-001",
+      "MON-044"
+    ],
+    "MON-041": [
+      "TEL-001",
+      "MON-044"
+    ],
+    "MON-042": [
+      "TEL-001",
+      "MON-044"
+    ],
+    "MON-043": [
+      "TEL-001",
+      "MON-044"
+    ],
+    "MON-044": [
+      "SEC-025"
+    ],
+    "MON-045": [
+      "MON-044"
+    ]
+  },
+  "last_updated": "2026-11-13",
+  "validation_record": "artifacts/verification/monitoring-loop-harness-020.json",
+  "audit_report": "docs/ENTERPRISE_NOC_SOURCE_AUDIT.md"
+}

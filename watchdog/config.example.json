@@ -1,0 +1,18 @@
+{
+  "watchdog_id": "noc-watchdog-secondary-host",
+  "allowed_hosts": ["noc.lan", "paging-primary.lan", "paging-independent.lan"],
+  "probes": [
+    {"name": "noc-readiness", "url": "https://noc.lan/health/ready", "expected_status": "ready"},
+    {"name": "primary-gateway", "url": "https://paging-primary.lan/health/ready", "expected_status": "ready"}
+  ],
+  "fallback_url": "https://paging-independent.lan/v1/pages",
+  "fallback_route": "noc.platform-emergency",
+  "token_file": "/run/credentials/noc-watchdog.service/gateway-token",
+  "ca_file": "/etc/noc-watchdog/local-ca.pem",
+  "state_path": "/var/lib/noc-watchdog/state.db",
+  "interval_seconds": 10,
+  "timeout_seconds": 5,
+  "failure_threshold": 3,
+  "recovery_threshold": 2,
+  "outbox_limit": 10000
+}

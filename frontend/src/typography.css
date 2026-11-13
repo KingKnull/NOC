@@ -1,0 +1,214 @@
+/* Application-wide type roles. Layout, spacing and colors stay in styles.css. */
+body {
+  font: var(--type-body);
+  font-variant-numeric: tabular-nums;
+  text-rendering: optimizeLegibility;
+}
+button, input, select, textarea { font: inherit; }
+strong, b { font-weight: var(--font-weight-semibold); }
+small { font: var(--type-secondary); }
+h1 { font: var(--type-page-title); }
+h2 { font: var(--type-section-title); }
+h3 { font: var(--type-subsection); }
+h4, h5, h6 { font: var(--type-component-title); }
+
+/* Component headings retain semantic heading levels without becoming page titles. */
+.panel-heading h2, .detail-section h3, .knowledge-card h2, .platform-card h2,
+.empty-state h3, .template-card h2, .retention-record header h3,
+.response-paging h3, .response-related h3, .response-recovery h3,
+.command-priority h2, .command-signal h3, .command-secondary h3,
+.command-load-state h2, .coverage-heading h3,
+.coverage-panel > h3, .coverage-form > h3,
+.duty-calendar-panel h3, .duty-replacement-panel h3,
+.paging-reconciliation-panel h3, .workstream-card h3 {
+  font: var(--type-component-title);
+}
+.page-heading h1 { font: var(--type-page-title); }
+.operational-panel > h2, .operational-panel > header h2,
+.investigation-idle h2 { font: var(--type-section-title); }
+.detail-content > h2, .modal h2, .retention-status h2,
+.command-focus h3 { font: var(--type-subsection); }
+.login-copy h1 { font: var(--type-display); }
+.brand { font: var(--type-component-title); font-weight: var(--font-weight-bold); }
+.brand-copy strong { font: inherit; }
+.boot-screen h2 { font: var(--type-section-title); }
+.visual-node.central > .brand { font: var(--type-subsection); }
+
+/* UI actions and navigation share a stable size at every viewport. */
+button, .button, .button.primary, .preference-button, .palette-list button,
+.filter-tabs button, .saved-view-controls .button, .response-link,
+.command-more, .command-service, .command-next, .duty-weekdays button {
+  font: var(--type-button);
+}
+.nav-item, .nav-subitem, .breadcrumb { font: var(--type-navigation); }
+.nav-item, .nav-subitem { white-space: normal; overflow-wrap: anywhere; }
+.identity strong, .service-item strong, .service-strip-label strong,
+.response-link strong, .command-row-main strong, .command-signal-row strong,
+.command-recent strong { font: var(--type-navigation); }
+.heading-marker { font-weight: var(--font-weight-normal); }
+.skip-link { font-weight: var(--font-weight-semibold); }
+input, select, textarea, .table-search input,
+.saved-view-controls input, .saved-view-controls select, .sort-control select {
+  font: var(--type-body);
+}
+label, legend, .modal label, .resource-form label,
+.evidence-form label, .duty-field-grid label, .duty-weekdays legend,
+.duty-exception legend, .duty-replacement-panel label,
+.bulk-triage label, .template-library .coverage-heading label {
+  font: var(--type-secondary);
+}
+.bulk-triage legend, .bulk-triage > header strong,
+.response-next > strong { font: var(--type-body-emphasized); }
+
+/* Data is sans by default. Technical spans opt into monospace below. */
+table, td, .report-table, .cell-primary { font: var(--type-table); }
+th, .report-table th, .priority-matrix th { font: var(--type-table-header); }
+th { letter-spacing: 0.025em; }
+.record-link strong { font: var(--type-table); font-weight: var(--font-weight-medium); }
+.record-link small, .cell-secondary { font: var(--type-secondary); }
+.badge, .status-badge, .condition-evidence .status-badge,
+.command-severity, .command-row-status, .command-state,
+.response-page-states { font: var(--type-secondary); }
+.command-severity { font-weight: var(--font-weight-semibold); }
+.stat-card > strong, .command-counter strong, .report-metric > strong,
+.platform-measurement { font: var(--type-kpi); letter-spacing: -0.025em; }
+.stat-label, .command-counter > span, .report-metric > span {
+  font: var(--type-secondary);
+}
+
+/* Primary operational prose and summaries. */
+.response-cockpit, .detail-facts, .evidence-facts, .workstream-card,
+.knowledge-card p, .platform-card p, .login-copy p,
+.command-empty p, .command-load-state p, .paging-reconciliation-panel > p {
+  font: var(--type-body);
+}
+.response-ownership dd, .response-source > strong,
+.response-deadline-rail strong, .timeline strong,
+.duty-replacement-pair strong, .duty-replacement-change strong {
+  font: var(--type-body-emphasized);
+}
+.empty-state p, .investigation-idle > p, .measurement-copy,
+.bulk-triage .measurement-copy, .context-note,
+.response-cockpit p, .response-cockpit small, .response-source dd,
+.response-recovery dd, .response-requirements,
+.command-owner, .command-context, .command-evidence,
+.command-order-note, .command-signal-empty, .command-secondary p,
+.triage-outcome p, .triage-outcome small, .triage-selection-review li,
+.duty-occurrences li, .duty-skipped, .duty-segments li > div,
+.duty-segments li span, .duty-segments li p,
+.duty-replacement-pair p, .duty-replacement-change p,
+.duty-replacement-periods summary, .duty-replacement-periods li,
+.paging-reconciliation-target p, .paging-resend-history li span,
+.coverage-check span, .inventory-batch legend, .inventory-batch-picker small,
+.timeline p, .detail-actions label, .form-note,
+.training-banner, .warning-banner, .error-banner,
+.saved-view-management, .sort-control, .page-controls, .report-stamp,
+.report-metric dl, .workstream-actions label, .loading-panel {
+  font: var(--type-secondary);
+}
+.form-error, .modal .form-error, .toast, .bulk-action-bar,
+.triage-storage-error, .triage-result-summary, .triage-selection-review summary,
+.triage-outcome strong { font: var(--type-body); }
+.triage-outcome strong { font-weight: var(--font-weight-medium); }
+.duty-coverage-panel > summary { font: var(--type-body-emphasized); }
+.duty-coverage-panel > summary span, .duty-preview > strong,
+.template-card header strong, .retention-record header strong {
+  font: var(--type-secondary);
+  font-weight: var(--font-weight-semibold);
+}
+
+/* Compact supporting text has a single 11px floor, including mobile. */
+.eyebrow, .nav-section, .sidebar-version, .deployment-label,
+.workspace-picker, .brand-copy small, .identity small, .avatar,
+.connection-state, .command-trigger, .panel-meta, .table-footer,
+.main-footer, .stat-note, .service-item small, .service-strip-label small,
+.investigation-size, .investigation-steps > span, .investigation-idle > footer,
+.detail-tags > span:last-child, .detail-identity, .detail-footer,
+.knowledge-card footer, .timeline small, .timeline-category,
+.response-ownership dt, .response-source dt, .response-owner-history span,
+.response-deadline-counts dt, .response-recovery dt,
+.command-status, .command-focus-top, .command-row-main small,
+.command-signal-row small, .command-recent small, .command-priority-footer,
+.login-form > footer, .version, .visual-caption, .visual-node,
+.visual-node.central > span, .visual-branches > .visual-node, .visual-foot,
+.retention-identity, .duty-replacement-pair span,
+.paging-reconciliation-target span, .paging-delivery-reference span,
+.condition-check dt, .condition-gap header { font: var(--type-metadata); }
+.eyebrow, .nav-section, .timeline-category { letter-spacing: 0.08em; }
+.command-trigger kbd, .table-search kbd { font-size: var(--font-size-metadata); }
+.quantity, .nav-count, .command-signal-count,
+.response-paging header > span, .response-related header > span,
+.command-secondary header > span { font: var(--type-metadata); font-variant-numeric: tabular-nums; }
+.response-deadline-counts dd { font: var(--type-body-emphasized); }
+.detail-facts dt, .evidence-facts dt { font: var(--type-secondary); }
+.detail-facts dd, .evidence-facts dd { font: var(--type-body); min-width: 0; overflow-wrap: anywhere; }
+
+/* Isolation keeps punctuation, IPv6, URLs, hashes and dates in source order.
+   Code ligatures are disabled so operational symbols remain unambiguous. */
+code, kbd, pre, samp, .technical-value, .resource-id, .record-link small.technical-value,
+time, .credential-block, .evidence-block, .pre-wrap,
+.response-deadline-rail time, .response-commitment-list time,
+.command-recent time, .command-row-status small, .investigation-steps b {
+  font: var(--type-code);
+  font-variant-numeric: tabular-nums;
+  font-variant-ligatures: none;
+  direction: ltr;
+  unicode-bidi: isolate;
+  letter-spacing: normal;
+}
+.technical-value, code, kbd, samp, time { display: inline-block; max-inline-size: 100%; }
+.technical-value, code, time, .resource-id { overflow-wrap: anywhere; }
+/* Technical content in table cells remains readable and uses table leading. */
+td :is(.technical-value, code, time, .resource-id) { line-height: var(--line-height-data); }
+td :is(.cell-secondary, .record-link small) { line-height: var(--line-height-data); }
+pre { text-align: start; white-space: pre-wrap; overflow-wrap: anywhere; }
+/* Runbook content contains prose; diagnostic/code blocks keep the mono role. */
+.runbook-content { font: var(--type-body); direction: inherit; unicode-bidi: plaintext; }
+input[data-technical], textarea[data-technical], input[type="url"],
+input[type="email"], input[type="datetime-local"] { font: var(--type-code); direction: ltr; unicode-bidi: isolate; }
+
+/* Arabic is selected by language, never by an English RTL layout preview.
+   Explicit language boundaries recompute role tokens in tokens.css. */
+[lang] { font-family: var(--font-ui); line-height: var(--line-height-ui); }
+:lang(ar) { letter-spacing: normal; }
+:lang(ar):is(h1, h2, h3, h4, h5, h6, .brand, .eyebrow, .nav-section, .timeline-category) { letter-spacing: normal; }
+:lang(ar):is(h1, h2, h3, h4, h5, h6) { line-height: var(--line-height-arabic-heading); }
+:lang(ar):is(table, th, td) { line-height: var(--line-height-arabic-table); }
+:lang(ar):is(code, kbd, pre, samp, time, .technical-value, [data-technical]) {
+  font-family: var(--font-mono);
+  line-height: var(--line-height-code);
+}
+/* Arabic shaping needs expanded leading even when the node inherits a role. */
+body:lang(ar), :lang(ar):is(p, label, button, input, textarea, select, small,
+  .nav-item, .nav-subitem, .record-link strong, .record-link small,
+  .cell-primary, .cell-secondary, .badge, .eyebrow, .panel-meta) {
+  line-height: var(--line-height-arabic-body);
+}
+:lang(ar):is(.technical-value, code, kbd, time, [data-technical]) { line-height: var(--line-height-code); }
+:lang(ar).runbook-content { font: var(--type-body); direction: inherit; }
+
+/* Type-related reflow only: retain original spacing and scrollable tables. */
+.record-link strong, .record-link small { white-space: normal; overflow-wrap: anywhere; overflow: visible; text-overflow: clip; }
+.brand-copy small, .panel-meta { overflow-wrap: anywhere; }
+.panel-heading, .table-controls, .page-heading, .main-footer { flex-wrap: wrap; }
+.panel-heading > div, .heading-actions { flex-wrap: wrap; }
+.topbar { min-height: 61px; height: auto; flex-wrap: wrap; }
+.topbar-actions { flex-wrap: wrap; }
+.service-item small { flex-wrap: wrap; }
+.detail-content > h2, .modal h2 { overflow-wrap: anywhere; }
+.command-signal header, .command-secondary header { flex-wrap: wrap; }
+.command-counter > span, .command-status, .breadcrumb { overflow-wrap: anywhere; }
+.detail-identity { flex-wrap: wrap; }
+.brand-copy { min-width: 0; }
+[dir="rtl"] :is(table, .nav-item, .nav-subitem, .command-focus,
+  .command-alert-row, .command-signal-row, .command-service, .command-recent,
+  .command-more, .identity, .palette-list button, .record-link, .service-item) { text-align: start; }
+[dir="rtl"] .detail-facts dd { text-align: start; }
+/* Override the existing 195px sidebar breakpoint in RTL as well. */
+@media (min-width: 721px) and (max-width: 1200px) {
+  [dir="rtl"] .main-shell { margin-right: 195px; }
+}
+@media (max-width: 720px) {
+  .connection-state { max-width: none; overflow: visible; white-space: normal; }
+  .brand-copy strong { white-space: normal; }
+}

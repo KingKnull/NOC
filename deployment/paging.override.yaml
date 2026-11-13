@@ -1,0 +1,36 @@
+# Apply explicitly after gateway enrollment and CA/network commissioning.
+services:
+  api:
+    environment:
+      NOC_REQUIRE_PAGING_READY: "1"
+      NOC_PAGING_CALLBACK_TOKEN_FILE: /run/secrets/paging_callback_token
+      NOC_FALLBACK_PAGING_CALLBACK_TOKEN_FILE: /run/secrets/fallback_paging_callback_token
+      NOC_PAGING_CALLBACK_WORKSPACES: ${NOC_PAGING_CALLBACK_WORKSPACES:?Set enrolled workspace UUIDs}
+    secrets: [paging_callback_token, fallback_paging_callback_token]
+
+  worker:
+    environment:
+      NOC_PAGING_URL: ${NOC_PAGING_URL:?Set primary local HTTPS gateway endpoint}
+      NOC_PAGING_ALLOWED_HOSTS: ${NOC_PAGING_ALLOWED_HOSTS:?Set primary hostname allowlist}
+      NOC_PAGING_TOKEN_FILE: /run/secrets/paging_token
+      NOC_FALLBACK_PAGING_URL: ${NOC_FALLBACK_PAGING_URL:?Set independent fallback HTTPS gateway endpoint}
+      NOC_FALLBACK_PAGING_ALLOWED_HOSTS: ${NOC_FALLBACK_PAGING_ALLOWED_HOSTS:?Set fallback hostname allowlist}
+      NOC_FALLBACK_PAGING_TOKEN_FILE: /run/secrets/fallback_paging_token
+      SSL_CERT_FILE: /run/secrets/paging_ca
+    secrets: [paging_token, fallback_paging_token, paging_ca]
+    networks: [backend, paging_egress]
+
+networks:
+  paging_egress:
+    external: true
+    name: ${NOC_PAGING_NETWORK:?Set the commissioned gateway egress network}
+
+secrets:
+  paging_token: { file: ../.local/deployment/secrets/paging_token }
+  fallback_paging_token:
+    { file: ../.local/deployment/secrets/fallback_paging_token }
+  paging_callback_token:
+    { file: ../.local/deployment/secrets/paging_callback_token }
+  fallback_paging_callback_token:
+    { file: ../.local/deployment/secrets/fallback_paging_callback_token }
+  paging_ca: { file: ../.local/deployment/secrets/paging_ca.pem }

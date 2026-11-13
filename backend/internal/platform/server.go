@@ -1,0 +1,846 @@
+package platform
+
+import (
+	"context"
+	"crypto/ed25519"
+	"crypto/subtle"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"net"
+	"net/http"
+	"net/url"
+	"os"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/coreos/go-oidc/v3/oidc"
+	"golang.org/x/oauth2"
+	"noc.local/platform/internal/evidence"
+)
+
+type Server struct {
+	Config                   Config
+	Store                    *Store
+	Auth                     *Auth
+	Provider                 *oidc.Provider
+	OAuth                    *oauth2.Config
+	Telemetry                TelemetryStore
+	TelemetryCapacity        TelemetryCapacityPolicy
+	CollectorRepairPublicKey ed25519.PublicKey
+	instrumentation          *processMetrics
+	mux                      *http.ServeMux
+	mu                       sync.Mutex
+	credential               map[string]struct{ WS, Hash string }
+	logins                   map[string]struct {
+		Count int
+		At    time.Time
+	}
+	loginTotal struct {
+		Count int
+		At    time.Time
+	}
+}
+
+func NewServer(ctx context.Context, cfg Config, store *Store, auth *Auth) (*Server, error) {
+	if cfg.AuthMode != "local" && cfg.AuthMode != "oidc" {
+		return nil, fmt.Errorf("authentication mode must be local or oidc")
+	}
+	public, err := url.Parse(cfg.PublicURL)
+	if err != nil || public.Host == "" || public.User != nil || public.RawQuery != "" || public.Fragment != "" || (public.Path != "" && public.Path != "/") || (!cfg.Dev && public.Scheme != "https") || (cfg.Dev && public.Scheme != "https" && public.Scheme != "http") {
+		return nil, fmt.Errorf("public URL must be an HTTPS origin (HTTP allowed in development)")
+	}
+	s := &Server{Config: cfg, Store: store, Auth: auth, instrumentation: newProcessMetrics(), credential: map[string]struct{ WS, Hash string }{}, logins: map[string]struct {
+		Count int
+		At    time.Time
+	}{}}
+	s.TelemetryCapacity, err = telemetryCapacityFromEnv()
+	if err != nil {
+		return nil, err
+	}
+	if cfg.AuthMode == "oidc" {
+		parsed, err := url.Parse(cfg.OIDCIssuer)
+		if err != nil || parsed.Host == "" || (!cfg.Dev && parsed.Scheme != "https") {
+			return nil, fmt.Errorf("OIDC issuer must use HTTPS outside development")
+		}
+		s.Provider, err = oidc.NewProvider(ctx, cfg.OIDCIssuer)
+		if err != nil {
+			return nil, err
+		}
+		s.OAuth = &oauth2.Config{ClientID: cfg.OIDCClientID, ClientSecret: cfg.OIDCClientSecret, Endpoint: s.Provider.Endpoint(), RedirectURL: strings.TrimSuffix(cfg.PublicURL, "/") + "/auth/callback", Scopes: []string{oidc.ScopeOpenID, "profile", "email"}}
+	}
+	s.Telemetry, err = TelemetryFromEnv()
+	if err != nil {
+		return nil, err
+	}
+	if path := cfg.CollectorRepairPublicKeyFile; path != "" {
+		s.CollectorRepairPublicKey, err = evidence.PublicKey(path)
+		if err != nil {
+			return nil, fmt.Errorf("collector repair signing trust unavailable: %w", err)
+		}
+		if cfg.CollectorRepairPublicKeyID != evidence.Hash(s.CollectorRepairPublicKey) {
+			return nil, fmt.Errorf("collector repair signing key differs from independently provisioned key ID")
+		}
+	}
+	if cfg.AuthMode == "local" && !cfg.Dev {
+		return nil, fmt.Errorf("native password login is a development profile; configure local OIDC for production")
+	}
+	s.mux = http.NewServeMux()
+	s.mux.HandleFunc("GET /health/live", func(w http.ResponseWriter, r *http.Request) {
+		respond(w, 200, Object{"status": "ok", "version": "0.1.0"})
+	})
+	s.mux.HandleFunc("GET /metrics", s.metrics)
+	s.mux.HandleFunc("GET /health/ready", func(w http.ResponseWriter, r *http.Request) {
+		challenge, err := readinessChallenge(r)
+		if err != nil {
+			problem(w, 400, "invalid_health_challenge", "Supply one 64-character lowercase hexadecimal health challenge.")
+			return
+		}
+		ctx, cancel := boundedHealthContext(r.Context())
+		defer cancel()
+		if store.Pool != nil && store.Pool.Ping(ctx) != nil {
+			problem(w, 503, "dependency_unavailable", "Database is unavailable.")
+			return
+		}
+		if store.Pool != nil {
+			if store.SchemaReady(ctx) != nil {
+				problem(w, 503, "schema_unavailable", "Database schema is incompatible with this application.")
+				return
+			}
+			health, err := store.WorkerHealth(ctx)
+			if err != nil || Num(health, "event_workers") == 0 {
+				problem(w, 503, "worker_unavailable", "Event worker heartbeat is unavailable.")
+				return
+			}
+			if os.Getenv("NOC_REQUIRE_PAGING_READY") == "1" && Num(health, "paging_workers") == 0 {
+				problem(w, 503, "paging_worker_unavailable", "Paging worker heartbeat is unavailable.")
+				return
+			}
+			if os.Getenv("NOC_REQUIRE_COVERAGE_READY") == "1" && Num(health, "coverage_workers") == 0 {
+				problem(w, 503, "coverage_worker_unavailable", "Coverage worker heartbeat is unavailable.")
+				return
+			}
+		}
+		result := Object{"status": "ready", "database": "postgresql"}
+		if challenge != "" {
+			result["health_protocol"], result["health_challenge"] = "challenge-v1", challenge
+		}
+		respond(w, 200, result)
+	})
+	s.mux.HandleFunc("GET /api/v1/auth/config", func(w http.ResponseWriter, r *http.Request) {
+		respond(w, 200, Object{"mode": cfg.AuthMode, "development": cfg.Dev, "training_data": cfg.Seed, "version": "0.1.0", "login_url": "/auth/login"})
+	})
+	s.mux.HandleFunc("POST /auth/login", s.localLogin)
+	s.mux.HandleFunc("GET /auth/login", s.oidcLogin)
+	s.mux.HandleFunc("GET /auth/callback", s.oidcCallback)
+	s.mux.HandleFunc("POST /auth/logout", func(w http.ResponseWriter, r *http.Request) {
+		p, ok := s.authenticate(w, r)
+		if !ok || !s.csrf(w, r, p) {
+			return
+		}
+		cookie, _ := r.Cookie("noc_session")
+		_ = s.Auth.Logout(r.Context(), cookie.Value)
+		http.SetCookie(w, &http.Cookie{Name: "noc_session", Path: "/", MaxAge: -1, HttpOnly: true, Secure: !cfg.Dev, SameSite: http.SameSiteLaxMode})
+		respond(w, 200, Object{"ok": true})
+	})
+	s.mux.HandleFunc("GET /api/v1/me", func(w http.ResponseWriter, r *http.Request) {
+		p, ok := s.authenticate(w, r)
+		if ok {
+			respond(w, 200, p)
+		}
+	})
+	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/snapshot", s.snapshot)
+	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/command-center", s.commandCenter)
+	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/alerts/{id}/response", s.alertResponseContext)
+	s.mux.HandleFunc("POST /api/v1/workspaces/{ws}/alerts/bulk-triage", s.bulkAlertTriage)
+	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/incidents/{id}/response", s.incidentResponseContext)
+	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/notifications/{id}/paging-evidence", s.pagingEvidence)
+	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/lifecycle", s.workspaceLifecycle)
+	s.mux.HandleFunc("POST /api/v1/workspaces/{ws}/lifecycle", s.workspaceTransition)
+	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/retention", s.retentionRead)
+	s.mux.HandleFunc("POST /api/v1/workspaces/{ws}/retention/checkpoints", s.captureEvidenceCheckpoint)
+	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/retention/checkpoints/{id}", s.evidenceCheckpoint)
+	s.mux.HandleFunc("POST /api/v1/workspaces/{ws}/retention/{section}", s.retentionMutation)
+	s.mux.HandleFunc("POST /api/v1/workspaces/{ws}/retention/{section}/{id}/{action}", s.retentionMutation)
+	s.mux.HandleFunc("POST /api/v1/workspaces/{ws}/connectors/{id}/collector-repair-authority", s.collectorHostAuthority)
+	s.mux.HandleFunc("POST /api/v1/workspaces/{ws}/connectors/{id}/collector-repair-claim", s.collectorHostAuthority)
+	s.mux.HandleFunc("POST /api/v1/workspaces/{ws}/connectors/{id}/collector-repair-claim-review", s.collectorHostAuthority)
+	s.mux.HandleFunc("POST /api/v1/workspaces/{ws}/connectors/{id}/collector-repair-backout-propose", s.collectorBackout)
+	s.mux.HandleFunc("POST /api/v1/workspaces/{ws}/connectors/{id}/collector-repair-backout-approve", s.collectorBackout)
+	s.mux.HandleFunc("POST /api/v1/workspaces/{ws}/connectors/{id}/collector-repair-backout-authority", s.collectorBackout)
+	s.mux.HandleFunc("POST /api/v1/workspaces/{ws}/connectors/{id}/collector-repair-backout-claim", s.collectorBackout)
+	s.mux.HandleFunc("POST /api/v1/workspaces/{ws}/connectors/{id}/collector-repair-backout-report", s.collectorBackout)
+	s.mux.HandleFunc("POST /api/v1/workspaces/{ws}/connectors/{id}/collector-repair-backout-claim-review", s.collectorBackout)
+	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/reports/{report}", s.report)
+	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/stream", s.stream)
+	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/audit", s.audit)
+	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/oncall-members", s.oncallMembers)
+	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/oncall-calendar", s.oncallCalendar)
+	s.mux.HandleFunc("POST /api/v1/workspaces/{ws}/oncall-calendar/preview", s.previewOncallCalendar)
+	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/catalog-members", s.oncallMembers)
+	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/incidents/{id}/coordination", s.incidentCoordination)
+	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/incidents/{id}/links", s.relatedIncidentLinks)
+	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/incidents/{id}/link-review", s.incidentLinkReview)
+	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/problems/{id}/incidents", s.relatedIncidentLinks)
+	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/problems/{id}/investigation", s.problemInvestigation)
+	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/assets/{id}/coverage", s.assetCoverage)
+	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/assets/{id}/coverage-history", s.assetCoverageHistory)
+	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/assets/{id}/monitoring-timeline", s.assetMonitoringTimeline)
+	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/assets/{id}/services", s.serviceRelationships)
+	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/services/{id}/components", s.serviceRelationships)
+	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/services/{id}/catalog-history", s.serviceCatalogHistory)
+	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/connectors/{id}/inventory", s.connectorInventory)
+	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/connectors/{id}/conditions", s.metricConditionContext)
+	s.mux.HandleFunc("POST /api/v1/workspaces/{ws}/connectors/{id}/condition-validate", s.validateMetricConditions)
+	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/connectors/{id}/collector-config", s.collectorConfig)
+	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/connectors/{id}/telemetry", s.collectorTelemetry)
+	s.mux.HandleFunc("POST /api/v1/workspaces/{ws}/connectors/{id}/replay-review", s.reviewCollectorReplay)
+	s.mux.HandleFunc("POST /api/v1/workspaces/{ws}/inventory_candidates/bulk-import", s.bulkInventoryImport)
+	s.mux.HandleFunc("POST /api/v1/callbacks/{gateway}", s.pagingCallback)
+	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/quarantine", s.quarantine)
+	s.mux.HandleFunc("POST /api/v1/workspaces/{ws}/quarantine/{id}/replay", s.replay)
+	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/{kind}", s.collection)
+	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/{kind}/{id}", s.detail)
+	s.mux.HandleFunc("POST /api/v1/workspaces/{ws}/{kind}", s.create)
+	s.mux.HandleFunc("POST /api/v1/workspaces/{ws}/{kind}/{id}/{action}", s.action)
+	s.mux.HandleFunc("POST /api/v1/ingest/{connector}/events", s.ingest)
+	s.mux.HandleFunc("POST /api/v1/ingest/{connector}/heartbeat", s.ingest)
+	s.mux.HandleFunc("POST /api/v1/ingest/{connector}/observations", s.ingest)
+	s.mux.HandleFunc("POST /api/v1/ingest/{connector}/inventory", s.ingest)
+	s.mux.HandleFunc("POST /api/v1/ingest/{connector}/telegraf", s.ingest)
+	s.mux.HandleFunc("GET /api/v1/platform/health", s.platformHealth)
+	if cfg.FrontendDir != "" {
+		s.mux.Handle("/", http.FileServer(http.Dir(cfg.FrontendDir)))
+	}
+	return s, nil
+}
+func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	started := time.Now()
+	tracked := &statusWriter{ResponseWriter: w}
+	forward := http.ResponseWriter(tracked)
+	if _, supportsFlush := w.(http.Flusher); supportsFlush {
+		forward = &flushStatusWriter{tracked}
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, 262144)
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Header().Set("Referrer-Policy", "same-origin")
+	w.Header().Set("X-Frame-Options", "DENY")
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'")
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			slog.Error("request panic", "path", r.URL.Path)
+			problem(forward, 500, "internal_error", "The request could not be completed.")
+		}
+		s.instrumentation.observe(r, tracked.status, time.Since(started))
+	}()
+	if r.URL.Path != "/health/live" && r.URL.Path != "/metrics" {
+		if err := s.Store.RecoveryReady(r.Context()); err != nil {
+			if errors.Is(err, ErrRecoveryQuarantined) {
+				failure(forward, err)
+			} else {
+				problem(forward, 503, "recovery_guard_unavailable", "The installation recovery fence is unavailable.")
+			}
+			return
+		}
+	}
+	s.mux.ServeHTTP(forward, r)
+}
+func respond(w http.ResponseWriter, status int, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(v)
+}
+func problem(w http.ResponseWriter, status int, code, message string) {
+	respond(w, status, Object{"code": code, "message": message, "request_id": ID()})
+}
+func failure(w http.ResponseWriter, err error) {
+	if errors.Is(err, ErrRecoveryQuarantined) {
+		problem(w, 503, "recovery_quarantined", "The installation is quarantined for recovery. Operational release requires completed reconciliation.")
+		return
+	}
+	if err == ErrWorkspaceInactive {
+		problem(w, 503, "workspace_paused", "Workspace operations are paused. Retain local delivery intents and retry after activation.")
+		return
+	}
+	switch {
+	case errors.Is(err, ErrNotFound):
+		problem(w, 404, "not_found", "The resource is unavailable.")
+	case errors.Is(err, ErrIdempotency):
+		problem(w, 409, "idempotency_conflict", "Idempotency key was reused with different request content.")
+	case errors.Is(err, ErrSeparation):
+		problem(w, 403, "separation_of_duties", "A different authorized person must approve this request.")
+	case errors.Is(err, ErrConflict):
+		problem(w, 412, "conflict", "The resource changed or the transition conflicts. Refresh and try again.")
+	case errors.Is(err, ErrPageQuery):
+		problem(w, 400, "invalid_cursor", "Queue ordering or pagination changed. Return to the first page under the current query and scope.")
+	default:
+		slog.Error("request failed", "error", err.Error())
+		problem(w, 500, "internal_error", "The request could not be completed.")
+	}
+}
+func decode(r *http.Request, v any) error {
+	if !strings.HasPrefix(r.Header.Get("Content-Type"), "application/json") {
+		return fmt.Errorf("Content-Type must be application/json")
+	}
+	decoder := json.NewDecoder(r.Body)
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(v); err != nil {
+		return fmt.Errorf("invalid or oversized JSON request")
+	}
+	var extra any
+	if decoder.Decode(&extra) != io.EOF {
+		return fmt.Errorf("request must contain one bounded JSON value")
+	}
+	return nil
+}
+func (s *Server) originOK(r *http.Request) bool {
+	origin := r.Header.Get("Origin")
+	return (origin == "" && r.Header.Get("Sec-Fetch-Site") != "cross-site") || origin == strings.TrimSuffix(s.Config.PublicURL, "/")
+}
+func (s *Server) csrf(w http.ResponseWriter, r *http.Request, p Principal) bool {
+	if !s.originOK(r) || subtle.ConstantTimeCompare([]byte(r.Header.Get("X-CSRF-Token")), []byte(p.CSRF)) != 1 {
+		problem(w, 403, "csrf_denied", "Request authenticity could not be verified.")
+		return false
+	}
+	return true
+}
+func (s *Server) authenticate(w http.ResponseWriter, r *http.Request) (Principal, bool) {
+	cookie, err := r.Cookie("noc_session")
+	if err != nil {
+		problem(w, 401, "unauthenticated", "Sign in to continue.")
+		return Principal{}, false
+	}
+	p, err := s.Auth.Principal(r.Context(), cookie.Value)
+	if err != nil {
+		problem(w, 401, "unauthenticated", "Your session ended. Sign in again.")
+		return p, false
+	}
+	if p.ID == DevReviewerUser && (!s.Config.Dev || s.Config.AuthMode != "local") {
+		problem(w, 401, "unauthenticated", "Development test identities are unavailable in this profile.")
+		return Principal{}, false
+	}
+	return p, true
+}
+func (s *Server) scope(w http.ResponseWriter, r *http.Request, action string) (Principal, Membership, bool) {
+	p, ok := s.authenticate(w, r)
+	if !ok {
+		return p, Membership{}, false
+	}
+	m, exists := membership(p, r.PathValue("ws"))
+	if r.Method == "GET" {
+		m, exists = readMembership(p, r.PathValue("ws"))
+	}
+	if !exists {
+		problem(w, 404, "not_found", "The workspace is unavailable.")
+		return p, m, false
+	}
+	if !allowed(m, action) {
+		problem(w, 403, "forbidden", "Your role cannot perform this action.")
+		return p, m, false
+	}
+	if r.Method != "GET" && !s.csrf(w, r, p) {
+		return p, m, false
+	}
+	*r = *r.WithContext(context.WithValue(r.Context(), workspaceAccessKey{}, workspaceAccess{Membership: m, ReadOnly: r.Method == "GET"}))
+	return p, m, true
+}
+func (s *Server) session(w http.ResponseWriter, r *http.Request, u User) {
+	token, session, err := s.Auth.CreateSession(r.Context(), u)
+	if err != nil {
+		failure(w, err)
+		return
+	}
+	http.SetCookie(w, &http.Cookie{Name: "noc_session", Value: token, Path: "/", HttpOnly: true, Secure: !s.Config.Dev, SameSite: http.SameSiteLaxMode, MaxAge: 8 * 3600})
+	p, err := s.Auth.Principal(r.Context(), token)
+	if err != nil {
+		failure(w, err)
+		return
+	}
+	p.CSRF = session.CSRF
+	respond(w, 200, p)
+}
+func (s *Server) localLogin(w http.ResponseWriter, r *http.Request) {
+	if s.Config.AuthMode != "local" || !s.Config.Dev {
+		problem(w, 404, "not_found", "Use the local identity provider.")
+		return
+	}
+	if !s.originOK(r) {
+		problem(w, 403, "csrf_denied", "Sign-in origin is invalid.")
+		return
+	}
+	s.mu.Lock()
+	now := time.Now()
+	address, _, parseErr := net.SplitHostPort(r.RemoteAddr)
+	if parseErr != nil {
+		address = r.RemoteAddr
+	}
+	attempt := s.logins[address]
+	if now.Sub(attempt.At) > time.Minute {
+		attempt.Count = 0
+		attempt.At = now
+	}
+	attempt.Count++
+	_, knownAddress := s.logins[address]
+	if knownAddress || len(s.logins) < 4096 {
+		s.logins[address] = attempt
+	}
+	if now.Sub(s.loginTotal.At) > time.Minute {
+		s.loginTotal.Count = 0
+		s.loginTotal.At = now
+	}
+	s.loginTotal.Count++
+	limited := attempt.Count > 10 || s.loginTotal.Count > 300 || (!knownAddress && len(s.logins) >= 4096)
+	for address, entry := range s.logins {
+		if now.Sub(entry.At) > time.Minute {
+			delete(s.logins, address)
+		}
+	}
+	s.mu.Unlock()
+	if limited {
+		w.Header().Set("Retry-After", "60")
+		problem(w, 429, "rate_limit", "Too many sign-in attempts. Try again shortly.")
+		return
+	}
+	var body struct {
+		Username string `json:"username"`
+		Password string `json:"password"`
+	}
+	if err := decode(r, &body); err != nil {
+		problem(w, 400, "invalid_request", err.Error())
+		return
+	}
+	u, err := s.Auth.Login(r.Context(), body.Username, body.Password)
+	if err != nil {
+		problem(w, 401, "invalid_credentials", "The sign-in details could not be verified.")
+		return
+	}
+	s.session(w, r, u)
+}
+func (s *Server) oidcLogin(w http.ResponseWriter, r *http.Request) {
+	if s.OAuth == nil {
+		problem(w, 404, "not_found", "OIDC is not configured.")
+		return
+	}
+	state, verifier, nonce := Token(), oauth2.GenerateVerifier(), Token()
+	if err := s.Auth.SaveState(r.Context(), state, LoginState{verifier, nonce, time.Now().Add(5 * time.Minute)}); err != nil {
+		failure(w, err)
+		return
+	}
+	http.SetCookie(w, &http.Cookie{Name: "noc_oidc_state", Value: state, Path: "/auth", HttpOnly: true, Secure: !s.Config.Dev, SameSite: http.SameSiteLaxMode, MaxAge: 300})
+	http.Redirect(w, r, s.OAuth.AuthCodeURL(state, oauth2.S256ChallengeOption(verifier), oidc.Nonce(nonce)), http.StatusFound)
+}
+func (s *Server) oidcCallback(w http.ResponseWriter, r *http.Request) {
+	if s.OAuth == nil {
+		problem(w, 404, "not_found", "OIDC is not configured.")
+		return
+	}
+	state := r.URL.Query().Get("state")
+	cookie, err := r.Cookie("noc_oidc_state")
+	if err != nil || state == "" || cookie.Value != state {
+		problem(w, 403, "invalid_state", "Sign-in state is invalid.")
+		return
+	}
+	saved, err := s.Auth.ConsumeState(r.Context(), state)
+	if err != nil {
+		problem(w, 403, "invalid_state", "Sign-in state expired.")
+		return
+	}
+	token, err := s.OAuth.Exchange(r.Context(), r.URL.Query().Get("code"), oauth2.VerifierOption(saved.Verifier))
+	if err != nil {
+		problem(w, 401, "identity_error", "The identity exchange failed.")
+		return
+	}
+	raw, ok := token.Extra("id_token").(string)
+	if !ok {
+		problem(w, 401, "identity_error", "Identity token missing.")
+		return
+	}
+	verified, err := s.Provider.Verifier(&oidc.Config{ClientID: s.Config.OIDCClientID}).Verify(r.Context(), raw)
+	if err != nil || verified.Nonce != saved.Nonce {
+		problem(w, 401, "identity_error", "Identity verification failed.")
+		return
+	}
+	u, err := s.Auth.User(r.Context(), "", s.Config.OIDCIssuer, verified.Subject)
+	if err != nil || !u.Active {
+		problem(w, 403, "membership_required", "Ask a local administrator to enroll your identity.")
+		return
+	}
+	sessionToken, _, err := s.Auth.CreateSession(r.Context(), u)
+	if err != nil {
+		failure(w, err)
+		return
+	}
+	http.SetCookie(w, &http.Cookie{Name: "noc_session", Value: sessionToken, Path: "/", HttpOnly: true, Secure: !s.Config.Dev, SameSite: http.SameSiteLaxMode, MaxAge: 8 * 3600})
+	http.SetCookie(w, &http.Cookie{Name: "noc_oidc_state", Path: "/auth", MaxAge: -1, HttpOnly: true, Secure: !s.Config.Dev, SameSite: http.SameSiteLaxMode})
+	http.Redirect(w, r, "/", 303)
+}
+func (s *Server) collection(w http.ResponseWriter, r *http.Request) {
+	p, m, ok := s.scope(w, r, "read")
+	if !ok {
+		return
+	}
+	kind := r.PathValue("kind")
+	if !tableOK(kind) {
+		problem(w, 404, "not_found", "The collection is unavailable.")
+		return
+	}
+	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
+	options := PageOptions{Limit: limit, Cursor: r.URL.Query().Get("cursor"), Query: r.URL.Query().Get("q"), Status: r.URL.Query().Get("status"), Site: r.URL.Query().Get("site"), Severity: r.URL.Query().Get("severity"), AllowedSites: m.Sites}
+	options.Acknowledged = r.URL.Query().Get("acknowledged")
+	options.KnownError = r.URL.Query().Get("known_error")
+	options.Sort = r.URL.Query().Get("sort")
+	options.Authority = p.ID + ":" + m.Role + ":" + m.State
+	if !validPageSort(kind, options.Sort) {
+		problem(w, 400, "invalid_request", "Choose a supported queue order; acknowledgement deadlines apply only to alerts.")
+		return
+	}
+	if options.KnownError != "" && (kind != "problems" || (options.KnownError != "true" && options.KnownError != "false")) {
+		problem(w, 400, "invalid_request", "Invalid known-error filter.")
+		return
+	}
+	if kind == "asset_service_links" {
+		options.AssetID = r.URL.Query().Get("asset_id")
+		options.ServiceID = r.URL.Query().Get("service_id")
+		if options.AssetID != "" && !validID.MatchString(options.AssetID) || options.ServiceID != "" && !validID.MatchString(options.ServiceID) {
+			problem(w, 400, "invalid_request", "Invalid relationship parent identity.")
+			return
+		}
+	}
+	if len(options.Query) > 256 || (options.Acknowledged != "" && options.Acknowledged != "true" && options.Acknowledged != "false") {
+		problem(w, 400, "invalid_request", "Invalid search or acknowledgement filter.")
+		return
+	}
+	var page Page
+	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+	defer cancel()
+	err := s.Store.With(ctx, m.ID, func(t *Tx) error {
+		var err error
+		page, err = t.Page(ctx, kind, options)
+		if err != nil {
+			return err
+		}
+		out := []Object{}
+		for _, o := range page.Items {
+			if visible(m, o) {
+				out = append(out, s.present(t, kind, o, m))
+			}
+		}
+		page.Items = out
+		return nil
+	})
+	if err != nil {
+		if errors.Is(err, context.DeadlineExceeded) {
+			problem(w, 503, "query_timeout", "The queue query timed out. Retry or narrow the query; no partial result was returned.")
+			return
+		}
+		failure(w, err)
+		return
+	}
+	respond(w, 200, page)
+}
+func (s *Server) detail(w http.ResponseWriter, r *http.Request) {
+	_, m, ok := s.scope(w, r, "read")
+	if !ok {
+		return
+	}
+	var object Object
+	err := s.Store.With(r.Context(), m.ID, func(t *Tx) error {
+		var err error
+		object, err = t.Get(r.Context(), r.PathValue("kind"), r.PathValue("id"))
+		if err == nil && !visible(m, object) {
+			return ErrNotFound
+		}
+		if err == nil {
+			object = s.present(t, r.PathValue("kind"), object, m)
+		}
+		return err
+	})
+	if err != nil {
+		failure(w, err)
+		return
+	}
+	respond(w, 200, object)
+}
+func (s *Server) present(t *Tx, kind string, o Object, m Membership) Object {
+	out := filterAudience(o, m)
+	if kind == "oncall_schedules" {
+		status := Str(out, "state")
+		if status == "approved" {
+			from, until, err := dutyActivationBounds(out)
+			if err != nil {
+				status = "invalid_activation"
+			} else if !until.IsZero() && !t.now.Before(until) {
+				status = "replaced"
+			} else if !from.IsZero() && t.now.Before(from) {
+				status = "scheduled"
+			}
+		}
+		out["duty_status"] = status
+	}
+	if kind == "problems" {
+		out["known_error_usable"] = problemKnownError(out, t.now)
+	}
+	if kind == "services" {
+		out["catalog_qualification_current"] = catalogQualified(catalogSnapshot(out), t.now)
+	}
+	if kind == "incidents" && len(majorState(out)) > 0 {
+		out["major"] = majorPresentation(out, t.now)
+	}
+	if kind == "monitoring_templates" {
+		out["usable"] = templateUsable(out, t.now)
+		due, err := time.Parse(time.RFC3339Nano, Str(templateDefinition(out), "review_due_at"))
+		out["review_overdue"] = err != nil || !t.now.Before(due)
+	}
+	if kind == "alerts" && Str(out, "routing") == "maintenance_suppressed" {
+		window, err := t.Get(context.Background(), "maintenance", Str(out, "maintenance_id"))
+		if err != nil || !maintenanceActive(window, t.now) {
+			out["routing"] = "active"
+		}
+	}
+	if kind == "assets" {
+		at, err := time.Parse(time.RFC3339Nano, Str(out, "last_seen"))
+		if err != nil || at.After(t.now.Add(time.Minute)) || t.now.Sub(at) > 5*time.Minute {
+			out["freshness"] = "stale"
+			out["observed_state"] = out["state"]
+			out["state"] = "unknown"
+		} else {
+			out["freshness"] = "current"
+		}
+	}
+	if kind == "connectors" && Str(out, "state") != "disabled" {
+		at, err := time.Parse(time.RFC3339Nano, Str(out, "last_seen"))
+		if err != nil || at.After(t.now.Add(time.Minute)) || t.now.Sub(at) > 2*time.Minute {
+			out["freshness"] = "stale"
+			out["state"] = "disconnected"
+		} else {
+			out["freshness"] = "current"
+		}
+	}
+	return out
+}
+func (s *Server) snapshot(w http.ResponseWriter, r *http.Request) {
+	_, m, ok := s.scope(w, r, "read")
+	if !ok {
+		return
+	}
+	out := Object{"workspace_id": m.ID, "workspace_name": m.Name, "training_data": s.Config.Seed, "server_time": Stamp(time.Now()), "version": "0.1.0"}
+	counts := Object{}
+	err := s.Store.With(r.Context(), m.ID, func(t *Tx) error {
+		workspace, err := t.Workspace(r.Context())
+		if err != nil {
+			return err
+		}
+		out["workspace_state"], out["workspace_version"] = Str(workspace, "state"), Num(workspace, "version")
+		for _, kind := range Tables {
+			page, err := t.Page(r.Context(), kind, PageOptions{Limit: 200, AllowedSites: m.Sites})
+			if err != nil {
+				return err
+			}
+			items := []Object{}
+			total, err := t.Count(r.Context(), kind, m.Sites)
+			if err != nil {
+				return err
+			}
+			for _, o := range page.Items {
+				items = append(items, s.present(t, kind, o, m))
+			}
+			out[kind] = items
+			counts[kind] = total
+		}
+		var latest int64
+		if t.sql != nil {
+			if err := t.sql.QueryRow(r.Context(), "SELECT cursor FROM ui_cursors WHERE workspace_id=$1", m.ID).Scan(&latest); err != nil {
+				return err
+			}
+		} else {
+			latest = t.mem.Cursor[m.ID]
+		}
+		out["cursor"] = m.ID + ":" + strconv.FormatInt(latest, 10)
+		summary, err := t.SummaryCounts(r.Context(), m.Sites)
+		if err != nil {
+			return err
+		}
+		for key, value := range summary {
+			counts[key] = value
+		}
+		out["counts"] = counts
+		return nil
+	})
+	if err != nil {
+		failure(w, err)
+		return
+	}
+	respond(w, 200, out)
+}
+func (s *Server) stream(w http.ResponseWriter, r *http.Request) {
+	_, m, ok := s.scope(w, r, "read")
+	if !ok {
+		return
+	}
+	if m.State != "active" {
+		problem(w, 409, "workspace_paused", "Live updates require an active workspace. Read retained evidence through snapshots.")
+		return
+	}
+	flusher, ok := w.(http.Flusher)
+	if !ok {
+		problem(w, 500, "unsupported", "Streaming is unavailable.")
+		return
+	}
+	cursor := r.Header.Get("Last-Event-ID")
+	if cursor == "" {
+		cursor = r.URL.Query().Get("cursor")
+	}
+	var after int64
+	if cursor != "" {
+		parts := strings.Split(cursor, ":")
+		if len(parts) != 2 || parts[0] != m.ID {
+			problem(w, 400, "invalid_cursor", "Cursor belongs to a different stream.")
+			return
+		}
+		var err error
+		after, err = strconv.ParseInt(parts[1], 10, 64)
+		if err != nil || after < 0 {
+			problem(w, 400, "invalid_cursor", "Invalid cursor.")
+			return
+		}
+	}
+	w.Header().Set("Content-Type", "text/event-stream")
+	w.Header().Set("X-Accel-Buffering", "no")
+	ticker := time.NewTicker(time.Second)
+	defer ticker.Stop()
+	_, _ = fmt.Fprint(w, "event: ready\ndata: {}\n\n")
+	flusher.Flush()
+	for {
+		changes, latest, err := s.Store.Changes(r.Context(), m.ID, after)
+		if err != nil {
+			return
+		}
+		if after > latest || latest-after > 10000 {
+			_, _ = fmt.Fprint(w, "event: resync\ndata: {}\n\n")
+			flusher.Flush()
+			return
+		}
+		for _, c := range changes {
+			after = c.Cursor
+			if len(m.Sites) > 0 && !(sharedReadTable(c.Kind) && c.Site == "") {
+				if c.Site == "" {
+					continue
+				}
+				allowedSite := false
+				for _, site := range m.Sites {
+					if site == c.Site {
+						allowedSite = true
+					}
+				}
+				if !allowedSite {
+					continue
+				}
+			}
+			data, _ := json.Marshal(c)
+			_, _ = fmt.Fprintf(w, "id: %s:%d\nevent: change\ndata: %s\n\n", m.ID, c.Cursor, data)
+		}
+		_, _ = fmt.Fprint(w, ": heartbeat\n\n")
+		flusher.Flush()
+		select {
+		case <-r.Context().Done():
+			return
+		case <-ticker.C:
+			cookie, err := r.Cookie("noc_session")
+			if err != nil {
+				return
+			}
+			p, err := s.Auth.Principal(r.Context(), cookie.Value)
+			if err != nil {
+				return
+			}
+			updated, exists := membership(p, m.ID)
+			if !exists {
+				return
+			}
+			m = updated
+		}
+	}
+}
+func (s *Server) audit(w http.ResponseWriter, r *http.Request) {
+	_, m, ok := s.scope(w, r, "audit")
+	if !ok {
+		return
+	}
+	if len(m.Sites) > 0 {
+		problem(w, 403, "scope_denied", "Workspace-wide audit access requires an unscoped audit role.")
+		return
+	}
+	out := []Object{}
+	err := s.Store.With(r.Context(), m.ID, func(t *Tx) error {
+		if t.sql != nil {
+			rows, err := t.sql.Query(r.Context(), "SELECT id,actor,action,resource_id,data,created_at FROM audit_records WHERE workspace_id=$1 ORDER BY created_at DESC LIMIT 200", m.ID)
+			if err != nil {
+				return err
+			}
+			defer rows.Close()
+			for rows.Next() {
+				var id, actor, action, res string
+				var raw []byte
+				var at time.Time
+				if err = rows.Scan(&id, &actor, &action, &res, &raw, &at); err != nil {
+					return err
+				}
+				var data Object
+				_ = json.Unmarshal(raw, &data)
+				out = append(out, Object{"id": id, "actor": actor, "action": action, "resource_id": res, "data": data, "created_at": Stamp(at)})
+			}
+			return rows.Err()
+		}
+		records := t.mem.Audit[m.ID]
+		for i := len(records) - 1; i >= 0 && len(out) < 200; i-- {
+			out = append(out, Clone(records[i]))
+		}
+		return nil
+	})
+	if err != nil {
+		failure(w, err)
+		return
+	}
+	respond(w, 200, Page{Items: out})
+}
+func (s *Server) platformHealth(w http.ResponseWriter, r *http.Request) {
+	p, ok := s.authenticate(w, r)
+	if !ok {
+		return
+	}
+	admin := false
+	for _, m := range p.Memberships {
+		if m.Role == "admin" && m.State == "active" && len(m.Sites) == 0 {
+			admin = true
+		}
+	}
+	if !admin {
+		problem(w, 403, "forbidden", "Platform access requires administration permission.")
+		return
+	}
+	database := "ready"
+	ctx, cancel := boundedHealthContext(r.Context())
+	defer cancel()
+	if s.Store.Pool != nil && s.Store.Pool.Ping(ctx) != nil {
+		database = "unavailable"
+	}
+	paging := "unconfigured"
+	if pager, err := PagingFromEnv(); err == nil && pager != nil {
+		paging = "configured_delivery_unverified"
+	}
+	health, err := s.Store.WorkerHealth(ctx)
+	measurement := "available"
+	if err != nil {
+		health = Object{}
+		measurement = "unavailable"
+	}
+	if paging == "unconfigured" && Num(health, "paging_workers") > 0 {
+		paging = "active_worker_delivery_unverified"
+	}
+	respond(w, 200, Object{"version": "0.1.0", "database": database, "auth_mode": s.Config.AuthMode, "worker_enabled": Num(health, "event_workers") > 0, "workers": health, "workers_measurement": measurement, "as_of": Stamp(time.Now()), "development": s.Config.Dev, "training_data": s.Config.Seed, "paging": paging, "backup": "restore_not_verified", "ha": "not_verified"})
+}

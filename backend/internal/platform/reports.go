@@ -1,0 +1,384 @@
+package platform
+
+import (
+	"bytes"
+	"context"
+	"encoding/csv"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"strings"
+	"time"
+	"unicode"
+)
+
+const reportRowLimit = 2000
+
+var errReportLimit = errors.New("report exceeds synchronous metadata budget")
+
+// Reports never select narrative bodies, histories, source evidence or credentials.
+var reportFields = map[string][]string{
+	"incidents":  {"id", "number", "site", "state", "priority", "owner", "created_at", "restored_at", "closed_at"},
+	"assets":     {"id", "name", "site", "state", "connector_id", "source_id", "last_seen", "monitoring_profile"},
+	"connectors": {"id", "name", "site", "state", "last_seen", "source_time"},
+}
+
+func (t *Tx) reportRows(ctx context.Context, table string, m Membership, site string) ([]Object, error) {
+	fields, ok := reportFields[table]
+	if !ok {
+		return nil, ErrNotFound
+	}
+	out := []Object{}
+	if t.sql != nil {
+		projection := []string{}
+		for _, field := range fields {
+			if field == "monitoring_profile" {
+				projection = append(projection, "'monitoring_profile',jsonb_build_object('name',data->'monitoring_profile'->'name','revision',data->'monitoring_profile'->'revision','activated_at',data->'monitoring_profile'->'activated_at','checks',data->'monitoring_profile'->'checks')")
+				continue
+			}
+			projection = append(projection, "'"+field+"',data->'"+field+"'")
+		}
+		sites := m.Sites
+		if sites == nil {
+			sites = []string{}
+		}
+		rows, err := t.sql.Query(ctx, "SELECT jsonb_build_object("+strings.Join(projection, ",")+") FROM "+table+` WHERE workspace_id=$1
+ AND ($2='' OR data->>'site'=$2) AND (cardinality($3::text[])=0 OR data->>'site'=ANY($3::text[])) ORDER BY id LIMIT $4`, t.WS, site, sites, reportRowLimit+1)
+		if err != nil {
+			return nil, err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var raw []byte
+			if err = rows.Scan(&raw); err != nil {
+				return nil, err
+			}
+			var row Object
+			if err = json.Unmarshal(raw, &row); err != nil {
+				return nil, err
+			}
+			out = append(out, row)
+		}
+		if err = rows.Err(); err != nil {
+			return nil, err
+		}
+	} else {
+		page, err := t.Page(ctx, table, PageOptions{Limit: 200, Site: site, AllowedSites: m.Sites})
+		for err == nil {
+			for _, row := range page.Items {
+				projected := Object{}
+				for _, field := range fields {
+					if field == "monitoring_profile" {
+						profile := monitoringProfile(row, field)
+						projected[field] = Object{"name": profile["name"], "revision": profile["revision"], "activated_at": profile["activated_at"], "checks": profile["checks"]}
+						continue
+					}
+					projected[field] = row[field]
+				}
+				out = append(out, projected)
+			}
+			if len(out) > reportRowLimit || page.NextCursor == "" {
+				break
+			}
+			page, err = t.Page(ctx, table, PageOptions{Limit: 200, Cursor: page.NextCursor, Site: site, AllowedSites: m.Sites})
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	if len(out) > reportRowLimit {
+		return nil, errReportLimit
+	}
+	return out, nil
+}
+
+func incidentReport(rows []Object, from, to, asOf time.Time) (Object, []Object) {
+	stats := Object{"scanned_records": len(rows), "cohort_incidents": 0, "missing_or_invalid_opening": 0, "outside_interval": 0,
+		"restoration_samples": 0, "not_currently_restored": 0, "missing_restoration": 0, "invalid_restoration": 0,
+		"mean_recorded_restoration_seconds": nil}
+	items := []Object{}
+	var total float64
+	for _, row := range rows {
+		opened, err := time.Parse(time.RFC3339Nano, Str(row, "created_at"))
+		if err != nil || opened.After(asOf) {
+			stats["missing_or_invalid_opening"] = Num(stats, "missing_or_invalid_opening") + 1
+			continue
+		}
+		if opened.Before(from) || !opened.Before(to) {
+			stats["outside_interval"] = Num(stats, "outside_interval") + 1
+			continue
+		}
+		stats["cohort_incidents"] = Num(stats, "cohort_incidents") + 1
+		item := Clone(row)
+		item["recorded_restoration_seconds"] = nil
+		status := "sample"
+		restored, err := time.Parse(time.RFC3339Nano, Str(row, "restored_at"))
+		switch {
+		case Str(row, "state") != "resolved" && Str(row, "state") != "closed":
+			status = "not_currently_restored"
+		case Str(row, "restored_at") == "":
+			status = "missing_restoration"
+		case err != nil || restored.Before(opened) || restored.After(asOf):
+			status = "invalid_restoration"
+		default:
+			seconds := restored.Sub(opened).Seconds()
+			item["recorded_restoration_seconds"] = seconds
+			total += seconds
+			stats["restoration_samples"] = Num(stats, "restoration_samples") + 1
+		}
+		if status != "sample" {
+			stats[status] = Num(stats, status) + 1
+		}
+		item["measurement_status"] = status
+		items = append(items, item)
+	}
+	if samples := Num(stats, "restoration_samples"); samples > 0 {
+		stats["mean_recorded_restoration_seconds"] = total / float64(samples)
+	}
+	return stats, items
+}
+
+func telemetryFreshness(row Object, asOf time.Time, budget time.Duration) string {
+	if Str(row, "last_seen") == "" {
+		return "never_observed"
+	}
+	stamp, err := time.Parse(time.RFC3339Nano, Str(row, "last_seen"))
+	if err != nil {
+		return "invalid_timestamp"
+	}
+	if stamp.After(asOf.Add(time.Minute)) {
+		return "clock_skewed"
+	}
+	if asOf.Sub(stamp) > budget {
+		return "stale"
+	}
+	return "current"
+}
+
+func coverageReport(assets, connectors []Object, asOf time.Time) (Object, []Object) {
+	stats := Object{"assets": len(assets), "connectors": len(connectors), "bound_assets": 0, "unbound_assets": 0,
+		"unverified_connector_bindings": 0, "current_assets": 0, "unknown_observed_assets": 0,
+		"current_connector_heartbeats": 0, "disabled_connectors": 0,
+		"asset_freshness": Object{}, "connector_freshness": Object{}}
+	items := []Object{}
+	known := map[string]Object{}
+	for _, row := range connectors {
+		known[Str(row, "id")] = row
+		freshness := telemetryFreshness(row, asOf, 2*time.Minute)
+		if Str(row, "state") == "disabled" {
+			freshness = "disabled"
+			stats["disabled_connectors"] = Num(stats, "disabled_connectors") + 1
+		} else if freshness == "current" {
+			stats["current_connector_heartbeats"] = Num(stats, "current_connector_heartbeats") + 1
+		}
+		counts := stats["connector_freshness"].(Object)
+		counts[freshness] = Num(counts, freshness) + 1
+		item := Clone(row)
+		item["kind"], item["freshness"] = "connector", freshness
+		items = append(items, item)
+	}
+	for _, row := range assets {
+		binding := "unbound"
+		if Str(row, "connector_id") != "" && Str(row, "source_id") != "" {
+			binding = "bound"
+			stats["bound_assets"] = Num(stats, "bound_assets") + 1
+			if known[Str(row, "connector_id")] == nil {
+				binding = "unverified_in_scope"
+				stats["unverified_connector_bindings"] = Num(stats, "unverified_connector_bindings") + 1
+			}
+		} else {
+			stats["unbound_assets"] = Num(stats, "unbound_assets") + 1
+		}
+		freshness := telemetryFreshness(row, asOf, 5*time.Minute)
+		counts := stats["asset_freshness"].(Object)
+		counts[freshness] = Num(counts, freshness) + 1
+		if freshness == "current" {
+			stats["current_assets"] = Num(stats, "current_assets") + 1
+		}
+		state := Str(row, "state")
+		if state == "" || state == "unknown" {
+			stats["unknown_observed_assets"] = Num(stats, "unknown_observed_assets") + 1
+		}
+		item := Clone(row)
+		item["kind"], item["freshness"], item["binding_status"], item["observed_state"] = "asset", freshness, binding, state
+		if freshness != "current" {
+			item["state"] = "unknown"
+		}
+		items = append(items, item)
+	}
+	return stats, items
+}
+
+// Text cells are bounded and neutralized even when whitespace hides a formula.
+func csvCell(text string) string {
+	runes := []rune(text)
+	if len(runes) > 1024 {
+		text = string(runes[:1024]) + "…"
+	}
+	trimmed := strings.TrimLeftFunc(text, func(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) })
+	if strings.ContainsAny(text, "\t\r\n") || (trimmed != "" && strings.ContainsRune("=+-@", rune(trimmed[0]))) {
+		return "'" + text
+	}
+	return text
+}
+
+func reportCSV(report Object, items []Object) ([]byte, error) {
+	fields := []string{"id", "number", "site", "state", "priority", "owner", "created_at", "restored_at", "closed_at", "measurement_status", "recorded_restoration_seconds"}
+	if Str(report, "kind") == "coverage" {
+		fields = []string{"kind", "id", "name", "site", "state", "observed_state", "freshness", "binding_status", "connector_id", "source_id", "last_seen", "source_time", "check_key", "coverage_state", "source_status", "profile_revision", "expected_checks", "current_checks", "max_age_seconds", "observed_at", "sampled_at", "received_at"}
+	}
+	var out bytes.Buffer
+	writer := csv.NewWriter(&out)
+	header := append([]string{"report_id", "workspace_id", "as_of", "from", "to"}, fields...)
+	if err := writer.Write(header); err != nil {
+		return nil, err
+	}
+	for _, item := range items {
+		row := []string{Str(report, "report_id"), Str(report, "workspace_id"), Str(report, "as_of"), Str(report, "from"), Str(report, "to")}
+		for _, key := range fields {
+			cell := ""
+			if v := item[key]; v != nil {
+				cell = fmt.Sprint(v)
+			}
+			row = append(row, csvCell(cell))
+		}
+		if err := writer.Write(row); err != nil {
+			return nil, err
+		}
+	}
+	writer.Flush()
+	return out.Bytes(), writer.Error()
+}
+
+func (s *Server) report(w http.ResponseWriter, r *http.Request) {
+	p, m, ok := s.scope(w, r, "read")
+	if !ok {
+		return
+	}
+	kind, format, site := r.PathValue("report"), r.URL.Query().Get("format"), r.URL.Query().Get("site")
+	if kind != "incidents" && kind != "coverage" {
+		problem(w, 404, "not_found", "The report is unavailable.")
+		return
+	}
+	for key, values := range r.URL.Query() {
+		if len(values) != 1 || len(values[0]) > 256 || (key != "format" && key != "site" && !(kind == "incidents" && (key == "from" || key == "to"))) {
+			problem(w, 400, "invalid_request", "Supply one bounded value for each supported report parameter.")
+			return
+		}
+	}
+	if format == "" {
+		format = "json"
+	}
+	if format != "json" && format != "csv" {
+		problem(w, 400, "invalid_request", "Choose json or csv format.")
+		return
+	}
+	if site != "" && !visible(m, Object{"site": site}) {
+		problem(w, 404, "not_found", "The site is unavailable.")
+		return
+	}
+	var from, to time.Time
+	if kind == "incidents" {
+		var err error
+		from, err = time.Parse(time.RFC3339Nano, r.URL.Query().Get("from"))
+		to, _ = time.Parse(time.RFC3339Nano, r.URL.Query().Get("to"))
+		if err != nil || to.IsZero() || !from.Before(to) || to.Sub(from) > 366*24*time.Hour {
+			problem(w, 400, "invalid_interval", "Supply explicit from/to timestamps with timezone, at most 366 days apart. The opening interval is [from, to).")
+			return
+		}
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+	defer cancel()
+	result := Object{"report_id": ID(), "workspace_id": m.ID, "kind": kind, "site": site, "allowed_sites": m.Sites, "row_limit_per_collection": reportRowLimit, "truncated": false}
+	var items []Object
+	var csvBytes []byte
+	err := s.Store.With(ctx, m.ID, func(t *Tx) error {
+		result["as_of"] = Stamp(t.now)
+		var stats Object
+		if kind == "incidents" {
+			rows, err := t.reportRows(ctx, "incidents", m, site)
+			if err != nil {
+				return err
+			}
+			stats, items = incidentReport(rows, from, to, t.now)
+			result["from"], result["to"] = Stamp(from), Stamp(to)
+			result["measurement_note"] = "Opening cohort [from,to), evaluated at as_of. Mean creation-to-latest-recorded-restoration duration uses only currently resolved/closed records with valid timestamps; restoration may occur after to. Reopened, missing and invalid records are reported separately. This measures recorded coordination time, not service availability or total outage duration."
+		} else {
+			assets, err := t.reportRows(ctx, "assets", m, site)
+			if err != nil {
+				return err
+			}
+			connectors, err := t.reportRows(ctx, "connectors", m, site)
+			if err != nil {
+				return err
+			}
+			stats, items = coverageReport(assets, connectors, t.now)
+			evidence, err := t.reportCheckEvidence(ctx, assets)
+			if err != nil {
+				return err
+			}
+			stats["profiled_assets"], stats["unprofiled_assets"], stats["covered_assets"], stats["expected_checks"], stats["current_checks"] = 0, 0, 0, 0, 0
+			stats["check_coverage_states"] = Object{}
+			assetItems := map[string]Object{}
+			for _, item := range items {
+				if Str(item, "kind") == "asset" {
+					assetItems[Str(item, "id")] = item
+				}
+			}
+			for _, asset := range assets {
+				view := coverageView(asset, evidence[Str(asset, "id")], t.now)
+				if Str(view, "status") == "unprofiled" {
+					stats["unprofiled_assets"] = Num(stats, "unprofiled_assets") + 1
+				} else {
+					stats["profiled_assets"] = Num(stats, "profiled_assets") + 1
+				}
+				if Str(view, "status") == "covered" {
+					stats["covered_assets"] = Num(stats, "covered_assets") + 1
+				}
+				for _, key := range []string{"expected_checks", "current_checks"} {
+					stats[key] = Num(stats, key) + Num(view, key)
+				}
+				if item := assetItems[Str(asset, "id")]; item != nil {
+					delete(item, "monitoring_profile")
+					item["coverage_state"] = view["status"]
+					item["expected_checks"], item["current_checks"], item["profile_revision"] = view["expected_checks"], view["current_checks"], view["profile_revision"]
+				}
+				for _, check := range view["checks"].([]Object) {
+					counts := stats["check_coverage_states"].(Object)
+					status := Str(check, "coverage_state")
+					counts[status] = Num(counts, status) + 1
+					row := Clone(check)
+					row["kind"], row["id"], row["name"], row["site"], row["check_key"], row["profile_revision"] = "check", Str(asset, "id"), Str(asset, "name"), Str(asset, "site"), check["key"], view["profile_revision"]
+					items = append(items, row)
+				}
+			}
+			result["measurement_note"] = "Approved expected-check denominator and periodic reconciliation/sample evidence at as_of. Profiles require independent approval; earlier samples stay before_profile. Per-check freshness budgets are explicit; missing, disabled, error, stale and unprofiled states remain gaps. Collector heartbeat (120s) and event-fed freshness (300s) are separate evidence. Check coverage does not certify device health, historical uptime or service availability. Up to 32 check records per scoped asset; no partial report."
+		}
+		result["summary"], result["items"] = stats, items
+		if format == "csv" {
+			var err error
+			csvBytes, err = reportCSV(result, items)
+			if err != nil {
+				return err
+			}
+		}
+		return t.Audit(ctx, p.Name, "report."+format, Str(result, "report_id"), Object{"kind": kind, "site": site, "allowed_sites": m.Sites, "rows": len(items), "as_of": result["as_of"], "from": result["from"], "to": result["to"]})
+	})
+	if errors.Is(err, errReportLimit) {
+		problem(w, 413, "report_limit", "The synchronous report exceeds 2,000 scoped records per collection. Narrow the site scope. No partial report was produced.")
+		return
+	}
+	if err != nil {
+		failure(w, err)
+		return
+	}
+	if format == "csv" {
+		w.Header().Set("Content-Type", "text/csv; charset=utf-8")
+		w.Header().Set("Content-Disposition", `attachment; filename="noc-`+kind+`-`+Str(result, "report_id")+`.csv"`)
+		w.Header().Set("X-NOC-Report-ID", Str(result, "report_id"))
+		_, _ = w.Write(csvBytes)
+		return
+	}
+	respond(w, 200, result)
+}
