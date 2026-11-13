@@ -1,0 +1,30 @@
+[Unit]
+Description=Independent on-premises NOC outage watchdog
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+DynamicUser=yes
+StateDirectory=noc-watchdog
+StateDirectoryMode=0700
+LoadCredential=gateway-token:/etc/noc-watchdog/gateway-token
+ExecStart=/usr/bin/python3 /opt/noc-watchdog/watchdog.py --config /etc/noc-watchdog/config.json
+Restart=on-failure
+RestartSec=10
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+CapabilityBoundingSet=
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+
+[Install]
+WantedBy=multi-user.target

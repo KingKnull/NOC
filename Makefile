@@ -1,0 +1,36 @@
+GO ?= go
+NODE ?= node
+COMPOSE = docker compose --env-file .local/deployment/compose.env -f deployment/compose.yaml
+
+.PHONY: dev install check test build configure images up migrate down schema-test verify
+dev:
+	npm run dev
+install:
+	npm install --prefix frontend --no-audit --no-fund
+check:
+	npm --prefix frontend run check
+	cd backend && $(GO) vet ./...
+test:
+	npm --prefix frontend run test
+	cd backend && $(GO) test ./... -count=1
+	python3 -m unittest discover -s tests/integration -v
+schema-test:
+	python3 -m unittest discover -s tests/integration -v
+build:
+	mkdir -p bin
+	cd backend && $(GO) build -buildvcs=false -trimpath -o ../bin/noc-api ./cmd/noc-api
+	cd backend && $(GO) build -buildvcs=false -trimpath -o ../bin/noc-worker ./cmd/noc-worker
+	cd backend && $(GO) build -buildvcs=false -trimpath -o ../bin/nocctl ./cmd/nocctl
+	npm --prefix frontend run build
+configure:
+	$(NODE) deployment/configure.mjs
+images:
+	$(COMPOSE) build api
+up:
+	$(COMPOSE) up -d
+migrate:
+	$(COMPOSE) run --rm nocctl migrate
+down:
+	$(COMPOSE) down
+verify:
+	$(MAKE) check test build

@@ -1,0 +1,31 @@
+# Set NOC_VICTORIAMETRICS_IMAGE to a reviewed offline OCI image digest.
+services:
+  api:
+    environment:
+      NOC_TELEMETRY_URL: http://victoriametrics:8428
+      NOC_TELEMETRY_ALLOWED_HOSTS: victoriametrics
+      NOC_TELEMETRY_ALLOW_INTERNAL_HTTP: "1"
+      NOC_TELEMETRY_PASSWORD_FILE: /run/secrets/telemetry_password
+    secrets: [telemetry_password]
+    depends_on:
+      victoriametrics: {condition: service_started}
+  victoriametrics:
+    image: ${NOC_VICTORIAMETRICS_IMAGE:?Set an approved VictoriaMetrics OCI image digest}
+    restart: unless-stopped
+    command:
+      - -storageDataPath=/storage
+      - -retentionPeriod=30d
+      - -dedup.minScrapeInterval=1ms
+      - -httpAuth.username=noc
+      - -httpAuth.password=file:///run/secrets/telemetry_password
+    secrets: [telemetry_password]
+    volumes: [telemetry_data:/storage]
+    networks: [backend]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+secrets:
+  telemetry_password: {file: ../.local/deployment/secrets/telemetry_password}
+volumes:
+  telemetry_data:

@@ -1,0 +1,17 @@
+{
+  admin off
+  auto_https disable_redirects
+}
+
+https://{$NOC_HOST}:{$NOC_HTTPS_PORT} {
+  tls /run/secrets/site_certificate /run/secrets/site_private_key
+  encode zstd gzip
+  reverse_proxy api:8728 {
+    flush_interval -1
+  }
+}
+
+https://{$NOC_IDENTITY_HOST}:{$NOC_HTTPS_PORT} {
+  tls /run/secrets/site_certificate /run/secrets/site_private_key
+  reverse_proxy identity:8080
+}

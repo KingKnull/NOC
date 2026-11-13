@@ -1,0 +1,47 @@
+# Preliminary operational thresholds; review against the site's approved policy.
+# These rules expose firing state in Prometheus. Commission Alertmanager delivery separately.
+groups:
+  - name: noc-platform-foundation
+    rules:
+      - alert: NOCMetricsUnavailable
+        expr: up{job="noc-api"} == 0
+        for: 90s
+        labels: {severity: critical}
+        annotations:
+          summary: Local NOC metrics endpoint is unreachable or rejected the scrape
+      - alert: NOCMetricsTargetAbsent
+        expr: absent(up{job="noc-api"})
+        for: 90s
+        labels: {severity: critical}
+        annotations:
+          summary: Local NOC scrape target is absent from this Prometheus installation
+      - alert: NOCDatabaseMeasurementUnavailable
+        expr: noc_database_up == 0 or noc_backlog_measurement_up == 0
+        for: 60s
+        labels: {severity: critical}
+        annotations:
+          summary: Database or queue measurements are unavailable; backlog is unknown
+      - alert: NOCEventWorkerMissing
+        expr: (noc_event_workers_alive < 1) and on(instance) (noc_backlog_measurement_up == 1)
+        for: 60s
+        labels: {severity: critical}
+        annotations:
+          summary: No recent event-worker scan heartbeat
+      - alert: NOCAcceptedBacklogAging
+        expr: (noc_event_queue_oldest_accepted_age_seconds > 60) and on(instance) (noc_backlog_measurement_up == 1)
+        for: 60s
+        labels: {severity: warning}
+        annotations:
+          summary: Accepted event work remains pending beyond the preliminary one-minute budget
+      - alert: NOCCoverageWorkerMissing
+        expr: (noc_coverage_workers_alive < 1) and on(instance) (noc_backlog_measurement_up == 1)
+        for: 60s
+        labels: {severity: critical}
+        annotations:
+          summary: No recent coverage-worker scan heartbeat; scheduled gap detection is unavailable
+      - alert: NOCCoverageEvaluationDelayed
+        expr: (noc_coverage_oldest_due_age_seconds > 120) and on(instance) (noc_backlog_measurement_up == 1)
+        for: 60s
+        labels: {severity: warning}
+        annotations:
+          summary: Active monitoring coverage evaluations exceed the preliminary two-minute delay budget

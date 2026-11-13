@@ -1,0 +1,131 @@
+name: noc-os
+services:
+  postgres:
+    image: ${NOC_POSTGRES_IMAGE:-postgres:17.11-bookworm}
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: noc
+      POSTGRES_USER: noc_owner
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256
+    secrets: [postgres_password]
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ../.local/deployment/init-keycloak.sql:/docker-entrypoint-initdb.d/01-keycloak.sql:ro
+    networks: [backend]
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -U noc_owner -d noc]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  identity:
+    image: ${NOC_KEYCLOAK_IMAGE:-quay.io/keycloak/keycloak:26.4.0}
+    restart: unless-stopped
+    entrypoint: [/bin/bash, /opt/noc/keycloak-entrypoint.sh]
+    command: [start, --import-realm]
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_BOOTSTRAP_ADMIN_USERNAME: local-idp-admin
+      KC_HTTP_ENABLED: "true"
+      KC_PROXY_HEADERS: xforwarded
+      KC_HOSTNAME: ${NOC_IDENTITY_URL:?Run make configure}
+      KC_HEALTH_ENABLED: "true"
+    secrets: [keycloak_db_password, keycloak_admin_password]
+    volumes:
+      - ./keycloak-entrypoint.sh:/opt/noc/keycloak-entrypoint.sh:ro
+      - ../.local/deployment/realm.json:/opt/keycloak/data/import/noc-realm.json:ro
+    networks: [backend]
+    depends_on:
+      postgres: {condition: service_healthy}
+
+  gateway:
+    image: ${NOC_CADDY_IMAGE:-caddy:2.10.2-alpine}
+    restart: unless-stopped
+    environment:
+      NOC_HOST: ${NOC_HOST:?Run make configure}
+      NOC_IDENTITY_HOST: ${NOC_IDENTITY_HOST:?Run make configure}
+      NOC_HTTPS_PORT: ${NOC_HTTPS_PORT:-443}
+    ports:
+      - ${NOC_BIND_ADDRESS:-127.0.0.1}:${NOC_HTTPS_PORT:-443}:${NOC_HTTPS_PORT:-443}
+    secrets: [site_certificate, site_private_key]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - gateway_data:/data
+      - gateway_config:/config
+    networks:
+      backend:
+        aliases: ["${NOC_HOST}", "${NOC_IDENTITY_HOST}"]
+
+  api:
+    image: ${NOC_APP_IMAGE:-noc-os:0.1.0}
+    build: {context: .., dockerfile: Dockerfile}
+    restart: unless-stopped
+    environment:
+      NOC_DATABASE_URL_FILE: /run/secrets/runtime_database_url
+      NOC_OIDC_CLIENT_SECRET_FILE: /run/secrets/oidc_client_secret
+      NOC_PUBLIC_URL: ${NOC_PUBLIC_URL:?Run make configure}
+      NOC_OIDC_ISSUER: ${NOC_IDENTITY_URL:?Run make configure}/realms/noc
+      NOC_OIDC_CLIENT_ID: noc-console
+      NOC_REQUIRE_COVERAGE_READY: "1"
+      SSL_CERT_FILE: /run/secrets/site_ca
+    secrets: [runtime_database_url, oidc_client_secret, site_ca]
+    networks: [backend]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    depends_on:
+      postgres: {condition: service_healthy}
+      gateway: {condition: service_started}
+
+  worker:
+    image: ${NOC_APP_IMAGE:-noc-os:0.1.0}
+    entrypoint: [noc-worker]
+    restart: unless-stopped
+    environment:
+      NOC_DATABASE_URL_FILE: /run/secrets/runtime_database_url
+      SSL_CERT_FILE: /run/secrets/site_ca
+    secrets: [runtime_database_url, site_ca]
+    networks: [backend]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    depends_on:
+      postgres: {condition: service_healthy}
+
+  nocctl:
+    image: ${NOC_APP_IMAGE:-noc-os:0.1.0}
+    entrypoint: [nocctl]
+    profiles: [tools]
+    environment:
+      NOC_MIGRATION_URL_FILE: /run/secrets/migration_database_url
+      NOC_RUNTIME_PASSWORD_FILE: /run/secrets/runtime_password
+      SSL_CERT_FILE: /run/secrets/site_ca
+    secrets: [migration_database_url, runtime_password, site_ca]
+    networks: [backend]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+
+networks:
+  backend: {internal: true}
+volumes:
+  postgres_data:
+  gateway_data:
+  gateway_config:
+secrets:
+  postgres_password: {file: ../.local/deployment/secrets/postgres_password}
+  runtime_password: {file: ../.local/deployment/secrets/runtime_password}
+  runtime_database_url: {file: ../.local/deployment/secrets/runtime_database_url}
+  migration_database_url: {file: ../.local/deployment/secrets/migration_database_url}
+  keycloak_db_password: {file: ../.local/deployment/secrets/keycloak_db_password}
+  keycloak_admin_password: {file: ../.local/deployment/secrets/keycloak_admin_password}
+  oidc_client_secret: {file: ../.local/deployment/secrets/oidc_client_secret}
+  site_ca: {file: ../.local/deployment/secrets/root.crt}
+  site_certificate: {file: ../.local/deployment/secrets/site.crt}
+  site_private_key: {file: ../.local/deployment/secrets/site.key}

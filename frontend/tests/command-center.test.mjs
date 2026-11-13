@@ -1,0 +1,104 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { loadUI } from "./support/load-ui.mjs";
+
+const { CommandCenterView, nextAttentionAction, renderToStaticMarkup, createElement } = await loadUI("export { CommandCenterView, nextAttentionAction } from './src/CommandCenter';");
+const now = "2026-11-04T09:00:00Z";
+const row = (extra = {}) => ({
+  id: "79000000-0000-4000-8000-000000000001", kind: "alerts", version: 1,
+  summary: "Critical circuit failure", severity: "critical", state: "firing",
+  name: "", site: "Tripoli DC", priority: "", owner: "", service: "",
+  created_at: "2026-11-04T08:50:00Z", updated_at: "2026-11-04T08:58:00Z",
+  observed_at: "", last_seen: "", acknowledged: false, ack_deadline_at: "",
+  delivery_state: "", ack_state: "", recipient_name: "", routing: "",
+  next_update_at: "", commander_name: "", evidence_status: "not_observed", ...extra,
+});
+const group = (items = [], total = items.length) => ({ items, total, limit: 8, more_available: total > items.length });
+const summary = (groups = {}) => ({ workspace_id: "workspace-1", workspace_state: "active", site_scope: ["Tripoli DC"], as_of: now, groups, recent_window_seconds: 900, impact_model: "recorded_service_context_only", measurement_note: "Scoped current records" });
+const markup = (data) => renderToStaticMarkup(createElement(CommandCenterView, { summary: data, onOpen() {}, onNavigate() {} }));
+
+test("attention uses full totals and bounded priorities, with ownership and uncertain impact", () => {
+  const html = markup(summary({ priority_alerts: group([row()], 1252), unacknowledged: group([row()], 1252), unowned: group([row()], 1) }));
+  assert.match(html, /Active faults<\/span><strong>1,252<\/strong>/);
+  assert.match(html, /Showing 1 of 1,252 active faults/);
+  assert.match(html, /No response owner assigned/);
+  assert.match(html, /Service impact needs assessment/);
+  assert.match(html, /Source observation not recorded/);
+  assert.match(html, /Oldest unacknowledged: 10m/);
+  assert.match(html, /Acknowledge and establish ownership/);
+});
+
+test("future source clocks never appear as confirmed observation", () => {
+  const html = markup(summary({ priority_alerts: group([row({ evidence_status: "future_clock", observed_at: "2026-11-04T09:02:00Z" })]) }));
+  assert.match(html, /Source clock is ahead · validate evidence/);
+  assert.doesNotMatch(html, /Source observed/);
+});
+
+test("an empty alert queue leaves estate health uncertain and retained state explicit", () => {
+  const html = markup({ ...summary(), workspace_state: "archived" });
+  assert.match(html, /RETAINED OPERATIONS/);
+  assert.match(html, /No active fault records/);
+  assert.match(html, /Review collection gaps and service evidence before declaring the estate healthy/);
+  assert.doesNotMatch(html, /All systems operational|Everything is healthy/);
+});
+
+test("response commitments and unknown service health remain visible", () => {
+  const html = markup(summary({
+    overdue_acknowledgements: group([row({ kind: "notifications", recipient_name: "Primary responder", ack_deadline_at: "2026-11-04T08:59:00Z" })]),
+    major_incidents: group([row({ kind: "incidents", commander_name: "Incident commander", next_update_at: "2026-11-04T09:01:00Z" })]),
+    service_health: group([row({ kind: "services", summary: "", name: "Payments", state: "unknown" })]),
+    stale_collectors: group([row({ kind: "connectors", summary: "Unseen collector" })]),
+  }));
+  assert.match(html, /Original deadline/);
+  assert.match(html, /Primary responder/);
+  assert.match(html, /Next communication/);
+  assert.match(html, /Incident commander/);
+  assert.match(html, />unknown</);
+  assert.match(html, /No source heartbeat recorded/);
+});
+
+test("record buttons delegate canonical kind and ID; counters navigate to their collection", () => {
+  const opened = [], navigated = [];
+  const tree = CommandCenterView({ summary: summary({ priority_alerts: group([row()]), failed_pages: group([row({ id: "page-1", kind: "notifications", summary: "Primary page" })]) }), onOpen: (...args) => opened.push(args), onNavigate: (kind) => navigated.push(kind) });
+  const buttons = [];
+  function visit(node) {
+    if (!node || typeof node !== "object") return;
+    if (Array.isArray(node)) { node.forEach(visit); return; }
+    if (node.type === "button") buttons.push(node);
+    visit(node.props?.children);
+  }
+  visit(tree);
+  buttons.find((button) => button.props["aria-label"] === "Investigate alert: Critical circuit failure").props.onClick();
+  buttons.find((button) => button.props["aria-label"] === "Paging delivery: Primary page").props.onClick();
+  buttons.find((button) => button.props.title === "Open alerts").props.onClick();
+  assert.deepEqual(opened, [["alerts", row().id], ["notifications", "page-1"]]);
+  assert.deepEqual(navigated, ["alerts"]);
+});
+
+test("hostile summaries remain escaped text and next actions match response state", () => {
+  const html = markup(summary({ priority_alerts: group([row({ summary: '<img src=x onerror="alert(1)">' })]) }));
+  assert.doesNotMatch(html, /<img src=x/);
+  assert.match(html, /&lt;img/);
+  assert.equal(nextAttentionAction(row({ acknowledged: true })), "Assign a response owner");
+  assert.equal(nextAttentionAction(row({ acknowledged: true, owner: "Duty engineer" })), "Review impact and recovery evidence");
+  assert.equal(nextAttentionAction(row({ kind: "notifications" })), "Restore valid responder coverage");
+});
+
+test("collector attention explains future or invalid evidence instead of claiming a heartbeat age", () => {
+  const html = markup(summary({ stale_collectors: group([
+    row({ id: "future", kind: "connectors", last_seen: "2026-11-04T09:02:00Z", evidence_status: "future_clock" }),
+    row({ id: "invalid", kind: "connectors", last_seen: "bad clock" }),
+  ]) }));
+  assert.match(html, /Source clock is ahead · verify collector/);
+  assert.match(html, /Source heartbeat clock is invalid/);
+  assert.doesNotMatch(html, /Future clock ago|Clock not recorded ago/);
+});
+
+test("paging failure state and overdue major communication are explicit", () => {
+  const html = markup(summary({
+    failed_pages: group([row({ kind: "notifications", state: "retry", delivery_state: "failed" })]),
+    major_incidents: group([row({ kind: "incidents", next_update_at: "2026-11-04T08:59:00Z" })]),
+  }));
+  assert.match(html, /Delivery failed · intent retry/);
+  assert.match(html, /Overdue · Next communication/);
+});

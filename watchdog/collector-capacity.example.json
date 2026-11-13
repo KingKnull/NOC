@@ -1,0 +1,29 @@
+{
+  "watchdog_id": "collector-capacity-local-host",
+  "allowed_hosts": ["noc.lan", "paging-primary.lan", "paging-independent.lan"],
+  "probes": [
+    {"name": "noc-readiness", "url": "https://noc.lan/health/ready", "expected_status": "ready"},
+    {"name": "primary-gateway", "url": "https://paging-primary.lan/health/ready", "expected_status": "ready"}
+  ],
+  "capacity_probes": [
+    {
+      "name": "collector-local-capacity",
+      "config_file": "/etc/telegraf/telegraf.conf",
+      "configuration_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "collector_id": "10000000-0000-4000-8000-000000000001",
+      "config_revision": "0000000000000000000000000000000000000000000000000000000000000000",
+      "storage_budget_bytes": 1073741824,
+      "reserve_free_bytes": 268435456
+    }
+  ],
+  "fallback_url": "https://paging-independent.lan/v1/pages",
+  "fallback_route": "noc.collector-capacity-emergency",
+  "token_file": "/run/credentials/noc-collector-capacity.service/gateway-token",
+  "ca_file": "/etc/noc-collector-capacity/local-ca.pem",
+  "state_path": "/var/lib/telegraf-noc-capacity/state.db",
+  "interval_seconds": 10,
+  "timeout_seconds": 5,
+  "failure_threshold": 3,
+  "recovery_threshold": 2,
+  "outbox_limit": 10000
+}

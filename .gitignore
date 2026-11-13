@@ -1,0 +1,10 @@
+node_modules/
+frontend/dist/
+.local/
+.cache/
+bin/
+*.log
+.env
+coverage/
+artifacts/
+__pycache__/

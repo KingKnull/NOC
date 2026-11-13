@@ -1,0 +1,31 @@
+[Unit]
+Description=Local NOC collector disk-capacity alarms and durable fallback outbox
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=telegraf
+Group=telegraf
+StateDirectory=telegraf-noc-capacity
+StateDirectoryMode=0700
+LoadCredential=gateway-token:/etc/noc-collector-capacity/gateway-token
+ExecStart=/usr/bin/python3 /opt/aether-atlas/watchdog/watchdog.py --config /etc/noc-collector-capacity/config.json
+Restart=on-failure
+RestartSec=10
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+CapabilityBoundingSet=
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+
+[Install]
+WantedBy=multi-user.target

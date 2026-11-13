@@ -1,0 +1,83 @@
+# Controlled monitoring-loop component acceptance
+
+This scenario is prepared and its database/evidence guards are verified. **The live scenario has not run here.** Local TCP and Unix sockets are denied with `EPERM`; the [transport record](../artifacts/verification/monitoring-loop-transport-020.json) and [final runner preflight](../artifacts/verification/monitoring-loop-lab-preflight-final-020.json) retain that limit. GOV-001, G1 supported-estate acceptance and production readiness remain open. Compile/fixture results cannot close them.
+
+The [Go scenario](../backend/internal/platform/monitoring_loop_live_test.go) uses real Telegraf 1.40.3 → trusted HTTPS application ingress → authenticated VictoriaMetrics, with operational state in disposable PostgreSQL under a non-owner runtime role. Actual event/paging worker functions run in-process. The HTTP target, gateway, requester/reviewer and recipient identities are controlled fixtures. Passing establishes this component path for recorded versions; organizational delivery, IdP, real-device/service recovery, deployment and production acceptance remain unqualified.
+
+## Scenario and allowed conclusions
+
+| Step | Required evidence | Allowed conclusion |
+| --- | --- | --- |
+| Enrollment | API-issued credential; separate SQL reviewer approves collector/policy; self-approval rejected | Fixture separation works; independent humans and federation remain unqualified |
+| Baseline | Actual Telegraf HTTP 200 batch determines complete retained identity tags | This exact controlled measurement is understood |
+| Fault | Fresh HTTP 503 samples breach 500 for a four-second sampled window; one occurrence | Controlled server error detected; no service-availability or root-cause inference |
+| Paging acceptance | Worker sends one authenticated HTTPS request; test gateway returns 202 | Acceptance only; delivery/acknowledgement absent |
+| Replay | Stop Telegraf, send identical serialized failure batch three times via HTTPS | One occurrence/page; heartbeat/sample clocks and numeric state unchanged; repeated store writes remain separate |
+| Delivery/engagement | Unauthorized callback rejected; separate delivered/acknowledged callbacks; original deadline preserved | Callback processing for fixture recipient; no independently confirmed delivery/human engagement |
+| Response | Console acknowledgement establishes eligible owner; incident investigating → monitoring | SQL fixture actions work; source remains firing |
+| Numeric clear | Actual HTTP 200 samples satisfy separate four-second window | Same alert recovers; incident remains monitoring without restoration evidence |
+| Assessment | Separate HTTP client verifies status/body; evidence-free resolution rejected; assessment retained through closure | Controlled-target recovery observed and scripted assessment retained |
+| Store/audit | Real store query validates 503/200 with exact scope; normal telemetry API succeeds; durable audit matches one firing/recovery, two callbacks, four incident transitions | Queryable evidence matches controlled workflow |
+
+The exported configuration changes only for a two-second collection interval, one-second flush and ephemeral trusted CA path. Approved revision/output remain intact; TLS verification stays enabled. The API uses development authentication with SQL sessions, not production OIDC. A test-only one-second store query validates both short-lived states; the unchanged operator query uses a 60-second step and may omit the brief fault. No buffering outage, fallback deadline, store outage, restart/HA, credential rotation, RLS negative isolation, browser or scale acceptance is claimed.
+
+## Disposable prerequisites
+
+Use a socket-enabled host with cached Go dependencies, Telegraf 1.40.3 and dedicated PostgreSQL 17/VictoriaMetrics. PostgreSQL requires a **literal loopback address, explicit port and base database `noc_acceptance_lab`**. Host/database/user/service/options overrides are rejected. The administrator needs database/role creation permissions. The test creates random `noc_loop_*` resources, migrates only that new database, uses a non-owner/non-superuser/non-bypass-RLS runtime and drops the random resources on exit. The administrator's base database is never migrated or seeded.
+
+VictoriaMetrics needs an explicit literal-loopback HTTP origin, disposable data volume, username `noc` and 24+ character password. Its metrics endpoint must identify VictoriaMetrics. Store HTTP is private loopback; API/gateway use trusted HTTPS. Unique connector/asset scope prevents previous-run reuse. Samples remain until the disposable volume is discarded; the runner never deletes production series.
+
+The optional [Compose file](../deployment/monitoring-loop.lab.yaml) supplies only these two dependencies. Select reviewed locally available PostgreSQL 17 and VictoriaMetrics OCI digests through `NOC_LAB_POSTGRES_IMAGE` and `NOC_LAB_VICTORIAMETRICS_IMAGE`. This file has not started here and is not a production topology. Keep its project separate from operational deployments.
+
+Create separate disposable secrets outside tracked source:
+
+```bash
+python3 - <<'PY'
+import os, secrets
+from pathlib import Path
+directory = Path('/tmp/noc-monitoring-loop-lab-secrets')
+directory.mkdir(mode=0o700, exist_ok=True)
+for name in ('postgres', 'telemetry'):
+    path = directory / name
+    with path.open('x') as stream:
+        os.chmod(path, 0o600)
+        stream.write(secrets.token_hex(32) + '\n')
+PY
+export NOC_LAB_POSTGRES_PASSWORD_FILE=/tmp/noc-monitoring-loop-lab-secrets/postgres
+export NOC_LAB_TELEMETRY_PASSWORD_FILE=/tmp/noc-monitoring-loop-lab-secrets/telemetry
+```
+
+Existing files are preserved. Supply reviewed image digests, then start only the lab:
+
+```bash
+docker compose -p noc-monitoring-loop-lab -f deployment/monitoring-loop.lab.yaml up -d
+export NOC_TEST_MONITORING_LOOP=disposable-lab
+export NOC_TEST_ADMIN_URL='postgres://noc_lab_admin@127.0.0.1:55432/noc_acceptance_lab?sslmode=disable&connect_timeout=5'
+export NOC_TEST_MONITORING_TELEMETRY_URL='http://127.0.0.1:58428'
+export GOCACHE=/tmp/noc-go-cache
+```
+
+The runner loads private files into its child environment without printing passwords or embedding one in the URI. Ensure container identities can read mounted files. Alternative port variables are `NOC_LAB_POSTGRES_PORT` and `NOC_LAB_TELEMETRY_PORT`; update test endpoints accordingly. Existing dedicated lab services can use an encoded URI password or protected `PGPASSWORD`, plus `NOC_TEST_MONITORING_TELEMETRY_PASSWORD`. File values take precedence. Keep these endpoints confined to disposable infrastructure.
+
+## Execute and retain
+
+Use the [runner](../scripts/qualify-monitoring-loop.py) from the project root with a new evidence filename for each attempt:
+
+```bash
+python3 scripts/qualify-monitoring-loop.py --run \
+  --evidence artifacts/verification/monitoring-loop-lab-attempt-001.json
+```
+
+Omit `--run` for socket/tool/settings preflight; it contacts no database or gateway. Exit **0** requires the exact uncached live test/package pass, all nine ordered stages, no skips and successful cleanup. Exit **2** means not executed/preflight incomplete; exit **1** means attempted but failed. Timeout/interruption terminates the Go process group and records failure. After forced termination inspect the dedicated lab for remaining random resources. Failed/skipped runs never qualify the component path.
+
+JSON retains source/migration hashes, timestamps, bindings, alert/page/incident snapshots and validated store results. Tokens/passwords are excluded. This is not signed independent provenance. Retain actual image/binary digests and named reviews alongside it before accepting its limited scope. Every result keeps `full_g1_accepted: false` and `production_ready: false`.
+
+For diagnosis, run the exact Go case with `-v` on the lab host using the same child-secret environment. A direct Go skip can return zero; only the runner's evidence checks qualify this component path. First execution may expose compatibility/workflow failures that compilation cannot detect.
+
+After retaining evidence, remove **only this disposable project and its volumes**:
+
+```bash
+docker compose -p noc-monitoring-loop-lab -f deployment/monitoring-loop.lab.yaml down -v
+```
+
+G1 additionally needs named supported estate, commissioned identity/gateway paths, independently confirmed recipients and real operators validating service recovery, with accepted residual risks in the [pilot matrix](PILOT_SUPPORT_MATRIX.md). This exercise prepares that work.

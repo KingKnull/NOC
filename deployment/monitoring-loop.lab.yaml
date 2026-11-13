@@ -1,0 +1,41 @@
+# Disposable acceptance components only; never combine with production Compose.
+# Select reviewed locally available OCI digests. No application image is deployed:
+# the Go scenario starts real HTTPS API/worker code in its test process.
+services:
+  postgres:
+    image: ${NOC_LAB_POSTGRES_IMAGE:?Set a reviewed offline PostgreSQL 17 OCI digest}
+    environment:
+      POSTGRES_USER: noc_lab_admin
+      POSTGRES_DB: noc_acceptance_lab
+      POSTGRES_PASSWORD_FILE: /run/secrets/lab_postgres_password
+    ports: ["127.0.0.1:${NOC_LAB_POSTGRES_PORT:-55432}:5432"]
+    secrets: [lab_postgres_password]
+    volumes: [lab_postgres:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U noc_lab_admin -d noc_acceptance_lab"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  victoriametrics:
+    image: ${NOC_LAB_VICTORIAMETRICS_IMAGE:?Set a reviewed offline VictoriaMetrics OCI digest}
+    command:
+      - -storageDataPath=/storage
+      - -retentionPeriod=1d
+      - -dedup.minScrapeInterval=1ms
+      - -httpAuth.username=noc
+      - -httpAuth.password=file:///run/secrets/lab_telemetry_password
+    ports: ["127.0.0.1:${NOC_LAB_TELEMETRY_PORT:-58428}:8428"]
+    secrets: [lab_telemetry_password]
+    volumes: [lab_telemetry:/storage]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+secrets:
+  lab_postgres_password:
+    file: ${NOC_LAB_POSTGRES_PASSWORD_FILE:?Set a private disposable PostgreSQL password file}
+  lab_telemetry_password:
+    file: ${NOC_LAB_TELEMETRY_PASSWORD_FILE:?Set a private disposable telemetry password file}
+volumes:
+  lab_postgres:
+  lab_telemetry:
