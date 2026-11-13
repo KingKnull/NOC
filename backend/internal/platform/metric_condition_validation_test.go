@@ -119,6 +119,7 @@ func TestNumericPolicyValidationRechecksAuthorityAfterBodyRead(t *testing.T) {
 			body := conditionProposal(source, numericRule())
 			delete(body, "reason")
 			delete(body, "qualification_evidence")
+			var after []byte
 			reader := &collectorReviewBody{Reader: bytes.NewReader(Marshal(body)), hook: func() {
 				switch scenario {
 				case "logout":
@@ -133,16 +134,19 @@ func TestNumericPolicyValidationRechecksAuthorityAfterBodyRead(t *testing.T) {
 						return tx.Put(context.Background(), "connectors", row, Num(row, "version"))
 					})
 				}
+				after = collectorDomainSnapshot(t, f)
 			}}
 			request := httptest.NewRequest("POST", numericValidationPath(f), reader)
 			request.Header.Set("Content-Type", "application/json")
+			request.Header.Set("Origin", "http://noc.test")
 			request.Header.Set("If-Match", string(Marshal(Num(source, "version"))))
 			request.Header.Set("X-CSRF-Token", f.user.CSRF)
 			request.AddCookie(f.cookie)
 			response := httptest.NewRecorder()
 			f.s.ServeHTTP(response, request)
-			if response.Code == 200 {
-				t.Fatal("authority change admitted draft validation")
+			expected := map[string]int{"logout": 401, "role": 403, "site": 404, "version": 412}[scenario]
+			if !reader.called || response.Code != expected || !bytes.Equal(after, collectorDomainSnapshot(t, f)) {
+				t.Fatal("authority change was not safely rejected after body read", response.Code, response.Body.String())
 			}
 		})
 	}
