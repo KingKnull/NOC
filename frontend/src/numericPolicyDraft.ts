@@ -37,7 +37,7 @@ export function parseNumericRuleJSON(raw: string, template: string): NumericRule
     if (!Array.isArray(rules) || rules.length < 1 || rules.length > 30 || !uniqueJSONKeys(raw)) return null;
     const keys = new Set<string>();
     for (const r of rules) {
-      if (!object(r) || !fields.every((key) => Object.hasOwn(r, key)) || Object.keys(r).some((key) => !fields.includes(key) && key !== "gap_alarm") || !name(r.key) || keys.has(r.key) || !text(r.name, 128) || !text(r.unit, 32) || !name(r.measurement) || !measurement(r.measurement, template) || !name(r.field) || !object(r.identity_tags) || Object.keys(r.identity_tags).length > 32) return null;
+      if (!object(r) || !fields.every((key) => Object.hasOwn(r, key)) || Object.keys(r).some((key) => !fields.includes(key) && key !== "gap_alarm" && key !== "counter_rate") || !name(r.key) || keys.has(r.key) || !text(r.name, 128) || !text(r.unit, 32) || !name(r.measurement) || !measurement(r.measurement, template) || !name(r.field) || !object(r.identity_tags) || Object.keys(r.identity_tags).length > 32) return null;
       keys.add(r.key);
       for (const [key, value] of Object.entries(r.identity_tags)) if (!identityTagNames.includes(key) || typeof value !== "string" || !value || bytes(value) > 256 || /[\r\n\0\uD800-\uDFFF]/u.test(value)) return null;
       if (typeof r.fire_threshold !== "number" || !Number.isFinite(r.fire_threshold) || typeof r.clear_threshold !== "number" || !Number.isFinite(r.clear_threshold) || !["above", "below"].includes(String(r.direction)) || (r.direction === "above" ? r.clear_threshold >= r.fire_threshold : r.clear_threshold <= r.fire_threshold) || !integer(r.fire_seconds, 0, 86400) || !integer(r.recovery_seconds, 0, 86400) || !integer(r.max_age_seconds, 60, 86400) || !severity(r.severity)) return null;
@@ -45,6 +45,10 @@ export function parseNumericRuleJSON(raw: string, template: string): NumericRule
         const gap = r.gap_alarm;
         if (!object(gap) || typeof gap.enabled !== "boolean") return null;
         if (gap.enabled ? Object.keys(gap).length !== 4 || !integer(gap.delay_seconds, 60, 86400) || !integer(gap.initial_grace_seconds, 0, 86400) || !severity(gap.severity) : Object.keys(gap).length !== 1) return null;
+      }
+      if (Object.hasOwn(r, "counter_rate")) {
+        const rate = r.counter_rate;
+        if (!object(rate) || Object.keys(rate).length !== 2 || !integer(rate.scale_numerator, 1, 1000000000) || !integer(rate.scale_denominator, 1, 1000000000) || r.fire_threshold < 0 || r.clear_threshold < 0) return null;
       }
     }
     return rules as NumericRule[];
@@ -55,12 +59,13 @@ export type NumericDraft = {
   id: string; key: string; name: string; measurement: string; field: string; unit: string; direction: "above" | "below"; severity: string;
   fire_threshold: string; clear_threshold: string; fire_seconds: string; recovery_seconds: string; max_age_seconds: string;
   tags: { key: string; value: string }[]; gap: "omitted" | "disabled" | "enabled"; gap_delay: string; gap_grace: string; gap_severity: string;
+  mode: "value" | "counter_rate"; scale_numerator: string; scale_denominator: string;
 };
 export function emptyNumericDraft(id: string): NumericDraft {
-  return { id, key: "", name: "", measurement: "", field: "", unit: "", direction: "above", severity: "warning", fire_threshold: "", clear_threshold: "", fire_seconds: "", recovery_seconds: "", max_age_seconds: "", tags: [{ key: "", value: "" }], gap: "omitted", gap_delay: "", gap_grace: "", gap_severity: "warning" };
+  return { id, key: "", name: "", measurement: "", field: "", unit: "", direction: "above", severity: "warning", fire_threshold: "", clear_threshold: "", fire_seconds: "", recovery_seconds: "", max_age_seconds: "", tags: [{ key: "", value: "" }], gap: "omitted", gap_delay: "", gap_grace: "", gap_severity: "warning", mode: "value", scale_numerator: "1", scale_denominator: "1" };
 }
 export function numericRuleDraft(rule: NumericRule, id: string): NumericDraft {
-  return { ...emptyNumericDraft(id), key: rule.key, name: rule.name, measurement: rule.measurement, field: rule.field, unit: rule.unit, direction: rule.direction, severity: rule.severity, fire_threshold: String(rule.fire_threshold), clear_threshold: String(rule.clear_threshold), fire_seconds: String(rule.fire_seconds), recovery_seconds: String(rule.recovery_seconds), max_age_seconds: String(rule.max_age_seconds), tags: Object.entries(rule.identity_tags).map(([key, value]) => ({ key, value })), gap: rule.gap_alarm?.enabled ? "enabled" : rule.gap_alarm ? "disabled" : "omitted", gap_delay: rule.gap_alarm?.enabled ? String(rule.gap_alarm.delay_seconds) : "", gap_grace: rule.gap_alarm?.enabled ? String(rule.gap_alarm.initial_grace_seconds) : "", gap_severity: rule.gap_alarm?.enabled ? rule.gap_alarm.severity : "warning" };
+  return { ...emptyNumericDraft(id), key: rule.key, name: rule.name, measurement: rule.measurement, field: rule.field, unit: rule.unit, direction: rule.direction, severity: rule.severity, fire_threshold: String(rule.fire_threshold), clear_threshold: String(rule.clear_threshold), fire_seconds: String(rule.fire_seconds), recovery_seconds: String(rule.recovery_seconds), max_age_seconds: String(rule.max_age_seconds), tags: Object.entries(rule.identity_tags).map(([key, value]) => ({ key, value })), gap: rule.gap_alarm?.enabled ? "enabled" : rule.gap_alarm ? "disabled" : "omitted", gap_delay: rule.gap_alarm?.enabled ? String(rule.gap_alarm.delay_seconds) : "", gap_grace: rule.gap_alarm?.enabled ? String(rule.gap_alarm.initial_grace_seconds) : "", gap_severity: rule.gap_alarm?.enabled ? rule.gap_alarm.severity : "warning", mode: rule.counter_rate ? "counter_rate" : "value", scale_numerator: String(rule.counter_rate?.scale_numerator ?? 1), scale_denominator: String(rule.counter_rate?.scale_denominator ?? 1) };
 }
 export function compileNumericDrafts(drafts: NumericDraft[], template: string): { rules: NumericRule[]; json: string } | null {
   try {
@@ -73,6 +78,7 @@ export function compileNumericDrafts(drafts: NumericDraft[], template: string): 
       for (const tag of draft.tags) { if (Object.hasOwn(tags, tag.key)) throw new Error(); Object.defineProperty(tags, tag.key, { value: tag.value, enumerable: true }); }
       const rule: NumericRule = { key: draft.key, name: draft.name, measurement: draft.measurement, field: draft.field, identity_tags: tags, unit: draft.unit, direction: draft.direction, fire_threshold: number(draft.fire_threshold), clear_threshold: number(draft.clear_threshold), fire_seconds: number(draft.fire_seconds, true), recovery_seconds: number(draft.recovery_seconds, true), max_age_seconds: number(draft.max_age_seconds, true), severity: draft.severity };
       if (draft.gap !== "omitted") rule.gap_alarm = draft.gap === "disabled" ? { enabled: false } : { enabled: true, delay_seconds: number(draft.gap_delay, true), initial_grace_seconds: number(draft.gap_grace, true), severity: draft.gap_severity };
+      if (draft.mode === "counter_rate") rule.counter_rate = { scale_numerator: number(draft.scale_numerator, true), scale_denominator: number(draft.scale_denominator, true) };
       return rule;
     });
     const json = JSON.stringify(rules);

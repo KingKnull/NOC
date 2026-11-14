@@ -18,20 +18,20 @@ import (
 const maxMetricConditions = 30
 
 type MetricConditionRule struct {
-	Key             string                `json:"key"`
-	Name            string                `json:"name"`
-	Measurement     string                `json:"measurement"`
-	Field           string                `json:"field"`
-	IdentityTags    map[string]string     `json:"identity_tags"`
-	Unit            string                `json:"unit"`
-	Direction       string                `json:"direction"`
-	FireThreshold   float64               `json:"fire_threshold"`
-	ClearThreshold  float64               `json:"clear_threshold"`
-	FireSeconds     int                   `json:"fire_seconds"`
-	RecoverySeconds int                   `json:"recovery_seconds"`
-	MaxAgeSeconds   int                   `json:"max_age_seconds"`
-	Severity        string                `json:"severity"`
-	GapAlarm        *MetricGapAlarmPolicy `json:"gap_alarm,omitempty"`
+	Key             string                   `json:"key"`
+	Name            string                   `json:"name"`
+	Measurement     string                   `json:"measurement"`
+	Field           string                   `json:"field"`
+	IdentityTags    map[string]string        `json:"identity_tags"`
+	Unit            string                   `json:"unit"`
+	Direction       string                   `json:"direction"`
+	FireThreshold   float64                  `json:"fire_threshold"`
+	ClearThreshold  float64                  `json:"clear_threshold"`
+	FireSeconds     int                      `json:"fire_seconds"`
+	RecoverySeconds int                      `json:"recovery_seconds"`
+	MaxAgeSeconds   int                      `json:"max_age_seconds"`
+	Severity        string                   `json:"severity"`
+	GapAlarm        *MetricGapAlarmPolicy    `json:"gap_alarm,omitempty"`
 	CounterRate     *MetricCounterRatePolicy `json:"counter_rate,omitempty"`
 }
 
@@ -290,10 +290,10 @@ func metricState(raw any) Object {
 }
 
 type conditionPoint struct {
-	at        time.Time
-	value     float64
-	identity  string
-	uncertain string
+	at          time.Time
+	value       float64
+	identity    string
+	uncertain   string
 	counterRate *metricCounterRateEvidence
 }
 
@@ -334,7 +334,9 @@ func conditionPoints(batch TelegrafBatch, rule MetricConditionRule) ([]condition
 			point.value = 0 // No rate exists until a trusted interval is derived.
 			point.counterRate = &metricCounterRateEvidence{Status: "not_evaluated", Counter: counter, To: Stamp(point.at)}
 			point.identity = HashToken(string(Marshal(Object{"sampled_at": Stamp(point.at), "counter_token_sha256": HashToken(string(raw)), "tags": tags, "measurement": metric.Name, "field": rule.Field})))
-			if !valid { point.uncertain = "invalid_counter_value" }
+			if !valid {
+				point.uncertain = "invalid_counter_value"
+			}
 		}
 		if unsupported {
 			point.uncertain = "unsupported_identity_tags"
@@ -358,6 +360,9 @@ func conditionPoints(batch TelegrafBatch, rule MetricConditionRule) ([]condition
 }
 func (t *Tx) fireMetricCondition(ctx context.Context, source, asset, policy Object, rule MetricConditionRule, state Object, point conditionPoint) error {
 	alert := NewObject(t.now, Object{"asset_id": Str(asset, "id"), "asset_name": Str(asset, "name"), "site": Str(asset, "site"), "service": Str(asset, "service"), "connector_id": Str(source, "id"), "condition_key": "noc:metric:" + rule.Key, "occurrence_id": "noc:metric:" + ID(), "origin": "metric_condition", "state": "firing", "state_version": 1, "severity": rule.Severity, "source_severity": rule.Severity, "acknowledged": false, "owner": "", "observed_at": Stamp(point.at), "received_at": Stamp(t.now), "summary": rule.Name + ": " + Str(asset, "name"), "condition_policy_hash": Str(policy, "definition_hash"), "condition_policy_revision": Num(policy, "revision"), "condition_evaluation_state": "active", "routing": "active", "timeline": []any{}, "evidence": Object{"meaning": "An approved numeric condition was observed; this does not establish device or service availability.", "rule": rule, "value": point.value, "sampled_at": Stamp(point.at), "breach_since": state["breach_since"], "policy_hash": Str(policy, "definition_hash"), "collector_definition_hash": Str(policy, "collector_definition_hash")}})
+	if point.counterRate != nil {
+		metricState(alert["evidence"])["counter_rate"] = *point.counterRate
+	}
 	policies, err := t.All(ctx, "policies")
 	if err != nil {
 		return err
@@ -389,7 +394,9 @@ func (t *Tx) fireMetricCondition(ctx context.Context, source, asset, policy Obje
 			return err
 		}
 	}
-	if err := t.Audit(ctx, "metric-detector", "condition.firing", Str(alert, "id"), Object{"policy_hash": Str(policy, "definition_hash"), "rule": rule, "sampled_at": Stamp(point.at), "value": point.value}); err != nil {
+	audit := metricPointEvidence(point)
+	audit["policy_hash"], audit["rule"] = Str(policy, "definition_hash"), rule
+	if err := t.Audit(ctx, "metric-detector", "condition.firing", Str(alert, "id"), audit); err != nil {
 		return err
 	}
 	return t.Change(ctx, "alerts", Str(alert, "id"), Str(asset, "site"))
@@ -404,6 +411,9 @@ func (t *Tx) recoverMetricCondition(ctx context.Context, state Object, policy Ob
 	}
 	alert["state"], alert["state_version"], alert["observed_at"], alert["recovered_at"] = "recovered", Num(alert, "state_version")+1, Stamp(point.at), Stamp(t.now)
 	alert["recovery_reason"], alert["recovery_evidence"] = "approved_numeric_clear", Object{"rule": rule, "value": point.value, "sampled_at": Stamp(point.at), "recovery_since": state["recovery_since"], "policy_hash": Str(policy, "definition_hash")}
+	if point.counterRate != nil {
+		alert["recovery_evidence"].(Object)["counter_rate"] = *point.counterRate
+	}
 	timeline, _ := alert["timeline"].([]any)
 	alert["timeline"] = append(timeline, Object{"action": "Numeric clear observed for the approved recovery window", "author": "metric-detector", "at": Stamp(t.now), "audience": "operational", "evidence": fmt.Sprintf("%g %s sampled at %s", point.value, rule.Unit, Stamp(point.at))})
 	if err := t.Put(ctx, "alerts", alert, Num(alert, "version")); err != nil {
@@ -582,6 +592,9 @@ func (s *Server) metricConditionContext(w http.ResponseWriter, r *http.Request) 
 				phase = "unobserved"
 			}
 			item := Object{"rule": rule, "phase": phase, "trust_state": trust, "sampled_at": Str(state, "last_sample_at"), "value": value, "breach_since": Str(state, "breach_since"), "recovery_since": Str(state, "recovery_since")}
+			if rule.CounterRate != nil {
+				item["counter_rate"] = metricCounterEvidence(state)
+			}
 			if id := Str(state, "alert_id"); id != "" {
 				alert, err := t.Get(ctx, "alerts", id)
 				if err != nil {

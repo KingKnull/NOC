@@ -7,12 +7,14 @@ export type NumericRule = {
   unit: string; direction: "above" | "below"; fire_threshold: number; clear_threshold: number;
   fire_seconds: number; recovery_seconds: number; max_age_seconds: number; severity: string;
   gap_alarm?: { enabled: false } | { enabled: true; delay_seconds: number; initial_grace_seconds: number; severity: string };
+  counter_rate?: { scale_numerator: number; scale_denominator: number };
 };
+export type CounterRateEvidence = { status: string; counter: string; previous_counter: string; from: string; to: string; interval_nanoseconds: string; delta: string; rate_exact: string };
 export type ConditionCandidate = { definition_hash: string; collector_definition_hash: string; requested_by: string; revision: number; rules: NumericRule[]; reason: string; qualification_evidence: string };
 export type ConditionContext = {
   connector_id: string; connector_version: number; workspace_id: string; as_of: string; evaluation_status: string;
   policy: { definition_hash: string; revision: number; collector_definition_hash: string; approved_at: string };
-  items: { rule: NumericRule; phase: string; trust_state: string; sampled_at: string; value: number | null; breach_since: string; recovery_since: string; alert_id?: string; coverage?: { enabled: boolean; status: string; phase: string; gap_since: string; eligible_at: string; last_evaluated_at: string; alert_id?: string } }[];
+  items: { rule: NumericRule; phase: string; trust_state: string; sampled_at: string; value: number | null; breach_since: string; recovery_since: string; alert_id?: string; counter_rate?: CounterRateEvidence | null; coverage?: { enabled: boolean; status: string; phase: string; gap_since: string; eligible_at: string; last_evaluated_at: string; alert_id?: string } }[];
   candidate?: ConditionCandidate; measurement_note: string;
 };
 export function conditionContextCurrent(context: ConditionContext | null, connector: Entity, base: string) {
@@ -28,11 +30,12 @@ export function MetricConditionView({ context, current, onOpen }: { context: Con
     <p className="coverage-total"><strong>{context.evaluation_status.replaceAll("_", " ")}</strong> · {context.items.length} approved numeric conditions</p>
     {!current && <p role="status">Collector or authority changed. Refresh condition evidence before acting.</p>}
     {!context.items.length && <p>No numeric rules approved. Heartbeat and sample-stream coverage remain separate.</p>}
-    {context.items.map(({ rule, phase, trust_state, sampled_at, value, breach_since, recovery_since, alert_id, coverage }) => <article className="coverage-check condition-check" key={rule.key}>
+    {context.items.map(({ rule, phase, trust_state, sampled_at, value, breach_since, recovery_since, alert_id, coverage, counter_rate }) => <article className="coverage-check condition-check" key={rule.key}>
       <header><strong>{rule.name}</strong><span className="status-badge">{phase.replaceAll("_", " ")}</span></header>
       <p><code>{rule.measurement}.{rule.field}</code> · <bdi className="technical-value" dir="ltr">{Object.entries(rule.identity_tags).map(([key, tag]) => `${key}=${tag}`).join(" · ") || "No resource identity tags"}</bdi></p>
       <dl><div><dt>Latest accepted value</dt><dd>{value === null ? "Not observed" : <bdi className="technical-value" dir="ltr">{`${value} ${rule.unit}`}</bdi>}</dd></div><div><dt>Evidence confidence</dt><dd>{(current ? trust_state : "context_changed").replaceAll("_", " ")}</dd></div><div><dt>Source sample</dt><dd>{sampled_at ? <time dateTime={sampled_at}>{dateLabel(sampled_at, true)}</time> : "Not observed"}</dd></div></dl>
       <p>Fire at {rule.direction === "above" ? "≥" : "≤"} {rule.fire_threshold} {rule.unit} for {rule.fire_seconds}s of sampled evidence. Clear at {rule.direction === "above" ? "≤" : "≥"} {rule.clear_threshold} {rule.unit} for {rule.recovery_seconds}s. Freshness budget: {rule.max_age_seconds}s.</p>
+      {rule.counter_rate && <p>Monotonic counter rate · scale {rule.counter_rate.scale_numerator}/{rule.counter_rate.scale_denominator} per second. {counter_rate?.status === "derived" ? <>Exact rate: <code>{counter_rate.rate_exact}</code> · delta <code>{counter_rate.delta}</code> over <code>{counter_rate.interval_nanoseconds}</code> nanoseconds.</> : "Awaiting a fresh trusted counter interval. Baselines, resets and gaps cannot fire or clear the threshold."}</p>}
       {breach_since && <small>Breach evidence started <bdi className="technical-value" dir="ltr">{dateLabel(breach_since, true)}</bdi>.</small>}
       {recovery_since && <small>Clear evidence started <bdi className="technical-value" dir="ltr">{dateLabel(recovery_since, true)}</bdi>.</small>}
       {trust_state === "retired" && <p>Detector retired. The last fault remains unconfirmed until separately reconciled.</p>}

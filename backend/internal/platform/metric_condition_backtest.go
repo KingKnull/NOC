@@ -122,19 +122,21 @@ func parseMetricHistory(raw string, now time.Time) (metricHistory, error) {
 }
 
 type metricBacktestEvent struct {
-	Frame       int      `json:"frame"`
-	Kind        string   `json:"kind"`
-	EvaluatedAt string   `json:"evaluated_at"`
-	SampledAt   string   `json:"sampled_at"`
-	Value       *float64 `json:"value"`
-	Reason      string   `json:"reason"`
+	Frame       int                        `json:"frame"`
+	Kind        string                     `json:"kind"`
+	EvaluatedAt string                     `json:"evaluated_at"`
+	SampledAt   string                     `json:"sampled_at"`
+	Value       *float64                   `json:"value"`
+	Reason      string                     `json:"reason"`
+	CounterRate *metricCounterRateEvidence `json:"counter_rate,omitempty"`
 }
 type metricBacktestPoint struct {
-	Frame       int     `json:"frame"`
-	SampledAt   string  `json:"sampled_at"`
-	EvaluatedAt string  `json:"evaluated_at"`
-	Value       float64 `json:"value"`
-	Disposition string  `json:"disposition"`
+	Frame       int                        `json:"frame"`
+	SampledAt   string                     `json:"sampled_at"`
+	EvaluatedAt string                     `json:"evaluated_at"`
+	Value       *float64                   `json:"value"`
+	Disposition string                     `json:"disposition"`
+	CounterRate *metricCounterRateEvidence `json:"counter_rate,omitempty"`
 }
 type metricBacktestRule struct {
 	Rule            MetricConditionRule   `json:"rule"`
@@ -156,7 +158,8 @@ type metricBacktestRule struct {
 func (r *metricBacktestRule) event(frame int, kind string, at time.Time, point *conditionPoint, reason string) {
 	event := metricBacktestEvent{Frame: frame, Kind: kind, EvaluatedAt: Stamp(at), Reason: reason}
 	if point != nil {
-		event.SampledAt, event.Value = Stamp(point.at), &point.value
+		event.SampledAt, event.Value = Stamp(point.at), metricPointFloat(*point)
+		event.CounterRate = point.counterRate
 	}
 	r.EventsTotal++
 	if len(r.Events) < maxMetricBacktestEvents {
@@ -295,7 +298,7 @@ func runMetricBacktest(ctx context.Context, history metricHistory, rules []Metri
 					r.Dispositions[disposition]++
 					r.event(index+1, "sample", frame.at, &point, disposition)
 					if len(r.Points) < maxMetricBacktestPoints {
-						r.Points = append(r.Points, metricBacktestPoint{index + 1, Stamp(point.at), Stamp(frame.at), point.value, disposition})
+						r.Points = append(r.Points, metricBacktestPoint{Frame: index + 1, SampledAt: Stamp(point.at), EvaluatedAt: Stamp(frame.at), Value: metricPointFloat(point), Disposition: disposition, CounterRate: point.counterRate})
 					}
 					r.PointsTruncated = r.MatchingPoints > len(r.Points)
 				}
@@ -326,6 +329,9 @@ func runMetricBacktest(ctx context.Context, history metricHistory, rules []Metri
 			value = state["last_value"]
 		}
 		r.FinalState = Object{"phase": Str(state, "phase"), "evidence_status": metricEvidenceStatus(state, r.Rule, history.end), "sampled_at": Str(state, "last_sample_at"), "value": value, "breach_since": Str(state, "breach_since"), "recovery_since": Str(state, "recovery_since"), "threshold_firing": Str(state, "alert_id") != "", "gap_phase": Str(gap, "phase"), "gap_status": Str(gap, "status"), "gap_since": Str(gap, "gap_since"), "gap_eligible_at": Str(gap, "eligible_at"), "gap_firing": Str(gap, "alert_id") != ""}
+		if r.Rule.CounterRate != nil {
+			r.FinalState["counter_rate"] = metricCounterEvidence(state)
+		}
 	}
 	return Object{"starts_at": history.StartsAt, "ends_at": history.EndsAt, "initial_state": "unobserved", "scheduler_model": "ideal_boundary_ingest_first_on_equal_clock", "frame_count": len(frames), "supplied_numeric_fields": history.samples, "frames": frames, "rules": results, "event_limit_per_rule": maxMetricBacktestEvents, "point_limit_per_rule": maxMetricBacktestPoints}, nil
 }

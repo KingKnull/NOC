@@ -6,8 +6,8 @@ import { maxNumericHistoryBytes, numericBacktestCurrent, type NumericBacktest, t
 
 type Props = { connector: Entity; base: string; csrf: string; rulesJSON: string; permitted: boolean; busy: boolean };
 export function NumericBacktestChart({ result }: { result: NumericBacktestRule }) {
-  const rule = result.rule, points = result.points;
-  if (!points.length) return <p>No matching numeric values passed ingress validation. This does not establish a healthy condition.</p>;
+  const rule = result.rule, points = result.points.filter((point): point is typeof point & { value: number } => point.value !== null);
+  if (!points.length) return <p>No comparable numeric values were derived. This does not establish a healthy condition.</p>;
   const minimum = Math.min(rule.fire_threshold, rule.clear_threshold, ...points.map((p) => p.value));
   const maximum = Math.max(rule.fire_threshold, rule.clear_threshold, ...points.map((p) => p.value));
   const scale = Math.max(Math.abs(minimum), Math.abs(maximum), 1);
@@ -33,10 +33,11 @@ export function NumericBacktestReview({ result }: { result: NumericBacktest }) {
       <h4>{row.rule.name}</h4><p><code>{row.rule.measurement}.{row.rule.field}</code> · {row.matching_points} matching values · {row.threshold_fires} simulated threshold firings / {row.threshold_clears} clears · {row.gap_fires} separate gap firings / {row.gap_clears} clears.</p>
       <p>Fire at or {row.rule.direction === "above" ? "above" : "below"} {row.rule.fire_threshold} {row.rule.unit} after {row.rule.fire_seconds}s of sampled evidence. Clear at or {row.rule.direction === "above" ? "below" : "above"} {row.rule.clear_threshold} {row.rule.unit} after {row.rule.recovery_seconds}s.</p>
       <p>Final simulated threshold: {row.final_state.phase || "unobserved"}. Evidence: {row.final_state.evidence_status}. Separate gap: {row.final_state.gap_phase || "disabled"}.</p>
+      {row.rule.counter_rate && <p>Counter rate × {row.rule.counter_rate.scale_numerator}/{row.rule.counter_rate.scale_denominator} per source second. Baselines, resets and stale intervals have no comparable rate. Exact deltas and intervals appear with each sample.</p>}
       {row.matching_points === 0 && <p role="status">No rule-matching evidence was evaluated. Check the complete resource tags, measurement and field.</p>}
       {(row.events_truncated || row.points_truncated) && <p role="status">Display is truncated: first {row.events.length} of {row.events_total} events and {row.points.length} of {row.matching_points} values. Totals and final state cover the entire supplied history.</p>}
       <NumericBacktestChart result={row} />
-      <details><summary>Exact sample clocks and dispositions</summary><div className="table-scroll"><table><thead><tr><th>Frame</th><th>Sampled at · UTC</th><th>Received at · UTC</th><th>Value · {row.rule.unit}</th><th>Disposition</th></tr></thead><tbody>{row.points.map((point, index) => <tr key={index}><td>{point.frame}</td><td><code>{point.sampled_at}</code></td><td><code>{point.evaluated_at}</code></td><td>{point.value}</td><td>{point.disposition}</td></tr>)}</tbody></table></div></details>
+      <details><summary>Exact sample clocks and dispositions</summary><div className="table-scroll"><table><thead><tr><th>Frame</th><th>Sampled at · UTC</th><th>Received at · UTC</th><th>Value · {row.rule.unit}</th><th>Disposition</th>{row.rule.counter_rate && <th>Exact counter evidence</th>}</tr></thead><tbody>{row.points.map((point, index) => <tr key={index}><td>{point.frame}</td><td><code>{point.sampled_at}</code></td><td><code>{point.evaluated_at}</code></td><td>{point.value === null ? "No comparable rate" : point.value}</td><td>{point.disposition}</td>{row.rule.counter_rate && <td><code>{point.counter_rate?.counter}</code>{point.counter_rate?.status === "derived" && <> · delta <code>{point.counter_rate.delta}</code> / <code>{point.counter_rate.interval_nanoseconds}</code> ns · rate <code>{point.counter_rate.rate_exact}</code></>}</td>}</tr>)}</tbody></table></div></details>
       <details><summary>Simulated transitions and retained sample events</summary><ol>{row.events.map((event, index) => <li key={index}><code>{event.evaluated_at}</code> · {event.kind} · {event.reason}{event.frame ? ` · frame ${event.frame}` : " · quiet-time scheduler"}</li>)}</ol></details>
     </article>)}
     <details><summary>Every frame’s ingress outcome</summary><ol>{result.frames.map((frame) => <li key={frame.frame}>Frame {frame.frame} · <code>{frame.evaluated_at}</code> · {frame.status} · {frame.validation_code}</li>)}</ol></details>
