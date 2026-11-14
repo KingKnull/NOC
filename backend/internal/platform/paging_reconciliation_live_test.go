@@ -74,7 +74,7 @@ func TestPagingReconciliationLivePGXRollbackRetiredCallbacksAndIdentity(t *testi
 	}
 	secondary := ID()
 	for _, user := range []struct{ id, name, role string }{{BootstrapUser, "Primary", "admin"}, {secondary, "Secondary", "lead"}} {
-		if _, err = owner.Exec(ctx, "INSERT INTO users(id,username,name,issuer,subject) VALUES($1,$1::text,$2,'local',$1::text)", user.id, user.name); err != nil {
+		if _, err = owner.Exec(ctx, "INSERT INTO users(id,username,name,issuer,subject) VALUES($1::uuid,$1::text,$2,'local',$1::text)", user.id, user.name); err != nil {
 			t.Fatal(err)
 		}
 	}

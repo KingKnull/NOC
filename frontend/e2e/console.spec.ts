@@ -107,7 +107,7 @@ test("personal view restores the complete query and clears selection and old pag
   await expect(page.getByRole("option", { name: "Critical watch" })).toBeAttached();
   await page.getByRole("button", { name: "Next", exact: true }).click();
   await expect(page).toHaveURL(/cursor=q1/);
-  await page.getByRole("button", { name: /WAN uplink loss/ }).click();
+  await page.getByRole("button", { name: "Open WAN uplink loss", exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`record=${alertId}`));
   await expect(page.getByRole("complementary", { name: "Investigation panel" })).toBeVisible();
   await page.getByLabel("Search operational records").fill("disk");
@@ -133,7 +133,7 @@ test("deep links, reload and history retain queue sort and investigation width",
   await page.goto(`/?workspace=${workspaceId}&view=alerts&q=WAN&sort=deadline&panel_width=640`);
   await signIn(page, "Alert queue");
   await expect(page.getByLabel("Sort records")).toHaveValue("deadline");
-  await page.getByRole("button", { name: /WAN uplink loss/ }).click();
+  await page.getByRole("button", { name: "Open WAN uplink loss", exact: true }).click();
   await expect(page.getByLabel("Investigation panel width")).toHaveValue("640");
   const selectedURL = page.url();
   await page.reload();
@@ -185,11 +185,11 @@ test("an obsolete delayed query cannot replace the current queue", async ({ page
     await page.getByLabel("Search operational records").fill("current");
     await page.getByLabel("Sort records").selectOption("updated");
     await expect.poll(() => queries.at(-1)?.searchParams.get("q")).toBe("current");
-    await expect(page.getByRole("button", { name: /Current queue result/ })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Open Current queue result", exact: true })).toBeVisible();
     release();
     await obsoleteSettled;
-    await expect(page.getByRole("button", { name: /Obsolete queue result/ })).toHaveCount(0);
-    await expect(page.getByRole("button", { name: /Current queue result/ })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Open Obsolete queue result", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Open Current queue result", exact: true })).toBeVisible();
     await expect(page.getByLabel("Sort records")).toHaveValue("updated");
   } finally { release(); }
 });
@@ -251,7 +251,7 @@ test("bulk triage submits explicit versions and displays every partial outcome",
   await signIn(page);
   await page.getByRole("button", { name: "Alerts", exact: true }).click();
   await page.getByLabel("Select up to 50 visible alerts").check();
-  await page.getByLabel("Response reason", { exact: true }).fill("Reviewed the three explicit circuit signals");
+  await page.getByRole("textbox", { name: "Response reason", exact: true }).fill("Reviewed the three explicit circuit signals");
   await page.getByRole("button", { name: "Acknowledge 3 selected alerts", exact: true }).click();
   const results = page.getByRole("region", { name: "Bulk triage results" });
   await expect(results.getByText("1 recorded", { exact: true })).toBeVisible();
@@ -275,7 +275,7 @@ test("an uncertain bulk request retains its retry identity and reviewed versions
   await signIn(page);
   await page.getByRole("button", { name: "Alerts", exact: true }).click();
   await page.getByLabel("Select WAN uplink loss").check();
-  await page.getByLabel("Response reason", { exact: true }).fill("Reviewed explicit loss alert");
+  await page.getByRole("textbox", { name: "Response reason", exact: true }).fill("Reviewed explicit loss alert");
   await page.getByRole("button", { name: "Acknowledge 1 selected alert", exact: true }).click();
   await expect(page.getByRole("button", { name: "Retry same batch", exact: true })).toBeVisible();
   await expect(page.getByLabel("Select WAN uplink loss")).toBeDisabled();
@@ -300,14 +300,14 @@ test("uncertain delivery recovers across reload and reauthentication without sen
   await page.goto(`/?workspace=${workspaceId}&view=alerts`);
   await signIn(page, "Alert queue");
   await page.getByLabel("Select WAN uplink loss").check();
-  await page.getByLabel("Response reason", { exact: true }).fill("Reviewed the eighth record version");
+  await page.getByRole("textbox", { name: "Response reason", exact: true }).fill("Reviewed the eighth record version");
   await page.getByRole("button", { name: "Acknowledge 1 selected alert", exact: true }).click();
   await expect(page.getByRole("button", { name: "Retry same batch", exact: true })).toBeVisible();
   await page.reload();
   await expect(page.getByRole("button", { name: "Retry same batch", exact: true })).toBeVisible();
   expect(attempts).toHaveLength(1);
   await expect(page.getByLabel("Select WAN uplink loss")).toBeDisabled();
-  await page.getByRole("button", { name: "Sign out", exact: true }).click();
+  await page.getByRole("button", { name: /Sign out$/ }).click();
   await signIn(page, "Alert queue");
   await expect(page.getByRole("button", { name: "Retry same batch", exact: true })).toBeVisible();
   expect(attempts).toHaveLength(1);
@@ -335,14 +335,14 @@ test("unavailable pending storage prevents dispatch and preserves the unsent res
   await page.goto(`/?workspace=${workspaceId}&view=alerts`);
   await signIn(page, "Alert queue");
   await page.getByLabel("Select WAN uplink loss").check();
-  await page.getByLabel("Response reason", { exact: true }).fill("Do not lose this unsent review");
+  await page.getByRole("textbox", { name: "Response reason", exact: true }).fill("Do not lose this unsent review");
   await page.getByRole("button", { name: "Acknowledge 1 selected alert", exact: true }).click();
   await expect(page.getByText("The batch was not sent because its retry identity could not be retained.", { exact: false })).toBeVisible();
   expect(dispatched).toBe(0);
-  await expect(page.getByLabel("Response reason", { exact: true })).toHaveValue("Do not lose this unsent review");
+  await expect(page.getByRole("textbox", { name: "Response reason", exact: true })).toHaveValue("Do not lose this unsent review");
   await expect(page.getByLabel("Select WAN uplink loss")).toBeDisabled();
   await page.getByRole("button", { name: "Check pending batch storage", exact: true }).click();
-  await expect(page.getByLabel("Response reason", { exact: true })).toHaveValue("Do not lose this unsent review");
+  await expect(page.getByRole("textbox", { name: "Response reason", exact: true })).toHaveValue("Do not lose this unsent review");
   await expect(page.getByRole("button", { name: "Acknowledge 1 selected alert", exact: true })).toBeEnabled();
 });
 
@@ -358,7 +358,7 @@ test("duplicate submits and an incomplete success retain one identity for explic
   await page.goto(`/?workspace=${workspaceId}&view=alerts`);
   await signIn(page, "Alert queue");
   await page.getByLabel("Select WAN uplink loss").check();
-  await page.getByLabel("Response reason", { exact: true }).fill("Review uncertain delivery without changing its identity");
+  await page.getByRole("textbox", { name: "Response reason", exact: true }).fill("Review uncertain delivery without changing its identity");
   await page.getByRole("region", { name: "Bulk alert actions" }).locator("form").evaluate((form) => {
     form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
     form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));

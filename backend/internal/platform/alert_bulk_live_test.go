@@ -66,7 +66,7 @@ func TestAlertBatchLivePGXSavepointsRetryAndAuthority(t *testing.T) {
 		t.Fatal("disposable database owner unavailable")
 	}
 	defer owner.Close(context.Background())
-	if _, err = owner.Exec(ctx, "INSERT INTO users(id,username,name,issuer,subject) VALUES($1,$1::text,'Triage operator','local',$1::text);", BootstrapUser); err != nil {
+	if _, err = owner.Exec(ctx, "INSERT INTO users(id,username,name,issuer,subject) VALUES($1::uuid,$1::text,'Triage operator','local',$1::text);", BootstrapUser); err != nil {
 		t.Fatal(err)
 	}
 	if _, err = owner.Exec(ctx, "INSERT INTO workspaces(id,name) VALUES($1,'Disposable triage');", CoreWorkspace); err != nil {

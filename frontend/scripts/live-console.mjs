@@ -52,7 +52,7 @@ try {
   checks.push("keyboard_login_real_postgresql_session");
   await accessibility("command_center");
 
-  await activate(page.getByRole("button", { name: "Alerts", exact: true }));
+  await activate(page.getByRole("navigation", { name: "Main navigation" }).getByRole("button", { name: /^Alerts(?: |$)/ }));
   await expect(page.getByRole("table", { name: "Alert queue" })).toBeVisible();
   await page.keyboard.press("/");
   await expect(page.getByLabel("Search operational records")).toBeFocused();
@@ -109,6 +109,15 @@ try {
   await page.reload();
   await expect(page.getByText("Disposable browser incident", { exact: true }).first()).toBeVisible();
   checks.push("incident_persists_after_reload");
+
+  await expect(page.locator(".connection-state")).toHaveClass(/live/, { timeout: 15000 });
+  await context.setOffline(true);
+  await expect(page.locator(".warning-banner").filter({ hasText: "Live updates disconnected." })).toBeVisible({ timeout: 15000 });
+  await context.setOffline(false);
+  await expect(page.locator(".connection-state")).toHaveClass(/live/, { timeout: 20000 });
+  await activate(page.getByRole("button", { name: "Refresh", exact: true }));
+  await expect(page.getByText("Disposable browser incident", { exact: true }).first()).toBeVisible();
+  checks.push("network_disconnect_visible_and_real_stream_reconnect");
 
   for (const width of [320, 375, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: 1000 });
