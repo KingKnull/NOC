@@ -165,7 +165,10 @@ func (s *Sender) Send(ctx context.Context, events []Event) ([]string, error) {
 }
 
 func (s *Sender) Deliver(ctx context.Context, store *Store) (int, error) {
-	events := store.Pending(8)
+	events, pendingErr := store.Pending(8)
+	if pendingErr != nil {
+		return 0, pendingErr
+	}
 	if len(events) == 0 {
 		return 0, nil
 	}

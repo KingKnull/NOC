@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"noc.local/platform/internal/evidence"
 	"noc.local/platform/internal/logintel"
+	"noc.local/platform/internal/networkintel"
 	"strconv"
 	"strings"
 	"time"
@@ -21,7 +22,7 @@ func logFields(body Object, keys ...string) (Object, error) {
 			return nil, fmt.Errorf("unsupported field: %s", key)
 		}
 		switch key {
-		case "definition":
+		case "definition", "network_profile":
 			if _, ok := value.(map[string]any); !ok {
 				return nil, fmt.Errorf("invalid rule definition")
 			}
@@ -145,7 +146,7 @@ func (s *Server) logConfigure(w http.ResponseWriter, r *http.Request) {
 		result["site"] = site
 		switch kind {
 		case "source":
-			if _, err = logFields(body, "name", "source_type", "site", "asset_id", "timezone", "redactions", "data_capabilities", "description"); err != nil {
+			if _, err = logFields(body, "name", "source_type", "site", "asset_id", "timezone", "redactions", "data_capabilities", "description", "network_profile"); err != nil {
 				return err
 			}
 			if len(Str(body, "name")) < 1 || len(Str(body, "name")) > 120 || site == "" {
@@ -153,7 +154,7 @@ func (s *Server) logConfigure(w http.ResponseWriter, r *http.Request) {
 			}
 			typ := Str(body, "source_type")
 			switch typ {
-			case "syslog", "linux", "application", "firewall", "network", "journald":
+			case "syslog", "linux", "application", "firewall", "network", "journald", "zeek", "suricata":
 			default:
 				return fmt.Errorf("invalid source_type")
 			}
@@ -171,6 +172,30 @@ func (s *Server) logConfigure(w http.ResponseWriter, r *http.Request) {
 			for field, value := range body {
 				result[field] = value
 			}
+			if networkSource(result) {
+				profile, e := networkintel.ValidateProfile(Marshal(body["network_profile"]))
+				if e != nil {
+					return e
+				}
+				if e = t.networkAssetAuthority(r.Context(), profile, site, m); e != nil {
+					return e
+				}
+				all, e := t.networkSources(r.Context())
+				if e != nil {
+					return e
+				}
+				if expected == 0 && len(all) >= networkintel.SourceLimit {
+					return fmt.Errorf("invalid network source budget: maximum 20")
+				}
+				result["network_profile"], result["network_profile_hash"] = profile, networkintel.Hash(profile)
+			} else {
+				delete(result, "network_profile")
+				delete(result, "network_profile_hash")
+			}
+			// Every edit requires the current author and a fresh independent review.
+			result["created_by"] = p.ID
+			delete(result, "approved_by")
+			delete(result, "approved_at")
 			if _, err = logRedactions(result); err != nil {
 				return err
 			}
@@ -365,6 +390,18 @@ func (s *Server) logAction(w http.ResponseWriter, r *http.Request) {
 				return fmt.Errorf("indexed retention requires a commissioned backend policy; enable is not yet available")
 			}
 			result["approved_by"], result["approved_at"] = p.ID, Stamp(t.now)
+			if kind == "source" && networkSource(result) {
+				profile, e := sourceNetworkProfile(result)
+				if e != nil {
+					return e
+				}
+				if e = t.networkAssetAuthority(r.Context(), profile, Str(result, "site"), m); e != nil {
+					return e
+				}
+				if e = t.networkAssetAuthority(r.Context(), profile, Str(result, "site"), authorM); e != nil {
+					return e
+				}
+			}
 		}
 		if kind == "rule" {
 			var rule logintel.Rule

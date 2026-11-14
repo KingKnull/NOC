@@ -76,3 +76,7 @@ GRANT SELECT,INSERT ON log_record_history TO NOC_RUNTIME_ROLE;
 REVOKE UPDATE,DELETE ON log_record_history FROM NOC_RUNTIME_ROLE;
 GRANT SELECT,INSERT ON flow_records TO NOC_RUNTIME_ROLE;
 REVOKE UPDATE,DELETE ON flow_records FROM NOC_RUNTIME_ROLE;
+GRANT SELECT,INSERT,UPDATE ON discovery_plans,discovery_runs TO NOC_RUNTIME_ROLE;
+REVOKE DELETE ON discovery_plans,discovery_runs FROM NOC_RUNTIME_ROLE;
+GRANT SELECT,INSERT,UPDATE ON sentinel_enrollments,sentinel_agents,sentinel_configurations,sentinel_samples TO NOC_RUNTIME_ROLE;
+REVOKE DELETE ON sentinel_enrollments,sentinel_agents,sentinel_configurations,sentinel_samples FROM NOC_RUNTIME_ROLE;

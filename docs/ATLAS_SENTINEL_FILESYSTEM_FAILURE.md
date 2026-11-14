@@ -6,6 +6,11 @@ could not restart after capacity returned. Inode-exhaustion recovery passed for
 the original two-metric batch. This is a release-blocking finding, not a passed
 Linux durability milestone or production qualification.
 
+Follow-up: [the isolated WAL candidate](ATLAS_SENTINEL_WAL_CANDIDATE.md) now
+recovers the original durable batch in both real exhaustion cases. It remains
+unsigned/uninstalled and reports dropped new metric instances under byte
+pressure. This report retains the unpatched installed binary's failed result.
+
 The [Linux milestone](ATLAS_SENTINEL_LINUX_MILESTONE.md) and
 [commit/crash recovery](ATLAS_SENTINEL_COMMIT_RECOVERY.md) remain evidence for
 their narrower recorded cases. They cannot establish full-filesystem recovery.

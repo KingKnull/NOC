@@ -1,5 +1,7 @@
 # Implementation roadmap
 
+Current product policy: [ADR-011](ARCHITECTURE_DECISIONS.md#adr-011--ai-free-product-and-principal-engineering-guidance) retires all optional AI scope. F-030/B-39/AUT-011/AUT-012 retain historical IDs and are excluded from implementation. Approved automation stays deterministic. Reconcile older audit/schema/count snapshots through [PROJECT-STATUS.md](PROJECT-STATUS.md) and current source before choosing work within the user-authorized task.
+
 14 November source audit: the [current decision view](PROJECT_GAP_AUDIT.md) confirms 309 catalogue rows (59 implemented foundations, 73 partial, 177 missing); full-scope qualification remains open for every row. Migration 021 is present, but [schema-020 Go backup/recovery checks conflict with schema-021 SQL gates](RECOVERY_SCHEMA_COMPATIBILITY.md). This documentation review ran no test suite or live qualification.
 
 14 November telemetry workload increment: the offline `nocctl telemetry-workload` command now computes exact declared live/retry costs, retained series, synchronized first bursts, conservative outage WAL growth, shared-filesystem headroom and conditional recovery after ongoing arrivals. [Model and acceptance](TELEMETRY_WORKLOAD_MODEL.md), [verification](../artifacts/verification/telemetry-workload-021.json). Go race/admission interoperability and actual CLI denial/export/exit checks pass. This is a planning model, not measured capacity or quota enforcement; TEL-005/TEL-020 remain partial, DEP-019 remains missing, and G1/G4/release approval remain open. No dependency, migration or architecture change is introduced.
@@ -90,7 +92,7 @@ Current commands include `make dev`, `make install`, `make check`, `make test`, 
 | M6 — production installation | Signed full/update bundles, host/node commissioning, offline upgrades and schema compatibility | Disconnected install/upgrade/rollback and artifact-verification tests |
 | M7 — production service | Complete local HA/PITR, protected evidence, SLI alerts, enterprise load and failure tests | Measured failover/RPO/RTO, security review and operating coverage |
 | M8 — v1 | NetBox/topology, config history, privileged diagnostics, telemetry and local ITSM/SLOs | Qualified connectors, safe sessions, explainable impact and validated reporting |
-| M9 — v2 | Approved isolated remediation and optional local AI | Approval/rollback/runner isolation and measured recommendation quality |
+| M9 — v2 | Deterministic approved isolated remediation | Current approval, retained execution evidence, runner isolation and verified rollback |
 
 Security, backup design, offline packaging and instrumentation start at M1; later milestones prove and extend them.
 
@@ -136,7 +138,7 @@ Security, backup design, offline packaging and instrumentation start at M1; late
 | B-36 | Local ITSM authority/sync/loop prevention | M7, B-10 | F-023 |
 | B-37 | Approved diagnostic/session gateway | M7, B-26 | F-043 |
 | B-38 | Isolated approved automation | M8, B-37 | F-029 |
-| B-39 | Optional local AI evidence retrieval/evaluation | M8, B-26 | F-030 |
+| B-39 | RETIRED — former optional local AI evidence retrieval/evaluation; excluded under ADR-011, ID retained for history | Not executable | F-030 (retired) |
 | B-40 | Telegraf host/vSphere/SNMPv3/probe templates, independent enrollment/config approval, local VictoriaMetrics sample store, scoped queries and heartbeat/sample alarms (implemented; live qualification pending) | B-07, B-08, B-11, B-17 | F-004, F-010, F-011, F-012, F-016, F-032 |
 | B-41 | Reviewed optional native disk buffering implemented with installed crash/restart evidence; admission-fence/disposition/report/release and optional managed host lease/fence/capture controls now implemented; source-bound all/selected original-preserving exchange, exact unchanged-frame replay staging and interruption inspection now implemented; signed/current-claim and quarantine/replay qualification, journal-bound host release/rollback, actual source delivery, live storage/HTTP qualification, staged central config rollout/rollback, reviewed VM/interface asset mappings, value/probe alerts and telemetry retention/backup/capacity remain | B-40, B-18, B-28 | F-010, F-011, F-014, F-028, F-032, F-045 |
 

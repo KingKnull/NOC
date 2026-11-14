@@ -1,10 +1,12 @@
 # SEC503 2021: improvements for AETHER ATLAS
 
+Product-policy boundary: source-course references to machine learning describe the course, not an AETHER implementation requirement. Under [ADR-011](ARCHITECTURE_DECISIONS.md#adr-011--ai-free-product-and-principal-engineering-guidance), product improvements use deterministic rules, conventional statistics, graph calculations and reviewed evidence; AI/ML product features are excluded.
+
 Assessment date: 14 November 2026. Source: [SEC503 2021.pdf](<../SEC503 2021.pdf>), 1,400 PDF pages, compared with the current product documentation and selected implementation paths. All page references below use the PDF viewer's page number; the individual course books restart their printed numbering.
 
 **Recommendation:** use SEC503 to improve network diagnosis, traffic visibility, and evidence-backed investigations. Extend ATLAS's existing collection, response cockpit, policy review, and incident workflows. Introduce security monitoring as an optional integration with its own finding lifecycle.
 
-The initial assessment below describes the source-based recommendations. After approval to proceed, the first increment was implemented: a fixed DNS/TCP/certificate/HTTPS profile, retained stage evidence in the existing response cockpit, reviewable numeric presets and optional external event signal kinds. See [Service diagnostics](SERVICE_DIAGNOSTICS.md) for setup, validation and limits. The remaining ranked improvements are still proposed work; no production release qualification is implied.
+The initial assessment below describes the source-based recommendations. After approval to proceed, the first increment was implemented: a fixed DNS/TCP/certificate/HTTPS profile, retained stage evidence in the existing response cockpit, reviewable numeric presets and optional external event signal kinds. See [Service diagnostics](SERVICE_DIAGNOSTICS.md) for setup, validation and limits. A bounded native IPFIX record path, scoped traffic investigation and isolated localhost pilot are now available; see [Local SEC503 pilot](LOCAL_SEC503_PILOT.md). The other ranked improvements remain proposed work; no production release qualification is implied.
 
 ## What the course contributes
 

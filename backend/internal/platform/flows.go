@@ -8,10 +8,13 @@ import (
 	"math/big"
 	"net"
 	"net/http"
+	"net/url"
 	"sort"
 	"strconv"
 	"strings"
 	"time"
+
+	"noc.local/platform/internal/networkintel"
 )
 
 const flowRecordLimit = 5000
@@ -20,6 +23,9 @@ var errFlowCapacity = errors.New("flow record budget reached")
 var flowFields = []string{"src", "dst", "src_port", "dst_port", "protocol", "in_bytes", "in_packets", "flow_start_ms", "flow_end_ms", "flow_id", "observation_domain_id", "template_id", "in_snmp", "out_snmp"}
 
 func validateFlowSettings(settings Object) error {
+	if _, err := flowMappedAssets(settings); err != nil {
+		return err
+	}
 	for _, key := range []string{"listen_ip", "exporter_ip"} {
 		ip := net.ParseIP(Str(settings, key))
 		if ip == nil || ip.IsUnspecified() || ip.IsMulticast() {
@@ -35,6 +41,35 @@ func validateFlowSettings(settings Object) error {
 	}
 	if sampling := Str(settings, "sampling_status"); sampling != "unknown" && sampling != "unsampled" {
 		return fmt.Errorf("sampling_status must be unknown or unsampled")
+	}
+	return nil
+}
+
+func flowMappedAssets(settings Object) ([]string, error) {
+	ids := []string{}
+	if Str(settings, "observed_asset_ids") == "" {
+		return ids, nil
+	}
+	seen := map[string]bool{}
+	for _, id := range strings.Split(Str(settings, "observed_asset_ids"), ",") {
+		if !validID.MatchString(id) || seen[id] || len(ids) >= 16 {
+			return nil, fmt.Errorf("invalid observed_asset_ids: at most 16 unique same-site UUIDs")
+		}
+		seen[id] = true
+		ids = append(ids, id)
+	}
+	return ids, nil
+}
+func (t *Tx) flowMappingAuthority(ctx context.Context, settings Object, site string, m Membership) error {
+	ids, err := flowMappedAssets(settings)
+	if err != nil {
+		return err
+	}
+	for _, id := range ids {
+		a, err := t.Get(ctx, "assets", id)
+		if err != nil || !visible(m, a) || Str(a, "site") != site {
+			return ErrNotFound
+		}
 	}
 	return nil
 }
@@ -127,6 +162,23 @@ func normalizedFlow(metric TelegrafMetric, definition Object, now time.Time) (Ob
 	result["sample_sha256"] = HashToken(string(Marshal(result)))
 	result["observed_at"] = Stamp(observed)
 	return result, nil
+}
+
+func flowBaseline(rows, matched []Object, definition, sampling string) Object {
+	history := []string{}
+	latest, protocol, port, end := "", "", "", ""
+	if len(matched) > 0 {
+		r := matched[0]
+		latest, protocol, port, end = Str(r, "in_bytes"), Str(r, "protocol"), Str(r, "dst_port"), Str(r, "flow_end_ms")
+	}
+	clock, _ := strconv.ParseInt(end, 10, 64)
+	for _, r := range rows {
+		at, _ := strconv.ParseInt(Str(r, "flow_end_ms"), 10, 64)
+		if Str(r, "definition_hash") == definition && Str(r, "protocol") == protocol && Str(r, "dst_port") == port && at < clock {
+			history = append(history, Str(r, "in_bytes"))
+		}
+	}
+	return Object{"cohort_protocol": protocol, "cohort_destination_port": port, "comparison": networkintel.Compare(history, latest, sampling)}
 }
 
 func (t *Tx) flowRows(ctx context.Context, connector string) ([]Object, error) {
@@ -347,119 +399,125 @@ func (s *Server) queryFlows(w http.ResponseWriter, r *http.Request) {
 	}
 	var result Object
 	err := s.Store.With(r.Context(), m.ID, func(t *Tx) error {
-		source, definition, asset, err := t.collectorApprovedBinding(r.Context(), r.PathValue("id"))
-		if err != nil {
-			return err
-		}
-		if Str(definition, "template") != "flow_ipfix" || !visible(m, source) || !visible(m, asset) {
-			return ErrNotFound
-		}
-		rows, err := t.flowRows(r.Context(), Str(source, "id"))
-		if err != nil {
-			return err
-		}
-		from := t.now.Add(-duration)
-		matched := []Object{}
-		groups := map[string]Object{}
-		totals := new(big.Int)
-		packets := new(big.Int)
-		for _, row := range rows {
-			if Str(row, "definition_hash") != Str(definition, "definition_hash") {
-				continue
-			}
-			if !flowRecordValid(row, definition, source, m.ID) {
-				return ErrConflict
-			}
-			end, _ := strconv.ParseInt(Str(row, "flow_end_ms"), 10, 64)
-			if end < from.UnixMilli() || end > t.now.UnixMilli() {
-				continue
-			}
-			skip := false
-			for key, field := range map[string]string{"src": "src", "dst": "dst", "dst_port": "dst_port", "protocol": "protocol", "interface": "in_snmp"} {
-				value := q.Get(key)
-				if key == "src" || key == "dst" {
-					if ip := net.ParseIP(value); ip != nil {
-						value = ip.String()
-					}
-				}
-				if value != "" && value != Str(row, field) {
-					skip = true
-				}
-			}
-			if skip {
-				continue
-			}
-			matched = append(matched, row)
-			b, ok := new(big.Int).SetString(Str(row, "in_bytes"), 10)
-			if !ok || b.Sign() < 0 {
-				return ErrConflict
-			}
-			p, ok := new(big.Int).SetString(Str(row, "in_packets"), 10)
-			if !ok || p.Sign() < 0 {
-				return ErrConflict
-			}
-			totals.Add(totals, b)
-			packets.Add(packets, p)
-			key := Str(row, "src")
-			if group == "destination" {
-				key = Str(row, "dst")
-			}
-			if group == "destination_port" {
-				key = Str(row, "protocol") + ":" + Str(row, "dst_port")
-			}
-			if group == "conversation" {
-				key = net.JoinHostPort(Str(row, "src"), Str(row, "src_port")) + " → " + net.JoinHostPort(Str(row, "dst"), Str(row, "dst_port")) + " / " + Str(row, "protocol")
-			}
-			g := groups[key]
-			if g == nil {
-				g = Object{"key": key, "bytes": "0", "packets": "0", "records": 0}
-				groups[key] = g
-			}
-			gb, _ := new(big.Int).SetString(Str(g, "bytes"), 10)
-			gp, _ := new(big.Int).SetString(Str(g, "packets"), 10)
-			g["bytes"], g["packets"], g["records"] = gb.Add(gb, b).String(), gp.Add(gp, p).String(), Num(g, "records")+1
-		}
-		ranked := []Object{}
-		for _, g := range groups {
-			ranked = append(ranked, g)
-		}
-		sort.Slice(ranked, func(i, j int) bool {
-			a, _ := new(big.Int).SetString(Str(ranked[i], "bytes"), 10)
-			b, _ := new(big.Int).SetString(Str(ranked[j], "bytes"), 10)
-			if c := a.Cmp(b); c != 0 {
-				return c > 0
-			}
-			return Str(ranked[i], "key") < Str(ranked[j], "key")
-		})
-		sort.Slice(matched, func(i, j int) bool {
-			a, _ := strconv.ParseInt(Str(matched[i], "flow_end_ms"), 10, 64)
-			b, _ := strconv.ParseInt(Str(matched[j], "flow_end_ms"), 10, 64)
-			if a != b {
-				return a > b
-			}
-			return Str(matched[i], "record_key") < Str(matched[j], "record_key")
-		})
-		count, groupCount := len(matched), len(ranked)
-		if len(matched) > 50 {
-			matched = matched[:50]
-		}
-		if len(ranked) > 50 {
-			ranked = ranked[:50]
-		}
-		latest, _ := time.Parse(time.RFC3339Nano, Str(source, "last_sample_at"))
-		visibility := "not_observed"
-		if Str(source, "last_sample_definition_hash") == Str(definition, "definition_hash") && !latest.IsZero() {
-			visibility = "current_records"
-			if latest.After(t.now) || t.now.Sub(latest) > time.Duration(Num(definition, "max_age_seconds"))*time.Second {
-				visibility = "stale_records"
-			}
-		}
-		result = Object{"workspace_id": m.ID, "connector_id": Str(source, "id"), "asset_id": Str(asset, "id"), "site": Str(source, "site"), "definition_hash": Str(definition, "definition_hash"), "as_of": Stamp(t.now), "from": Stamp(from), "to": Stamp(t.now), "group": group, "filters": Object{"src": q.Get("src"), "dst": q.Get("dst"), "dst_port": q.Get("dst_port"), "protocol": q.Get("protocol"), "interface": q.Get("interface")}, "bytes": totals.String(), "packets": packets.String(), "records": count, "items": matched, "top_talkers": ranked, "groups_total": groupCount, "more_available": count > 50 || groupCount > 50, "retained_records": len(rows), "record_limit": flowRecordLimit, "visibility": visibility, "sampling_status": Str(monitoringProfile(definition, "settings"), "sampling_status"), "measurement_note": "Reported delta counters for records ending in the selected window; full record bytes are attributed by end time, without prorating. No sampling scaling, session stitching, congestion or link-utilization claim. UDP loss, exporter authentication, header sequence/export clocks and template-cache lifecycle are unverified. Empty or stale records do not prove zero traffic or an exporter outage."}
-		return nil
+		var err error
+		result, err = t.flowSnapshot(r.Context(), r.PathValue("id"), m, t.now.Add(-duration), t.now, group, q)
+		return err
 	})
 	if err != nil {
 		failure(w, err)
 		return
 	}
 	respond(w, 200, result)
+}
+
+func (t *Tx) flowSnapshot(ctx context.Context, connector string, m Membership, from, to time.Time, group string, q url.Values) (Object, error) {
+	source, definition, asset, err := t.collectorApprovedBinding(ctx, connector)
+	if err != nil {
+		return nil, err
+	}
+	if Str(definition, "template") != "flow_ipfix" || !visible(m, source) || !visible(m, asset) {
+		return nil, ErrNotFound
+	}
+	rows, err := t.flowRows(ctx, Str(source, "id"))
+	if err != nil {
+		return nil, err
+	}
+	matched := []Object{}
+	groups := map[string]Object{}
+	totals := new(big.Int)
+	packets := new(big.Int)
+	for _, row := range rows {
+		if Str(row, "definition_hash") != Str(definition, "definition_hash") {
+			continue
+		}
+		if !flowRecordValid(row, definition, source, m.ID) {
+			return nil, ErrConflict
+		}
+		end, _ := strconv.ParseInt(Str(row, "flow_end_ms"), 10, 64)
+		if end < from.UnixMilli() || end > to.UnixMilli() {
+			continue
+		}
+		skip := false
+		for key, field := range map[string]string{"src": "src", "dst": "dst", "dst_port": "dst_port", "protocol": "protocol", "interface": "in_snmp"} {
+			value := q.Get(key)
+			if key == "src" || key == "dst" {
+				if ip := net.ParseIP(value); ip != nil {
+					value = ip.String()
+				}
+			}
+			if value != "" && value != Str(row, field) {
+				skip = true
+			}
+		}
+		if skip {
+			continue
+		}
+		matched = append(matched, row)
+		b, ok := new(big.Int).SetString(Str(row, "in_bytes"), 10)
+		if !ok || b.Sign() < 0 {
+			return nil, ErrConflict
+		}
+		p, ok := new(big.Int).SetString(Str(row, "in_packets"), 10)
+		if !ok || p.Sign() < 0 {
+			return nil, ErrConflict
+		}
+		totals.Add(totals, b)
+		packets.Add(packets, p)
+		key := Str(row, "src")
+		if group == "destination" {
+			key = Str(row, "dst")
+		}
+		if group == "destination_port" {
+			key = Str(row, "protocol") + ":" + Str(row, "dst_port")
+		}
+		if group == "conversation" {
+			key = net.JoinHostPort(Str(row, "src"), Str(row, "src_port")) + " → " + net.JoinHostPort(Str(row, "dst"), Str(row, "dst_port")) + " / " + Str(row, "protocol")
+		}
+		g := groups[key]
+		if g == nil {
+			g = Object{"key": key, "bytes": "0", "packets": "0", "records": 0}
+			groups[key] = g
+		}
+		gb, _ := new(big.Int).SetString(Str(g, "bytes"), 10)
+		gp, _ := new(big.Int).SetString(Str(g, "packets"), 10)
+		g["bytes"], g["packets"], g["records"] = gb.Add(gb, b).String(), gp.Add(gp, p).String(), Num(g, "records")+1
+	}
+	ranked := []Object{}
+	for _, g := range groups {
+		ranked = append(ranked, g)
+	}
+	sort.Slice(ranked, func(i, j int) bool {
+		a, _ := new(big.Int).SetString(Str(ranked[i], "bytes"), 10)
+		b, _ := new(big.Int).SetString(Str(ranked[j], "bytes"), 10)
+		if c := a.Cmp(b); c != 0 {
+			return c > 0
+		}
+		return Str(ranked[i], "key") < Str(ranked[j], "key")
+	})
+	sort.Slice(matched, func(i, j int) bool {
+		a, _ := strconv.ParseInt(Str(matched[i], "flow_end_ms"), 10, 64)
+		b, _ := strconv.ParseInt(Str(matched[j], "flow_end_ms"), 10, 64)
+		if a != b {
+			return a > b
+		}
+		return Str(matched[i], "record_key") < Str(matched[j], "record_key")
+	})
+	count, groupCount := len(matched), len(ranked)
+	if len(matched) > 50 {
+		matched = matched[:50]
+	}
+	if len(ranked) > 50 {
+		ranked = ranked[:50]
+	}
+	latest, _ := time.Parse(time.RFC3339Nano, Str(source, "last_sample_at"))
+	visibility := "not_observed"
+	if Str(source, "last_sample_definition_hash") == Str(definition, "definition_hash") && !latest.IsZero() {
+		visibility = "current_records"
+		if latest.After(t.now) || t.now.Sub(latest) > time.Duration(Num(definition, "max_age_seconds"))*time.Second {
+			visibility = "stale_records"
+		}
+	}
+	result := Object{"workspace_id": m.ID, "connector_id": Str(source, "id"), "asset_id": Str(asset, "id"), "site": Str(source, "site"), "definition_hash": Str(definition, "definition_hash"), "as_of": Stamp(t.now), "from": Stamp(from), "to": Stamp(to), "group": group, "filters": Object{"src": q.Get("src"), "dst": q.Get("dst"), "dst_port": q.Get("dst_port"), "protocol": q.Get("protocol"), "interface": q.Get("interface")}, "bytes": totals.String(), "packets": packets.String(), "records": count, "items": matched, "top_talkers": ranked, "groups_total": groupCount, "more_available": count > 50 || groupCount > 50, "retained_records": len(rows), "record_limit": flowRecordLimit, "visibility": visibility, "sampling_status": Str(monitoringProfile(definition, "settings"), "sampling_status"), "measurement_note": "Reported delta counters for records ending in the selected window; full record bytes are attributed by end time, without prorating. No sampling scaling, session stitching, congestion or link-utilization claim. UDP loss, exporter authentication, header sequence/export clocks and template-cache lifecycle are unverified. Empty or stale records do not prove zero traffic or an exporter outage."}
+	result["baseline"] = flowBaseline(rows, matched, Str(definition, "definition_hash"), Str(monitoringProfile(definition, "settings"), "sampling_status"))
+	return result, nil
 }

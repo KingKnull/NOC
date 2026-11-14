@@ -1,4 +1,35 @@
-# Recovery schema compatibility blocker
+# Recovery schema compatibility and integrity
+
+Current-source reconciliation: 14 November 2026. The earlier schema-020/021 blocker below is historical. At the start of this implementation check, embedded migrations and `dbschema.Current` both declared schema 024; Go capture, census, reconciliation and proof validators already used that common contract. The discovery increment now declares schema 025 and retains checkpoint 024 compatibility. Migration 025 updates SQL quarantine/evidence-import gates and checks the exact ordered migration ledger before mutations or receipt replay. Do not treat the old blocker as proof that today's source still requires schema 020.
+
+## Current admission contract
+
+- [The declared schema](../backend/internal/dbschema/schema.go) is authoritative for new backup/installation/recovery proofs. Artifact format versions are independent. Read-only checkpoint compatibility is explicitly enumerated and does not authorize restoring a complete backup from a different database schema.
+- [Runtime readiness and migration preflight](../backend/internal/platform/database.go) require the complete embedded migration set to match the declared version. Runtime readiness reads the complete ordered applied-version ledger. Matching only maximum/count is insufficient: replacing migration 1 with version 0 preserves both aggregates while concealing the required migration.
+- [Trusted recovery identity admission](../backend/internal/recovery/database.go) checks that same complete applied ledger inside the caller's snapshot. Backup capture, installation census, restored snapshot inspection and recovery review reuse this boundary. Unknown, missing, duplicate and nonpositive versions fail closed.
+- [Original archive](../backend/internal/recovery/backup.go), [ciphertext](../backend/internal/recovery/storage.go) and [storage-key](../backend/internal/recovery/storage_key.go) readers use no-follow, nonblocking opens before regular-file/size validation. A FIFO without a writer previously blocked before those validations; it now fails immediately. This does not expand accepted file types or weaken private-key permissions.
+- New migrations must update the declared current schema, retained-checkpoint compatibility and current SQL recovery gates together. Historical proofs must retain their actual schema and signing provenance; do not relabel them or bypass current checks.
+
+## Executed verification and remaining qualification
+
+| Check | Evidence and scope |
+| --- | --- |
+| Regression before file-reader fix | `go test ./internal/recovery -run '^TestRecoveryInputsRejectFIFOWithoutWriter$' -count=1` failed: archive, ciphertext and key each blocked until the two-second subprocess deadline |
+| Schema and recovery regression after fix | `go test ./internal/dbschema ./internal/recovery -count=1` passed; complete-set, invalid-set and protected FIFO tests included |
+| Race regression | `go test -race ./internal/dbschema ./internal/recovery -count=1` passed; installed backup test remained skipped because `NOC_TEST_ADMIN_URL` was not yet supplied |
+| Focused platform recovery regression | `go test ./internal/platform -run 'TestRuntimeRequiresCompleteDeclaredEmbeddedSchema\|TestRecovery\|TestInstallation\|TestPreservation\|TestCurrent' -count=1` passed; live PGX cases remained skipped without the dedicated test server |
+| Focused platform race regression | `go test -race ./internal/platform -run 'TestRuntimeRequiresCompleteDeclaredEmbeddedSchema\|TestRuntimeSchemaReadinessRejectsLedgerGapAtSameCountMaximum\|TestRecovery\|TestInstallation\|TestPreservation\|TestCurrent' -count=1` passed; dedicated PostgreSQL cases remained skipped |
+| Actual PostgreSQL readiness/backup/restore | [Retained schema-025 run](../artifacts/verification/recovery-integrity-installed-025-001.json) passed with 23 test/subtest events, no failures/skips and unchanged scoped source hashes; [JSON event log](../artifacts/verification/recovery-integrity-installed-025-001.jsonl) records the complete selected run |
+
+Initial local commands above ran from `backend/` with `/usr/local/go/bin/go` and `GOCACHE=/tmp/noc-recovery-integrity-go-cache`. The final installed race run used workspace `.local/atlas-build/` cache/scratch, a dedicated disposable PostgreSQL 17 server and `NOC_TEST_GPG=1`. Test databases were independently created, validated and removed by their existing helpers; private credentials were loaded only into subprocess environments.
+
+The real exported-snapshot archive and restored target included admission buckets, series registry, original log source/history metadata and an immutable flow row with exact `9007199254740993` octets. Genuine GPG encryption/decryption and recovery from an independently held key copy passed. Full archive/table fingerprint comparison, misleading migration-ledger rejection, admission/series/log-source tamper rejection, runtime readiness, direct SQL quarantine/evidence guards and PGX quarantine/access rollback/retry all passed. The SQL bridge was replayed idempotently before invalid-ledger checks. This proves those controlled local component paths; it does not certify non-owner runtime concurrency, complete multi-store restoration or supported production-host operation.
+
+This increment is a fail-closed source change and focused regression result, not complete platform disaster-recovery qualification. PostgreSQL backup/restore cannot preserve external metric samples, encrypted original log journals, VictoriaLogs partitions, evidence artifacts or independently held keys by itself. Coordinated multi-store restoration, access/hold reconciliation, independent operational release, PITR, HA, supported-estate drills and measured RPO/RTO remain separate gates.
+
+## Historical schema-020/021 blocker
+
+The following source-only finding is retained as the original snapshot. It is superseded for today's source by the common `dbschema` contract and the current migration set; its historical test limits remain unchanged.
 
 Source check: 14 November 2026. Implementation 0.1.0. The current migration set ends at schema 021, but backup and recovery tooling still enforces schema 020. The complete recovery workflow is incompatible with the current migration set. This is an implementation gap as well as an open live qualification gate.
 

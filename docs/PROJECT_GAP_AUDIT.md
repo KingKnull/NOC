@@ -1,5 +1,7 @@
 # AETHER ATLAS — project gap audit
 
+Policy supersession, 14 November 2026: [ADR-011](ARCHITECTURE_DECISIONS.md#adr-011--ai-free-product-and-principal-engineering-guidance) retires all optional AI scope mentioned in this historical snapshot. The product is strictly AI-free. Its counts/schema findings are bounded to this audit; [PROJECT-STATUS.md](PROJECT-STATUS.md) identifies subsequent source/doc reconciliation needs. No new runtime audit or release qualification is established by this note.
+
 Audit date: 14 November 2026. Implementation version 0.1.0. Database migrations present through `021_telemetry_admission.sql`.
 
 This audit inspects the working tree: Go API, workers and `nocctl`, the React console, PostgreSQL migrations, deployment files, tests, and the feature catalogue at `docs/feature-register/enterprise-feature-gap-register.v1.json`. It records what is missing, what is only partly built, and what is built but still unqualified on a real installation. It does not rerun the test suite, and it does not certify a pilot or a production release.

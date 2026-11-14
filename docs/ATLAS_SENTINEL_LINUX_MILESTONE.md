@@ -9,6 +9,12 @@ confirmed Telegraf WAL corruption and failed replay after byte exhaustion. Inode
 recovery passed for the original fixture. The combined live command exits 1;
 these historical outage/restart results do not qualify full-filesystem recovery.
 
+[The isolated WAL candidate follow-up](ATLAS_SENTINEL_WAL_CANDIDATE.md) now
+records original-batch recovery in both real exhaustion cases, with 160
+reported new metric-instance drops under byte pressure. It is unsigned and
+uninstalled. [The latest native-agent audit](AETHER_SENTINEL_AUDIT.md) covers
+AETHER SENTINEL's current specification and remaining Linux release gaps.
+
 Follow-up: [collector COMMIT/API crash recovery](ATLAS_SENTINEL_COMMIT_RECOVERY.md)
 now has separate-process live evidence from an archived source snapshot, with
 actual deferred PostgreSQL commit rejection, API SIGKILL and automatic WAL retry.

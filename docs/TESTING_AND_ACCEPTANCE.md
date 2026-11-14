@@ -67,7 +67,7 @@ Seed two workspaces with overlapping device names/IPs/source IDs, different role
 | AC-41 | Service SLOs: approved probes, interval unions/exclusions/unknown data and policy-versioned availability/error budgets match fixtures | F-028 |
 | AC-42 | Local ITSM sync: stable external identity, per-field authority, conflict/loop prevention and local coordination during ITSM outage | F-023 |
 | AC-43 | Privileged diagnostics: approved actor/target/session/action, scoped vault access, recorded activity and stop/expiry controls | F-043 |
-| AC-44 | v2 automation/AI: isolated approved action/rollback and local authorized evidence retrieval with measured recommendation quality; core works when disabled | F-029, F-030 |
+| AC-44 | Deterministic v2 automation: current human approval, isolated execution, authorized evidence access, retained outcomes and verified rollback; no AI product dependency or optional AI path under [ADR-011](ARCHITECTURE_DECISIONS.md#adr-011--ai-free-product-and-principal-engineering-guidance). Former F-030 AI-evaluation scope is retired. | F-029 |
 
 ## Load protocol
 

@@ -1,0 +1,26 @@
+.sentinel-panel { display: grid; gap: 1rem; margin-block: 1rem; }
+.sentinel-heading { display: flex; gap: 1rem; justify-content: space-between; align-items: start; }
+.sentinel-heading h3, .sentinel-heading h4, .sentinel-agent-list h4 { margin-block: 0 .4rem; }
+.sentinel-heading p, .sentinel-agent-detail p { margin-block: .35rem; }
+.sentinel-layout { display: grid; grid-template-columns: minmax(12rem, 1fr) minmax(0, 3fr); gap: 1rem; }
+.sentinel-agent-list { display: flex; flex-direction: column; gap: .5rem; }
+.sentinel-agent-list .button { display: grid; gap: .3rem; text-align: start; }
+.sentinel-agent-list .button span { font-size: .85em; }
+.sentinel-agent-detail { min-width: 0; padding: 1rem; border: 1px solid var(--border); border-radius: .6rem; display: grid; align-content: start; gap: 1rem; }
+.sentinel-revisions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; border-block: 1px solid var(--border); padding-block: .8rem; }
+.sentinel-revisions > div { display: grid; align-content: start; gap: .4rem; }
+.sentinel-revisions span { font-size: .85rem; }
+.sentinel-panel code { font-size: .8rem; overflow-wrap: anywhere; }
+.sentinel-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .7rem; }
+.sentinel-facts dt { font-size: .85em; }
+.sentinel-facts dd { margin: .3rem 0 0; }
+.sentinel-form { display: grid; gap: .7rem; margin-block: .8rem; }
+.sentinel-form label { display: grid; gap: .4rem; }
+.sentinel-form textarea { min-height: 7rem; }
+.sentinel-form button { justify-self: start; }
+.sentinel-token, .sentinel-config { padding: 1rem; border: 1px solid var(--border); border-radius: .6rem; display: grid; gap: .6rem; margin-block: .8rem; }
+.sentinel-token { border-inline-start: 3px solid var(--accent); }
+.sentinel-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.sentinel-config pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 22rem; overflow-y: auto; margin: 0; }
+@media (max-width: 760px) { .sentinel-layout { grid-template-columns: minmax(0, 1fr); } .sentinel-heading { flex-direction: column; } }
+@media (max-width: 480px) { .sentinel-revisions, .sentinel-facts { grid-template-columns: minmax(0, 1fr); } }

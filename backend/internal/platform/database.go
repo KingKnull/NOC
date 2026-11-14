@@ -6,6 +6,8 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"noc.local/platform/db"
+	"noc.local/platform/internal/dbschema"
+	"sort"
 	"strconv"
 	"strings"
 )
@@ -15,7 +17,7 @@ func requiredSchemaVersion() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	latest := 0
+	versions := []int{}
 	for _, entry := range entries {
 		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".sql") {
 			continue
@@ -24,26 +26,28 @@ func requiredSchemaVersion() (int, error) {
 		if err != nil {
 			return 0, err
 		}
-		if version > latest {
-			latest = version
-		}
+		versions = append(versions, version)
 	}
-	return latest, nil
+	sort.Ints(versions)
+	if err := dbschema.ValidateCurrentVersions(versions); err != nil {
+		return 0, fmt.Errorf("embedded migrations differ from the application's supported schema: %w", err)
+	}
+	return dbschema.Current, nil
 }
 func (s *Store) SchemaReady(ctx context.Context) error {
 	if s.Pool == nil {
 		return nil
 	}
-	expected, err := requiredSchemaVersion()
+	_, err := requiredSchemaVersion()
 	if err != nil {
 		return err
 	}
-	var latest, count int
-	if err = s.Pool.QueryRow(ctx, "SELECT coalesce(max(version),0),count(*) FROM schema_migrations").Scan(&latest, &count); err != nil {
+	var versions []int
+	if err = s.Pool.QueryRow(ctx, dbschema.CurrentVersionsSQL).Scan(&versions); err != nil {
 		return err
 	}
-	if latest != expected || count != expected {
-		return fmt.Errorf("database schema is incompatible with this application; commission the matching migrations")
+	if err = dbschema.ValidateCurrentVersions(versions); err != nil {
+		return fmt.Errorf("database schema is incompatible with this application; commission the matching migrations: %w", err)
 	}
 	var responseAuthority bool
 	if err = s.Pool.QueryRow(ctx, "SELECT has_function_privilege(current_user,to_regprocedure('lock_response_member(uuid,uuid)'),'EXECUTE') IS TRUE").Scan(&responseAuthority); err != nil {
@@ -56,6 +60,9 @@ func (s *Store) SchemaReady(ctx context.Context) error {
 }
 
 func Migrate(ctx context.Context, dsn, runtimeName, password string) error {
+	if _, err := requiredSchemaVersion(); err != nil {
+		return err
+	}
 	conn, err := pgx.Connect(ctx, dsn)
 	if err != nil {
 		return err

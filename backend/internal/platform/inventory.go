@@ -304,7 +304,16 @@ func (t *Tx) publishInventory(ctx context.Context, connection, snapshot Object, 
 	if err = t.Put(ctx, "connectors", connection, Num(connection, "version")); err != nil {
 		return err
 	}
-	if err = t.Audit(ctx, "connector:"+connector, "inventory.published", Str(snapshot, "id"), Object{"scope_hash": snapshot["scope_hash"], "observed_at": snapshot["observed_at"], "source_records": len(items), "absent_records": absent, "drift_records": driftCount}); err != nil {
+	auditData := Object{"scope_hash": snapshot["scope_hash"], "observed_at": snapshot["observed_at"], "source_records": len(items), "absent_records": absent, "drift_records": driftCount}
+	if complete, explicit := snapshot["census_complete"].(bool); explicit && !complete {
+		positive, carried := Num(snapshot, "positive_observations"), Num(snapshot, "carried_observations")
+		if positive < 0 || carried < 0 || positive+carried != int64(len(items)) || absent != 0 {
+			return fmt.Errorf("invalid partial inventory observation accounting")
+		}
+		auditData["source_records"], auditData["positive_observations"] = positive, positive
+		auditData["carried_observations"], auditData["census_complete"] = carried, false
+	}
+	if err = t.Audit(ctx, "connector:"+connector, "inventory.published", Str(snapshot, "id"), auditData); err != nil {
 		return err
 	}
 	return t.Change(ctx, "inventory_candidates", Str(snapshot, "id"), Str(connection, "site"))

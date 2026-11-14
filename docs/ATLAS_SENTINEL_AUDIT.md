@@ -2,6 +2,12 @@
 
 Date: 14 November 2026. Status: initial source audit; proposed delivery plan.
 
+Latest direction: [AETHER SENTINEL's native-agent gap audit](AETHER_SENTINEL_AUDIT.md)
+and ADR-012 supersede the companion-only proposal below. That audit covers the
+new 22-section specification and current log-collector foundations. The
+[WAL candidate follow-up](ATLAS_SENTINEL_WAL_CANDIDATE.md) records original-batch
+recovery with remaining reported drops; native production qualification is open.
+
 Follow-up: the [Linux collection reliability milestone](ATLAS_SENTINEL_LINUX_MILESTONE.md)
 now has actual installed host, outage/restart/replay and controlled monitoring-loop
 evidence under race. Native Sentinel and enterprise production qualification

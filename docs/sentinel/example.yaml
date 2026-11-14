@@ -1,0 +1,14 @@
+schema_version: 1
+revision: 1
+system:
+  enabled: true
+  interval: 10s
+  timeout: 5s
+  proc_root: /proc
+  sys_root: /sys
+  max_read_bytes: 1048576
+  max_cpus: 128
+  max_devices: 128
+  max_interfaces: 128
+  max_measurements: 4096
+  filesystems: ["/"]

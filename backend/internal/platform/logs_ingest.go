@@ -16,19 +16,26 @@ import (
 )
 
 type LogInput struct {
-	EventID    string          `json:"event_id"`
-	RawMessage string          `json:"raw_message"`
-	Event      json.RawMessage `json:"event,omitempty"`
+	EventID           string                `json:"event_id"`
+	RawMessage        string                `json:"raw_message,omitempty"`
+	Event             json.RawMessage       `json:"event,omitempty"`
+	RawBase64         *string               `json:"raw_base64,omitempty"`
+	CollectorMetadata *LogCollectorMetadata `json:"collector_metadata,omitempty"`
+	payloadForms      int
 }
 
 var errLogInput = errors.New("invalid log input")
 
 type logBatch struct {
-	SourceID   string          `json:"source_id"`
-	Events     []LogInput      `json:"events,omitempty"`
-	EventID    string          `json:"event_id,omitempty"`
-	RawMessage string          `json:"raw_message,omitempty"`
-	Event      json.RawMessage `json:"event,omitempty"`
+	SourceID          string                `json:"source_id"`
+	Events            []LogInput            `json:"events,omitempty"`
+	EventID           string                `json:"event_id,omitempty"`
+	RawMessage        string                `json:"raw_message,omitempty"`
+	Event             json.RawMessage       `json:"event,omitempty"`
+	RawBase64         *string               `json:"raw_base64,omitempty"`
+	CollectorMetadata *LogCollectorMetadata `json:"collector_metadata,omitempty"`
+	payloadForms      int
+	singleFields      bool
 }
 
 func logEventID(ws, source, id string) string {
@@ -78,20 +85,14 @@ func (s *Server) acceptLog(ctx context.Context, ws, sourceID, credentialHash, pe
 	if len(input.EventID) > 256 || input.EventID == "" || strings.ContainsAny(input.EventID, "\r\n\x00") {
 		return nil, fmt.Errorf("%w: event_id must be a bounded stable producer identity", errLogInput)
 	}
-	raw := []byte(input.RawMessage)
-	if len(input.Event) > 0 {
-		if len(raw) > 0 {
-			return nil, fmt.Errorf("%w: supply raw_message or event", errLogInput)
-		}
-		raw = input.Event
-	}
-	if len(raw) < 1 || len(raw) > 65536 {
-		return nil, fmt.Errorf("%w: log event must contain 1 to 65536 bytes", errLogInput)
+	raw, metadata, metadataHash, err := resolveLogInput(input)
+	if err != nil {
+		return nil, err
 	}
 	id := logEventID(ws, sourceID, input.EventID)
 	payloadHash := HashToken(string(raw))
 	var source, receipt Object
-	err := s.Store.With(ctx, ws, func(t *Tx) error {
+	err = s.Store.With(ctx, ws, func(t *Tx) error {
 		if err := t.RequireActive(ctx); err != nil {
 			return err
 		}
@@ -103,6 +104,17 @@ func (s *Server) acceptLog(ctx context.Context, ws, sourceID, credentialHash, pe
 		if Str(source, "state") != "enabled" {
 			return ErrNotFound
 		}
+		if networkSource(source) {
+			if _, err = t.networkSourceAuthority(ctx, source, nil); err != nil {
+				return err
+			}
+		}
+		if metadata != nil {
+			observed, _ := time.Parse(time.RFC3339Nano, metadata.ObservedTimestamp)
+			if observed.After(t.now.Add(2 * time.Minute)) {
+				return fmt.Errorf("%w: future collector observation", errLogInput)
+			}
+		}
 		if credentialHash != "" {
 			if err = s.collectorCredentialCurrent(ctx, t, sourceID, credentialHash); err != nil {
 				return err
@@ -110,8 +122,17 @@ func (s *Server) acceptLog(ctx context.Context, ws, sourceID, credentialHash, pe
 		}
 		old, err := t.logGet(ctx, "receipt", id)
 		if err == nil {
-			if Str(old, "payload_sha256") != payloadHash || Str(old, "source_id") != sourceID {
+			if Str(old, "payload_sha256") != payloadHash || Str(old, "source_id") != sourceID || Str(old, "collector_metadata_sha256") != metadataHash {
 				return ErrIdempotency
+			}
+			if old["network_record"] != nil {
+				p, e := sourceNetworkProfile(source)
+				if e != nil {
+					return e
+				}
+				if _, e = networkReceiptRecord(old, source, p, t.now); e != nil {
+					return e
+				}
 			}
 			receipt = old
 			return nil
@@ -124,6 +145,12 @@ func (s *Server) acceptLog(ctx context.Context, ws, sourceID, credentialHash, pe
 		}
 		receipt = NewObject(t.now, Object{"id": id, "site": Str(source, "site"), "source_id": sourceID, "producer_event_id_sha256": HashToken(input.EventID), "payload_sha256": payloadHash, "state": "staged", "source_version": Num(source, "version"), "due_at": Stamp(t.now), "attempts": 0})
 		receipt["id"] = id
+		if metadataHash != "" {
+			receipt["collector_metadata_sha256"] = metadataHash
+		}
+		if err = t.stageNetworkRecord(ctx, source, receipt, raw); err != nil {
+			return err
+		}
 		return t.logPut(ctx, "receipt", receipt, 0)
 	})
 	if err != nil {
@@ -137,7 +164,7 @@ func (s *Server) acceptLog(ctx context.Context, ws, sourceID, credentialHash, pe
 		if readErr != nil {
 			return nil, readErr
 		}
-		if original.RawSHA256 != payloadHash || original.SourceID != sourceID {
+		if original.RawSHA256 != payloadHash || original.SourceID != sourceID || logCollectorProvenance(original) != metadataHash {
 			return nil, logintel.ErrIdentityConflict
 		}
 		return Object{"event_id": id, "receipt_id": id, "state": Str(receipt, "state"), "duplicate": true}, nil
@@ -158,9 +185,13 @@ func (s *Server) acceptLog(ctx context.Context, ws, sourceID, credentialHash, pe
 	if err != nil {
 		return nil, err
 	}
+	enrichCollectorLog(&e, metadata, metadataHash)
 	stored, duplicate, err := s.Logs.Journal.Put(ctx, e)
 	if err != nil {
 		return nil, err
+	}
+	if logCollectorProvenance(stored) != metadataHash {
+		return nil, logintel.ErrIdentityConflict
 	}
 	err = s.Store.With(ctx, ws, func(t *Tx) error {
 		current, err := t.logGet(ctx, "source", sourceID)
@@ -181,6 +212,9 @@ func (s *Server) acceptLog(ctx context.Context, ws, sourceID, credentialHash, pe
 		}
 		if Str(receipt, "state") != "staged" {
 			return nil
+		}
+		if err = t.commitNetworkRecord(ctx, current, receipt, stored); err != nil {
+			return err
 		}
 		receipt["state"], receipt["parse_status"], receipt["raw_sha256"] = "accepted", stored.ParseStatus, stored.RawSHA256
 		if err = t.logPut(ctx, "receipt", receipt, Num(receipt, "version")); err != nil {
@@ -235,8 +269,12 @@ func (s *Server) ingestLogs(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	r = r.WithContext(ctx)
 	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
+	if encoding := r.Header.Get("Content-Encoding"); encoding != "" && !strings.EqualFold(encoding, "identity") {
+		problem(w, 415, "unsupported_log_encoding", "Log ingestion accepts uncompressed JSON.")
+		return
+	}
 	var body logBatch
-	if err := decode(r, &body); err != nil {
+	if err := decodeLogBatch(r, &body); err != nil {
 		problem(w, 400, "invalid_log_batch", err.Error())
 		return
 	}
@@ -252,8 +290,8 @@ func (s *Server) ingestLogs(w http.ResponseWriter, r *http.Request) {
 	}
 	inputs := body.Events
 	if len(inputs) == 0 {
-		inputs = []LogInput{{EventID: body.EventID, RawMessage: body.RawMessage, Event: body.Event}}
-	} else if body.EventID != "" || body.RawMessage != "" || len(body.Event) > 0 {
+		inputs = []LogInput{{EventID: body.EventID, RawMessage: body.RawMessage, Event: body.Event, RawBase64: body.RawBase64, CollectorMetadata: body.CollectorMetadata, payloadForms: body.payloadForms}}
+	} else if body.singleFields {
 		problem(w, 400, "invalid_log_batch", "Do not mix single-event and batch fields.")
 		return
 	}
@@ -287,6 +325,7 @@ func (s *Server) ingestLogs(w http.ResponseWriter, r *http.Request) {
 			}
 			if errors.Is(err, logintel.ErrIdentityConflict) || errors.Is(err, ErrIdempotency) {
 				code = "identity_conflict"
+				retry = false
 			} else if errors.Is(err, logintel.ErrCapacity) {
 				code = "capacity_exhausted"
 				retry = true

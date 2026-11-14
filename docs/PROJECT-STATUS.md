@@ -1,0 +1,43 @@
+# AETHER ATLAS — project-status index
+
+Updated: 14 November 2026. This is a navigation and continuity index, not a second implementation registry or a production certification. Read current source and the evidence relevant to the active task; historical summaries can lag ongoing development.
+
+## Engineering policy
+
+Root [AGENTS.md](../AGENTS.md) and the [Principal Engineer charter](PRINCIPAL-ENGINEER-SPEC.md) govern repository work. The product is strictly AI-free under [ADR-011](ARCHITECTURE_DECISIONS.md#adr-011--ai-free-product-and-principal-engineering-guidance). Prior optional AI feature IDs remain historical records and are excluded from implementation. One primary agent works within the current user-authorized task.
+
+## Authoritative records and architecture entry points
+
+| Need | Existing record and role |
+| --- | --- |
+| Current implementation/session work | [task.md](../task.md); authoritative implementation/session registry |
+| Detailed remaining capability work | [MISSING_FEATURE_TASKS.md](../MISSING_FEATURE_TASKS.md); inspect current source before using older baseline rows |
+| Complete capability inventory | [Feature register](ENTERPRISE_FEATURE_GAP_REGISTER.md); [editable catalogue](feature-register/catalogue.json), generated JSON/CSV; preserve IDs and generator contract |
+| Changes and verification history | [BUILD_STATUS.md](BUILD_STATUS.md), task increments, [verification artifacts](../artifacts/verification/summary.json), and subsystem ledgers |
+| System architecture and integrations | [ARCHITECTURE.md](ARCHITECTURE.md), [decisions](ARCHITECTURE_DECISIONS.md), and actual consumers in `backend/internal/platform/` |
+| Database/API contracts | [DATA_MODEL_AND_API.md](DATA_MODEL_AND_API.md), [OpenAPI](../api/openapi.json), migrations in `backend/db/migrations/` and runtime/recovery validators |
+| Security | [THREAT_MODEL.md](THREAT_MODEL.md), [deployment/security](DEPLOYMENT_AND_SECURITY.md), [log security](log-intelligence/SECURITY.md) |
+| Logs | [Log module overview](log-intelligence/README.md), [architecture](log-intelligence/ARCHITECTURE.md), [implementation/qualification ledger](log-intelligence/IMPLEMENTATION.md) |
+| Native endpoint agent | [AETHER SENTINEL audit](AETHER_SENTINEL_AUDIT.md), [native ownership ADR-012](ARCHITECTURE_DECISIONS.md#adr-012--native-aether-sentinel-endpoint-collection); Linux release remains unqualified |
+| Collector storage failure/fix evidence | [Installed filesystem failure](ATLAS_SENTINEL_FILESYSTEM_FAILURE.md), [isolated WAL candidate](ATLAS_SENTINEL_WAL_CANDIDATE.md); original recovery with reported drops is not loss-free acceptance |
+| Audits and delivery order | [Project gap audit](PROJECT_GAP_AUDIT.md), [enterprise source audit](ENTERPRISE_NOC_SOURCE_AUDIT.md), [execution roadmap](EXECUTION_ROADMAP.md) |
+| Release requirements and acceptance | [Product requirements](PRODUCT_REQUIREMENTS.md), [testing/acceptance](TESTING_AND_ACCEPTANCE.md), [pilot support matrix](PILOT_SUPPORT_MATRIX.md) |
+| Installation and operation | [README](../README.md), [development/commissioning](DEVELOPMENT.md), [installation/upgrades](INSTALLATION_AND_UPGRADES.md) |
+
+## Source reconciliation and limits
+
+The adoption review found Go/pgx/PostgreSQL, React 19/TypeScript/Vite, Telegraf/VictoriaMetrics, and the deterministic log/journal/VictoriaLogs subsystem. The active build adds native SENTINEL collection and discovery migration025. Common Go recovery/schema compatibility is now25, with exact ordered migration-set admission. Several high-level summaries still describe schemas021/023; those are historical scope statements, not proof of applied schema. Check current migrations, compatibility validators and disposable installed evidence before recovery claims. See the updated [recovery contract](RECOVERY_SCHEMA_COMPATIBILITY.md).
+
+The feature inventory retains 309 rows, but older summaries have differing implementation counts. Use the editable catalogue and generator consistency check for catalogue totals, then reconcile new source increments against the affected rows. Do not copy baseline counts into new claims or automatically mark capability acceptance passed.
+
+Application source changes and untracked implementation work were already present during adoption. They were preserved; this documentation work did not qualify them. The [adoption report](reports/PRINCIPAL-ENGINEER-ADOPTION.md) records the exact scope and documentation checks. Existing live identity/RLS/device/paging/restore/HA/capacity release gates remain subject to their own evidence; this adoption closes none.
+
+## Active work and next executable action
+
+**ENG-002 — build the entire platform:** active, with agents explicitly authorized by the user. [Full build plan](plans/FULL-PLATFORM-BUILD.md) and [task.md](../task.md) retain the entire requirement/capability/release scope. Current increments are recovery-readiness/protected-file integrity, native Linux metrics/config/lifecycle, and independently approved discovery integrated into inventory review. Native enrollment/mTLS/durable receipts/configuration, remaining collectors, complete observability/enterprise workflows and installed production gates remain required.
+
+Backend component suite, frontend typing/147 tests/build passed after schema25 integration. The Python suite ran359 tests with121 skips; those skips are not verification. Disposable PostgreSQL is being used for actual non-owner migration, readiness and backup/restore tests. Retain final source-bound evidence after integration stabilizes; ongoing changes make earlier snapshots historical.
+
+**ENG-001 — adopt the principal engineering guidance:** complete within its documentation scope. Implementation and passing documentation verification are recorded in [task.md](../task.md) and the [adoption report](reports/PRINCIPAL-ENGINEER-ADOPTION.md). Product qualification is not applicable to this documentation-only task.
+
+Next: finish current installed recovery/discovery verification and explicit scan exclusions/rate control, then connect the native enrolled endpoint/control-plane/outbox/receipt path and proceed through the full remaining backlog. Preserve unrelated ongoing work, keep implementation and qualification separate, and continue this active full-project objective across sessions. The former schema020/021 mismatch was a stale audit description; current integrity fixes address exact migration-ledger admission and nonblocking protected-file validation.

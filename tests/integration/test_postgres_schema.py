@@ -15,6 +15,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 PG_BIN = Path(os.environ.get("NOC_PG_BIN", "/usr/lib/postgresql/17/bin"))
+CURRENT_SCHEMA = int(re.search(r"const Current = (\d+)", (ROOT / "backend/internal/dbschema/schema.go").read_text()).group(1))
 
 
 def recovery_sql(name):
@@ -93,12 +94,80 @@ SET LOCAL ROLE noc_schema_runtime;
 CREATE TEMP VIEW monitoring_runtime_profile(server_version_num,schema_version) AS {query};
 DO $test$ DECLARE r record; super boolean;bypass boolean;owns boolean; BEGIN
  SELECT * INTO r FROM monitoring_runtime_profile;
- IF r.server_version_num<170000 OR r.server_version_num>=180000 OR r.schema_version<>21 THEN RAISE EXCEPTION 'declared component versions do not match';END IF;
+ IF r.server_version_num<170000 OR r.server_version_num>=180000 OR r.schema_version<>{CURRENT_SCHEMA} THEN RAISE EXCEPTION 'declared component versions do not match';END IF;
  SELECT u.rolsuper,u.rolbypassrls,d.datdba=u.oid INTO super,bypass,owns FROM pg_roles u JOIN pg_database d ON d.datname=current_database() WHERE u.rolname=current_user;
  IF super OR bypass OR owns THEN RAISE EXCEPTION 'runtime is privileged or owns database';END IF;
 END $test$;
 ROLLBACK;
 """)
+
+    def test_log_admission_scope_migration_preserves_metric_budgets_and_recovery_guards(self):
+        migration = (ROOT / "backend/db/migrations/026_log_admission_scopes.sql").read_text()
+        # Exercise the actual 025 -> 026 upgrade in its own disposable cluster.
+        # A later migration intentionally prevents replaying 026 over its newer
+        # recovery guard. Standalone mode does not qualify live RLS enforcement.
+        with tempfile.TemporaryDirectory(prefix="noc-log-scope-upgrade-") as directory:
+            data = Path(directory) / "data"
+            init = subprocess.run([str(PG_BIN / "initdb"), "-D", str(data),
+                                   "--no-locale", "--encoding=UTF8", "--auth=reject"],
+                                  capture_output=True, text=True, timeout=30)
+            self.assertEqual(init.returncode, 0, init.stderr)
+            prior = "\n".join(path.read_text() for path in sorted((ROOT / "backend/db/migrations").glob("*.sql"))
+                              if int(path.name.split("_", 1)[0]) <= 25)
+            fixture = """
+CREATE ROLE noc_schema_runtime NOSUPERUSER NOBYPASSRLS;
+INSERT INTO workspaces(id,name) VALUES('10000000-0000-4000-8000-000000000001','Quota upgrade fixture');
+GRANT SELECT,INSERT,UPDATE ON telemetry_admission_buckets TO noc_schema_runtime;
+"""
+            result = subprocess.run([str(PG_BIN / "postgres"), "--single", "-j", "-D", str(data), "postgres"],
+                                    input=prior + "\n\n" + fixture + "\n\n", text=True, capture_output=True, timeout=30)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertNotIn("ERROR:", result.stderr)
+            self.assertNotIn("FATAL:", result.stderr)
+            self._log_scope_upgrade_assertions(data, migration)
+
+    def _log_scope_upgrade_assertions(self, data, migration):
+        statement = f"""
+BEGIN;
+INSERT INTO telemetry_admission_buckets VALUES
+ ('10000000-0000-4000-8000-000000000001','workspace',repeat('a',64),1234567,7654321,'2026-11-14T12:00:00Z'),
+ ('10000000-0000-4000-8000-000000000001','collector:30000000-0000-4000-8000-000000000001',repeat('a',64),2345678,8765432,'2026-11-14T12:00:00Z');
+CREATE TEMP TABLE original_metric_budgets AS SELECT * FROM telemetry_admission_buckets;
+{migration}
+{migration}
+DO $test$ DECLARE definition text; name text; BEGIN
+ IF EXISTS(SELECT * FROM original_metric_budgets EXCEPT SELECT * FROM telemetry_admission_buckets)
+  OR EXISTS(SELECT * FROM telemetry_admission_buckets EXCEPT SELECT * FROM original_metric_budgets)
+ THEN RAISE EXCEPTION 'migration changed existing budgets';END IF;
+ FOREACH name IN ARRAY ARRAY['quarantine_installation(uuid,uuid,text,text)','apply_recovery_evidence(uuid,uuid,text,text)'] LOOP
+  definition:=pg_get_functiondef(name::regprocedure);
+  IF position('generate_series(1,26)' IN definition)=0 OR position('generate_series(1,25)' IN definition)>0
+   THEN RAISE EXCEPTION 'recovery guard was not advanced';END IF;
+ END LOOP;
+END $test$;
+SELECT set_config('app.workspace_id','10000000-0000-4000-8000-000000000001',true);
+SET LOCAL ROLE noc_schema_runtime;
+INSERT INTO telemetry_admission_buckets VALUES
+ ('10000000-0000-4000-8000-000000000001','logs:workspace',repeat('b',64),1000000,2000000,clock_timestamp()),
+ ('10000000-0000-4000-8000-000000000001','logs:source:30000000-0000-4000-8000-000000000001',repeat('b',64),1000000,2000000,clock_timestamp());
+DO $test$ DECLARE bad text; BEGIN
+ FOREACH bad IN ARRAY ARRAY['logs:source:','logs:source:not-an-id','logs:workspace:extra','logs:collector:30000000-0000-4000-8000-000000000001','logs:source:30000000-0000-4000-8000-000000000001extra'] LOOP
+  BEGIN
+   INSERT INTO telemetry_admission_buckets VALUES('10000000-0000-4000-8000-000000000001',bad,repeat('b',64),1000000,2000000,clock_timestamp());
+   RAISE EXCEPTION 'invalid scope accepted';
+  EXCEPTION WHEN check_violation THEN NULL;END;
+ END LOOP;
+ BEGIN DELETE FROM telemetry_admission_buckets WHERE scope_key='logs:workspace';RAISE EXCEPTION 'runtime may delete budgets';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
+ IF EXISTS(SELECT 1 FROM pg_class WHERE relname='telemetry_admission_buckets' AND (NOT relrowsecurity OR NOT relforcerowsecurity))
+  THEN RAISE EXCEPTION 'quota RLS weakened';END IF;
+END $test$;
+ROLLBACK;
+"""
+        result = subprocess.run([str(PG_BIN / "postgres"), "--single", "-j", "-D", str(data), "postgres"],
+                                input=statement + "\n\n", text=True, capture_output=True, timeout=30)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn("ERROR:", result.stderr)
+        self.assertNotIn("FATAL:", result.stderr)
 
     def test_telemetry_admission_real_aggregate_null_expiry_scope_and_invalid_clocks(self):
         source=(ROOT/'backend/internal/platform/telemetry_capacity.go').read_text()
@@ -138,7 +207,7 @@ ROLLBACK;
 """)
 
     def test_telemetry_admission_constraints_grants_atomic_rollback_and_recovery_schema(self):
-        self.sql("""
+        self.sql(f"""
 BEGIN;
 SELECT set_config('app.workspace_id','10000000-0000-4000-8000-000000000001',true);
 SET LOCAL ROLE noc_schema_runtime;
@@ -157,9 +226,9 @@ DO $test$ BEGIN
 END $test$;
 RESET ROLE;
 DO $test$ DECLARE f text; BEGIN
- IF (SELECT max(version) FROM schema_migrations)<>21 THEN RAISE EXCEPTION 'schema mismatch';END IF;
+ IF (SELECT max(version) FROM schema_migrations)<>{CURRENT_SCHEMA} THEN RAISE EXCEPTION 'schema mismatch';END IF;
  f:=pg_get_functiondef('apply_recovery_evidence(uuid,uuid,text,text)'::regprocedure);
- IF position('max(version) FROM public.schema_migrations)<>21' IN f)=0 THEN RAISE EXCEPTION 'recovery schema gate not bridged';END IF;
+ IF position('max(version) FROM public.schema_migrations)<>{CURRENT_SCHEMA}' IN f)=0 THEN RAISE EXCEPTION 'recovery schema gate not bridged';END IF;
 END $test$;
 ROLLBACK;
 """)
@@ -1291,6 +1360,33 @@ DO $test$ DECLARE s bigint;o bigint;c bigint;w bigint;j bigint;p bigint;BEGIN
  INSERT INTO connector_credentials(workspace_id,connector_id,token_hash,active) VALUES('10000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000001','privileged-corruption',true);
  {query} INTO s,o,c,w,j,p;
  IF c<>1 THEN RAISE EXCEPTION 'credential reactivation hidden';END IF;
+END $test$;
+ROLLBACK;
+""")
+
+
+    def test_flow_records_budget_immutability_and_forced_workspace_policy(self):
+        self.sql("""
+BEGIN;
+SELECT set_config('app.workspace_id','10000000-0000-4000-8000-000000000001',true);
+SET LOCAL ROLE noc_schema_runtime;
+INSERT INTO flow_records(workspace_id,connector_id,record_key,definition_hash,site,end_ms,received_at,data)
+ VALUES('10000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000001',repeat('a',64),repeat('b',64),'Core',1,clock_timestamp(),'{}');
+DO $test$ BEGIN
+ BEGIN UPDATE flow_records SET site='Changed';RAISE EXCEPTION 'runtime changed immutable flow';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
+ BEGIN DELETE FROM flow_records;RAISE EXCEPTION 'runtime deleted retained flow';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
+ IF EXISTS(SELECT 1 FROM pg_class WHERE relname='flow_records' AND (NOT relrowsecurity OR NOT relforcerowsecurity)) THEN RAISE EXCEPTION 'flow table lacks forced RLS';END IF;
+ IF NOT EXISTS(SELECT 1 FROM pg_policies WHERE schemaname='public' AND tablename='flow_records' AND policyname='workspace_boundary') THEN RAISE EXCEPTION 'flow workspace policy absent';END IF;
+END $test$;
+INSERT INTO flow_records(workspace_id,connector_id,record_key,definition_hash,site,end_ms,received_at,data)
+ SELECT '10000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000001',lpad(i::text,64,'0'),repeat('b',64),'Core',1,clock_timestamp(),'{}'::jsonb FROM generate_series(1,4999) i;
+DO $test$ BEGIN
+ BEGIN
+  INSERT INTO flow_records(workspace_id,connector_id,record_key,definition_hash,site,end_ms,received_at,data)
+   VALUES('10000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000001',repeat('c',64),repeat('b',64),'Core',1,clock_timestamp(),'{}');
+  RAISE EXCEPTION 'flow storage budget bypassed';
+ EXCEPTION WHEN SQLSTATE '54000' THEN NULL;END;
+ IF (SELECT count(*) FROM flow_records)<>5000 THEN RAISE EXCEPTION 'flow budget rejection changed census';END IF;
 END $test$;
 ROLLBACK;
 """)

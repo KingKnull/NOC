@@ -4,6 +4,8 @@
 
 **See Everything. Understand Everything. Control Everything.**
 
+The product is strictly AI-free, including optional/local features. AI development tooling is permitted. Repository engineering follows [AGENTS.md](AGENTS.md) and the [Principal Engineer charter](docs/PRINCIPAL-ENGINEER-SPEC.md); use the [project-status index](docs/PROJECT-STATUS.md) to find existing task, architecture and verification records. [ADR-011](docs/ARCHITECTURE_DECISIONS.md#adr-011--ai-free-product-and-principal-engineering-guidance) supersedes historical optional-AI roadmap entries.
+
 An installable, on-premises operations platform for running a Network Operations Center. Your organization owns the servers, identities, credentials, telemetry, incident records and upgrade schedule. Core operation requires no internet connection.
 
 The repository now contains a Go API and workers, a React operator console, PostgreSQL migrations, approved Telegraf collector enrollment/config templates and local VictoriaMetrics sample integration, reviewed fleet inventory import, periodic monitoring coverage and scheduled gap detection, on-call escalation, problem/incident coordination, an independent watchdog, diagnostics, retention/recovery controls and deployment tools. It is an engineering foundation with production qualification still pending. See [build status](docs/BUILD_STATUS.md) for verified behavior and remaining gaps.
@@ -126,6 +128,8 @@ Install a development bundle on an isolated Linux VM. Authenticate through local
 Before the pilot, qualify paging, maintenance, handover and backups on real local infrastructure; complete inventory coverage and exercise the implemented acknowledgement deadlines and independent fallback/watchdog. Before production, prove offline installation/update, failover, restoration and the enterprise load envelope.
 
 ## Status and ownership
+
+Native AETHER SENTINEL now has Linux collection, an encrypted endpoint outbox and direct certificate enrollment/receipts/configuration integration. See [native listener and console setup](docs/sentinel/DEPLOYMENT.md), [configuration](docs/sentinel/README.md) and [transport](docs/sentinel/TRANSPORT.md). Existing Telegraf and device collectors remain supported. Native installed/production qualification is tracked separately from component and browser checks.
 
 Build specifications are proposed v0.2 and the implementation is version 0.1.0, dated 3 November 2026. AETHER ATLAS is an on-premises Infrastructure Intelligence Platform providing NOC operating workflows for a large device estate, with deployment-owned workspaces and local infrastructure.
 

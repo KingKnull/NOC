@@ -29,7 +29,7 @@ func (k StorageKey) DeriveKey(purpose string) ([]byte, error) {
 	if err := k.authenticated(); err != nil {
 		return nil, err
 	}
-	if purpose != "noc/log-journal/v1" {
+	if purpose != "noc/log-journal/v1" && purpose != "noc/sentinel-sample-journal/v1" {
 		return nil, fmt.Errorf("unsupported storage-key purpose")
 	}
 	raw, err := hex.DecodeString(string(k.passphrase[:64]))
@@ -64,7 +64,7 @@ func GenerateStorageKey(path string) (string, error) {
 }
 
 func ReadStorageKey(path string) (StorageKey, error) {
-	file, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NOFOLLOW, 0)
+	file, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
 	if err != nil {
 		return StorageKey{}, fmt.Errorf("cannot open protected storage key")
 	}

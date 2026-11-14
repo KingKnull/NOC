@@ -166,3 +166,41 @@ func TestFlowSettingsRenderAndRetainedCorruption(t *testing.T) {
 		t.Fatal("corrupt retained flow presented as measured traffic", r.Code)
 	}
 }
+
+func TestFlowBatchBoundsAndApprovedRevisionFence(t *testing.T) {
+	f, source, token, now := flowFixture(t)
+	definition := monitoringProfile(source, "collector_config")
+	metrics := make([]TelegrafMetric, 101)
+	for i := range metrics {
+		metrics[i] = flowMetric(definition, *now, uint64(i+1), 1)
+	}
+	for _, batch := range [][]TelegrafMetric{nil, metrics} {
+		if response := sendFlow(f, token, batch...); response.Code != 400 {
+			t.Fatal("flow batch count bypassed", response.Code)
+		}
+		if Num(flowQuery(t, f, ""), "retained_records") != 0 {
+			t.Fatal("rejected batch changed retained evidence")
+		}
+	}
+	original := flowMetric(definition, *now, 1, 7)
+	if response := sendFlow(f, token, original); response.Code != 204 {
+		t.Fatal(response.Code, response.Body.String())
+	}
+	source = decodeObject(t, f.do("GET", "/api/v1/workspaces/"+CoreWorkspace+"/connectors/"+f.connector, nil, 0, true))
+	source = conditionAction(t, f, source, "collector-propose", Object{"template": "flow_ipfix", "asset_id": f.asset, "settings_json": string(Marshal(flowSettings())), "max_age_seconds": "180", "reason": "Independently reviewed replacement flow revision"})
+	source = approveTelegraf(t, f, source)
+	view := flowQuery(t, f, "")
+	if Num(view, "records") != 0 || Num(view, "retained_records") != 1 || Str(view, "visibility") != "not_observed" {
+		t.Fatal("old revision implied current flow evidence", view)
+	}
+	if response := sendFlow(f, token, original); response.Code != 400 {
+		t.Fatal("old revision replay accepted", response.Code)
+	}
+	*now = now.Add(time.Second)
+	if response := sendFlow(f, token, flowMetric(monitoringProfile(source, "collector_config"), *now, 1, 7)); response.Code != 204 {
+		t.Fatal(response.Code, response.Body.String())
+	}
+	if view := flowQuery(t, f, ""); Num(view, "records") != 1 || Num(view, "retained_records") != 2 {
+		t.Fatal("revision retention/query boundary failed", view)
+	}
+}

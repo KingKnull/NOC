@@ -1,5 +1,7 @@
 # AETHER ATLAS — missing feature tasks
 
+Current product-policy exclusion: [ADR-011](docs/ARCHITECTURE_DECISIONS.md#adr-011--ai-free-product-and-principal-engineering-guidance) makes the product strictly AI-free. AUT-011/AUT-012 and F-030/B-39 are retained historical records and must not be implemented. Older optional-AI queue entries below are superseded. Other automation requires deterministic behavior, existing authorization and approved execution/rollback. Use [task.md](task.md) for session/implementation records and [PROJECT-STATUS.md](docs/PROJECT-STATUS.md) for navigation; baseline counts are historical and do not include later source reconciliation.
+
 Created: 14 November 2026. Requested scope: complete missing features; localhost is the selected development and pilot environment.
 
 Source: [project gap audit](docs/PROJECT_GAP_AUDIT.md), [complete feature register](docs/feature-register/enterprise-feature-gap-register.v1.json), and [execution roadmap](docs/EXECUTION_ROADMAP.md). This file preserves every feature ID and acceptance criterion. The register is a planning baseline; check current source before rebuilding a capability added after its review.
@@ -727,9 +729,9 @@ Existing increments to verify before implementation: counter rates (DET-008) alr
 
 #### A. Discovery, topology and asset intelligence
 
-- [ ] **NET-001 — Active network discovery engine** · missing · v1 · effort XL
+- [ ] **NET-001 — Active network discovery engine** · partial · v1 · effort XL
 
-  Build: Approved bounded scans and resource identity reconciliation are absent.
+  Build: Independently approved bounded literal-IP/CIDR TCP and IPv4 ICMP scanning, explicit exclusions/rate limits, retained observations and reviewed inventory staging now exist. Disposable schema25 HTTPS/PostgreSQL checks cover TCP, approval/retry/adoption/RLS and preserved silence. Supported-estate ICMP, broader protocol/identity reconciliation and production acceptance remain open; see docs/reports/NETWORK-DISCOVERY-VERIFICATION.md.
 
   Acceptance: Scan an approved subnet, respect exclusions/rate limits and stage deduplicated candidates without automatic adoption.
 

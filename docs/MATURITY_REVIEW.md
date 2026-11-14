@@ -1,5 +1,7 @@
 # AETHER ATLAS maturity checklist review
 
+Policy supersession, 14 November 2026: this review preserves the earlier checklist and assessment. AI proposals below are retired under [ADR-011](ARCHITECTURE_DECISIONS.md#adr-011--ai-free-product-and-principal-engineering-guidance), including F-030/B-39/AUT-011/AUT-012. They are historical context, not executable backlog. Current product scope is strictly AI-free; deterministic investigation, statistics and approved automation remain eligible.
+
 Historical assessment. Use the [14 November project gap audit](PROJECT_GAP_AUDIT.md) and [build status](BUILD_STATUS.md) for current implementation facts and qualification limits.
 
 Reviewed against current source and documentation · 4 November 2026.

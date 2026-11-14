@@ -70,7 +70,11 @@ func collectorSettings(template, text string) (Object, error) {
 	if decoder.Decode(&extra) != io.EOF {
 		return nil, fmt.Errorf("invalid collector settings JSON")
 	}
-	if _, err := cleanFields(settings, keys...); err != nil {
+	allowedKeys := append([]string{}, keys...)
+	if template == "flow_ipfix" {
+		allowedKeys = append(allowedKeys, "observed_asset_ids")
+	}
+	if _, err := cleanFields(settings, allowedKeys...); err != nil {
 		return nil, err
 	}
 	if required(settings, keys...) != nil {
@@ -137,6 +141,11 @@ func (t *Tx) configureCollector(ctx context.Context, connector Object, p Princip
 		if !visible(m, asset) || Str(asset, "connector_id") != Str(connector, "id") || Str(asset, "site") != Str(connector, "site") {
 			return ErrNotFound
 		}
+		if Str(body, "template") == "flow_ipfix" {
+			if err = t.flowMappingAuthority(ctx, settings, Str(connector, "site"), m); err != nil {
+				return err
+			}
+		}
 		if !checkIdentity.MatchString(Str(asset, "source_id")) {
 			return fmt.Errorf("invalid collector asset source identity")
 		}
@@ -182,6 +191,18 @@ func (t *Tx) configureCollector(ctx context.Context, connector Object, p Princip
 	}
 	if _, err := collectorSettings(Str(candidate, "template"), string(Marshal(candidate["settings"]))); err != nil {
 		return err
+	}
+	if Str(candidate, "template") == "flow_ipfix" {
+		if err := t.flowMappingAuthority(ctx, monitoringProfile(candidate, "settings"), Str(connector, "site"), m); err != nil {
+			return err
+		}
+		author, err := t.sharedViewMembership(ctx, Principal{ID: Str(candidate, "requested_by")}, false)
+		if err != nil || !allowed(author, "configure") {
+			return ErrNotFound
+		}
+		if err = t.flowMappingAuthority(ctx, monitoringProfile(candidate, "settings"), Str(connector, "site"), author); err != nil {
+			return err
+		}
 	}
 	asset["monitoring_profile_candidate"] = Object{"name": "Telegraf heartbeat and sample coverage", "collector_definition_hash": Str(candidate, "definition_hash"), "checks": []ExpectedCheck{{"telegraf:heartbeat", int(Num(candidate, "max_age_seconds"))}, {"telegraf:samples", int(Num(candidate, "max_age_seconds"))}}, "gap_alarm": CoverageAlarmPolicy{true, 60, 600, "warning"}, "requested_by": Str(candidate, "requested_by"), "requested_at": Str(candidate, "requested_at"), "reason": Str(candidate, "reason")}
 	if Str(candidate, "template") == "probe_service" {

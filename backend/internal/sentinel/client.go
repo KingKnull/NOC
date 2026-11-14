@@ -1,0 +1,490 @@
+package sentinel
+
+import (
+	"bytes"
+	"context"
+	"crypto/ed25519"
+	"crypto/rand"
+	"crypto/tls"
+	"crypto/x509"
+	"crypto/x509/pkix"
+	"encoding/json"
+	"encoding/pem"
+	"errors"
+	"io"
+	"net"
+	"net/http"
+	"net/url"
+	"os"
+	"strconv"
+	"strings"
+	"sync"
+	"syscall"
+	"time"
+)
+
+func (c ControlPlaneConfig) Validate() error {
+	u, err := url.Parse(c.Origin)
+	if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil || u.Path != "" || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" || u.Opaque != "" || u.Hostname() == "" || len(c.Origin) > 2048 || strings.ContainsAny(c.Origin, "\x00\r\n") || !IsUUID(c.WorkspaceID) || !safeAbsolute(c.ServerCAFile) || !safeAbsolute(c.IdentityDirectory) || time.Duration(c.RequestTimeout) < time.Second || time.Duration(c.RequestTimeout) > time.Minute || c.MaxBytesPerSecond < 1024 || c.MaxBytesPerSecond > 64<<20 || len(c.AllowedHosts) < 1 || len(c.AllowedHosts) > 16 {
+		return errors.New("sentinel_control_plane_configuration_invalid")
+	}
+	if u.Port() != "" {
+		if _, err := net.LookupPort("tcp", u.Port()); err != nil {
+			return errors.New("sentinel_control_plane_port_invalid")
+		}
+	}
+	found := false
+	seen := map[string]bool{}
+	for _, host := range c.AllowedHosts {
+		if host == "" || host != strings.ToLower(host) || len(host) > 253 || strings.ContainsAny(host, "/*@?#\\ \r\n\x00") || seen[host] {
+			return errors.New("sentinel_allowed_host_invalid")
+		}
+		seen[host] = true
+		if host == strings.ToLower(u.Hostname()) {
+			found = true
+		}
+	}
+	if !found {
+		return errors.New("sentinel_destination_not_allowed")
+	}
+	return nil
+}
+
+type identityBundle struct {
+	Format        int                `json:"format"`
+	Origin        string             `json:"origin"`
+	PrivateKeyPEM string             `json:"private_key_pem"`
+	Enrollment    EnrollmentResponse `json:"enrollment"`
+}
+type pendingEnrollment struct {
+	Format        int               `json:"format"`
+	WorkspaceID   string            `json:"workspace_id"`
+	Origin        string            `json:"origin"`
+	TokenSHA256   string            `json:"token_sha256"`
+	PrivateKeyPEM string            `json:"private_key_pem"`
+	Request       EnrollmentRequest `json:"request"`
+}
+type Identity struct {
+	Enrollment        EnrollmentResponse
+	Certificate       tls.Certificate
+	CertificateSHA256 string
+	directory, lock   *os.File
+}
+
+func (i *Identity) Close() error {
+	if i == nil || i.lock == nil {
+		return nil
+	}
+	err := errors.Join(i.lock.Close(), i.directory.Close())
+	i.lock = nil
+	return err
+}
+
+func parseCertificates(raw string) ([]*x509.Certificate, error) {
+	if len(raw) > 32<<10 {
+		return nil, errors.New("sentinel_certificate_byte_limit")
+	}
+	var certificates []*x509.Certificate
+	for len(strings.TrimSpace(raw)) > 0 {
+		block, rest := pem.Decode([]byte(raw))
+		if block == nil || block.Type != "CERTIFICATE" || len(block.Headers) > 0 {
+			return nil, errors.New("sentinel_certificate_pem_invalid")
+		}
+		cert, err := x509.ParseCertificate(block.Bytes)
+		if err != nil {
+			return nil, errors.New("sentinel_certificate_invalid")
+		}
+		certificates = append(certificates, cert)
+		raw = string(rest)
+		if len(certificates) > 4 {
+			return nil, errors.New("sentinel_certificate_chain_limit")
+		}
+	}
+	if len(certificates) == 0 {
+		return nil, errors.New("sentinel_certificate_missing")
+	}
+	return certificates, nil
+}
+func validateIdentity(bundle identityBundle, workspace string) (*Identity, error) {
+	r := bundle.Enrollment
+	if bundle.Format != 1 || !IsUUID(r.AgentID) || r.WorkspaceID != workspace || !IsUUID(r.AssetID) || !IsUUID(r.SourceID) || r.SiteID == "" || len(r.SiteID) > 128 || strings.ContainsAny(r.SiteID, "\x00\r\n") || !positiveInteger(r.ConfigRevision) || !IsSHA256(r.ConfigSHA256) {
+		return nil, errors.New("sentinel_enrollment_binding_invalid")
+	}
+	pair, err := tls.X509KeyPair([]byte(r.CertificatePEM), []byte(bundle.PrivateKeyPEM))
+	if err != nil {
+		return nil, errors.New("sentinel_enrollment_key_invalid")
+	}
+	key, ok := pair.PrivateKey.(ed25519.PrivateKey)
+	if !ok || len(key) != ed25519.PrivateKeySize {
+		return nil, errors.New("sentinel_enrollment_key_algorithm_invalid")
+	}
+	leaf, err := x509.ParseCertificate(pair.Certificate[0])
+	if err != nil {
+		return nil, err
+	}
+	if leaf.IsCA || leaf.SerialNumber.Sign() <= 0 || leaf.NotAfter.Sub(leaf.NotBefore) > 30*24*time.Hour || !leaf.NotAfter.Equal(r.ExpiresAt) || len(leaf.URIs) != 2 || len(leaf.DNSNames) > 0 || len(leaf.IPAddresses) > 0 || leaf.KeyUsage&x509.KeyUsageDigitalSignature == 0 {
+		return nil, errors.New("sentinel_enrollment_certificate_invalid")
+	}
+	agent, tenant := false, false
+	for _, uri := range leaf.URIs {
+		if uri.String() == AgentURI(r.AgentID) {
+			agent = true
+		}
+		if uri.String() == WorkspaceURI(workspace) {
+			tenant = true
+		}
+	}
+	if !agent || !tenant {
+		return nil, errors.New("sentinel_enrollment_san_invalid")
+	}
+	ca, err := parseCertificates(r.IssuingCAPEM)
+	if err != nil {
+		return nil, err
+	}
+	roots := x509.NewCertPool()
+	intermediates := x509.NewCertPool()
+	for _, cert := range ca {
+		if !cert.IsCA || cert.KeyUsage&x509.KeyUsageCertSign == 0 {
+			return nil, errors.New("sentinel_enrollment_issuer_invalid")
+		}
+		roots.AddCert(cert)
+	}
+	for _, raw := range pair.Certificate[1:] {
+		cert, err := x509.ParseCertificate(raw)
+		if err != nil {
+			return nil, err
+		}
+		intermediates.AddCert(cert)
+	}
+	if _, err = leaf.Verify(x509.VerifyOptions{Roots: roots, Intermediates: intermediates, KeyUsages: []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth}, CurrentTime: time.Now()}); err != nil {
+		return nil, errors.New("sentinel_enrollment_chain_invalid")
+	}
+	clientEKU := false
+	for _, eku := range leaf.ExtKeyUsage {
+		if eku == x509.ExtKeyUsageClientAuth {
+			clientEKU = true
+		}
+	}
+	if !clientEKU {
+		return nil, errors.New("sentinel_enrollment_eku_invalid")
+	}
+	pair.Leaf = leaf
+	return &Identity{Enrollment: r, Certificate: pair, CertificateSHA256: PayloadSHA256(leaf.Raw)}, nil
+}
+
+// LoadIdentity holds the identity lock until Close. An expired identity fails
+// closed; its persisted files and sample backlog are retained for remediation.
+func LoadIdentity(c ControlPlaneConfig) (*Identity, error) {
+	if err := c.Validate(); err != nil {
+		return nil, err
+	}
+	dir, lock, err := lockedDirectory(c.IdentityDirectory, "instance.lock")
+	if err != nil {
+		return nil, err
+	}
+	raw, err := readPrivateAt(dir, "identity.json", 64<<10)
+	var bundle identityBundle
+	if err == nil {
+		err = DecodeStrictJSON(raw, &bundle, 64<<10)
+	}
+	var identity *Identity
+	if err == nil && bundle.Origin != c.Origin {
+		err = errors.New("sentinel_identity_origin_conflict")
+	}
+	if err == nil {
+		identity, err = validateIdentity(bundle, c.WorkspaceID)
+	}
+	if err != nil {
+		lock.Close()
+		dir.Close()
+		return nil, err
+	}
+	identity.directory = dir
+	identity.lock = lock
+	return identity, nil
+}
+
+// Enroll is explicit and retryable with the same protected token and persisted
+// CSR/key after an ambiguous response. It never silently rotates an identity.
+func Enroll(ctx context.Context, c ControlPlaneConfig, tokenFile, hostname string) (EnrollmentResponse, error) {
+	var empty EnrollmentResponse
+	if err := c.Validate(); err != nil {
+		return empty, err
+	}
+	if hostname == "" || len(hostname) > 253 || strings.ContainsAny(hostname, "\x00\r\n\t ") {
+		return empty, errors.New("sentinel_hostname_invalid")
+	}
+	tokenRaw, err := readSafeFile(tokenFile, 256, true)
+	if err != nil {
+		return empty, errors.New("sentinel_enrollment_token_file_unsafe")
+	}
+	token := strings.TrimSpace(string(tokenRaw))
+	if len(token) < 32 || len(token) > 256 || strings.ContainsAny(token, "\r\n\t \x00") {
+		return empty, errors.New("sentinel_enrollment_token_invalid")
+	}
+	dir, lock, err := lockedDirectory(c.IdentityDirectory, "instance.lock")
+	if err != nil {
+		return empty, err
+	}
+	defer dir.Close()
+	defer lock.Close()
+	f, err := openAt(dir, "identity.json", syscall.O_RDONLY)
+	if err == nil {
+		f.Close()
+		return empty, errors.New("sentinel_already_enrolled")
+	}
+	if !errors.Is(err, syscall.ENOENT) {
+		return empty, err
+	}
+	var pending pendingEnrollment
+	raw, err := readPrivateAt(dir, "pending.json", 16<<10)
+	if errors.Is(err, syscall.ENOENT) {
+		_, key, err := ed25519.GenerateKey(rand.Reader)
+		if err != nil {
+			return empty, err
+		}
+		der, err := x509.MarshalPKCS8PrivateKey(key)
+		if err != nil {
+			return empty, err
+		}
+		csr, err := x509.CreateCertificateRequest(rand.Reader, &x509.CertificateRequest{Subject: pkix.Name{CommonName: hostname}}, key)
+		if err != nil {
+			return empty, err
+		}
+		pending = pendingEnrollment{Format: 1, WorkspaceID: c.WorkspaceID, Origin: c.Origin, TokenSHA256: PayloadSHA256([]byte(token)), PrivateKeyPEM: string(pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: der})), Request: EnrollmentRequest{ProtocolVersion: ProtocolVersion, Hostname: hostname, CSRPEM: string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE REQUEST", Bytes: csr}))}}
+		raw, err = json.Marshal(pending)
+		if err != nil {
+			return empty, err
+		}
+		if err = atomicPrivateWrite(dir, "pending.json", raw, false); err != nil {
+			return empty, err
+		}
+	} else if err != nil || DecodeStrictJSON(raw, &pending, 16<<10) != nil {
+		return empty, errors.New("sentinel_pending_enrollment_invalid")
+	}
+	if pending.Format != 1 || pending.WorkspaceID != c.WorkspaceID || pending.Origin != c.Origin || pending.TokenSHA256 != PayloadSHA256([]byte(token)) || pending.Request.Hostname != hostname || pending.Request.ProtocolVersion != ProtocolVersion {
+		return empty, errors.New("sentinel_pending_enrollment_conflict")
+	}
+	client, err := newClient(c, nil)
+	if err != nil {
+		return empty, err
+	}
+	defer client.Close()
+	body, err := json.Marshal(pending.Request)
+	if err != nil {
+		return empty, err
+	}
+	var response EnrollmentResponse
+	if err = client.request(ctx, "POST", "/api/v1/sentinel/"+c.WorkspaceID+"/enroll", token, body, &response, 64<<10); err != nil {
+		return empty, err
+	}
+	bundle := identityBundle{Format: 1, Origin: c.Origin, PrivateKeyPEM: pending.PrivateKeyPEM, Enrollment: response}
+	if _, err = validateIdentity(bundle, c.WorkspaceID); err != nil {
+		return empty, err
+	}
+	raw, err = json.Marshal(bundle)
+	if err != nil {
+		return empty, err
+	}
+	if err = atomicPrivateWrite(dir, "identity.json", raw, false); err != nil {
+		return empty, err
+	}
+	if err = syscall.Unlinkat(int(dir.Fd()), "pending.json"); err != nil {
+		return empty, err
+	}
+	if err = dir.Sync(); err != nil {
+		return empty, err
+	}
+	return response, nil
+}
+
+type Client struct {
+	config      ControlPlaneConfig
+	identity    *Identity
+	http        *http.Client
+	transport   *http.Transport
+	bandwidthMu sync.Mutex
+	nextSend    time.Time
+}
+
+func NewClient(c ControlPlaneConfig, identity *Identity) (*Client, error) {
+	if identity == nil || identity.Enrollment.WorkspaceID != c.WorkspaceID {
+		return nil, errors.New("sentinel_enrolled_identity_required")
+	}
+	return newClient(c, identity)
+}
+func newClient(c ControlPlaneConfig, identity *Identity) (*Client, error) {
+	if err := c.Validate(); err != nil {
+		return nil, err
+	}
+	raw, err := readSafeFile(c.ServerCAFile, 32<<10, false)
+	if err != nil {
+		return nil, errors.New("sentinel_server_ca_file_unsafe")
+	}
+	certs, err := parseCertificates(string(raw))
+	if err != nil {
+		return nil, err
+	}
+	roots := x509.NewCertPool()
+	for _, cert := range certs {
+		if !cert.IsCA {
+			return nil, errors.New("sentinel_server_ca_invalid")
+		}
+		roots.AddCert(cert)
+	}
+	tlsConfig := &tls.Config{MinVersion: tls.VersionTLS13, RootCAs: roots}
+	if identity != nil {
+		tlsConfig.Certificates = []tls.Certificate{identity.Certificate}
+	}
+	t := &http.Transport{Proxy: nil, TLSClientConfig: tlsConfig, DialContext: (&net.Dialer{Timeout: time.Duration(c.RequestTimeout), KeepAlive: 30 * time.Second}).DialContext, TLSHandshakeTimeout: time.Duration(c.RequestTimeout), ResponseHeaderTimeout: time.Duration(c.RequestTimeout), MaxResponseHeaderBytes: 16 << 10, MaxIdleConns: 2, MaxConnsPerHost: 2, IdleConnTimeout: 30 * time.Second, DisableCompression: true}
+	return &Client{config: c, identity: identity, transport: t, http: &http.Client{Transport: t, Timeout: time.Duration(c.RequestTimeout), CheckRedirect: func(*http.Request, []*http.Request) error { return errors.New("sentinel_redirect_forbidden") }}}, nil
+}
+func (c *Client) Close() { c.transport.CloseIdleConnections() }
+
+func (c *Client) request(ctx context.Context, method, path, token string, body []byte, out any, maxResponse int) error {
+	if len(body) > MaxSampleBytes {
+		return errors.New("sentinel_request_byte_limit")
+	}
+	if c.identity != nil && !c.identity.Current() {
+		return errors.New("sentinel_identity_expired")
+	}
+	req, err := http.NewRequestWithContext(ctx, method, c.config.Origin+path, &pacedBody{client: c, ctx: ctx, reader: bytes.NewReader(body)})
+	if err != nil {
+		return err
+	}
+	req.ContentLength = int64(len(body))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Accept", "application/json")
+	if token != "" {
+		req.Header.Set("Authorization", "Bearer "+token)
+	}
+	response, err := c.http.Do(req)
+	if err != nil {
+		return errors.New("sentinel_transport_unconfirmed")
+	}
+	defer response.Body.Close()
+	if response.StatusCode < 200 || response.StatusCode >= 300 {
+		return errors.New("sentinel_server_response_unconfirmed")
+	}
+	if response.Header.Get("Content-Encoding") != "" {
+		return errors.New("sentinel_response_encoding_forbidden")
+	}
+	raw, err := io.ReadAll(io.LimitReader(response.Body, int64(maxResponse)+1))
+	if err != nil {
+		return errors.New("sentinel_response_incomplete")
+	}
+	return DecodeStrictJSON(raw, out, maxResponse)
+}
+func (c *Client) agentPath() string {
+	return "/api/v1/sentinel/" + c.config.WorkspaceID + "/agents/" + c.identity.Enrollment.AgentID
+}
+
+func (c *Client) Send(ctx context.Context, p *PendingSample) (SampleReceipt, error) {
+	var receipt SampleReceipt
+	if p == nil || p.Request.Sample.AgentID != c.identity.Enrollment.AgentID || p.Request.Sample.CertificateSHA256 != c.identity.CertificateSHA256 || p.SHA256 != PayloadSHA256(p.Canonical) {
+		return receipt, errors.New("sentinel_pending_sample_identity_invalid")
+	}
+	canonical, err := CanonicalSampleBytes(p.Request)
+	if err != nil || !bytes.Equal(canonical, p.Canonical) {
+		return receipt, errors.New("sentinel_pending_sample_payload_invalid")
+	}
+	if err := c.request(ctx, "POST", c.agentPath()+"/samples", "", p.Canonical, &receipt, 16<<10); err != nil {
+		return receipt, err
+	}
+	if receipt.State != "accepted" || receipt.EventID != p.Request.EventID || receipt.SHA256 != p.SHA256 || !IsUUID(receipt.ReceiptID) || !utcTime(receipt.ReceivedAt) {
+		return receipt, errors.New("sentinel_receipt_unconfirmed")
+	}
+	return receipt, nil
+}
+
+// Current does not assert server-side revocation status, only cert validity.
+func (i *Identity) Current() bool {
+	if i == nil || i.Certificate.Leaf == nil {
+		return false
+	}
+	now := time.Now()
+	return !now.Before(i.Certificate.Leaf.NotBefore) && now.Before(i.Certificate.Leaf.NotAfter)
+}
+
+// pacedBody bounds total payload bandwidth across concurrent requests to the
+// configured rate with at most one 100ms/64KiB initial burst. The HTTP deadline
+// still covers body transmission; an oversized/slow request remains unconfirmed.
+type pacedBody struct {
+	client *Client
+	ctx    context.Context
+	reader *bytes.Reader
+}
+
+func (p *pacedBody) Read(out []byte) (int, error) {
+	if p.reader.Len() == 0 {
+		return 0, io.EOF
+	}
+	if err := p.ctx.Err(); err != nil {
+		return 0, err
+	}
+	n := min(len(out), p.reader.Len(), int(min(int64(64<<10), max(int64(1), p.client.config.MaxBytesPerSecond/10))))
+	if n == 0 {
+		return 0, nil
+	}
+	p.client.bandwidthMu.Lock()
+	slot := maxTime(time.Now(), p.client.nextSend)
+	p.client.nextSend = slot.Add(time.Duration(int64(n) * int64(time.Second) / p.client.config.MaxBytesPerSecond))
+	p.client.bandwidthMu.Unlock()
+	if !scheduledWait(p.ctx, max(0, time.Until(slot))) {
+		return 0, p.ctx.Err()
+	}
+	return p.reader.Read(out[:n])
+}
+func maxTime(a, b time.Time) time.Time {
+	if a.After(b) {
+		return a
+	}
+	return b
+}
+func (c *Client) Heartbeat(ctx context.Context, request HeartbeatRequest) (HeartbeatResponse, error) {
+	var response HeartbeatResponse
+	if request.ProtocolVersion != ProtocolVersion || !IsUUID(request.ProducerID) || !utcTime(request.ObservedAt) || !positiveInteger(request.AppliedConfigRevision) || !IsSHA256(request.AppliedConfigSHA256) {
+		return response, errors.New("sentinel_heartbeat_invalid")
+	}
+	raw, err := json.Marshal(request)
+	if err == nil {
+		err = c.request(ctx, "POST", c.agentPath()+"/heartbeat", "", raw, &response, 16<<10)
+	}
+	if err == nil && (response.AgentID != c.identity.Enrollment.AgentID || response.State != "active" || !utcTime(response.ReceivedAt) || !positiveInteger(response.DesiredConfigRevision) || !IsSHA256(response.DesiredConfigSHA256)) {
+		err = errors.New("sentinel_heartbeat_response_invalid")
+	}
+	return response, err
+}
+func (c *Client) Configuration(ctx context.Context) (ConfigurationResponse, Config, error) {
+	var response ConfigurationResponse
+	var cfg Config
+	err := c.request(ctx, "GET", c.agentPath()+"/configuration", "", nil, &response, 128<<10)
+	if err != nil {
+		return response, cfg, err
+	}
+	if response.AgentID != c.identity.Enrollment.AgentID || !positiveInteger(response.Revision) || !IsSHA256(response.SHA256) {
+		return response, cfg, errors.New("sentinel_configuration_response_invalid")
+	}
+	cfg, hash, err := ParseManagedConfig([]byte(response.ConfigurationYAML))
+	if err == nil && (hash != response.SHA256 || strconv.FormatUint(cfg.Revision, 10) != response.Revision) {
+		err = errors.New("sentinel_configuration_hash_conflict")
+	}
+	return response, cfg, err
+}
+func (c *Client) AcknowledgeConfiguration(ctx context.Context, ack ConfigurationAck) error {
+	if ack.State != "applied" || !positiveInteger(ack.Revision) || !IsSHA256(ack.SHA256) {
+		return errors.New("sentinel_configuration_ack_invalid")
+	}
+	raw, err := json.Marshal(ack)
+	if err != nil {
+		return err
+	}
+	var response ConfigurationAck
+	if err = c.request(ctx, "POST", c.agentPath()+"/configuration/ack", "", raw, &response, 16<<10); err != nil {
+		return err
+	}
+	if response != ack {
+		return errors.New("sentinel_configuration_ack_conflict")
+	}
+	return nil
+}

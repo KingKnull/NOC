@@ -26,11 +26,37 @@ def add_log_api(contract):
     event_props.update({"structured_fields": obj, "ingestion_metadata": obj})
     schemas["NormalizedLogEvent"] = {"type": "object", "properties": event_props, "description": "Masked normalized search projection. Original byte payload is excluded; restricted original retrieval is separate."}
     schemas["LogSearchResult"] = {"type": "object", "properties": {"events": {"type": "array", "maxItems": 200, "items": ref("NormalizedLogEvent")}, "next_cursor": string, "count": {"type": "integer"}, "count_exact": {"type": "boolean"}, "complete": {"type": "boolean"}, "as_of": date, "duration_ms": {"type": "integer"}}}
-    item = {"type": "object", "additionalProperties": False, "required": ["event_id"], "properties": {"event_id": {"type": "string", "minLength": 1, "maxLength": 256}, "raw_message": {"type": "string", "maxLength": 65536}, "event": obj}, "description": "Supply raw_message or event. Distinct producer identities preserve identical legitimate messages; conflicting identity reuse is rejected."}
+    metadata_props = {
+        "input_id": {"type": "string", "minLength": 1, "maxLength": 128},
+        "input_generation": uuid,
+        "observed_timestamp": date,
+        "incomplete": {"type": "boolean"},
+        "incomplete_reason": {"enum": ["", "unterminated_line", "multiline_deadline"]},
+        "collection_mode": {"enum": ["live_recovery", "backfill"]},
+        "start_offset": {"type": "integer", "format": "int64", "minimum": 0, "maximum": 9223372036854775807},
+        "end_offset": {"type": "integer", "format": "int64", "minimum": 1, "maximum": 9223372036854775807},
+        "journal_cursor": {"type": "string", "maxLength": 2048},
+        "journal_boot_id": {"type": "string", "maxLength": 128}}
+    schemas["LogCollectorMetadata"] = {"type": "object", "additionalProperties": False,
+        "required": ["input_id", "input_generation", "observed_timestamp", "incomplete", "collection_mode", "start_offset", "end_offset"],
+        "properties": metadata_props,
+        "description": "Optional producer provenance, at most 4 KiB. Unknown/duplicate/null fields reject. UTC-equivalent observation times canonicalize; observations more than two minutes ahead reject, older data remains replayable. File offsets span the exact decoded byte length; journald offsets span one record and require cursor/boot ID. Incomplete status requires an allowed reason. Does not grant workspace/site/asset authority. Full canonical metadata remains in the protected original; search exposes its hash and collection flags."}
+    payload_fields = ["raw_message", "raw_base64", "event"]
+    payload_choice = [{"required": [name], "not": {"anyOf": [{"required": [other]} for other in payload_fields if other != name]}} for name in payload_fields]
+    item = {"type": "object", "additionalProperties": False, "required": ["event_id"],
+        "properties": {"event_id": {"type": "string", "minLength": 1, "maxLength": 256},
+            "raw_message": {"type": "string", "minLength": 1, "maxLength": 65536},
+            "event": {},
+            "raw_base64": {"type": "string", "format": "byte", "minLength": 4, "maxLength": 87384,
+                "description": "Standard padded canonical base64; decoded original is 1–65,536 bytes. Preserves non-UTF-8 bytes."},
+            "collector_metadata": ref("LogCollectorMetadata")}, "oneOf": payload_choice,
+        "description": "Supply exactly one raw representation. Source JSON is preserved as source evidence, including parser-failed records. Distinct producer identities preserve identical legitimate messages. Receipt identity binds exact raw bytes and canonical collector provenance; conflicting reuse receives a permanent identity_conflict item."}
     ingest_body = {"type": "object", "additionalProperties": False, "required": ["source_id"], "properties": {"source_id": uuid, "events": {"type": "array", "minItems": 1, "maxItems": 256, "items": item}, **item["properties"]}, "description": "Use a single item or events array; do not mix. Maximum outer request 1 MiB, individual original 64 KiB."}
     for route in ["/api/v1/logs/ingest", "/api/v1/logs/ingest/batch"]:
         op = operation("ingestLog" + ("Batch" if route.endswith("batch") else "Event"), "Durable encrypted journal and committed receipt acceptance; search indexing is asynchronous.", [], request=ingest_body, status="202", collector=True)
         op["responses"]["207"] = response({"type": "object", "properties": {"items": {"type": "array", "items": obj}, "accepted": {"type": "integer"}, "rejected": {"type": "integer"}, "acceptance": string}})
+        op["description"] = "Uncompressed application/json only; unsupported Content-Encoding returns 415. Maximum 1 MiB envelope, 256 items and 64 KiB decoded original per item. Inspect every item: accepted/indexed confirms receipt, unconfirmed retains retryable data, rejected marks permanent invalid_event/identity_conflict. HTTP 207 alone confirms no item. Accepted means protected original plus committed PostgreSQL receipt; VictoriaLogs indexing is asynchronous. Replays preserve identities, observations and admission balances."
+        op["responses"]["415"] = {"description": "Unsupported log content encoding; gzip is not accepted", "content": {"application/json": {"schema": ref("Problem")}}}
         paths[route] = {"post": op}
     base = "/api/v1/workspaces/{ws}/logs"
     workspace = [parameter("ws", schema=uuid)]

@@ -2,6 +2,8 @@
 
 Status: proposed v0.2 · 3 November 2026
 
+Product-policy update: 14 November 2026. [ADR-011](ARCHITECTURE_DECISIONS.md#adr-011--ai-free-product-and-principal-engineering-guidance) prohibits AI in every product deployment, including optional/local features. F-030 is retired with its stable ID retained for traceability; historical catalogue references do not reactivate it. Deterministic rules/statistics and separately approved automation remain in scope.
+
 ## Product definition
 
 AETHER ATLAS is an **Infrastructure Intelligence Platform** installed on premises and operated by the organization managing its networks. Its tagline is **See Everything. Understand Everything. Control Everything.** It provides the enterprise NOC operating workflows. Core identity, telemetry, workflows, notification routing, evidence, administration and upgrades run locally. Optional external integrations are explicitly configured and may be disabled.
@@ -63,7 +65,7 @@ The register describes target deliverables. Several now have partial implementat
 | F-027 | Local metrics/logs/traces/flows investigation and qualified streaming telemetry | v1/v2 | Integration/platform |
 | F-028 | Incident/coverage reports initially; validated SLI/availability/error-budget reports later | Pilot/v1 | Operations/backend |
 | F-029 | Isolated approved automation with immutable artifacts, timeouts and recovery | v2 | Automation/security |
-| F-030 | Optional local evidence-linked AI assistance with access boundaries and quality evaluation | v2 | Backend/operations |
+| F-030 | RETIRED — former optional local AI assistance; excluded under ADR-011, ID retained for history | Retired | Product policy |
 | F-031 | Transactional append-only audit and protected local/off-site copies | Foundation/Pilot | Security/backend |
 | F-032 | Local HA, backup/PITR, recovery, independent paging and continuity | Pilot/Production | Platform |
 | F-033 | Platform/collector self-observability, freshness and independent watchdog | Pilot | Platform |
@@ -127,4 +129,4 @@ Targets become commitments only after verification and staffing support them. Po
 
 ## Release boundaries
 
-The pilot delivers a dependable local detection-to-response workflow. Production adds complete local HA/recovery, signed offline operations and evidence gates. v1 adds topology/IPAM, configuration history, controlled diagnostics, selected telemetry and ITSM synchronization; v2 adds approved automation and optional local AI. Commercial licensing/billing systems, public status publishing and unrestricted remote execution require separate product scope.
+The pilot delivers a dependable local detection-to-response workflow. Production adds complete local HA/recovery, signed offline operations and evidence gates. v1 adds topology/IPAM, configuration history, controlled diagnostics, selected telemetry and ITSM synchronization; v2 adds deterministic approved automation. AI product scope is retired under ADR-011. Commercial licensing/billing systems, public status publishing and unrestricted remote execution require separate product scope.

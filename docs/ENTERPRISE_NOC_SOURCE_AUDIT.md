@@ -1,5 +1,7 @@
 # AETHER ATLAS — Enterprise NOC Source Audit
 
+Policy supersession, 14 November 2026: optional AI recommendations in this audit are retired under [ADR-011](ARCHITECTURE_DECISIONS.md#adr-011--ai-free-product-and-principal-engineering-guidance). Preserve the findings as historical inspection evidence; current product scope is strictly AI-free. Use [PROJECT-STATUS.md](PROJECT-STATUS.md) to reconcile later source changes before acting on this snapshot.
+
 Reviewed 12 November 2026 against the available workspace. **Production readiness is not established.**
 
 The supplied assessment's central finding is supported: substantial response and trust foundations exist, while reliable collection, discovered topology, service intelligence and installed enterprise acceptance remain unfinished. The next deliverable already exists as the [Enterprise Feature Gap Register v1.0](ENTERPRISE_FEATURE_GAP_REGISTER.md); this review validates and refines that register rather than creating a competing backlog.
