@@ -27,7 +27,6 @@ import { AssetCoveragePanel } from "./AssetCoveragePanel";
 import { CollectorPanel } from "./CollectorPanel";
 import { MetricExplorer } from "./MetricExplorer";
 import { LogIntelligence } from "./LogIntelligence";
-import "./log-intelligence.css";
 import { RetiredConditionValidation } from "./MetricConditions";
 import { ServiceCataloguePanel, ServiceRelationshipPanel, IncidentPriorityPanel } from "./ServiceContextPanel";
 import {
@@ -496,6 +495,7 @@ function Workspace({
   const pageScope = consolePageScope(authorityKey, collection, pageCursor, search, filter, sortKey);
   const pageScopeRef = useRef(pageScope); pageScopeRef.current = pageScope;
   const hasCollection = ![
+    "logs",
     "metrics",
     "audit",
     "platform",

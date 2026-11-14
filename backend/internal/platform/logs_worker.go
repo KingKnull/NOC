@@ -108,6 +108,8 @@ func (s *Server) indexLogReceipt(ctx context.Context, ws string, snapshot Object
 	if writeErr == nil {
 		e.RawMessage = ""
 		e.RawBase64 = ""
+		e.StructuredFields = map[string]any(scrub(Object(e.StructuredFields)))
+		e.IngestionMetadata = map[string]any(scrub(Object(e.IngestionMetadata)))
 		writeErr = s.Logs.Backend.Write(ctx, []logintel.Event{e})
 	}
 	err = s.Store.With(ctx, ws, func(t *Tx) error {
@@ -265,7 +267,13 @@ func (s *Server) testLogRule(w http.ResponseWriter, r *http.Request, p Principal
 		failure(w, err)
 		return
 	}
-	respond(w, 200, evaluation)
+	presentation := Object{}
+	if err = json.Unmarshal(Marshal(evaluation), &presentation); err != nil {
+		failure(w, err)
+		return
+	}
+	presentation["complete"] = true
+	respond(w, 200, presentation)
 }
 func (s *Server) executeLogRule(ctx context.Context, ws string, snapshot Object) error {
 	var claim Object
@@ -326,6 +334,7 @@ func (s *Server) executeLogRule(ctx context.Context, ws string, snapshot Object)
 			return ErrNotFound
 		}
 		current["due_at"], current["last_execution_at"] = Stamp(t.now.Add(time.Duration(rule.IntervalSeconds)*time.Second)), Stamp(t.now)
+		current["last_execution_at"] = Stamp(t.now)
 		if evalErr != nil {
 			current["execution_state"] = "incomplete"
 			current["execution_error"] = "query_or_evaluation_unavailable"

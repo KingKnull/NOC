@@ -161,3 +161,14 @@ Whole-package and race outcomes must be taken from the final retained transcript
 because other sessions are changing parsing, backend and platform code in the
 shared tree. This document does not claim that any installed phase, full backend
 capability matrix, capacity target, RPO or RTO has passed.
+
+The follow-up runner retained [component evidence](../artifacts/verification/log-intelligence/components-20261114-01.json)
+with the real-backend test explicitly skipped, then [actual-service subset evidence](../artifacts/verification/log-intelligence/components-live-20261114-02.json)
+with 42 top-level tests passed, none failed/skipped, race enabled and package vet
+passed under Go 1.26.10. Both artifacts record unchanged listed source during
+their respective executions. The actual-service case used the disposable
+VictoriaLogs 1.54.0 service documented in [its architecture findings](log-intelligence/ARCHITECTURE.md).
+It proves the stated insert/retry/scoped-page/count/analytics/health subset;
+server version/topology findings are separate from the runner's own assertions.
+The artifacts keep all installed phases, lifecycle/capacity and production
+qualification false. Later source changes require their own appropriate checks.

@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"reflect"
 	"sort"
 	"strconv"
 	"strings"
@@ -133,12 +134,15 @@ type SignedEvidence struct {
 // Its supported JCS values are strings, booleans, null, arrays and objects;
 // numeric metadata is rejected instead of approximating ECMAScript rounding.
 func canonicalLogJSON(value any) ([]byte, error) {
+	if !evidenceStringsValid(reflect.ValueOf(value), 0) {
+		return nil, fmt.Errorf("invalid UTF-8 evidence metadata")
+	}
 	raw, err := json.Marshal(value)
 	if err != nil {
 		return nil, err
 	}
 	var decoded any
-	if err = protectedJSON(raw, &decoded); err != nil {
+	if err = protectedJSONLimit(raw, &decoded,max(200000,len(raw)/8)); err != nil {
 		return nil, err
 	}
 	var out bytes.Buffer
@@ -219,6 +223,73 @@ func canonicalLogJSON(value any) ([]byte, error) {
 		return nil, err
 	}
 	return out.Bytes(), nil
+}
+
+func evidenceStringsValid(value reflect.Value, depth int) bool {
+	if depth > 24 {
+		return false
+	}
+	if !value.IsValid() {
+		return true
+	}
+	switch value.Kind() {
+	case reflect.String:
+		return utf8.ValidString(value.String())
+	case reflect.Interface, reflect.Pointer:
+		if value.IsNil() {
+			return true
+		}
+		return evidenceStringsValid(value.Elem(), depth+1)
+	case reflect.Struct:
+		for i := 0; i < value.NumField(); i++ {
+			if value.Type().Field(i).PkgPath == "" && !evidenceStringsValid(value.Field(i), depth+1) {
+				return false
+			}
+		}
+	case reflect.Array, reflect.Slice:
+		for i := 0; i < value.Len(); i++ {
+			if !evidenceStringsValid(value.Index(i), depth+1) {
+				return false
+			}
+		}
+	case reflect.Map:
+		iterator := value.MapRange()
+		for iterator.Next() {
+			if !evidenceStringsValid(iterator.Key(), depth+1) || !evidenceStringsValid(iterator.Value(), depth+1) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+func evidenceScopeAllowed(scope Scope, manifest EvidenceManifest) bool {
+	if scope.WorkspaceID != manifest.WorkspaceID {
+		return false
+	}
+	if len(scope.Sites) == 0 {
+		return true
+	}
+	if len(manifest.AllowedSites) == 0 {
+		return false
+	}
+	for _, declared := range manifest.AllowedSites {
+		allowed := false
+		for _, site := range scope.Sites {
+			if site == declared {
+				allowed = true
+			}
+		}
+		if !allowed {
+			return false
+		}
+	}
+	for _, entry := range manifest.Entries {
+		if !scopedEvent(scope, Event{WorkspaceID: manifest.WorkspaceID, Site: entry.Site}) {
+			return false
+		}
+	}
+	return true
 }
 func evidenceHash(raw []byte) string { hash := sha256.Sum256(raw); return hex.EncodeToString(hash[:]) }
 func evidenceStamp(at time.Time) string {
@@ -335,7 +406,8 @@ func (j *Journal) Preserve(ctx context.Context, scope Scope, id string, eventIDs
 		if metadata.InstallationID == "" || len(metadata.InstallationID) > 128 || metadata.ActorID == "" || len(metadata.ActorID) > 128 || strings.TrimSpace(metadata.Reason) == "" || len(metadata.Reason) > 2048 || len(metadata.CaseID) > 128 || len(metadata.CustodyReference) > 512 || len(scope.Sites) > 256 {
 			return fmt.Errorf("evidence acquisition requires bounded installation, actor, reason and scope")
 		}
-		if _, err = ParseQuery(metadata.Query); err != nil {
+		parsedQuery, err := ParseQuery(metadata.Query)
+		if err != nil {
 			return err
 		}
 		if metadata.Query != "" && (metadata.From.IsZero() || !metadata.To.After(metadata.From) || metadata.AsOf.IsZero()) {
@@ -357,6 +429,9 @@ func (j *Journal) Preserve(ctx context.Context, scope Scope, id string, eventIDs
 			completeness = "complete_frozen_census"
 		}
 		if existing, err := j.readEvidenceFile(ctx, scope.WorkspaceID, id); err == nil {
+			if !evidenceScopeAllowed(scope, existing.Manifest) {
+				return ErrEventNotFound
+			}
 			if existing.Manifest.CensusSHA256 != census || existing.Manifest.ActorID != metadata.ActorID || existing.Manifest.CaseID != metadata.CaseID || existing.Manifest.Reason != metadata.Reason || existing.Manifest.Query != metadata.Query || existing.Manifest.From != evidenceStamp(metadata.From) || existing.Manifest.To != evidenceStamp(metadata.To) || existing.Manifest.AsOf != evidenceStamp(metadata.AsOf) || existing.Manifest.InstallationID != metadata.InstallationID || existing.Manifest.CustodyReference != metadata.CustodyReference || existing.Manifest.Completeness != completeness {
 				return ErrIdentityConflict
 			}
@@ -378,6 +453,9 @@ func (j *Journal) Preserve(ctx context.Context, scope Scope, id string, eventIDs
 			}
 			if !scopedEvent(scope, event) {
 				return ErrEventNotFound
+			}
+			if !parsedQuery.Match(event, false) {
+				return fmt.Errorf("evidence event does not match frozen query")
 			}
 			if !metadata.From.IsZero() && event.Timestamp.Before(metadata.From) || !metadata.To.IsZero() && !event.Timestamp.Before(metadata.To) || !metadata.AsOf.IsZero() && event.ReceivedTimestamp.After(metadata.AsOf) {
 				return fmt.Errorf("evidence event falls outside frozen selection")
@@ -477,6 +555,9 @@ func (j *Journal) ReadEvidence(ctx context.Context, scope Scope, id string) (Evi
 	if err != nil {
 		return bundle, err
 	}
+	if !evidenceScopeAllowed(scope, bundle.Manifest) {
+		return EvidenceBundle{}, ErrEventNotFound
+	}
 	for _, entry := range bundle.Manifest.Entries {
 		if !scopedEvent(scope, Event{WorkspaceID: scope.WorkspaceID, Site: entry.Site}) {
 			return EvidenceBundle{}, ErrEventNotFound
@@ -545,6 +626,9 @@ func VerifyEvidenceWithCensus(bundle EvidenceBundle, expectedManifestSHA256 stri
 	originalTotal, normalizedTotal := 0, 0
 	var lastTimestamp, lastID string
 	for i, entry := range manifest.Entries {
+		if len(bundle.Records[i].OriginalBase64) > MaxEventBytes*4/3+8 || len(bundle.Records[i].NormalizedBase64) > (1<<20)*4/3+8 {
+			return result, ErrSearchBudget
+		}
 		if entry.Ordinal != strconv.Itoa(i) || !journalID.MatchString(entry.EventID) || seen[entry.EventID] || entry.PreviousHash != previous || bundle.Records[i].EventID != entry.EventID {
 			return result, fmt.Errorf("missing, duplicate or reordered evidence entry")
 		}
