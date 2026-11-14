@@ -30,7 +30,9 @@ func (s *Server) logAnalytics(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
 	defer cancel()
 	bucket := time.Minute
-	for req.To.Sub(req.From)/bucket > 480 { bucket *= 2 }
+	for req.To.Sub(req.From)/bucket > 480 {
+		bucket *= 2
+	}
 	analytics, err := backend.Analytics(ctx, req, bucket)
 	if err != nil {
 		logBackendFailure(w, err)

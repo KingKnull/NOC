@@ -34,6 +34,26 @@ paths. Phase 7 cannot compensate for missing earlier controls.
 
 ## Component checks that can run now
 
+The component evidence runner checks that named scenarios actually ran, records
+Go JSON test outcomes and vet exit codes, and compares source hashes before and
+after execution. It refuses to overwrite evidence and always keeps installed
+phase, lifecycle, capacity and production qualification false:
+
+```sh
+mkdir -p artifacts/verification/log-intelligence
+python3 scripts/qualify-log-contracts.py --go go \
+  --output artifacts/verification/log-intelligence/components-run-001.json
+```
+
+Use a new output filename for each execution. Exit `0` means its named component
+checks passed on unchanged source; exit `1` means failed/missing checks or changed
+source. Add `--require-live` after configuring `AETHER_LOG_TEST_URL` and
+`AETHER_LOG_TEST_PASSWORD` for an explicitly disposable actual backend. A skipped
+live test then returns exit `2` even when component checks pass. The runner never
+records credentials. A passed live subset does not verify the server version,
+full backend lifecycle, installed phases or production readiness; retain the
+independent version/digest/topology probes separately.
+
 These commands exercise existing source tests; the specific test names are
 required so a broad regular expression cannot silently miss an intended scenario.
 
