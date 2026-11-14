@@ -6,6 +6,10 @@ This audit inspects the working tree: Go API, workers and `nocctl`, the React co
 
 The row-level inventory remains [Enterprise Feature Gap Register v1.0](ENTERPRISE_FEATURE_GAP_REGISTER.md). This file is the current decision view of that inventory plus source checks made on 14 November 2026.
 
+## Subsequent implementation increment
+
+After this audit snapshot, REP-006 gained first-class acknowledgement cohort reporting and REP-007 gained separately reviewed restoration/resolution outcomes with scoped console/API/exports. Both remain **partial** in the current feature register: installed acceptance, scale and final verification are open. The baseline counts below describe the audit snapshot; the updated register has 175 missing, 75 partial and 59 implemented foundations. The user requested implementation without further tests. See [REPORTS_AND_EXPORTS.md](REPORTS_AND_EXPORTS.md) for contracts and [MISSING_FEATURE_TASKS.md](../MISSING_FEATURE_TASKS.md) for remaining work.
+
 ## Verdict
 
 The local engineering foundation is real. The enterprise product and every full-scope release gate are unfinished.

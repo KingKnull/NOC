@@ -33,9 +33,13 @@ Execution preference: implementation only from the user’s latest instruction; 
 
 - [x] Create this task file before new feature implementation; retain all 309 register IDs.
 - [x] REP-006 implementation: acknowledgement cohort API, exact intervals/durations, scoped metadata exports and console presentation are present. Full verification and installed qualification remain open.
-- [ ] REP-007 implementation: independently approved restoration and resolution outcome records, versioned separate KPI denominators, scoped exports and console workflow.
-- [ ] UI-014/local console recovery: expose browser offline status immediately, retire stale streams, and refresh current authorized state on reconnection.
-- [ ] Finish the current localhost qualification rerun and retain its failures and successful evidence separately.
+- [x] REP-007 implementation: independent outcome proposals/approvals, response-episode and grouped-signal binding, separate exact KPI denominators, metadata exports and incident/report console workflows. Verification is deferred.
+- [x] UI-014/local console recovery implementation: immediate browser offline status, stale-stream retirement and authorized snapshot refresh on reconnection. Full accessibility/installed qualification remains open.
+- [ ] Verification deferred by user: complete the localhost qualification rerun later. Existing failure evidence is retained; no further tests are scheduled in this work session.
+
+Implemented source for this increment: `backend/internal/platform/acknowledgement_reports.go`, `incident_outcomes.go`, `incident_outcome_reports.go`, firing paths, scoped `reports.go`, `frontend/src/IncidentOutcomePanel.tsx`, `OperationalPanels.tsx`, and `App.tsx`. Contracts: `api/openapi.json`; semantics: [REPORTS_AND_EXPORTS.md](docs/REPORTS_AND_EXPORTS.md). No migration is needed; outcome metadata lives in existing workspace-scoped incident records.
+
+Deferred verification: outcome proposal/approval separation, revoked author/site authority, episode/group changes, exact two-denominator aggregation, restricted evidence exports, and console forms. Earlier report checks do not verify the new outcome workflow. The prior acknowledgement SQL fixture also needs a real secondary workspace for its foreign-workspace check; a nonexistent UUID violates the cursor foreign key before report reads.
 
 Existing increments to verify before implementation: counter rates (DET-008) already have a monotonic uint64 foundation; reset/rollover/device semantics remain open. CI now exists in `.github/workflows/verify.yml`; accepted assurance and full security qualification remain open. The original recovery schema mismatch has source repairs; complete current-source restore evidence still needs verification.
 
@@ -1731,7 +1735,7 @@ Existing increments to verify before implementation: counter rates (DET-008) alr
 
 - [ ] **REP-006 — Mean time to acknowledge (MTTA)** · missing · v1 · effort M
 
-  Build: No first-class acknowledgment KPI/cohort reporting.
+  Build: First-class acknowledgement reporting is implemented with retained first-detection clocks, earliest exact-site human evidence, exact duration aggregation and scoped console/CSV. Installed acceptance, scale and final verification remain open.
 
   Acceptance: Measure eligible detection-to-human-ack intervals preserving escalation and unresolved cohorts.
 
@@ -1741,7 +1745,7 @@ Existing increments to verify before implementation: counter rates (DET-008) alr
 
 - [ ] **REP-007 — Mean time to restore or resolve (MTTR)** · missing · v1 · effort M
 
-  Build: No governed distinction between verified restoration and incident resolution metrics.
+  Build: Independently reviewed restoration/resolution outcomes and separate exact KPI cohorts are implemented. Full truth-model consistency, installed acceptance and new-workflow verification remain open.
 
   Acceptance: Report separately approved restore/resolve intervals and retain unverified/open incidents.
 

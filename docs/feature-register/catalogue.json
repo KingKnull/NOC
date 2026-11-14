@@ -52,7 +52,8 @@
     "Same-tab pending-batch reload/reauthentication recovery and complete-result validation now have focused Chromium evidence; full-console accessibility and installed workflows remain open.",
     "Watchdog readiness now requires challenge-v1 freshness. Gateway/separate-host commissioning remains open and TLS/nonce evidence cannot establish service recovery or collector truth.",
     "TanStack, Radix/Tailwind/ECharts, chi/sqlc/goose, Redis HA and other architecture-table choices must not be mistaken for current application dependencies or deployed services.",
-    "The 14 November decision audit confirms migrations through 021, but Go backup/census/proof/reconciliation checks still require schema 020 while updated SQL recovery gates require 021. Recovery rows remain partial pending compatibility implementation and genuine current-schema restore evidence."
+    "The 14 November decision audit confirms migrations through 021, but Go backup/census/proof/reconciliation checks still require schema 020 while updated SQL recovery gates require 021. Recovery rows remain partial pending compatibility implementation and genuine current-schema restore evidence.",
+    "14 November source increment: REP-006 acknowledgement cohorts and REP-007 separately reviewed restoration/resolution outcomes are now partial implementations with scoped API/console/exports. Full installed qualification remains open; later verification is deferred by user instruction."
   ],
   "lab_candidate": {
     "status": "Unqualified local authoring/lab candidate",
@@ -3298,7 +3299,11 @@
         "backend/internal/platform/metrics.go",
         "backend/internal/platform/reports_test.go",
         "docs/REPORTS_AND_EXPORTS.md",
-        "docs/PLATFORM_METRICS.md"
+        "docs/PLATFORM_METRICS.md",
+        "backend/internal/platform/acknowledgement_reports.go",
+        "backend/internal/platform/incident_outcomes.go",
+        "backend/internal/platform/incident_outcome_reports.go",
+        "frontend/src/IncidentOutcomePanel.tsx"
       ],
       "dependencies": [
         "Immutable eligible events/intervals and original timestamps",
@@ -3376,22 +3381,22 @@
         [
           "REP-006",
           "Mean time to acknowledge (MTTA)",
-          "missing",
+          "partial",
           "P1",
           "v1",
           "M",
-          "No first-class acknowledgment KPI/cohort reporting.",
+          "Retained first-detection clocks, earliest exact-site human acknowledgement cohorts, exact duration/rational means and scoped API/console/CSV are implemented. Full installed acceptance, scale and final verification remain open.",
           "Measure eligible detection-to-human-ack intervals preserving escalation and unresolved cohorts.",
           "Detection/ack timestamps, eligible cohorts and aggregate definitions."
         ],
         [
           "REP-007",
           "Mean time to restore or resolve (MTTR)",
-          "missing",
+          "partial",
           "P1",
           "v1",
           "M",
-          "No governed distinction between verified restoration and incident resolution metrics.",
+          "Independent restoration/resolution proposals and approvals, current response-episode/group binding and separate exact report denominators with scoped console/exports are implemented. New workflow verification, uniform truth-model coverage and installed acceptance remain open.",
           "Report separately approved restore/resolve intervals and retain unverified/open incidents.",
           "Verified recovery/resolution timestamps and versioned KPI formulas."
         ],
