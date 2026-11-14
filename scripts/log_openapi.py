@@ -39,8 +39,8 @@ def add_log_api(contract):
         "journal_boot_id": {"type": "string", "maxLength": 128}}
     schemas["LogCollectorMetadata"] = {"type": "object", "additionalProperties": False,
         "required": ["input_id", "input_generation", "observed_timestamp", "incomplete", "collection_mode", "start_offset", "end_offset"],
-        "properties": metadata_props,
-        "description": "Optional producer provenance, at most 4 KiB. Unknown/duplicate/null fields reject. UTC-equivalent observation times canonicalize; observations more than two minutes ahead reject, older data remains replayable. File offsets span the exact decoded byte length; journald offsets span one record and require cursor/boot ID. Incomplete status requires an allowed reason. Does not grant workspace/site/asset authority. Full canonical metadata remains in the protected original; search exposes its hash and collection flags."}
+        "properties": {**metadata_props,"sentinel":ref("SentinelLogProvenance")},
+        "description": "Optional producer provenance, at most 4 KiB. Native sentinel provenance is permitted only through the enrolled mTLS log route; legacy bearer ingestion rejects it. Unknown/duplicate/null fields reject. UTC-equivalent observation times canonicalize; observations more than two minutes ahead reject, older data remains replayable. File offsets span the exact decoded byte length; journald offsets span one record and require cursor/boot ID. Incomplete status requires an allowed reason. Does not grant workspace/site/asset authority. Full canonical metadata remains in the protected original; search exposes its hash and collection flags."}
     payload_fields = ["raw_message", "raw_base64", "event"]
     payload_choice = [{"required": [name], "not": {"anyOf": [{"required": [other]} for other in payload_fields if other != name]}} for name in payload_fields]
     item = {"type": "object", "additionalProperties": False, "required": ["event_id"],

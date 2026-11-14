@@ -120,7 +120,7 @@ func sentinelProjectionBatch(request sentinel.SampleRequest, row Object, offset 
 		for key, value := range m.Labels {
 			labels[key] = value
 		}
-		for key, value := range map[string]string{"__name__": "sentinel_" + strings.ReplaceAll(m.Name, ".", "_"), "tenant": Str(row, "workspace_id"), "site": Str(row, "site"), "asset_id": Str(row, "asset_id"), "source_id": Str(row, "source_id"), "agent_id": Str(row, "agent_id"), "producer_id": request.Sample.ProducerID, "collector": request.Sample.Collector, "sentinel_unit": m.Unit, "sentinel_kind": m.Kind} {
+		for key, value := range map[string]string{"__name__": "sentinel_" + strings.ReplaceAll(m.Name, ".", "_"), "tenant": Str(row, "workspace_id"), "workspace_id": Str(row, "workspace_id"), "connector_id": Str(row, "source_id"), "site": Str(row, "site"), "asset_id": Str(row, "asset_id"), "source_id": Str(row, "source_id"), "agent_id": Str(row, "agent_id"), "producer_id": request.Sample.ProducerID, "collector": request.Sample.Collector, "sentinel_unit": m.Unit, "sentinel_kind": m.Kind} {
 			labels[key] = value
 		}
 		sample := TelemetrySample{Metric: labels, Values: []float64{value}, Timestamps: []int64{request.Sample.ObservedAt.UnixMilli()}}

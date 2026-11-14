@@ -162,16 +162,10 @@ func (t *Tx) sourceNetworkSnapshot(ctx context.Context, source Object, m Members
 			if Str(f, "origin") != "network_point" || Str(f, "network_sha256") != Str(e.receipt, "network_sha256") {
 				return nil, ErrConflict
 			}
-			// Re-evaluate every explicit incident link's current site/audience.
-			f = Clone(f)
-			links := []Object{}
-			for _, link := range objectRows(f, "incident_links") {
-				inc, e := t.Get(ctx, "incidents", Str(link, "incident_id"))
-				if e == nil && visible(m, inc) && Str(inc, "site") == Str(source, "site") && (Str(link, "audience") != "restricted" || allowed(m, "configure")) {
-					links = append(links, link)
-				}
+			f, e2 = t.publicNetworkFinding(ctx, f, m)
+			if e2 != nil {
+				return nil, e2
 			}
-			f["incident_links"] = links
 			findings = append(findings, f)
 		}
 	}

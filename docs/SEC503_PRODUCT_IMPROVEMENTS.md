@@ -152,3 +152,13 @@ Retain the protocol reasoning and investigative methods; independently check cur
 Create original rules, fixtures, documentation, and training exercises from these lessons rather than packaging course slides, lab text, or datasets into the product.
 
 **Best first deliverable:** an incident investigation that explains a DNS/TLS failure and, when a qualified flow source is available, shows the traffic associated with the affected service. This directly supports ATLAS's infrastructure-intelligence purpose and gives operators a measurable improvement in diagnosis.
+
+**14 November 2026 localhost/offline increment:** shared asset/time investigation,
+reviewed IPFIX observation mappings, actual offline Zeek 9.0.1/Suricata 7.0.10
+metadata adapters, owned point findings, explicit coverage/loss disclosures,
+advisory exact record-size median/P95 baselines and original scored exercises
+are now implemented. The native engine → authenticated HTTPS → encrypted
+canonical journal/non-owner PostgreSQL → incident workflow was exercised in a
+disposable pilot. Live capture retrieval, production sensors, measured loss,
+forecasting and capacity/release qualification remain separate work. See
+[the runbook and retained evidence](LOCAL_SEC503_PILOT.md).

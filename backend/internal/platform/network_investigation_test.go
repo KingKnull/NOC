@@ -240,3 +240,35 @@ func TestNetworkResponseSharedAssetWithoutProbeAndMappingRevocation(t *testing.T
 		t.Fatal("stale mapping attribution retained", w.Code, w.Body.String())
 	}
 }
+
+func TestNetworkRestrictedLinkReasonAndReferenceRemainScoped(t *testing.T) {
+	f, _ := newLogsFixture(t)
+	var incident Object
+	err := f.store.With(context.Background(), CoreWorkspace, func(tx *Tx) error {
+		incident = NewObject(tx.now, Object{"site": "Tripoli DC", "summary": "Restricted original fixture"})
+		if e := tx.Put(context.Background(), "incidents", incident, 0); e != nil {
+			return e
+		}
+		finding := Object{"site": "Tripoli DC", "incident_links": []Object{{"incident_id": Str(incident, "id"), "audience": "restricted"}}, "timeline": []Object{{"action": "link-incident", "audience": "restricted", "reason": "restricted link narrative"}, {"action": "acknowledge", "audience": "operational", "reason": "public receipt review"}}}
+		m := Membership{ID: CoreWorkspace, Role: "operator", State: "active", Sites: []string{"Tripoli DC"}}
+		public, e := tx.publicNetworkFinding(context.Background(), finding, m)
+		if e != nil {
+			return e
+		}
+		if len(objectRows(public, "incident_links")) != 0 || len(objectRows(public, "timeline")) != 1 || strings.Contains(string(Marshal(public)), "restricted link narrative") {
+			t.Fatal("restricted finding link/history exposed", public)
+		}
+		m.Role = "lead"
+		public, e = tx.publicNetworkFinding(context.Background(), finding, m)
+		if e != nil {
+			return e
+		}
+		if len(objectRows(public, "incident_links")) != 1 || len(objectRows(public, "timeline")) != 2 {
+			t.Fatal("current review authority lost", public)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
