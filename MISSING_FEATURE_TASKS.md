@@ -91,6 +91,10 @@ Existing increments to verify before implementation: counter rates (DET-008) alr
 
   Build: Capture, alarms, signed repair/release/backout controls and reviewed retries exist. Optional immutable local storage policy now stops/fences managed writers on pressure/unverified inspection, contains supervisor death and requires fresh explicit resume without altering WAL. Installed Telegraf synthetic native-restart evidence exists. Hard quotas/reserve, postbackout reconciliation, real authority/custody, API/store delivery and outage/loss/drain qualification remain incomplete.
 
+  Native follow-up: [SEN-STORAGE-001](docs/reports/SENTINEL-NATIVE-STORAGE-PRESSURE.md) fixes only current-writer known-unpublished staging and passes six actual isolated tmpfs byte/inode ENOSPC plus SIGKILL/restart queue cases. Admitted metric/log/software originals/keys/checkpoints stay unchanged; local receipts are synthetic. Implementation `IMPLEMENTED`, verification `PASSED` for the declared frozen scope, qualification `PILOT_VALIDATED` only for kernel/process queues. Full TEL-003 remains partial/unqualified: enrolled daemon/store pressure/replay, durable rejected/loss accounting, long/fleet fairness, media/power/host/key loss and signed releases still require acceptance. Blocker `NONE` for safe lab continuation; next: enrolled bounded-pressure and prolonged replay with actual stores/live-data fairness.
+
+  Enrolled native follow-up: [SEN-STORAGE-002](docs/reports/SENTINEL-ENROLLED-STORAGE-PRESSURE.md) passes two actual separate-daemon/private-tmpfs byte/inode ENOSPC/restart cases through mTLS, non-owner PostgreSQL30 durable receipts/protected originals and VictoriaMetrics historical queries. Final installed004 runner/test exit0, zero skips/no timeout/complete cleanup;318 scoped race events/two excluded skips, six independent kernel cases and two parser tests pass. Implementation `IMPLEMENTED`, verification `PASSED`, qualification `PILOT_VALIDATED` for three admitted metric samples through an embedded API. This supersedes the enrolled bounded metric portion above only; full TEL-003 remains partial/unqualified. Durable capacity/rejection/loss accounting, installed logs/typed pressure, extended/fleet replay fairness/resources, media/power/host/key/coordinated recovery and signed distribution remain open. Blocker `NONE`; next: implement durable rejection accounting with explicit disk-full failure semantics before extended replay qualification. Source archives and failed runner history are hash-pinned; concurrent source changes inherit no qualification.
+
   Acceptance: Restart during a bounded outage, retain accepted samples and expose exact loss/backlog limits.
 
   Data/API: Buffer configuration approvals, backlog/loss measurements and durable replay cursors.
@@ -3007,8 +3011,63 @@ These tasks qualify existing foundations. Do not replace working modules solely 
 
 14 November 2026, found during [ENG-004](task.md#eng-004--professional-readme). These are documentation/release follow-ups outside the README rewrite; they do not change catalogue IDs, baseline counts or product qualification.
 
-- [ ] Repair log subsystem deployment guidance. `docs/log-intelligence/README.md` and `docs/log-intelligence/INGESTION.md` refer to `DEPLOYMENT.md`, but that file is absent. Reconcile the actual listener/store configuration and existing deployment profiles, then supply the missing guide or correct its references. Implementation: `NOT_STARTED`. Verification: `PASSED` for source-reference/file-existence inspection only. Qualification: `NOT_APPLICABLE`. Blocker: `NONE`. Evidence: inspected source references, missing filesystem path, initial README checker failure; the root README now uses the existing ingestion guide. Next action: inspect current log startup/profile variables and repair the subsystem deployment documentation.
+- [x] Repair log subsystem deployment guidance. The missing [deployment guide](docs/log-intelligence/DEPLOYMENT.md) now documents local development provisioning/startup, protected spool/key/password permissions, quotas, retained-secret recovery and the existing isolated Compose/syslog profiles. Implementation: `IMPLEMENTED`. Verification: `PASSED` for affected links/commands and the local configuration/service checks in [LOG-LOCAL-001](task.md#log-local-001--local-log-store-and-protected-spool--14-november-2026); Compose commands are source-reconciled, not deployed in this increment. Qualification: `NOT_APPLICABLE` for documentation. Blocker: `NONE`. Evidence: guide, development navigation and actual local-service report; the earlier absent-file inspection remains historical. Next action: documentation repair complete; installed source/recovery/production gates remain separate.
 - [ ] Declare repository-wide licensing before distribution. No root project license is present; retained third-party code includes its own license. Implementation: `NOT_STARTED`. Verification: `PASSED` for root/tracked-notice inspection only. Qualification: `NOT_APPLICABLE`. Blocker: project owner's licensing decision. Evidence: root file inspection and `git ls-files '*LICENSE*' '*License*' '*NOTICE*' '*COPYING*'` show the retained Telegraf WAL license without a project-wide declaration. Next action: obtain the owner's license/distribution decision and reconcile it with dependency notices; do not infer terms from private package metadata or third-party notices.
+
+## Operator refinements from the supplied Elastic screens
+
+14–15 November 2026. The user's subsequent “do them all” authorized four bounded
+extensions of existing log/alert/inventory/incident work. No catalogue IDs were
+added. [Screen assessment](docs/reports/ELASTIC-SENTINEL-REFERENCE-REVIEW.md)
+retains original image hashes; the [implementation report](docs/reports/OPERATOR-EXPLORATION-REFINEMENTS.md)
+and OPS-UI-001 in [task.md](task.md) retain source-bound verification and limits.
+
+- [x] Extend Log Explorer with an authorized searchable field catalogue,
+  selected columns and a histogram tied to its exact query/time/snapshot.
+  Implementation: `IMPLEMENTED` for normalized/page-observed fields, selected
+  columns, page statistics and exact query/time/as-of histogram brushing.
+  Verification: `PASSED` for component/browser and actual localhost indexed
+  query scope in the report. Qualification: `PILOT_VALIDATED` for that scope.
+  Blocker: `NONE`. Next action: complete human operator acceptance; fleet-wide
+  field discovery/aggregation is outside this bounded page contract.
+- [x] Add scoped rule-health counts and rule/group filters to Alerts;
+  distinguish disabled, errors, suppression and unknown coverage.
+  Implementation: `IMPLEMENTED` for bounded authorized log/numeric/evidence-gap
+  configuration/evaluation counts and persisted rule/group queue identities.
+  Verification: `PASSED` for scope/unknown/error tests, browser filters and actual
+  localhost configured-rule queries. Qualification: `PILOT_VALIDATED` within
+  that declared scope. Blocker: `NONE`. Next action: operator acceptance;
+  enabled configuration does not certify monitoring coverage.
+- [x] Add a metric grid/table for infrastructure using actual per-host values,
+  units, site authorization and freshness; preserve absent/stale states.
+  Implementation: `IMPLEMENTED` for paged approved Linux Telegraf total-CPU
+  busy/memory-percent queries, with four concurrent reads and table alternative.
+  Verification: `PASSED` for identity/unit/ambiguity/zero checks and actual VM
+  query/display scope. Qualification: `PILOT_VALIDATED` for labeled localhost
+  telemetry fixtures, not real sampling/fleet capacity. Blocker: `NONE` within
+  this contract. Next action: separately define native/fleet metric support.
+- [x] Extend incidents with reviewed templates and ownership/status/priority
+  filters. Implementation: `IMPLEMENTED` using existing versioned runbooks,
+  independent current review, expiry/retirement and retained incident provenance.
+  Verification: `PASSED` for stale/self-review/cross-site/revoked/expiry negatives,
+  SQL/memory paging and actual PG/browser persistence/reload/retirement scope.
+  Qualification: `PILOT_VALIDATED` for that localhost scope. Blocker: `NONE`.
+  Next action: independently reviewed human response-workflow acceptance.
+- [ ] Add cohort-defined incident closure summaries. Implementation:
+  `NOT_STARTED`. Verification: `NOT_RUN`. Qualification: `UNQUALIFIED`.
+  Blocker: reviewed duration/cohort/reopen contract. Next action: define the
+  cohort and clock semantics against existing incident reports before building
+  duration statistics; this is separate from the completed template increment.
+- [ ] Qualify a general protected-original-to-index rebuild/census. This
+  SEC503 increment repairs definitely missing network copies on authorized
+  exact replay; it does not discover every lost copy, rebuild all log sources,
+  rewrite existing older projections or certify multi-store restore.
+  Implementation: `NOT_STARTED` for general rebuild. Verification: `PARTIAL`
+  — real VictoriaLogs crash/replay evidence establishes the bounded network
+  repair path only. Qualification: `UNQUALIFIED`. Blocker: reviewed restore,
+  retention, source scope and complete census contract. Next action: design a
+  bounded audited rebuild from existing originals and receipts without adding
+  a second authoritative store. Evidence: [SEC503 report](docs/reports/SEC503-REAL-STORE.md).
 
 ## Work log
 
@@ -3016,3 +3075,14 @@ These tasks qualify existing foundations. Do not replace working modules solely 
 | --- | --- | --- | --- |
 | 2026-11-14 | Backlog creation | Complete | This file; all 309 IDs retained and 250 implementation tasks listed |
 | 2026-11-14 | REP-006 | Next | First new feature selected because acknowledgement, scope and reporting foundations already exist |
+| 2026-11-15 | ENG-002 / SEN-FIM-INCIDENT-030 | IMPLEMENTED; scoped verification PASSED; bounded PILOT_VALIDATED | [Actual-process incident/retry/rollback report](docs/reports/SENTINEL-FIM-INCIDENTS.md); full Linux/platform remains unqualified |
+
+### Recorded incident follow-up
+
+ENG-002 / INC-PRIORITY-VALIDATION: implementation `NOT_STARTED`, verification
+`NOT_RUN`, qualification `UNQUALIFIED`, blocker `NONE`. The existing generic
+incident creation branch in `backend/internal/platform/actions.go` uses substring
+priority matching and can accept a multi-value string. The FIM incident endpoint
+now enforces one exact enum value. Next action: tighten generic incident validation
+and verify a bounded ordinary-create API regression. This source-inspected gap is
+separate from the completed FIM incident slice and active storage qualification.

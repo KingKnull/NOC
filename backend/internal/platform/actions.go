@@ -82,6 +82,18 @@ func (s *Server) create(w http.ResponseWriter, r *http.Request) {
 			return cacheErr
 		}
 		if found {
+			if kind == "incidents" && Str(body, "template_id") != "" {
+				preset, e := t.Get(r.Context(), "runbooks", Str(body, "template_id"))
+				if e != nil {
+					return e
+				}
+				if e = t.incidentTemplateAuthority(r.Context(), m, preset); e != nil {
+					return e
+				}
+				if Num(preset, "version") != Num(cached, "template_version") {
+					return ErrConflict
+				}
+			}
 			if kind == "oncall_schedules" {
 				current, err := t.Get(r.Context(), kind, Str(cached, "id"))
 				if err != nil {
@@ -222,7 +234,12 @@ func (s *Server) createResource(ctx context.Context, t *Tx, p Principal, m Membe
 			o["measurement_note"] = "Service health requires an approved service-level signal."
 		}
 	case "incidents":
-		o, err = cleanFields(body, "summary", "priority", "alert_id", "description", "service", "site")
+		o, err = cleanFields(body, "summary", "priority", "alert_id", "description", "service", "site", "template_id", "template_version")
+		if err == nil {
+			delete(o, "template_id")
+			delete(o, "template_version")
+			err = t.applyIncidentTemplate(ctx, m, o, body)
+		}
 		if err == nil {
 			err = required(o, "summary", "priority")
 		}
@@ -236,6 +253,11 @@ func (s *Server) createResource(ctx context.Context, t *Tx, p Principal, m Membe
 			}
 			o["site"] = Str(alert, "site")
 			o["service"] = Str(alert, "service")
+			if Str(body, "template_id") != "" {
+				if err = t.applyIncidentTemplate(ctx, m, o, body); err != nil {
+					return nil, err
+				}
+			}
 		}
 		if err == nil {
 			all, e := t.All(ctx, "incidents")
@@ -272,6 +294,10 @@ func (s *Server) createResource(ctx context.Context, t *Tx, p Principal, m Membe
 			o["requester"] = p.Name
 		}
 	case "runbooks":
+		if Str(body, "record_type") == "incident_template" {
+			o, err = createIncidentTemplate(t, p, m, body)
+			break
+		}
 		o, err = cleanFields(body, "name", "summary", "content", "risk", "site")
 		if err == nil {
 			err = required(o, "name", "content", "risk")
@@ -377,6 +403,12 @@ func (s *Server) createResource(ctx context.Context, t *Tx, p Principal, m Membe
 func (s *Server) action(w http.ResponseWriter, r *http.Request) {
 	action := r.PathValue("action")
 	permission := "write"
+	if r.PathValue("kind") == "runbooks" && action == "template-approve" {
+		permission = "approve"
+	}
+	if r.PathValue("kind") == "runbooks" && action == "template-retire" {
+		permission = "configure"
+	}
 	if r.PathValue("kind") == "problems" && action != "note" && action != "task-transition" {
 		permission = "engineer"
 	}
@@ -502,6 +534,8 @@ func (s *Server) action(w http.ResponseWriter, r *http.Request) {
 		keys = collectorRepairFields[action]
 	}
 	switch kind + ":" + action {
+	case "runbooks:template-approve", "runbooks:template-retire":
+		keys = []string{"reason"}
 	case "alerts:assign-owner", "incidents:assign-owner":
 		keys = []string{"owner_id", "reason"}
 	case "notifications:reconcile-propose":
@@ -733,6 +767,15 @@ func (s *Server) action(w http.ResponseWriter, r *http.Request) {
 			return cacheErr
 		}
 		if found {
+			if kind == "runbooks" && (action == "template-approve" || action == "template-retire") {
+				current, e := t.Get(r.Context(), kind, id)
+				if e != nil {
+					return e
+				}
+				if !visible(m, current) || Num(current, "version") != Num(cached, "version") {
+					return ErrConflict
+				}
+			}
 			if repairAction {
 				current, err := t.Get(r.Context(), kind, id)
 				if err != nil {
@@ -777,6 +820,10 @@ func (s *Server) action(w http.ResponseWriter, r *http.Request) {
 		}
 		result = object
 		switch kind + ":" + action {
+		case "runbooks:template-approve", "runbooks:template-retire":
+			if e = t.reviewIncidentTemplate(r.Context(), p, m, object, body, action); e != nil {
+				return e
+			}
 		case "connectors:collector-repair-fence", "connectors:collector-repair-refresh", "connectors:collector-repair-propose", "connectors:collector-repair-approve", "connectors:collector-repair-execution", "connectors:collector-repair-release", "connectors:collector-repair-cancel":
 			if e = t.applyCollectorRepair(r.Context(), object, p, action, body); e != nil {
 				return e

@@ -80,6 +80,17 @@ func Normalize(raw []byte, opts NormalizeOptions) (Event, error) {
 			e.IngestionMetadata["parse_error"] = err.Error()
 		}
 	} else {
+		if bytes.HasPrefix(trimmed, []byte("Start-Date:")) || bytes.HasPrefix(trimmed, []byte("Log started on:")) {
+			header := strings.SplitN(string(trimmed), "\n", 2)[0]
+			_, value, _ := strings.Cut(header, ":")
+			value = strings.Join(strings.Fields(value), " ")
+			parseLogTimestamp(&e, value, opts.Location)
+			e.Application = "apt"
+			e.ParserName = "apt"
+			if e.IngestionMetadata["timestamp_status"] == "parsed" {
+				e.ParseStatus = "parsed"
+			}
+		}
 		// rsyslog file output commonly omits PRI but retains the BSD header.
 		if len(text) >= 16 && text[3] == ' ' && text[6] == ' ' && text[9] == ':' && text[12] == ':' {
 			_ = parseBSD(&e, text, opts)
@@ -87,6 +98,7 @@ func Normalize(raw []byte, opts NormalizeOptions) (Event, error) {
 			_ = parseISOLogFile(&e, text, opts)
 		}
 	}
+	ProjectNetworkMetadata(&e)
 	classifyLog(&e)
 	if !e.Timestamp.Equal(e.ReceivedTimestamp) {
 		if e.Timestamp.After(e.ReceivedTimestamp.Add(opts.MaxClockSkew)) {

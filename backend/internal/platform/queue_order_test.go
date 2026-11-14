@@ -247,6 +247,10 @@ func TestQueueOrderProductionSQLMatchesModel(t *testing.T) {
 			row["owner"] = []string{"Maya", "", "علي", "Zoe", strings.Repeat("ش", 300), "Maya", "Maya"}[i-1]
 			row["updated_at"] = []string{"bad", "2026-11-04T12:00:00.0000004Z", "2026-11-04T12:00:00.0000006Z", Stamp(now.Add(-time.Hour)), "9999-12-31T23:59:59.9999999Z", Stamp(now), Stamp(now)}[i-1]
 			row["created_at"] = []string{"bad", Stamp(now.Add(-time.Hour)), Stamp(now), "0001-01-01T00:00:00Z", Stamp(now), Stamp(now), Stamp(now)}[i-1]
+			if i == 2 || i == 3 {
+				row["origin"] = "logs"
+				row["log_rule_id"] = "72000000-0000-4000-8000-000000000001"
+			}
 			if i == 6 {
 				row["acknowledged"] = true
 			}
@@ -262,7 +266,7 @@ func TestQueueOrderProductionSQLMatchesModel(t *testing.T) {
 	for i, clock := range []string{Stamp(now.Add(-time.Minute)), "bad", Stamp(now.Add(time.Minute)), "2026-11-04T12:00:00.0000006Z"} {
 		queuePut(t, f, "notifications", queueObject(now, Object{"alert_id": fmt.Sprintf("71000000-0000-4000-8000-%012d", i+1), "site": "Tripoli DC", "stage": 0, "ack_deadline_at": clock}))
 	}
-	queuePut(t, f, "incidents", queueObject(now, Object{"summary": "WAN incident", "site": "Tripoli DC", "state": "open", "priority": "P1", "owner": "Maya"}))
+	queuePut(t, f, "incidents", queueObject(now, Object{"summary": "WAN incident", "site": "Tripoli DC", "state": "open", "priority": "P1", "owner": "Maya", "owner_id": BootstrapUser}))
 	var sql strings.Builder
 	for _, table := range []string{"alerts", "notifications", "incidents"} {
 		fmt.Fprintf(&sql, "CREATE TABLE %s(workspace_id uuid,id uuid,data jsonb);\n", table)
@@ -286,31 +290,36 @@ func TestQueueOrderProductionSQLMatchesModel(t *testing.T) {
 			if !validPageSort(table, order) {
 				continue
 			}
-			options := PageOptions{Sort: order, Limit: 3, AllowedSites: []string{"Tripoli DC"}}
-			for pageNumber := 0; pageNumber < 2; pageNumber++ {
-				expected := queuePage(t, f, table, options)
-				keys, _ := decodeOrderedCursor(options.Cursor, queueScope(CoreWorkspace, table, options), order)
-				query := orderedPageSQL(table, order)
-				keyLiteral := "NULL::text[]"
-				if keys != nil {
-					parts := []string{}
-					for _, key := range keys {
-						parts = append(parts, "'"+strings.ReplaceAll(key, "'", "''")+"'")
+			for _, refinement := range []PageOptions{{}, {OwnerID: BootstrapUser, Priority: "P1"}, {OwnerID: "unassigned"}, {Group: "logs"}, {RuleID: "72000000-0000-4000-8000-000000000001"}} {
+				options := refinement
+				options.Sort = order
+				options.Limit = 3
+				options.AllowedSites = []string{"Tripoli DC"}
+				for pageNumber := 0; pageNumber < 2; pageNumber++ {
+					expected := queuePage(t, f, table, options)
+					keys, _ := decodeOrderedCursor(options.Cursor, queueScope(CoreWorkspace, table, options), order)
+					query := orderedPageSQL(table, order)
+					keyLiteral := "NULL::text[]"
+					if keys != nil {
+						parts := []string{}
+						for _, key := range keys {
+							parts = append(parts, "'"+strings.ReplaceAll(key, "'", "''")+"'")
+						}
+						keyLiteral = "ARRAY[" + strings.Join(parts, ",") + "]::text[]"
 					}
-					keyLiteral = "ARRAY[" + strings.Join(parts, ",") + "]::text[]"
-				}
-				values := []string{"'" + CoreWorkspace + "'::uuid", "''", "''", "''", "ARRAY['Tripoli DC']::text[]", "''", "''", "''", "3", "false", "''", "''", "'" + Stamp(now) + "'::timestamptz", keyLiteral}
-				for i := 14; i >= 1; i-- {
-					query = strings.ReplaceAll(query, fmt.Sprintf("$%d", i), values[i-1])
-				}
-				ids := []string{}
-				for _, row := range expected.Items {
-					ids = append(ids, Str(row, "id"))
-				}
-				fmt.Fprintf(&sql, "DO $check$ DECLARE actual jsonb; BEGIN SELECT coalesce(jsonb_agg(data->>'id'),'[]'::jsonb) INTO actual FROM (%s) page; IF actual <> '%s'::jsonb THEN RAISE EXCEPTION 'queue parity failed %s %s: %%',actual; END IF; END $check$;\n", query, string(Marshal(ids)), table, order)
-				options.Cursor = expected.NextCursor
-				if options.Cursor == "" {
-					break
+					values := []string{"'" + CoreWorkspace + "'::uuid", "''", "''", "''", "ARRAY['Tripoli DC']::text[]", "''", "''", "''", "3", "false", "''", "''", "'" + Stamp(now) + "'::timestamptz", keyLiteral, "'" + options.OwnerID + "'", "'" + options.Priority + "'", "'" + options.RuleID + "'", "'" + options.Group + "'"}
+					for i := len(values); i >= 1; i-- {
+						query = strings.ReplaceAll(query, fmt.Sprintf("$%d", i), values[i-1])
+					}
+					ids := []string{}
+					for _, row := range expected.Items {
+						ids = append(ids, Str(row, "id"))
+					}
+					fmt.Fprintf(&sql, "DO $check$ DECLARE actual jsonb; BEGIN SELECT coalesce(jsonb_agg(data->>'id'),'[]'::jsonb) INTO actual FROM (%s) page; IF actual <> '%s'::jsonb THEN RAISE EXCEPTION 'queue parity failed %s %s: %%',actual; END IF; END $check$;\n", query, string(Marshal(ids)), table, order)
+					options.Cursor = expected.NextCursor
+					if options.Cursor == "" {
+						break
+					}
 				}
 			}
 		}

@@ -12,6 +12,23 @@ func logParseOptions() NormalizeOptions {
 	return NormalizeOptions{EventID: "event-one", WorkspaceID: "workspace-authenticated", Site: "tripoli", SourceID: "source-authenticated", SourceName: "Linux01", SourceType: "linux", PeerIP: "192.0.2.10", ReceivedAt: time.Date(2026, 1, 1, 0, 1, 0, 0, time.UTC)}
 }
 
+func TestNormalizeAPTHistoryKeepsHistoricalClockAndExactOriginal(t *testing.T) {
+	options := logParseOptions()
+	options.ReceivedAt = time.Date(2026, 11, 15, 0, 0, 0, 0, time.UTC)
+	options.Location = time.FixedZone("host", 2*60*60)
+	for _, header := range []string{"Start-Date: 2026-06-01  02:00:00", "Log started on: 2026-06-01  02:00:00"} {
+		raw := []byte(header + "\nCommandline: apt install example\nEnd-Date: 2026-06-01  02:01:00\n")
+		event, err := Normalize(raw, options)
+		if err != nil || event.Timestamp != time.Date(2026, 6, 1, 0, 0, 0, 0, time.UTC) || event.IngestionMetadata["timestamp_status"] != "parsed" || event.IngestionMetadata["late_arrival"] != true {
+			t.Fatal("historic apt clock lost", err, event.Timestamp, event.IngestionMetadata)
+		}
+		original, _ := base64.StdEncoding.DecodeString(event.RawBase64)
+		if !bytes.Equal(original, raw) {
+			t.Fatal("apt original changed")
+		}
+	}
+}
+
 func TestNormalizeRFC3164YearAndSSH(t *testing.T) {
 	raw := []byte("<38>Dec 31 23:59:59 server01 sshd[234]: Failed password for invalid user admin from 198.51.100.4 port 33534 ssh2")
 	e, err := Normalize(raw, logParseOptions())

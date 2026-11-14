@@ -297,6 +297,9 @@ export type OperationalReport = {
   measurement_note: string;
   summary: Record<string, unknown>;
   items: Entity[];
+  formula_version?: string;
+  truncated?: boolean;
+  row_limit_per_collection?: number;
 };
 export type SharedViewDefinition = {
   schema_version: 1;

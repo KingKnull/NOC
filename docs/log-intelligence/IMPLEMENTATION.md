@@ -23,6 +23,15 @@ commands and source identities in release artifacts after integration stabilizes
 
 ## Phase tracking
 
+Local commissioning follow-up,15 November: the current development console now
+has protected local storage and a real enrolled API-log source. The
+[local Sentinel runbook](../sentinel/LOCAL-API-LOGS.md) and
+[task record](../../task.md#sentinel-local-001--enrolled-local-api-log-collection--15-november-2026)
+retain13 focused tests and10 actual TLS/approval/original/index/normal-restart/
+scope/key/queue checks. Actual API startup events and two labeled smoke markers
+are indexed; the queue drained. This qualifies that local configuration and
+collection path only, not the remaining phase acceptance below.
+
 | Phase | State | Acceptance still to resolve |
 |---|---|---|
 | 0 Repository audit | Findings recorded | Complete current-source regression review and installed dependency baseline |

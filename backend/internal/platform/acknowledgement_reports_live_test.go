@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/jackc/pgx/v5"
 )
 
 func TestAcknowledgementReportLivePGXScopedProjectionAndBudget(t *testing.T) {
@@ -72,7 +74,20 @@ func TestAcknowledgementReportLivePGXScopedProjectionAndBudget(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.With(ctx, ID(), func(tx *Tx) error {
+	// Store.With serializes against a workspace cursor, so an RLS negative needs
+	// a real foreign workspace rather than failing its cursor foreign key first.
+	foreign := ID()
+	ownerURL := *origin
+	ownerURL.Path = "/" + store.Pool.Config().ConnConfig.Database
+	owner, err := pgx.Connect(ctx, ownerURL.String())
+	if err != nil {
+		t.Fatal("disposable report fixture owner unavailable")
+	}
+	defer owner.Close(context.Background())
+	if _, err := owner.Exec(ctx, `INSERT INTO workspaces(id,name) VALUES($1,'Foreign report fixture')`, foreign); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.With(ctx, foreign, func(tx *Tx) error {
 		rows, err := tx.reportRows(ctx, "alerts", Membership{}, "")
 		if err == nil && len(rows) != 0 {
 			t.Fatal("foreign workspace report leaked")

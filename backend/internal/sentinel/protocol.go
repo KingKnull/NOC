@@ -45,6 +45,33 @@ type EnrollmentResponse struct {
 	ConfigSHA256   string    `json:"config_sha256"`
 }
 
+type RenewalRequest struct {
+	ProtocolVersion int    `json:"protocol_version"`
+	RequestID       string `json:"request_id"`
+	PreviousSHA256  string `json:"previous_sha256"`
+	CSRPEM          string `json:"csr_pem"`
+}
+type RenewalResponse struct {
+	RequestID           string             `json:"request_id"`
+	PreviousSHA256      string             `json:"previous_sha256"`
+	Generation          string             `json:"generation"`
+	State               string             `json:"state"`
+	CaptureCertificates []string           `json:"capture_certificates"`
+	Identity            EnrollmentResponse `json:"identity"`
+}
+type RenewalActivation struct {
+	ProtocolVersion int    `json:"protocol_version"`
+	RequestID       string `json:"request_id"`
+	PreviousSHA256  string `json:"previous_sha256"`
+}
+type RenewalActivationResponse struct {
+	RequestID         string `json:"request_id"`
+	AgentID           string `json:"agent_id"`
+	Generation        string `json:"generation"`
+	CertificateSHA256 string `json:"certificate_sha256"`
+	State             string `json:"state"`
+}
+
 type SampleRequest struct {
 	EventID string `json:"event_id"`
 	Sample  Sample `json:"sample"`
@@ -58,21 +85,25 @@ type SampleReceipt struct {
 }
 
 type HeartbeatRequest struct {
-	ProtocolVersion       int        `json:"protocol_version"`
-	ProducerID            string     `json:"producer_id"`
-	BootID                string     `json:"boot_id,omitempty"`
-	ObservedAt            time.Time  `json:"observed_at"`
-	AppliedConfigRevision string     `json:"applied_config_revision"`
-	AppliedConfigSHA256   string     `json:"applied_config_sha256"`
-	Queue                 QueueStats `json:"queue"`
-	Logs                  *LogHealth `json:"logs,omitempty"`
+	ProtocolVersion       int             `json:"protocol_version"`
+	ProducerID            string          `json:"producer_id"`
+	BootID                string          `json:"boot_id,omitempty"`
+	ObservedAt            time.Time       `json:"observed_at"`
+	AppliedConfigRevision string          `json:"applied_config_revision"`
+	AppliedConfigSHA256   string          `json:"applied_config_sha256"`
+	Queue                 QueueStats      `json:"queue"`
+	Logs                  *LogHealth      `json:"logs,omitempty"`
+	Renewal               *RenewalHealth  `json:"renewal,omitempty"`
+	Software              *SoftwareHealth `json:"software,omitempty"`
+	FileIntegrity         *FIMHealth      `json:"file_integrity,omitempty"`
 }
 type QueueStats struct {
-	Events    int    `json:"events"`
-	Bytes     int64  `json:"bytes"`
-	MaxEvents int    `json:"max_events"`
-	MaxBytes  int64  `json:"max_bytes"`
-	State     string `json:"state"`
+	Events             int                 `json:"events"`
+	Bytes              int64               `json:"bytes"`
+	MaxEvents          int                 `json:"max_events"`
+	MaxBytes           int64               `json:"max_bytes"`
+	State              string              `json:"state"`
+	CapacityAccounting *CapacityAccounting `json:"capacity_accounting,omitempty"`
 }
 type HeartbeatResponse struct {
 	AgentID               string    `json:"agent_id"`

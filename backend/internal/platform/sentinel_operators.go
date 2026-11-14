@@ -97,7 +97,15 @@ func (s *Server) sentinelAgentDetail(w http.ResponseWriter, r *http.Request) {
 				configs = append(configs, sentinelPublic(row))
 			}
 		}
-		result = Object{"agent": sentinelPublic(agent), "configurations": configs}
+		history, err := t.sentinelCertificates(r.Context(), agent)
+		if err != nil {
+			return err
+		}
+		certificates := []Object{}
+		for _, row := range history {
+			certificates = append(certificates, sentinelPublic(row))
+		}
+		result = Object{"agent": sentinelPublic(agent), "configurations": configs, "certificates": certificates}
 		return nil
 	})
 	if err != nil {

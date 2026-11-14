@@ -186,8 +186,9 @@ func lockedDirectory(path, lockName string) (*os.File, *os.File, error) {
 	return directory, lock, nil
 }
 
-// atomicPrivateWrite publishes only a fully fsynced private file. Failed/temp
-// originals remain for inspection; callers fail closed after uncertain writes.
+// atomicPrivateWrite publishes only a fully fsynced private file. Known failures
+// before publication clean only this writer's staging; publication ambiguity and
+// unknown staging remain for inspection. Callers still fail closed on failure.
 func atomicPrivateWrite(directory *os.File, name string, raw []byte, replace bool) error {
 	id, err := newUUID()
 	if err != nil {
@@ -206,11 +207,12 @@ func atomicPrivateWrite(directory *os.File, name string, raw []byte, replace boo
 		err = f.Sync()
 	}
 	closeErr := f.Close()
-	if err != nil {
-		return err
-	}
-	if closeErr != nil {
-		return closeErr
+	if err != nil || closeErr != nil {
+		// No link/rename has been attempted: this exact exclusive staging file
+		// cannot be an admitted original. Never apply this cleanup after a
+		// publication attempt, or during startup to another writer's staging.
+		removeErr := syscall.Unlinkat(int(directory.Fd()), temp)
+		return errors.Join(err, closeErr, removeErr, directory.Sync())
 	}
 	if replace {
 		err = syscall.Renameat(int(directory.Fd()), temp, int(directory.Fd()), name)

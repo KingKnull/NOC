@@ -112,6 +112,52 @@ func TestFileOffsetsAndIdenticalOccurrencesSurviveRestart(t *testing.T) {
 	}
 }
 
+func TestArchivedPrefixBoundaryCapturesNewLinesAndRotationsWithoutSkipping(t *testing.T) {
+	opts := testOptions(t)
+	store := testStore(t, opts)
+	path := filepath.Join(t.TempDir(), "service.log")
+	archived := []byte("retained separately\n")
+	write(t, path, append(append([]byte{}, archived...), []byte("new arrival\n")...))
+	input := FileInput{ID: "service", Path: path, MaxLines: 1, AssemblyTimeoutSeconds: 1, Mode: "live_recovery", InitialOffset: int64(len(archived)), InitialSHA256: Hash(archived)}
+	reader, err := NewFileReader(store, input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n, err := reader.Poll(context.Background(), time.Now(), 64); n != 1 || err != nil {
+		t.Fatal(n, err)
+	}
+	if got := pending(t, store); len(got) != 1 || string(original(t, got[0])) != "new arrival\n" {
+		t.Fatal("prefix lost or duplicated")
+	}
+	reader.Close()
+	store.Close()
+	store = testStore(t, opts)
+	reader, err = NewFileReader(store, input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reader.Close()
+	if n, err := reader.Poll(context.Background(), time.Now(), 64); n != 0 || err != nil {
+		t.Fatal("restart reapplied prefix", n, err)
+	}
+	if err := os.Rename(path, path+".1"); err != nil {
+		t.Fatal(err)
+	}
+	write(t, path, []byte("rotated\n"))
+	if n, err := reader.Poll(context.Background(), time.Now(), 64); n != 1 || err != nil {
+		t.Fatal("rotation skipped", n, err)
+	}
+	other := testStore(t, testOptions(t))
+	bad, err := NewFileReader(other, input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer bad.Close()
+	if _, err := bad.Poll(context.Background(), time.Now(), 64); !errors.Is(err, ErrInputGap) || len(pending(t, other)) != 0 {
+		t.Fatal("changed archived prefix silently skipped", err)
+	}
+}
+
 func TestRenameRotationDrainsOldDescriptorAndFindsItAfterRestart(t *testing.T) {
 	opts := testOptions(t)
 	store := testStore(t, opts)

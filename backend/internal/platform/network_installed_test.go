@@ -17,10 +17,14 @@ import (
 )
 
 func TestNetworkMetadataInstalledPilot(t *testing.T) {
+	runNetworkMetadataInstalledPilot(t, false)
+}
+
+func runNetworkMetadataInstalledPilot(t *testing.T, realStore bool) {
 	if os.Getenv("NOC_NETWORK_NATIVE_DATA") == "" || os.Getenv("NOC_IPFIX_PILOT_TEST") != "disposable-lab" {
 		t.Skip("run the offline network-metadata pilot with disposable PostgreSQL")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	defer cancel()
 	var data struct {
 		From           string `json:"capture_from"`
@@ -47,22 +51,36 @@ func TestNetworkMetadataInstalledPilot(t *testing.T) {
 	auth := NewAuth(store)
 	t.Setenv("NOC_LOGS_URL", "")
 	t.Setenv("NOC_TELEMETRY_URL", "")
-	server, err := NewServer(ctx, Config{Dev: true, AuthMode: "local", PublicURL: "https://127.0.0.1"}, store, auth)
+	cfg := Config{Dev: true, AuthMode: "local", PublicURL: "https://127.0.0.1"}
+	if realStore {
+		cfg.FrontendDir = os.Getenv("NOC_NETWORK_FRONTEND_DIR")
+		if !filepath.IsAbs(cfg.FrontendDir) {
+			t.Fatal("explicit built frontend required for real-store pilot")
+		}
+	}
+	server, err := NewServer(ctx, cfg, store, auth)
 	if err != nil {
 		t.Fatal(err)
 	}
-	journal, err := logintel.NewJournal(logintel.JournalOptions{Directory: filepath.Join(t.TempDir(), "originals"), Key: bytes.Repeat([]byte{9}, 32), MaxEvents: 1000, MaxBytes: 16 << 20})
+	journalOptions := logintel.JournalOptions{Directory: filepath.Join(t.TempDir(), "originals"), Key: bytes.Repeat([]byte{9}, 32), MaxEvents: 1000, MaxBytes: 16 << 20}
+	journal, err := logintel.NewJournal(journalOptions)
 	if err != nil {
 		t.Fatal(err)
 	}
 	server.Logs = &LogRuntime{Journal: journal, Backend: &logTestBackend{events: map[string]logintel.Event{}}}
+	var live *networkRealStoreLab
+	if realStore {
+		live = newNetworkRealStoreLab(t, ctx)
+		server.Logs.Backend = live.backend
+	}
 	api := httptest.NewTLSServer(server)
-	defer api.Close()
+	defer func() { api.Close() }()
 	server.Config.PublicURL = api.URL
 	client := api.Client()
-	defer client.CloseIdleConnections()
+	defer func() { client.CloseIdleConnections() }()
 	requester, reviewer := monitoringLoopSession(t, ctx, auth, BootstrapUser), monitoringLoopSession(t, ctx, auth, second)
 	base := "/api/v1/workspaces/" + CoreWorkspace
+	networkWindow := "?window=24h&to=" + data.To
 	call := func(actor monitoringLoopActor, method, path string, body any, version int64, code int) Object {
 		return monitoringLoopCall(t, ctx, client, api.URL, actor, method, path, body, version, "", code)
 	}
@@ -76,6 +94,8 @@ func TestNetworkMetadataInstalledPilot(t *testing.T) {
 	}
 	incident := call(requester, "POST", base+"/incidents", Object{"summary": "Original offline metadata exercise", "priority": "P3", "alert_id": Str(alert, "id")}, 0, 201)
 	sources := []Object{}
+	replays := []networkPilotReplay{}
+	originals := map[string][]byte{}
 	accepted := 0
 	for _, engine := range []string{"zeek", "suricata"} {
 		version, policy := data.Zeek, data.ZeekPolicy
@@ -98,6 +118,7 @@ func TestNetworkMetadataInstalledPilot(t *testing.T) {
 				t.Fatal("native original fingerprint differs")
 			}
 			payload := Object{"source_id": Str(source, "id"), "events": []Object{{"event_id": entry.NativeSHA, "event": r}}}
+			replays = append(replays, networkPilotReplay{token: token, payload: payload})
 			for attempt := 0; attempt < 2; attempt++ {
 				req, _ := http.NewRequestWithContext(ctx, "POST", api.URL+"/api/v1/logs/ingest/batch", bytes.NewReader(Marshal(payload)))
 				req.Header.Set("Content-Type", "application/json")
@@ -113,6 +134,7 @@ func TestNetworkMetadataInstalledPilot(t *testing.T) {
 					t.Fatal("native metadata ingress failed", response.StatusCode, out, e)
 				}
 				item := objectRows(out, "items")[0]
+				originals[Str(item, "receipt_id")] = Marshal(r)
 				if attempt == 1 && item["duplicate"] != true {
 					t.Fatal("replay doubled metadata")
 				}
@@ -123,14 +145,14 @@ func TestNetworkMetadataInstalledPilot(t *testing.T) {
 			}
 			accepted++
 		}
-		snap := call(requester, "GET", base+"/network/sources/"+Str(source, "id"), nil, 0, 200)
+		snap := call(requester, "GET", base+"/network/sources/"+Str(source, "id")+networkWindow, nil, 0, 200)
 		if Num(snap, "total") != int64(len(data.Records[engine])) {
 			t.Fatal("native records not retained", snap)
 		}
 		if engine == "zeek" && len(objectRows(snap, "joins")) < 3 {
 			t.Fatal("native DNS/TLS UID namespace joins missing", snap)
 		}
-		if engine == "suricata" {
+		if engine == "suricata" && !realStore {
 			findings := objectRows(snap, "findings")
 			if len(findings) != 1 {
 				t.Fatal("original marker finding missing", snap)
@@ -147,9 +169,57 @@ func TestNetworkMetadataInstalledPilot(t *testing.T) {
 		}
 		sources = append(sources, source)
 	}
-	network := call(requester, "GET", base+"/incidents/"+Str(incident, "id")+"/network", nil, 0, 200)
+	network := call(requester, "GET", base+"/incidents/"+Str(incident, "id")+"/network"+networkWindow, nil, 0, 200)
 	if len(objectRows(network, "sensors")) != 2 || len(objectRows(network, "assets")) != 1 {
 		t.Fatal("common asset context missing", network)
+	}
+	if realStore {
+		searchPath := networkPilotSearchPath(base, data.From, data.To)
+		call(requester, "GET", searchPath, nil, 0, 503)
+		if err = server.logCycle(ctx, CoreWorkspace); err != nil {
+			t.Fatal("index outage prevented receipt retry", err)
+		}
+		live.assertPending(t, ctx, store, sources)
+		// Reopen the actual PostgreSQL pool, protected journal, API and sessions.
+		// The test process is not crashed; the index child was killed separately.
+		dsn := store.Pool.Config().ConnString()
+		api.Close()
+		client.CloseIdleConnections()
+		store.Pool.Close()
+		store, err = Open(ctx, Config{DatabaseURL: dsn})
+		if err != nil {
+			t.Fatal("runtime reopen failed", err)
+		}
+		defer store.Pool.Close()
+		auth = NewAuth(store)
+		journal, err = logintel.NewJournal(journalOptions)
+		if err != nil {
+			t.Fatal("journal reopen failed", err)
+		}
+		server, err = NewServer(ctx, cfg, store, auth)
+		if err != nil {
+			t.Fatal("API reopen failed", err)
+		}
+		server.Logs = &LogRuntime{Journal: journal, Backend: live.backend}
+		api = httptest.NewTLSServer(server)
+		server.Config.PublicURL, client = api.URL, api.Client()
+		live.start(t)
+		live.indexWithWorker(t, ctx, server, sources, accepted)
+		live.assertIndex(t, ctx, server, sources, originals, searchPath, requester, call)
+		for _, replay := range replays {
+			out := monitoringLoopCall(t, ctx, client, api.URL, monitoringLoopActor{}, "POST", "/api/v1/logs/ingest/batch", replay.payload, 0, replay.token, 202)
+			if Num(out, "accepted") != 1 || objectRows(out, "items")[0]["duplicate"] != true {
+				t.Fatal("restart replay changed identity")
+			}
+		}
+		live.indexWithWorker(t, ctx, server, sources, accepted)
+		result := call(requester, "GET", searchPath, nil, 0, 200)
+		if Num(result, "count") != int64(accepted) || result["count_exact"] != true {
+			t.Fatal("exact replay did not restore missing index copies")
+		}
+		live.assertReplay(t, ctx, server, sources, accepted)
+		live.browser(t, ctx, api, requester, incident, data.From, data.To, accepted, "approved")
+		live.finishFinding(t, ctx, server, requester, reviewer, second, incident, data.To, call)
 	}
 	var notifications int
 	err = store.With(ctx, CoreWorkspace, func(tx *Tx) error {
@@ -172,6 +242,11 @@ func TestNetworkMetadataInstalledPilot(t *testing.T) {
 	network = call(requester, "GET", base+"/incidents/"+Str(incident, "id")+"/network", nil, 0, 200)
 	if len(objectRows(network, "sensors")) != 0 {
 		t.Fatal("revoked reviewer attribution persisted")
+	}
+	if realStore {
+		live.assertRevoked(t, ctx, api, requester, reviewer, incident, sources, originals, data.From, data.To, call)
+		live.browser(t, ctx, api, requester, incident, data.From, data.To, accepted, "revoked")
+		t.Log("NETWORK_PILOT_EVIDENCE " + string(Marshal(live.evidence(accepted, data.PCAP))))
 	}
 	t.Log("NETWORK_PILOT_EVIDENCE " + string(Marshal(Object{"accepted_metadata": accepted, "duplicate_replay": true, "engines": Object{"zeek": data.Zeek, "suricata": data.Suricata}, "pcap_sha256": data.PCAP, "https_ingress": true, "non_owner_postgresql": true, "canonical_originals": "encrypted journal", "native_originals": "retained pilot manifest", "owned_finding_closed": true, "explicit_incident_link": true, "persisted_site_revocation": true, "automatic_notifications": notifications, "production_ready": false})))
 }

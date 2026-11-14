@@ -1,3 +1,4 @@
+import { validOperatorFilter } from "./OperatorQueueTools";
 import { useEffect, useRef, useState } from "react";
 import type { Membership } from "./api";
 import { canReadWorkspace, navigation, visibleDestinations, type View } from "./navigation";
@@ -35,7 +36,7 @@ export function boundedSearch(value: string): string {
 }
 export function validFilter(view: View, filter: string): string {
   const choices = view === "overview" || view === "alerts" ? ["all", "unacknowledged", "critical", "recovered"] : view === "problems" ? ["all", "investigating", "verification", "known-error", "closed"] : ["all"];
-  return choices.includes(filter) ? filter : "all";
+  return choices.includes(filter) || validOperatorFilter(view,filter) ? filter : "all";
 }
 export function readConsoleLocation(query: string, members: Membership[]): ConsoleLocation {
   const params = new URLSearchParams(query);

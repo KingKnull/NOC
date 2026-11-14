@@ -78,6 +78,20 @@ func TestCLIRejectsMissingUnsafeAndUnsupportedWork(t *testing.T) {
 	}
 }
 
+func TestCLIReportsUnsafeConfigurationReason(t *testing.T) {
+	path := commandConfig(t, "schema_version: 1\nrevision: 1\nsystem: {enabled: true}\n")
+	if err := os.Chmod(path, 0660); err != nil {
+		t.Fatal(err)
+	}
+	var out, diagnostics bytes.Buffer
+	if code := run([]string{"check-config", "--config", path}, &out, &diagnostics); code == 0 {
+		t.Fatal("group-writable configuration accepted")
+	}
+	if got := diagnostics.String(); got != "sentinel_configuration_invalid: sentinel_config_file_unsafe\n" {
+		t.Fatalf("configuration failure cause not reported: %q", got)
+	}
+}
+
 func TestCLIEnrollmentCannotUseLocalObservationOrTokenArguments(t *testing.T) {
 	path := commandConfig(t, "schema_version: 1\nrevision: 1\nsystem: {enabled: true}\n")
 	var out, diagnostics bytes.Buffer

@@ -63,6 +63,53 @@ This recommendation preserves existing release gates and catalogue priorities. I
 
 ## Review evidence and limits
 
+### Reinspection of the named PNGs during SEC503 real-store work
+
+The user supplied the four absolute Downloads paths again. All four original
+files were opened and visually inspected. This confirms the earlier screen
+assessment; it does not activate a UI redesign. Current React source retains
+the same four principal extension gaps. The most useful order is:
+
+1. **Discover:** add an authorized field browser and selected columns to the
+   existing explorer, then bind its histogram and time selection to the exact
+   query, interval and snapshot. The supplied image shows 2,349 documents,
+   100 available fields and 30-second bins over 15 minutes. Those displayed
+   values are reference data, not AETHER metrics. Our dashboard volume chart
+   currently describes its own last-hour query, not the explorer's query.
+2. **Alerts:** expose scoped rule evaluation health alongside the queue and
+   add rule/group filters. The screenshot has ten rules, five disabled and
+   two errors while its active-alert query is empty. An empty result cannot
+   establish detector coverage; disabled, error, maintenance and unknown need
+   separate meanings. Counts require authorized backend aggregation.
+3. **Infrastructure inventory:** add a table/grid view only after a bounded
+   fleet aggregation contract binds actual host identity, metric, unit,
+   timestamp and site. The 13 CPU tiles range from 0.2% to 2.7%; relative
+   coloring must not imply an outage or replace explicit thresholds. Keep
+   missing/stale observations visible and drill into the existing asset,
+   metrics and log workflows. Per-collector Metric Explorer and enrolled
+   Sentinel lists exist; a qualified fleet metric grid remains a gap.
+4. **Cases:** extend existing incidents with reviewed templates and useful
+   ownership/status/severity filters. Compute closure summaries from a defined
+   incident cohort, handling reopened and still-open records. The screenshot
+   includes loaders and a license banner; it does not prove zero cases or
+   successful assignment. Preserve the existing incident lifecycle.
+
+AI/anomaly controls visible in Elastic remain outside the AI-free product.
+These are recommendations, recorded in the existing backlog without changing
+stable IDs or implementation/qualification counts. Current network log search
+and incident rendering now have separate real-store evidence in
+[the SEC503 report](SEC503-REAL-STORE.md); that evidence does not implement the
+four presentation extensions above or qualify the complete platform.
+
+Original image SHA-256 identities (files remain in the user's Downloads):
+
+```text
+583ac76f2c6e2bdb4ee05907e67c170c6be5337d7f0c13d28217ae990074a08f  Screenshot 2026-11-14 at 21-02-43 Alerts - Observability - Elastic.png
+0cc349aac6bdb44f49869d41a97852739a3c8794449f88571849c434b504d4f2  Screenshot 2026-11-14 at 21-02-33 Cases - Observability - Elastic.png
+32721175dc16a3f708603493d09514cdf8227ca5d333ae38de0b624f7b0610e1  Screenshot 2026-11-14 at 21-02-14 Infrastructure inventory - Infrastructure - Observability - Elastic.png
+f951b58f1d94fa260bcf04883d60f3e8b665bd396b27cc4982b1e5232c33b7d0  Screenshot 2026-11-14 at 21-02-03 Discover - Elastic.png
+```
+
 Read the root instructions, charter, status/task/build records, supplied text, screenshots as displayed, relevant frontend components, log API/analytics and native SENTINEL client/outbox/control-plane source. `rg` was unavailable; filesystem enumeration, `grep`, `sed` and bounded Python reads were used. No application test, installed experiment, migration, deployment, dependency or runtime change was executed for this review. Documentation verification covers new local links, policy consistency and the scoped added diff only.
 
 Executed documentation checks from the repository root: `python3 -` with a bounded inline local-link/task-field/policy/whitespace/hash-declaration checker passed 15 local links, all six independent task fields and ten 64-character source identities, exit 0. `git diff --check -- task.md docs/reports/ELASTIC-SENTINEL-REFERENCE-REVIEW.md` passed, exit 0. The untracked report's whitespace was checked directly by Python. Application checks were `NOT_RUN` because this increment changes assessment records only.
@@ -81,3 +128,9 @@ c36a45ecfcda0d466576cb97858b79cfb0fd6f627dc5dc77fa3a513dae5fe4fa  backend/intern
 6ddb3f88eaed4c3660e44bb826689d19cc70c3fa884e4c0b26d6ae972496a0a3  backend/internal/sentinel/outbox.go
 99adffc06ca626cdbff114693afec7930107ca569a69b6c74674116e09b15295  backend/internal/sentinel/client.go
 ```
+
+### Additional Discover reference and authorized implementation
+
+The user also supplied the14 November23:32 Discover screen: a searchable typed field rail, selected columns, explicit automatic bucket interval, field-statistics tab and query-bound document pagination. The image shows2,340 documents in a15-minute interval; that is Elastic screenshot evidence, not an AETHER measurement. The implementation uses page-observed field/value statistics with explicit scope and existing exact log analytics. Normalized/structured fields stay distinct; no Elasticsearch index, invented field catalogue or AI control is adopted.
+
+Image SHA256: `0d6678d7575e9f7523047602af5ba12291ee08250b08f7ead76f79ea8e4aa25b` (`Screenshot 2026-11-14 at 23-32-41 Discover - Elastic.png`). The user's subsequent “do them all” authorized all four scoped refinements. [The implementation plan](../plans/OPERATOR-EXPLORATION-REFINEMENTS.md) and [implementation/verification report](OPERATOR-EXPLORATION-REFINEMENTS.md) supersede the candidate-only status for that increment. Closure-cohort summaries and broad native/fleet metric support remain separately recorded work. Historical review-only evidence above keeps its original scope.

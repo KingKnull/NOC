@@ -272,3 +272,58 @@ func TestNetworkRestrictedLinkReasonAndReferenceRemainScoped(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestNetworkFlowResponseRequiresReviewedAssetMappingAndSharedWindow(t *testing.T) {
+	f, source, token, now := flowFixture(t)
+	w := f.do("POST", "/api/v1/workspaces/"+CoreWorkspace+"/assets", Object{"name": "Original observed service", "source_id": "lab:observed:service", "connector_id": f.connector, "site": Str(source, "site"), "type": "network"}, 0, true)
+	if w.Code != 201 {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	asset := decodeObject(t, w)
+	var alert Object
+	if err := f.store.With(context.Background(), CoreWorkspace, func(tx *Tx) error {
+		alert = NewObject(*now, Object{"summary": "Original flow mapping exercise", "asset_id": Str(asset, "id"), "site": Str(asset, "site"), "state": "firing", "severity": "warning"})
+		return tx.Put(context.Background(), "alerts", alert, 0)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	path := "/api/v1/workspaces/" + CoreWorkspace + "/alerts/" + Str(alert, "id") + "/network"
+	w = f.do("GET", path, nil, 0, true)
+	if w.Code != 200 || len(objectRows(decodeObject(t, w), "flows")) != 0 {
+		t.Fatal("same-site collector inferred an asset mapping", w.Code, w.Body.String())
+	}
+	settings := flowSettings()
+	settings["observed_asset_ids"] = Str(asset, "id")
+	source = conditionAction(t, f, source, "collector-propose", Object{"template": "flow_ipfix", "asset_id": f.asset, "settings_json": string(Marshal(settings)), "max_age_seconds": "180", "reason": "Explicit original service observation mapping"})
+	source = approveTelegraf(t, f, source)
+	if w = sendFlow(f, token, flowMetric(monitoringProfile(source, "collector_config"), *now, 1, 9007199254740993)); w.Code != 204 {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	w = f.do("GET", path, nil, 0, true)
+	if w.Code != 200 {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	snapshot := decodeObject(t, w)
+	flows := objectRows(snapshot, "flows")
+	if len(flows) != 1 || Str(flows[0], "bytes") != "9007199254740993" || Str(flows[0], "from") != Str(snapshot, "from") || Str(flows[0], "to") != Str(snapshot, "to") {
+		t.Fatal("mapped exact flow/shared window missing", snapshot)
+	}
+	w = f.do("GET", path+"?window=15m&to="+now.Add(-time.Minute).Format(time.RFC3339Nano), nil, 0, true)
+	if w.Code != 200 || Num(objectRows(decodeObject(t, w), "flows")[0], "records") != 0 {
+		t.Fatal("historical flow window ignored", w.Code, w.Body.String())
+	}
+	if err := f.store.With(context.Background(), CoreWorkspace, func(tx *Tx) error {
+		a, e := tx.Get(context.Background(), "assets", Str(asset, "id"))
+		if e != nil {
+			return e
+		}
+		a["site"] = "foreign site"
+		return tx.Put(context.Background(), "assets", a, Num(a, "version"))
+	}); err != nil {
+		t.Fatal(err)
+	}
+	w = f.do("GET", path, nil, 0, true)
+	if w.Code != 200 || len(objectRows(decodeObject(t, w), "flows")) != 0 {
+		t.Fatal("revoked observation mapping exposed", w.Code, w.Body.String())
+	}
+}

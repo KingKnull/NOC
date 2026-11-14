@@ -31,11 +31,18 @@ type enrolledLogsFixture struct {
 }
 
 func newEnrolledLogsFixture(t *testing.T) enrolledLogsFixture {
+	return newEnrolledLogsFixtureWithHandler(t, nil)
+}
+func newEnrolledLogsFixtureWithHandler(t *testing.T, wrap func(http.Handler) http.Handler) enrolledLogsFixture {
 	t.Helper()
 	f, _ := newLogsFixture(t)
 	trust := sentinelTrust(t)
 	f.s.Sentinel = trust.runtime
-	host := sentinelTLSHost(t, f.s, trust)
+	var handler http.Handler = f.s
+	if wrap != nil {
+		handler = wrap(handler)
+	}
+	host := sentinelLogsTLSHost(t, handler, trust)
 	_, token := sentinelEnrollmentFixture(t, f)
 	cp := sentinelEndpointConfig(t, host, trust)
 	tokenPath := filepath.Join(t.TempDir(), "token")

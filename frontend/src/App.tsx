@@ -1,3 +1,4 @@
+import { SentinelFIMIncidentSource } from "./SentinelFIMIncident";
 import {
   useCallback,
   useEffect,
@@ -27,6 +28,10 @@ import { AssetCoveragePanel } from "./AssetCoveragePanel";
 import { CollectorPanel } from "./CollectorPanel";
 import { DiscoveryPanel } from "./DiscoveryPanel";
 import { SentinelPanel } from "./SentinelPanel";
+import { OperatorQueueTools, operatorFilterParameters } from "./OperatorQueueTools";
+import { IncidentTemplateLibrary, IncidentTemplatePicker } from "./IncidentTemplates";
+import { IncidentClosureSummary } from "./IncidentClosureSummary";
+import { InfrastructureMetrics } from "./InfrastructureMetrics";
 import { MetricExplorer } from "./MetricExplorer";
 import { LogIntelligence } from "./LogIntelligence";
 import { RetiredConditionValidation } from "./MetricConditions";
@@ -540,6 +545,7 @@ function Workspace({
           q: search.slice(0, 256),
           sort: sortKey,
         });
+        for (const [key,value] of Object.entries(operatorFilterParameters(filter))) params.set(key,value);
         if (view === "problems") {
           if (filter === "known-error") params.set("known_error", "true");
           else if (filter !== "all") params.set("status", filter);
@@ -1120,6 +1126,10 @@ function Workspace({
             </div>
           ) : (
             <>
+              {(view === "alerts" || view === "incidents") && <OperatorQueueTools key={authorityKey} view={view} base={base} filter={filter} onFilter={setFilter} refreshKey={data.cursor} />}
+              {view === "incidents" && <IncidentClosureSummary key={authorityKey} base={base} sites={[...new Set([...(active?.sites || []), ...data.incidents.map(row => row.site || "")].filter(Boolean))]} refreshKey={data.cursor} />}
+              {view === "incidents" && <IncidentTemplateLibrary key={authorityKey} base={base} user={principal} membership={active!} refreshKey={data.cursor} onChanged={load} />}
+              {view === "assets" && <InfrastructureMetrics key={authorityKey} base={base} refreshKey={data.cursor} onOpen={(id)=>consoleLocation.open("assets",id)} />}
               {view === "overview" && (
                 <CommandCenter key={workspace} base={base} authorityKey={authorityKey} refreshKey={`${data.cursor}:${data.workspace_version}`} onNavigate={setView} onOpen={consoleLocation.open} />
               )}
@@ -1155,7 +1165,7 @@ function Workspace({
                 />
               ) : view === "reports" ? (
                 <ReportsPanel
-                  key={workspace}
+                  key={authorityKey}
                   base={base}
                   sites={[
                     ...new Set(
@@ -1913,6 +1923,7 @@ function Detail({
       />}
       {kind === "services" && <ServiceCataloguePanel service={entity} base={`/api/v1/workspaces/${data.workspace_id}`} actorId={actorId} sites={sites} canEngineer={canEngineer} canApprove={canConfigure} busy={busy} onAction={onAction} />}
       {kind === "problems" && <ProblemManagementPanel problem={entity} base={`/api/v1/workspaces/${data.workspace_id}`} actorId={actorId} canWrite={canWrite} canEngineer={canEngineer} canConfigure={canConfigure} busy={busy} refreshKey={data.cursor} onAction={onAction} />}
+      {kind === "incidents" && <SentinelFIMIncidentSource value={entity.sentinel_fim_reference} />}
       {kind === "incidents" && <IncidentLinksPanel record={entity} base={`/api/v1/workspaces/${data.workspace_id}`} canWrite={canWrite} canConfigure={canConfigure} busy={busy} refreshKey={data.cursor} onAction={onAction} onReview={setGroupReview} />}
       {kind === "incidents" && <IncidentPriorityPanel incident={entity} base={`/api/v1/workspaces/${data.workspace_id}`} canWrite={canWrite} refreshKey={data.cursor} busy={busy} onAction={onAction} />}
       {kind === "incidents" && <IncidentOutcomePanel key={entity.id} incident={entity} actorId={actorId} canWrite={canWrite} canApprove={canConfigure} busy={busy} scopeHash={groupReview?.group_review_hash} onAction={onAction} />}
@@ -2632,6 +2643,8 @@ function CreateDialog({
   onSubmit: (body: Record<string, string>) => Promise<Entity>;
 }) {
   const [error, setError] = useState("");
+  const [template,setTemplate] = useState<Entity | null>(null);
+  const formRef = useRef<HTMLFormElement>(null);
   const [credential, setCredential] = useState("");
   const [weeklyDuty, setWeeklyDuty] = useState(Boolean(dialog.values?.recurrence_json));
   const [calendarReady, setCalendarReady] = useState(false);
@@ -2828,7 +2841,9 @@ function CreateDialog({
           </button>
         </>
       ) : (
-        <form onSubmit={submit} className="resource-form">
+        <form ref={formRef} onSubmit={submit} className="resource-form">
+ {dialog.kind === "incidents" && <IncidentTemplatePicker base={`/api/v1/workspaces/${data.workspace_id}`} onPick={(preset)=>{ setTemplate(preset); if (preset && formRef.current) for (const [key,value] of Object.entries({summary:preset.summary,priority:preset.priority,description:preset.content,site:preset.site})) { const input=formRef.current.elements.namedItem(key) as HTMLInputElement | HTMLSelectElement | null;if(input) input.value=String(value || ""); } }} />}
+ {template && <><input type="hidden" name="template_id" value={template.id} /><input type="hidden" name="template_version" value={template.version} /><p className="form-note">Using reviewed template v{template.version}. Confirm the summary and priority against this incident; the template site stays fixed.</p></>}
           {dialog.kind === "oncall_schedules" && dialog.values?.replaces_id && <><p className="form-note">The existing duty stays active while this replacement is reviewed. A different approver commits the handoff and explicitly reviews any lost duty periods.</p><label>Scheduled handoff<input type="datetime-local" name="cutover_at" required defaultValue={dialog.values.cutover_at} /></label></>}
           {dialog.kind === "oncall_schedules" && <label>Coverage pattern<select value={weeklyDuty ? "weekly" : "absolute"} onChange={(event) => { setWeeklyDuty(event.target.value === "weekly"); setCalendarReady(false); }}><option value="absolute">One shift</option><option value="weekly">Recurring weekly duty</option></select></label>}
           {dialog.values?.base_policy_id && (

@@ -3,6 +3,7 @@ package platform
 import (
 	"context"
 	"crypto/tls"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"strconv"
@@ -14,17 +15,23 @@ import (
 )
 
 func (t *Tx) sentinelAgentAuthority(ctx context.Context, agent Object) error {
+	if err := t.sentinelAgentScopeAuthority(ctx, agent); err != nil {
+		return err
+	}
+	expires, err := time.Parse(time.RFC3339Nano, Str(agent, "certificate_expires_at"))
+	if err != nil || !t.now.Before(expires) {
+		return errSentinelIdentity
+	}
+	return nil
+}
+func (t *Tx) sentinelAgentScopeAuthority(ctx context.Context, agent Object) error {
 	if err := t.RequireActive(ctx); err != nil {
 		return err
 	}
 	if Str(agent, "state") != "active" || Str(agent, "source_state") != "active" {
 		return errSentinelIdentity
 	}
-	expires, err := time.Parse(time.RFC3339Nano, Str(agent, "certificate_expires_at"))
-	if err != nil || !t.now.Before(expires) {
-		return errSentinelIdentity
-	}
-	if _, err = t.sentinelAsset(ctx, agent); err != nil {
+	if _, err := t.sentinelAsset(ctx, agent); err != nil {
 		return errSentinelIdentity
 	}
 	source, err := t.Get(ctx, "connectors", Str(agent, "source_id"))
@@ -158,7 +165,13 @@ func (s *Server) sentinelEnroll(w http.ResponseWriter, r *http.Request) {
 		}
 		agent := NewObject(t.now, Object{"id": agentID, "site": enrollment["site"], "asset_id": enrollment["asset_id"], "source_id": sourceID, "hostname": request.Hostname, "state": "active", "source_state": "active", "certificate_sha256": sentinel.PayloadSHA256(cert.Raw), "certificate_expires_at": Stamp(cert.NotAfter), "certificate_not_before": Stamp(cert.NotBefore), "desired_config_revision": enrollment["config_revision"], "desired_config_sha256": enrollment["config_sha256"], "applied_config_revision": "", "applied_config_sha256": "", "_certificate_pem": certPEM, "_csr_sha256": sentinel.PayloadSHA256(csr.Raw), "enrollment_id": enrollment["id"]})
 		agent["id"] = agentID
+		agent["certificate_generation"] = "1"
 		if err = t.sentinelRecord(r.Context(), agentID, "sentinel.enrolled", "sentinel_agents", agent, 0); err != nil {
+			return err
+		}
+		history := sentinelCertificateRow(t.now, agent, agentID, "1", "", certPEM, sentinel.PayloadSHA256(csr.Raw))
+		history["certificate_sha256"], history["certificate_expires_at"], history["certificate_not_before"], history["state"], history["activated_at"] = agent["certificate_sha256"], agent["certificate_expires_at"], agent["certificate_not_before"], "active", agent["created_at"]
+		if err = t.sentinelRecord(r.Context(), agentID, "sentinel.certificate.initial", "sentinel_certificates", history, 0); err != nil {
 			return err
 		}
 		configuration := NewObject(t.now, Object{"agent_id": agentID, "site": enrollment["site"], "asset_id": enrollment["asset_id"], "revision": enrollment["config_revision"], "sha256": enrollment["config_sha256"], "configuration_yaml": enrollment["configuration_yaml"], "state": "approved", "proposed_by": enrollment["proposed_by"], "approved_by": enrollment["approved_by"], "approved_at": enrollment["approved_at"]})
@@ -189,7 +202,23 @@ func (s *Server) sentinelHeartbeat(w http.ResponseWriter, r *http.Request) {
 		sentinelFailure(w, errSentinelInput)
 		return
 	}
-	if request.Logs != nil && request.Logs.Validate() != nil {
+	if request.Queue.CapacityAccounting != nil && request.Queue.CapacityAccounting.Validate() != nil {
+		sentinelFailure(w, errSentinelInput)
+		return
+	}
+	if request.Logs != nil && (request.Logs.Validate() != nil || request.Logs.Queue.CapacityAccounting != nil) {
+		sentinelFailure(w, errSentinelInput)
+		return
+	}
+	if request.Renewal != nil && request.Renewal.Validate() != nil {
+		sentinelFailure(w, errSentinelInput)
+		return
+	}
+	if request.Software != nil && (request.Software.Validate() != nil || request.Software.Queue.CapacityAccounting != nil) {
+		sentinelFailure(w, errSentinelInput)
+		return
+	}
+	if request.FileIntegrity != nil && (request.FileIntegrity.Validate() != nil || request.FileIntegrity.Queue.CapacityAccounting != nil) {
 		sentinelFailure(w, errSentinelInput)
 		return
 	}
@@ -198,6 +227,20 @@ func (s *Server) sentinelHeartbeat(w http.ResponseWriter, r *http.Request) {
 		agent, err := s.sentinelNative(r.Context(), t, r)
 		if err != nil {
 			return err
+		}
+		if accounting := request.Queue.CapacityAccounting; accounting != nil {
+			if accounting.Since.After(t.now.Add(2*time.Minute)) || accounting.LastRejectionAt != nil && accounting.LastRejectionAt.After(t.now.Add(2*time.Minute)) {
+				return errSentinelInput
+			}
+		}
+		var previous sentinel.QueueStats
+		if raw := Marshal(agent["reported_queue"]); string(raw) != "null" {
+			if json.Unmarshal(raw, &previous) != nil {
+				return errSentinelInput
+			}
+			if previous.CapacityAccounting != nil && (request.Queue.CapacityAccounting == nil || !request.Queue.CapacityAccounting.Follows(*previous.CapacityAccounting)) {
+				return errSentinelInput
+			}
 		}
 		if request.ObservedAt.After(t.now.Add(5 * time.Minute)) {
 			return errSentinelInput
@@ -238,6 +281,34 @@ func (s *Server) sentinelHeartbeat(w http.ResponseWriter, r *http.Request) {
 		}
 		version := Num(agent, "version")
 		agent["last_contact_at"], agent["last_observed_at"], agent["reported_boot_id"], agent["reported_queue"] = Stamp(t.now), Stamp(request.ObservedAt), request.BootID, request.Queue
+		if request.Renewal != nil {
+			if request.Renewal.Generation != Str(agent, "certificate_generation") {
+				return errSentinelInput
+			}
+			agent["reported_renewal"] = request.Renewal
+		}
+		if request.Software != nil {
+			row, e := t.sentinelApprovedConfiguration(r.Context(), agent, request.AppliedConfigRevision, request.AppliedConfigSHA256)
+			if e != nil {
+				return e
+			}
+			cfg, _, e := sentinelManaged(Str(row, "configuration_yaml"))
+			if e != nil || cfg.SoftwareInventory == nil || !cfg.SoftwareInventory.Enabled || request.Software.PackageCount > cfg.SoftwareInventory.MaxPackages || request.Software.ObservedAt.After(t.now.Add(2*time.Minute)) {
+				return errSentinelInput
+			}
+			agent["reported_software"] = request.Software
+		}
+		if request.FileIntegrity != nil {
+			row, e := t.sentinelApprovedConfiguration(r.Context(), agent, request.AppliedConfigRevision, request.AppliedConfigSHA256)
+			if e != nil {
+				return e
+			}
+			cfg, _, e := sentinelManaged(Str(row, "configuration_yaml"))
+			if e != nil || cfg.FileIntegrity == nil || !cfg.FileIntegrity.Enabled || request.FileIntegrity.PolicySHA256 != cfg.FileIntegrity.ScopeSHA256() || request.FileIntegrity.FileCount > len(cfg.FileIntegrity.Files) || request.FileIntegrity.State != "starting" && request.FileIntegrity.FileCount != len(cfg.FileIntegrity.Files) || request.FileIntegrity.ObservedAt.After(t.now.Add(2*time.Minute)) {
+				return errSentinelInput
+			}
+			agent["reported_file_integrity"] = request.FileIntegrity
+		}
 		agent["applied_config_revision"], agent["applied_config_sha256"] = request.AppliedConfigRevision, request.AppliedConfigSHA256
 		if err = t.sentinelRecord(r.Context(), Str(agent, "id"), "sentinel.contact", "sentinel_agents", agent, version); err != nil {
 			return err
@@ -315,7 +386,7 @@ func (s *Server) sentinelSamples(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return err
 		}
-		if request.Sample.AgentID != Str(agent, "id") || request.Sample.CertificateSHA256 != Str(agent, "certificate_sha256") {
+		if request.Sample.AgentID != Str(agent, "id") {
 			return errSentinelIdentity
 		}
 		if err = sentinelBindProducer(agent, request.Sample.ProducerID); err != nil {
@@ -328,9 +399,8 @@ func (s *Server) sentinelSamples(w http.ResponseWriter, r *http.Request) {
 		if err = sentinelSampleScope(request.Sample, configuration); err != nil {
 			return err
 		}
-		notBefore, e := time.Parse(time.RFC3339Nano, Str(agent, "certificate_not_before"))
-		if e != nil || request.Sample.ObservedAt.Before(notBefore) || request.Sample.ObservedAt.After(t.now.Add(5*time.Minute)) {
-			return errSentinelInput
+		if err = t.sentinelCaptureAuthority(r.Context(), agent, request.Sample.CertificateSHA256, request.Sample.ObservedAt); err != nil {
+			return err
 		}
 		existing, err := t.sentinelGet(r.Context(), "sentinel_samples", request.EventID)
 		if err == nil {

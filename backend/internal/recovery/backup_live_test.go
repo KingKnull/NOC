@@ -122,6 +122,7 @@ func TestBackupLivePGXExportedSnapshotRestoreAndTamper(t *testing.T) {
 	if _, err = source.Exec(ctx, `INSERT INTO flow_records(workspace_id,connector_id,record_key,definition_hash,site,end_ms,received_at,data) VALUES($1,$2,$3,$4,'Isolated backup fixture',1794614400000,clock_timestamp(),'{"octets":"9007199254740993","packets":"5","fixture":true}')`, workspace, collector, strings.Repeat("d", 64), strings.Repeat("e", 64)); err != nil {
 		t.Fatal(err)
 	}
+	native := seedNativeBackupHistory(t, ctx, source, workspace)
 	bin := os.Getenv("NOC_PG_BIN")
 	if bin == "" {
 		bin = "/usr/lib/postgresql/17/bin"
@@ -142,10 +143,10 @@ func TestBackupLivePGXExportedSnapshotRestoreAndTamper(t *testing.T) {
 	if captured.Workspaces[0].Name != "Original snapshot" {
 		t.Fatal("source snapshot was not isolated")
 	}
-	for _, name := range []string{"telemetry_admission_buckets", "telemetry_series_registry", "log_records", "log_record_history", "flow_records"} {
+	for name, expected := range map[string]int64{"telemetry_admission_buckets": 1, "telemetry_series_registry": 1, "log_records": 1, "log_record_history": 1, "flow_records": 1, "sentinel_agents": 1, "sentinel_enrollments": 1, "sentinel_configurations": 1, "sentinel_certificates": 3, "sentinel_samples": 1} {
 		found := false
 		for _, table := range captured.Data.Tables {
-			if table.Name == name && table.Rows == 1 {
+			if table.Name == name && table.Rows == expected {
 				found = true
 			}
 		}
@@ -234,6 +235,9 @@ func TestBackupLivePGXExportedSnapshotRestoreAndTamper(t *testing.T) {
 	if _, err = InspectRestoredBackup(ctx, dsns[sourceName], verified); err == nil {
 		t.Fatal("live source accepted as isolated restored target")
 	}
+	t.Run("NativeCertificateHistoryAndReceipt", func(t *testing.T) {
+		native.checkRestored(t, ctx, target)
+	})
 	t.Run("MigrationGapAtSameCountMaximum", func(t *testing.T) {
 		var appliedAt time.Time
 		if err := target.QueryRow(ctx, "DELETE FROM schema_migrations WHERE version=1 RETURNING applied_at").Scan(&appliedAt); err != nil {
@@ -294,4 +298,10 @@ func TestBackupLivePGXExportedSnapshotRestoreAndTamper(t *testing.T) {
 	if _, err = InspectRestoredBackup(ctx, dsns[targetName], verified); err == nil {
 		t.Fatal("altered restored target accepted")
 	}
+	if _, err = target.Exec(ctx, "UPDATE workspaces SET name='Original snapshot' WHERE id=$1", workspace); err != nil {
+		t.Fatal(err)
+	}
+	t.Run("NativeCertificateFencesAndChangedAuthority", func(t *testing.T) {
+		native.checkFencesAndAdvance(t, ctx, target, dsns[targetName], verified)
+	})
 }

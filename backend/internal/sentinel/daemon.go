@@ -14,19 +14,22 @@ import (
 )
 
 type RuntimeHealth struct {
-	State           string     `json:"state"`
-	Code            string     `json:"code,omitempty"`
-	ObservedAt      time.Time  `json:"observed_at"`
-	Queue           QueueStats `json:"queue"`
-	AppliedRevision string     `json:"applied_revision"`
-	DesiredRevision string     `json:"desired_revision,omitempty"`
-	Logs            *LogHealth `json:"logs,omitempty"`
+	State           string          `json:"state"`
+	Code            string          `json:"code,omitempty"`
+	ObservedAt      time.Time       `json:"observed_at"`
+	Queue           QueueStats      `json:"queue"`
+	AppliedRevision string          `json:"applied_revision"`
+	DesiredRevision string          `json:"desired_revision,omitempty"`
+	Logs            *LogHealth      `json:"logs,omitempty"`
+	Renewal         *RenewalHealth  `json:"renewal,omitempty"`
+	Software        *SoftwareHealth `json:"software,omitempty"`
+	FileIntegrity   *FIMHealth      `json:"file_integrity,omitempty"`
 }
 
 // RunEnrolled keeps collection, durable enqueue and delivery separate. Network
 // failures retain the oldest sample and continue bounded collection until the
 // queue fills. Local integrity failures stop collection and preserve evidence.
-func RunEnrolled(ctx context.Context, local Config, report func(RuntimeHealth)) error {
+func RunEnrolled(ctx context.Context, local Config, report func(RuntimeHealth)) (resultErr error) {
 	if err := local.Validate(); err != nil {
 		return err
 	}
@@ -38,16 +41,27 @@ func RunEnrolled(ctx context.Context, local Config, report func(RuntimeHealth)) 
 		return err
 	}
 	defer identity.Close()
-	q, err := OpenOutbox(*local.Queue, identity.Enrollment.AgentID, identity.CertificateSHA256)
-	if err != nil {
-		return err
-	}
-	defer q.Close()
 	client, err := NewClient(*local.ControlPlane, identity)
 	if err != nil {
 		return err
 	}
 	defer client.Close()
+	if _, err = client.Renew(ctx, false); err != nil {
+		return err
+	}
+	q, err := OpenOutboxWithHistory(*local.Queue, identity.Enrollment.AgentID, identity.CertificateSHA256, identity.History())
+	if err != nil {
+		return err
+	}
+	defer func() { resultErr = errors.Join(resultErr, q.Close()) }()
+	var records *RecordOutbox
+	if local.RecordsQueue != nil {
+		records, err = OpenRecordOutbox(*local.RecordsQueue, identity.Enrollment.AgentID, q.ProducerID(), identity.CertificateSHA256, identity.History())
+		if err != nil {
+			return err
+		}
+		defer records.Close()
+	}
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	fatal := make(chan error, 1)
@@ -61,6 +75,10 @@ func RunEnrolled(ctx context.Context, local Config, report func(RuntimeHealth)) 
 	var active Config
 	var hash string
 	desired := ""
+	renewalState := "current"
+	renewalPending := false
+	var deliveryMu sync.Mutex
+	pausedDelivery := false
 	var stopCollector context.CancelFunc
 	var collectorDone chan struct{}
 	stop := func() {
@@ -73,6 +91,34 @@ func RunEnrolled(ctx context.Context, local Config, report func(RuntimeHealth)) 
 	defer stop()
 	var logMu sync.Mutex
 	var logHealth *LogHealth
+	var softwareMu sync.Mutex
+	var softwareHealth *SoftwareHealth
+	var fimMu sync.Mutex
+	var fimHealth *FIMHealth
+	snapshotFIM := func() *FIMHealth {
+		fimMu.Lock()
+		defer fimMu.Unlock()
+		if fimHealth == nil {
+			return nil
+		}
+		copy := *fimHealth
+		if records != nil {
+			copy.Queue = records.Stats()
+		}
+		return &copy
+	}
+	snapshotSoftware := func() *SoftwareHealth {
+		softwareMu.Lock()
+		defer softwareMu.Unlock()
+		if softwareHealth == nil {
+			return nil
+		}
+		copy := *softwareHealth
+		if records != nil {
+			copy.Queue = records.Stats()
+		}
+		return &copy
+	}
 	snapshotLogs := func() *LogHealth {
 		logMu.Lock()
 		defer logMu.Unlock()
@@ -102,6 +148,40 @@ func RunEnrolled(ctx context.Context, local Config, report func(RuntimeHealth)) 
 		collectorDone = make(chan struct{})
 		done := collectorDone
 		var workers sync.WaitGroup
+		if active.FileIntegrity != nil && active.FileIntegrity.Enabled {
+			fimMu.Lock()
+			fimHealth = &FIMHealth{ObservedAt: time.Now().UTC(), State: "starting", PolicySHA256: active.FileIntegrity.ScopeSHA256(), Queue: records.Stats()}
+			fimMu.Unlock()
+			cfg, revision, sha := *active.FileIntegrity, active.Revision, hash
+			workers.Add(1)
+			go func() {
+				defer workers.Done()
+				if err := runFileIntegrity(workerCtx, cfg, revision, sha, records, func(h FIMHealth) { fimMu.Lock(); fimHealth = &h; fimMu.Unlock() }); err != nil {
+					stopWith(err)
+				}
+			}()
+		} else {
+			fimMu.Lock()
+			fimHealth = nil
+			fimMu.Unlock()
+		}
+		if active.SoftwareInventory != nil && active.SoftwareInventory.Enabled {
+			softwareMu.Lock()
+			softwareHealth = &SoftwareHealth{ObservedAt: time.Now().UTC(), State: "starting", Queue: records.Stats()}
+			softwareMu.Unlock()
+			cfg, revision, sha := *active.SoftwareInventory, active.Revision, hash
+			workers.Add(1)
+			go func() {
+				defer workers.Done()
+				if err := runSoftwareInventory(workerCtx, cfg, revision, sha, records, func(h SoftwareHealth) { softwareMu.Lock(); softwareHealth = &h; softwareMu.Unlock() }); err != nil {
+					stopWith(err)
+				}
+			}()
+		} else {
+			softwareMu.Lock()
+			softwareHealth = nil
+			softwareMu.Unlock()
+		}
 		if len(schedules) > 0 {
 			runner := Runner{Schedules: schedules, MaxConcurrent: 1, ConfigRevision: active.Revision, ConfigSHA256: hash, Sink: SinkFunc(func(ctx context.Context, sample Sample) error {
 				if !identity.Current() {
@@ -204,6 +284,9 @@ func RunEnrolled(ctx context.Context, local Config, report func(RuntimeHealth)) 
 		start(schedules, closeCollectors, logs)
 	}
 	apply := func(cfg Config, sha string, raw []byte) error {
+		if err := ValidateFileIntegrityScope(cfg, local); err != nil {
+			return err
+		}
 		if err := ValidateLogScopeEvolution(active, cfg); err != nil {
 			return err
 		}
@@ -212,6 +295,9 @@ func RunEnrolled(ctx context.Context, local Config, report func(RuntimeHealth)) 
 		}
 		if cfg.Logs != nil && cfg.Logs.Enabled && local.LogQueue == nil {
 			return errors.New("sentinel_log_queue_required")
+		}
+		if cfg.SoftwareInventory != nil && cfg.SoftwareInventory.Enabled && records == nil {
+			return errors.New("sentinel_records_queue_required")
 		}
 		schedules, closeCollectors, err := BuildSchedules(cfg)
 		if err != nil {
@@ -262,13 +348,30 @@ func RunEnrolled(ctx context.Context, local Config, report func(RuntimeHealth)) 
 	}
 	updateHealth := func(state, code string) {
 		if report != nil {
-			report(RuntimeHealth{State: state, Code: code, ObservedAt: time.Now().UTC(), Queue: q.Stats(), AppliedRevision: strconv.FormatUint(active.Revision, 10), DesiredRevision: desired, Logs: snapshotLogs()})
+			report(RuntimeHealth{State: state, Code: code, ObservedAt: time.Now().UTC(), Queue: q.Stats(), AppliedRevision: strconv.FormatUint(active.Revision, 10), DesiredRevision: desired, Logs: snapshotLogs(), Software: snapshotSoftware(), FileIntegrity: snapshotFIM(), Renewal: &RenewalHealth{State: renewalState, Generation: identity.Generation(), CertificateExpiresAt: identity.Enrollment.ExpiresAt}})
 		}
 	}
 	deliveryDone := make(chan struct{})
 	go func() {
 		defer close(deliveryDone)
 		delay := time.Second
+		recordDelay := time.Second
+		var nextRecordAttempt time.Time
+		// Typed failures have independent bounded backoff. Numeric progress must
+		// neither amplify typed retries nor starve a healthy typed queue.
+		deliverRecord := func() error {
+			if records == nil || time.Now().Before(nextRecordAttempt) {
+				return nil
+			}
+			_, err := client.DeliverRecord(ctx, records)
+			if err != nil {
+				nextRecordAttempt = time.Now().Add(recordDelay + initialJitter(recordDelay))
+				recordDelay = min(time.Minute, recordDelay*2)
+			} else {
+				recordDelay, nextRecordAttempt = time.Second, time.Time{}
+			}
+			return err
+		}
 		for ctx.Err() == nil {
 			pending, err := q.Next()
 			if err != nil {
@@ -276,6 +379,24 @@ func RunEnrolled(ctx context.Context, local Config, report func(RuntimeHealth)) 
 				return
 			}
 			if pending == nil {
+				deliveryMu.Lock()
+				if !pausedDelivery {
+					recordErr := deliverRecord()
+					if errors.Is(recordErr, ErrQueueIntegrity) {
+						deliveryMu.Unlock()
+						stopWith(recordErr)
+						return
+					}
+				}
+				deliveryMu.Unlock()
+				if !scheduledWait(ctx, time.Second) {
+					return
+				}
+				continue
+			}
+			deliveryMu.Lock()
+			if pausedDelivery {
+				deliveryMu.Unlock()
 				if !scheduledWait(ctx, time.Second) {
 					return
 				}
@@ -284,12 +405,31 @@ func RunEnrolled(ctx context.Context, local Config, report func(RuntimeHealth)) 
 			receipt, err := client.Send(ctx, pending)
 			if err == nil {
 				if err = q.Acknowledge(pending, receipt); err != nil {
+					deliveryMu.Unlock()
 					stopWith(err)
 					return
 				}
+				if records != nil {
+					recordErr := deliverRecord()
+					if errors.Is(recordErr, ErrQueueIntegrity) {
+						deliveryMu.Unlock()
+						stopWith(recordErr)
+						return
+					}
+				}
+				deliveryMu.Unlock()
 				delay = time.Second
 				continue
 			}
+			if records != nil {
+				recordErr := deliverRecord()
+				if errors.Is(recordErr, ErrQueueIntegrity) {
+					deliveryMu.Unlock()
+					stopWith(recordErr)
+					return
+				}
+			}
+			deliveryMu.Unlock()
 			if !scheduledWait(ctx, delay+initialJitter(delay)) {
 				return
 			}
@@ -298,10 +438,45 @@ func RunEnrolled(ctx context.Context, local Config, report func(RuntimeHealth)) 
 	}()
 	defer func() { cancel(); <-deliveryDone }()
 	for ctx.Err() == nil {
+		if renewalPending || identity.RenewalDue(time.Now().UTC()) {
+			stop()
+			deliveryMu.Lock()
+			pausedDelivery = true
+			_, renewErr := client.Renew(ctx, !renewalPending)
+			if err := q.AdoptIdentity(identity); err != nil {
+				deliveryMu.Unlock()
+				return err
+			}
+			if records != nil {
+				if err := records.Rebind(identity.CertificateSHA256, identity.History()); err != nil {
+					deliveryMu.Unlock()
+					return err
+				}
+			}
+			if renewErr == nil {
+				pausedDelivery = false
+			}
+			deliveryMu.Unlock()
+			if renewErr != nil {
+				if errors.Is(renewErr, ErrQueueIntegrity) {
+					return renewErr
+				}
+				renewalPending, renewalState = true, "pending"
+				updateHealth("renewal_pending", "certificate_transition_unconfirmed")
+				if !scheduledWait(ctx, 30*time.Second+initialJitter(30*time.Second)) {
+					break
+				}
+				continue
+			}
+			renewalPending, renewalState = false, "current"
+			restoreActive()
+		}
 		if !identity.Current() {
+			renewalState = "expired"
+			updateHealth("identity_expired", "certificate_expired_backlog_retained")
 			return errors.New("sentinel_identity_expired")
 		}
-		heartbeat, err := client.Heartbeat(ctx, HeartbeatRequest{ProtocolVersion: ProtocolVersion, ProducerID: q.ProducerID(), ObservedAt: time.Now().UTC(), AppliedConfigRevision: strconv.FormatUint(active.Revision, 10), AppliedConfigSHA256: hash, Queue: q.Stats(), Logs: snapshotLogs()})
+		heartbeat, err := client.Heartbeat(ctx, HeartbeatRequest{ProtocolVersion: ProtocolVersion, ProducerID: q.ProducerID(), ObservedAt: time.Now().UTC(), AppliedConfigRevision: strconv.FormatUint(active.Revision, 10), AppliedConfigSHA256: hash, Queue: q.Stats(), Logs: snapshotLogs(), Software: snapshotSoftware(), FileIntegrity: snapshotFIM(), Renewal: &RenewalHealth{State: renewalState, Generation: identity.Generation(), CertificateExpiresAt: identity.Enrollment.ExpiresAt}})
 		if err != nil {
 			updateHealth("disconnected", "heartbeat_unconfirmed")
 		} else {
@@ -350,6 +525,8 @@ func ManagedYAML(cfg Config) ([]byte, error) {
 	cfg.ControlPlane = nil
 	cfg.Queue = nil
 	cfg.LogQueue = nil
+	cfg.RecordsQueue = nil
+	cfg.FileIntegrityPaths = nil
 	return yaml.Marshal(cfg)
 }
 

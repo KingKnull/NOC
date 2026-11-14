@@ -1,5 +1,19 @@
 # Local SEC503 pilot: IPFIX and service diagnosis
 
+The subsequently authorized [operator exploration refinements](reports/OPERATOR-EXPLORATION-REFINEMENTS.md)
+are complete for bounded query-bound log fields/histograms, alert rule health and
+filters, Linux Telegraf CPU/memory inventory and reviewed incident templates.
+Their separate real-store/browser pilot and frozen regression evidence do not
+replace the SEC503 sensor/source/human qualification described below.
+
+Latest metadata qualification: [real-store follow-up](reports/SEC503-REAL-STORE.md)
+passes original offline Zeek/Suricata metadata through actual VictoriaLogs and
+the built React console. It adds capture-clock normalization and bounded
+missing-index-copy repair on exact authorized replay. Earlier test-double and
+mocked-browser records below retain their original scope. Human acceptance is
+pending; the [fresh handoff](../artifacts/verification/sec503-real-store-operator/HANDOFF.md)
+contains blank answers and a review template.
+
 The exporter device is not known yet. This pilot uses original synthetic IPFIX
 datagrams from localhost and disposable local DNS/HTTPS services. It starts no
 persistent collector and changes no installed Telegraf configuration or
@@ -221,12 +235,88 @@ independent human acceptance and real VictoriaLogs are not claimed. Set
 `TMPDIR`/`GOTMPDIR` to a private workspace scratch directory if `/tmp` lacks space.
 Use a short temporary path for Chromium's Unix sockets.
 
-Current evidence: [native capture/output manifest](../artifacts/verification/network-native-pilot-20261114-v3/manifest.json),
-[installed pilot](../artifacts/verification/network-metadata-installed-20261114-v5.json),
+Earlier pilot evidence: [native capture/output manifest](../artifacts/verification/network-native-pilot-final/manifest.json),
+[source-bound verification summary](../artifacts/verification/sec503-network-final.json),
+[installed pilot](../artifacts/verification/network-metadata-installed-final.json),
 [hydrated browser checks](../artifacts/verification/network-browser/evidence.json),
-[original worksheet](../artifacts/verification/network-operator-exercises/worksheet.md)
-and [rubric self-check](../artifacts/verification/network-exercise-rubric-check.json).
+[original worksheet](../artifacts/verification/network-operator-exercises-final/worksheet.md)
+and [rubric self-check](../artifacts/verification/network-exercise-rubric-final.json).
 The rubric self-check validates scoring; it is not an operator qualification.
+
+## Actual VictoriaLogs and full-console follow-up
+
+Use the same retained dataset and a reviewed absolute VictoriaLogs executable:
+
+```sh
+npm --prefix frontend run build
+NOC_TEST_VICTORIALOGS_BINARY=/absolute/reviewed/victoria-logs-prod \
+  python3 scripts/run-ipfix-pilot.py --run --scenario network-real-store --race \
+  --records artifacts/verification/network-native-pilot-final/native-data.json \
+  --evidence artifacts/verification/my-sec503-real-store.json
+```
+
+The runner owns disposable PostgreSQL17, protected originals, actual authenticated
+loopback VictoriaLogs and the full built console. Browser sessions are real SQL
+fixtures; Chromium pins the ephemeral HTTPS server key. Native source approval,
+all33 originals/index identities, shared capture-clock interval, browser finding
+acknowledgment/reload, complete API lifecycle, real console log search and
+persisted workspace/site restrictions are checked. It leaves no persistent server.
+
+The actual worker resumes receipts after an index outage and graceful API/pool/
+journal reopen. A one-hour index flush interval is deliberately used only as
+fault injection: a SIGKILL loses33 acknowledged copies, and authenticated exact
+replay requeues/restores them without changing receipt identity, source totals or
+freshness. An unavailable index is not evidence that a copy is missing. Repair
+rechecks source/profile/asset/reviewer/credential and receipt-version authority
+and is audited. This does not run an automatic index census or general restore.
+Existing indexed old clock projections are preserved; pending older originals
+can receive source-clock projections while preserving bytes and redactions.
+
+Final [actual run](../artifacts/verification/sec503-real-store-live-final.json),
+[summary/source identities](../artifacts/verification/sec503-real-store-summary.json)
+and [report](reports/SEC503-REAL-STORE.md) declare exact checks/skips, archived
+source/native originals, retained failures and limitations. No SEC503 migration
+is added; captured existing schema28 comes from concurrent native work. Go build
+scratch can use workspace directories; give Chromium a short TMPDIR. Transfer
+gitignored evidence and completed operator review to retained storage together.
+
+## Guided operator entry
+
+The retained localhost worksheet can be completed without editing answer JSON:
+
+```sh
+python3 scripts/sec503-exercises.py --interactive
+```
+
+Run this yourself in a terminal from the repository root. It uses the existing
+native dataset and pending review template under `artifacts/verification`.
+Enter your name and all13 answers; Enter records an unknown answer. Boolean
+answers accept true/false or yes/no, lists use commas, and exact byte counters
+remain decimal strings. No answer is filled automatically. The score appears
+only after the complete answer set has been entered.
+
+The command creates private new `answers.json`, `operator-score.json` and
+`review.json` in `artifacts/verification/sec503-real-store-operator`. Existing
+files are never overwritten. The pending review draft includes the entered
+operator name/completion clock and exact answer/score hashes; reviewer name,
+review date and acceptance remain pending. A different reviewer must inspect
+the answers, mistakes and unsafe assumptions and complete the existing review
+record. The entered identity is self-reported; this CLI does not authenticate a
+human, confer product authority or establish production qualification.
+
+To use another retained dataset or output location, supply `--dataset`,
+`--answers` and `--report` together with `--interactive`; optional
+`--review-template` and `--review-draft` must be supplied together and the template
+must be pending/unreviewed and match the selected dataset hash. Ordinary
+`--answers FILE --report NEW_FILE` scoring remains available for retained answer
+files. If interrupted before all answers are entered, no output is written.
+An output-write failure exits unsuccessfully and preserves any files already
+created; inspect them and rescore retained answers rather than overwrite them.
+
+[Guided-entry verification](../artifacts/verification/sec503-guided-entry.json)
+records seven actual CLI regressions and retained-native/blank-template
+compatibility. These are fixture/tooling checks, with human acceptance still
+pending; original pilot/answer/review templates are unchanged.
 
 ## Production boundaries
 

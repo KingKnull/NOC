@@ -127,13 +127,14 @@ func (a *Authority) Issue(csr *x509.CertificateRequest, agent, workspace string,
 	if serial.Sign() == 0 {
 		serial.SetInt64(1)
 	}
-	expiry := now.Add(30 * 24 * time.Hour)
-	if expiry.After(a.Certificate.NotAfter) {
-		expiry = a.Certificate.NotAfter
-	}
 	notBefore := now.Add(-time.Minute)
 	if notBefore.Before(a.Certificate.NotBefore) {
 		notBefore = a.Certificate.NotBefore
+	}
+	// The endpoint bounds the complete validity interval, including backdating.
+	expiry := notBefore.Add(30 * 24 * time.Hour)
+	if expiry.After(a.Certificate.NotAfter) {
+		expiry = a.Certificate.NotAfter
 	}
 	agentURI, _ := url.Parse(sentinel.AgentURI(agent))
 	wsURI, _ := url.Parse(sentinel.WorkspaceURI(workspace))

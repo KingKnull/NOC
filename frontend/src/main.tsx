@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import "./styles.css";
 import "./log-intelligence.css";
+import "./operator-exploration.css";
 import "./typography.css";
 import "./command-palette.css";
 import "./operations-wallboard.css";

@@ -632,6 +632,8 @@ from network_openapi import add_network_api
 add_network_api(contract)
 from sentinel_openapi import add_sentinel_api
 add_sentinel_api(contract)
+from operator_openapi import add_operator_api
+add_operator_api(contract)
 output.write_text(json.dumps(contract, indent=2) + "\n")
 print("Updated api/openapi.json from implemented endpoints")
 

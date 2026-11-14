@@ -47,7 +47,7 @@ func (t *Tx) sentinelLogEventAuthority(ctx context.Context, source Object, m *Lo
 		}
 	}
 	agent, err := t.sentinelGet(ctx, "sentinel_agents", Str(source, "sentinel_agent_id"))
-	if err != nil || Str(source, "state") != "enabled" || Str(source, "id") != Str(agent, "source_id") || Str(source, "site") != Str(agent, "site") || Str(source, "asset_id") != Str(agent, "asset_id") || m.Sentinel.AgentID != Str(agent, "id") || m.Sentinel.CertificateSHA256 != Str(agent, "certificate_sha256") {
+	if err != nil || Str(source, "state") != "enabled" || Str(source, "id") != Str(agent, "source_id") || Str(source, "site") != Str(agent, "site") || Str(source, "asset_id") != Str(agent, "asset_id") || m.Sentinel.AgentID != Str(agent, "id") {
 		return ErrNotFound
 	}
 	if err = t.sentinelAgentAuthority(ctx, agent); err != nil {
@@ -58,9 +58,14 @@ func (t *Tx) sentinelLogEventAuthority(ctx context.Context, source Object, m *Lo
 		return err
 	}
 	observed, e := time.Parse(time.RFC3339Nano, m.ObservedTimestamp)
-	notBefore, e2 := time.Parse(time.RFC3339Nano, Str(agent, "certificate_not_before"))
-	if e != nil || e2 != nil || observed.Before(notBefore) || observed.After(t.now.Add(2*time.Minute)) {
+	if e != nil {
 		return errLogInput
+	}
+	if err = t.sentinelCaptureAuthority(ctx, agent, m.Sentinel.CertificateSHA256, observed); err != nil {
+		if errors.Is(err, errSentinelInput) {
+			return errLogInput
+		}
+		return err
 	}
 	if m.JournalCursor == "" {
 		for _, input := range cfg.Logs.Files {
@@ -132,7 +137,7 @@ func (s *Server) sentinelLogs(w http.ResponseWriter, r *http.Request) {
 				if err != nil {
 					return err
 				}
-				if metadata == nil || metadata.Sentinel == nil || metadata.Sentinel.AgentID != Str(agent, "id") || metadata.Sentinel.CertificateSHA256 != Str(agent, "certificate_sha256") {
+				if metadata == nil || metadata.Sentinel == nil || metadata.Sentinel.AgentID != Str(agent, "id") {
 					return ErrNotFound
 				}
 				row, _, err := t.sentinelLogsConfiguration(ctx, agent, metadata.Sentinel.ConfigRevision, metadata.Sentinel.ConfigSHA256)

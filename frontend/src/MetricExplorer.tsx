@@ -2,16 +2,16 @@ import { useEffect, useId, useRef, useState } from "react";
 import { dateLabel, request, type Entity } from "./api";
 import { collectorResponseCurrent, type SampleFreshness } from "./collectorEvidence";
 
-type Definition = { template: string; asset_id: string; definition_hash: string; revision: number };
-type Series = { metric: Record<string, string>; values: [number, string][] };
-type Reading = { connector_id: string; asset_id: string; definition_hash: string; revision: number; as_of: string; sample_freshness: SampleFreshness; heartbeat_status: string; series: { status: string; data: { resultType: string; result: Series[] } }; query: { metric: string; start: string; end: string; step_seconds: number; max_points_per_series: number; max_series: number }; unit: string; unit_status: string };
-type Query = { metric: string; window: string; start: string; end: string };
+export type Definition = { template: string; asset_id: string; definition_hash: string; revision: number };
+export type Series = { metric: Record<string, string>; values: [number, string][] };
+export type Reading = { connector_id: string; asset_id: string; definition_hash: string; revision: number; as_of: string; sample_freshness: SampleFreshness; heartbeat_status: string; series: { status: string; data: { resultType: string; result: Series[] } }; query: { metric: string; start: string; end: string; step_seconds: number; max_points_per_series: number; max_series: number }; unit: string; unit_status: string };
+export type Query = { metric: string; window: string; start: string; end: string };
 const defaults: Record<string, string> = { host_linux: "telegraf_cpu_usage_idle", snmp_v3: "telegraf_snmp_uptime_ticks", vsphere: "telegraf_vsphere_vm_cpu_usage_average", probe_http: "telegraf_http_response_response_time", probe_tcp: "telegraf_net_response_response_time", probe_service: "telegraf_http_response_response_time" };
 const suggestions = ["telegraf_cpu_usage_idle", "telegraf_cpu_usage_user", "telegraf_mem_used_percent", "telegraf_disk_used_percent", "telegraf_net_bytes_recv", "telegraf_net_bytes_sent", "telegraf_snmp_uptime_ticks", "telegraf_http_response_response_time", "telegraf_net_response_response_time", "telegraf_dns_query_query_time_ms", "telegraf_x509_cert_expiry"];
 const label = (series: Series) => Object.entries(series.metric).filter(([key]) => !["__name__", "workspace_id", "connector_id", "asset_id"].includes(key)).map(([key, value]) => `${key}: ${value}`).join(" · ") || "Default series";
 const numberLabel = (value: number) => Number.isFinite(value) ? new Intl.NumberFormat(undefined, { maximumSignificantDigits: 6 }).format(value) : "Unrepresentable";
 
-function verifyReading(value: Reading, connector: Entity, definition: Definition, query: Query, workspace: string): boolean {
+export function verifyReading(value: Reading, connector: Entity, definition: Definition, query: Query, workspace: string): boolean {
   if (!collectorResponseCurrent(value, connector, definition) || value.series?.status !== "success" || value.series?.data?.resultType !== "matrix" || !Array.isArray(value.series.data.result) || value.query?.metric !== query.metric || value.query.max_points_per_series !== 61 || value.query.max_series !== 256 || !Number.isInteger(value.query.step_seconds) || value.query.step_seconds < 5 || value.query.step_seconds > 1440 || typeof value.unit !== "string" || !["template_field_contract", "unverified"].includes(value.unit_status)) return false;
   const start = Date.parse(value.query.start) / 1000, end = Date.parse(value.query.end) / 1000;
   if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start || end - start > 86400.001 || end > Date.parse(value.as_of) / 1000 + .001 || value.series.data.result.length > 256) return false;

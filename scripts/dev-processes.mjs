@@ -1,4 +1,23 @@
 import { spawn } from "node:child_process";
+import { createServer } from "node:net";
+
+// Catch occupied ports before builds or service startup. The backend's exclusive
+// storage lock remains authoritative if simultaneous launches race this check.
+export async function assertDevPortsAvailable(ports) {
+  for (const port of ports) {
+    await new Promise((resolve, reject) => {
+      const probe = createServer();
+      probe.once("error", (error) => {
+        if (error.code === "EADDRINUSE")
+          reject(new Error(`Development port 127.0.0.1:${port} is already in use. Stop the existing development launcher (Ctrl+C in its terminal), then run make dev again. Keep the log storage lock file in place.`));
+        else reject(error);
+      });
+      probe.listen({ host: "127.0.0.1", port, exclusive: true }, () => {
+        probe.close((error) => error ? reject(error) : resolve());
+      });
+    });
+  }
+}
 
 // npm spawns another process for Vite. Give each app job its own process group
 // so stopping the npm wrapper also stops its descendants.

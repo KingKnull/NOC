@@ -244,7 +244,11 @@ func (t *Tx) Page(ctx context.Context, table string, options PageOptions) (Page,
  AND ($8='' OR data->>'acknowledged'=$8)
  AND `+assetFilter+` AND `+serviceFilter+`
  AND ($13='' OR data->>'known_error'=$13)
- ORDER BY id LIMIT $9`, t.WS, options.Cursor, options.Status, options.Site, options.Severity, sites, options.Query, options.Acknowledged, options.Limit+1, sharedReadTable(table), options.AssetID, options.ServiceID, options.KnownError)
+ AND ($14='' OR ($14='unassigned' AND coalesce(data->>'owner_id','')='') OR data->>'owner_id'=$14)
+ AND ($15='' OR data->>'priority'=$15)
+ AND ($16='' OR data->>'log_rule_id'=$16 OR (data->>'connector_id')||':'||(data->>'condition_key')=$16)
+ AND ($17='' OR data->>'origin'=$17)
+ ORDER BY id LIMIT $9`, t.WS, options.Cursor, options.Status, options.Site, options.Severity, sites, options.Query, options.Acknowledged, options.Limit+1, sharedReadTable(table), options.AssetID, options.ServiceID, options.KnownError, options.OwnerID, options.Priority, options.RuleID, options.Group)
 		if err != nil {
 			return Page{}, err
 		}
@@ -273,6 +277,9 @@ func (t *Tx) Page(ctx context.Context, table string, options PageOptions) (Page,
 	}
 	out := Page{Items: []Object{}}
 	for _, o := range all {
+		if !queueRefinementMatches(o, options) {
+			continue
+		}
 		if len(options.AllowedSites) > 0 {
 			permitted := sharedReadTable(table) && Str(o, "site") == ""
 			for _, site := range options.AllowedSites {

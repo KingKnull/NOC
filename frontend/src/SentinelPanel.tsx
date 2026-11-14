@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { dateLabel, request, type Entity } from "./api";
-import { SentinelRequestGate, sentinelAgentCurrent, sentinelConfigApplication, sentinelConfigurationCurrent, sentinelEnrollmentCurrent, sentinelSnapshotCurrent, type SentinelAgent, type SentinelConfiguration, type SentinelSnapshot } from "./sentinelEvidence";
+import { SentinelSoftwarePanel } from "./SentinelSoftwarePanel";
+import { SentinelFIMPanel } from "./SentinelFIMPanel";
+import { SentinelRequestGate, sentinelAgentCurrent, sentinelCertificateHistoryCurrent, sentinelConfigApplication, sentinelConfigurationCurrent, sentinelEnrollmentCurrent, sentinelSnapshotCurrent, type SentinelAgent, type SentinelCertificate, type SentinelConfiguration, type SentinelSnapshot } from "./sentinelEvidence";
 
 // Direction: operations console, restrained and factual; existing typography,
 // surface/border palette, responsive master/detail, no decorative animation.
@@ -16,6 +18,13 @@ export function SentinelAgentEvidence({ agent }: { agent: SentinelAgent }) {
     <p>{sentinelConfigApplication(agent)}. Application is reported by the endpoint; it is not an independent recovery or coverage check.</p>
     <dl className="sentinel-facts"><div><dt>Last contact received</dt><dd>{dateLabel(agent.last_contact_at, true)}</dd></div><div><dt>Endpoint observation clock</dt><dd>{dateLabel(agent.last_observed_at, true)}</dd></div><div><dt>Last sample</dt><dd>{agent.last_sample_state || "Not received"} · {dateLabel(agent.last_sample_at, true)}</dd></div><div><dt>Certificate expires</dt><dd>{dateLabel(agent.certificate_expires_at, true)}</dd></div></dl>
     <p className="measurement-copy">Contact and accepted receipts do not establish monitoring coverage. Projection can remain pending after durable acceptance.</p>
+    <p>Certificate generation {agent.certificate_generation || "not supplied"} · renewal {agent.reported_renewal?.state || "not reported"}. Last renewal: {dateLabel(agent.certificate_renewed_at, true)}.</p>
+    {agent.reported_queue && <p>Metric queue: {agent.reported_queue.events} samples · {agent.reported_queue.bytes} bytes · {agent.reported_queue.state}.</p>}
+    {agent.reported_queue?.capacity_accounting ? <div aria-label="Metric refusal accounting">
+      <p>Metric admission refusals (minimum): {agent.reported_queue.capacity_accounting.rejected_samples_lower_bound} samples, {agent.reported_queue.capacity_accounting.rejected_measurements_lower_bound} measurements.</p>
+      <p>{agent.reported_queue.capacity_accounting.uncertain ? "Accounting gaps detected; additional refusals or missed observations may be unknown." : "No accounting gap recorded since the reported baseline."} Baseline: {dateLabel(agent.reported_queue.capacity_accounting.since, true)}. Unclean restarts: {agent.reported_queue.capacity_accounting.unclean_restarts}.</p>
+      <p>These endpoint-reported counts cover metric admission refusals only. They do not measure total data loss, unread logs or collection during downtime.</p>
+    </div> : <p>Metric refusal accounting not reported.</p>}
   </div>;
 }
 
@@ -31,7 +40,7 @@ function SentinelPanelContent({ base, authorityKey, actorId, csrf, canEngineer, 
   const lock = useRef(false);
   const [snapshot, setSnapshot] = useState<SentinelSnapshot | null>(null);
   const [selected, setSelected] = useState("");
-  const [detail, setDetail] = useState<{ agent: SentinelAgent; configurations: SentinelConfiguration[] } | null>(null);
+  const [detail, setDetail] = useState<{ agent: SentinelAgent; configurations: SentinelConfiguration[]; certificates: SentinelCertificate[] | null } | null>(null);
   const [refresh, setRefresh] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -60,10 +69,11 @@ function SentinelPanelContent({ base, authorityKey, actorId, csrf, canEngineer, 
   useEffect(() => {
     if (!selected || !snapshot?.agents.some(a => a.id === selected)) return;
     const abort = new AbortController(); setDetail(null);
-    request<{ agent: unknown; configurations: unknown[] }>(`${base}/sentinel/agents/${selected}`, { signal: abort.signal }).then(value => {
+    request<{ agent: unknown; configurations: unknown[]; certificates?: unknown }>(`${base}/sentinel/agents/${selected}`, { signal: abort.signal }).then(value => {
       if (abort.signal.aborted || !mounted.current || current.current !== identity) return;
       if (!sentinelAgentCurrent(value.agent, workspace) || value.agent.id !== selected || !Array.isArray(value.configurations) || value.configurations.length > 32 || !value.configurations.every(c => sentinelConfigurationCurrent(c, value.agent as SentinelAgent)) || new Set(value.configurations.map(c => (c as SentinelConfiguration).revision)).size !== value.configurations.length) throw new Error("Configuration history could not be verified for this agent.");
-      setDetail({ agent: value.agent, configurations: value.configurations as SentinelConfiguration[] });
+      if (value.certificates !== undefined && !sentinelCertificateHistoryCurrent(value.certificates, value.agent)) throw new Error("Certificate history could not be verified for this agent.");
+      setDetail({ agent: value.agent, configurations: value.configurations as SentinelConfiguration[], certificates: value.certificates as SentinelCertificate[] | undefined ?? null });
     }).catch(cause => { if (!abort.signal.aborted && mounted.current && current.current === identity) setError((cause as Error).message); });
     return () => abort.abort();
   }, [base, identity, workspace, selected, snapshot]);
@@ -103,7 +113,10 @@ function SentinelPanelContent({ base, authorityKey, actorId, csrf, canEngineer, 
     {token?.key === identity && <aside className="sentinel-token" aria-label="One-time enrollment token"><strong>One-time provisioning token</strong><p>Expires {dateLabel(token.expires, true)}. This page retains it only in memory. Refreshing the browser or changing workspace removes it.</p>{tokenVisible && <code data-technical dir="ltr">{token.value}</code>}<div className="sentinel-actions"><button className="button" onClick={() => setTokenVisible(v => !v)}>{tokenVisible ? "Hide token" : "Reveal token"}</button><button className="button" onClick={() => { setToken(null); setTokenVisible(false); }}>Dismiss token</button></div></aside>}
     {snapshot && <div className="sentinel-layout"><div className="sentinel-agent-list"><h4>Enrolled endpoints</h4>{snapshot.agents.length === 0 && <p>No enrolled agents in your permitted sites.</p>}{snapshot.agents.map(a => <button className={`button ${selected === a.id ? "primary" : ""}`} key={a.id} disabled={busy} onClick={() => { setSelected(a.id); setConfiguration(""); setReason(""); }} aria-pressed={selected === a.id}><strong>{a.hostname}</strong><span>{a.site} · {a.state}</span><span>{sentinelConfigApplication(a)}</span></button>)}</div>
       <div className="sentinel-agent-detail">{agent ? <><div className="sentinel-heading"><div><h4>{agent.hostname}</h4><p>{agent.site} · {agent.state}</p></div></div><SentinelAgentEvidence agent={agent} />
+        <SentinelSoftwarePanel base={base} agent={agent} authorityKey={authorityKey} actorId={actorId} csrf={csrf} canEngineer={canEngineer} canApprove={canApprove} />
+        <SentinelFIMPanel base={base} agent={agent} authorityKey={authorityKey} actorId={actorId} csrf={csrf} canEngineer={canEngineer} canApprove={canApprove} />
         {!detail && <p role="status">Loading configuration history…</p>}
+        {detail && (detail.certificates ? <details><summary>Certificate history ({detail.certificates.length})</summary>{detail.certificates.map(c => <article className="sentinel-config" key={c.id}><strong>Generation {c.generation} · {c.state}</strong><code>{c.certificate_sha256}</code><p>Expires {dateLabel(c.certificate_expires_at, true)} · activated {dateLabel(c.activated_at, true)} · retired {dateLabel(c.retired_at, true)}</p></article>)}</details> : <p>Certificate history was not supplied.</p>)}
         {detail && <details><summary>Configuration history ({detail.configurations.length})</summary>{detail.configurations.map(c => <article className="sentinel-config" key={c.revision}><strong>Revision {c.revision} · {c.state}</strong><code>{c.sha256}</code><pre data-technical dir="ltr">{c.configuration_yaml}</pre>{canApprove && c.state === "proposed" && c.proposed_by !== actorId && agent.state === "active" && <button className="button primary" disabled={disabled} onClick={() => void mutate(`${base}/sentinel/agents/${agent.id}/configurations/${c.revision}/approve`, {}, "configuration")}>Approve this configuration</button>}{c.state === "proposed" && c.proposed_by === actorId && <p>A different authorized reviewer must approve your proposal.</p>}</article>)}</details>}
         {canEngineer && agent.state === "active" && <form className="sentinel-form" onSubmit={e => { e.preventDefault(); void mutate(`${base}/sentinel/agents/${agent.id}/configurations`, { configuration_yaml: configuration }, "configuration"); }}><label>Proposed managed configuration<textarea data-technical dir="ltr" required maxLength={65536} value={configuration} onChange={e => setConfiguration(e.target.value)} /></label><p>Include the next revision and collector settings. Trust, credentials and queue storage remain locally provisioned.</p><button className="button" disabled={disabled || !configuration.trim()}>Propose configuration</button></form>}
         {canApprove && agent.state === "active" && <form className="sentinel-form" onSubmit={e => { e.preventDefault(); void mutate(`${base}/sentinel/agents/${agent.id}/revoke`, { reason: reason.trim() }, "revoke"); }}><label>Revocation reason<textarea required maxLength={4000} value={reason} onChange={e => setReason(e.target.value)} /></label><button className="button danger" disabled={disabled || !reason.trim()}>Revoke this agent</button></form>}

@@ -45,7 +45,7 @@ func validPageSort(table, value string) bool {
 func queueScope(ws, table string, options PageOptions) string {
 	sites := append([]string{}, options.AllowedSites...)
 	sort.Strings(sites)
-	return HashToken(string(Marshal(Object{"workspace": ws, "table": table, "sort": options.Sort, "q": options.Query, "status": options.Status, "site": options.Site, "severity": options.Severity, "acknowledged": options.Acknowledged, "known_error": options.KnownError, "asset_id": options.AssetID, "service_id": options.ServiceID, "sites": sites, "authority": options.Authority})))
+	return HashToken(string(Marshal(Object{"workspace": ws, "table": table, "sort": options.Sort, "q": options.Query, "status": options.Status, "site": options.Site, "severity": options.Severity, "acknowledged": options.Acknowledged, "known_error": options.KnownError, "asset_id": options.AssetID, "service_id": options.ServiceID, "sites": sites, "owner_id": options.OwnerID, "priority": options.Priority, "rule_id": options.RuleID, "group": options.Group, "authority": options.Authority})))
 }
 func queueKeyCount(order string) int {
 	switch order {
@@ -227,10 +227,13 @@ func queueMatches(row Object, table string, options PageOptions) bool {
 	if options.Status != "" && Str(row, "status") != options.Status && Str(row, "state") != options.Status {
 		return false
 	}
-	for field, value := range map[string]string{"site": options.Site, "severity": options.Severity, "asset_id": options.AssetID, "service_id": options.ServiceID} {
+	for field, value := range map[string]string{"site": options.Site, "severity": options.Severity, "asset_id": options.AssetID, "service_id": options.ServiceID, "priority": options.Priority, "origin": options.Group} {
 		if value != "" && Str(row, field) != value {
 			return false
 		}
+	}
+	if !queueRefinementMatches(row, options) {
+		return false
 	}
 	if options.Acknowledged != "" && fmt.Sprint(row["acknowledged"]) != options.Acknowledged || options.KnownError != "" && fmt.Sprint(row["known_error"]) != options.KnownError {
 		return false
@@ -382,6 +385,10 @@ func orderedPageSQL(table, order string) string {
  AND (cardinality($5::text[])=0 OR r.data->>'site'=ANY($5::text[]) OR ($10 AND coalesce(r.data->>'site','')=''))
  AND ($6='' OR position(lower($6) in lower(concat_ws(' ',r.data->>'name',r.data->>'summary',r.data->>'owner',r.data->>'ip',r.data->>'service',r.data->>'number',r.data->>'source_id',r.data->>'source_ip',r.data->>'site')))>0)
  AND ($7='' OR r.data->>'acknowledged'=$7) AND ($8='' OR r.data->>'known_error'=$8)
+ AND ($15='' OR ($15='unassigned' AND coalesce(r.data->>'owner_id','')='') OR r.data->>'owner_id'=$15)
+ AND ($16='' OR r.data->>'priority'=$16)
+ AND ($17='' OR r.data->>'log_rule_id'=$17 OR (r.data->>'connector_id')||':'||(r.data->>'condition_key')=$17)
+ AND ($18='' OR r.data->>'origin'=$18)
  AND ` + asset + " AND " + service + ") SELECT data,sort_keys,due_at,deadline_status FROM candidates WHERE ($14::text[] IS NULL OR sort_keys " + compare + " $14::text[] COLLATE \"C\") ORDER BY sort_keys " + direction + " LIMIT $9"
 }
 func (t *Tx) orderedSQLPage(ctx context.Context, table string, options PageOptions, scope string, after []string) (Page, error) {
@@ -389,7 +396,7 @@ func (t *Tx) orderedSQLPage(ctx context.Context, table string, options PageOptio
 	if sites == nil {
 		sites = []string{}
 	}
-	rows, err := t.sql.Query(ctx, orderedPageSQL(table, options.Sort), t.WS, options.Status, options.Site, options.Severity, sites, options.Query, options.Acknowledged, options.KnownError, options.Limit+1, sharedReadTable(table), options.AssetID, options.ServiceID, t.now, after)
+	rows, err := t.sql.Query(ctx, orderedPageSQL(table, options.Sort), t.WS, options.Status, options.Site, options.Severity, sites, options.Query, options.Acknowledged, options.KnownError, options.Limit+1, sharedReadTable(table), options.AssetID, options.ServiceID, t.now, after, options.OwnerID, options.Priority, options.RuleID, options.Group)
 	if err != nil {
 		return Page{}, err
 	}

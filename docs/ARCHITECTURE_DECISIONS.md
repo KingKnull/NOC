@@ -168,6 +168,23 @@ Native engines run against original offline exercises; production deployment,
 capture visibility, capacity and loss remain separate qualification gates.
 See [implementation plan](plans/SEC503-NETWORK-INVESTIGATION.md).
 
+Real-store refinement: normalized dedicated network envelopes use validated
+`observed_at` as event time, keeping ingestion/receipt clocks separate and
+decimal counters in structured metadata. Pending older journal entries can
+receive this projection without changing originals or recreating redacted
+addresses. Existing already indexed projections are not silently rewritten.
+An index write/readback proves visibility, not media durability. Exact
+authenticated replay of a currently reviewed network source checks an indexed
+receipt's copy with a bounded lookup. Only a definite missing-copy result
+requeues its stable identity; errors/ambiguity do not imply absence. Requeue
+rechecks current source/profile/asset/reviewer/credential authority and receipt
+version in the transaction, audits repair, and preserves source counters,
+freshness, originals and finding identity. The existing worker performs indexing;
+no new endpoint, storage, migration or automatic page is introduced. This is
+source-specific replay repair, not a background index census or full restore.
+See [real-store plan](plans/SEC503-REAL-STORE-PILOT.md) and
+[executed report](reports/SEC503-REAL-STORE.md).
+
 ## ADR-014 — enrolled native endpoint transport and durable receipts
 
 **Status:** accepted for implementation · 14 November 2026 · follows ADR-012 under the full-project build goal. This is not production-deployment approval or a completed endpoint claim.
@@ -191,3 +208,57 @@ Managed configuration contains collector settings/revision/hash only. Local endp
 **Verification required:** actual CA/client TLS enrollment and token-race tests; wrong/expired/revoked/mismatched cert and tenant/site/approval negatives; exact originals, idempotent retry/conflict, storage/commit failure and restart/outage tests; non-owner PostgreSQL/RLS; actual managed-config application/ack; and installed queue/cert/key/package/update/rollback evidence. The complete ten-collector and supported-platform gates remain independent unfinished scope until demonstrated.
 
 ADR-012 implementation refinement: [enrolled log delivery](decisions/SENTINEL_ENROLLED_LOGS.md) reuses existing log collection/queue/receipt/index stores behind native mTLS and approved configuration, with separate endpoint-owned log limits and immutable per-event provenance.
+
+## ADR-016 — same-agent certificate renewal and immutable capture history
+
+Accepted for implementation,14 November 2026. [Certificate continuity decision](decisions/SENTINEL_CERTIFICATE_CONTINUITY.md) defines bounded issuance/activation, retired transport rejection, current-authority historical replay, restartable identity/queue formats, additive schema028 and recovery/rollback limits. [Implementation plan](plans/SENTINEL-CERTIFICATE-CONTINUITY.md) retains the slice and acceptance boundaries. This decision does not certify production renewal or the complete Linux release.
+
+## ADR-017 — native typed originals and reviewed software inventory
+
+Accepted for implementation,14 November2026. [Typed software inventory decision](decisions/SENTINEL_TYPED_SOFTWARE_INVENTORY.md) defines canonical typed events, existing producer/separate sequence, domain-separated protected originals, additive029 immutable receipts/publication, bounded installed-dpkg capture and independently reviewed complete snapshot deltas. [Implementation plan](plans/SENTINEL-TYPED-SOFTWARE-INVENTORY.md) retains full integration/verification scope. Endpoint/package/asset ownership and all production/recovery gates remain explicit; this decision is not operational qualification.
+
+## ADR-018 — operator exploration within existing authority and stores
+
+Accepted14 November2026 for the user-authorized four UI increments. [Implementation plan](plans/OPERATOR-EXPLORATION-REFINEMENTS.md) defines scope and checks. Reuse exact VictoriaLogs analytics with explicit query/bucket metadata, existing scoped collector telemetry, and stored rule/policy evaluation evidence. Add bounded read-only alert rule-health and parameterized queue filters; preserve memory/SQL equivalence, authority-bound ordered cursors, URL and saved-view compatibility.
+
+Incident templates are typed versioned runbook JSON records, independently approved with a90-day review expiry. Approved contents are immutable; a revision is a new draft record. Application requires current version/site/reviewer eligibility and retains the approved preset in an ordinary incident. Audit, change feed and idempotency remain transactional. No second case lifecycle, new database table, migration, collector, external dependency or AI feature. Alternative browser-only presets would lack durable review/authority; a second template store would duplicate existing versioned guidance. Retirement does not rewrite previously created incidents. Existing backup/restore boundaries cover the runbook/incident records; older binaries ignore template controls and must not be used to apply them. API consumers must preserve optional metadata and supply template version. Installed and production qualification remain separate.
+
+
+## ADR-019 — exact pending issuance recovery after a lost reply
+
+Accepted for implementation,15 November2026. [Recovery decision](decisions/SENTINEL_LOST_ISSUANCE_RECOVERY.md) and [plan](plans/SENTINEL-LOST-ISSUANCE-RECOVERY.md) add a current site-scoped operator approval/export of existing still-valid pending issuance and explicit stopped-endpoint inspection/import followed by normal new-key mTLS activation. No expired TLS, new generation/enrollment, CA override, migration or revoked-identity resurrection. Preserve immutable key/intent/backlog and transactional safe audit. Full CA/key-loss/native storage/production recovery remains separate.
+
+
+## ADR-020 — explicit native file integrity observations and reviewed baselines
+
+Accepted for implementation,15 November2026. [FIM decision](decisions/SENTINEL_FILE_INTEGRITY.md) and [plan](plans/SENTINEL-FILE-INTEGRITY.md) add bounded no-follow explicit-file SHA256/metadata capture with local allowlists, existing typed originals/queue/receipts, additive030 scoped snapshots and independent baseline review. Preserve software canonical bytes, complete current policy/authority/ledger and atomic evidence. No contents, actor attribution, recursive watching or automatic incident/remediation is implied. Full FIM/storage/fleet/release/recovery qualification stays separate.
+
+
+## ADR-021 — recover known failed native queue staging
+
+Accepted for implementation,15 November2026. [Failed-publication decision](decisions/SENTINEL_FAILED_PUBLICATION.md) and [storage-pressure plan](plans/SENTINEL-NATIVE-STORAGE-PRESSURE.md) remove only the current writer's known-unpublished temporary file after write/fsync/close failure, preserving prior originals/checkpoints and all publication ambiguity. Queues still fail closed. A private bounded Docker tmpfs qualifies real byte/inode ENOSPC and process restart; it does not establish media/power-loss, installed enrolled delivery or loss-free collection under pressure. Disk formats, identity, receipt boundaries and dependencies remain unchanged.
+
+
+## ADR-022 — explicit FIM comparison incident references
+
+Accepted for implementation,15 November2026. [Decision](decisions/SENTINEL_FIM_INCIDENTS.md) and [plan](plans/SENTINEL-FIM-INCIDENTS.md) reuse existing ordinary incident creation, retained typed originals and transactional idempotency/audit/change. Current authorized operators explicitly review a complete comparable snapshot and independently reviewed baseline; exact body/key retries preserve one incident. No paths/contents/automatic alert/page/acquisition or new store/schema are introduced.
+
+## ADR-023 — bounded native metric capacity accounting
+
+Accepted for implementation, 15 November 2026. [Decision](decisions/SENTINEL_CAPACITY_ACCOUNTING.md) and [plan](plans/SENTINEL-CAPACITY-ACCOUNTING.md) add fixed authenticated preallocated lock metadata, durable admission-refusal lower bounds, session-gap uncertainty and existing authenticated heartbeat/operator reporting. Preserve encrypted originals, sequence/key/certificate history and receipt boundaries. No new store, database migration or endpoint; log/typed and media/fleet/release qualification remain separate.
+
+## ADR-024 — recorded incident opening-to-current-closure summaries
+
+Accepted for implementation, 15 November 2026. [Plan](plans/INCIDENT-CLOSURE-SUMMARIES.md)
+extends the existing audited incident opening-cohort report with exact closure
+durations, separate sample/exclusion counts and appended CSV columns. Current
+closed state and valid opening/closure/latest-reopening clocks are mandatory.
+Original-opening-to-latest-closure coordination time remains distinct from
+restoration, independently approved outcomes and service outage/availability.
+Reuse metadata projections, authorization, all-or-nothing record budget and
+exact arithmetic; preserve existing restoration fields. Queue-only calculations
+would omit undisplayed records; a second endpoint/store would duplicate existing
+report authority. No migration or dependency change. Older clients can ignore
+additive JSON fields; CSV consumers must select columns by header. Rollback
+removes only the derived display/fields and never rewrites incident history.
+Local verification and production qualification remain separate.

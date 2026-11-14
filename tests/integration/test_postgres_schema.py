@@ -286,6 +286,58 @@ DO $test$ BEGIN
 END $test$;
 """)
 
+    def test_sentinel_certificate_upgrade_from027_preserves_existing_identity_and_receipt(self):
+        # A distinct prior-schema database exercises backfill, not a downgrade
+        # of the current schema or a fixture-only migration string assertion.
+        with tempfile.TemporaryDirectory(prefix="noc-sentinel-upgrade-") as directory:
+            data = Path(directory) / "data"
+            result = subprocess.run([str(PG_BIN / "initdb"), "-D", str(data),
+                "--no-locale", "--encoding=UTF8", "--auth=reject"], capture_output=True, text=True, timeout=30)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            previous = type(self).data
+            type(self).data = data
+            try:
+                self.sql("\n".join(p.read_text() for p in sorted((ROOT / "backend/db/migrations").glob("*.sql")) if int(p.name[:3]) <= 27))
+                ws = "10000000-0000-4000-8000-000000000001"
+                agent = "20000000-0000-4000-8000-000000000001"
+                source = "30000000-0000-4000-8000-000000000001"
+                asset = "40000000-0000-4000-8000-000000000001"
+                author = "50000000-0000-4000-8000-000000000001"
+                enrollment = "60000000-0000-4000-8000-000000000001"
+                event = "70000000-0000-4000-8000-000000000001"
+                producer = "80000000-0000-4000-8000-000000000001"
+                at = "2026-11-14T12:00:00Z"
+                common = dict(workspace_id=ws, version=1, site="Explicit upgrade fixture", created_at=at)
+                rows = {
+                    "connectors": dict(common, id=source, name="Native fixture", kind="native_sentinel", state="active", asset_id=asset, sentinel_agent_id=agent),
+                    "assets": dict(common, id=asset, name="Existing fixture", connector_id=source, source_id="fixture:upgrade", type="server", state="unknown"),
+                    "sentinel_enrollments": dict(common, id=enrollment, asset_id=asset, hostname="upgrade-fixture", proposed_by=author, configuration_yaml="schema_version: 1\nrevision: 1\nsystem: {enabled: true}\n", config_revision="1", config_sha256="a"*64, state="proposed"),
+                    "sentinel_agents": dict(common, id=agent, asset_id=asset, source_id=source, hostname="upgrade-fixture", enrollment_id=enrollment, state="active", source_state="active", certificate_sha256="b"*64, certificate_not_before="2026-11-14T11:59:00Z", certificate_expires_at="2026-12-14T11:59:00Z", _certificate_pem="Explicit SQL schema fixture, not a usable credential", _csr_sha256="c"*64, desired_config_revision="1", desired_config_sha256="a"*64, applied_config_revision="", applied_config_sha256="", producer_id=producer),
+                    "sentinel_samples": dict(common, id=event, receipt_id=event, agent_id=agent, asset_id=asset, source_id=source, producer_id=producer, sequence="9007199254740993", certificate_sha256="b"*64, config_revision="1", config_sha256="a"*64, collector="system", sha256="d"*64, journal_key="e"*64, received_at=at, observed_at=at, measurements=1, state="accepted", projection_offset=0, projection_attempts=0, generation=0),
+                }
+                seed = f"BEGIN; INSERT INTO workspaces(id,name) VALUES('{ws}','Upgrade fixture'); SELECT set_config('app.workspace_id','{ws}',true); INSERT INTO users(id,username,name,issuer,subject) VALUES('{author}','fixture','Fixture','local','fixture'); INSERT INTO memberships(workspace_id,user_id,role) VALUES('{ws}','{author}','engineer');"
+                for table, row in rows.items():
+                    seed += f"INSERT INTO {table}(workspace_id,id,data,version) VALUES('{ws}','{row['id']}','{json.dumps(row)}'::jsonb,1);"
+                seed += "CREATE TABLE upgrade_agent_original AS SELECT data FROM sentinel_agents; CREATE TABLE upgrade_sample_original AS SELECT data FROM sentinel_samples; COMMIT;"
+                self.sql(seed)
+                migration = (ROOT / "backend/db/migrations/028_sentinel_certificates.sql").read_text()
+                self.sql(migration)
+                self.sql(migration)
+                self.sql(f"""
+BEGIN;SELECT set_config('app.workspace_id','{ws}',true);
+DO $test$ DECLARE a jsonb; h jsonb; f text; BEGIN
+ SELECT data INTO a FROM sentinel_agents WHERE id='{agent}';
+ IF a-'certificate_generation' IS DISTINCT FROM (SELECT data FROM upgrade_agent_original) OR a->>'certificate_generation'<>'1' THEN RAISE EXCEPTION 'upgrade rewrote existing identity'; END IF;
+ IF (SELECT data FROM sentinel_samples) IS DISTINCT FROM (SELECT data FROM upgrade_sample_original) THEN RAISE EXCEPTION 'upgrade rewrote retained receipt'; END IF;
+ SELECT data INTO h FROM sentinel_certificates WHERE agent_id='{agent}';
+ IF h->>'certificate_sha256'<>a->>'certificate_sha256' OR h->>'_certificate_pem'<>a->>'_certificate_pem' OR h->>'activated_at'<>a->>'created_at' OR (SELECT count(*) FROM sentinel_certificates)<>1 THEN RAISE EXCEPTION 'upgrade history is not exact/idempotent'; END IF;
+ f:=pg_get_functiondef('quarantine_installation(uuid,uuid,text,text)'::regprocedure);
+ IF position('generate_series(1,28)' IN f)=0 OR (SELECT max(version) FROM schema_migrations)<>28 OR (SELECT count(*) FROM schema_migrations)<>28 THEN RAISE EXCEPTION 'upgrade recovery ledger differs'; END IF;
+END $test$;COMMIT;
+""")
+            finally:
+                type(self).data = previous
+
     def test_composite_foreign_key_blocks_cross_workspace_asset(self):
         self.sql("""
 SET ROLE noc_schema_runtime;

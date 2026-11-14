@@ -4,6 +4,76 @@
 
 This audit follows the latest 22-section AETHER SENTINEL specification. It supersedes the companion-only delivery proposal in [the earlier Atlas audit](ATLAS_SENTINEL_AUDIT.md), while retaining its historical evidence. AETHER-SENTINEL-001 identifies the component specification; it must not be the shared identity of every installed agent.
 
+## Implementation follow-up: enrolled metric storage pressure
+
+[The enrolled pressure report](reports/SENTINEL-ENROLLED-STORAGE-PRESSURE.md)
+closes the bounded enrolled metric ENOSPC/restart/replay gap using an actual
+separate native daemon, private tmpfs, mTLS, non-owner PostgreSQL30 durable
+receipts/protected originals and historical VictoriaMetrics queries. Byte
+exhaustion reports capacity via an authenticated heartbeat; inode exhaustion
+stops the writer with exit1. Both preserve three admitted samples and identity,
+reap/restart safely, recover lost committed replies and continue fresh collection.
+Final installed004 runner/test exit0, zero skips, no timeout and complete cleanup;
+318 scoped race events/two excluded skips, six independent kernel cases and two
+parser regressions pass. The report pins16 artifacts and an aggregate47 companion
+hashes, including failed attempts. Implementation `IMPLEMENTED`, verification
+`PASSED`, qualification `PILOT_VALIDATED` for this archived metrics-only lab scope.
+The API remains embedded and tmpfs does not demonstrate media durability.
+Durable rejected/loss accounting, installed log/typed pressure, long/fleet replay
+fairness/resources, signed packages/updates, standalone API/proxy and actual
+media/power/host/key/coordinated-store recovery remain open. Concurrent code
+changes inherit no qualification. Next: durable capacity/rejection accounting
+with explicit disk-full failure semantics; the full Linux release stays unqualified.
+
+## Implementation follow-up: bounded explicit-file integrity
+
+[The FIM report](reports/SENTINEL-FILE-INTEGRITY.md) qualifies the explicit-file
+profile with endpoint-owned exact path authority, safe bounded hashing/metadata,
+shared typed originals/receipts and independently reviewed baselines at schema030.
+Actual native process/mTLS/non-owner SQL file changes, missing/reappearance/parent
+replacement, budget partial coverage, orphan/SIGKILL/restart/exact replay and
+current-scope/RLS/atomic/category negatives pass. Native301/platform73 race events
+exclude one/nine listed external skips; SQL archive/restore19 events/zero skips,
+three SQL checks,26 API checks,188 frontend tests/build and19 offline browser cases
+pass their separate scopes. This closes bounded observation/baseline behavior only.
+Recursive watches/rescan/overflow, attributed actor/intermediate history, reviewed
+incident/evidence acquisition, supported estate/fleet/resources, signed distribution
+and coordinated actual key/original/store recovery remain unfinished.
+
+## Implementation follow-up: native storage pressure
+
+[The native storage report](reports/SENTINEL-NATIVE-STORAGE-PRESSURE.md) now
+reproduces and fixes retained unpublished metric/typed staging after actual
+kernel byte ENOSPC. Six isolated tmpfs cases cover metric/log/software byte
+and inode exhaustion, rejected new admissions, exact admitted
+original/key/checkpoint retention, SIGKILL/reaped writers and new-process
+recovery. Kernel003 exits0 with zero skips and confirmed cleanup; native003
+passes312 scoped race test/subtest events plus vet/native build. Two component
+skips are itemized; the kernel test passes independently and actual dpkg-query
+comparison is outside this storage increment. The old-writer failure and a
+concurrent FIM export regression/fix remain source-bound and retained. This
+closes the known failed-staging and bounded native kernel/process gaps only.
+Enrolled pressure/replay, durable rejected/loss reporting, fleet/resources,
+EDQUOT/media/power/host/key loss, signed release/update and coordinated
+actual endpoint/original/store recovery remain open. The full Linux release
+remains unqualified; older matrices below retain their historical scope.
+
+## Implementation follow-up: lost issuance recovery
+
+[The recovery report](reports/SENTINEL-LOST-ISSUANCE-RECOVERY.md) closes the bounded lost-reply gap when a still-valid pending certificate and its original endpoint key/intent already exist. Current scoped operator approval/export commits safe audit without changing authority; explicit native import uses normal new-key activation. Source003 live passes three required expiry/recovery tests, zero skips, clean runner/Go exit0 and cleanup, actual historical PostgreSQL/VM replay, real approval-COMMIT rejection and revocation after export.236 scoped race events pass with all nine external skips excluded; vet/native/API builds and25 API/parser checks pass. Failed attempts and source/result hashes remain retained. Unissued/expired-pending/key-loss/CA recovery, native storage/fleet/resources, signed packages/updates and coordinated actual key/original/store restore remain open. The full Linux release remains unqualified.
+
+## Implementation follow-up: genuine certificate expiry
+
+[The expiry report](reports/SENTINEL-CERTIFICATE-EXPIRY.md) now records two passing actual-daemon/mTLS/non-owner PostgreSQL29 tests, clean runner/Go exit0, no timeout or skipped live path, complete cleanup and pinned frozen sources. Real signed-leaf expiry denies configuration and telemetry on the original HTTP2 connection and a fresh handshake. Startup-due automatic renewal retains issuance through an activation outage, commits its replacement after prior expiry and replays the exact historical original through an actual VictoriaMetrics query. Committed revocation denies retained-connection telemetry. Lost issuance followed by expiry preserves intent/backlog but restart exits1 without reaching the handler; approved recovery remains missing. Scoped race checks pass25 events with all six external skips itemized and excluded; vet/native/API builds and two evidence-parser regressions pass. This closes the declared expiry pilot, not uninterrupted collection, long-running threshold crossing, standalone API/proxy, CA/expired-unreceived recovery, native full-disk/fleet/resources, signed distribution/updates or the full Linux release. Concurrent shared-tree changes do not inherit frozen-source qualification.
+
+## Implementation follow-up: certificate continuity
+
+Same-agent CSR issuance/activation, retained fingerprint history, metadata-only metric/log queue conversion and manual/startup recovery now pass a source-bound schema028 process/store pilot. [The renewal report](reports/SENTINEL-CERTIFICATE-CONTINUITY.md) records lost issuance/activation replies, old-transport denial, unchanged ciphertext/keys/producer, actual historical VictoriaMetrics query and VictoriaLogs originals/search, real non-owner SQL fences and clean runner/Go exit0. It fixes a10-second cold-store query budget and a foreign-workspace RLS fixture that previously failed before its query.124 library and12 platform race test events pass; all four external component skips are listed and excluded;26 Python/API and7 frontend component checks pass, with scoped vet/builds. Source archives and34 evidence/history hashes are pinned. This closes the declared manual/startup renewal pilot, not scheduled wall-clock expiry, CA/expired-unissued recovery, native full-disk/fleet/resources, signed packages/updates or complete Linux qualification. The independent [database-history restore report](reports/RECOVERY-CERTIFICATE-HISTORY-028.md) covers SQL metadata only; matching endpoint/original/store restoration remains open.
+
+## Implementation follow-up: enrolled log forwarding
+
+Native approved file/journald configuration, immutable agent/certificate/config provenance, encrypted log queue, mTLS forwarding, per-item durable acknowledgments and separate heartbeat health are now integrated. [The enrolled-log report](reports/SENTINEL-ENROLLED-LOGS.md) records a separate actual Sentinel child daemon, two SIGKILLs, deliberately lost replies, non-owner PostgreSQL27, byte-exact originals, actual VictoriaLogs visibility and workspace/site isolation. Retried events do not advance accepted-event counts/freshness. This closes the enrolled log-forwarding slice within its tested lab scope; native journald/distribution coverage, certificate renewal, security-source qualification, remaining collectors, signed packages/updates, native disk/power/host-loss and resource/fleet acceptance remain open. The full Linux release is still unqualified. Read this follow-up with current native implementation and the historical matrices below.
+
 ## Implementation follow-up: native log receipts
 
 The captured sender/receiver incompatibility is now fixed. [The receipt implementation report](reports/SENTINEL-LOG-RECEIPTS.md) records canonical provenance/exact original bytes, permanent item conflict responses, protected index projections and migration026's repair of a real PostgreSQL log-quota scope mismatch. Actual log-daemon SIGKILL/restart/replay over verified TLS into non-owner PostgreSQL27 passed, preserving two identical occurrences and original observation clocks; confirmed retries preserve quota balances, and cross-workspace quota writes fail live RLS. Scoped race checks pass60 platform and373 library/schema/recovery test events; four external skipped paths are explicitly excluded. Source-bound auxiliary checks pass27 Python cases; static analysis/builds pass.

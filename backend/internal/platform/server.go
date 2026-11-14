@@ -228,6 +228,7 @@ func NewServer(ctx context.Context, cfg Config, store *Store, auth *Auth) (*Serv
 	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/services/{id}/catalog-history", s.serviceCatalogHistory)
 	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/connectors/{id}/inventory", s.connectorInventory)
 	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/connectors/{id}/conditions", s.metricConditionContext)
+	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/alerts/rule-health", s.alertRuleHealth)
 	s.mux.HandleFunc("POST /api/v1/workspaces/{ws}/connectors/{id}/condition-validate", s.validateMetricConditions)
 	s.mux.HandleFunc(metricBacktestRoute, s.backtestMetricConditions)
 	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/connectors/{id}/collector-config", s.collectorConfig)
@@ -265,8 +266,10 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	bodyLimit := int64(262144)
 	if _, pattern := s.mux.Handler(r); pattern == metricBacktestRoute {
 		bodyLimit = maxMetricBacktestBody
-	} else if pattern == "POST /api/v1/sentinel/{ws}/agents/{id}/samples" {
+	} else if pattern == "POST /api/v1/sentinel/{ws}/agents/{id}/samples" || pattern == "POST /api/v1/sentinel/{ws}/agents/{id}/records" {
 		bodyLimit = sentinel.MaxSampleBytes
+	} else if pattern == "POST /api/v1/sentinel/{ws}/agents/{id}/logs" || pattern == "POST /api/v1/logs/ingest" || pattern == "POST /api/v1/logs/ingest/batch" {
+		bodyLimit = 1 << 20
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, bodyLimit)
 	w.Header().Set("X-Content-Type-Options", "nosniff")
@@ -534,6 +537,15 @@ func (s *Server) collection(w http.ResponseWriter, r *http.Request) {
 	}
 	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
 	options := PageOptions{Limit: limit, Cursor: r.URL.Query().Get("cursor"), Query: r.URL.Query().Get("q"), Status: r.URL.Query().Get("status"), Site: r.URL.Query().Get("site"), Severity: r.URL.Query().Get("severity"), AllowedSites: m.Sites}
+	for _, key := range []string{"owner_id","priority","rule_id","group"} { values:=r.URL.Query()[key];if len(values)>1 || len(r.URL.Query().Get(key))>256 {problem(w,400,"invalid_request","Invalid repeated or oversized queue refinement.");return} }
+	options.OwnerID, options.Priority, options.RuleID, options.Group = r.URL.Query().Get("owner_id"), r.URL.Query().Get("priority"), r.URL.Query().Get("rule_id"), r.URL.Query().Get("group")
+	if options.OwnerID == "me" {
+		options.OwnerID = p.ID
+	}
+	if err := validateQueueRefinements(kind, options); err != nil {
+		problem(w, 400, "invalid_request", err.Error())
+		return
+	}
 	options.Acknowledged = r.URL.Query().Get("acknowledged")
 	options.KnownError = r.URL.Query().Get("known_error")
 	options.Sort = r.URL.Query().Get("sort")

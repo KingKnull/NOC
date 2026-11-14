@@ -1,0 +1,67 @@
+# Local Sentinel collection of AETHER ATLAS API logs
+
+This development profile enrolls the existing local host asset and collects only
+the local AETHER ATLAS API's output. It does not collect system/authentication
+logs, install a host service, or expose a LAN listener. Existing Telegraf metrics,
+PostgreSQL, VictoriaLogs and login credentials are preserved.
+
+From the repository root with the documented Go/Node/OpenSSL toolchains:
+
+```bash
+python3 scripts/configure-local-sentinel.py
+python3 scripts/configure-local-sentinel.py --connect
+```
+
+The first command prepares private certificates, a separate native original
+storage key, managed input and endpoint configuration under `.local/sentinel-dev`.
+It compiles the actual API and native daemon before touching a working console.
+The second command checks the existing loopback development installation and
+local host asset, restarts its launcher, then proposes and approves the exact
+configuration through the existing authenticated API using the operator and
+reviewer **development test accounts**. This verifies two-account authorization;
+it is not independent human production approval. No approval control is disabled.
+
+The development issuer lasts 90 days and the loopback server certificate 30 days.
+Certificates contain explicit CA/server usages and localhost/127.0.0.1 SANs.
+They are private to this setup; no certificate is installed in system trust.
+The native listener uses `https://127.0.0.1:9443` and requires direct native mTLS
+after one-use-token enrollment. Endpoints pin the local issuer. Missing/expired
+or conflicting retained credentials fail closed; the helper never regenerates
+keys to reopen retained state. This is not an organizational production PKI.
+
+The managed configuration disables Sentinel system metrics to preserve existing
+Telegraf ownership. It enables one input, `aether-api-log-v1`, for
+`.local/sentinel-dev/api.log`. The launcher appends the actual API stdout/stderr
+there and also mirrors it to its terminal output. The file is private and capped
+at 64 MiB; overflow stops the launcher with existing bytes preserved. No automatic
+rotation/deletion is configured. Review archival before sustained use.
+
+Sentinel receives its own private identity and separate 64 MiB/10,000-event metric
+and log queues, each with 16 MiB free-space reserve. Queue/identity/key/configuration
+files must be preserved together. Central log originals still use the separately
+configured [Log Intelligence spool](../log-intelligence/DEPLOYMENT.md). A local
+disk or a passing receipt/index query does not prove host-loss recovery.
+
+The ordinary `make dev` launcher loads this profile. It waits for an enrolled
+identity and API readiness before starting the native daemon, and owns that
+process alongside the API, store and console. Stop it with Ctrl+C before starting
+another launcher. The connect helper leaves one running development instance;
+open `http://127.0.0.1:9258` rather than starting a second instance.
+
+In **Integrations**, inspect the host under native endpoint enrollment/configuration.
+In **Log Intelligence → Sources**, the native source appears after the first
+accepted log and shares the enrolled host's certificate/source/site authority.
+Search its records in Explorer. The helper adds one explicitly labeled
+`AETHER_SENTINEL_LOCAL_VERIFICATION_…` development marker and verifies its exact
+protected original and indexed visibility; that marker is test data. Startup and
+later API output are actual service logs. No detection rule is enabled by setup.
+
+Retained local evidence is `artifacts/verification/local-sentinel-api-logs.json`.
+After a second `--connect` run has captured normal restart evidence, use
+`python3 scripts/configure-local-sentinel.py --verify` for read-only checks of
+retained identities/keys, both exact marker originals, no duplicate replay,
+TLS/client-authentication denials, source visibility and acknowledged queue drain.
+Follow [enrolled log boundaries](LOGS.md), [transport](TRANSPORT.md) and
+[the local setup plan](../plans/LOCAL-SENTINEL-API-LOGS.md). Installed distribution,
+fleet/resource, signed packages, power/host loss and coordinated stores/keys
+recovery remain separate production gates.

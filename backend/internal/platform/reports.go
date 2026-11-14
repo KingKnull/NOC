@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math/big"
 	"net/http"
 	"strings"
 	"time"
@@ -20,7 +21,7 @@ var errReportLimit = errors.New("report exceeds synchronous metadata budget")
 // Reports never select narrative bodies, histories, source evidence or credentials.
 var reportFields = map[string][]string{
 	"incident_outcomes": incidentOutcomeReportFields(),
-	"incidents":         {"id", "number", "site", "state", "priority", "owner", "created_at", "restored_at", "closed_at"},
+	"incidents":         {"id", "number", "site", "state", "priority", "owner", "created_at", "restored_at", "closed_at", "reopened_at"},
 	"alerts":            {"id", "asset_name", "site", "state", "severity", "origin", "occurrence_id", "created_at", "detected_at", "detection_clock", "acknowledged", "acknowledged_by", "acknowledged_at"},
 	"notifications":     {"id", "alert_id", "site", "stage", "ack_state", "acknowledged_by_id", "acknowledged_at", "ack_source"},
 	"assets":            {"id", "name", "site", "state", "connector_id", "source_id", "last_seen", "monitoring_profile"},
@@ -105,6 +106,8 @@ func incidentReport(rows []Object, from, to, asOf time.Time) (Object, []Object) 
 		"mean_recorded_restoration_seconds": nil}
 	items := []Object{}
 	var total float64
+	closure, closureTotal := newClosureSummary(), new(big.Int)
+	stats["closure"] = closure
 	for _, row := range rows {
 		opened, err := time.Parse(time.RFC3339Nano, Str(row, "created_at"))
 		if err != nil || opened.After(asOf) {
@@ -117,6 +120,7 @@ func incidentReport(rows []Object, from, to, asOf time.Time) (Object, []Object) 
 		}
 		stats["cohort_incidents"] = Num(stats, "cohort_incidents") + 1
 		item := Clone(row)
+		recordIncidentClosure(item, opened, asOf, closure, closureTotal)
 		item["recorded_restoration_seconds"] = nil
 		status := "sample"
 		restored, err := time.Parse(time.RFC3339Nano, Str(row, "restored_at"))
@@ -142,6 +146,7 @@ func incidentReport(rows []Object, from, to, asOf time.Time) (Object, []Object) 
 	if samples := Num(stats, "restoration_samples"); samples > 0 {
 		stats["mean_recorded_restoration_seconds"] = total / float64(samples)
 	}
+	finishClosureSummary(closure, closureTotal)
 	return stats, items
 }
 
@@ -230,7 +235,7 @@ func csvCell(text string) string {
 }
 
 func reportCSV(report Object, items []Object) ([]byte, error) {
-	fields := []string{"id", "number", "site", "state", "priority", "owner", "created_at", "restored_at", "closed_at", "measurement_status", "recorded_restoration_seconds"}
+	fields := []string{"id", "number", "site", "state", "priority", "owner", "created_at", "restored_at", "closed_at", "measurement_status", "recorded_restoration_seconds", "reopened_at", "closure_measurement_status", "recorded_closure_seconds", "recorded_closure_nanoseconds"}
 	if Str(report, "kind") == "coverage" {
 		fields = []string{"kind", "id", "name", "site", "state", "observed_state", "freshness", "binding_status", "connector_id", "source_id", "last_seen", "source_time", "check_key", "coverage_state", "source_status", "profile_revision", "expected_checks", "current_checks", "max_age_seconds", "observed_at", "sampled_at", "received_at"}
 	}
@@ -315,7 +320,8 @@ func (s *Server) report(w http.ResponseWriter, r *http.Request) {
 			}
 			stats, items = incidentReport(rows, from, to, t.now)
 			result["from"], result["to"] = Stamp(from), Stamp(to)
-			result["measurement_note"] = "Opening cohort [from,to), evaluated at as_of. Mean creation-to-latest-recorded-restoration duration uses only currently resolved/closed records with valid timestamps; restoration may occur after to. Reopened, missing and invalid records are reported separately. This measures recorded coordination time, not service availability or total outage duration."
+			result["formula_version"] = "incident-opening-to-current-closure-v1"
+			result["measurement_note"] = "Opening cohort [from,to), evaluated at as_of. Existing restoration duration uses currently resolved/closed records. Closure separately requires current closed state and a valid latest closed_at at or after the latest valid reopening. Durations run from original opening; restoration/closure may occur after to. Each mean has its own sample denominator; non-current, missing and invalid evidence is counted separately. Closure uses exact decimal seconds/nanoseconds and a rational mean. Site scope applies; queue search/status/priority/owner filters do not apply. This measures recorded coordination time, not verified restoration, service availability or outage duration."
 		} else if kind == "outcomes" {
 			rows, err := t.reportRows(ctx, "incident_outcomes", m, site)
 			if err != nil {

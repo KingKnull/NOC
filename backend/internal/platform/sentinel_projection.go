@@ -152,8 +152,15 @@ func (s *Server) sentinelProjectionFence(ctx context.Context, t *Tx, claimed Obj
 	if err = t.sentinelAgentAuthority(ctx, agent); err != nil {
 		return nil, nil, err
 	}
-	if Str(row, "certificate_sha256") != Str(agent, "certificate_sha256") || Str(row, "producer_id") != Str(agent, "producer_id") {
+	if Str(row, "producer_id") != Str(agent, "producer_id") {
 		return nil, nil, errSentinelIdentity
+	}
+	observed, e := time.Parse(time.RFC3339Nano, Str(row, "observed_at"))
+	if e != nil {
+		return nil, nil, errSentinelInput
+	}
+	if err = t.sentinelCaptureAuthority(ctx, agent, Str(row, "certificate_sha256"), observed); err != nil {
+		return nil, nil, err
 	}
 	if _, err = t.sentinelApprovedConfiguration(ctx, agent, Str(row, "config_revision"), Str(row, "config_sha256")); err != nil {
 		return nil, nil, err
