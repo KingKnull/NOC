@@ -58,7 +58,7 @@ type Props = {
   entity: Entity; context: ResponseContext; editable: boolean; busy: boolean; actorId: string;
   onAction: (entity: Entity, action: string, body?: unknown) => Promise<boolean>;
   onOpen: (kind: Collection, id: string) => void; onIncident: (alert: Entity) => void;
-  evidenceBase?: string; evidenceAuthorityKey?: string; evidenceRefreshKey?: string;
+  evidenceBase?: string; evidenceAuthorityKey?: string; evidenceRefreshKey?: string; evidenceCurrent?: boolean;
 };
 export async function runNextResponse({ entity, context, editable, busy, actorId, onAction, onOpen, onIncident }: Props, onAssign: () => void) {
   if (busy) return;
@@ -73,7 +73,7 @@ export async function runNextResponse({ entity, context, editable, busy, actorId
 export function canApplyTransfer(entity: Entity, context: ResponseContext, editable: boolean, busy: boolean, draft: { owner: string; reason: string; version: number }): boolean {
   return !busy && editable && context.workspace_state === "active" && context.record_id === entity.id && context.record_version === entity.version && context.can_assign && draft.version === entity.version && context.eligible_members.items.some((member) => member.id === draft.owner) && !!draft.reason.trim();
 }
-export function ResponseCockpitView({ entity, context, editable, busy, actorId, onAction, onOpen, onIncident, evidenceBase, evidenceAuthorityKey, evidenceRefreshKey }: Props) {
+export function ResponseCockpitView({ entity, context, editable, busy, actorId, onAction, onOpen, onIncident, evidenceBase, evidenceAuthorityKey, evidenceRefreshKey, evidenceCurrent = true }: Props) {
   const [owner, setOwner] = useState("");
   const [reason, setReason] = useState("");
   const [assignOpen, setAssignOpen] = useState(false);
@@ -120,7 +120,7 @@ export function ResponseCockpitView({ entity, context, editable, busy, actorId, 
       <p>Assignment records responsibility. Acknowledgement and paging engagement remain separate.</p>{context.eligible_members.more_available && <p className="form-note">Showing the first {context.eligible_members.limit} eligible members. More members need roster review.</p>}
     </form></details>}
     {context.kind === "alerts" && <div className="response-source"><span className="eyebrow">{entity.origin === "metric_coverage" ? "NUMERIC EVIDENCE COVERAGE" : "RECORDED SOURCE FACT"}</span><strong>{entity.condition_evaluation_state === "operator_validated" ? "Operator validation recorded after retirement" : entity.condition_evaluation_state === "retired" ? "Detector retired · fault remains unconfirmed" : entity.origin === "metric_coverage" ? (entity.state === "recovered" ? "New fresh numeric evidence accepted" : "Selected numeric evidence unavailable") : entity.origin === "metric_condition" ? (entity.state === "recovered" ? "Approved numeric clear observed" : "Approved numeric breach observed") : entity.state === "recovered" ? "Source reports recovery" : entity.state === "firing" ? "Source reports an active condition" : "Source state needs review"}</strong><small>{sourceClock(entity, context.as_of)}</small><dl><div><dt>Condition</dt><dd>{entity.condition_key || "Not recorded"}</dd></div><div><dt>Occurrence</dt><dd><code>{entity.occurrence_id || "Not recorded"}</code></dd></div><div><dt>{["metric_condition","metric_coverage"].includes(entity.origin as string) ? "Detector / assessment version" : entity.origin === "coverage" ? "Detector state version" : "Source state version"}</dt><dd>{value(entity, "state_version") || "Not recorded"}</dd></div></dl><p>{entity.origin === "metric_coverage" ? "This alarm indicates missing or untrusted evidence for one approved numeric series. Fresh evidence does not clear its threshold fault or prove device/service availability." : entity.origin === "metric_condition" ? "Numeric evidence does not establish device or service availability. Operator validation after retirement is an assessment; it does not invent a numeric source clear." : entity.origin === "coverage" ? "A collection gap indicates missing evidence; it does not prove a device outage." : "The source observation does not by itself prove business impact or service restoration."}</p>{entity.asset_id && <button type="button" className="response-link" onClick={() => onOpen("assets", entity.asset_id!)}>Inspect {entity.asset_name || "source asset"}<Icon name="arrow" width="13" height="13" /></button>}</div>}
-    {context.service_diagnostics?.map((diagnostics) => <ServiceDiagnosticsView key={diagnostics.connector_id} diagnostics={diagnostics} current={current && !!evidenceAuthorityKey} />)}
+    {context.service_diagnostics?.map((diagnostics) => <ServiceDiagnosticsView key={diagnostics.connector_id} diagnostics={diagnostics} current={current && evidenceCurrent && diagnostics.workspace_id === context.workspace_id && diagnostics.as_of === context.as_of} />)}
     {context.diagnostics_more_available && <p>More service paths are linked to this investigation. Open their integrations to inspect the remaining diagnostics.</p>}
     {pageGroup && <section className="response-paging" aria-label="Paging and engagement"><header><h3>Paging and engagement</h3><span>{pageGroup.total} intents</span></header>
       {!pageGroup.items.length && <p>No paging intent records in your current scope. Delivery and coverage have not been established here.</p>}
@@ -134,17 +134,18 @@ export function ResponseCockpitView({ entity, context, editable, busy, actorId, 
 }
 
 export function ResponseCockpit({ entity, kind, base, authorityKey, refreshKey, ...props }: Omit<Props, "context"> & { kind: "alerts" | "incidents"; base: string; authorityKey: string; refreshKey: string }) {
-  const [loaded, setLoaded] = useState<{ key: string; data: ResponseContext } | null>(null);
+  const [loaded, setLoaded] = useState<{ key: string; requestKey: string; data: ResponseContext } | null>(null);
   const [error, setError] = useState("");
   const [cycle, setCycle] = useState(0);
-  const key = `${authorityKey}:${kind}:${entity.id}`;
+  const key = JSON.stringify([base, authorityKey, kind, entity.id]);
+  const requestKey = JSON.stringify([key, entity.version, refreshKey, cycle]);
   useEffect(() => { const timer = setInterval(() => setCycle((old) => old + 1), 30_000); return () => clearInterval(timer); }, [key]);
   useEffect(() => {
     const abort = new AbortController(); setError("");
-    request<ResponseContext>(`${base}/${kind}/${entity.id}/response`, { signal: abort.signal }).then((data) => { if (!abort.signal.aborted) setLoaded({ key, data }); }).catch((cause: Error) => { if (!abort.signal.aborted) { if (cause instanceof APIError && [401, 403, 404].includes(cause.status)) setLoaded(null); setError(cause.message); } });
+    request<ResponseContext>(`${base}/${kind}/${entity.id}/response`, { signal: abort.signal }).then((data) => { if (!abort.signal.aborted) setLoaded({ key, requestKey, data }); }).catch((cause: Error) => { if (!abort.signal.aborted) { if (cause instanceof APIError && [401, 403, 404].includes(cause.status)) setLoaded(null); setError(cause.message); } });
     return () => abort.abort();
   }, [base, key, entity.version, refreshKey, cycle]);
   const unavailable = error ? <section className="response-cockpit" role="alert"><h3>Response context unavailable</h3><p>{error}</p><button type="button" className="button" onClick={() => setCycle((old) => old + 1)}>Retry response context</button></section> : null;
   if (!loaded || loaded.key !== key) return unavailable || <section className="response-cockpit" role="status">Reading current ownership, paging and incident relationships…</section>;
-  return <>{unavailable}<ResponseCockpitView key={key} entity={entity} context={loaded.data} {...props} evidenceBase={base} evidenceAuthorityKey={authorityKey} evidenceRefreshKey={`${refreshKey}:${entity.version}:${cycle}`} editable={props.editable && !error} /></>;
+  return <>{unavailable}<ResponseCockpitView key={key} entity={entity} context={loaded.data} {...props} evidenceBase={base} evidenceAuthorityKey={authorityKey} evidenceRefreshKey={`${refreshKey}:${entity.version}:${cycle}`} evidenceCurrent={!error && loaded.requestKey === requestKey} editable={props.editable && !error} /></>;
 }

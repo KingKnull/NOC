@@ -197,6 +197,14 @@ func compileRule(rule Rule) (*compiledRule, error) {
 	if rule.ID == "" || len(rule.ID) > 128 || rule.Name == "" || len(rule.Name) > 200 || len(rule.Description) > 4096 || rule.Version < 1 {
 		return nil, fmt.Errorf("rule identity, name and version are required")
 	}
+	if len(rule.WorkspaceID) > 128 || len(rule.Site) > 256 || len(rule.FalsePositiveNotes) > 4096 || math.IsNaN(rule.NumericThreshold) || math.IsInf(rule.NumericThreshold, 0) {
+		return nil, fmt.Errorf("invalid rule scope, explanation or numeric threshold")
+	}
+	for _, requirement := range rule.DataRequirements {
+		if requirement == "" || len(requirement) > 256 {
+			return nil, fmt.Errorf("invalid data requirement")
+		}
+	}
 	switch rule.Status {
 	case "draft", "testing", "enabled", "disabled", "archived":
 	default:
@@ -317,6 +325,12 @@ func ValidRuleTransition(from, to string) bool {
 		return to == "testing" || to == "enabled" || to == "archived"
 	}
 	return false
+}
+
+// CooldownActive is deterministic; callers must read and commit cooldown state
+// in the same fenced domain transaction as detection/incident publication.
+func CooldownActive(previous, current Detection, seconds int) bool {
+	return seconds > 0 && previous.WorkspaceID == current.WorkspaceID && previous.RuleID == current.RuleID && previous.Site == current.Site && previous.GroupKey == current.GroupKey && !current.Timestamp.Before(previous.Timestamp) && current.Timestamp.Before(previous.Timestamp.Add(time.Duration(seconds)*time.Second))
 }
 
 func matchesCondition(event Event, c compiledCondition) bool {

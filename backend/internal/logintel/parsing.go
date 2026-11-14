@@ -194,7 +194,12 @@ func logField(fields map[string]any, keys ...string) string {
 			}
 			v = object[part]
 		}
-		switch x:=v.(type) { case string: return x; case json.Number: return string(x) }
+		switch x := v.(type) {
+		case string:
+			return x
+		case json.Number:
+			return string(x)
+		}
 	}
 	return ""
 }

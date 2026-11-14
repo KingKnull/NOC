@@ -389,3 +389,80 @@ func TestRuleHashAndLifecycleAreStable(t *testing.T) {
 		}
 	}
 }
+
+func TestCatalogueJSONNormalizationToDetection(t *testing.T) {
+	from, _ := testWindow()
+	for _, prototype := range Catalogue() {
+		t.Run(prototype.ID, func(t *testing.T) {
+			rule := prototype
+			rule.WorkspaceID = "workspace-one"
+			to := from.Add(time.Duration(rule.WindowSeconds) * time.Second)
+			events := []Event{}
+			for _, fixture := range catalogueFixture(rule, from) {
+				message := fixture.Message
+				if rule.ID == "LIN-AUTH-010" {
+					message = strings.ReplaceAll(message, "analyst", fixture.UserName)
+				}
+				fields := map[string]any{"message": message, "timestamp": fixture.Timestamp.Format(time.RFC3339Nano), "hostname": fixture.Hostname, "source_ip": fixture.SourceIP, "destination_ip": fixture.DestinationIP, "application": fixture.Application, "service": fixture.Service, "user_name": fixture.UserName, "event.action": fixture.EventAction, "workspace_id": "attacker-selected-workspace"}
+				for key, value := range fixture.StructuredFields {
+					fields[key] = value
+				}
+				raw, err := json.Marshal(fields)
+				if err != nil {
+					t.Fatal(err)
+				}
+				event, err := Normalize(raw, NormalizeOptions{EventID: fixture.EventID, WorkspaceID: rule.WorkspaceID, Site: fixture.Site, SourceID: fixture.SourceID, ReceivedAt: fixture.Timestamp})
+				if err != nil {
+					t.Fatal(err)
+				}
+				if event.WorkspaceID != rule.WorkspaceID || event.RawBase64 == "" || event.RawSHA256 == "" {
+					t.Fatal("normalization lost raw bytes or trusted scope")
+				}
+				events = append(events, event)
+			}
+			detections, err := Evaluate(rule, events, from, to)
+			if err != nil || len(detections) != 1 {
+				t.Fatalf("normalized catalogue fixture failed: %+v %v", detections, err)
+			}
+		})
+	}
+}
+
+func TestNativeAuditReadObservationDoesNotClaimFileModification(t *testing.T) {
+	rule, _ := CatalogueRule("LIN-AUTH-009")
+	rule.WorkspaceID = "workspace-one"
+	from, to := testWindow()
+	for _, sample := range []struct {
+		message string
+		want    bool
+	}{{`type=PATH msg=audit(1794859200.000:123): name="/home/analyst/.ssh/authorized_keys" key="authorized_keys"`, false}, {`type=SYSCALL msg=audit(1794859200.000:123): name="/home/analyst/.ssh/authorized_keys" key="authorized_keys" op=write success=yes`, true}} {
+		raw := []byte("<86>1 " + from.Add(time.Second).Format(time.RFC3339) + " host-one auditd 100 - - " + sample.message)
+		event, err := Normalize(raw, NormalizeOptions{EventID: "audit-fixture", WorkspaceID: rule.WorkspaceID, Site: "site-one", SourceID: "collector-one", ReceivedAt: from.Add(time.Second)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		detections, err := Evaluate(rule, []Event{event}, from, to)
+		if err != nil || (len(detections) > 0) != sample.want {
+			t.Fatalf("audit modification inference wrong: event=%+v detections=%+v err=%v", event, detections, err)
+		}
+	}
+}
+
+func TestCooldownBoundaryAndRuleScope(t *testing.T) {
+	from, _ := testWindow()
+	previous := Detection{WorkspaceID: "one", Site: "site", RuleID: "rule", GroupKey: "group", Timestamp: from}
+	current := previous
+	current.Timestamp = from.Add(299 * time.Second)
+	if !CooldownActive(previous, current, 300) {
+		t.Fatal("cooldown did not suppress repeated group")
+	}
+	current.Timestamp = from.Add(300 * time.Second)
+	if CooldownActive(previous, current, 300) {
+		t.Fatal("exclusive cooldown end suppressed new detection")
+	}
+	current.Timestamp = from.Add(time.Second)
+	current.WorkspaceID = "another"
+	if CooldownActive(previous, current, 300) {
+		t.Fatal("cooldown leaked workspace")
+	}
+}

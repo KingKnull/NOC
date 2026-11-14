@@ -248,20 +248,29 @@ func parseBSD(e *Event, text string, opts NormalizeOptions) error {
 
 func parseISOLogFile(e *Event, text string, opts NormalizeOptions) error {
 	parts := strings.SplitN(text, " ", 3)
-	if len(parts) != 3 { return errors.New("incomplete rsyslog RFC3339 file header") }
+	if len(parts) != 3 {
+		return errors.New("incomplete rsyslog RFC3339 file header")
+	}
 	parseLogTimestamp(e, parts[0], opts.Location)
-	if e.IngestionMetadata["timestamp_status"] != "parsed" { return errors.New("invalid rsyslog file timestamp") }
+	if e.IngestionMetadata["timestamp_status"] != "parsed" {
+		return errors.New("invalid rsyslog file timestamp")
+	}
 	e.ParserName = "rsyslog-rfc3339"
 	e.Hostname = parts[1]
 	e.Message = parts[2]
-	if colon:=strings.IndexByte(e.Message,':');colon>0 && colon<=128 {
-		tag:=e.Message[:colon]
-		if !strings.ContainsAny(tag," \t") {
-			e.Application=tag;e.ProcessName=tag
-			if bracket:=strings.IndexByte(tag,'[');bracket>0 && strings.HasSuffix(tag,"]"){e.Application=tag[:bracket];e.ProcessName=e.Application;e.ProcessID=tag[bracket+1:len(tag)-1]}
-			e.Message=strings.TrimLeft(e.Message[colon+1:]," ")
+	if colon := strings.IndexByte(e.Message, ':'); colon > 0 && colon <= 128 {
+		tag := e.Message[:colon]
+		if !strings.ContainsAny(tag, " \t") {
+			e.Application = tag
+			e.ProcessName = tag
+			if bracket := strings.IndexByte(tag, '['); bracket > 0 && strings.HasSuffix(tag, "]") {
+				e.Application = tag[:bracket]
+				e.ProcessName = e.Application
+				e.ProcessID = tag[bracket+1 : len(tag)-1]
+			}
+			e.Message = strings.TrimLeft(e.Message[colon+1:], " ")
 		}
 	}
-	e.ParseStatus="parsed"
+	e.ParseStatus = "parsed"
 	return nil
 }
