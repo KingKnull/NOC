@@ -1,8 +1,8 @@
 package platform
 
 import (
- "math/big"
- "time"
+	"math/big"
+	"time"
 )
 
 // The engine owns sampled state only. Callbacks own live or simulated effects
@@ -51,10 +51,13 @@ func advanceMetricCondition(rule MetricConditionRule, state Object, point *condi
 		delete(state, "breach_since")
 		delete(state, "recovery_since")
 		if rule.CounterRate != nil {
-		 delete(state, "counter_value")
-		 delete(state, "last_value")
-		 point.counterRate.Status = "rejected"
-		 state["counter_rate_evidence"] = *point.counterRate
+			if point.counterRate == nil {
+				return "", false, ErrConflict
+			}
+			delete(state, "counter_value")
+			delete(state, "last_value")
+			point.counterRate.Status = "rejected"
+			state["counter_rate_evidence"] = *point.counterRate
 		}
 		if err := effects.reject(*point, reason); err != nil {
 			return "", false, err
@@ -63,21 +66,28 @@ func advanceMetricCondition(rule MetricConditionRule, state Object, point *condi
 	}
 	var rate *big.Rat
 	if rule.CounterRate != nil {
-	 var baseline string
-	 var err error
-	 rate, baseline, err = deriveMetricCounterRate(rule, state, point, last)
-	 if err != nil { return "", false, err }
-	 state["counter_value"] = point.counterRate.Counter
-	 state["counter_rate_evidence"] = *point.counterRate
-	 if baseline != "" {
-	  state["last_sample_at"], state["last_sample_hash"], state["trust_state"] = Stamp(point.at), point.identity, baseline
-	  delete(state, "last_value")
-	  delete(state, "last_rejection_hash")
-	  delete(state, "breach_since")
-	  delete(state, "recovery_since")
-	  if Str(state, "alert_id") == "" { state["phase"] = "unobserved" } else { state["phase"] = "firing" }
-	  return baseline, true, nil
-	 }
+		var baseline string
+		var err error
+		rate, baseline, err = deriveMetricCounterRate(rule, state, point, last)
+		if err != nil {
+			return "", false, err
+		}
+		state["counter_value"] = point.counterRate.Counter
+		state["counter_rate_evidence"] = *point.counterRate
+		if baseline != "" {
+			state["last_sample_at"], state["last_sample_hash"], state["trust_state"] = Stamp(point.at), point.identity, baseline
+			delete(state, "last_value")
+			state["rejected_at"] = Stamp(now)
+			delete(state, "last_rejection_hash")
+			delete(state, "breach_since")
+			delete(state, "recovery_since")
+			if Str(state, "alert_id") == "" {
+				state["phase"] = "unobserved"
+			} else {
+				state["phase"] = "firing"
+			}
+			return baseline, true, nil
+		}
 	}
 	if !last.IsZero() && point.at.Sub(last) > time.Duration(rule.MaxAgeSeconds)*time.Second {
 		delete(state, "breach_since")
@@ -93,8 +103,10 @@ func advanceMetricCondition(rule MetricConditionRule, state Object, point *condi
 		breach, clear = point.value <= rule.FireThreshold, point.value >= rule.ClearThreshold
 	}
 	if rate != nil {
-	 breach, clear = metricRateThreshold(rate, rule.FireThreshold) >= 0, metricRateThreshold(rate, rule.ClearThreshold) <= 0
-	 if rule.Direction == "below" { breach, clear = metricRateThreshold(rate, rule.FireThreshold) <= 0, metricRateThreshold(rate, rule.ClearThreshold) >= 0 }
+		breach, clear = metricRateThreshold(rate, rule.FireThreshold) >= 0, metricRateThreshold(rate, rule.ClearThreshold) <= 0
+		if rule.Direction == "below" {
+			breach, clear = metricRateThreshold(rate, rule.FireThreshold) <= 0, metricRateThreshold(rate, rule.ClearThreshold) >= 0
+		}
 	}
 	if Str(state, "alert_id") == "" {
 		delete(state, "recovery_since")
