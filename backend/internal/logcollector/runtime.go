@@ -11,16 +11,17 @@ import (
 )
 
 type Config struct {
-	Format           string         `json:"format"`
-	SourceID         string         `json:"source_id"`
-	Directory        string         `json:"directory"`
-	MaxBytes         int64          `json:"max_bytes"`
-	MaxEvents        int            `json:"max_events"`
-	ReserveBytes     uint64         `json:"reserve_bytes"`
-	PollMilliseconds int            `json:"poll_milliseconds"`
-	Destination      Destination    `json:"destination"`
-	Files            []FileInput    `json:"files"`
-	Journals         []JournalInput `json:"journals"`
+	Format           string              `json:"format"`
+	SourceID         string              `json:"source_id"`
+	Directory        string              `json:"directory"`
+	MaxBytes         int64               `json:"max_bytes"`
+	MaxEvents        int                 `json:"max_events"`
+	ReserveBytes     uint64              `json:"reserve_bytes"`
+	PollMilliseconds int                 `json:"poll_milliseconds"`
+	Destination      Destination         `json:"destination"`
+	Files            []FileInput         `json:"files"`
+	Journals         []JournalInput      `json:"journals"`
+	Sentinel         *SentinelProvenance `json:"-"`
 }
 type Status struct {
 	At                      string            `json:"at"`
@@ -77,36 +78,33 @@ func jitter(base time.Duration) time.Duration {
 // Run keeps input capture independent of network retries. No unacknowledged
 // outbox item is evicted and no source checkpoint advances when admission fails.
 func Run(ctx context.Context, cfg Config, report func(Status)) error {
-	store, err := Open(Options{Directory: cfg.Directory, SourceID: cfg.SourceID, MaxBytes: cfg.MaxBytes, MaxEvents: cfg.MaxEvents, ReserveBytes: cfg.ReserveBytes})
-	if err != nil {
-		return err
-	}
-	defer store.Close()
 	sender, err := NewSender(cfg.Destination, cfg.SourceID)
 	if err != nil {
 		return err
 	}
-	files := []*FileReader{}
-	defer func() {
-		for _, reader := range files {
-			reader.Close()
-		}
-	}()
-	for _, input := range cfg.Files {
-		reader, err := NewFileReader(store, input)
-		if err != nil {
-			return err
-		}
-		files = append(files, reader)
+	defer sender.client.CloseIdleConnections()
+	return RunWithDelivery(ctx, cfg, sender.Deliver, report)
+}
+
+// RunWithDelivery reuses capture/checkpoints/outbox with an authenticated
+// transport supplied by the owning runtime. Delivery must acknowledge only
+// confirmed durable item receipts; this function grants no network authority.
+func RunWithDelivery(ctx context.Context, cfg Config, deliver func(context.Context, *Store) (int, error), report func(Status)) error {
+	if deliver == nil || cfg.PollMilliseconds < 100 || cfg.PollMilliseconds > 60000 || len(cfg.Files)+len(cfg.Journals) < 1 || len(cfg.Files)+len(cfg.Journals) > 32 {
+		return errors.New("collector_configuration_limits_invalid")
 	}
-	journals := []*JournalReader{}
-	for _, input := range cfg.Journals {
-		reader, err := NewJournalReader(store, input)
-		if err != nil {
-			return err
-		}
-		journals = append(journals, reader)
+	prepared, err := Prepare(cfg)
+	if err != nil {
+		return err
 	}
+	defer prepared.Close()
+	return prepared.Run(ctx, deliver, report)
+}
+func (p *Prepared) Run(ctx context.Context, deliver func(context.Context, *Store) (int, error), report func(Status)) error {
+	if deliver == nil {
+		return errors.New("collector_delivery_required")
+	}
+	cfg, store, files, journals := p.cfg, p.store, p.files, p.journals
 	var workers sync.WaitGroup
 	var mu sync.Mutex
 	inputErrors := map[string]string{}
@@ -142,7 +140,7 @@ func Run(ctx context.Context, cfg Config, report func(Status)) error {
 		defer workers.Done()
 		backoff := time.Second
 		for {
-			count, err := sender.Deliver(ctx, store)
+			count, err := deliver(ctx, store)
 			acknowledged.Add(uint64(count))
 			mu.Lock()
 			if err != nil || count == 0 && store.Stats().QueuedEvents > 0 {
@@ -194,4 +192,67 @@ func Run(ctx context.Context, cfg Config, report func(Status)) error {
 			publishStatus()
 		}
 	}
+}
+
+type Prepared struct {
+	cfg      Config
+	store    *Store
+	files    []*FileReader
+	journals []*JournalReader
+}
+
+func Prepare(cfg Config) (*Prepared, error) {
+	if cfg.PollMilliseconds < 100 || cfg.PollMilliseconds > 60000 || len(cfg.Files)+len(cfg.Journals) < 1 || len(cfg.Files)+len(cfg.Journals) > 32 {
+		return nil, errors.New("collector_configuration_limits_invalid")
+	}
+	ids := map[string]bool{}
+	for _, f := range cfg.Files {
+		if ids[f.ID] {
+			return nil, errors.New("collector_input_id_duplicate")
+		}
+		ids[f.ID] = true
+	}
+	for _, j := range cfg.Journals {
+		if ids[j.ID] {
+			return nil, errors.New("collector_input_id_duplicate")
+		}
+		ids[j.ID] = true
+	}
+	store, err := Open(Options{Directory: cfg.Directory, SourceID: cfg.SourceID, MaxBytes: cfg.MaxBytes, MaxEvents: cfg.MaxEvents, ReserveBytes: cfg.ReserveBytes, Sentinel: cfg.Sentinel})
+	if err != nil {
+		return nil, err
+	}
+	files := []*FileReader{}
+	success := false
+	defer func() {
+		if !success {
+			store.Close()
+			for _, reader := range files {
+				reader.Close()
+			}
+		}
+	}()
+	for _, input := range cfg.Files {
+		reader, err := NewFileReader(store, input)
+		if err != nil {
+			return nil, err
+		}
+		files = append(files, reader)
+	}
+	journals := []*JournalReader{}
+	for _, input := range cfg.Journals {
+		reader, err := NewJournalReader(store, input)
+		if err != nil {
+			return nil, err
+		}
+		journals = append(journals, reader)
+	}
+	success = true
+	return &Prepared{cfg, store, files, journals}, nil
+}
+func (p *Prepared) Close() error {
+	for _, r := range p.files {
+		r.Close()
+	}
+	return p.store.Close()
 }

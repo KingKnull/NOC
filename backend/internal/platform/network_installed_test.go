@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"noc.local/platform/internal/logintel"
 	"noc.local/platform/internal/networkintel"
 )
@@ -158,10 +159,14 @@ func TestNetworkMetadataInstalledPilot(t *testing.T) {
 		t.Fatal("point metadata created pages", notifications, err)
 	}
 	// Persist site revocation and prove the incident view loses both mappings.
-	if err = store.With(ctx, CoreWorkspace, func(tx *Tx) error {
-		_, e := tx.sql.Exec(ctx, "UPDATE memberships SET sites=$3 WHERE workspace_id=$1 AND user_id=$2", CoreWorkspace, second, Marshal([]string{"foreign site"}))
-		return e
-	}); err != nil {
+	ownerURL := *origin
+	ownerURL.Path = "/" + store.Pool.Config().ConnConfig.Database
+	owner, e := pgx.Connect(ctx, ownerURL.String())
+	if e != nil {
+		t.Fatal("disposable owner for identity revocation unavailable")
+	}
+	defer owner.Close(context.Background())
+	if _, err = owner.Exec(ctx, "UPDATE memberships SET sites=$3 WHERE workspace_id=$1 AND user_id=$2", CoreWorkspace, second, Marshal([]string{"foreign site"})); err != nil {
 		t.Fatal(err)
 	}
 	network = call(requester, "GET", base+"/incidents/"+Str(incident, "id")+"/network", nil, 0, 200)

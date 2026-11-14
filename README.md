@@ -2,141 +2,227 @@
 
 **Infrastructure Intelligence Platform**
 
-**See Everything. Understand Everything. Control Everything.**
+*See Everything. Understand Everything. Control Everything.*
 
-The product is strictly AI-free, including optional/local features. AI development tooling is permitted. Repository engineering follows [AGENTS.md](AGENTS.md) and the [Principal Engineer charter](docs/PRINCIPAL-ENGINEER-SPEC.md); use the [project-status index](docs/PROJECT-STATUS.md) to find existing task, architecture and verification records. [ADR-011](docs/ARCHITECTURE_DECISIONS.md#adr-011--ai-free-product-and-principal-engineering-guidance) supersedes historical optional-AI roadmap entries.
+AETHER ATLAS is a self-hosted infrastructure operations and resilience platform for Network Operations Center (NOC) teams. It brings telemetry, assets, alerts, incidents, operational coordination and recovery evidence into one browser-based console.
 
-An installable, on-premises operations platform for running a Network Operations Center. Your organization owns the servers, identities, credentials, telemetry, incident records and upgrade schedule. Core operation requires no internet connection.
+Organizations own their infrastructure, identities, credentials, telemetry and upgrade schedule. The platform is designed for local operation in enterprise IT, data centers, telecommunications, financial institutions, government and managed service environments.
 
-The repository now contains a Go API and workers, a React operator console, PostgreSQL migrations, approved Telegraf collector enrollment/config templates and local VictoriaMetrics sample integration, reviewed fleet inventory import, periodic monitoring coverage and scheduled gap detection, on-call escalation, problem/incident coordination, an independent watchdog, diagnostics, retention/recovery controls and deployment tools. It is an engineering foundation with production qualification still pending. See [build status](docs/BUILD_STATUS.md) for verified behavior and remaining gaps.
+**Status:** Active development · implementation version **0.1.0**. The repository contains working foundations and scoped verification evidence; complete pilot and production qualification remain open. See [project status](docs/PROJECT-STATUS.md), [build evidence](docs/BUILD_STATUS.md) and the [pilot support matrix](docs/PILOT_SUPPORT_MATRIX.md).
 
-## Start building
+[Capabilities](#capabilities) · [Architecture](#architecture) · [Quick start](#quick-start) · [Deployment](#deployment-and-commissioning) · [Verification](#verification) · [Documentation](#documentation)
 
-Use Go 1.26.10, Node.js 24 and PostgreSQL 17 on Linux:
+## Purpose
+
+Infrastructure operations require more than a dashboard. Operators need to establish what happened, identify affected assets and services, assign responsibility, coordinate a controlled response and retain evidence that recovery was checked.
+
+AETHER ATLAS follows that lifecycle:
+
+**COLLECT → DETECT → CORRELATE → PRIORITIZE → RESPOND → RECOVER → PROVE → LEARN**
+
+Detection uses explicit rules, thresholds, statistical calculations and state machines. Learning means reviewed incidents, improved rules and operating procedures. The product is strictly **AI-free**: no models, machine learning, LLMs, AI agents or external AI APIs, including optional or local features. See [ADR-011](docs/ARCHITECTURE_DECISIONS.md#adr-011--ai-free-product-and-principal-engineering-guidance).
+
+## Capabilities
+
+The following areas have implementation foundations in this repository. Coverage, integration and verification vary by subsystem; this table is not a release acceptance checklist.
+
+| Area | Current scope |
+| --- | --- |
+| **Infrastructure and inventory** | Asset records, reviewed fleet imports, monitoring profiles, coverage history and independently approved bounded address discovery. |
+| **Metrics and monitoring** | Telegraf enrollment and configuration templates, VictoriaMetrics integration, metric exploration, reviewed numeric conditions, counter rates and missing-evidence alarms. |
+| **Log Intelligence** | Structured collection and parsing, durable originals, AETHER query search, saved searches, deterministic detections, incident linkage and separately preserved evidence. |
+| **Network flow investigation** | Scoped flow ingestion, exact integer aggregation and traffic investigation; exporter/protocol coverage depends on the documented collector path. |
+| **Alerts and incidents** | Actionable queues, ownership, acknowledgment, bulk triage, service context, major incidents, problem investigations and recorded recovery/closure assessments. |
+| **Operational coordination** | Reviewed on-call coverage, escalation and paging outboxes, maintenance, shift handover, runbooks and an independent watchdog. |
+| **Recovery and evidence** | Signed backup/restore proofs, encrypted artifacts, custody/integrity records, retention and holds, recovery quarantine and access/evidence reconciliation. |
+| **Native endpoint collection** | AETHER SENTINEL Linux collectors, explicit enrollment, mTLS, an encrypted sample outbox, acceptance receipts, heartbeat and managed configuration. |
+
+A typical investigation links an affected asset to its monitoring evidence, relevant logs and alerts, an owned incident, response commitments and recovery assessments. Available evidence, missing coverage and operator decisions remain distinct throughout the workflow.
+
+Complete discovery/topology, broader collector and application coverage, enterprise workflows, supported fleet operation and production release gates remain active work in the [capability register](docs/ENTERPRISE_FEATURE_GAP_REGISTER.md) and [detailed backlog](MISSING_FEATURE_TASKS.md).
+
+## Architecture
+
+AETHER ATLAS extends one Go backend and one React console. Operational metadata, time-series samples, original logs, search projections and protected evidence have distinct storage and recovery responsibilities.
+
+| Component | Technology and responsibility |
+| --- | --- |
+| **Operator console** | React 19, TypeScript and Vite; triage, investigation, configuration and administration. |
+| **API and workers** | Go HTTP services, background processing and administration commands. |
+| **Operational state** | PostgreSQL with pgx, migrations and authorization/RLS controls; assets, configuration, incidents, receipts and audit records. |
+| **Metric collection and storage** | Native SENTINEL and existing Telegraf integrations; VictoriaMetrics for time-series samples. |
+| **Logs** | Native log collection, an encrypted original journal, PostgreSQL metadata and VictoriaLogs search projection. |
+| **Identity and ingress** | OIDC authentication; the local commissioning profile supplies Keycloak and a Caddy HTTPS gateway. |
+| **Evidence and recovery** | Protected artifacts, independent signing trust and explicit verification/reconciliation procedures. |
+
+Accepted telemetry, searchable data, notification delivery and verified recovery are separate states. For example, a durable log receipt does not establish immediate search visibility, and a successful backup does not establish restored service health.
+
+The base Compose profile provides PostgreSQL, identity, HTTPS ingress, the API and workers. Metrics, logs, native endpoint transport, paging and platform monitoring require their documented configuration or profiles. The source architecture is not a promise that every service is enabled by default.
+
+See [architecture](docs/ARCHITECTURE.md), [data and API design](docs/DATA_MODEL_AND_API.md), the [OpenAPI contract](api/openapi.json) and [architecture decisions](docs/ARCHITECTURE_DECISIONS.md).
+
+## AETHER SENTINEL
+
+AETHER SENTINEL is the native endpoint collection component. Its Linux implementation includes bounded system observations, optional process/service collectors, strict versioned YAML, private identity storage, CA-pinned enrollment/mTLS, an encrypted durable sample outbox and centrally managed configuration.
+
+Desired configuration, endpoint-reported application, durable acceptance and storage projection remain separately observable. Local `collect-once` and `observe` commands are explicitly unenrolled; enrolled operation requires approved provisioning and platform trust/storage configuration.
+
+Existing Telegraf and device collectors remain part of the platform. Certificate renewal, complete collector coverage, signed packaging/updates, sustained resource limits and installed fleet failure/recovery acceptance remain unfinished.
+
+Start with the [native collector guide](docs/sentinel/README.md), [transport contract](docs/sentinel/TRANSPORT.md), [listener and console setup](docs/sentinel/DEPLOYMENT.md) and [implementation audit](docs/AETHER_SENTINEL_AUDIT.md).
+
+## Quick start
+
+### Prerequisites
+
+Use a Linux development machine and run the local launcher as a normal user.
+
+| Requirement | Version or purpose |
+| --- | --- |
+| **Go** | 1.26.10 or a compatible patched 1.26 toolchain; the module declares Go 1.26.0. |
+| **Node.js and npm** | Node.js 24; frontend dependencies are declared in `frontend/package.json` and its lockfile. |
+| **PostgreSQL** | PostgreSQL 17 server/client tools for the disposable local development database. |
+| **Python** | Python 3.11+ for integration/schema checks and existing adapters. |
+| **Commissioning tools** | Docker Engine with Compose v2 and OpenSSL for the containerized HTTPS/OIDC profile. |
+
+Keep `go`, `node` and `npm` on `PATH`. The development launcher also supports `NOC_GO` and `NOC_PG_BIN` for explicitly selected Go/PostgreSQL executables; see [development setup](docs/DEVELOPMENT.md).
+
+Initial dependency downloads and container image preparation require network access or an internal mirror/cache. Runtime is designed for self-hosted local services; a source checkout alone is not a qualified offline installation bundle.
+
+### Start the development console
+
+From the repository root:
 
 ```bash
 make install
 make dev
 ```
 
-The development console uses `http://127.0.0.1:9258`, generated local credentials and labeled synthetic training data. For the local HTTPS/OIDC installation, Telegraf enrollment and sample ingress, paging, backups and offline signing, follow [development and commissioning](docs/DEVELOPMENT.md). Run `make check`, `make test` and `make build` on a permitted build host.
+Open **<http://127.0.0.1:9258>**. The launcher creates a local PostgreSQL database, builds the API, starts its development workers and launches the console.
 
-Backend/domain/race, SQL schema, adapter-spool and configuration checks have passed. Frontend strict TypeScript checking, the Vite production build and initial component/navigation/URL-state regressions passed. Browser checks and live service commissioning remain unverified in this environment. No production capacity or availability is claimed.
+Development credentials are stored in `.local/dev-credentials.json`; the test reviewer account is stored in `.local/dev-reviewer-credentials.json`. These are private generated files, not credentials to commit or share. This profile uses labeled synthetic training data and local password authentication. Keep it on loopback; use the HTTPS/OIDC commissioning procedure for an installed environment.
 
-## Product direction
+Stop the launcher with `Ctrl+C`. See [development and commissioning](docs/DEVELOPMENT.md) for database selection, the two-account review flow and service configuration.
 
-The platform runs on supported Linux servers and provides a browser-based operator console, network-monitoring integrations, service and asset context, alert triage, incident coordination, local escalation, maintenance, knowledge, audit and recovery. Windows or Linux operator workstations access it through the local HTTPS endpoint.
+### Build the application
 
-Design for more than 1,000 devices. The initial enterprise verification target is **10,000 devices across 20 sites, 5 isolated operational workspaces and 100 concurrent operators**. Workspaces represent management domains, departments or separately operated networks; a normal installation can use one workspace. These figures are test targets, not demonstrated capacity.
+```bash
+make build
+```
 
-## Implementation and target stack
+The build writes the API, worker, administration, log collection/evidence/WAL tools and `aether-sentinel` binaries to `bin/`, and the console bundle to `frontend/dist/`. Review the [Makefile](Makefile) for the exact targets.
 
-Source checked on 14 November 2026. Proposed architecture choices in [the technology stack](docs/TECH_STACK.md) require implementation or installed qualification before they become release claims.
+## Deployment and commissioning
 
-| Layer | Present in this tree | Qualification or implementation still open |
-| --- | --- | --- |
-| Server platform | Linux development and commissioning tools | Ubuntu Server 24.04 LTS support; exact supported OS/components |
-| Operator console | React 19.2.0 + TypeScript + Vite | Installed browser, keyboard and screen-reader acceptance |
-| Application and installation CLI | Go standard-library HTTP API, pgx, workers and `nocctl` | Installed identity, isolation and recovery; chi/sqlc/goose are architecture choices only |
-| Durable operational state and limits | PostgreSQL migrations 001–021, forced RLS definitions and durable telemetry admission | Live pgx/RLS concurrency, HA, PITR and measured pressure; no Redis client or service is included |
-| Network monitoring and samples | Approved Telegraf Linux/vSphere/SNMPv3/HTTP/TCP templates and local VictoriaMetrics transport | Named devices/firmware, complete live loop, disk/store quotas and drain |
-| Identity and secrets | OIDC validation, local Keycloak Compose/configuration and credential references | Live IdP/MFA/federation; OpenBao or vault integration is absent |
-| Platform observability | Prometheus metrics/configuration and a separate watchdog | Installed SLIs and separate-host qualification; Grafana/Alertmanager deployment is absent |
-| Notifications | HTTPS paging gateway contract, stored on-call policies and fallback intents | Real recipients and gateway; native SMTP/SMS/voice adapters are absent |
-| Packaging | Dockerfile, Compose, configuration generator and bundle keygen/seal/verify | Clean offline install, SBOM/provenance, upgrade/rollback and redundant production hosts |
+The containerized local installation uses deployment-owned credentials, OIDC identities and HTTPS. Begin on an isolated commissioning host:
 
-Build the NOC workflows and integration layer. Reuse established collection, identity and storage components. Architecture decisions explain where each component owns state and what happens when it fails.
+```bash
+node deployment/configure.mjs --host noc.local --identity-host identity.noc.local
+make images
+docker compose --env-file .local/deployment/compose.env -f deployment/compose.yaml up -d postgres identity gateway
+make migrate
+```
 
-## Documentation index
+The configuration generator creates private installation files under `.local/deployment/` and refuses to overwrite an existing installation directory. Ingress binds to loopback by default.
 
-| Read | Document | Purpose |
-| --- | --- | --- |
-| Now | [Project gap audit](docs/PROJECT_GAP_AUDIT.md) | Current decision view: verified catalogue counts, implementation gaps and open release gates |
-| Now | [Execution roadmap](docs/EXECUTION_ROADMAP.md) | Delivery gates, dependencies, product focus and real qualification |
-| Now | [Pilot support matrix](docs/PILOT_SUPPORT_MATRIX.md) | Exact device/version/protocol/failure/recovery records; currently unqualified candidates |
-| Review | [Enterprise NOC source audit](docs/ENTERPRISE_NOC_SOURCE_AUDIT.md) | Five major gap families, source evidence, audit corrections and concrete release exits |
-| Build | [Approved numeric conditions](docs/METRIC_CONDITIONS.md) | Exact-series thresholds, sampled windows, uncertainty and retirement/validation |
-| Build | [Monotonic counter rates](docs/METRIC_COUNTER_RATES.md) | Exact uint64/rational rates, null baselines/resets/gaps and independent evidence recovery |
-| Build | [Numeric evidence coverage](docs/NUMERIC_EVIDENCE_COVERAGE.md) | Separate selected-value gap alarms, shared worker deadlines and trusted-evidence recovery |
-| Build | [Queue ordering and personal views](docs/QUEUE_VIEWS.md) | Whole-query ordering, scoped paging, atomic restore and browser-local query definitions |
-| Now | [Build status](docs/BUILD_STATUS.md) | Delivered code, validation and required release work |
-| Tasks | [Finished and remaining work](task.md) | Current implementation checklist, open features, qualification gates and build order |
-| Review | [Maturity checklist assessment](docs/MATURITY_REVIEW.md) | Existing implementation versus real qualification and pilot-specific priorities |
-| Build | [Paging evidence in investigations](docs/PAGING_EVIDENCE.md) | Current/retired deliveries, retained claim/result/callback pages and explicit uncertainty |
-| Build | [Response cockpit and ownership](docs/RESPONSE_COCKPIT.md) | Controlled owner transfer, paging/incident context, draft review, investigation sizing and remaining qualification |
-| Build | [Response deadlines and recovery readiness](docs/RESPONSE_READINESS.md) | Next commitments, historical/restricted validation, closure requirements and static/browser qualification limits |
-| Build | [Operational command center](docs/COMMAND_CENTER.md) | Priority queues, eight navigation modes, linked investigations, verification and remaining cockpit work |
-| Identity | [AETHER ATLAS brand](docs/BRAND_IDENTITY.md) | Product name, descriptor, tagline and console identity |
-| Build | [Development and commissioning](docs/DEVELOPMENT.md) | Local commands, OIDC, Telegraf, paging, backups and signing |
-| Verify | [Controlled monitoring-loop lab](docs/MONITORING_LOOP_ACCEPTANCE.md) | Prepared installed-component scenario; live execution, supported estate and production acceptance remain open |
-| Build | [Telegraf enrollment and collection](docs/TELEGRAF_COLLECTION.md) | Approved templates, local sample store, config export and silent-agent alarms |
-| Build | [Service diagnostics](docs/SERVICE_DIAGNOSTICS.md) | DNS/TCP/certificate/HTTPS evidence, scoped incident diagnosis and reviewable numeric rules |
-| Build | [Collector disk buffering](docs/COLLECTOR_BUFFERING.md) | Reviewed native WAL choice, private revision directories and installed crash/restart verification |
-| Build | [Managed collector host fencing](docs/COLLECTOR_HOST_FENCING.md) | Optional inherited lease, durable restart fence and scoped locked native capture; release/qualification remain open |
-| Build | [Signed collector authorization](docs/COLLECTOR_AUTHORIZATION.md) | Separate signing, current one-use API claims and retained local intent; execution/release qualification remains open |
-| Build | [Scheduled coverage alarms](docs/COVERAGE_ALARMS.md) | Approved gap timing, atomic recovery, paging and worker measurements |
-| Build | [Qualified monitoring templates](docs/MONITORING_TEMPLATES.md) | Immutable shared/site revisions, independent approval and explicit device mappings |
-| Build | [Monitoring change timeline](docs/MONITORING_TIMELINE.md) | Retained profile approvals, detector cycles, recovery receipts and retirement context |
-| Build | [Retained check evidence](docs/MONITORING_HISTORY.md) | Scoped chronological receipts, original profile provenance and safe paginated investigation |
-| Build | [Owned service context](docs/SERVICE_CONTEXT.md) | Business-owner catalogues, reviewed component links and impact/urgency incident priority |
-| Build | [Fleet inventory review](docs/INVENTORY_RECONCILIATION.md) | Complete snapshots, explicit reviewed batch imports, drift and repair |
-| Build | [Response coordination](docs/RESPONSE_COORDINATION.md) | Approved duty coverage, fixed deadlines, gateway callbacks and fallback |
-| Build | [Independent watchdog](docs/WATCHDOG.md) | Separate-host outage probes and durable emergency paging |
-| Build | [Classification policy control](docs/POLICY_CONTROL.md) | Immutable rules, bounded preview, approval and scheduled activation |
-| Build | [Signed recovery evidence](docs/PROTECTED_EVIDENCE.md) | Complete retained source, separate offline signing, independent trust and read-only recovery plans |
-| Build | [Signed backups and restore proofs](docs/BACKUP_AND_RESTORE_PROOFS.md) | Snapshot capture, independent manifests, complete installation census and read-only restored-data verification |
-| Now | [Recovery schema compatibility](docs/RECOVERY_SCHEMA_COMPATIBILITY.md) | Schema-021 SQL and schema-020 Go checks currently block the complete recovery path |
-| Build | [Encrypted backup storage](docs/ENCRYPTED_BACKUP_STORAGE.md) | Standard local encryption, independently recoverable keys, signed ciphertext binding and private recovery publication |
-| Build | [Original row preservation](docs/ORIGINAL_ROW_PRESERVATION.md) | Verified separate reference restore, exact recovery transformations and retained raw history prefixes |
-| Build | [Complete content preservation](docs/CURRENT_CONTENT_PRESERVATION.md) | Current checkpoint-bound raw snapshot, separate full restore inspection and required recovery-review provenance |
-| Build | [Signed recovery review](docs/RECOVERY_REVIEW.md) | Six authenticated origins, exact original/content inspection, all-workspace review and fresh read-only target comparison |
-| Build | [Evidence retention](docs/RETENTION_AND_HOLDS.md) | Data-owner policies, durable holds, exact cleanup manifests and chained deletion evidence |
-| Build | [Workspace lifecycle](docs/WORKSPACE_LIFECYCLE.md) | Controlled activation/pause/archive, retained evidence and incomplete removal policy |
-| Build | [Reports and exports](docs/REPORTS_AND_EXPORTS.md) | Scoped incident/observation formulas, metadata-only CSV and synchronous budgets |
-| Build | [Problem investigations](docs/PROBLEM_MANAGEMENT.md) | Independent cause/workaround review, corrective work, incident relationships and evidence-backed closure |
-| Build | [Major incident commitments](docs/MAJOR_INCIDENTS.md) | Command roles, communications cadence, workstreams, formal reviews and frozen handover |
-| Build | [Local platform metrics](docs/PLATFORM_METRICS.md) | Authenticated Prometheus metrics, original backlog age and preliminary monitoring profile |
-| 1 | [Production blueprint](docs/PRODUCTION_BLUEPRINT.md) | Product quality bar, architecture priorities and evidence gates |
-| 2 | [Product requirements](docs/PRODUCT_REQUIREMENTS.md) | 45 tracked requirements, operating model, scope and release boundaries |
-| 3 | [Technology stack](docs/TECH_STACK.md) | Concrete on-premises technology choices and tradeoffs |
-| 4 | [Architecture](docs/ARCHITECTURE.md) | Local topology, workspace isolation and authoritative data |
-| 5 | [Architecture decisions](docs/ARCHITECTURE_DECISIONS.md) | Explicit decisions, consequences and reconsideration triggers |
-| 6 | [Operator experience](docs/OPERATOR_EXPERIENCE.md) | Command center, triage, investigation and accessible interaction |
-| 6a | [Console UI acceptance](docs/UI_ACCEPTANCE.md) | Browser, keyboard, accessibility and visual evidence required before release |
-| 7 | [Detection and reliability](docs/DETECTION_AND_RELIABILITY.md) | Event correctness, fault behavior, SLIs and alert-noise controls |
-| 7a | [Log intelligence acceptance](docs/LOG_INTELLIGENCE_ACCEPTANCE.md) | Durable ingestion, source identity, rule prerequisites, search/evidence completeness, backend capability proof and executable release gates |
-| 8 | [Connector engineering](docs/CONNECTOR_ENGINEERING.md) | Local/site collection, protocol qualification, repair and offline operation |
-| 9 | [Data model and API](docs/DATA_MODEL_AND_API.md) | Entities, constraints, event envelope and API surface |
-| 10 | [Threat model](docs/THREAT_MODEL.md) | Trust boundaries, abuse cases and security verification |
-| 11 | [Installation and upgrades](docs/INSTALLATION_AND_UPGRADES.md) | Offline bundles, first installation, upgrades and rollback |
-| 12 | [Deployment and security](docs/DEPLOYMENT_AND_SECURITY.md) | Hardware, segmentation, local HA, capacity and disaster recovery |
-| 13 | [Implementation roadmap](docs/IMPLEMENTATION_ROADMAP.md) | Dependency-ordered tasks and production milestones |
-| 14 | [Testing and acceptance](docs/TESTING_AND_ACCEPTANCE.md) | 44 planned acceptance scenarios and release evidence |
-| 15 | [Operations templates](docs/OPERATIONS_TEMPLATES.md) | Scope, services, alerts, runbooks, handover and operating ownership |
-| Reference | [Feature gap analysis](docs/FEATURE_GAP_ANALYSIS.md) | What the original specification needs for implementation |
-| Implementation | [Atomic on-call replacements](docs/ONCALL_REPLACEMENTS.md) | Reviewed cutover, explicit coverage-loss acceptance, safe withdrawal and stable attempted-page identity |
-| Implementation | [Reviewed final-fallback resends](docs/PAGING_RECONCILIATION.md) | Independent duplicate-risk acceptance, new delivery references, preserved deadlines and historical callback boundaries |
-| Implementation | [Recurring on-call calendars](docs/ONCALL_CALENDARS.md) | Weekly rotations, timezone/DST decisions, reviewed exceptions and exact duty occurrence fencing |
-| Reference | [Current implementation gap register](docs/IMPLEMENTATION_GAP_REGISTER.md) | Audited collection/device/operator gaps, planned extensions and unverified host qualification |
-| Reference | [Enterprise Feature Gap Register v1.0](docs/ENTERPRISE_FEATURE_GAP_REGISTER.md) | Consolidated source-reviewed inventory, stable feature IDs, acceptance, prerequisites and complete JSON/CSV planning records |
-| Reference | [Original enterprise specification](enterprise_noc_complete_specification.md) | Operational baseline; collection recommendations updated to Telegraf |
+Continue with [development and commissioning](docs/DEVELOPMENT.md) to configure local DNS and certificate trust, create the operator in the IdP, enroll its immutable identity, create and activate a workspace, and start application services. Collector, native endpoint, telemetry store and paging setup have separate trust and approval requirements.
 
-## First build milestone
+For installation, upgrades and recovery, use the relevant runbooks:
 
-Install a development bundle on an isolated Linux VM. Authenticate through local identity, enroll an approved local monitoring connector, receive a device-down event, show an actionable alert, acknowledge it, create an incident and record the audit trail. Repeat with a separate workspace and prove isolation, recovery, restart and stream reconnection.
+- [Installation and upgrades](docs/INSTALLATION_AND_UPGRADES.md)
+- [Deployment and security](docs/DEPLOYMENT_AND_SECURITY.md)
+- [Telegraf collection](docs/TELEGRAF_COLLECTION.md)
+- [Log ingestion and source collection](docs/log-intelligence/INGESTION.md)
+- [Native SENTINEL deployment](docs/sentinel/DEPLOYMENT.md)
+- [Paging and response coordination](docs/RESPONSE_COORDINATION.md)
+- [Backup and restore proofs](docs/BACKUP_AND_RESTORE_PROOFS.md)
+- [Recovery schema compatibility](docs/RECOVERY_SCHEMA_COMPATIBILITY.md)
 
-Before the pilot, qualify paging, maintenance, handover and backups on real local infrastructure; complete inventory coverage and exercise the implemented acknowledgement deadlines and independent fallback/watchdog. Before production, prove offline installation/update, failover, restoration and the enterprise load envelope.
+The required database schema is declared in [dbschema/schema.go](backend/internal/dbschema/schema.go). Apply the matching migration set with the matching application build. Historical artifacts retain their original schema and verification scope; they do not qualify a current installation or complete multi-store restore.
 
-## Status and ownership
+## Security and operational boundaries
 
-Native AETHER SENTINEL now has Linux collection, an encrypted endpoint outbox and direct certificate enrollment/receipts/configuration integration. See [native listener and console setup](docs/sentinel/DEPLOYMENT.md), [configuration](docs/sentinel/README.md) and [transport](docs/sentinel/TRANSPORT.md). Existing Telegraf and device collectors remain supported. Native installed/production qualification is tracked separately from component and browser checks.
+The platform implements backend authentication, role-based access control, workspace/site/audience authorization, versioned changes, independent approval where required and retained audit records. Telemetry, logs, external responses and uploaded artifacts are treated as untrusted inputs.
 
-Build specifications are proposed v0.2 and the implementation is version 0.1.0, dated 3 November 2026. AETHER ATLAS is an on-premises Infrastructure Intelligence Platform providing NOC operating workflows for a large device estate, with deployment-owned workspaces and local infrastructure.
+Secret provisioning, certificate trust, network access, privileged collector capabilities, backups and operating ownership belong to the installation. The development profile is separate from installed identity. Production changes and destructive recovery operations require explicit authorization and the applicable recovery procedures.
 
-Hardware, device/vendor mix, site connectivity, retention obligations and operating coverage must be established before service commitments. Performance and recovery numbers are engineering targets until measured. See the blueprint and roadmap for named-owner assignments and approval evidence.
+Core behavior follows three rules:
 
-Recovery foundations originated in schemas 019/020: [durable quarantine/access reconciliation](docs/RECOVERY_QUARANTINE.md), [original deletion/control/hold/ledger reconciliation](docs/RECOVERY_EVIDENCE.md) and [signed logical backups/current installation manifests](docs/BACKUP_AND_RESTORE_PROOFS.md). The current migration set ends at 021; [Go/SQL schema compatibility](docs/RECOVERY_SCHEMA_COMPATIBILITY.md) is broken. Independent operational release and live restore/PITR qualification remain incomplete.
+- **Show the evidence:** preserve source observations, missing data, uncertainty and the scope of each verification result.
+- **Control changes:** validate current authority and reviewed configuration before operational actions.
+- **Verify recovery:** check restored data, services and dependencies; retain independent evidence of the result.
 
-Collector P0: [source-bound local quarantine-all](docs/COLLECTOR_QUARANTINE.md) now combines current signed claims with an atomic native-spool exchange, exact retained originals and interruption inspection. Selected replay and local release have additional source/installed evidence; full rollback, quotas and production qualification remain open; see [evidence](artifacts/verification/collector-quarantine-020.json).
+See the [threat model](docs/THREAT_MODEL.md) and [log security model](docs/log-intelligence/SECURITY.md). Hashes and signatures establish integrity under their trust assumptions; they do not prove an uncompromised source.
 
-[Selected native rebuilding](docs/COLLECTOR_SELECTED_REPLAY.md), [local release](docs/COLLECTOR_LOCAL_RELEASE.md) and [original-preserving backout](docs/COLLECTOR_BACKOUT.md) now have source and installed Telegraf evidence under test authority. Backout restores originals while preserving the actual reviewed current spool and restart fence. Postbackout reconciliation/restart, live API/store delivery, custody/holds, quotas and production qualification remain open. [Current evidence](artifacts/verification/collector-backout-retry-020.json). Expired consumed attempts now require separate local evidence, independent review and a fresh signed source; original claim history and restart blocking remain preserved.
+## Verification
+
+Run these commands from the repository root on a prepared build host:
+
+```bash
+make check
+make test
+make build
+```
+
+`make verify` runs those three targets together. Additional checks are available for the relevant change:
+
+```bash
+# Backend concurrency checks
+(cd backend && go test -race ./internal/... -count=1)
+
+# Browser workflows; requires the configured Playwright browser
+npm --prefix frontend run e2e
+
+# Read-only generated capability-register consistency
+python3 scripts/generate-feature-register.py --check
+```
+
+Some integration cases require a disposable PostgreSQL server, installed collectors, TLS/OIDC services or other declared dependencies. Read [testing and acceptance](docs/TESTING_AND_ACCEPTANCE.md) and each runner's prerequisites first. `NOC_TEST_ADMIN_URL` must identify a dedicated test server, never a production database.
+
+Passing component tests and browser fixtures establish their recorded scope. Skipped tests, unexecuted installed scenarios and historical build snapshots are not release evidence. Current results and source identities are retained in [build status](docs/BUILD_STATUS.md), [task records](task.md) and subsystem verification ledgers.
+
+## Production readiness
+
+AETHER ATLAS remains in active development. Production acceptance requires a supported device/OS/source matrix, installed identity and isolation checks, real notification delivery, coordinated multi-store backup/restore, offline installation and upgrade/rollback, security review, measured workload/failure behavior and accountable operating ownership.
+
+The enterprise workload of **10,000 devices, 20 sites, 5 workspaces and 100 concurrent operators** is a verification target, not demonstrated capacity. HA, PITR, RPO/RTO, retention and sustained ingestion/search performance require deployment-specific evidence.
+
+Use the [pilot support matrix](docs/PILOT_SUPPORT_MATRIX.md), [execution roadmap](docs/EXECUTION_ROADMAP.md) and [acceptance criteria](docs/TESTING_AND_ACCEPTANCE.md) to assess readiness.
+
+## Repository layout
+
+```text
+backend/            Go API, workers, collectors, administration and migrations
+frontend/           React/TypeScript operator console and browser tests
+deployment/         Container definitions, configuration and service profiles
+scripts/            Development, contracts, qualification and build tooling
+tests/integration/  Integration, schema and installed-service checks
+api/                OpenAPI contract
+docs/               Architecture, security, runbooks and verification records
+third_party/        Retained third-party source and notices
+```
+
+## Documentation
+
+Use the [project-status index](docs/PROJECT-STATUS.md) for current records and subsystem navigation.
+
+| Need | Start here |
+| --- | --- |
+| **Build and run locally** | [Development and commissioning](docs/DEVELOPMENT.md) |
+| **Understand the design** | [Architecture](docs/ARCHITECTURE.md) · [ADRs](docs/ARCHITECTURE_DECISIONS.md) · [Data/API](docs/DATA_MODEL_AND_API.md) |
+| **Operate the console** | [Operator experience](docs/OPERATOR_EXPERIENCE.md) · [Command center](docs/COMMAND_CENTER.md) · [Response cockpit](docs/RESPONSE_COCKPIT.md) |
+| **Configure collection** | [Telegraf](docs/TELEGRAF_COLLECTION.md) · [SENTINEL](docs/sentinel/README.md) · [Logs](docs/log-intelligence/README.md) · [Discovery](docs/NETWORK_DISCOVERY.md) |
+| **Investigate and respond** | [Numeric conditions](docs/METRIC_CONDITIONS.md) · [Service diagnostics](docs/SERVICE_DIAGNOSTICS.md) · [Major incidents](docs/MAJOR_INCIDENTS.md) · [Problems](docs/PROBLEM_MANAGEMENT.md) |
+| **Protect and restore evidence** | [Backups](docs/BACKUP_AND_RESTORE_PROOFS.md) · [Encrypted storage](docs/ENCRYPTED_BACKUP_STORAGE.md) · [Retention/holds](docs/RETENTION_AND_HOLDS.md) · [Recovery review](docs/RECOVERY_REVIEW.md) |
+| **Review scope and progress** | [Requirements](docs/PRODUCT_REQUIREMENTS.md) · [Capability register](docs/ENTERPRISE_FEATURE_GAP_REGISTER.md) · [Backlog](MISSING_FEATURE_TASKS.md) · [Build status](docs/BUILD_STATUS.md) · [Task registry](task.md) |
+| **Evaluate a release** | [Pilot matrix](docs/PILOT_SUPPORT_MATRIX.md) · [Testing/acceptance](docs/TESTING_AND_ACCEPTANCE.md) · [Installation/upgrades](docs/INSTALLATION_AND_UPGRADES.md) |
+
+## Contributing
+
+Read [AGENTS.md](AGENTS.md) and the [engineering charter](docs/PRINCIPAL-ENGINEER-SPEC.md) before making changes. Preserve working behavior and user modifications, reuse existing services and controls, and keep product behavior AI-free.
+
+Run checks appropriate to the change and record their actual scope. Update [task.md](task.md), affected contracts/runbooks and material build evidence. Significant architecture or dependency changes belong in the existing ADR register; generated capability outputs come from the editable catalogue.
+
+## Licensing
+
+A repository-wide license has not been declared. Third-party components retain their respective licenses; the retained Telegraf WAL source includes its [license notice](third_party/telegraf-wal/LICENSE).

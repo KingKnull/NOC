@@ -48,6 +48,8 @@ type Config struct {
 	Processes     *ProcessConfig      `yaml:"processes,omitempty" json:"processes,omitempty"`
 	Services      *ServiceConfig      `yaml:"services,omitempty" json:"services,omitempty"`
 	Probes        *ProbeConfig        `yaml:"probes,omitempty" json:"probes,omitempty"`
+	Logs          *LogsConfig         `yaml:"logs,omitempty" json:"logs,omitempty"`
+	LogQueue      *QueueConfig        `yaml:"log_queue,omitempty" json:"-"`
 	ControlPlane  *ControlPlaneConfig `yaml:"control_plane,omitempty" json:"-"`
 	Queue         *QueueConfig        `yaml:"queue,omitempty" json:"-"`
 }
@@ -121,6 +123,9 @@ func ParseConfig(raw []byte) (Config, string, error) {
 	cfg := DefaultConfig()
 	for i := 0; i < len(document.Content[0].Content); i += 2 {
 		switch document.Content[0].Content[i].Value {
+		case "logs":
+			v := DefaultLogsConfig()
+			cfg.Logs = &v
 		case "processes":
 			v := DefaultProcessConfig()
 			cfg.Processes = &v
@@ -185,7 +190,7 @@ func validateConfigTypes(n *yaml.Node, prefix string) error {
 	for i := 0; i < len(n.Content); i += 2 {
 		key, value := prefix+n.Content[i].Value, n.Content[i+1]
 		switch key {
-		case "schema_version", "revision", "system.max_read_bytes", "system.max_cpus", "system.max_devices", "system.max_interfaces", "system.max_measurements", "queue.max_bytes", "queue.max_events", "queue.reserve_bytes", "control_plane.max_bytes_per_second", "processes.max_read_bytes", "processes.max_enumerated", "processes.max_processes", "processes.max_measurements", "services.max_read_bytes", "services.max_units", "services.max_measurements":
+		case "schema_version", "revision", "system.max_read_bytes", "system.max_cpus", "system.max_devices", "system.max_interfaces", "system.max_measurements", "queue.max_bytes", "queue.max_events", "queue.reserve_bytes", "log_queue.max_bytes", "log_queue.max_events", "log_queue.reserve_bytes", "control_plane.max_bytes_per_second", "processes.max_read_bytes", "processes.max_enumerated", "processes.max_processes", "processes.max_measurements", "services.max_read_bytes", "services.max_units", "services.max_measurements":
 			if value.Kind != yaml.ScalarNode || value.Tag != "!!int" || !allDigits(value.Value) || len(value.Value) > 1 && value.Value[0] == '0' {
 				return errors.New("sentinel_config_integer_type_invalid")
 			}
@@ -193,7 +198,7 @@ func validateConfigTypes(n *yaml.Node, prefix string) error {
 			if value.Kind != yaml.ScalarNode || value.Tag != "!!bool" || value.Value != "true" && value.Value != "false" {
 				return errors.New("sentinel_config_boolean_type_invalid")
 			}
-		case "system.interval", "system.timeout", "system.proc_root", "system.sys_root", "queue.directory", "control_plane.origin", "control_plane.workspace_id", "control_plane.server_ca_file", "control_plane.identity_directory", "control_plane.request_timeout", "processes.interval", "processes.timeout", "processes.proc_root", "services.interval", "services.timeout":
+		case "system.interval", "system.timeout", "system.proc_root", "system.sys_root", "queue.directory", "log_queue.directory", "control_plane.origin", "control_plane.workspace_id", "control_plane.server_ca_file", "control_plane.identity_directory", "control_plane.request_timeout", "processes.interval", "processes.timeout", "processes.proc_root", "services.interval", "services.timeout":
 			if value.Kind != yaml.ScalarNode || value.Tag != "!!str" {
 				return errors.New("sentinel_config_string_type_invalid")
 			}
@@ -201,11 +206,15 @@ func validateConfigTypes(n *yaml.Node, prefix string) error {
 			if err := validateConfigTypes(value, "system."); err != nil {
 				return err
 			}
+		case "logs":
+			if err := validateLogsYAML(value); err != nil {
+				return err
+			}
 		case "probes":
 			if err := validateProbeYAML(value, false); err != nil {
 				return err
 			}
-		case "queue", "control_plane", "processes", "services":
+		case "queue", "log_queue", "control_plane", "processes", "services":
 			if err := validateConfigTypes(value, key+"."); err != nil {
 				return err
 			}
@@ -276,6 +285,17 @@ func (c Config) Validate() error {
 			return err
 		}
 	}
+	if c.Logs != nil {
+		if err := c.Logs.Validate(); err != nil {
+			return err
+		}
+	}
+	if c.LogQueue != nil {
+		q := c.LogQueue
+		if c.ControlPlane == nil || !safeAbsolute(q.Directory) || pathsOverlap(q.Directory, c.ControlPlane.IdentityDirectory) || pathsOverlap(q.Directory, c.Queue.Directory) || q.MaxBytes < 8<<20 || q.MaxBytes > 16<<30 || q.MaxEvents < 1 || q.MaxEvents > 100000 || q.ReserveBytes < 1<<20 || q.ReserveBytes > 1<<40 {
+			return errors.New("sentinel_log_queue_configuration_invalid")
+		}
+	}
 	if c.ControlPlane != nil {
 		if err := c.ControlPlane.Validate(); err != nil {
 			return err
@@ -294,7 +314,7 @@ func (c Config) Validate() error {
 // ParseManagedConfig rejects local security settings even when valid locally.
 func ParseManagedConfig(raw []byte) (Config, string, error) {
 	c, hash, err := ParseConfig(raw)
-	if err == nil && (c.ControlPlane != nil || c.Queue != nil) {
+	if err == nil && (c.ControlPlane != nil || c.Queue != nil || c.LogQueue != nil) {
 		err = errors.New("sentinel_managed_security_configuration_forbidden")
 	}
 	return c, hash, err
@@ -327,4 +347,8 @@ func LoadConfig(path string) (Config, string, error) {
 		return empty, "", fmt.Errorf("sentinel_configuration_invalid: %w", err)
 	}
 	return cfg, hash, nil
+}
+
+func pathsOverlap(a, b string) bool {
+	return a == b || strings.HasPrefix(a, b+"/") || strings.HasPrefix(b, a+"/")
 }

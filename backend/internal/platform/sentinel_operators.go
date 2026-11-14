@@ -328,6 +328,13 @@ func (s *Server) sentinelProposeConfiguration(w http.ResponseWriter, r *http.Req
 		maxRevision := uint64(0)
 		for _, row := range rows {
 			if Str(row, "agent_id") == Str(agent, "id") {
+				previous, _, e := sentinelManaged(Str(row, "configuration_yaml"))
+				if e != nil {
+					return e
+				}
+				if sentinel.ValidateLogScopeEvolution(previous, cfg) != nil {
+					return errSentinelInput
+				}
 				count++
 				rev, e := strconv.ParseUint(Str(row, "revision"), 10, 64)
 				if e != nil {

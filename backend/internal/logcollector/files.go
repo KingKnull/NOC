@@ -14,12 +14,12 @@ import (
 )
 
 type FileInput struct {
-	ID                     string `json:"id"`
-	Path                   string `json:"path"`
-	StartPattern           string `json:"start_pattern,omitempty"`
-	MaxLines               int    `json:"max_lines"`
-	AssemblyTimeoutSeconds int    `json:"assembly_timeout_seconds"`
-	Mode                   string `json:"mode"`
+	ID                     string `json:"id" yaml:"id"`
+	Path                   string `json:"path" yaml:"path"`
+	StartPattern           string `json:"start_pattern,omitempty" yaml:"start_pattern,omitempty"`
+	MaxLines               int    `json:"max_lines" yaml:"max_lines"`
+	AssemblyTimeoutSeconds int    `json:"assembly_timeout_seconds" yaml:"assembly_timeout_seconds"`
+	Mode                   string `json:"mode" yaml:"mode"`
 }
 type FileReader struct {
 	Input   FileInput

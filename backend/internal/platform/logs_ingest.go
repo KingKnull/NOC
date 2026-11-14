@@ -81,13 +81,16 @@ func logRedactions(source Object) ([]logintel.RedactionRule, error) {
 	}
 	return rules, nil
 }
-func (s *Server) acceptLog(ctx context.Context, ws, sourceID, credentialHash, peer string, input LogInput) (Object, error) {
+func (s *Server) acceptLog(ctx context.Context, ws, sourceID, credentialHash, peer string, input LogInput, authority ...func(*Tx, Object) error) (Object, error) {
 	if len(input.EventID) > 256 || input.EventID == "" || strings.ContainsAny(input.EventID, "\r\n\x00") {
 		return nil, fmt.Errorf("%w: event_id must be a bounded stable producer identity", errLogInput)
 	}
 	raw, metadata, metadataHash, err := resolveLogInput(input)
 	if err != nil {
 		return nil, err
+	}
+	if len(authority) > 1 || metadata != nil && metadata.Sentinel != nil && len(authority) == 0 {
+		return nil, fmt.Errorf("%w: native provenance requires enrolled route", errLogInput)
 	}
 	id := logEventID(ws, sourceID, input.EventID)
 	payloadHash := HashToken(string(raw))
@@ -100,6 +103,14 @@ func (s *Server) acceptLog(ctx context.Context, ws, sourceID, credentialHash, pe
 		source, err = t.logGet(ctx, "source", sourceID)
 		if err != nil {
 			return err
+		}
+		if nativeLogSource(source) && len(authority) == 0 {
+			return ErrNotFound
+		}
+		if len(authority) == 1 {
+			if err = authority[0](t, source); err != nil {
+				return err
+			}
 		}
 		if Str(source, "state") != "enabled" {
 			return ErrNotFound
@@ -197,6 +208,11 @@ func (s *Server) acceptLog(ctx context.Context, ws, sourceID, credentialHash, pe
 		current, err := t.logGet(ctx, "source", sourceID)
 		if err != nil {
 			return err
+		}
+		if len(authority) == 1 {
+			if err = authority[0](t, current); err != nil {
+				return err
+			}
 		}
 		if Str(current, "state") != "enabled" || Num(current, "version") != Num(source, "version") {
 			return ErrConflict

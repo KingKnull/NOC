@@ -104,16 +104,16 @@ BEGIN
   EXECUTE format('SELECT count(*) FROM public.%I WHERE workspace_id=$1',TG_TABLE_NAME) INTO retained USING NEW.workspace_id;
   IF retained>=budget THEN RAISE EXCEPTION 'native retained capacity reached' USING ERRCODE='54000'; END IF;
   IF TG_TABLE_NAME='sentinel_configurations' THEN
-   IF (SELECT count(*) FROM public.sentinel_configurations WHERE workspace_id=NEW.workspace_id AND agent_id=NEW.agent_id)>=32 THEN RAISE EXCEPTION 'native revision capacity reached' USING ERRCODE='54000'; END IF;
+   IF (SELECT count(*) FROM public.sentinel_configurations WHERE workspace_id=NEW.workspace_id AND agent_id=(NEW.data->>'agent_id')::uuid)>=32 THEN RAISE EXCEPTION 'native revision capacity reached' USING ERRCODE='54000'; END IF;
   END IF;
   IF TG_TABLE_NAME IN ('sentinel_agents','sentinel_enrollments') THEN
-   IF NOT EXISTS(SELECT 1 FROM public.assets WHERE workspace_id=NEW.workspace_id AND id=NEW.asset_id AND data->>'site'=NEW.data->>'site') THEN RAISE EXCEPTION 'native asset scope differs' USING ERRCODE='42501'; END IF;
+   IF NOT EXISTS(SELECT 1 FROM public.assets WHERE workspace_id=NEW.workspace_id AND id=(NEW.data->>'asset_id')::uuid AND data->>'site'=NEW.data->>'site') THEN RAISE EXCEPTION 'native asset scope differs' USING ERRCODE='42501'; END IF;
   END IF;
   IF TG_TABLE_NAME IN ('sentinel_samples','sentinel_configurations') THEN
-   IF NOT EXISTS(SELECT 1 FROM public.sentinel_agents WHERE workspace_id=NEW.workspace_id AND id=NEW.agent_id AND data->>'site'=NEW.data->>'site' AND data->>'asset_id'=NEW.data->>'asset_id') THEN RAISE EXCEPTION 'native agent scope differs' USING ERRCODE='42501'; END IF;
+   IF NOT EXISTS(SELECT 1 FROM public.sentinel_agents WHERE workspace_id=NEW.workspace_id AND id=(NEW.data->>'agent_id')::uuid AND data->>'site'=NEW.data->>'site' AND data->>'asset_id'=NEW.data->>'asset_id') THEN RAISE EXCEPTION 'native agent scope differs' USING ERRCODE='42501'; END IF;
   END IF;
   IF TG_TABLE_NAME='sentinel_samples' THEN
-   IF NOT EXISTS(SELECT 1 FROM public.sentinel_agents WHERE workspace_id=NEW.workspace_id AND id=NEW.agent_id AND data->>'source_id'=NEW.data->>'source_id' AND data->>'certificate_sha256'=NEW.data->>'certificate_sha256' AND data->>'producer_id'=NEW.data->>'producer_id' AND data->>'state'='active') THEN RAISE EXCEPTION 'native sample enrolled provenance differs' USING ERRCODE='42501'; END IF;
+   IF NOT EXISTS(SELECT 1 FROM public.sentinel_agents WHERE workspace_id=NEW.workspace_id AND id=(NEW.data->>'agent_id')::uuid AND data->>'source_id'=NEW.data->>'source_id' AND data->>'certificate_sha256'=NEW.data->>'certificate_sha256' AND data->>'producer_id'=NEW.data->>'producer_id' AND data->>'state'='active') THEN RAISE EXCEPTION 'native sample enrolled provenance differs' USING ERRCODE='42501'; END IF;
   END IF;
  ELSE
   IF NEW.workspace_id<>OLD.workspace_id OR NEW.id<>OLD.id OR NEW.version<>OLD.version+1 THEN RAISE EXCEPTION 'native record identity/version changed' USING ERRCODE='42501'; END IF;

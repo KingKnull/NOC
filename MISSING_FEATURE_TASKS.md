@@ -3003,6 +3003,13 @@ These tasks qualify existing foundations. Do not replace working modules solely 
 
   Acceptance: Restore selected theme/density and maintain accessible critical status at supported sizes.
 
+## Documentation and licensing follow-ups
+
+14 November 2026, found during [ENG-004](task.md#eng-004--professional-readme). These are documentation/release follow-ups outside the README rewrite; they do not change catalogue IDs, baseline counts or product qualification.
+
+- [ ] Repair log subsystem deployment guidance. `docs/log-intelligence/README.md` and `docs/log-intelligence/INGESTION.md` refer to `DEPLOYMENT.md`, but that file is absent. Reconcile the actual listener/store configuration and existing deployment profiles, then supply the missing guide or correct its references. Implementation: `NOT_STARTED`. Verification: `PASSED` for source-reference/file-existence inspection only. Qualification: `NOT_APPLICABLE`. Blocker: `NONE`. Evidence: inspected source references, missing filesystem path, initial README checker failure; the root README now uses the existing ingestion guide. Next action: inspect current log startup/profile variables and repair the subsystem deployment documentation.
+- [ ] Declare repository-wide licensing before distribution. No root project license is present; retained third-party code includes its own license. Implementation: `NOT_STARTED`. Verification: `PASSED` for root/tracked-notice inspection only. Qualification: `NOT_APPLICABLE`. Blocker: project owner's licensing decision. Evidence: root file inspection and `git ls-files '*LICENSE*' '*License*' '*NOTICE*' '*COPYING*'` show the retained Telegraf WAL license without a project-wide declaration. Next action: obtain the owner's license/distribution decision and reconcile it with dependency notices; do not infer terms from private package metadata or third-party notices.
+
 ## Work log
 
 | Date | Task | State | Files / evidence |

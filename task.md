@@ -47,6 +47,21 @@ This entry introduces independent task fields for new/materially updated work. L
 
 Use Elastic's search/filter/time, infrastructure grid, rule-health and incident presentation patterns within existing workflows. Retain the master specification's AI-free, evidence-based integration requirements; correct Svelte, competing task records and automatic technology adoption. Extend existing SENTINEL enrollment/queue/configuration source before advanced collectors; distinguish source presence, component evidence and installed qualification. Recommendations do not change catalogue priorities, create a second case system, or introduce Elastic/AI dependencies.
 
+## ENG-004 — professional README
+
+14 November 2026. Rewrite the repository entry point for operators, evaluators and developers, preserving AETHER ATLAS branding and the AI-free product contract. Describe the actual Go/React/PostgreSQL/telemetry architecture, current capability foundations, native SENTINEL, local development, isolated commissioning, security/recovery boundaries, verification commands and curated documentation navigation.
+
+| Field | Current record |
+| --- | --- |
+| Implementation | `IMPLEMENTED` — [README.md](README.md) rewritten; no application, dependency or migration change |
+| Verification | `PASSED` — 73 local links/anchors, five shell blocks checked with `bash -n`, eight Makefile targets, package/toolchain/development/Compose declarations, policy consistency and documentation whitespace/diff |
+| Qualification | `NOT_APPLICABLE` — documentation-only; application, installed service and production qualification were not executed |
+| Blocker | `NONE` |
+| Evidence | HEAD `e7560c6964f07715a82c45b949500ebf7c3857d5` plus existing changes; README SHA-256 before `e78d6c509db49b1a3346c8687a7b0614186f781c565dae38be1c970dccac98ad`, after `5ec1e8e9db9a591ce537b7f96697238fc1a3c1d0bcbb5e1a9ee7a8d35d93500e`; bounded `python3 -` documentation checker and `git diff --check -- README.md task.md docs/BUILD_STATUS.md MISSING_FEATURE_TASKS.md`, exit 0 |
+| Next action | README task complete. Maintain the entry point when contracts change; separate documentation/licensing follow-ups are recorded in [the existing backlog](MISSING_FEATURE_TASKS.md#documentation-and-licensing-follow-ups). |
+
+Corrected stale current-schema and blanket verification statements by linking the authoritative schema declaration and scoped evidence. Distinguished development fixtures from installed OIDC, base Compose services from separately configured collectors/stores, and workload targets from measured capacity. The initial link checker failed on an absent log deployment page; the README now links the existing ingestion guide and the final checker passed. Existing subsystem deployment references and the unspecified repository-wide license are recorded for separate follow-up; no license was selected or missing product functionality represented as shipped.
+
 ## Previous implementation and audit records
 
 14 November audit: use the [current project gap audit](docs/PROJECT_GAP_AUDIT.md) for closure order. Current-schema backup/recovery has a [Go/SQL compatibility blocker](docs/RECOVERY_SCHEMA_COMPATIBILITY.md); it remains implementation work before live restore qualification. No release gate is closed by this documentation review.
@@ -331,3 +346,15 @@ This pilot retains at most 5,000 immutable records per collector across revision
 - Security/contracts: existing log ingest/source/receipt routes; source token over verified TLS; no endpoint metadata authority. Encrypted provenance with exact int64 offsets, current credential/source checks, explicit item outcomes and bounded uncompressed requests. [Receiving decision](docs/decisions/SENTINEL_LOG_RECEIPTS.md) precedes implementation. Existing network routes now have generated contracts.
 - Blocker: actual VictoriaLogs, enrolled log identity/config/health integration and complete storage/fleet/release qualification remain open; no production deployment was performed.
 - Next executable action: integrate this reusable log collector/receipt path with the native enrolled daemon and run real VictoriaLogs indexing/search/restart/tenant negatives. Preserve poison items while adding fair progress before qualifying long offline backlogs.
+
+
+## ENG-002 increment — native listener/console and bounded discovery — 14 November 2026
+
+- Overall implementation: IN_PROGRESS — the full platform goal remains active.
+- Bounded source increments: independently approved discovery/exclusions/rate/probe evidence/reviewed inventory; native Linux system, processes, read-only services and selected TCP/DNS/TLS/HTTPS probes; encrypted endpoint outbox, certificate-enrolled central original/receipt/configuration source, dedicated direct TLS listener, operator console and generated API contracts. Existing Telegraf/device collectors and concurrent work are preserved. NET-001 is partial in the editable catalogue and regenerated outputs.
+- Verification: PARTIAL for this complete increment. Discovery installed schema025 HTTPS/non-owner PostgreSQL, race/4 SSR/13 hydrated browser checks passed in their declared snapshots. Native collector component/race/vet/build ledgers are retained under docs/sentinel. Root native console6 validators/8 hydrated synthetic checks, frontend typing/157 tests and Python364 tests passed; Python122 skips remain unverified. Native central installed PostgreSQL/actual VictoriaMetrics verification is underway. Earlier full-Go run found reserved-ID replacement and027 trigger-field bugs; fixes and new receiver probe scope are undergoing final checks. No failing run is relabeled passing.
+- Qualification: UNQUALIFIED for the full native/platform/NET-001 scope. Recovery schema025 and separate log receipt027 proofs keep their original boundaries; they do not qualify current full multi-store restoration.
+- Evidence: docs/reports/NETWORK-DISCOVERY-VERIFICATION.md, docs/sentinel/verification-processes-services.json, docs/sentinel/verification-probes.json, artifacts/verification/sentinel-console-browser.json. Root interim logs /tmp/noc-atlas-integrated-go-027-permitted.log, /tmp/noc-atlas-integrated-ui-027-second.log and /tmp/noc-atlas-integrated-python-027-final.log record actual failures/results; final source-bound report will supersede only its matching scope.
+- Discovered/resolved issues: NewObject replaced preallocated native certificate/source/event IDs; PostgreSQL shared trigger evaluated nonexistent table-specific NEW fields; receiver initially rejected enabled probe collectors; configuration UI now binds workspace/site/asset, not only agent UUID. /tmp tmpfs exhaustion blocked schema/sandbox startup; only the recovery agent's unused regenerable cache was cleared, and scratch moved to workspace.
+- Blocker: NONE for continued safe implementation; full installed/release evidence remains unfinished.
+- Next action: finish actual native TLS/enrollment/configuration/outbox/exact-original/PG-receipt/VM-query/RLS/retry verification, retain final source hashes, then execute the typed remaining-family/renewal plan and the full platform backlog.

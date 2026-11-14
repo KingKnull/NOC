@@ -446,6 +446,11 @@ func (c *Client) Heartbeat(ctx context.Context, request HeartbeatRequest) (Heart
 	if request.ProtocolVersion != ProtocolVersion || !IsUUID(request.ProducerID) || !utcTime(request.ObservedAt) || !positiveInteger(request.AppliedConfigRevision) || !IsSHA256(request.AppliedConfigSHA256) {
 		return response, errors.New("sentinel_heartbeat_invalid")
 	}
+	if request.Logs != nil {
+		if err := request.Logs.Validate(); err != nil {
+			return response, err
+		}
+	}
 	raw, err := json.Marshal(request)
 	if err == nil {
 		err = c.request(ctx, "POST", c.agentPath()+"/heartbeat", "", raw, &response, 16<<10)

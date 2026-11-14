@@ -13,22 +13,24 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"noc.local/platform/internal/logcollector"
 	"noc.local/platform/internal/logintel"
 )
 
 // LogCollectorMetadata is producer provenance, never workspace/site authority.
 // Offsets remain int64 through decoding and canonical hashing.
 type LogCollectorMetadata struct {
-	InputID           string `json:"input_id"`
-	InputGeneration   string `json:"input_generation"`
-	ObservedTimestamp string `json:"observed_timestamp"`
-	Incomplete        bool   `json:"incomplete"`
-	IncompleteReason  string `json:"incomplete_reason"`
-	CollectionMode    string `json:"collection_mode"`
-	StartOffset       int64  `json:"start_offset"`
-	EndOffset         int64  `json:"end_offset"`
-	JournalCursor     string `json:"journal_cursor"`
-	JournalBootID     string `json:"journal_boot_id"`
+	Sentinel          *logcollector.SentinelProvenance `json:"sentinel,omitempty"`
+	InputID           string                           `json:"input_id"`
+	InputGeneration   string                           `json:"input_generation"`
+	ObservedTimestamp string                           `json:"observed_timestamp"`
+	Incomplete        bool                             `json:"incomplete"`
+	IncompleteReason  string                           `json:"incomplete_reason"`
+	CollectionMode    string                           `json:"collection_mode"`
+	StartOffset       int64                            `json:"start_offset"`
+	EndOffset         int64                            `json:"end_offset"`
+	JournalCursor     string                           `json:"journal_cursor"`
+	JournalBootID     string                           `json:"journal_boot_id"`
 }
 
 // Decode only schema-owned fields here. The event field is source evidence:
@@ -73,7 +75,7 @@ func (m *LogCollectorMetadata) UnmarshalJSON(raw []byte) error {
 	if len(raw) > 4096 {
 		return fmt.Errorf("%w: collector metadata budget", errLogInput)
 	}
-	fields, err := uniqueLogFields(raw, "input_id", "input_generation", "observed_timestamp", "incomplete", "incomplete_reason", "collection_mode", "start_offset", "end_offset", "journal_cursor", "journal_boot_id")
+	fields, err := uniqueLogFields(raw, "input_id", "input_generation", "observed_timestamp", "incomplete", "incomplete_reason", "collection_mode", "start_offset", "end_offset", "journal_cursor", "journal_boot_id", "sentinel")
 	if err != nil {
 		return err
 	}
@@ -85,6 +87,12 @@ func (m *LogCollectorMetadata) UnmarshalJSON(raw []byte) error {
 	for _, value := range fields {
 		if bytes.Equal(bytes.TrimSpace(value), []byte("null")) {
 			return fmt.Errorf("%w: null collector metadata", errLogInput)
+		}
+	}
+	if fields["sentinel"] != nil {
+		var p logcollector.SentinelProvenance
+		if logcollector.StrictJSON(fields["sentinel"], &p) != nil || p.Validate() != nil {
+			return fmt.Errorf("%w: invalid native provenance", errLogInput)
 		}
 	}
 	type metadata LogCollectorMetadata
@@ -187,6 +195,9 @@ func resolveLogInput(input LogInput) ([]byte, *LogCollectorMetadata, string, err
 		return raw, nil, "", nil
 	}
 	m := *input.CollectorMetadata
+	if m.Sentinel != nil && m.Sentinel.Validate() != nil {
+		return nil, nil, "", fmt.Errorf("%w: invalid native provenance", errLogInput)
+	}
 	at, err := time.Parse(time.RFC3339Nano, m.ObservedTimestamp)
 	if err != nil || at.Before(time.Unix(0, 0)) || !boundedCollectorText(m.InputID, 128) || !validID.MatchString(m.InputGeneration) || m.StartOffset < 0 || m.EndOffset <= m.StartOffset || m.CollectionMode != "backfill" && m.CollectionMode != "live_recovery" {
 		return nil, nil, "", fmt.Errorf("%w: invalid collector provenance", errLogInput)

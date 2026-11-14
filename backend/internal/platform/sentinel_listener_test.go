@@ -1,11 +1,16 @@
 package platform
 
 import (
+	"context"
 	"crypto/ed25519"
 	"crypto/rand"
+	"crypto/tls"
 	"crypto/x509"
 	"encoding/pem"
 	"math/big"
+	"net"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"syscall"
@@ -111,5 +116,86 @@ func TestNativeListenerServerLeafUsageAndValidity(t *testing.T) {
 				t.Fatalf("valid=%v error=%v", scenario.valid, err)
 			}
 		})
+	}
+}
+
+func TestNativeListenerActualTLSBoundary(t *testing.T) {
+	f := newFixture(t)
+	trust := sentinelTrust(t)
+	f.s.Sentinel = trust.runtime
+	public, private, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	leaf := &x509.Certificate{SerialNumber: big.NewInt(22), NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(time.Hour), IPAddresses: []net.IP{net.ParseIP("127.0.0.1")}, ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}, KeyUsage: x509.KeyUsageDigitalSignature}
+	der, err := x509.CreateCertificate(rand.Reader, leaf, trust.cert, public, trust.key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	key, err := x509.MarshalPKCS8PrivateKey(private)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	f.s.Config.SentinelServerCertFile = filepath.Join(dir, "server.pem")
+	f.s.Config.SentinelServerKeyFile = filepath.Join(dir, "key.pem")
+	if err = os.WriteFile(f.s.Config.SentinelServerCertFile, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err = os.WriteFile(f.s.Config.SentinelServerKeyFile, pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: key}), 0600); err != nil {
+		t.Fatal(err)
+	}
+	native, err := f.s.NativeSentinelHTTPServer()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if native.TLSConfig.MinVersion != tls.VersionTLS13 || native.TLSConfig.ClientAuth != tls.VerifyClientCertIfGiven {
+		t.Fatal("native TLS trust policy differs")
+	}
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error, 1)
+	go func() { done <- native.ServeTLS(listener, "", "") }()
+	t.Cleanup(func() {
+		_ = native.Close()
+		if err := <-done; err != http.ErrServerClosed {
+			t.Errorf("listener stopped: %v", err)
+		}
+	})
+	pool := x509.NewCertPool()
+	pool.AddCert(trust.cert)
+	transport := &http.Transport{TLSClientConfig: &tls.Config{RootCAs: pool, MinVersion: tls.VersionTLS13}}
+	defer transport.CloseIdleConnections()
+	client := &http.Client{Transport: transport, Timeout: 3 * time.Second}
+	for _, request := range []struct {
+		path   string
+		status int
+	}{
+		{"/health/live", 404}, {"/api/v1/me", 404},
+		{"/api/v1/sentinel/" + CoreWorkspace + "/agents/10000000-0000-4000-8000-000000000001/configuration", 401},
+	} {
+		r, err := http.NewRequestWithContext(context.Background(), "GET", "https://"+listener.Addr().String()+request.path, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r.Header.Set("X-Client-Certificate", "fixture-proxy-identity")
+		response, err := client.Do(r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		response.Body.Close()
+		if response.StatusCode != request.status {
+			t.Fatalf("%s status=%d", request.path, response.StatusCode)
+		}
+		if response.TLS == nil || response.TLS.Version != tls.VersionTLS13 {
+			t.Fatal("actual request lacked TLS1.3")
+		}
+	}
+	plain := httptest.NewRecorder()
+	native.Handler.ServeHTTP(plain, httptest.NewRequest("POST", "/api/v1/sentinel/"+CoreWorkspace+"/enroll", nil))
+	if plain.Code != 404 {
+		t.Fatal("native wrapper admitted plaintext enrollment")
 	}
 }

@@ -115,6 +115,9 @@ func (s *Sender) Send(ctx context.Context, events []Event) ([]string, error) {
 		Events   []wireEvent `json:"events"`
 	}{SourceID: s.SourceID}
 	for _, e := range events {
+		if e.Sentinel != nil {
+			return nil, errors.New("collector_native_event_requires_enrolled_transport")
+		}
 		body.Events = append(body.Events, wireEvent{EventID: e.EventID, RawBase64: e.RawBase64, Metadata: map[string]any{"input_id": e.InputID, "input_generation": e.Generation, "observed_timestamp": e.ObservedAt, "incomplete": e.Incomplete, "incomplete_reason": e.Reason, "collection_mode": e.Mode, "start_offset": e.StartOffset, "end_offset": e.EndOffset, "journal_cursor": e.Checkpoint.Cursor, "journal_boot_id": e.Checkpoint.BootID}})
 	}
 	raw, err := json.Marshal(body)

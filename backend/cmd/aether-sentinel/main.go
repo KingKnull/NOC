@@ -105,6 +105,10 @@ func run(args []string, out, diagnostics io.Writer) int {
 		}
 		return 0
 	}
+	if config.Logs != nil && config.Logs.Enabled {
+		fmt.Fprintln(diagnostics, "sentinel_logs_require_enrolled_durable_runtime")
+		return 1
+	}
 	schedules, closeCollectors, err := sentinel.BuildSchedules(config)
 	if err != nil {
 		fmt.Fprintln(diagnostics, "sentinel_collector_initialization_failed")

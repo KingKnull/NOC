@@ -18,6 +18,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"syscall"
@@ -41,7 +42,33 @@ type Options struct {
 	MaxBytes     int64
 	MaxEvents    int
 	ReserveBytes uint64
+	Sentinel     *SentinelProvenance
 }
+
+// SentinelProvenance is captured with the original, never rewritten on retry.
+type SentinelProvenance struct {
+	AgentID           string `json:"agent_id"`
+	CertificateSHA256 string `json:"certificate_sha256"`
+	ConfigRevision    string `json:"config_revision"`
+	ConfigSHA256      string `json:"config_sha256"`
+}
+
+func (p SentinelProvenance) Validate() error {
+	n, err := strconv.ParseUint(p.ConfigRevision, 10, 64)
+	if !uuidPattern.MatchString(p.AgentID) || err != nil || n == 0 || strconv.FormatUint(n, 10) != p.ConfigRevision {
+		return ErrIntegrity
+	}
+	for _, hash := range []string{p.CertificateSHA256, p.ConfigSHA256} {
+		if len(hash) != 64 || strings.ToLower(hash) != hash {
+			return ErrIntegrity
+		}
+		if _, err := hex.DecodeString(hash); err != nil {
+			return ErrIntegrity
+		}
+	}
+	return nil
+}
+
 type Position struct {
 	InputID      string `json:"input_id"`
 	Generation   string `json:"generation"`
@@ -59,27 +86,30 @@ type Position struct {
 	Superseded   bool   `json:"superseded,omitempty"`
 }
 type Event struct {
-	Format      string   `json:"format"`
-	EventID     string   `json:"event_id"`
-	SourceID    string   `json:"source_id"`
-	RawBase64   string   `json:"raw_base64"`
-	RawSHA256   string   `json:"raw_sha256"`
-	ObservedAt  string   `json:"observed_at"`
-	InputID     string   `json:"input_id"`
-	Generation  string   `json:"generation"`
-	StartOffset int64    `json:"start_offset"`
-	EndOffset   int64    `json:"end_offset"`
-	Incomplete  bool     `json:"incomplete"`
-	Reason      string   `json:"reason,omitempty"`
-	Mode        string   `json:"mode"`
-	Checkpoint  Position `json:"checkpoint"`
+	Format      string              `json:"format"`
+	EventID     string              `json:"event_id"`
+	SourceID    string              `json:"source_id"`
+	RawBase64   string              `json:"raw_base64"`
+	RawSHA256   string              `json:"raw_sha256"`
+	ObservedAt  string              `json:"observed_at"`
+	InputID     string              `json:"input_id"`
+	Generation  string              `json:"generation"`
+	StartOffset int64               `json:"start_offset"`
+	EndOffset   int64               `json:"end_offset"`
+	Incomplete  bool                `json:"incomplete"`
+	Reason      string              `json:"reason,omitempty"`
+	Mode        string              `json:"mode"`
+	Checkpoint  Position            `json:"checkpoint"`
+	Sentinel    *SentinelProvenance `json:"sentinel,omitempty"`
 }
 type diskState struct {
-	Format    string              `json:"format"`
-	SourceID  string              `json:"source_id"`
-	Namespace string              `json:"namespace"`
-	Positions map[string]Position `json:"positions"`
-	Active    map[string]string   `json:"active"`
+	Format                    string              `json:"format"`
+	SourceID                  string              `json:"source_id"`
+	Namespace                 string              `json:"namespace"`
+	SentinelAgentID           string              `json:"sentinel_agent_id,omitempty"`
+	SentinelCertificateSHA256 string              `json:"sentinel_certificate_sha256,omitempty"`
+	Positions                 map[string]Position `json:"positions"`
+	Active                    map[string]string   `json:"active"`
 }
 type Stats struct {
 	QueuedEvents      int    `json:"queued_events"`
@@ -298,6 +328,13 @@ func (s *Store) save() error {
 	return publish(filepath.Join(s.opts.Directory, "state.json"), raw, false)
 }
 func Open(opts Options) (*Store, error) {
+	if opts.Sentinel != nil {
+		if err := opts.Sentinel.Validate(); err != nil {
+			return nil, err
+		}
+		copy := *opts.Sentinel
+		opts.Sentinel = &copy
+	}
 	if !uuidPattern.MatchString(opts.SourceID) || opts.MaxBytes < 1<<20 || opts.MaxBytes > 1<<40 || opts.MaxEvents < 1 || opts.MaxEvents > 1000000 {
 		return nil, errors.New("invalid_collector_storage_config")
 	}
@@ -354,10 +391,17 @@ func Open(opts Options) (*Store, error) {
 			return nil, e
 		}
 		s.state = diskState{Format: "noc/log-collector-state/v1", SourceID: opts.SourceID, Namespace: namespace, Positions: map[string]Position{}, Active: map[string]string{}}
+		if opts.Sentinel != nil {
+			s.state.SentinelAgentID = opts.Sentinel.AgentID
+			s.state.SentinelCertificateSHA256 = opts.Sentinel.CertificateSHA256
+		}
 		if err = s.save(); err != nil {
 			return nil, err
 		}
 	} else if err != nil || StrictJSON(raw, &s.state) != nil || s.state.Format != "noc/log-collector-state/v1" || s.state.SourceID != opts.SourceID || !uuidPattern.MatchString(s.state.Namespace) || len(s.state.Positions) > MaxPositions || s.state.Positions == nil || s.state.Active == nil {
+		return nil, ErrIntegrity
+	}
+	if opts.Sentinel == nil && (s.state.SentinelAgentID != "" || s.state.SentinelCertificateSHA256 != "") || opts.Sentinel != nil && (s.state.SentinelAgentID != opts.Sentinel.AgentID || s.state.SentinelCertificateSHA256 != opts.Sentinel.CertificateSHA256) {
 		return nil, ErrIntegrity
 	}
 	entries, err := os.ReadDir(opts.Directory)
@@ -419,6 +463,12 @@ func (s *Store) Close() error {
 	return nil
 }
 func (s *Store) validate(e Event) error {
+	if (e.Sentinel == nil) != (s.opts.Sentinel == nil) {
+		return ErrIntegrity
+	}
+	if e.Sentinel != nil && (e.Sentinel.Validate() != nil || e.Sentinel.AgentID != s.opts.Sentinel.AgentID || e.Sentinel.CertificateSHA256 != s.opts.Sentinel.CertificateSHA256) {
+		return ErrIntegrity
+	}
 	raw, err := base64.StdEncoding.DecodeString(e.RawBase64)
 	if err != nil || len(raw) < 1 || len(raw) > MaxEventBytes || Hash(raw) != e.RawSHA256 || e.Format != "noc/log-collector-event/v1" || e.SourceID != s.opts.SourceID || !uuidPattern.MatchString(e.EventID) || !uuidPattern.MatchString(e.Generation) || e.EventID != identity(s.state.Namespace, e.InputID, e.Generation, e.StartOffset, e.EndOffset, e.Checkpoint.Cursor) || e.Checkpoint.InputID != e.InputID || e.Checkpoint.Generation != e.Generation || e.StartOffset < 0 || e.EndOffset < e.StartOffset || e.Mode != "backfill" && e.Mode != "live_recovery" {
 		return ErrIntegrity
@@ -501,6 +551,10 @@ func (s *Store) Enqueue(ctx context.Context, raw []byte, p Position, start int64
 		return Event{}, err
 	}
 	e := Event{Format: "noc/log-collector-event/v1", SourceID: s.opts.SourceID, RawBase64: base64.StdEncoding.EncodeToString(raw), RawSHA256: Hash(raw), ObservedAt: time.Now().UTC().Format(time.RFC3339Nano), InputID: p.InputID, Generation: p.Generation, StartOffset: start, EndOffset: p.Offset, Incomplete: incomplete, Reason: reason, Mode: mode, Checkpoint: p}
+	if s.opts.Sentinel != nil {
+		copy := *s.opts.Sentinel
+		e.Sentinel = &copy
+	}
 	e.EventID = identity(s.state.Namespace, e.InputID, e.Generation, start, p.Offset, p.Cursor)
 	if err := s.validate(e); err != nil {
 		return Event{}, err
@@ -628,4 +682,14 @@ func (s *Store) Stats() Stats {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return Stats{QueuedEvents: len(s.events), QueuedBytes: s.bytes, MaxEvents: s.opts.MaxEvents, MaxBytes: s.opts.MaxBytes, DeliveryGuarantee: "durable local outbox; server receipt-confirmed at-least-once attempts"}
+}
+
+// ReceiptID matches the existing workspace/source-scoped log receipt identity.
+func ReceiptID(workspace, source, event string) string {
+	sum := sha256.Sum256([]byte(workspace + "\x00" + source + "\x00" + event))
+	b := sum[:16]
+	b[6] = (b[6] & 15) | 0x50
+	b[8] = (b[8] & 63) | 0x80
+	x := hex.EncodeToString(b)
+	return fmt.Sprintf("%s-%s-%s-%s-%s", x[:8], x[8:12], x[12:16], x[16:20], x[20:])
 }
