@@ -83,7 +83,7 @@ func literalProbeIP(host string) bool {
 	return err == nil && safeProbeIP(a) && a.String() == host
 }
 func safeProbeIP(a netip.Addr) bool {
-	return a.IsValid() && a.Zone() == "" && !a.Is4In6() && !a.IsUnspecified() && !a.IsMulticast() && !a.IsLinkLocalUnicast() && !a.IsLinkLocalMulticast()
+	return a.IsValid() && (a.IsGlobalUnicast() || a.IsLoopback()) && a.Zone() == "" && !a.Is4In6() && !a.IsUnspecified() && !a.IsMulticast() && !a.IsLinkLocalUnicast() && !a.IsLinkLocalMulticast()
 }
 func probeDNSName(host string) bool {
 	if _, err := netip.ParseAddr(host); err == nil {
