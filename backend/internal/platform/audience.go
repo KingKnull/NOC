@@ -5,6 +5,12 @@ package platform
 func filterAudience(o Object, membership Membership) Object {
 	out := Clone(o)
 	if !allowed(membership, "configure") {
+		for _, outcome := range []string{"restoration", "resolution"} {
+			if Str(out, outcomeField(outcome, "audience")) == "restricted" {
+				delete(out, outcomeField(outcome, "evidence"))
+				delete(out, outcomeField(outcome, "review_reason"))
+			}
+		}
 		if Str(out, "restoration_audience") == "restricted" {
 			delete(out, "restoration_evidence")
 		}

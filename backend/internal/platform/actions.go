@@ -247,6 +247,7 @@ func (s *Server) createResource(ctx context.Context, t *Tx, p Principal, m Membe
 			o["owner"] = p.Name
 			o["owner_id"] = p.ID
 			o["detected_at"] = Stamp(t.now)
+			o["response_episode_id"] = ID()
 			o["timeline"] = []any{Object{"action": "Incident opened", "author": p.Name, "at": Stamp(t.now)}}
 		}
 	case "maintenance":
@@ -910,8 +911,10 @@ func (s *Server) action(w http.ResponseWriter, r *http.Request) {
 			object["state"] = state
 			if (current == "resolved" || current == "closed") && state == "investigating" {
 				object["reopened_at"] = Stamp(t.now)
+				object["response_episode_id"] = ID()
 			}
 			if state == "resolved" {
+				object["resolved_at"], object["resolved_by"] = Stamp(t.now), p.ID
 				object["restored_at"] = Stamp(t.now)
 				object["restoration_evidence"] = Str(body, "evidence")
 				object["restoration_audience"] = evidenceAudience

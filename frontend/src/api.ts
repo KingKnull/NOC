@@ -194,6 +194,9 @@ export type Entity = {
   routing?: string;
   acknowledged?: boolean;
   acknowledged_at?: string;
+  resolved_at?: string;
+  resolved_by?: string;
+  response_episode_id?: string;
   detected_at?: string;
   detection_clock?: "source_event" | "source_sample" | "local_evaluation";
   recorded_acknowledgement_seconds?: string | null;

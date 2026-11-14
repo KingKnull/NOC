@@ -29,8 +29,11 @@ A functional task is complete when its stated behavior works through the applica
 
 ## Current work
 
+Execution preference: implementation only from the user’s latest instruction; new test writing and execution are deferred. Existing verification results remain historical and must not be treated as verification of subsequent changes.
+
 - [x] Create this task file before new feature implementation; retain all 309 register IDs.
-- [ ] REP-006: implement first-class acknowledgement cohort reporting with exact intervals, open/unknown cohorts, bounded exports, scoped API and console presentation.
+- [x] REP-006 implementation: acknowledgement cohort API, exact intervals/durations, scoped metadata exports and console presentation are present. Full verification and installed qualification remain open.
+- [ ] REP-007 implementation: independently approved restoration and resolution outcome records, versioned separate KPI denominators, scoped exports and console workflow.
 - [ ] UI-014/local console recovery: expose browser offline status immediately, retire stale streams, and refresh current authorized state on reconnection.
 - [ ] Finish the current localhost qualification rerun and retain its failures and successful evidence separately.
 

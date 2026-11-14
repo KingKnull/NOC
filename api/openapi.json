@@ -1430,7 +1430,7 @@
     "/api/v1/workspaces/{ws}/reports/{report}": {
       "get": {
         "operationId": "operationalReport",
-        "description": "Current authorized metadata report; every request/download is audited. incidents selects an opening cohort [from,to), at most 366 days, then measures creation to latest recorded restoration only for currently resolved/closed records with valid timestamps at as_of. Reopened/missing/invalid samples stay explicit; restoration may occur after to. acknowledgements selects retained detection evidence [from,to) and the earliest exact-site console/gateway human acknowledgement per occurrence, including escalation evidence. Acceptance/delivery are excluded. Unknown detection and open/invalid acknowledgement cohorts remain explicit. Exact nanosecond/decimal seconds strings and rational mean preserve precision; formula_version=detection-to-first-human-ack-v1. coverage records current asset/connector freshness with never-observed, invalid, stale and skewed clocks. No historical service availability is calculated. Fixed field projection excludes narrative/credential bodies. Maximum 2,000 scoped records per collection; oversized scopes fail without partial totals. CSV neutralizes formula-leading cells and contains current records, not a replay of an earlier report. Retained evidence roles can read inactive workspaces. Unknown/repeated parameters are rejected.",
+        "description": "Current authorized metadata report; every request/download is audited. incidents selects an opening cohort [from,to), at most 366 days, then measures creation to latest recorded restoration only for currently resolved/closed records with valid timestamps at as_of. Reopened/missing/invalid samples stay explicit; restoration may occur after to. acknowledgements selects retained detection evidence [from,to) and the earliest exact-site console/gateway human acknowledgement per occurrence, including escalation evidence. Acceptance/delivery are excluded. Unknown detection and open/invalid acknowledgement cohorts remain explicit. Exact nanosecond/decimal seconds strings and rational mean preserve precision; formula_version=detection-to-first-human-ack-v1. outcomes selects an incident opening cohort and measures original opening to independently approved current-episode restoration and resolution separately, with exact rational means and explicit open/unverified/changed/restricted/invalid cohorts. Closure never supplies resolution; formula_version=incident-opening-to-approved-outcomes-v1. coverage records current asset/connector freshness with never-observed, invalid, stale and skewed clocks. No historical service availability is calculated. Fixed field projection excludes narrative/credential bodies. Maximum 2,000 scoped records per collection; oversized scopes fail without partial totals. CSV neutralizes formula-leading cells and contains current records, not a replay of an earlier report. Retained evidence roles can read inactive workspaces. Unknown/repeated parameters are rejected.",
         "parameters": [
           {
             "name": "ws",
@@ -1449,6 +1449,7 @@
               "enum": [
                 "incidents",
                 "acknowledgements",
+                "outcomes",
                 "coverage"
               ]
             }
@@ -1481,7 +1482,7 @@
             "schema": {
               "type": "string",
               "format": "date-time",
-              "description": "Required for incidents and acknowledgements"
+              "description": "Required for incidents, acknowledgements and outcomes"
             }
           },
           {
@@ -1491,7 +1492,7 @@
             "schema": {
               "type": "string",
               "format": "date-time",
-              "description": "Required for incidents and acknowledgements"
+              "description": "Required for incidents, acknowledgements and outcomes"
             }
           }
         ],
@@ -1573,6 +1574,340 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{ws}/incidents/{id}/outcome-propose": {
+      "post": {
+        "operationId": "incidentOutcomePropose",
+        "description": "Current incident outcome propose: exact bounded string fields, CSRF, current workspace/site authority and If-Match required. No query parameters. Restoration is a declared confirmed time from the current episode; resolution must match a recorded resolved_at transition, never restored_at or closure. Proposal replaces the current sample and retains previous evidence in the timeline. Approval requires a different current lead/admin, also different from the resolution actor, and an active proposal author. Both actions review the entire current grouped signal scope. Reopening, changed signal versions, revoked authority or stale proposals prevent approval. Restricted narratives remain audience-filtered. Reviewed operator/external assertions do not establish automated service availability. No reusable idempotency outcome is returned; a stale retry requires refresh.",
+        "parameters": [
+          {
+            "name": "ws",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Current role/scope/origin denies operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource unavailable in current scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Application/dependency failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Current record/proposal/episode/group conflict; refresh incident and signal review",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Current incident version required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "outcome",
+                  "occurred_at",
+                  "basis",
+                  "evidence"
+                ],
+                "properties": {
+                  "outcome": {
+                    "enum": [
+                      "restoration",
+                      "resolution"
+                    ]
+                  },
+                  "occurred_at": {
+                    "type": "string",
+                    "format": "date-time",
+                    "maxLength": 64
+                  },
+                  "basis": {
+                    "enum": [
+                      "operator_confirmed",
+                      "external_confirmed"
+                    ]
+                  },
+                  "evidence": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4000
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{ws}/incidents/{id}/outcome-approve": {
+      "post": {
+        "operationId": "incidentOutcomeApprove",
+        "description": "Current incident outcome approve: exact bounded string fields, CSRF, current workspace/site authority and If-Match required. No query parameters. Restoration is a declared confirmed time from the current episode; resolution must match a recorded resolved_at transition, never restored_at or closure. Proposal replaces the current sample and retains previous evidence in the timeline. Approval requires a different current lead/admin, also different from the resolution actor, and an active proposal author. Both actions review the entire current grouped signal scope. Reopening, changed signal versions, revoked authority or stale proposals prevent approval. Restricted narratives remain audience-filtered. Reviewed operator/external assertions do not establish automated service availability. No reusable idempotency outcome is returned; a stale retry requires refresh.",
+        "parameters": [
+          {
+            "name": "ws",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Current role/scope/origin denies operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource unavailable in current scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Application/dependency failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Current record/proposal/episode/group conflict; refresh incident and signal review",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Current incident version required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "outcome",
+                  "proposal_id",
+                  "review_reason"
+                ],
+                "properties": {
+                  "outcome": {
+                    "enum": [
+                      "restoration",
+                      "resolution"
+                    ]
+                  },
+                  "proposal_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "review_reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4000
+                  }
                 }
               }
             }

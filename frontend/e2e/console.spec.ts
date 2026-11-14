@@ -495,8 +495,8 @@ test("human acknowledgement report preserves exact evidence and reauthorizes CSV
   await expect(page.getByText("3600000000001 / 1000000000", { exact: true })).toBeVisible();
   await expect(page.getByRole("cell", { name: "missing detection", exact: true })).toBeVisible();
   await expect(page.getByRole("cell", { name: "unacknowledged firing", exact: true })).toBeVisible();
-  expect(reportQueries[0].searchParams.get("from")).toBe(report.from);
-  expect(reportQueries[0].searchParams.get("to")).toBe(report.to);
+  expect(reportQueries[0].searchParams.get("from")).toBe(new Date(report.from).toISOString());
+  expect(reportQueries[0].searchParams.get("to")).toBe(new Date(report.to).toISOString());
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Export current CSV", exact: true }).click();
   expect((await download).suggestedFilename()).toBe(`noc-acknowledgements-${report.report_id}.csv`);

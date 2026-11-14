@@ -19,17 +19,21 @@ var errReportLimit = errors.New("report exceeds synchronous metadata budget")
 
 // Reports never select narrative bodies, histories, source evidence or credentials.
 var reportFields = map[string][]string{
-	"incidents":     {"id", "number", "site", "state", "priority", "owner", "created_at", "restored_at", "closed_at"},
-	"alerts":        {"id", "asset_name", "site", "state", "severity", "origin", "occurrence_id", "created_at", "detected_at", "detection_clock", "acknowledged", "acknowledged_by", "acknowledged_at"},
-	"notifications": {"id", "alert_id", "site", "stage", "ack_state", "acknowledged_by_id", "acknowledged_at", "ack_source"},
-	"assets":        {"id", "name", "site", "state", "connector_id", "source_id", "last_seen", "monitoring_profile"},
-	"connectors":    {"id", "name", "site", "state", "last_seen", "source_time"},
+	"incident_outcomes": incidentOutcomeReportFields(),
+	"incidents":         {"id", "number", "site", "state", "priority", "owner", "created_at", "restored_at", "closed_at"},
+	"alerts":            {"id", "asset_name", "site", "state", "severity", "origin", "occurrence_id", "created_at", "detected_at", "detection_clock", "acknowledged", "acknowledged_by", "acknowledged_at"},
+	"notifications":     {"id", "alert_id", "site", "stage", "ack_state", "acknowledged_by_id", "acknowledged_at", "ack_source"},
+	"assets":            {"id", "name", "site", "state", "connector_id", "source_id", "last_seen", "monitoring_profile"},
+	"connectors":        {"id", "name", "site", "state", "last_seen", "source_time"},
 }
 
 func (t *Tx) reportRows(ctx context.Context, table string, m Membership, site string) ([]Object, error) {
 	fields, ok := reportFields[table]
 	if !ok {
 		return nil, ErrNotFound
+	}
+	if table == "incident_outcomes" {
+		table = "incidents"
 	}
 	out := []Object{}
 	if t.sql != nil {
@@ -233,6 +237,9 @@ func reportCSV(report Object, items []Object) ([]byte, error) {
 	if Str(report, "kind") == "acknowledgements" {
 		fields = []string{"id", "asset_name", "site", "state", "severity", "origin", "occurrence_id", "detected_at", "detection_clock", "in_detection_cohort", "measurement_status", "first_human_ack_at", "first_human_ack_by_id", "first_human_ack_source", "first_human_ack_notification_id", "first_human_ack_escalation_stage", "recorded_acknowledgement_seconds", "recorded_acknowledgement_nanoseconds", "human_ack_evidence_records", "invalid_human_ack_evidence_records"}
 	}
+	if Str(report, "kind") == "outcomes" {
+		fields = []string{"id", "number", "site", "state", "priority", "created_at", "outcome", "measurement_status", "occurred_at", "basis", "proposal_id", "episode_id", "requested_by", "requested_at", "approved_by", "approved_at", "approved_outcome_seconds", "approved_outcome_nanoseconds"}
+	}
 	var out bytes.Buffer
 	writer := csv.NewWriter(&out)
 	header := append([]string{"report_id", "workspace_id", "as_of", "from", "to"}, fields...)
@@ -262,7 +269,7 @@ func (s *Server) report(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	kind, format, site := r.PathValue("report"), r.URL.Query().Get("format"), r.URL.Query().Get("site")
-	if kind != "incidents" && kind != "coverage" && kind != "acknowledgements" {
+	if kind != "incidents" && kind != "coverage" && kind != "acknowledgements" && kind != "outcomes" {
 		problem(w, 404, "not_found", "The report is unavailable.")
 		return
 	}
@@ -309,6 +316,18 @@ func (s *Server) report(w http.ResponseWriter, r *http.Request) {
 			stats, items = incidentReport(rows, from, to, t.now)
 			result["from"], result["to"] = Stamp(from), Stamp(to)
 			result["measurement_note"] = "Opening cohort [from,to), evaluated at as_of. Mean creation-to-latest-recorded-restoration duration uses only currently resolved/closed records with valid timestamps; restoration may occur after to. Reopened, missing and invalid records are reported separately. This measures recorded coordination time, not service availability or total outage duration."
+		} else if kind == "outcomes" {
+			rows, err := t.reportRows(ctx, "incident_outcomes", m, site)
+			if err != nil {
+				return err
+			}
+			if err = t.prepareOutcomeReport(ctx, rows, m, from, to); err != nil {
+				return err
+			}
+			stats, items = incidentOutcomeReport(rows, from, to, t.now)
+			result["from"], result["to"] = Stamp(from), Stamp(to)
+			result["formula_version"] = "incident-opening-to-approved-outcomes-v1"
+			result["measurement_note"] = "Opening cohort [from,to), evaluated at as_of. Restoration and resolution have separate independently approved evidence and sample denominators. Each duration runs from original incident opening to its current episode's approved outcome timestamp; outcomes may occur after to. Resolution uses the recorded resolved transition, never closure. Open, unverified, previous-episode, changed/restricted-scope and invalid evidence are counted separately. Decimal seconds/nanoseconds and rational means preserve exact precision. Confirmed bases describe reviewed operator or external assertions, not automated proof of service availability. Two outcome rows per cohort incident."
 		} else if kind == "acknowledgements" {
 			alerts, err := t.reportRows(ctx, "alerts", m, site)
 			if err != nil {
