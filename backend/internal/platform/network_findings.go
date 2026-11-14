@@ -1,9 +1,40 @@
 package platform
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 )
+
+func (t *Tx) publicNetworkFinding(ctx context.Context, f Object, m Membership) (Object, error) {
+	out := Clone(f)
+	links, history := []Object{}, []Object{}
+	restricted := false
+	for _, link := range objectRows(f, "incident_links") {
+		if Str(link, "audience") == "restricted" && !allowed(m, "configure") {
+			restricted = true
+			continue
+		}
+		inc, e := t.Get(ctx, "incidents", Str(link, "incident_id"))
+		if e == ErrNotFound {
+			continue
+		}
+		if e != nil {
+			return nil, e
+		}
+		if visible(m, inc) && Str(inc, "site") == Str(f, "site") {
+			links = append(links, link)
+		}
+	}
+	for _, entry := range objectRows(f, "timeline") {
+		if !allowed(m, "configure") && (Str(entry, "audience") == "restricted" || restricted && Str(entry, "action") == "link-incident" && Str(entry, "audience") == "") {
+			continue
+		}
+		history = append(history, entry)
+	}
+	out["incident_links"], out["timeline"] = links, history
+	return out, nil
+}
 
 // Point findings have no source-clear/timer transition. Every state change and
 // incident link is an operator assessment, version fenced and audited.
@@ -150,14 +181,22 @@ func (s *Server) networkFindingAction(w http.ResponseWriter, r *http.Request) {
 		default:
 			return fmt.Errorf("invalid finding action")
 		}
-		result["timeline"] = append(timeline, Object{"at": Stamp(t.now), "actor_id": p.ID, "action": action, "previous_state": state, "state": Str(result, "state"), "owner_id": Str(result, "owner_id"), "disposition": Str(result, "disposition"), "reason": Str(body, "reason")})
+		audience := "operational"
+		if action == "link-incident" && Str(body, "audience") == "restricted" {
+			audience = "restricted"
+		}
+		result["timeline"] = append(timeline, Object{"at": Stamp(t.now), "actor_id": p.ID, "action": action, "audience": audience, "previous_state": state, "state": Str(result, "state"), "owner_id": Str(result, "owner_id"), "disposition": Str(result, "disposition"), "reason": Str(body, "reason")})
 		if e = t.logPut(r.Context(), "detection", result, expected); e != nil {
 			return e
 		}
 		if e = t.Change(r.Context(), "logs", Str(result, "id"), Str(result, "site")); e != nil {
 			return e
 		}
-		return t.Audit(r.Context(), p.ID, "network.finding."+action, Str(result, "id"), Object{"reason": Str(body, "reason"), "previous_state": state, "state": Str(result, "state"), "disposition": Str(result, "disposition"), "owner_id": Str(result, "owner_id"), "incident_id": Str(body, "incident_id")})
+		if e = t.Audit(r.Context(), p.ID, "network.finding."+action, Str(result, "id"), Object{"reason": Str(body, "reason"), "previous_state": state, "state": Str(result, "state"), "disposition": Str(result, "disposition"), "owner_id": Str(result, "owner_id"), "incident_id": Str(body, "incident_id")}); e != nil {
+			return e
+		}
+		result, e = t.publicNetworkFinding(r.Context(), result, m)
+		return e
 	})
 	if e != nil {
 		if hasInvalidNetworkAction(e) {
@@ -167,14 +206,6 @@ func (s *Server) networkFindingAction(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
-	result = Clone(result)
-	links := []Object{}
-	for _, link := range objectRows(result, "incident_links") {
-		if Str(link, "audience") != "restricted" || allowed(m, "configure") {
-			links = append(links, link)
-		}
-	}
-	result["incident_links"] = links
 	respond(w, 200, result)
 }
 func hasInvalidNetworkAction(e error) bool { return len(e.Error()) >= 7 && e.Error()[:7] == "invalid" }

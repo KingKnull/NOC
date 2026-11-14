@@ -1,5 +1,34 @@
 # AETHER ATLAS — project task status
 
+## SEC503 — localhost network investigation increment — 14 November 2026
+
+- Implementation: `IMPLEMENTED` for the user-approved shared asset/time cockpit,
+  reviewed IPFIX observation mappings, offline Zeek/Suricata metadata, owned
+  finding lifecycle, coverage disclosures, advisory record-size baselines and
+  original scored exercises. No packet database, AI feature or new migration.
+- Verification: `PASSED` for complete backend regressions, frontend typing/build
+  and 162 tests, six hydrated network browser checks, and the installed native
+  metadata pilot. API/schema checks ran 70 tests: 69 passed, one standalone RLS
+  check skipped; installed non-owner PostgreSQL current-authority revocation is
+  separately exercised. Race/static outcomes are recorded in the verification
+  summary: complete Go vet and focused platform/network/flow/log-receipt race tests passed at their executed snapshots.
+- Qualification: `PILOT_VALIDATED` for original offline native metadata → HTTPS
+  → encrypted canonical originals/PostgreSQL receipts → owned incident workflow.
+  Production sensor visibility/loss, exporter model/firmware, continuous service
+  packaging, VictoriaLogs indexing, retention/capacity and human commissioning
+  remain `UNQUALIFIED`.
+- Evidence: [runbook](docs/LOCAL_SEC503_PILOT.md),
+  [installed proof](artifacts/verification/network-metadata-installed-20261114-v5.json),
+  [native manifest](artifacts/verification/network-native-pilot-20261114-v3/manifest.json),
+  [browser checks](artifacts/verification/network-browser/evidence.json),
+  [original worksheet](artifacts/verification/network-operator-exercises/worksheet.md).
+  Earlier failed adapter/fixture/scratch runs remain retained and are superseded
+  only for this matching pilot scope. The current full platform goal is separate.
+- Blocker: `NONE` within the delivered localhost/offline scope.
+- Next action: run the original worksheet with an operator and retain their
+  scored review. Real estate commissioning requires named observation points,
+  exporter model/firmware and independent human reviewers; none are inferred.
+
 ## ENG-002 — full platform implementation
 
 14 November 2026. Active user goal: **build the entire project**, with delegated agents explicitly authorized. The [full build plan](docs/plans/FULL-PLATFORM-BUILD.md) preserves the charter's 43 capability areas, existing active requirements/catalogue IDs, integration/release gates and native [SENTINEL scope](docs/AETHER_SENTINEL_AUDIT.md). ADR-011 excludes historical AI product work; implemented increments do not close the complete goal.

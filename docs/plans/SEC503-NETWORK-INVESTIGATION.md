@@ -11,7 +11,7 @@ Localhost/offline execution remains the deployment boundary.
 2. Expose a bounded common time window and explicit reviewed observation
    mappings. Current mapping/revision changes invalidate old attribution.
 3. Register independently enabled Zeek/Suricata log sources with immutable
-   analysis-run identity, engine/ruleset provenance, observed assets/paths and
+   retained analysis-run identity binding, engine/ruleset provenance, observed assets/paths and
    explicit offline/passive mode. Normalize an allowlist of metadata locally.
    Scope Zeek UID joins by source/sensor/analysis run, tuple and time.
 4. Derive retained Suricata point findings from admitted records. Provide
@@ -37,4 +37,20 @@ sensor deployment, real packet loss, device support and capacity stay unqualifie
 Design: existing graphite React/Vite console, tabular clocks/counters, compact
 protocol evidence rows, amber unknown coverage and operator-owned findings.
 No external component inspiration is required.
+
+## Delivered localhost/offline scope
+
+All seven implementation steps are delivered. The common alert/incident network
+endpoint, reviewed IPFIX observation mapping, typed network sources, bounded
+allowlist metadata, encrypted canonical originals/staged recovery, point finding
+actions, source/run/tuple/time joins, truthful coverage, nearest-rank advisory
+baselines, console controls and original 13-question scorer are present.
+Native Zeek 9.0.1 and privately extracted Suricata 7.0.10 processed a generated
+PCAP. The installed pilot accepted 33 metadata records over HTTPS into non-owner
+PostgreSQL, preserved originals and replay identity, exercised the finding/incident
+workflow and persisted reviewer revocation. Browser checks use a labelled mocked
+API; installed transport/persistence evidence is separate.
+
+Production/loss/capacity/release qualification is still outside this pilot scope.
+See [runbook and exact evidence](../LOCAL_SEC503_PILOT.md).
 

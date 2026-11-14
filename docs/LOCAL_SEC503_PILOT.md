@@ -126,15 +126,116 @@ labels.
 All exercises run in temporary contexts, with no production pages or blocking.
 Use the evidence and uncertainty explanations as the answer criteria.
 
-## Broader SEC503 work
+## Shared incident window and protocol metadata
 
-Service diagnosis and this bounded flow pilot are implemented. The existing
-service cockpit and exporter-asset pivot supply initial linked investigation
-evidence; they do not supply automatic cross-resource correlation. Zeek,
-Suricata/IDS adapters, packet retrieval, production sensor-loss measurement,
-baseline/forecast lifecycles and scored training workflows remain separate
-implementation increments. Existing `signal_kind` event semantics are the
-IDS prerequisite, not an installed IDS integration.
+The alert/incident cockpit now has **Network investigation** with one 15m, 1h,
+6h or 24h source-clock interval and an optional historical end timestamp.
+It reads up to five currently permitted related assets, reviewed IPFIX
+observation mappings, Zeek/Suricata metadata and retained service-stage receipts.
+Related-alert audience, current site, source profile, asset and independent
+reviewer authority are rechecked. Source/record limits and truncated service
+history remain visible. An unavailable probe does not remove other evidence.
+
+To relate an IPFIX exporter to a service asset, set optional
+`observed_asset_ids` in its proposal: at most 16 comma-separated existing
+same-site asset UUIDs. Both proposer and independent approver must currently
+see those assets. Changing the approved definition invalidates old attribution.
+This is an explicit observation declaration, not a discovered path or proof
+that every record concerns the service.
+
+In **Logs → Sources**, choose `zeek` or `suricata`. Supply the reviewed sensor,
+analysis run, engine version, policy SHA-256, capture interval, declared assets
+and paths, sampling declaration and freshness budget. Keep a dedicated source
+for each offline run. The profile hash includes the canonical typed profile
+and binds each admitted metadata envelope. Configuration changes invalidate
+current attribution; original receipts remain retained. Editing a configuration
+requires a fresh independent approval. The pilot bounds network sources at 20
+and receipts at 5,000 per source across revisions, including staged receipts.
+Collection stops accepting new records at that budget; no automatic expiry is
+introduced. The encrypted journal has its separate configured storage limits.
+
+The local adapter emits only connection, DNS, TLS, alert and sensor-counter
+metadata. The authenticated existing log API receives at most 64 KiB per exact
+canonical envelope; no packet/body field is accepted. Canonical originals are
+encrypted in the existing log journal. The envelope also identifies the native
+record's SHA-256; exact native engine output and PCAP remain separate pilot
+artifacts. A producer-supplied hash alone is not proof that an engine ran.
+Original publication, committed receipt and searchable index are separate
+boundaries; indexing remains asynchronous.
+
+Zeek associations require the same source, sensor, run, profile, UID, tuple
+and bounded connection interval. UID or same-site coincidence is insufficient.
+TLS metadata is not decrypted application content or certificate trust proof.
+Coverage distinguishes offline analysis, stale records, absent records,
+reported capture-drop counters and unknown loss. Zero in a reported counter
+does not prove that every loss mechanism was measured.
+
+Suricata matches become retained point findings under their source's network
+evidence disclosure. Operators acknowledge, assign, investigate, explicitly
+link an incident, record benign/false-positive/confirmed/inconclusive disposition
+and close. Current versions and eligible owners are required; closed findings
+are terminal. There is no source-silence recovery, automatic page, availability
+state change or platform blocking. Reviewed network metadata is excluded from
+the automatic operational log-rule evaluation path. Actions and links are
+bounded, audited and subject to current source/asset/site authority; restricted
+incident links require configuration authority.
+
+Baselines compare exact observed record sizes using nearest-rank median/P95
+with at least 20 strictly earlier comparable source/profile/protocol/port records.
+For Zeek, the displayed cohort is selected from up to 50 observed cohorts by
+the largest earlier history and compares origin bytes. IPFIX uses the latest
+matching record's cohort. Sampling and missing intervals remain unknown;
+these comparisons do not forecast, estimate link utilization or create alerts.
+
+## Reproduce the original offline engine pilot
+
+Use the pinned Zeek image digest in `scripts/network-metadata-pilot.py` and the
+privately extracted Debian Suricata 7.0.10 binary and dependencies under
+`.local/network-pilot-tools/suricata-root`. No system package installation,
+live capture, firewall changes or engine service startup is needed. Docker
+analysis uses no network, an ordinary UID, dropped capabilities, a read-only
+root/capture mount and bounded resources. Suricata reads only the generated
+capture and original benign marker rule.
+
+```sh
+python3 scripts/network-metadata-pilot.py --run --output artifacts/verification/my-network-native
+python3 scripts/run-ipfix-pilot.py --run --scenario network-metadata \
+  --records artifacts/verification/my-network-native/native-data.json \
+  --evidence artifacts/verification/my-network-installed.json
+python3 scripts/sec503-exercises.py \
+  --dataset artifacts/verification/my-network-native/native-data.json \
+  --worksheet artifacts/verification/my-network-exercises
+# Fill a copy of answers-template.json, then score it:
+python3 scripts/sec503-exercises.py \
+  --dataset artifacts/verification/my-network-native/native-data.json \
+  --answers my-answers.json --report my-score.json
+```
+
+The installed runner uses its own disposable PostgreSQL 17 cluster, TLS test
+server, non-owner runtime and fixture requester/reviewer identities. It verifies
+33 native metadata records, encrypted canonical originals, duplicate replay,
+native DNS/TLS associations, shared incident attribution, owned finding actions,
+explicit incident linkage, no automatic notifications and persisted reviewer-site
+revocation. It cleans up its database/API processes. Indexing is a test double;
+independent human acceptance and real VictoriaLogs are not claimed. Set
+`TMPDIR`/`GOTMPDIR` to a private workspace scratch directory if `/tmp` lacks space.
+Use a short temporary path for Chromium's Unix sockets.
+
+Current evidence: [native capture/output manifest](../artifacts/verification/network-native-pilot-20261114-v3/manifest.json),
+[installed pilot](../artifacts/verification/network-metadata-installed-20261114-v5.json),
+[hydrated browser checks](../artifacts/verification/network-browser/evidence.json),
+[original worksheet](../artifacts/verification/network-operator-exercises/worksheet.md)
+and [rubric self-check](../artifacts/verification/network-exercise-rubric-check.json).
+The rubric self-check validates scoring; it is not an operator qualification.
+
+## Production boundaries
+
+Shared investigation, metadata adapters, point lifecycle, coverage disclosures,
+advisory baselines and scored original exercises are implemented for this bounded
+localhost/offline pilot. Live packet retrieval, production sensor-loss measurement,
+continuous sensor service packaging, measured capacity/retention and forecasting
+remain separate requirements. This increment adds no database migration or new
+storage service; it reuses the existing log metadata/journal and flow stores.
 
 Before using a real device, identify its model/firmware, actual export fields
 and sampling settings; qualify its template/restart behavior and supported

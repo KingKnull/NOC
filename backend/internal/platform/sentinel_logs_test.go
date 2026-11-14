@@ -3,6 +3,8 @@ package platform
 import (
 	"bytes"
 	"context"
+	"crypto/tls"
+	"crypto/x509"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -175,6 +177,10 @@ func TestSentinelEnrolledLogsExactOriginalReplayAndAuthority(t *testing.T) {
 	if ids, err := x.client.SendLogs(context.Background(), []logcollector.Event{changed}); err != nil || len(ids) != 0 {
 		t.Fatal("changed provenance acknowledged", ids, err)
 	}
+	resultToken := x.f.do("POST", "/api/v1/workspaces/"+CoreWorkspace+"/logs/sources/"+x.options.SourceID+"/rotate-credential", Object{"reason": "forbidden legacy token"}, Num(source, "version"), true)
+	if resultToken.Code != 404 {
+		t.Fatal("native source issued bearer", resultToken.Code, resultToken.Body.String())
+	}
 	// Revoke on an already reused TLS client. It must lose per-request authority.
 	result := x.f.do("POST", "/api/v1/workspaces/"+CoreWorkspace+"/sentinel/agents/"+x.identity.Enrollment.AgentID+"/revoke", Object{"reason": "native log regression"}, 0, true)
 	if result.Code != 200 {
@@ -263,8 +269,6 @@ func TestSentinelEnrolledDaemonLogsAndDisconnectedRestart(t *testing.T) {
 	if !observed {
 		t.Fatal("enrolled daemon file-to-receipt did not flow")
 	}
-	// Prevent native receipt routes while preserving applied configuration.
-	x.f.s.mux.HandleFunc("POST /api/v1/sentinel/{ws}/agents/{id}/logs-offline-test", func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(503) })
 	// Use the already enrolled daemon's endpoint, but temporarily remove logs
 	// runtime while stopped. Actual TLS/API returns503 and queued data persists.
 	logs := x.f.s.Logs
@@ -312,5 +316,78 @@ func TestSentinelEnrolledDaemonLogsAndDisconnectedRestart(t *testing.T) {
 	raw, _ := json.Marshal(status["reported_logs"])
 	if bytes.Contains(raw, []byte(line)) || bytes.Contains(raw, []byte(x.path)) {
 		t.Fatal("log content/path leaked through health")
+	}
+}
+
+func TestSentinelLogsDisabledSourceAndMissingBindingPreserveOriginal(t *testing.T) {
+	for _, condition := range []string{"disabled", "binding_removed"} {
+		t.Run(condition, func(t *testing.T) {
+			x := newEnrolledLogsFixture(t)
+			store, events, _ := fixtureLogEvents(t, x)
+			defer store.Close()
+			if ids, err := x.client.SendLogs(context.Background(), events[:1]); err != nil || len(ids) != 1 {
+				t.Fatal(err)
+			}
+			var receipt Object
+			if err := x.f.store.With(context.Background(), CoreWorkspace, func(tx *Tx) error {
+				source, err := tx.logGet(context.Background(), "source", x.options.SourceID)
+				if err != nil {
+					return err
+				}
+				if condition == "disabled" {
+					source["state"] = "disabled"
+				} else {
+					delete(source, "sentinel_agent_id")
+				}
+				if err = tx.logPut(context.Background(), "source", source, Num(source, "version")); err != nil {
+					return err
+				}
+				receipt, err = tx.logGet(context.Background(), "receipt", logcollector.ReceiptID(CoreWorkspace, x.options.SourceID, events[0].EventID))
+				return err
+			}); err != nil {
+				t.Fatal(err)
+			}
+			if ids, err := x.client.SendLogs(context.Background(), events); err != nil || len(ids) != 0 {
+				t.Fatal("unavailable source acknowledged", ids, err)
+			}
+			if store.Stats().QueuedEvents != 2 {
+				t.Fatal("unconfirmed queue deleted")
+			}
+			if err := x.f.s.indexLogReceipt(context.Background(), CoreWorkspace, receipt); err != nil {
+				t.Fatal(err)
+			}
+			if len(x.f.s.Logs.Backend.(*logTestBackend).events) != 0 {
+				t.Fatal("unapproved source reached index")
+			}
+			if _, err := x.f.s.Logs.Journal.Get(context.Background(), logintel.Scope{WorkspaceID: CoreWorkspace}, Str(receipt, "id")); err != nil {
+				t.Fatal("original erased", err)
+			}
+		})
+	}
+}
+
+func TestSentinelLogRouteActualTLSRejectsForeignWorkspaceAndSource(t *testing.T) {
+	x := newEnrolledLogsFixture(t)
+	store, events, _ := fixtureLogEvents(t, x)
+	defer store.Close()
+	roots := x509.NewCertPool()
+	if !roots.AppendCertsFromPEM([]byte(x.identity.Enrollment.IssuingCAPEM)) {
+		t.Fatal("fixture CA")
+	}
+	transport := &http.Transport{Proxy: nil, TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS13, RootCAs: roots, Certificates: []tls.Certificate{x.identity.Certificate}}}
+	defer transport.CloseIdleConnections()
+	client := &http.Client{Transport: transport, Timeout: 3 * time.Second}
+	path := "/api/v1/sentinel/" + CoreWorkspace + "/agents/" + x.options.Sentinel.AgentID + "/logs"
+	body := logBatch{SourceID: x.options.SourceID, Events: []LogInput{logInputFromEvent(events[0])}}
+	sentinelNativeCall(t, client, x.local.ControlPlane.Origin, "POST", strings.Replace(path, CoreWorkspace, LabWorkspace, 1), body, 401)
+	body.SourceID = ID()
+	sentinelNativeCall(t, client, x.local.ControlPlane.Origin, "POST", path, body, 401)
+	body.SourceID = x.options.SourceID
+	copy := *body.Events[0].CollectorMetadata.Sentinel
+	copy.AgentID = ID()
+	body.Events[0].CollectorMetadata.Sentinel = &copy
+	reply := sentinelNativeCall(t, client, x.local.ControlPlane.Origin, "POST", path, body, 207)
+	if Num(reply, "accepted") != 0 {
+		t.Fatal("foreign agent metadata accepted")
 	}
 }

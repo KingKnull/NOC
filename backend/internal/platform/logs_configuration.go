@@ -349,6 +349,9 @@ func (s *Server) logAction(w http.ResponseWriter, r *http.Request) {
 			return ErrConflict
 		}
 		if kind == "source" && action == "rotate-credential" {
+			if nativeLogSource(result) {
+				return ErrNotFound
+			}
 			if Str(result, "state") == "archived" {
 				return ErrConflict
 			}

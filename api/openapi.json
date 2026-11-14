@@ -23854,6 +23854,166 @@
         }
       }
     },
+    "/api/v1/sentinel/{ws}/agents/{id}/logs": {
+      "post": {
+        "operationId": "sentinelAcceptLogs",
+        "description": "Current mTLS/source/config scope checked at receipt staging and after encrypted original fsync before receipt commit. Retained approved revisions allow restart replay. Only per-item accepted/indexed states acknowledge durable originals; indexing is asynchronous. Source disable/revoke retains queued data and originals; no native bearer rotation.",
+        "parameters": [
+          {
+            "name": "ws",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sentinelMTLS": []
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Verified result for this scope only",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SentinelLogReceipts"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "207": {
+            "description": "Partial/ambiguous items retained locally; inspect every receipt",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SentinelLogReceipts"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported content encoding; gzip is rejected"
+          }
+        },
+        "servers": [
+          {
+            "url": "https://{sentinelHost}:{sentinelPort}",
+            "description": "Direct native TLS origin configured independently of the operator API",
+            "variables": {
+              "sentinelHost": {
+                "default": "localhost"
+              },
+              "sentinelPort": {
+                "default": "9443"
+              }
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SentinelLogBatch"
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/sentinel/{ws}/agents/{id}/configuration": {
       "get": {
         "operationId": "sentinelConfiguration",
@@ -30119,9 +30279,12 @@
           "journal_boot_id": {
             "type": "string",
             "maxLength": 128
+          },
+          "sentinel": {
+            "$ref": "#/components/schemas/SentinelLogProvenance"
           }
         },
-        "description": "Optional producer provenance, at most 4 KiB. Unknown/duplicate/null fields reject. UTC-equivalent observation times canonicalize; observations more than two minutes ahead reject, older data remains replayable. File offsets span the exact decoded byte length; journald offsets span one record and require cursor/boot ID. Incomplete status requires an allowed reason. Does not grant workspace/site/asset authority. Full canonical metadata remains in the protected original; search exposes its hash and collection flags."
+        "description": "Optional producer provenance, at most 4 KiB. Native sentinel provenance is permitted only through the enrolled mTLS log route; legacy bearer ingestion rejects it. Unknown/duplicate/null fields reject. UTC-equivalent observation times canonicalize; observations more than two minutes ahead reject, older data remains replayable. File offsets span the exact decoded byte length; journald offsets span one record and require cursor/boot ID. Incomplete status requires an allowed reason. Does not grant workspace/site/asset authority. Full canonical metadata remains in the protected original; search exposes its hash and collection flags."
       },
       "FlowRecord": {
         "type": "object",
@@ -31712,7 +31875,7 @@
             "type": "string",
             "maxLength": 65536,
             "minLength": 1,
-            "description": "One strict YAML document, at most64KiB UTF8 bytes. schema_version1, positive revision, approved collectors/bounds. No local control_plane/queue keys, aliases, unknown/duplicate fields or implicit scalar coercion. Canonical effective configuration defines sha256."
+            "description": "One strict YAML document, at most64KiB UTF8 bytes. schema_version1, positive revision, approved collectors/bounds. No local control_plane/queue/log_queue keys, aliases, unknown/duplicate fields or implicit scalar coercion. Canonical effective configuration defines sha256."
           },
           "config_revision": {
             "type": "string",
@@ -31780,7 +31943,7 @@
             "type": "string",
             "maxLength": 65536,
             "minLength": 1,
-            "description": "One strict YAML document, at most64KiB UTF8 bytes. schema_version1, positive revision, approved collectors/bounds. No local control_plane/queue keys, aliases, unknown/duplicate fields or implicit scalar coercion. Canonical effective configuration defines sha256."
+            "description": "One strict YAML document, at most64KiB UTF8 bytes. schema_version1, positive revision, approved collectors/bounds. No local control_plane/queue/log_queue keys, aliases, unknown/duplicate fields or implicit scalar coercion. Canonical effective configuration defines sha256."
           },
           "state": {
             "enum": [
@@ -31875,7 +32038,7 @@
             "type": "string",
             "maxLength": 65536,
             "minLength": 1,
-            "description": "One strict YAML document, at most64KiB UTF8 bytes. schema_version1, positive revision, approved collectors/bounds. No local control_plane/queue keys, aliases, unknown/duplicate fields or implicit scalar coercion. Canonical effective configuration defines sha256."
+            "description": "One strict YAML document, at most64KiB UTF8 bytes. schema_version1, positive revision, approved collectors/bounds. No local control_plane/queue/log_queue keys, aliases, unknown/duplicate fields or implicit scalar coercion. Canonical effective configuration defines sha256."
           }
         },
         "required": [
@@ -31917,7 +32080,7 @@
             "type": "string",
             "maxLength": 65536,
             "minLength": 1,
-            "description": "One strict YAML document, at most64KiB UTF8 bytes. schema_version1, positive revision, approved collectors/bounds. No local control_plane/queue keys, aliases, unknown/duplicate fields or implicit scalar coercion. Canonical effective configuration defines sha256."
+            "description": "One strict YAML document, at most64KiB UTF8 bytes. schema_version1, positive revision, approved collectors/bounds. No local control_plane/queue/log_queue keys, aliases, unknown/duplicate fields or implicit scalar coercion. Canonical effective configuration defines sha256."
           }
         },
         "required": [
@@ -32068,6 +32231,9 @@
           },
           "queue": {
             "$ref": "#/components/schemas/SentinelQueue"
+          },
+          "logs": {
+            "$ref": "#/components/schemas/SentinelLogHealth"
           }
         },
         "required": [
@@ -32077,6 +32243,206 @@
           "applied_config_revision",
           "applied_config_sha256",
           "queue"
+        ],
+        "additionalProperties": false
+      },
+      "SentinelLogProvenance": {
+        "type": "object",
+        "properties": {
+          "agent_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "certificate_sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "config_revision": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,19}$",
+            "description": "Canonical uint64 decimal string, at most 18446744073709551615; never float64."
+          },
+          "config_sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          }
+        },
+        "required": [
+          "agent_id",
+          "certificate_sha256",
+          "config_revision",
+          "config_sha256"
+        ],
+        "additionalProperties": false
+      },
+      "SentinelLogHealth": {
+        "type": "object",
+        "properties": {
+          "observed_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "state": {
+            "enum": [
+              "starting",
+              "idle",
+              "unconfirmed",
+              "receipt_confirmed",
+              "disabled"
+            ]
+          },
+          "queue": {
+            "$ref": "#/components/schemas/SentinelQueue"
+          },
+          "captured": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "acknowledged": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "input_states": {
+            "type": "object",
+            "maxProperties": 32,
+            "additionalProperties": {
+              "enum": [
+                "available",
+                "input_unavailable"
+              ]
+            }
+          }
+        },
+        "required": [
+          "observed_at",
+          "state",
+          "queue",
+          "captured",
+          "acknowledged",
+          "input_states"
+        ],
+        "additionalProperties": false
+      },
+      "SentinelLogItem": {
+        "type": "object",
+        "properties": {
+          "event_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "raw_base64": {
+            "type": "string",
+            "format": "byte",
+            "minLength": 4,
+            "maxLength": 87384
+          },
+          "collector_metadata": {
+            "$ref": "#/components/schemas/LogCollectorMetadata"
+          }
+        },
+        "required": [
+          "event_id",
+          "raw_base64",
+          "collector_metadata"
+        ],
+        "additionalProperties": false
+      },
+      "SentinelLogBatch": {
+        "type": "object",
+        "properties": {
+          "source_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SentinelLogItem"
+            },
+            "maxItems": 8,
+            "minItems": 1
+          }
+        },
+        "required": [
+          "source_id",
+          "events"
+        ],
+        "additionalProperties": false,
+        "description": "At most1MiB uncompressed JSON. Native provenance is mandatory per item and bound to the actual certificate/source/retained approved configuration and input ID/mode. Native source has no bearer credential. Source truth is an endpoint assertion."
+      },
+      "SentinelLogReceiptItem": {
+        "type": "object",
+        "properties": {
+          "index": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 7
+          },
+          "state": {
+            "enum": [
+              "accepted",
+              "indexed",
+              "unconfirmed",
+              "rejected"
+            ]
+          },
+          "event_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "receipt_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "duplicate": {
+            "type": "boolean"
+          },
+          "parse_status": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "code": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "retryable": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "index",
+          "state"
+        ],
+        "additionalProperties": false
+      },
+      "SentinelLogReceipts": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SentinelLogReceiptItem"
+            },
+            "maxItems": 8
+          },
+          "accepted": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "rejected": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "acceptance": {
+            "type": "string",
+            "maxLength": 256
+          }
+        },
+        "required": [
+          "items",
+          "accepted",
+          "rejected",
+          "acceptance"
         ],
         "additionalProperties": false
       },
@@ -32133,7 +32499,7 @@
             "type": "string",
             "maxLength": 65536,
             "minLength": 1,
-            "description": "One strict YAML document, at most64KiB UTF8 bytes. schema_version1, positive revision, approved collectors/bounds. No local control_plane/queue keys, aliases, unknown/duplicate fields or implicit scalar coercion. Canonical effective configuration defines sha256."
+            "description": "One strict YAML document, at most64KiB UTF8 bytes. schema_version1, positive revision, approved collectors/bounds. No local control_plane/queue/log_queue keys, aliases, unknown/duplicate fields or implicit scalar coercion. Canonical effective configuration defines sha256."
           }
         },
         "required": [

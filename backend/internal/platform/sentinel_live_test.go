@@ -324,10 +324,12 @@ func TestSentinelInstalledNativeClientPostgresRLSExactRecoveryAndMetricProjectio
 			row, err = tx.sentinelGet(ctx, "sentinel_samples", sampleRequest.EventID)
 			return err
 		}); e != nil || Str(row, "state") != "indexed" || Num(row, "projection_offset") != 1 {
-			t.Fatal("indexed receipt/progress missing", e)
+			t.Fatalf("indexed receipt/progress missing: state=%q code=%q offset=%d error=%v", Str(row, "state"), Str(row, "projection_error"), Num(row, "projection_offset"), e)
 		}
 		query := fmt.Sprintf(`sentinel_system_interrupts{tenant=%q,agent_id=%q}`, CoreWorkspace, issued.AgentID)
-		queryURL := vmOrigin + "/api/v1/query?" + url.Values{"query": {query}, "time": {fmt.Sprint(sample.ObservedAt.Unix())}}.Encode()
+		// Preserve fractional capture time: rounding down to Unix seconds asks
+		// VictoriaMetrics for a time before the sample was observed.
+		queryURL := vmOrigin + "/api/v1/query?" + url.Values{"query": {query}, "time": {sample.ObservedAt.Format(time.RFC3339Nano)}}.Encode()
 		var observed bool
 		for attempt := 0; attempt < 30; attempt++ {
 			req, _ := http.NewRequestWithContext(ctx, "GET", queryURL, nil)

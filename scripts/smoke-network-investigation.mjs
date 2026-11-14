@@ -11,8 +11,11 @@ const bundle = await build({ stdin: { contents: `import React from 'react'; impo
 const css = await Promise.all(["tokens.css", "styles.css", "typography.css", "flow-investigation.css", "network-investigation.css"].map((name) => readFile(resolve(root, "frontend/src", name), "utf8")));
 const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>${css.join("\n").replaceAll(/@import[^;]+;/g, "")}body{overflow:auto}main{max-width:1000px;padding:20px;margin:auto}input,select,textarea{padding:10px;background:#121820;color:#e5edf4;border:1px solid #34414d;border-radius:4px}summary{padding:12px 0;min-height:44px}</style></head><body><main><h1>Original localhost investigation fixture</h1><div id="root"></div></main><script>${bundle.outputFiles[0].text.replaceAll("</script", "<\\/script")}</script></body></html>`;
 let snapshot = networkFixture(), mutationCount = 0, stale = false;
-snapshot.sensors[0].engine = "suricata";
-snapshot.sensors[0].findings = [{ id: "finding-one", version: 1, name: "Original benign offline marker", state: "new", owner_id: "", disposition: "", receipt_id: "receipt-one", network_sha256: "a".repeat(64), incident_links: [], timeline: [] }];
+const findingSensor = structuredClone(snapshot.sensors[0]);
+findingSensor.source_id = "suricata-source"; findingSensor.name = "Original offline Suricata"; findingSensor.engine = "suricata"; findingSensor.profile.engine_version = "7.0.10"; delete findingSensor.baseline;
+findingSensor.items[0].record.kind = "alert"; findingSensor.items[0].record.fields = { signature: "Original benign offline marker", signature_id: "9900001", rev: "1", severity: "3", action: "allowed" };
+snapshot.sensors.push(findingSensor);
+findingSensor.findings = [{ id: "finding-one", version: 1, name: "Original benign offline marker", state: "new", owner_id: "", disposition: "", receipt_id: "receipt-one", network_sha256: "a".repeat(64), incident_links: [], timeline: [] }];
 const browser = await chromium.launch({ executablePath: process.env.NOC_CHROME_BIN || "/usr/bin/google-chrome", args: ["--no-sandbox", "--disable-background-networking"] });
 const checks = [];
 try {
@@ -24,12 +27,12 @@ try {
       assert.equal(request.headers()["x-csrf-token"], "pilot-csrf");
       assert.equal(request.headers()["if-match"], "1");
       assert.deepEqual(request.postDataJSON(), { reason: "Reviewed original offline marker" });
-      mutationCount++; const f = snapshot.sensors[0].findings[0]; f.state = "acknowledged"; f.version = 2; f.owner_id = "actor-one"; f.timeline.push({ at: snapshot.to, action: "acknowledge", reason: "Reviewed original offline marker", actor_id: "actor-one" });
+      mutationCount++; const f = snapshot.sensors[1].findings[0]; f.state = "acknowledged"; f.version = 2; f.owner_id = "actor-one"; f.timeline.push({ at: snapshot.to, action: "acknowledge", reason: "Reviewed original offline marker", actor_id: "actor-one" });
       return route.fulfill({ json: f });
     }
     if (url.pathname.endsWith("/network")) {
       const value = structuredClone(snapshot), duration = { "15m": 15, "1h": 60, "6h": 360, "24h": 1440 }[url.searchParams.get("window")];
-      value.from = new Date(Date.parse(value.to) - duration*60_000).toISOString(); value.sensors[0].from = value.from;
+      value.from = new Date(Date.parse(value.to) - duration*60_000).toISOString(); value.sensors.forEach((s) => s.from = value.from);
       if (stale) value.record_version = 3;
       return route.fulfill({ json: value });
     }

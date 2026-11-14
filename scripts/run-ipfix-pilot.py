@@ -66,14 +66,14 @@ def invoke(command, env=None, timeout=30, cwd=None):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--run", action="store_true")
-    parser.add_argument("--scenario", choices=("ipfix", "sentinel-logs", "network-metadata"), default="ipfix")
+    parser.add_argument("--scenario", choices=("ipfix", "sentinel-logs", "sentinel-enrolled-logs", "network-metadata"), default="ipfix")
     parser.add_argument("--records", type=Path)
     parser.add_argument("--race", action="store_true")
     parser.add_argument("--evidence", type=Path, required=True)
     args = parser.parse_args()
     if args.scenario == "network-metadata" and (args.records is None or not args.records.is_file()):
         parser.error("--records with original native-data.json is required")
-    tests = ["TestNetworkMetadataInstalledPilot"] if args.scenario == "network-metadata" else LOG_TESTS if args.scenario == "sentinel-logs" else TESTS
+    tests = ["TestNetworkMetadataInstalledPilot"] if args.scenario == "network-metadata" else ["TestSentinelEnrolledLogsPostgresVictoriaLogsCrashReplay"] if args.scenario=="sentinel-enrolled-logs" else LOG_TESTS if args.scenario == "sentinel-logs" else TESTS
     if not args.run or os.geteuid() == 0:
         parser.error("--run and an ordinary non-root user are required")
     output = args.evidence.resolve()
@@ -99,6 +99,15 @@ def main():
             "Indexing backend is a test double; VictoriaLogs visibility is unqualified",
             "Separate fixture reviewers are not independent human commissioning or production OIDC",
             "No enrolled mTLS identity, power-loss/full-disk/host-loss or production release qualification"])
+    if args.scenario == "sentinel-enrolled-logs":
+        vl_binary=Path(os.environ.get("NOC_TEST_VICTORIALOGS_BINARY", ""))
+        if not vl_binary.is_absolute() or not vl_binary.is_file():
+            parser.error("explicit NOC_TEST_VICTORIALOGS_BINARY required")
+        record.update(format="sentinel-enrolled-log-live-v1",limitations=[
+            "Actual native child daemon, TLS1.3/mTLS API test server, non-owner PostgreSQL and isolated VictoriaLogs",
+            "API runs in a test process; installed direct listener/reverse proxy and production OIDC are unqualified",
+            "Two SIGKILLs and lost replies; no power/full-disk/host-loss/fleet/resource/release qualification",
+            "Fixture reviewers are not independent human commissioning"])
     errors, passed = [], False
     process = None
     previous_umask = os.umask(0o077)
@@ -137,11 +146,15 @@ def main():
                         time.sleep(0.2)
                     invoke([str(pg / "createdb"), "-h", "127.0.0.1", "-p", str(port),
                             "-U", "noc_lab_admin", "noc_acceptance_lab"], env=env)
-                    if args.scenario == "sentinel-logs":
-                        binary = temporary / "noc-log-collector"
-                        invoke([go, "build", "-p=2", "-o", str(binary), "./cmd/noc-log-collector"],
+                    if args.scenario in ("sentinel-logs", "sentinel-enrolled-logs"):
+                        native=args.scenario=="sentinel-enrolled-logs"
+                        binary = temporary / ("aether-sentinel" if native else "noc-log-collector")
+                        invoke([go, "build", "-p=2", "-o", str(binary), "./cmd/aether-sentinel" if native else "./cmd/noc-log-collector"],
                                env=env, cwd=ROOT / "backend", timeout=180)
-                        env.update(NOC_LOG_COLLECTOR_LIVE="disposable-lab", NOC_TEST_LOG_COLLECTOR_BINARY=str(binary))
+                        if native:
+                            env.update(NOC_TEST_SENTINEL_LOGS="disposable-lab",NOC_TEST_SENTINEL_LOG_BINARY=str(binary))
+                        else:
+                            env.update(NOC_LOG_COLLECTOR_LIVE="disposable-lab", NOC_TEST_LOG_COLLECTOR_BINARY=str(binary))
                         record["collector_binary_sha256"] = hashlib.sha256(binary.read_bytes()).hexdigest()
                     command = [go, "test", "-p=2", "-json", "./internal/platform", "-run",
                                "^(" + "|".join(tests) + ")$", "-count=1", "-timeout=3m"]
@@ -163,6 +176,8 @@ def main():
                                 details.append(json.loads(message.split("IPFIX_PILOT_EVIDENCE ", 1)[1]))
                             elif "NETWORK_PILOT_EVIDENCE " in message:
                                 details.append(json.loads(message.split("NETWORK_PILOT_EVIDENCE ", 1)[1]))
+                            elif "SENTINEL_ENROLLED_LOG_EVIDENCE " in message:
+                                details.append(json.loads(message.split("SENTINEL_ENROLLED_LOG_EVIDENCE ", 1)[1]))
                             elif "SENTINEL_LOG_RECEIPT_EVIDENCE " in message:
                                 details.append(json.loads(message.split("SENTINEL_LOG_RECEIPT_EVIDENCE ", 1)[1]))
                             elif message:

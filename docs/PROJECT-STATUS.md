@@ -8,6 +8,13 @@ Root [AGENTS.md](../AGENTS.md) and the [Principal Engineer charter](PRINCIPAL-EN
 
 ## Authoritative records and architecture entry points
 
+The SEC503 localhost/offline increment now includes a shared incident network
+window, reviewed Zeek/Suricata metadata, owned findings, coverage disclosures,
+advisory record-size baselines and scored original exercises. Its installed/native
+and browser evidence, limits and reproducible commands are in
+[the local SEC503 runbook](LOCAL_SEC503_PILOT.md). This is bounded pilot validation,
+not qualification of the complete platform or production sensors.
+
 | Need | Existing record and role |
 | --- | --- |
 | Current implementation/session work | [task.md](../task.md); authoritative implementation/session registry |

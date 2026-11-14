@@ -1,5 +1,20 @@
 # AETHER ATLAS implementation and verification status
 
+14 November SEC503 localhost/offline network increment: the shared incident
+asset/time window, reviewed IPFIX observation mappings, Zeek/Suricata metadata,
+owned point findings, coverage disclosures, exact advisory median/P95 baselines
+and original scored exercises are implemented. Native Zeek 9.0.1/Suricata 7.0.10
+produced 33 admitted records from an original PCAP. HTTPS/non-owner PostgreSQL
+and encrypted canonical-original custody, replay, explicit incident link,
+owned closure and persisted reviewer revocation passed in a disposable pilot;
+no automatic notifications occurred. Complete backend tests/vet and focused
+race tests passed at their executed snapshots; frontend typing/162 tests/build,
+six hydrated network browser checks and 69 API/schema checks passed, with one
+standalone RLS skip retained. The current broad tree is changing concurrently,
+so hashes and scope are retained separately. No new migration/storage service or
+production sensor/loss/capacity/identity qualification is claimed. See
+[the runbook](LOCAL_SEC503_PILOT.md) and the SEC503 increment in [task.md](../task.md).
+
 14 November README increment: [the repository entry point](../README.md) now introduces the product, actual architecture/capability foundations, native SENTINEL, local prerequisites/startup, isolated HTTPS/OIDC commissioning, security/recovery boundaries and curated documentation. Stale schema/current-verification claims are replaced by authoritative source and evidence links. [ENG-004](../task.md#eng-004--professional-readme) records source identity and actual documentation checks: 73 links/anchors, five shell blocks checked with `bash -n`, eight Makefile targets, manifest/launcher/Compose declarations and whitespace/diff passed. The initial missing log-deployment link was corrected. Application/setup/build/browser commands were not executed; no runtime, migration or release qualification changed. Existing log deployment documentation gaps and the undecided repository-wide license are retained in [the backlog](../MISSING_FEATURE_TASKS.md#documentation-and-licensing-follow-ups).
 
 14 November full-platform build is active under explicit user authorization, including agents. [ENG-002](../task.md#eng-002--full-platform-implementation) and the [full build plan](plans/FULL-PLATFORM-BUILD.md) retain complete scope. New increments include exact migration-set/runtime/recovery admission, FIFO-safe protected-file reads, native Linux SENTINEL metrics with strict YAML and observed counter/filesystem evidence, and approved discovery/API/inventory/console integration with migration025. Component backend checks and frontend typing/147 tests/build passed; Python ran359 with121 skips. Installed PostgreSQL proof and native enrollment/queue/transport/full collector/release work remain open; no full feature/release qualification is claimed. Final scoped evidence will be retained after integration stabilizes.

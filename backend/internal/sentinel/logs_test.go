@@ -1,6 +1,11 @@
 package sentinel
 
 import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"noc.local/platform/internal/logcollector"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -67,5 +72,80 @@ func TestManagedLogsExplicitScopeTypesHashAndEvolution(t *testing.T) {
 	}
 	if _, _, err := ParseManagedConfig([]byte(minimalConfig + "log_queue: {directory: /tmp/logs, max_bytes: 8388608, max_events: 10, reserve_bytes: 1048576}\n")); err == nil {
 		t.Fatal("managed local queue accepted")
+	}
+}
+
+func TestEnrolledLogClientRejectsAmbiguousReceiptsAndAcknowledgesPartialBatch(t *testing.T) {
+	f := newTLSFixture(t)
+	f.setMode("good")
+	f.server.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !strings.HasSuffix(r.URL.Path, "/logs") {
+			f.handle(w, r)
+			return
+		}
+		var body struct {
+			SourceID string `json:"source_id"`
+			Events   []struct {
+				EventID string `json:"event_id"`
+			} `json:"events"`
+		}
+		if json.NewDecoder(r.Body).Decode(&body) != nil || len(body.Events) != 2 {
+			t.Error("bad native batch")
+			w.WriteHeader(400)
+			return
+		}
+		items := []map[string]any{{"index": 0, "state": "accepted", "event_id": logcollector.ReceiptID(testWorkspace, body.SourceID, body.Events[0].EventID), "receipt_id": logcollector.ReceiptID(testWorkspace, body.SourceID, body.Events[0].EventID)}, {"index": 1, "state": "unconfirmed", "code": "storage_unavailable", "retryable": true}}
+		count := 1
+		f.mu.Lock()
+		mode := f.mode
+		f.mu.Unlock()
+		switch mode {
+		case "bad-id":
+			items[0]["receipt_id"] = testAgent
+		case "duplicate-index":
+			items[1]["index"] = 0
+		case "bad-count":
+			count = 2
+		case "unknown-state":
+			items[1]["state"] = "queued"
+		case "unknown-field":
+			items[0]["unexpected"] = true
+		case "truncated":
+			w.WriteHeader(202)
+			w.Write([]byte("{"))
+			return
+		}
+		w.WriteHeader(207)
+		json.NewEncoder(w).Encode(map[string]any{"items": items, "accepted": count, "rejected": 2 - count, "acceptance": "explicit receipt fixture"})
+	})
+	client, identity := f.enrolledClient(t)
+	defer client.Close()
+	defer identity.Close()
+	opts := logcollector.Options{Directory: filepath.Join(t.TempDir(), "logs"), SourceID: identity.Enrollment.SourceID, MaxBytes: 8 << 20, MaxEvents: 10, Sentinel: &logcollector.SentinelProvenance{AgentID: identity.Enrollment.AgentID, CertificateSHA256: identity.CertificateSHA256, ConfigRevision: "1", ConfigSHA256: f.managedHash}}
+	q, err := logcollector.Open(opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer q.Close()
+	generation, _ := logcollector.NewID()
+	p := logcollector.Position{InputID: "auth", Kind: "file", Generation: generation, Path: "/var/log/auth.log"}
+	if err = q.Begin(p, false); err != nil {
+		t.Fatal(err)
+	}
+	for i := int64(0); i < 2; i++ {
+		p.Offset = i + 1
+		if _, err = q.Enqueue(context.Background(), []byte{'x'}, p, i, false, "", "live_recovery"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, value := range []string{"bad-id", "duplicate-index", "bad-count", "unknown-state", "unknown-field", "truncated"} {
+		f.setMode(value)
+		if n, err := client.DeliverLogs(context.Background(), q); err == nil || n != 0 || q.Stats().QueuedEvents != 2 {
+			t.Fatalf("ambiguous receipt removed data: %s %d %v", value, n, err)
+		}
+	}
+	f.setMode("good")
+	if n, err := client.DeliverLogs(context.Background(), q); err != nil || n != 1 || q.Stats().QueuedEvents != 1 {
+		t.Fatal("partial receipt did not acknowledge only confirmed item", n, err)
 	}
 }

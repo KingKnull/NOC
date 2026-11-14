@@ -192,8 +192,10 @@ func (s *Server) indexLogReceipts(ctx context.Context, ws string, snapshots []Ob
 				continue
 			}
 			sourceCheck, sourceErr := t.logGet(ctx, "source", Str(current, "source_id"))
-			if sourceErr == nil && nativeLogSource(sourceCheck) {
-				sourceErr = t.sentinelLogOriginalAuthority(ctx, sourceCheck, item.event)
+			if sourceErr == nil && nativeLogSource(sourceCheck) || item.metadata != nil && item.metadata.Sentinel != nil {
+				if sourceErr == nil {
+					sourceErr = t.sentinelLogOriginalAuthority(ctx, sourceCheck, item.event)
+				}
 				if sourceErr != nil {
 					current["state"], current["last_error"] = "quarantined", "native_source_authority_changed"
 					clearLogClaim(current)

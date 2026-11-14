@@ -158,7 +158,10 @@ func RunEnrolled(ctx context.Context, local Config, report func(RuntimeHealth)) 
 					for _, j := range active.Logs.Journals {
 						states[j.ID] = "available"
 					}
-					for id := range status.InputErrors {
+					for id, code := range status.InputErrors {
+						if code == logcollector.ErrCapacity.Error() {
+							queueState = "capacity"
+						}
 						states[id] = "input_unavailable"
 					}
 					logMu.Lock()
