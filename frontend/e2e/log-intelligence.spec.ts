@@ -1,0 +1,136 @@
+import { test, expect, type Page } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
+
+const ws = "00000000-0000-0000-0000-000000000001";
+const actor = "00000000-0000-0000-0000-000000000010";
+const source = "00000000-0000-0000-0000-000000000050";
+const eventID = "00000000-0000-0000-0000-000000000060";
+const incidentID = "00000000-0000-0000-0000-000000000070";
+const ruleID = "00000000-0000-0000-0000-000000000080";
+const user = (role: string) => ({ id: actor, name: "Fixture Operator", username: "fixture@local", csrf_token: "fixture-csrf", workspaces: [{ id: ws, name: "Fixture workspace", role, sites: ["Tripoli"], state: "active" }] });
+const event = { schema_version: 1, event_id: eventID, timestamp: "2026-11-14T10:00:00Z", received_timestamp: "2026-11-14T10:00:01Z", hostname: "linux01", source_id: source, source_name: "SSH logs", source_ip: "198.51.100.2", severity: "error", message: "Failed password <script>window.pwned=true</script>", application: "sshd", site: "Tripoli", parser_name: "rfc3164+linux-ssh", parser_version: "1", parse_status: "parsed", event_category: "authentication", event_action: "ssh_login", event_outcome: "failure", raw_sha256: "fixture-hash", structured_fields: { original_label: "<img onerror=bad>" }, ingestion_metadata: { timestamp_status: "inferred" } };
+const rule = { id: ruleID, version: 1, state: "draft", site: "Tripoli", name: "SSH failure threshold", created_by: "another-reviewer", definition: { name: "SSH failure threshold", description: "Five SSH failures in a configured window.", severity: "warning", data_requirements: ["linux.ssh_auth"] } };
+
+async function installation(page: Page, role = "lead") {
+  const calls: { path: string; method: string; body: unknown; headers: Record<string, string> }[] = [];
+  let currentRule: Record<string, unknown> = { ...rule };
+  let preserved = false;
+  await page.route("**/api/v1/auth/config", (route) => route.fulfill({ json: { mode: "local", development: true, training_data: false, version: "0.1.0", login_url: "/auth/login" } }));
+  await page.route("**/api/v1/me", (route) => route.fulfill({ json: user(role) }));
+  await page.route("**/api/v1/workspaces/**", async (route) => {
+    const req = route.request(), url = new URL(req.url());
+    calls.push({ path: url.pathname + url.search, method: req.method(), body: req.postData() ? req.postDataJSON() : null, headers: req.headers() });
+    if (url.pathname.endsWith("/snapshot")) {
+      const names = ["assets", "services", "alerts", "incidents", "problems", "maintenance", "runbooks", "handovers", "connectors", "notifications", "policies", "oncall_schedules", "notification_routes", "asset_service_links", "monitoring_templates", "inventory_candidates"];
+      return route.fulfill({ json: { workspace_id: ws, workspace_name: "Fixture workspace", workspace_state: "active", workspace_version: 1, cursor: "1", training_data: false, server_time: "2026-11-14T10:00:00Z", counts: Object.fromEntries(names.map((name) => [name, 0])), ...Object.fromEntries(names.map((name) => [name, []])) } });
+    }
+    if (url.pathname.endsWith("/stream")) return route.fulfill({ contentType: "text/event-stream", body: "event: ready\ndata: {}\n\n" });
+    if (url.pathname.endsWith("/logs/analytics/overview")) return route.fulfill({ json: { total_events: 2, events_per_second: 2 / 3600, critical_events: 0, warning_events: 0, sources: [{ value: "SSH logs", count: 2 }], hosts: [{ value: "linux01", count: 2 }], severities: [{ value: "error", count: 2 }], categories: [], applications: [], timeline: [{ timestamp: event.timestamp, count: 2 }], complete: true, as_of: event.received_timestamp, source_status: { active_sources: 1, ingestion_failures: 0, parsing_failures: 0, complete: true } } });
+    if (url.pathname.endsWith("/logs/health")) return route.fulfill({ json: { storage: { available: true, backend: "fixture-victorialogs" }, ingestion: "durable_journal", search_indexing: "asynchronous" } });
+    if (url.pathname.endsWith("/logs/search")) return route.fulfill({ json: { events: [event], count: 1, count_exact: true, complete: true, as_of: event.received_timestamp, duration_ms: 5 } });
+    if (url.pathname.endsWith(`/logs/events/${eventID}`)) return route.fulfill({ json: event });
+    if (url.pathname.endsWith("/original")) return route.fulfill({ status: 403, json: { message: "Original evidence access revoked." } });
+    if (url.pathname.endsWith("/logs/sources")) {
+      if (req.method() === "POST") return route.fulfill({ status: 201, json: { id: source, version: 1, name: "New source", state: "draft", site: "Tripoli", created_by: actor, credential_token: "fixture-once-only-token" } });
+      return route.fulfill({ json: { items: [{ id: source, version: 2, state: "enabled", name: "SSH logs", site: "Tripoli", source_type: "linux", created_by: "another-reviewer", last_received_at: event.received_timestamp }], next_cursor: "" } });
+    }
+    if (url.pathname.endsWith("/logs/rules")) return route.fulfill({ json: { items: [currentRule], next_cursor: "" } });
+    if (url.pathname.endsWith(`/rules/${ruleID}/test`)) { currentRule = { ...currentRule, version: 2, state: "testing", last_test_state: "complete" }; return route.fulfill({ json: { detections: [], coverage: { state: "sufficient", required: ["linux.ssh_auth"], missing: [], explanation: "Verified fixture SSH coverage." }, examined: 1, eligible: 1, ignored_late: 0, ignored_skewed: 0, complete: true } }); }
+    if (url.pathname.endsWith(`/rules/${ruleID}/enable`)) { currentRule = { ...currentRule, version: 3, state: "enabled" }; return route.fulfill({ json: currentRule }); }
+    if (url.pathname.endsWith("/logs/catalogue")) return route.fulfill({ json: { items: [{ id: "LIN-AUTH-001", name: "SSH brute-force attempts", type: "count", threshold: 10 }] } });
+    if (url.pathname.endsWith("/logs/saved-searches")) return route.fulfill({ json: { items: [{ id: "saved-one", version: 1, name: "Authentication failures", state: "active", site: "Tripoli", owner_id: actor, sharing: "private", favorite: false, query: "application:sshd" }], next_cursor: "" } });
+    if (url.pathname.endsWith(`/incidents/${incidentID}`)) return route.fulfill({ json: { id: incidentID, version: 5, state: "investigating", site: "Tripoli", summary: "Fixture SSH investigation" } });
+    if (url.pathname.endsWith(`/logs/investigations/${incidentID}`)) return route.fulfill({ json: { incident_id: incidentID, events: [event], items: [{ at: event.timestamp, kind: "log", action: "supporting_log", resource_id: eventID }], complete: true, from: event.timestamp, to: event.received_timestamp } });
+    if (url.pathname.endsWith("/link")) return route.fulfill({ json: { linked: true } });
+    if (url.pathname.endsWith("/logs/evidence")) {
+      if (req.method() === "POST") { preserved = true; return route.fulfill({ status: 201, json: { id: "evidence-one", site: "Tripoli", manifest_sha256: "fixture-manifest", event_count: 1, incident_id: incidentID, state: "preserved" } }); }
+      return route.fulfill({ json: { items: preserved ? [{ id: "evidence-one", version: 1, site: "Tripoli", manifest_sha256: "fixture-manifest", event_count: 1, incident_id: incidentID, state: "preserved" }] : [], next_cursor: "" } });
+    }
+    return route.fulfill({ json: { items: [], next_cursor: "" } });
+  });
+  await page.goto(`/?workspace=${ws}&view=logs`);
+  await expect(page.getByRole("heading", { name: "Log Intelligence", exact: true }).first()).toBeVisible();
+  return calls;
+}
+
+test("log explorer executes scoped queries, escapes events and handles original revocation", async ({ page }) => {
+  const calls = await installation(page);
+  await page.getByRole("button", { name: "Log explorer", exact: true }).click();
+  await page.getByLabel("AETHER query", { exact: true }).fill("application:sshd");
+  await page.getByLabel("Host", { exact: true }).fill("linux01");
+  await page.getByRole("button", { name: "Search stored logs" }).click();
+  await expect(page.getByText("1 matching events · 5 ms · query complete")).toBeVisible();
+  const search = calls.find((call) => call.path.includes("/logs/search?"));
+  expect(new URL(`https://fixture${search?.path}`).searchParams.get("q")).toBe('(application:sshd) AND hostname:"linux01"');
+  await page.getByRole("button", { name: event.message, exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Event detail" })).toBeVisible();
+  expect(await page.evaluate(() => (window as unknown as { pwned?: boolean }).pwned)).toBeUndefined();
+  await page.getByRole("button", { name: "Load authorized original" }).click();
+  await expect(page.getByRole("alert")).toHaveText("Original evidence access revoked.");
+  await page.getByRole("button", { name: "Close event detail" }).click();
+  await page.getByRole("button", { name: "Saved searches", exact: true }).click();
+  await page.getByRole("button", { name: "Apply query" }).click();
+  await expect.poll(() => calls.filter((call) => call.path.includes("/logs/search?")).length).toBe(2);
+  const applied = calls.filter((call) => call.path.includes("/logs/search?")).at(-1)!;
+  expect(new URL(`https://fixture${applied.path}`).searchParams.get("q")).toBe("(application:sshd)");
+});
+
+test("source credentials are transient and rule activation follows historical testing", async ({ page }) => {
+  const calls = await installation(page);
+  await page.getByRole("button", { name: "Sources", exact: true }).click();
+  await page.getByLabel("Source name", { exact: true }).fill("New source");
+  await page.getByLabel("Verified data capabilities").fill("linux.ssh_auth");
+  await page.getByRole("button", { name: "Save source draft" }).click();
+  await expect(page.getByLabel("New collector credential")).toHaveValue("fixture-once-only-token");
+  expect(await page.evaluate(() => JSON.stringify({ local: { ...localStorage }, session: { ...sessionStorage } }))).not.toContain("fixture-once-only-token");
+  await page.getByRole("button", { name: "Dismiss credential" }).click();
+  await expect(page.getByLabel("New collector credential")).toHaveCount(0);
+  const creation = calls.find((call) => call.path.endsWith("/logs/sources") && call.method === "POST")!;
+  expect(creation.headers["x-csrf-token"]).toBe("fixture-csrf");
+  expect(creation.headers["idempotency-key"]).toBeTruthy();
+  await page.getByRole("button", { name: "Detection rules", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Independently enable", exact: true })).toBeDisabled();
+  await page.getByRole("button", { name: "Test historical logs" }).click();
+  await expect(page.getByText("Complete test; no incidents or pages generated.")).toBeVisible();
+  await page.getByLabel("Configuration review reason").fill("Verified historical coverage and threshold.");
+  await page.getByRole("button", { name: "Independently enable", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Disable", exact: true })).toBeVisible();
+  const activation = calls.find((call) => call.path.endsWith(`/rules/${ruleID}/enable`))!;
+  expect(activation.headers["if-match"]).toBe("2");
+  expect(activation.body).toEqual({ reason: "Verified historical coverage and threshold." });
+});
+
+test("selected event evidence links to the current incident version and preserves custody", async ({ page }) => {
+  const calls = await installation(page);
+  await page.getByRole("button", { name: "Log explorer", exact: true }).click();
+  await page.getByRole("button", { name: "Search stored logs" }).click();
+  await page.getByLabel(`Select event ${eventID}`).check();
+  await page.getByRole("button", { name: "Link or preserve evidence" }).click();
+  await page.getByLabel("Incident ID", { exact: true }).fill(incidentID);
+  await page.getByRole("button", { name: "Read timeline" }).click();
+  await expect(page.getByText("Complete authorized timeline")).toBeVisible();
+  await page.getByLabel("Investigation reason").fill("Preserve authentication evidence for review.");
+  await page.getByLabel("Custody reference").fill("CASE-2026-001");
+  await page.getByRole("button", { name: "Preserve original evidence" }).click();
+  await expect(page.getByText(/Evidence preserved: evidence-one/)).toBeVisible();
+  const acquisition = calls.find((call) => call.path.endsWith("/logs/evidence") && call.method === "POST")!;
+  expect(acquisition.body).toEqual({ incident_id: incidentID, event_ids: [eventID], reason: "Preserve authentication evidence for review.", custody_reference: "CASE-2026-001" });
+});
+
+test("viewer permissions and responsive dashboard preserve accessible controls", async ({ page }) => {
+  await installation(page, "viewer");
+  await expect(page.getByText("fixture-victorialogs · asynchronous")).toBeVisible();
+  const result = await new AxeBuilder({ page }).include(".log-intelligence").analyze();
+  expect(result.violations).toEqual([]);
+  for (const width of [1440, 768, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(await page.locator(".log-intelligence").evaluate((element) => element.getBoundingClientRect().right <= document.documentElement.clientWidth + 1)).toBe(true);
+  }
+  await page.getByRole("button", { name: "Sources", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Save source draft" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Log explorer", exact: true }).click();
+  await page.getByRole("button", { name: "Search stored logs" }).click();
+  await expect(page.getByRole("button", { name: /Export this page/ })).toHaveCount(0);
+  await page.getByRole("button", { name: event.message, exact: true }).click();
+  await expect(page.getByRole("button", { name: "Load authorized original" })).toHaveCount(0);
+});
