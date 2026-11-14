@@ -196,8 +196,10 @@ func NewServer(ctx context.Context, cfg Config, store *Store, auth *Auth) (*Serv
 	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/connectors/{id}/inventory", s.connectorInventory)
 	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/connectors/{id}/conditions", s.metricConditionContext)
 	s.mux.HandleFunc("POST /api/v1/workspaces/{ws}/connectors/{id}/condition-validate", s.validateMetricConditions)
+	s.mux.HandleFunc(metricBacktestRoute, s.backtestMetricConditions)
 	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/connectors/{id}/collector-config", s.collectorConfig)
 	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/connectors/{id}/telemetry", s.collectorTelemetry)
+	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/connectors/{id}/admission-capacity", s.collectorAdmissionCapacity)
 	s.mux.HandleFunc("POST /api/v1/workspaces/{ws}/connectors/{id}/replay-review", s.reviewCollectorReplay)
 	s.mux.HandleFunc("POST /api/v1/workspaces/{ws}/inventory_candidates/bulk-import", s.bulkInventoryImport)
 	s.mux.HandleFunc("POST /api/v1/callbacks/{gateway}", s.pagingCallback)
@@ -225,7 +227,11 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if _, supportsFlush := w.(http.Flusher); supportsFlush {
 		forward = &flushStatusWriter{tracked}
 	}
-	r.Body = http.MaxBytesReader(w, r.Body, 262144)
+	bodyLimit := int64(262144)
+	if _, pattern := s.mux.Handler(r); pattern == metricBacktestRoute {
+		bodyLimit = maxMetricBacktestBody
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, bodyLimit)
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Referrer-Policy", "same-origin")
 	w.Header().Set("X-Frame-Options", "DENY")

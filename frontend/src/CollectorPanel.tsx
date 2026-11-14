@@ -3,6 +3,7 @@ import { dateLabel, request, type Collection, type Entity } from "./api";
 
 import { MetricConditions } from "./MetricConditions";
 import { CollectorReplayPanel } from "./CollectorReplayPanel";
+import { AdmissionCapacityPanel } from "./AdmissionCapacityPanel";
 import { CollectorRepairPanel } from "./CollectorRepairPanel";
 import { CollectorRequestGate, collectorResponseCurrent, type CollectorTicket, type SampleFreshness } from "./collectorEvidence";
 
@@ -37,7 +38,7 @@ export function CollectorSampleEvidence({ freshness, asOf }: { freshness: Sample
 
 type CollectorPanelProps = {
   connector: Entity; assets: Entity[]; base: string; canEngineer: boolean; canApprove: boolean; busy: boolean;
-  actorId: string; authorityKey: string; csrf: string; onOpen: (kind: Collection, id: string) => void;
+  actorId: string; authorityKey: string; csrf: string; wholeWorkspace: boolean; onOpen: (kind: Collection, id: string) => void;
   onAction: (entity: Entity, action: string, body?: unknown) => Promise<boolean>;
 };
 
@@ -47,7 +48,7 @@ export function CollectorPanel(props: CollectorPanelProps) {
   return <CollectorPanelContent key={key} {...props} />;
 }
 
-function CollectorPanelContent({ connector, assets, base, canEngineer, canApprove, busy, onAction, actorId, authorityKey, csrf, onOpen }: CollectorPanelProps) {
+function CollectorPanelContent({ connector, assets, base, canEngineer, canApprove, busy, onAction, actorId, authorityKey, csrf, wholeWorkspace, onOpen }: CollectorPanelProps) {
   const active = connector.collector_config as Definition | undefined;
   const candidate = connector.collector_candidate as Definition | undefined;
   const [template, setTemplate] = useState<keyof typeof templates>((active?.template as keyof typeof templates) || "host_linux");
@@ -131,6 +132,7 @@ function CollectorPanelContent({ connector, assets, base, canEngineer, canApprov
         setConfig({ ticket, value: result.config });
       } catch (cause) { if (gate.current(ticket)) setError({ ticket, value: (cause as Error).message }); }
     }}>Generate configuration</button>{config && <><pre className="evidence-block" dir="ltr">{config}</pre><button className="button" onClick={() => { const url = URL.createObjectURL(new Blob([config], { type: "application/toml" })); const link = document.createElement("a"); link.href = url; link.download = "telegraf.conf"; link.click(); URL.revokeObjectURL(url); }}>Download telegraf.conf</button></>}</details>}
+    {active && canEngineer && <AdmissionCapacityPanel connector={connector} base={base} context={contextKey} wholeWorkspace={wholeWorkspace} />}
     {active && canEngineer && <CollectorReplayPanel base={base} workspace={base.split("/").at(-1) || ""} connector={connector.id} definition={active} csrf={csrf} context={contextKey} />}
     {active && <MetricConditions key={connector.id} connector={connector} base={base} actorId={actorId} authorityKey={authorityKey} csrf={csrf} canEngineer={canEngineer} canApprove={canApprove} busy={busy} onAction={onAction} onOpen={onOpen} />}
     {active && <details><summary>Inspect time-series samples</summary><form className="coverage-form" onSubmit={async (event) => {

@@ -518,9 +518,13 @@ func (s *Server) ingestTelegraf(w http.ResponseWriter, r *http.Request, ws strin
 	})
 	if err != nil {
 		var limited *telemetryCapacityError
+		if errors.Is(err, errTelemetryBatchCapacity) {
+			problem(w, 422, "telemetry_batch_capacity", "This whole batch cannot fit the configured admission bursts or series limit. Preserve the original batch and review batch sizing or deployment policy; waiting alone cannot resolve this cost. No store write or operational evidence commit was attempted.")
+			return
+		}
 		if errors.As(err, &limited) {
 			w.Header().Set("Retry-After", strconv.FormatInt(limited.RetryAfter, 10))
-			problem(w, 429, "telemetry_capacity", "Telemetry write capacity is exhausted; preserve and retry the unchanged batch. No samples were stored or operational evidence committed.")
+			problem(w, 429, "telemetry_capacity", "Telemetry write capacity is exhausted ("+limited.Reason+"); preserve and retry the unchanged batch. Retry-After is an advisory earliest recheck, not a whole-batch acceptance guarantee. No samples were stored or operational evidence committed.")
 			return
 		}
 		if errors.Is(err, errTelemetryPolicy) {

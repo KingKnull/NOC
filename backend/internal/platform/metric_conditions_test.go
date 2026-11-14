@@ -11,7 +11,21 @@ import (
 )
 
 func numericRule() MetricConditionRule {
-	return MetricConditionRule{"cpu_idle", "CPU saturation", "cpu", "usage_idle", map[string]string{"host": "approved-host", "cpu": "cpu-total"}, "%", "below", 10, 20, 120, 120, 180, "critical", nil}
+	return MetricConditionRule{
+		Key:             "cpu_idle",
+		Name:            "CPU saturation",
+		Measurement:     "cpu",
+		Field:           "usage_idle",
+		IdentityTags:    map[string]string{"host": "approved-host", "cpu": "cpu-total"},
+		Unit:            "%",
+		Direction:       "below",
+		FireThreshold:   10,
+		ClearThreshold:  20,
+		FireSeconds:     120,
+		RecoverySeconds: 120,
+		MaxAgeSeconds:   180,
+		Severity:        "critical",
+	}
 }
 func conditionSource(t *testing.T, f *fixture) Object {
 	t.Helper()

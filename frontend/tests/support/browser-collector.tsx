@@ -21,7 +21,7 @@ const data = (id: string, value?: string) => ({ connector_id: id, asset_id: `ass
   ...(value === undefined ? {} : { series: { data: { result: [{ metric: { __name__: "telegraf_cpu_usage_idle" }, values: [[1794495600, value]] }] } } }) });
 function render(id: string) {
   const connector = entity(id);
-  root.render(<StrictMode><CollectorPanel csrf="fixture-csrf" connector={connector} assets={[{ id: `asset-${id}`, version: 1, created_at: connector.created_at, updated_at: connector.updated_at, site: connector.site, connector_id: id }]} base="/fixture" canEngineer canApprove={false} busy={false} actorId={actor} authorityKey={authority} onOpen={() => {}} onAction={async () => true} /></StrictMode>);
+  root.render(<StrictMode><CollectorPanel wholeWorkspace csrf="fixture-csrf" connector={connector} assets={[{ id: `asset-${id}`, version: 1, created_at: connector.created_at, updated_at: connector.updated_at, site: connector.site, connector_id: id }]} base="/fixture" canEngineer canApprove={false} busy={false} actorId={actor} authorityKey={authority} onOpen={() => {}} onAction={async () => true} /></StrictMode>);
 }
 function assert(condition: unknown, message: string): asserts condition { if (!condition) throw new Error(message); }
 async function until(check: () => unknown, label: string) { for (let i = 0; i < 200; i++) { if (check()) return; await new Promise(resolve => setTimeout(resolve, 10)); } throw new Error(`Timed out: ${label}`); }

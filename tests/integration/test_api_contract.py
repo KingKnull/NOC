@@ -7,6 +7,50 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class APIContract(unittest.TestCase):
+    def test_telemetry_admission_snapshot_is_read_only_and_restricts_workspace_usage(self):
+        contract=json.loads((ROOT/'api/openapi.json').read_text())
+        op=contract['paths']['/api/v1/workspaces/{ws}/connectors/{id}/admission-capacity']['get']
+        for text in ('If-Match','no query','after the workspace lock','workspace=null','site-scoped','no quota debit','no migration','no reset','not a batch','configured budgets'):
+            # The description states the detailed constraints without deriving
+            # live qualification from this source contract.
+            if text=='not a batch': self.assertIn('does not mean a batch',op['description'].lower())
+            elif text=='no reset': self.assertIn('reset/bypass',op['description'])
+            elif text=='configured budgets': self.assertIn('budgets do not prove',op['description'].lower())
+            else: self.assertIn(text.lower(),op['description'].lower())
+        report=contract['components']['schemas']['TelemetryAdmissionCapacity']
+        self.assertFalse(report['additionalProperties'])
+        self.assertEqual(report['properties']['operational_changes'],{'const':False})
+        self.assertEqual(report['properties']['admission_status'],{'const':'not_attempted'})
+        self.assertEqual(report['allOf'][0]['then']['properties']['workspace'],{'type':'null'})
+        for status in ('412','428','503'): self.assertIn(status,op['responses'])
+        policy=contract['components']['schemas']['TelemetryCapacityPolicy']
+        self.assertEqual(set(policy['required']),{'version','workspace','collector','series_retention_seconds'})
+        ingest=contract['paths']['/api/v1/ingest/{connector}/telegraf']['post']
+        self.assertIn('Retry-After',ingest['responses']['429']['headers'])
+        self.assertIn('422',ingest['responses'])
+        for text in ('no refund','2000','256 KiB','no reset','preserve original','do not configure telegraf to discard'):
+            self.assertIn(text.lower(),ingest['description'].lower())
+
+    def test_numeric_policy_backtest_preserves_history_scope_and_simulation_boundary(self):
+        contract=json.loads((ROOT/'api/openapi.json').read_text())
+        op=contract['paths']['/api/v1/workspaces/{ws}/connectors/{id}/condition-backtest']['post']
+        request=op['requestBody']['content']['application/json']['schema']
+        self.assertEqual(set(request['required']),{'rules_json','collector_definition_hash','history_json'})
+        self.assertFalse(request['additionalProperties'])
+        self.assertEqual(request['properties']['history_json']['maxLength'],262144)
+        for text in ('CSRF','If-Match','before export','2 MiB','nanosecond','shared live','trailing','truncation','outside the operational transaction','no policy','operator_supplied_unverified','no database migration'):
+            self.assertIn(text.lower(),op['description'].lower())
+        report=contract['components']['schemas']['NumericPolicyBacktest']
+        self.assertFalse(report['additionalProperties'])
+        self.assertEqual(report['properties']['operational_changes'],{'const':False})
+        self.assertEqual(report['properties']['evaluation_status'],{'const':'simulation_only'})
+        self.assertEqual(report['properties']['event_limit_per_rule'],{'const':100})
+        self.assertEqual(report['properties']['point_limit_per_rule'],{'const':200})
+        history=contract['components']['schemas']['NumericPolicyHistory']
+        self.assertEqual(history['properties']['initial_state'],{'const':'unobserved'})
+        self.assertFalse(history['properties']['frames']['items']['additionalProperties'])
+        for key in ('412','428'): self.assertIn(key,op['responses'])
+
     def test_numeric_policy_validation_is_exact_scoped_and_has_no_operational_effects(self):
         contract=json.loads((ROOT/'api/openapi.json').read_text())
         op=contract['paths']['/api/v1/workspaces/{ws}/connectors/{id}/condition-validate']['post']

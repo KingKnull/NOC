@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "storage_budget_bytes": 1073741824,
+  "reserve_free_bytes": 268435456,
+  "stop_headroom_bytes": 16777216,
+  "resume_headroom_bytes": 67108864,
+  "poll_milliseconds": 1000,
+  "scan_milliseconds": 500,
+  "max_entries": 10000
+}

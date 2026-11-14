@@ -1807,7 +1807,7 @@ function Detail({
         />
       )}
       {kind === "connectors" && entity.kind === "telegraf" && (
-        <CollectorPanel csrf={csrf} actorId={actorId} authorityKey={authorityKey} onOpen={onOpen} key={entity.id} connector={entity} assets={data.assets} base={`/api/v1/workspaces/${data.workspace_id}`} canEngineer={canEngineer && data.workspace_state === "active"} canApprove={canConfigure && data.workspace_state === "active"} busy={busy} onAction={onAction} />
+        <CollectorPanel wholeWorkspace={sites.length === 0} csrf={csrf} actorId={actorId} authorityKey={authorityKey} onOpen={onOpen} key={entity.id} connector={entity} assets={data.assets} base={`/api/v1/workspaces/${data.workspace_id}`} canEngineer={canEngineer && data.workspace_state === "active"} canApprove={canConfigure && data.workspace_state === "active"} busy={busy} onAction={onAction} />
       )}
       {kind === "assets" && (
         <AssetCoveragePanel

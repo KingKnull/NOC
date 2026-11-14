@@ -2,7 +2,7 @@
 
 Status: proposed v0.2 · 3 November 2026
 
-For the current source-reviewed inventory and feature-by-feature acceptance/dependencies, use the [Enterprise Feature Gap Register v1.0](ENTERPRISE_FEATURE_GAP_REGISTER.md). This earlier specification analysis remains historical context.
+For the current source-reviewed inventory and feature-by-feature acceptance/dependencies, use the [Enterprise Feature Gap Register v1.0](ENTERPRISE_FEATURE_GAP_REGISTER.md). This earlier specification analysis remains historical context. The later [declared telemetry workload model](TELEMETRY_WORKLOAD_MODEL.md) fills a bounded planning gap; measured enterprise capacity and runtime disk enforcement remain open.
 
 ## Review finding and corrected scope
 

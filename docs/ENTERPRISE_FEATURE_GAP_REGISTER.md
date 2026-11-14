@@ -1,12 +1,12 @@
 # AETHER ATLAS — Enterprise Feature Gap Register v1.0
 
-Source review: 2026-11-05; latest catalogue update: 2026-11-13. Production readiness is not established.
+Source review: 2026-11-05; latest catalogue update: 2026-11-14. Production readiness is not established.
 
 Consolidated inventory of the supplied enterprise gap audit, current source implementations, original F-001–F-045 requirements and AC-01–AC-44 release gates. Optional expansions remain explicit; no production capability or vendor compatibility is certified.
 
 This register contains **309 features**: 59 implemented foundations, 73 partial implementations and 177 missing features. All remain unqualified for their full declared release scope. Architectural gaps are an additional classification, not a fourth mutually exclusive implementation state.
 
-The [complete JSON](feature-register/enterprise-feature-gap-register.v1.json) and [CSV](feature-register/enterprise-feature-gap-register.v1.csv) contain every requested field for every row: dependencies, security, API/database work, acceptance, milestone, complexity, competitive reference and completion evidence. The [catalogue](feature-register/catalogue.json) is the editable source; regenerate with `python3 scripts/generate-feature-register.py` and verify with `python3 scripts/generate-feature-register.py --check`. The [current validation record](../artifacts/verification/monitoring-loop-harness-020.json) records artifact identities and the limits of these checks. The [initial 5 November validation](../artifacts/verification/enterprise-feature-register-020.json) remains historical evidence for that catalogue snapshot.
+The [complete JSON](feature-register/enterprise-feature-gap-register.v1.json) and [CSV](feature-register/enterprise-feature-gap-register.v1.csv) contain every requested field for every row: dependencies, security, API/database work, acceptance, milestone, complexity, competitive reference and completion evidence. The [catalogue](feature-register/catalogue.json) is the editable source; regenerate with `python3 scripts/generate-feature-register.py` and verify with `python3 scripts/generate-feature-register.py --check`. The [current validation record](../artifacts/verification/telemetry-workload-021.json) records artifact identities and the limits of these checks. The [initial 5 November validation](../artifacts/verification/enterprise-feature-register-020.json) remains historical evidence for that catalogue snapshot.
 
 ## Evidence and scope rules
 
@@ -154,9 +154,9 @@ The [source audit](../docs/ENTERPRISE_NOC_SOURCE_AUDIT.md) explains the five cri
 | --- | --- | --- | --- | --- | --- |
 | TEL-001 | Approved Telegraf enrollment and configuration | implemented | Real identity, plugin and operator commissioning remain unqualified. | P0 / Pilot | M |
 | TEL-002 | Metric ingestion and local VictoriaMetrics | partial | Bounded returned-series and final export authority/binding validation are implemented; full installed acceptance and store outage qualification remain open. | P0 / Pilot | L |
-| TEL-003 | Collector disk buffering | partial | Capture, capacity alarms, current claims, all/selected rebuilding, release/reblocking, original-preserving backout and reviewed expired-claim retry exist. Retry preserves complete claim history, actual current/original spools and both fences, with installed Telegraf evidence under test authority. Postbackout reconciliation/restart, approval/source renewal, live API/store delivery, custody/holds, quotas and outage/recovery qualification remain incomplete. | P0 / Pilot | L |
-| TEL-004 | Backpressure and sustained rate budgets | partial | Request bounds do not implement sustained installation/workspace/source quotas. | P0 / Pilot | L |
-| TEL-005 | Storage capacity and cardinality controls | partial | Local capacity inspection and pinned-config durable capacity alarms exist; enforced quota/reserve, sustained cardinality/admission and actual shortage/gateway qualification remain incomplete. | P0 / Production | L |
+| TEL-003 | Collector disk buffering | partial | Capture, alarms, signed repair/release/backout controls and reviewed retries exist. Optional immutable local storage policy now stops/fences managed writers on pressure/unverified inspection, contains supervisor death and requires fresh explicit resume without altering WAL. Installed Telegraf synthetic native-restart evidence exists. Hard quotas/reserve, postbackout reconciliation, real authority/custody, API/store delivery and outage/loss/drain qualification remain incomplete. | P0 / Pilot | L |
+| TEL-004 | Backpressure and sustained rate budgets | partial | Durable telemetry workspace/collector integer sample/byte reservations now precede external writes, with exact policy parsing, no refunds, explicit temporary/permanent errors and scoped read-only usage. General producer/event quotas, measured multi-replica retry/backpressure and installed outage/drain qualification remain open. | P0 / Pilot | L |
+| TEL-005 | Storage capacity and cardinality controls | partial | Attempted-series budgets/expiry/reservations and scoped visibility, storage alarms and opt-in supervised stop/resume are implemented. An offline exact declared model now computes retry/rate/series/burst costs and outage WAL/shared-disk budgets. Neither modeling nor periodic observation enforces disk quotas. Native WAL/disk reserve, measured allocation/loss and actual label-explosion/pressure/service-user/gateway qualification remain incomplete. | P0 / Production | L |
 | TEL-006 | Telemetry retention, deletion and legal holds | partial | PostgreSQL retention does not enforce complete external sample-store holds/deletion. | P0 / Production | L |
 | TEL-007 | Collector freshness and selected-value coverage | implemented | Accepted-source/configuration-bound check freshness and atomic operational admission exist; oldest queued age and installed disconnect/replacement/credential/failure qualification remain open. | P0 / Pilot | M |
 | TEL-008 | Collector configuration canary and rollback | missing | No central staged rollout/health gate/automatic bounded rollback. | P1 / v1 | L |
@@ -171,7 +171,7 @@ The [source audit](../docs/ENTERPRISE_NOC_SOURCE_AUDIT.md) explains the five cri
 | TEL-017 | gNMI streaming telemetry | missing | No supported subscription/encoding/path adapter. | P2 / v2 | L |
 | TEL-018 | Multi-site collectors and proxies | partial | Site-scoped collectors exist; distributed partition/buffering and repair are unqualified. | P0 / Production | XL |
 | TEL-019 | Collector upgrade lifecycle | missing | No staged binary/plugin compatibility upgrade controller. | P1 / v1 | L |
-| TEL-020 | Telemetry backlog recovery throughput | partial | Original/current-preserving backout and expired consumed-claim retry now retain exact local evidence, independent reviews and complete bounded attempt history under fresh signed authority. Installed native-spool retry uses test keys/API doubles. Postbackout reconciliation/restart, expired approval/unclaimed-source renewal, production custody/holds, duplicate/rejected-record handling and measured live drain/recovery remain incomplete. | P0 / Production | L |
+| TEL-020 | Telemetry backlog recovery throughput | partial | Accepted-source freshness, native replay/repair/backout and opt-in storage resume remain distinct from measured oldest queued age. An offline declared model now subtracts ongoing arrivals from successful recovery service and exports conditional drain estimates or explicit non-drain constraints. Postbackout reconciliation/source renewal, custody/holds, duplicate/rejected handling and measured live outage/drain/recovery remain incomplete. | P0 / Production | L |
 | TEL-021 | Duplicate, delayed and out-of-order telemetry | partial | Detector tests exist; full producer/store replay contract remains unqualified. | P0 / Pilot | M |
 | TEL-022 | Retained device check evidence history | implemented | Retained accepting-definition history exists; installed provenance/retention/browser/storage qualification remains open. | P0 / Pilot | M |
 
@@ -192,7 +192,7 @@ The [source audit](../docs/ENTERPRISE_NOC_SOURCE_AUDIT.md) explains the five cri
 | DET-011 | Explainable suppression and maintenance | partial | Maintenance/source policy foundations lack complete explainable event suppression. | P1 / v1 | L |
 | DET-012 | Dynamic thresholds | missing | No governed baseline training/threshold revision. | P2 / v2 | L |
 | DET-013 | Anomaly detection | missing | No measured anomaly model or feedback lifecycle. | P2 / v2 | XL |
-| DET-014 | Condition proposal, preview and retirement | implemented | Installed operator/authority and lifecycle behavior remain unqualified. | P0 / Pilot | M |
+| DET-014 | Condition proposal, preview and retirement | implemented | Guided authoring, exact validation and bounded historical numeric/gap simulation now exist; native browser, real plugin/units, installed authority/lifecycle and G1 qualification remain open. | P0 / Pilot | M |
 | DET-015 | Replay-safe detection through worker restart | partial | Domain checks exist; live transaction/lease/restart proof remains open. | P0 / Pilot | L |
 | DET-016 | Monitoring change and detector journal | implemented | Append-only transitions exist; full interval reconstruction and live sequencing remain unqualified. | P0 / Pilot | M |
 | DET-017 | Ingress mapping quarantine and reviewed replay | implemented | Repair/replay exists; actual upstream reconciliation and concurrent authority remain unqualified. | P0 / Pilot | M |
@@ -409,7 +409,7 @@ The [source audit](../docs/ENTERPRISE_NOC_SOURCE_AUDIT.md) explains the five cri
 | DEP-016 | Monitoring the NOC and authenticated readiness | implemented | Readiness/metrics fixtures exist; installed dependency health/freshness remain unqualified. | P0 / Pilot | M |
 | DEP-017 | Independent external watchdog | partial | Freshness-bound endpoint watchdog and optional local capacity alarms exist; actual separate-host/systemd/gateway/power-loss qualification remains open. | P0 / Pilot | L |
 | DEP-018 | Supported deployment compatibility matrix | partial | Pilot matrix documents exist; declared device/OS/IdP/gateway configurations lack accepted evidence. | P0 / Pilot | M |
-| DEP-019 | Measured enterprise capacity envelope | missing | 10,000-device/100-operator/event-rate targets remain unproven. | P0 / Production | XL |
+| DEP-019 | Measured enterprise capacity envelope | missing | 10,000-device/100-operator/event-rate targets remain unproven. A bounded offline declared telemetry model exists; it does not measure combined database/query/operator/page/log/service or failure/recovery capacity. | P0 / Production | XL |
 | DEP-020 | Degraded-mode correctness | partial | Individual fail-closed paths exist; full component/site/identity degraded contract remains unqualified. | P0 / Pilot | L |
 | DEP-021 | Recovery evidence preservation requirements | partial | Sophisticated preservation code exists; declared guarantees and full live qualification remain incomplete. | P0 / Production | L |
 
@@ -437,7 +437,7 @@ The [source audit](../docs/ENTERPRISE_NOC_SOURCE_AUDIT.md) explains the five cri
 
 | ID | Feature | Implementation | Gap to close | Priority / milestone | Complexity |
 | --- | --- | --- | --- | --- | --- |
-| GOV-001 | Live operational-loop pilot qualification | missing | Controlled component lab scenario and guarded runner are prepared; no completed live execution or real supported collect/detect/page/ack/recover/verify trace. | P0 / Pilot | XL |
+| GOV-001 | Live operational-loop pilot qualification | missing | Controlled component lab and v2 runner now require current source/executable/run bindings, connected stage evidence, original accepted ingress and independent replay debit checks. Source/fixture checks only; no completed live execution or real supported collect/detect/page/ack/recover/verify trace. | P0 / Pilot | XL |
 | GOV-002 | Failure semantics and allowed conclusions | partial | Controlled lab assertions now distinguish replay, acceptance/delivery/engagement and numeric clear/assessment; live and comprehensive multi-failure outcome qualification remain incomplete. | P0 / Pilot | L |
 | GOV-003 | Deterministic CI fault and race tests | partial | Substantial tests exist; full simultaneous-failure/installed-path coverage remains incomplete. | P0 / Pilot | L |
 | GOV-004 | Multi-node qualification chaos | missing | No realistic multi-node partition/storage/simultaneous-failure qualification. | P0 / Production | XL |

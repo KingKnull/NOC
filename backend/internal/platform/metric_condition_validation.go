@@ -13,6 +13,10 @@ func (s *Server) validateMetricConditions(w http.ResponseWriter, r *http.Request
 	if !ok {
 		return
 	}
+	if r.URL.RawQuery != "" {
+		problem(w, 400, "invalid_request", "Numeric policy validation accepts no query parameters.")
+		return
+	}
 	body, err := readCollectorRepair(r, []string{"collector_definition_hash", "rules_json"})
 	if err != nil || len(body) != 2 || required(body, "collector_definition_hash", "rules_json") != nil || !inventoryHash.MatchString(Str(body, "collector_definition_hash")) {
 		problem(w, 400, "invalid_request", "Supply exact rules_json and current collector_definition_hash strings.")

@@ -84,6 +84,86 @@ INSERT INTO audit_records(workspace_id,id,actor,action,resource_id) VALUES
             raise AssertionError(result.stderr + result.stdout)
         return result.stdout
 
+    def test_monitoring_loop_declared_runtime_profile_matches_real_database_and_grants(self):
+        source=(ROOT/'backend/internal/platform/monitoring_loop_live_test.go').read_text()
+        query=re.search(r'const monitoringLoopRuntimeProfileSQL = "([^"\n]+)"',source).group(1)
+        self.sql(f"""
+BEGIN;
+SET LOCAL ROLE noc_schema_runtime;
+CREATE TEMP VIEW monitoring_runtime_profile(server_version_num,schema_version) AS {query};
+DO $test$ DECLARE r record; super boolean;bypass boolean;owns boolean; BEGIN
+ SELECT * INTO r FROM monitoring_runtime_profile;
+ IF r.server_version_num<170000 OR r.server_version_num>=180000 OR r.schema_version<>21 THEN RAISE EXCEPTION 'declared component versions do not match';END IF;
+ SELECT u.rolsuper,u.rolbypassrls,d.datdba=u.oid INTO super,bypass,owns FROM pg_roles u JOIN pg_database d ON d.datname=current_database() WHERE u.rolname=current_user;
+ IF super OR bypass OR owns THEN RAISE EXCEPTION 'runtime is privileged or owns database';END IF;
+END $test$;
+ROLLBACK;
+""")
+
+    def test_telemetry_admission_real_aggregate_null_expiry_scope_and_invalid_clocks(self):
+        source=(ROOT/'backend/internal/platform/telemetry_capacity.go').read_text()
+        query=re.search(r"const telemetrySeriesStatsSQL = `([\s\S]*?)`",source).group(1)
+        query=query.replace('$1',"'10000000-0000-4000-8000-000000000001'::uuid").replace('$2',"'30000000-0000-4000-8000-000000000001'::uuid").replace('$3',"'2026-11-12T10:00:00Z'::timestamptz")
+        # Real production aggregate, including nullable min clocks; standalone
+        # scope comes from explicit predicates, not qualified live RLS filtering.
+        self.sql(f"""
+BEGIN;
+CREATE TEMP VIEW admission_stats(ws_count,own_count,ws_earliest,own_earliest,invalid_count,ws_retained,own_retained) AS {query};
+DO $test$ DECLARE r record; BEGIN
+ SELECT * INTO r FROM admission_stats;
+ IF r.ws_count<>0 OR r.own_count<>0 OR r.ws_earliest IS NOT NULL OR r.own_earliest IS NOT NULL OR r.invalid_count<>0 THEN RAISE EXCEPTION 'empty registry fabricated clock/count';END IF;
+END $test$;
+ROLLBACK;
+""")
+        self.sql(f"""
+BEGIN;
+INSERT INTO connectors(workspace_id,id,data,version) VALUES('10000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000061','{{}}',1);
+INSERT INTO telemetry_series_registry VALUES
+ ('10000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000001',repeat('a',64),'2026-11-13T09:00:00Z'),
+ ('10000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000061',repeat('b',64),'2026-11-12T11:00:00Z'),
+ ('10000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000001',repeat('c',64),'2026-11-12T10:00:00Z'),
+ ('10000000-0000-4000-8000-000000000002','30000000-0000-4000-8000-000000000002',repeat('d',64),'2026-11-13T10:00:00Z');
+CREATE TEMP VIEW admission_stats(ws_count,own_count,ws_earliest,own_earliest,invalid_count,ws_retained,own_retained) AS {query};
+DO $test$ DECLARE r record; BEGIN
+ SELECT * INTO r FROM admission_stats;
+ IF r.ws_count<>2 OR r.own_count<>1 OR r.ws_retained<>3 OR r.own_retained<>2 OR r.ws_earliest<>'2026-11-12T11:00:00Z'::timestamptz OR r.own_earliest<>'2026-11-13T09:00:00Z'::timestamptz OR r.invalid_count<>0 THEN RAISE EXCEPTION 'scope or exact expiry wrong';END IF;
+ UPDATE telemetry_series_registry SET last_attempt_at='infinity' WHERE series_hash=repeat('a',64);
+ SELECT * INTO r FROM admission_stats;
+ IF r.invalid_count<>1 THEN RAISE EXCEPTION 'infinite retained clock hidden';END IF;
+ UPDATE telemetry_series_registry SET last_attempt_at='0001-01-01T00:00:00Z' WHERE series_hash=repeat('a',64);
+ SELECT * INTO r FROM admission_stats;
+ IF r.invalid_count<>1 THEN RAISE EXCEPTION 'expired invalid clock hidden';END IF;
+END $test$;
+ROLLBACK;
+""")
+
+    def test_telemetry_admission_constraints_grants_atomic_rollback_and_recovery_schema(self):
+        self.sql("""
+BEGIN;
+SELECT set_config('app.workspace_id','10000000-0000-4000-8000-000000000001',true);
+SET LOCAL ROLE noc_schema_runtime;
+INSERT INTO telemetry_admission_buckets VALUES('10000000-0000-4000-8000-000000000001','workspace',repeat('a',64),2000000,1000000,clock_timestamp());
+DO $test$ BEGIN
+ BEGIN DELETE FROM telemetry_admission_buckets;RAISE EXCEPTION 'runtime may reset budgets';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
+ BEGIN UPDATE telemetry_admission_buckets SET sample_tokens=-1;RAISE EXCEPTION 'negative credit accepted';EXCEPTION WHEN check_violation THEN NULL;END;
+ BEGIN
+  UPDATE telemetry_admission_buckets SET sample_tokens=0;
+  INSERT INTO telemetry_series_registry VALUES('10000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000002',repeat('b',64),clock_timestamp());
+  RAISE EXCEPTION 'foreign collector accepted';
+ EXCEPTION WHEN foreign_key_violation THEN NULL;END;
+ IF (SELECT sample_tokens FROM telemetry_admission_buckets)<>2000000 THEN RAISE EXCEPTION 'late registry failure did not roll back debit';END IF;
+ BEGIN INSERT INTO telemetry_series_registry VALUES('10000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000001','bad',clock_timestamp());RAISE EXCEPTION 'invalid hash accepted';EXCEPTION WHEN check_violation THEN NULL;END;
+ IF EXISTS(SELECT 1 FROM pg_class WHERE relname IN ('telemetry_admission_buckets','telemetry_series_registry') AND (NOT relrowsecurity OR NOT relforcerowsecurity)) THEN RAISE EXCEPTION 'quota tables lack forced RLS';END IF;
+END $test$;
+RESET ROLE;
+DO $test$ DECLARE f text; BEGIN
+ IF (SELECT max(version) FROM schema_migrations)<>21 THEN RAISE EXCEPTION 'schema mismatch';END IF;
+ f:=pg_get_functiondef('apply_recovery_evidence(uuid,uuid,text,text)'::regprocedure);
+ IF position('max(version) FROM public.schema_migrations)<>21' IN f)=0 THEN RAISE EXCEPTION 'recovery schema gate not bridged';END IF;
+END $test$;
+ROLLBACK;
+""")
+
     def test_response_member_lock_is_scoped_and_preserves_read_only_identity_grants(self):
         self.sql("""
 BEGIN;

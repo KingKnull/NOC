@@ -50,3 +50,32 @@ Local records retain operational/restricted audience. Legal holds and deletion/r
 ## Release security gate
 
 Review the supported host/network profile, threat controls, negative authorization suite, source/credential redaction, artifact trust, offline installation and restore. Keep abuse fixtures and evidence associated with requirements. No unresolved isolation, unbounded privileged-execution, credential exposure or critical integrity defect passes production acceptance.
+
+## Telemetry admission boundary (schema 021)
+
+Threats include byte/sample bursts, normalized-label explosions, repeated failed/replayed external writes, inconsistent replica policies, malformed/partially restored quota metadata and cross-site usage disclosure. [Durable admission](TELEMETRY_ADMISSION.md) reserves both scopes/series under the existing workspace lock before store I/O, preserves no-refund attempt accounting and rejects impossible costs distinctly. Exact complete bounded policy files reject duplicates/aliases/omissions. Corrupt/mismatched/missing required retained buckets and invalid series metadata fail closed; no reset/bypass authority exists. Read-only projections never extend lifetime or debit credits and hide workspace usage for site-scoped members.
+
+Trusted deployment administrators still choose limits and database administrators can corrupt data; a canonical policy hash does not authenticate source truth. Budget exhaustion preserves original batches and does not authorize discarding or spool repair. Native WAL disk enforcement, storage retention/holds, rejection flood/denial-of-service and lock/query resource budgets remain separate work. Real pgx/RLS/multi-replica concurrency, pressure/recovery, replica configuration distribution and operator/browser qualification are still open. Standalone query/grant/constraint tests do not satisfy those gates.
+
+
+## Monitoring-loop qualification evidence
+
+A successful exit or ordered stage names can falsely promote readiness if stage details are empty, stale, disconnected or altered. The v2 [monitoring-loop runner](../scripts/qualify-monitoring-loop.py) binds a fresh run/source identity, checks connected approval/occurrence/recipient/recovery facts, validates exact accepted ingress bytes and independently derives replay debits from retained quota clocks. Missing, malformed, nonfinite, duplicate or over-depth JSON fails closed. Source and selected Go/Telegraf executable hashes must remain available and identical before/after execution. Bounded pipes and a process-group deadline limit evidence-output exhaustion; raw stderr is not retained.
+
+These controls protect the controlled component evidence contract, not the integrity of a compromised host. Before/after hashes cannot detect a modification restored between observations; the runner, operating clock and installed services remain trusted. Evidence is unsigned, image/service provenance needs independent review, and controlled gateway/SQL identities cannot establish external delivery or human acceptance. [Source/fixture verification](../artifacts/verification/monitoring-loop-evidence-021.json) leaves live pgx/RLS, supported-estate G1 and release approval open. Existing authorization, workspace and recovery controls are preserved.
+
+
+## Managed collector storage-stop control
+
+The existing inspector/alarms did not stop a managed writer when storage became unsafe. Explicit disk-policy enrollment now pins the collector/configuration/lock identities and requires verified resume headroom. The supervisor publishes a durable stop intent before PIDFD signalling on pressure or unavailable/unsafe inspection; guard state blocks subsequent managed launch. Parent-death SIGKILL contains the guarded main process after supervisor failure. Privileged/file-capability executables and threaded embedded launchers are refused for this optional path.
+
+Local storage resume requires the current event, exclusive managed lease, fresh higher headroom and unchanged existing repair/release authority. It starts no collector, alters no spool and releases no repair fence. Original event files remain; missing/corrupt/incomplete metadata fails closed. These records and the local service identity are trusted administrative state, not independent signed custody or a human identity approval. Current/immediate predecessor checks do not authenticate complete history or restoration.
+
+Periodic observation is not an atomic quota or disk reservation. Allocation/scan/coordination/shutdown races, unpersisted observations, unrelated writers and a full control filesystem can still cause loss or unavailable evidence. Retained running/stop intents do not prove global quiescence, queue emptiness or service recovery. Hard filesystem quotas, measured reserve/loss/drain, systemd/service-user/descendant containment, policy reconciliation and restore qualification remain open. [Runbook](COLLECTOR_STORAGE_GUARD.md), [bounded process/native evidence](../artifacts/verification/collector-storage-guard-021.json).
+
+
+## Offline workload declarations
+
+Misleading capacity inputs or a zero CLI exit can falsely promote a release. The [telemetry workload model](TELEMETRY_WORKLOAD_MODEL.md) labels every result unqualified, preserves false readiness/G1/quota flags, separates declarations from measurements, and reports necessary constraints only. Exact rational arithmetic avoids rounded boundary decisions; retry and shared-filesystem costs are explicit, and non-draining recovery is null. Model/actual MemoryStore interoperability checks establish bounded calculations, not pgx/replica or infrastructure performance.
+
+The offline branch precedes deployment secret loading and performs no operational authorization, network/database access or collector execution. Existing live commands retain their secret checks. Bounded exact input parsing, final-component symlink/FIFO refusal, before/after descriptor metadata, exact original-input identity and the existing private exclusive output writer reduce malformed-input and evidence-replacement risk. Parent directories/host/declarations remain trusted; unsigned hashes do not establish observation truth, full tamper resistance, review or permission to change runtime controls. Input labels may expose local workload metadata; use a private export directory and no credentials. Existing workspace/evidence/repair/recovery boundaries remain unchanged. [Verification](../artifacts/verification/telemetry-workload-021.json) leaves measured capacity, quotas, G1/G4 and release approval open.

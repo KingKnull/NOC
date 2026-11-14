@@ -1,6 +1,8 @@
 # Controlled monitoring-loop component acceptance
 
-This scenario is prepared and its database/evidence guards are verified. **The live scenario has not run here.** Local TCP and Unix sockets are denied with `EPERM`; the [transport record](../artifacts/verification/monitoring-loop-transport-020.json) and [final runner preflight](../artifacts/verification/monitoring-loop-lab-preflight-final-020.json) retain that limit. GOV-001, G1 supported-estate acceptance and production readiness remain open. Compile/fixture results cannot close them.
+This scenario is prepared and its database/evidence guards are verified. **The live scenario has not run here.** The [current v2 runner preflight](../artifacts/verification/monitoring-loop-evidence-preflight-021.json) records denied loopback TCP and absent disposable-service settings. Earlier [transport evidence](../artifacts/verification/monitoring-loop-transport-020.json) also records denied Unix sockets. GOV-001, G1 supported-estate acceptance and production readiness remain open. Compile/fixture results cannot close them.
+
+The [evidence-integrity increment](../artifacts/verification/monitoring-loop-evidence-021.json) corrects a runner defect: nine ordered stages with empty details could previously pass. The v2 validator requires connected, current-run evidence and fails closed on malformed details. Historical harness records remain evidence only for their original source and scope.
 
 The [Go scenario](../backend/internal/platform/monitoring_loop_live_test.go) uses real Telegraf 1.40.3 → trusted HTTPS application ingress → authenticated VictoriaMetrics, with operational state in disposable PostgreSQL under a non-owner runtime role. Actual event/paging worker functions run in-process. The HTTP target, gateway, requester/reviewer and recipient identities are controlled fixtures. Passing establishes this component path for recorded versions; organizational delivery, IdP, real-device/service recovery, deployment and production acceptance remain unqualified.
 
@@ -12,7 +14,7 @@ The [Go scenario](../backend/internal/platform/monitoring_loop_live_test.go) use
 | Baseline | Actual Telegraf HTTP 200 batch determines complete retained identity tags | This exact controlled measurement is understood |
 | Fault | Fresh HTTP 503 samples breach 500 for a four-second sampled window; one occurrence | Controlled server error detected; no service-availability or root-cause inference |
 | Paging acceptance | Worker sends one authenticated HTTPS request; test gateway returns 202 | Acceptance only; delivery/acknowledgement absent |
-| Replay | Stop Telegraf, send identical serialized failure batch three times via HTTPS | One occurrence/page; heartbeat/sample clocks and numeric state unchanged; repeated store writes remain separate |
+| Replay | Stop Telegraf, send identical serialized failure batch three times via HTTPS; capture retained admission state after every attempt | One occurrence/page; heartbeat/sample clocks and numeric state unchanged; exact sample/byte attempt debits and refill; repeated store writes remain separate |
 | Delivery/engagement | Unauthorized callback rejected; separate delivered/acknowledged callbacks; original deadline preserved | Callback processing for fixture recipient; no independently confirmed delivery/human engagement |
 | Response | Console acknowledgement establishes eligible owner; incident investigating → monitoring | SQL fixture actions work; source remains firing |
 | Numeric clear | Actual HTTP 200 samples satisfy separate four-second window | Same alert recovers; incident remains monitoring without restoration evidence |
@@ -70,7 +72,25 @@ python3 scripts/qualify-monitoring-loop.py --run \
 
 Omit `--run` for socket/tool/settings preflight; it contacts no database or gateway. Exit **0** requires the exact uncached live test/package pass, all nine ordered stages, no skips and successful cleanup. Exit **2** means not executed/preflight incomplete; exit **1** means attempted but failed. Timeout/interruption terminates the Go process group and records failure. After forced termination inspect the dedicated lab for remaining random resources. Failed/skipped runs never qualify the component path.
 
-JSON retains source/migration hashes, timestamps, bindings, alert/page/incident snapshots and validated store results. Tokens/passwords are excluded. This is not signed independent provenance. Retain actual image/binary digests and named reviews alongside it before accepting its limited scope. Every result keeps `full_g1_accepted: false` and `production_ready: false`.
+JSON retains source/migration hashes, timestamps, bindings, alert/page/incident snapshots and validated store results. Tokens/passwords are excluded. This is not signed independent provenance. Retain actual dependency image/version digests and named reviews alongside it before accepting its limited scope. Every result keeps `full_g1_accepted: false` and `production_ready: false`.
+
+## Evidence v2 contract and acceptance criteria
+
+The [runner](../scripts/qualify-monitoring-loop.py) emits `monitoring-loop-run-v2`. Each Go stage emits `monitoring-loop-stage-v2` with exactly `format`, `run_id`, `source_manifest_sha256`, `stage`, `recorded_at` and a nonempty `detail`. The runner generates a fresh 64-hex run identifier; stage UTC clocks must be canonical and ordered within that process's start/finish window. Previous-run stages and v1 records cannot qualify this run.
+
+| Source-level criterion | Verification | Operational limit |
+| --- | --- | --- |
+| Source identity remains stable | Hash every backend Go file, module manifest/checksum, database SQL file, runner and lab YAML before/after; compare selected Go and Telegraf executable paths/hashes | Before/after comparison is not independent signing or continuous tamper detection; store/database image custody remains a review prerequisite |
+| Installed profile is explicit | Require PostgreSQL 17, migrated schema 021, generated disposable database/runtime role, non-owner/non-superuser/non-bypass-RLS flags and separate approval identities | Standalone runtime-query/grant checks do not prove pgx transport, pooled isolation or RLS row filtering |
+| Workflow facts connect | Bind collector/policy fingerprints, asset/connector, sampled rule/windows, occurrence, notification/recipient/deadline, numeric recovery and separately retained incident assessment/closure | Controlled probe/gateway and SQL identities do not establish actual service recovery or human delivery |
+| Original input supports sampled windows | Retain complete accepted raw ingress strings with exact UTF-8 size/hash, status, sequence and post-response receipt clock; verify scope and original breach/recovery endpoints | At most 512 frames; evidence is controlled HTTP and internal-agent telemetry, not arbitrary plugin support |
+| Replay attempts consume exact credits | Bind three replay frames to their unchanged raw hash/size/normalized sample cost; derive integer sample/byte debit/refill independently from retained workspace/collector clocks and policy; require unchanged series counts | MemoryStore fixture proves validator interoperability only; live PostgreSQL reservation/concurrency qualification remains open |
+| Store observations match the resource | Require finite ordered points, the exact approved identity/scope/measurement and both 503/200 values | One-second test query supports short controlled states; the normal 60-second operator query can miss them |
+| Invalid or excessive evidence cannot pass | Reject duplicate/nonfinite/depth-over-64 JSON, missing/wrong types, foreign stages, skips, nonzero exits, failed cleanup, changed/unavailable post-run identity; bound stdout to 16 MiB and stderr to 1 MiB during a 360-second runner deadline | Pipe errors terminate the process group; stderr is retained only as consumed byte count/hash, with no raw content; forced termination can leave disposable resources |
+
+The [Go-produced synthetic fixture](../tests/integration/fixtures/monitoring-loop-stage-v2.json) tests actual serialization, normalization and quota accounting against the independent Python validator. Its scope is explicitly **SYNTHETIC**. Mocked runner success is confined to temporary files and its console output is captured by the test; it is never published as installed qualification. Real child-process tests exercise pipe limits and timeout termination without contacting infrastructure.
+
+These criteria govern the harness increment. Full G1 still requires representative supported infrastructure, real identity and paging paths, independent recipients/operators, restart/silence/duplicate failures and named release review. Approval remains open; a component test cannot grant it.
 
 For diagnosis, run the exact Go case with `-v` on the lab host using the same child-secret environment. A direct Go skip can return zero; only the runner's evidence checks qualify this component path. First execution may expose compatibility/workflow failures that compilation cannot detect.
 

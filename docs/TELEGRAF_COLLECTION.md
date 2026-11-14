@@ -1,5 +1,7 @@
 # Telegraf collection and enrollment
 
+13 November telemetry admission increment: the existing schema-021 prototype now has exact complete policy parsing, the existing 2,000-sample envelope, atomic attempted-write/series accounting, explicit permanent vs temporary capacity errors and fail-closed retained-state checks. A current-bound read-only collector view projects integer credits and withholds workspace usage from site-scoped engineers. [Runbook](TELEMETRY_ADMISSION.md), [verification](../artifacts/verification/telemetry-capacity-021.json). Native WAL quotas/disk reserve, measured capacity, live pgx/RLS/multi-replica/Telegraf/store/outage and browser/operator/G1 qualification remain open. No dependency or migration is introduced by this increment.
+
 Telegraf is the primary collector for hosts, VMware, firewalls/devices over SNMPv3 and network probes. OpenTelemetry is deferred until application traces are needed.
 
 The data path is **Telegraf → authenticated NOC ingress → local VictoriaMetrics**. PostgreSQL retains connector identity, approved configuration, sample receipts, monitoring profiles and alarm history. Raw numeric series remain in VictoriaMetrics, with a 30-day retention setting in the supplied deployment override. No raw time-series table or database migration is added; schema remains 020.
