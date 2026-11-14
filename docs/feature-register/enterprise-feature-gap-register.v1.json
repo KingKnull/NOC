@@ -60,11 +60,11 @@
     {
       "id": "NET-001",
       "feature": "Active network discovery engine",
-      "implementation": "missing",
+      "implementation": "partial",
       "priority": "P1",
       "milestone": "v1",
       "complexity": "XL",
-      "missing_functionality": "Approved bounded scans and resource identity reconciliation are absent.",
+      "missing_functionality": "Bounded independently approved literal-IP/CIDR TCP and IPv4 ICMP scans now retain runs and stage reviewed inventory; installed schema25 HTTPS/PostgreSQL evidence covers TCP/exclusions/approval/retry/adoption/RLS. Supported-estate ICMP, broader discovery protocols, stable device identity reconciliation and production acceptance remain open.",
       "acceptance_criteria": "Scan an approved subnet, respect exclusions/rate limits and stage deduplicated candidates without automatic adoption.",
       "data_requirement": "Scan plans/jobs, destination scope, observed identity and review receipts.",
       "functional_domain": "A. Discovery, topology and asset intelligence",
@@ -73,7 +73,8 @@
       "architectural_gap": true,
       "gap_kind": "architectural_gap",
       "gap_kinds": [
-        "missing_feature",
+        "partial_implementation",
+        "unqualified_feature",
         "architectural_gap"
       ],
       "technical_dependencies": [
@@ -92,7 +93,7 @@
         "Neighbor/link evidence must retain source/time/confidence and represent cycles and redundant paths."
       ],
       "api_database_requirements": {
-        "current_foundation": "Current inventory endpoints stage complete source snapshots and reviewed candidates; PostgreSQL stores workspace-scoped inventory/asset provenance. Native scanning/topology producers and graph APIs are absent.",
+        "current_foundation": "Source-neutral inventory stages reviewed candidates. Migration025 adds workspace-scoped independently approved discovery plans and retained actual probe runs with RLS, bounded destinations/exclusions/rate and authority checks. Positive observations stage candidates without automatic adoption or absence inference. Protocol-derived neighbor/topology producers and graph APIs remain absent.",
         "required_for_this_feature": "Scan plans/jobs, destination scope, observed identity and review receipts."
       },
       "related_requirement_ids": [
@@ -116,9 +117,14 @@
         "backend/internal/platform/inventory_bulk.go",
         "backend/internal/platform/inventory_test.go",
         "docs/INVENTORY_RECONCILIATION.md",
-        "docs/CONNECTOR_ENGINEERING.md"
+        "docs/CONNECTOR_ENGINEERING.md",
+        "backend/internal/discovery/discovery.go",
+        "backend/internal/platform/discovery.go",
+        "backend/db/migrations/025_network_discovery.sql",
+        "docs/NETWORK_DISCOVERY.md",
+        "docs/reports/NETWORK-DISCOVERY-VERIFICATION.md"
       ],
-      "implementation_evidence_note": "No implementation is claimed for this feature; references describe requirements and related foundations.",
+      "implementation_evidence_note": "Source and test references establish the named foundation only; installed acceptance is unproven.",
       "evidence_required_to_complete": [
         "Exact supported installation/device/protocol versions, configuration and named executor/reviewer.",
         "A reproducible trace proving this feature's acceptance criterion: Scan an approved subnet, respect exclusions/rate limits and stage deduplicated candidates without automatic adoption.",
@@ -159,7 +165,7 @@
         "Neighbor/link evidence must retain source/time/confidence and represent cycles and redundant paths."
       ],
       "api_database_requirements": {
-        "current_foundation": "Current inventory endpoints stage complete source snapshots and reviewed candidates; PostgreSQL stores workspace-scoped inventory/asset provenance. Native scanning/topology producers and graph APIs are absent.",
+        "current_foundation": "Source-neutral inventory stages reviewed candidates. Migration025 adds workspace-scoped independently approved discovery plans and retained actual probe runs with RLS, bounded destinations/exclusions/rate and authority checks. Positive observations stage candidates without automatic adoption or absence inference. Protocol-derived neighbor/topology producers and graph APIs remain absent.",
         "required_for_this_feature": "Existing snapshot/candidate/import APIs; installed provenance and conflict evidence."
       },
       "related_requirement_ids": [
@@ -183,7 +189,12 @@
         "backend/internal/platform/inventory_bulk.go",
         "backend/internal/platform/inventory_test.go",
         "docs/INVENTORY_RECONCILIATION.md",
-        "docs/CONNECTOR_ENGINEERING.md"
+        "docs/CONNECTOR_ENGINEERING.md",
+        "backend/internal/discovery/discovery.go",
+        "backend/internal/platform/discovery.go",
+        "backend/db/migrations/025_network_discovery.sql",
+        "docs/NETWORK_DISCOVERY.md",
+        "docs/reports/NETWORK-DISCOVERY-VERIFICATION.md"
       ],
       "implementation_evidence_note": "Source and test references establish the named foundation only; installed acceptance is unproven.",
       "evidence_required_to_complete": [
@@ -229,7 +240,7 @@
         "Neighbor/link evidence must retain source/time/confidence and represent cycles and redundant paths."
       ],
       "api_database_requirements": {
-        "current_foundation": "Current inventory endpoints stage complete source snapshots and reviewed candidates; PostgreSQL stores workspace-scoped inventory/asset provenance. Native scanning/topology producers and graph APIs are absent.",
+        "current_foundation": "Source-neutral inventory stages reviewed candidates. Migration025 adds workspace-scoped independently approved discovery plans and retained actual probe runs with RLS, bounded destinations/exclusions/rate and authority checks. Positive observations stage candidates without automatic adoption or absence inference. Protocol-derived neighbor/topology producers and graph APIs remain absent.",
         "required_for_this_feature": "Timestamped ARP/FDB observations, interface binding and identity candidates."
       },
       "related_requirement_ids": [
@@ -253,7 +264,12 @@
         "backend/internal/platform/inventory_bulk.go",
         "backend/internal/platform/inventory_test.go",
         "docs/INVENTORY_RECONCILIATION.md",
-        "docs/CONNECTOR_ENGINEERING.md"
+        "docs/CONNECTOR_ENGINEERING.md",
+        "backend/internal/discovery/discovery.go",
+        "backend/internal/platform/discovery.go",
+        "backend/db/migrations/025_network_discovery.sql",
+        "docs/NETWORK_DISCOVERY.md",
+        "docs/reports/NETWORK-DISCOVERY-VERIFICATION.md"
       ],
       "implementation_evidence_note": "No implementation is claimed for this feature; references describe requirements and related foundations.",
       "evidence_required_to_complete": [
@@ -299,7 +315,7 @@
         "Neighbor/link evidence must retain source/time/confidence and represent cycles and redundant paths."
       ],
       "api_database_requirements": {
-        "current_foundation": "Current inventory endpoints stage complete source snapshots and reviewed candidates; PostgreSQL stores workspace-scoped inventory/asset provenance. Native scanning/topology producers and graph APIs are absent.",
+        "current_foundation": "Source-neutral inventory stages reviewed candidates. Migration025 adds workspace-scoped independently approved discovery plans and retained actual probe runs with RLS, bounded destinations/exclusions/rate and authority checks. Positive observations stage candidates without automatic adoption or absence inference. Protocol-derived neighbor/topology producers and graph APIs remain absent.",
         "required_for_this_feature": "Neighbor observations with protocol, chassis/port identities and freshness."
       },
       "related_requirement_ids": [
@@ -323,7 +339,12 @@
         "backend/internal/platform/inventory_bulk.go",
         "backend/internal/platform/inventory_test.go",
         "docs/INVENTORY_RECONCILIATION.md",
-        "docs/CONNECTOR_ENGINEERING.md"
+        "docs/CONNECTOR_ENGINEERING.md",
+        "backend/internal/discovery/discovery.go",
+        "backend/internal/platform/discovery.go",
+        "backend/db/migrations/025_network_discovery.sql",
+        "docs/NETWORK_DISCOVERY.md",
+        "docs/reports/NETWORK-DISCOVERY-VERIFICATION.md"
       ],
       "implementation_evidence_note": "No implementation is claimed for this feature; references describe requirements and related foundations.",
       "evidence_required_to_complete": [
@@ -369,7 +390,7 @@
         "Neighbor/link evidence must retain source/time/confidence and represent cycles and redundant paths."
       ],
       "api_database_requirements": {
-        "current_foundation": "Current inventory endpoints stage complete source snapshots and reviewed candidates; PostgreSQL stores workspace-scoped inventory/asset provenance. Native scanning/topology producers and graph APIs are absent.",
+        "current_foundation": "Source-neutral inventory stages reviewed candidates. Migration025 adds workspace-scoped independently approved discovery plans and retained actual probe runs with RLS, bounded destinations/exclusions/rate and authority checks. Positive observations stage candidates without automatic adoption or absence inference. Protocol-derived neighbor/topology producers and graph APIs remain absent.",
         "required_for_this_feature": "Versioned interface/link/circuit entities and scoped graph queries."
       },
       "related_requirement_ids": [
@@ -393,7 +414,12 @@
         "backend/internal/platform/inventory_bulk.go",
         "backend/internal/platform/inventory_test.go",
         "docs/INVENTORY_RECONCILIATION.md",
-        "docs/CONNECTOR_ENGINEERING.md"
+        "docs/CONNECTOR_ENGINEERING.md",
+        "backend/internal/discovery/discovery.go",
+        "backend/internal/platform/discovery.go",
+        "backend/db/migrations/025_network_discovery.sql",
+        "docs/NETWORK_DISCOVERY.md",
+        "docs/reports/NETWORK-DISCOVERY-VERIFICATION.md"
       ],
       "implementation_evidence_note": "No implementation is claimed for this feature; references describe requirements and related foundations.",
       "evidence_required_to_complete": [
@@ -436,7 +462,7 @@
         "Neighbor/link evidence must retain source/time/confidence and represent cycles and redundant paths."
       ],
       "api_database_requirements": {
-        "current_foundation": "Current inventory endpoints stage complete source snapshots and reviewed candidates; PostgreSQL stores workspace-scoped inventory/asset provenance. Native scanning/topology producers and graph APIs are absent.",
+        "current_foundation": "Source-neutral inventory stages reviewed candidates. Migration025 adds workspace-scoped independently approved discovery plans and retained actual probe runs with RLS, bounded destinations/exclusions/rate and authority checks. Positive observations stage candidates without automatic adoption or absence inference. Protocol-derived neighbor/topology producers and graph APIs remain absent.",
         "required_for_this_feature": "Existing candidate decisions and asset/source bindings; authority test traces."
       },
       "related_requirement_ids": [
@@ -460,7 +486,12 @@
         "backend/internal/platform/inventory_bulk.go",
         "backend/internal/platform/inventory_test.go",
         "docs/INVENTORY_RECONCILIATION.md",
-        "docs/CONNECTOR_ENGINEERING.md"
+        "docs/CONNECTOR_ENGINEERING.md",
+        "backend/internal/discovery/discovery.go",
+        "backend/internal/platform/discovery.go",
+        "backend/db/migrations/025_network_discovery.sql",
+        "docs/NETWORK_DISCOVERY.md",
+        "docs/reports/NETWORK-DISCOVERY-VERIFICATION.md"
       ],
       "implementation_evidence_note": "Source and test references establish the named foundation only; installed acceptance is unproven.",
       "evidence_required_to_complete": [
@@ -505,7 +536,7 @@
         "Neighbor/link evidence must retain source/time/confidence and represent cycles and redundant paths."
       ],
       "api_database_requirements": {
-        "current_foundation": "Current inventory endpoints stage complete source snapshots and reviewed candidates; PostgreSQL stores workspace-scoped inventory/asset provenance. Native scanning/topology producers and graph APIs are absent.",
+        "current_foundation": "Source-neutral inventory stages reviewed candidates. Migration025 adds workspace-scoped independently approved discovery plans and retained actual probe runs with RLS, bounded destinations/exclusions/rate and authority checks. Positive observations stage candidates without automatic adoption or absence inference. Protocol-derived neighbor/topology producers and graph APIs remain absent.",
         "required_for_this_feature": "Temporal graph snapshots, edge validity intervals and scoped diff API."
       },
       "related_requirement_ids": [
@@ -529,7 +560,12 @@
         "backend/internal/platform/inventory_bulk.go",
         "backend/internal/platform/inventory_test.go",
         "docs/INVENTORY_RECONCILIATION.md",
-        "docs/CONNECTOR_ENGINEERING.md"
+        "docs/CONNECTOR_ENGINEERING.md",
+        "backend/internal/discovery/discovery.go",
+        "backend/internal/platform/discovery.go",
+        "backend/db/migrations/025_network_discovery.sql",
+        "docs/NETWORK_DISCOVERY.md",
+        "docs/reports/NETWORK-DISCOVERY-VERIFICATION.md"
       ],
       "implementation_evidence_note": "No implementation is claimed for this feature; references describe requirements and related foundations.",
       "evidence_required_to_complete": [
@@ -577,7 +613,7 @@
         "Neighbor/link evidence must retain source/time/confidence and represent cycles and redundant paths."
       ],
       "api_database_requirements": {
-        "current_foundation": "Current inventory endpoints stage complete source snapshots and reviewed candidates; PostgreSQL stores workspace-scoped inventory/asset provenance. Native scanning/topology producers and graph APIs are absent.",
+        "current_foundation": "Source-neutral inventory stages reviewed candidates. Migration025 adds workspace-scoped independently approved discovery plans and retained actual probe runs with RLS, bounded destinations/exclusions/rate and authority checks. Positive observations stage candidates without automatic adoption or absence inference. Protocol-derived neighbor/topology producers and graph APIs remain absent.",
         "required_for_this_feature": "Topology reconciliation jobs, graph versions and node/edge evidence."
       },
       "related_requirement_ids": [
@@ -601,7 +637,12 @@
         "backend/internal/platform/inventory_bulk.go",
         "backend/internal/platform/inventory_test.go",
         "docs/INVENTORY_RECONCILIATION.md",
-        "docs/CONNECTOR_ENGINEERING.md"
+        "docs/CONNECTOR_ENGINEERING.md",
+        "backend/internal/discovery/discovery.go",
+        "backend/internal/platform/discovery.go",
+        "backend/db/migrations/025_network_discovery.sql",
+        "docs/NETWORK_DISCOVERY.md",
+        "docs/reports/NETWORK-DISCOVERY-VERIFICATION.md"
       ],
       "implementation_evidence_note": "No implementation is claimed for this feature; references describe requirements and related foundations.",
       "evidence_required_to_complete": [
@@ -646,7 +687,7 @@
         "Neighbor/link evidence must retain source/time/confidence and represent cycles and redundant paths."
       ],
       "api_database_requirements": {
-        "current_foundation": "Current inventory endpoints stage complete source snapshots and reviewed candidates; PostgreSQL stores workspace-scoped inventory/asset provenance. Native scanning/topology producers and graph APIs are absent.",
+        "current_foundation": "Source-neutral inventory stages reviewed candidates. Migration025 adds workspace-scoped independently approved discovery plans and retained actual probe runs with RLS, bounded destinations/exclusions/rate and authority checks. Positive observations stage candidates without automatic adoption or absence inference. Protocol-derived neighbor/topology producers and graph APIs remain absent.",
         "required_for_this_feature": "Path groups, failure domains and versioned reachability evaluation."
       },
       "related_requirement_ids": [
@@ -670,7 +711,12 @@
         "backend/internal/platform/inventory_bulk.go",
         "backend/internal/platform/inventory_test.go",
         "docs/INVENTORY_RECONCILIATION.md",
-        "docs/CONNECTOR_ENGINEERING.md"
+        "docs/CONNECTOR_ENGINEERING.md",
+        "backend/internal/discovery/discovery.go",
+        "backend/internal/platform/discovery.go",
+        "backend/db/migrations/025_network_discovery.sql",
+        "docs/NETWORK_DISCOVERY.md",
+        "docs/reports/NETWORK-DISCOVERY-VERIFICATION.md"
       ],
       "implementation_evidence_note": "No implementation is claimed for this feature; references describe requirements and related foundations.",
       "evidence_required_to_complete": [
@@ -717,7 +763,7 @@
         "Neighbor/link evidence must retain source/time/confidence and represent cycles and redundant paths."
       ],
       "api_database_requirements": {
-        "current_foundation": "Current inventory endpoints stage complete source snapshots and reviewed candidates; PostgreSQL stores workspace-scoped inventory/asset provenance. Native scanning/topology producers and graph APIs are absent.",
+        "current_foundation": "Source-neutral inventory stages reviewed candidates. Migration025 adds workspace-scoped independently approved discovery plans and retained actual probe runs with RLS, bounded destinations/exclusions/rate and authority checks. Positive observations stage candidates without automatic adoption or absence inference. Protocol-derived neighbor/topology producers and graph APIs remain absent.",
         "required_for_this_feature": "vCenter resource bindings, lifecycle events and migration relationship history."
       },
       "related_requirement_ids": [
@@ -741,7 +787,12 @@
         "backend/internal/platform/inventory_bulk.go",
         "backend/internal/platform/inventory_test.go",
         "docs/INVENTORY_RECONCILIATION.md",
-        "docs/CONNECTOR_ENGINEERING.md"
+        "docs/CONNECTOR_ENGINEERING.md",
+        "backend/internal/discovery/discovery.go",
+        "backend/internal/platform/discovery.go",
+        "backend/db/migrations/025_network_discovery.sql",
+        "docs/NETWORK_DISCOVERY.md",
+        "docs/reports/NETWORK-DISCOVERY-VERIFICATION.md"
       ],
       "implementation_evidence_note": "Source and test references establish the named foundation only; installed acceptance is unproven.",
       "evidence_required_to_complete": [
@@ -788,7 +839,7 @@
         "Neighbor/link evidence must retain source/time/confidence and represent cycles and redundant paths."
       ],
       "api_database_requirements": {
-        "current_foundation": "Current inventory endpoints stage complete source snapshots and reviewed candidates; PostgreSQL stores workspace-scoped inventory/asset provenance. Native scanning/topology producers and graph APIs are absent.",
+        "current_foundation": "Source-neutral inventory stages reviewed candidates. Migration025 adds workspace-scoped independently approved discovery plans and retained actual probe runs with RLS, bounded destinations/exclusions/rate and authority checks. Positive observations stage candidates without automatic adoption or absence inference. Protocol-derived neighbor/topology producers and graph APIs remain absent.",
         "required_for_this_feature": "Connector-specific resource snapshots mapped to stable source-neutral candidates."
       },
       "related_requirement_ids": [
@@ -812,7 +863,12 @@
         "backend/internal/platform/inventory_bulk.go",
         "backend/internal/platform/inventory_test.go",
         "docs/INVENTORY_RECONCILIATION.md",
-        "docs/CONNECTOR_ENGINEERING.md"
+        "docs/CONNECTOR_ENGINEERING.md",
+        "backend/internal/discovery/discovery.go",
+        "backend/internal/platform/discovery.go",
+        "backend/db/migrations/025_network_discovery.sql",
+        "docs/NETWORK_DISCOVERY.md",
+        "docs/reports/NETWORK-DISCOVERY-VERIFICATION.md"
       ],
       "implementation_evidence_note": "No implementation is claimed for this feature; references describe requirements and related foundations.",
       "evidence_required_to_complete": [
@@ -857,7 +913,7 @@
         "Neighbor/link evidence must retain source/time/confidence and represent cycles and redundant paths."
       ],
       "api_database_requirements": {
-        "current_foundation": "Current inventory endpoints stage complete source snapshots and reviewed candidates; PostgreSQL stores workspace-scoped inventory/asset provenance. Native scanning/topology producers and graph APIs are absent.",
+        "current_foundation": "Source-neutral inventory stages reviewed candidates. Migration025 adds workspace-scoped independently approved discovery plans and retained actual probe runs with RLS, bounded destinations/exclusions/rate and authority checks. Positive observations stage candidates without automatic adoption or absence inference. Protocol-derived neighbor/topology producers and graph APIs remain absent.",
         "required_for_this_feature": "Hyper-V capability/version profile and host/VM/cluster resource bindings."
       },
       "related_requirement_ids": [
@@ -881,7 +937,12 @@
         "backend/internal/platform/inventory_bulk.go",
         "backend/internal/platform/inventory_test.go",
         "docs/INVENTORY_RECONCILIATION.md",
-        "docs/CONNECTOR_ENGINEERING.md"
+        "docs/CONNECTOR_ENGINEERING.md",
+        "backend/internal/discovery/discovery.go",
+        "backend/internal/platform/discovery.go",
+        "backend/db/migrations/025_network_discovery.sql",
+        "docs/NETWORK_DISCOVERY.md",
+        "docs/reports/NETWORK-DISCOVERY-VERIFICATION.md"
       ],
       "implementation_evidence_note": "No implementation is claimed for this feature; references describe requirements and related foundations.",
       "evidence_required_to_complete": [
@@ -926,7 +987,7 @@
         "Neighbor/link evidence must retain source/time/confidence and represent cycles and redundant paths."
       ],
       "api_database_requirements": {
-        "current_foundation": "Current inventory endpoints stage complete source snapshots and reviewed candidates; PostgreSQL stores workspace-scoped inventory/asset provenance. Native scanning/topology producers and graph APIs are absent.",
+        "current_foundation": "Source-neutral inventory stages reviewed candidates. Migration025 adds workspace-scoped independently approved discovery plans and retained actual probe runs with RLS, bounded destinations/exclusions/rate and authority checks. Positive observations stage candidates without automatic adoption or absence inference. Protocol-derived neighbor/topology producers and graph APIs remain absent.",
         "required_for_this_feature": "Cluster/node/guest identities, API permissions and lifecycle snapshots."
       },
       "related_requirement_ids": [
@@ -950,7 +1011,12 @@
         "backend/internal/platform/inventory_bulk.go",
         "backend/internal/platform/inventory_test.go",
         "docs/INVENTORY_RECONCILIATION.md",
-        "docs/CONNECTOR_ENGINEERING.md"
+        "docs/CONNECTOR_ENGINEERING.md",
+        "backend/internal/discovery/discovery.go",
+        "backend/internal/platform/discovery.go",
+        "backend/db/migrations/025_network_discovery.sql",
+        "docs/NETWORK_DISCOVERY.md",
+        "docs/reports/NETWORK-DISCOVERY-VERIFICATION.md"
       ],
       "implementation_evidence_note": "No implementation is claimed for this feature; references describe requirements and related foundations.",
       "evidence_required_to_complete": [
@@ -996,7 +1062,7 @@
         "Neighbor/link evidence must retain source/time/confidence and represent cycles and redundant paths."
       ],
       "api_database_requirements": {
-        "current_foundation": "Current inventory endpoints stage complete source snapshots and reviewed candidates; PostgreSQL stores workspace-scoped inventory/asset provenance. Native scanning/topology producers and graph APIs are absent.",
+        "current_foundation": "Source-neutral inventory stages reviewed candidates. Migration025 adds workspace-scoped independently approved discovery plans and retained actual probe runs with RLS, bounded destinations/exclusions/rate and authority checks. Positive observations stage candidates without automatic adoption or absence inference. Protocol-derived neighbor/topology producers and graph APIs remain absent.",
         "required_for_this_feature": "Runtime scopes, image/container identities and lifecycle retention rules."
       },
       "related_requirement_ids": [
@@ -1020,7 +1086,12 @@
         "backend/internal/platform/inventory_bulk.go",
         "backend/internal/platform/inventory_test.go",
         "docs/INVENTORY_RECONCILIATION.md",
-        "docs/CONNECTOR_ENGINEERING.md"
+        "docs/CONNECTOR_ENGINEERING.md",
+        "backend/internal/discovery/discovery.go",
+        "backend/internal/platform/discovery.go",
+        "backend/db/migrations/025_network_discovery.sql",
+        "docs/NETWORK_DISCOVERY.md",
+        "docs/reports/NETWORK-DISCOVERY-VERIFICATION.md"
       ],
       "implementation_evidence_note": "No implementation is claimed for this feature; references describe requirements and related foundations.",
       "evidence_required_to_complete": [
@@ -1066,7 +1137,7 @@
         "Neighbor/link evidence must retain source/time/confidence and represent cycles and redundant paths."
       ],
       "api_database_requirements": {
-        "current_foundation": "Current inventory endpoints stage complete source snapshots and reviewed candidates; PostgreSQL stores workspace-scoped inventory/asset provenance. Native scanning/topology producers and graph APIs are absent.",
+        "current_foundation": "Source-neutral inventory stages reviewed candidates. Migration025 adds workspace-scoped independently approved discovery plans and retained actual probe runs with RLS, bounded destinations/exclusions/rate and authority checks. Positive observations stage candidates without automatic adoption or absence inference. Protocol-derived neighbor/topology producers and graph APIs remain absent.",
         "required_for_this_feature": "Cluster UIDs, resource versions, workload relationships and replay cursors."
       },
       "related_requirement_ids": [
@@ -1090,7 +1161,12 @@
         "backend/internal/platform/inventory_bulk.go",
         "backend/internal/platform/inventory_test.go",
         "docs/INVENTORY_RECONCILIATION.md",
-        "docs/CONNECTOR_ENGINEERING.md"
+        "docs/CONNECTOR_ENGINEERING.md",
+        "backend/internal/discovery/discovery.go",
+        "backend/internal/platform/discovery.go",
+        "backend/db/migrations/025_network_discovery.sql",
+        "docs/NETWORK_DISCOVERY.md",
+        "docs/reports/NETWORK-DISCOVERY-VERIFICATION.md"
       ],
       "implementation_evidence_note": "No implementation is claimed for this feature; references describe requirements and related foundations.",
       "evidence_required_to_complete": [
@@ -1136,7 +1212,7 @@
         "Neighbor/link evidence must retain source/time/confidence and represent cycles and redundant paths."
       ],
       "api_database_requirements": {
-        "current_foundation": "Current inventory endpoints stage complete source snapshots and reviewed candidates; PostgreSQL stores workspace-scoped inventory/asset provenance. Native scanning/topology producers and graph APIs are absent.",
+        "current_foundation": "Source-neutral inventory stages reviewed candidates. Migration025 adds workspace-scoped independently approved discovery plans and retained actual probe runs with RLS, bounded destinations/exclusions/rate and authority checks. Positive observations stage candidates without automatic adoption or absence inference. Protocol-derived neighbor/topology producers and graph APIs remain absent.",
         "required_for_this_feature": "External object/version mappings, field ownership and reviewed sync receipts."
       },
       "related_requirement_ids": [
@@ -1160,7 +1236,12 @@
         "backend/internal/platform/inventory_bulk.go",
         "backend/internal/platform/inventory_test.go",
         "docs/INVENTORY_RECONCILIATION.md",
-        "docs/CONNECTOR_ENGINEERING.md"
+        "docs/CONNECTOR_ENGINEERING.md",
+        "backend/internal/discovery/discovery.go",
+        "backend/internal/platform/discovery.go",
+        "backend/db/migrations/025_network_discovery.sql",
+        "docs/NETWORK_DISCOVERY.md",
+        "docs/reports/NETWORK-DISCOVERY-VERIFICATION.md"
       ],
       "implementation_evidence_note": "No implementation is claimed for this feature; references describe requirements and related foundations.",
       "evidence_required_to_complete": [
@@ -1206,7 +1287,7 @@
         "Neighbor/link evidence must retain source/time/confidence and represent cycles and redundant paths."
       ],
       "api_database_requirements": {
-        "current_foundation": "Current inventory endpoints stage complete source snapshots and reviewed candidates; PostgreSQL stores workspace-scoped inventory/asset provenance. Native scanning/topology producers and graph APIs are absent.",
+        "current_foundation": "Source-neutral inventory stages reviewed candidates. Migration025 adds workspace-scoped independently approved discovery plans and retained actual probe runs with RLS, bounded destinations/exclusions/rate and authority checks. Positive observations stage candidates without automatic adoption or absence inference. Protocol-derived neighbor/topology producers and graph APIs remain absent.",
         "required_for_this_feature": "Typed relationship provenance, validity intervals and reconciliation proposals."
       },
       "related_requirement_ids": [
@@ -1230,7 +1311,12 @@
         "backend/internal/platform/inventory_bulk.go",
         "backend/internal/platform/inventory_test.go",
         "docs/INVENTORY_RECONCILIATION.md",
-        "docs/CONNECTOR_ENGINEERING.md"
+        "docs/CONNECTOR_ENGINEERING.md",
+        "backend/internal/discovery/discovery.go",
+        "backend/internal/platform/discovery.go",
+        "backend/db/migrations/025_network_discovery.sql",
+        "docs/NETWORK_DISCOVERY.md",
+        "docs/reports/NETWORK-DISCOVERY-VERIFICATION.md"
       ],
       "implementation_evidence_note": "Source and test references establish the named foundation only; installed acceptance is unproven.",
       "evidence_required_to_complete": [
@@ -1275,7 +1361,7 @@
         "Neighbor/link evidence must retain source/time/confidence and represent cycles and redundant paths."
       ],
       "api_database_requirements": {
-        "current_foundation": "Current inventory endpoints stage complete source snapshots and reviewed candidates; PostgreSQL stores workspace-scoped inventory/asset provenance. Native scanning/topology producers and graph APIs are absent.",
+        "current_foundation": "Source-neutral inventory stages reviewed candidates. Migration025 adds workspace-scoped independently approved discovery plans and retained actual probe runs with RLS, bounded destinations/exclusions/rate and authority checks. Positive observations stage candidates without automatic adoption or absence inference. Protocol-derived neighbor/topology producers and graph APIs remain absent.",
         "required_for_this_feature": "Asset lifecycle metadata, source validity and renewal obligations."
       },
       "related_requirement_ids": [
@@ -1299,7 +1385,12 @@
         "backend/internal/platform/inventory_bulk.go",
         "backend/internal/platform/inventory_test.go",
         "docs/INVENTORY_RECONCILIATION.md",
-        "docs/CONNECTOR_ENGINEERING.md"
+        "docs/CONNECTOR_ENGINEERING.md",
+        "backend/internal/discovery/discovery.go",
+        "backend/internal/platform/discovery.go",
+        "backend/db/migrations/025_network_discovery.sql",
+        "docs/NETWORK_DISCOVERY.md",
+        "docs/reports/NETWORK-DISCOVERY-VERIFICATION.md"
       ],
       "implementation_evidence_note": "No implementation is claimed for this feature; references describe requirements and related foundations.",
       "evidence_required_to_complete": [
@@ -1345,7 +1436,7 @@
         "Neighbor/link evidence must retain source/time/confidence and represent cycles and redundant paths."
       ],
       "api_database_requirements": {
-        "current_foundation": "Current inventory endpoints stage complete source snapshots and reviewed candidates; PostgreSQL stores workspace-scoped inventory/asset provenance. Native scanning/topology producers and graph APIs are absent.",
+        "current_foundation": "Source-neutral inventory stages reviewed candidates. Migration025 adds workspace-scoped independently approved discovery plans and retained actual probe runs with RLS, bounded destinations/exclusions/rate and authority checks. Positive observations stage candidates without automatic adoption or absence inference. Protocol-derived neighbor/topology producers and graph APIs remain absent.",
         "required_for_this_feature": "Diagnostic plan/receipt and time-bound path evidence linked to topology."
       },
       "related_requirement_ids": [
@@ -1369,7 +1460,12 @@
         "backend/internal/platform/inventory_bulk.go",
         "backend/internal/platform/inventory_test.go",
         "docs/INVENTORY_RECONCILIATION.md",
-        "docs/CONNECTOR_ENGINEERING.md"
+        "docs/CONNECTOR_ENGINEERING.md",
+        "backend/internal/discovery/discovery.go",
+        "backend/internal/platform/discovery.go",
+        "backend/db/migrations/025_network_discovery.sql",
+        "docs/NETWORK_DISCOVERY.md",
+        "docs/reports/NETWORK-DISCOVERY-VERIFICATION.md"
       ],
       "implementation_evidence_note": "No implementation is claimed for this feature; references describe requirements and related foundations.",
       "evidence_required_to_complete": [
@@ -1415,7 +1511,7 @@
         "Neighbor/link evidence must retain source/time/confidence and represent cycles and redundant paths."
       ],
       "api_database_requirements": {
-        "current_foundation": "Current inventory endpoints stage complete source snapshots and reviewed candidates; PostgreSQL stores workspace-scoped inventory/asset provenance. Native scanning/topology producers and graph APIs are absent.",
+        "current_foundation": "Source-neutral inventory stages reviewed candidates. Migration025 adds workspace-scoped independently approved discovery plans and retained actual probe runs with RLS, bounded destinations/exclusions/rate and authority checks. Positive observations stage candidates without automatic adoption or absence inference. Protocol-derived neighbor/topology producers and graph APIs remain absent.",
         "required_for_this_feature": "Account scopes, cloud resource IDs and reviewed lifecycle snapshots."
       },
       "related_requirement_ids": [
@@ -1439,7 +1535,12 @@
         "backend/internal/platform/inventory_bulk.go",
         "backend/internal/platform/inventory_test.go",
         "docs/INVENTORY_RECONCILIATION.md",
-        "docs/CONNECTOR_ENGINEERING.md"
+        "docs/CONNECTOR_ENGINEERING.md",
+        "backend/internal/discovery/discovery.go",
+        "backend/internal/platform/discovery.go",
+        "backend/db/migrations/025_network_discovery.sql",
+        "docs/NETWORK_DISCOVERY.md",
+        "docs/reports/NETWORK-DISCOVERY-VERIFICATION.md"
       ],
       "implementation_evidence_note": "No implementation is claimed for this feature; references describe requirements and related foundations.",
       "evidence_required_to_complete": [
@@ -1486,7 +1587,7 @@
         "Neighbor/link evidence must retain source/time/confidence and represent cycles and redundant paths."
       ],
       "api_database_requirements": {
-        "current_foundation": "Current inventory endpoints stage complete source snapshots and reviewed candidates; PostgreSQL stores workspace-scoped inventory/asset provenance. Native scanning/topology producers and graph APIs are absent.",
+        "current_foundation": "Source-neutral inventory stages reviewed candidates. Migration025 adds workspace-scoped independently approved discovery plans and retained actual probe runs with RLS, bounded destinations/exclusions/rate and authority checks. Positive observations stage candidates without automatic adoption or absence inference. Protocol-derived neighbor/topology producers and graph APIs remain absent.",
         "required_for_this_feature": "Prefixes, addresses, allocation ownership, utilization and conflict evidence."
       },
       "related_requirement_ids": [
@@ -1510,7 +1611,12 @@
         "backend/internal/platform/inventory_bulk.go",
         "backend/internal/platform/inventory_test.go",
         "docs/INVENTORY_RECONCILIATION.md",
-        "docs/CONNECTOR_ENGINEERING.md"
+        "docs/CONNECTOR_ENGINEERING.md",
+        "backend/internal/discovery/discovery.go",
+        "backend/internal/platform/discovery.go",
+        "backend/db/migrations/025_network_discovery.sql",
+        "docs/NETWORK_DISCOVERY.md",
+        "docs/reports/NETWORK-DISCOVERY-VERIFICATION.md"
       ],
       "implementation_evidence_note": "No implementation is claimed for this feature; references describe requirements and related foundations.",
       "evidence_required_to_complete": [
@@ -1555,7 +1661,7 @@
         "Neighbor/link evidence must retain source/time/confidence and represent cycles and redundant paths."
       ],
       "api_database_requirements": {
-        "current_foundation": "Current inventory endpoints stage complete source snapshots and reviewed candidates; PostgreSQL stores workspace-scoped inventory/asset provenance. Native scanning/topology producers and graph APIs are absent.",
+        "current_foundation": "Source-neutral inventory stages reviewed candidates. Migration025 adds workspace-scoped independently approved discovery plans and retained actual probe runs with RLS, bounded destinations/exclusions/rate and authority checks. Positive observations stage candidates without automatic adoption or absence inference. Protocol-derived neighbor/topology producers and graph APIs remain absent.",
         "required_for_this_feature": "Existing snapshot/batch/candidate version and import outcome records."
       },
       "related_requirement_ids": [
@@ -1579,7 +1685,12 @@
         "backend/internal/platform/inventory_bulk.go",
         "backend/internal/platform/inventory_test.go",
         "docs/INVENTORY_RECONCILIATION.md",
-        "docs/CONNECTOR_ENGINEERING.md"
+        "docs/CONNECTOR_ENGINEERING.md",
+        "backend/internal/discovery/discovery.go",
+        "backend/internal/platform/discovery.go",
+        "backend/db/migrations/025_network_discovery.sql",
+        "docs/NETWORK_DISCOVERY.md",
+        "docs/reports/NETWORK-DISCOVERY-VERIFICATION.md"
       ],
       "implementation_evidence_note": "Source and test references establish the named foundation only; installed acceptance is unproven.",
       "evidence_required_to_complete": [

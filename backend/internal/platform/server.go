@@ -21,6 +21,7 @@ import (
 	"github.com/coreos/go-oidc/v3/oidc"
 	"golang.org/x/oauth2"
 	"noc.local/platform/internal/evidence"
+	"noc.local/platform/internal/sentinel"
 )
 
 type Server struct {
@@ -31,6 +32,7 @@ type Server struct {
 	OAuth                    *oauth2.Config
 	Telemetry                TelemetryStore
 	Logs                     *LogRuntime
+	Sentinel                 *SentinelRuntime
 	TelemetryCapacity        TelemetryCapacityPolicy
 	CollectorRepairPublicKey ed25519.PublicKey
 	instrumentation          *processMetrics
@@ -94,8 +96,14 @@ func NewServer(ctx context.Context, cfg Config, store *Store, auth *Auth) (*Serv
 	if cfg.AuthMode == "local" && !cfg.Dev {
 		return nil, fmt.Errorf("native password login is a development profile; configure local OIDC for production")
 	}
+	s.Sentinel, err = sentinelRuntimeForConfig(cfg)
+	if err != nil {
+		return nil, err
+	}
 	s.mux = http.NewServeMux()
 	s.registerLogRoutes()
+	s.registerDiscoveryRoutes()
+	s.RegisterSentinelRoutes()
 	s.mux.HandleFunc("GET /health/live", func(w http.ResponseWriter, r *http.Request) {
 		respond(w, 200, Object{"status": "ok", "version": "0.1.0"})
 	})
@@ -168,6 +176,16 @@ func NewServer(ctx context.Context, cfg Config, store *Store, auth *Auth) (*Serv
 	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/shared-views/{id}/history", s.sharedViewHistory)
 	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/command-center", s.commandCenter)
 	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/alerts/{id}/response", s.alertResponseContext)
+	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/alerts/{id}/network", func(w http.ResponseWriter, r *http.Request) {
+		r.SetPathValue("kind", "alerts")
+		s.responseNetwork(w, r)
+	})
+	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/incidents/{id}/network", func(w http.ResponseWriter, r *http.Request) {
+		r.SetPathValue("kind", "incidents")
+		s.responseNetwork(w, r)
+	})
+	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/network/sources/{id}", s.sourceNetworkEvidence)
+	s.mux.HandleFunc("POST /api/v1/workspaces/{ws}/network/findings/{id}/{action}", s.networkFindingAction)
 	s.mux.HandleFunc("POST /api/v1/workspaces/{ws}/alerts/bulk-triage", s.bulkAlertTriage)
 	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/incidents/{id}/response", s.incidentResponseContext)
 	s.mux.HandleFunc("POST /api/v1/workspaces/{ws}/incidents/{id}/outcome-propose", s.incidentOutcome)
@@ -247,6 +265,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	bodyLimit := int64(262144)
 	if _, pattern := s.mux.Handler(r); pattern == metricBacktestRoute {
 		bodyLimit = maxMetricBacktestBody
+	} else if pattern == "POST /api/v1/sentinel/{ws}/agents/{id}/samples" {
+		bodyLimit = sentinel.MaxSampleBytes
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, bodyLimit)
 	w.Header().Set("X-Content-Type-Options", "nosniff")

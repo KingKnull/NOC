@@ -4,7 +4,7 @@ Initial catalogue source review: 2026-11-05; latest catalogue update: 2026-11-14
 
 Consolidated inventory of the supplied enterprise gap audit, current source implementations, original F-001–F-045 requirements and AC-01–AC-44 release gates. Optional expansions remain explicit; no production capability or vendor compatibility is certified.
 
-This register contains **309 features**: 59 implemented foundations, 76 partial implementations and 174 missing features. All remain unqualified for their full declared release scope. Architectural gaps are an additional classification, not a fourth mutually exclusive implementation state.
+This register contains **309 features**: 59 implemented foundations, 77 partial implementations and 173 missing features. All remain unqualified for their full declared release scope. Architectural gaps are an additional classification, not a fourth mutually exclusive implementation state.
 
 The [complete JSON](feature-register/enterprise-feature-gap-register.v1.json) and [CSV](feature-register/enterprise-feature-gap-register.v1.csv) contain every requested field for every row: dependencies, security, API/database work, acceptance, milestone, complexity, competitive reference and completion evidence. The [catalogue](feature-register/catalogue.json) is the editable source; regenerate with `python3 scripts/generate-feature-register.py` and verify with `python3 scripts/generate-feature-register.py --check`. The [current validation record](../artifacts/verification/telemetry-workload-021.json) records artifact identities and the limits of these checks. The [initial 5 November validation](../artifacts/verification/enterprise-feature-register-020.json) remains historical evidence for that catalogue snapshot.
 
@@ -62,7 +62,7 @@ Counts include the operating-assurance and qualification activities retained in 
 
 | Engine | Implemented foundations | Partial | Missing | Total | Architectural gaps |
 | --- | --- | --- | --- | --- | --- |
-| Discovery | 3 | 2 | 17 | 22 | 4 |
+| Discovery | 3 | 3 | 16 | 22 | 4 |
 | Monitoring | 14 | 16 | 54 | 84 | 3 |
 | Intelligence | 2 | 8 | 30 | 40 | 5 |
 | Operations | 30 | 19 | 51 | 100 | 4 |
@@ -80,7 +80,7 @@ The [current project gap audit](../docs/PROJECT_GAP_AUDIT.md) is the decision vi
 
 | ID | Feature | Implementation | Gap to close | Priority / milestone | Complexity |
 | --- | --- | --- | --- | --- | --- |
-| NET-001 | Active network discovery engine | missing | Approved bounded scans and resource identity reconciliation are absent. | P1 / v1 | XL |
+| NET-001 | Active network discovery engine | partial | Bounded independently approved literal-IP/CIDR TCP and IPv4 ICMP scans now retain runs and stage reviewed inventory; installed schema25 HTTPS/PostgreSQL evidence covers TCP/exclusions/approval/retry/adoption/RLS. Supported-estate ICMP, broader discovery protocols, stable device identity reconciliation and production acceptance remain open. | P1 / v1 | XL |
 | NET-002 | Reviewed source-neutral inventory import | implemented | Installed source ingestion, absence semantics and operator review remain unqualified. | P0 / Pilot | M |
 | NET-003 | ARP and MAC discovery | missing | No protocol-derived ARP/MAC acquisition or endpoint reconciliation. | P1 / v1 | L |
 | NET-004 | LLDP and CDP neighbor discovery | missing | No neighbor acquisition or qualified chassis/port mapping. | P1 / v1 | L |

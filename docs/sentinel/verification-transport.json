@@ -1,0 +1,155 @@
+{
+  "component": "AETHER SENTINEL native Linux identity/encrypted sample outbox/mTLS runtime",
+  "recorded_at": "2026-11-14T18:29:13.493667+00:00",
+  "implementation": "IMPLEMENTED",
+  "verification": "PASSED",
+  "qualification": "UNQUALIFIED",
+  "blocker": "NONE within endpoint component scope; central installed qualification and renewal remain dependencies",
+  "scope": "Explicit endpoint enrollment, persistent private identity, encrypted bounded sample queue, mTLS/strict receipt client, managed configuration/heartbeat runtime and native system collection; full endpoint/platform qualification unfinished",
+  "source_head": "2858aebde7891a7363618327628297792c544523",
+  "source_state": "Working tree; concurrent unrelated work preserved",
+  "source_sha256": {
+    "backend/cmd/aether-sentinel/main.go": "ff785221f503a594cce5d44b1552e0523aabd8ad02dd4020f563f732c22242f9",
+    "backend/cmd/aether-sentinel/main_test.go": "b99ae102dacb4c058444c00fe3af5f5b549dc52035a1ad6ec925cea105553db5",
+    "backend/internal/sentinel/client.go": "99adffc06ca626cdbff114693afec7930107ca569a69b6c74674116e09b15295",
+    "backend/internal/sentinel/client_test.go": "00027e1c249289ce5ba0b8b10ffaaa8a0b4e54bdfea00eced7a8d88e054c25d1",
+    "backend/internal/sentinel/config.go": "12cd332e768853248e25d3e8ff74c0469dc9130975facab3a7c04a20c06bfbdb",
+    "backend/internal/sentinel/config_test.go": "692c7048f14b2fb85b3883126a1e2e246e96066310ef27087a62dc658bb502a7",
+    "backend/internal/sentinel/daemon.go": "f16b3e82d873776a346590b51673e76ccffbbd65e4a94892e4d30fb7712a7fef",
+    "backend/internal/sentinel/envelope.go": "9ec27ebda39bb2ee93d6087450b0825f35c4cb45260f089e2f1d5254816e8f09",
+    "backend/internal/sentinel/filesystem.go": "be7ecccd48ff277984a3ba27f4e44d2f45f65112eccad268ecbe1531d4e43e6b",
+    "backend/internal/sentinel/filesystem_test.go": "0bf4e0641d34ae3d08cf1f330ae5404e4004c3605032363052d9b05ee42f8fad",
+    "backend/internal/sentinel/outbox.go": "6ddb3f88eaed4c3660e44bb826689d19cc70c3fa884e4c0b26d6ae972496a0a3",
+    "backend/internal/sentinel/outbox_test.go": "d53640c6ca5448693b99cbc6036f88f874e5ed52309dd99deb424a489a911389",
+    "backend/internal/sentinel/private_io.go": "873cb8ca39d5c94514b0eee81f875a8e33c4ecbab0d405497320bd1d840c3d39",
+    "backend/internal/sentinel/protocol.go": "58b58db1994c1fe0416357fda94255192ab0097d107d9ae231335cfa749aeabe",
+    "backend/internal/sentinel/runner.go": "e727d958309a1c1bb19bcf9e52f1baad592470a28aace717bda98f0905299743",
+    "backend/internal/sentinel/runner_test.go": "f5cc6383a995edd301f4d79620d19c76a63678bbc3fda007c124bcd9dfd0c5c3",
+    "backend/internal/sentinel/system.go": "1395ced479ca333bd3b5dc3cab1b8edbc9b574384fbee9834adfc4efe4e90288",
+    "backend/internal/sentinel/system_test.go": "305ccc16598ed17fdff89b7102e107a9b3c568ca104ed086ff62c95fbed9b150",
+    "docs/sentinel/README.md": "a4771bb57b7c0a0d05d40e47eb47cd112e0874a83896a9a418d6e4ca3912307c",
+    "docs/sentinel/TRANSPORT.md": "43aeb0788cd38838c0bc5b3a103f3f2cefb25fde855e4a019768461942d87e65",
+    "docs/sentinel/example.yaml": "3d55496876f41aea4d10a1aa6e9ba2b6c05a28cdb1358ae54046a527638d2edc"
+  },
+  "binary_path": "/tmp/aether-sentinel-enrolled-agent",
+  "binary_sha256": "abf30fb4c968873c56889331fa5389ebdaee999e0fc636cccbc6bb3733d6908b",
+  "commands": [
+    {
+      "working_directory": "backend",
+      "command": "TMPDIR=/mnt/5fd8cca6-5445-4736-8ab8-89110437bce8/Docx/NOC/.local/atlas-build/tmp GOTMPDIR=/mnt/5fd8cca6-5445-4736-8ab8-89110437bce8/Docx/NOC/.local/atlas-build/tmp GOCACHE=/mnt/5fd8cca6-5445-4736-8ab8-89110437bce8/Docx/NOC/.local/atlas-build/go-cache /home/maverick/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.26.10.linux-amd64/bin/go test -race ./internal/sentinel ./cmd/aether-sentinel -count=1",
+      "exit_code": 0,
+      "result": "sentinel passed 3.877s; CLI passed 1.032s; disposable localhost TLS socket escalation approved"
+    },
+    {
+      "working_directory": "backend",
+      "command": "TMPDIR=/mnt/5fd8cca6-5445-4736-8ab8-89110437bce8/Docx/NOC/.local/atlas-build/tmp GOTMPDIR=/mnt/5fd8cca6-5445-4736-8ab8-89110437bce8/Docx/NOC/.local/atlas-build/tmp GOCACHE=/mnt/5fd8cca6-5445-4736-8ab8-89110437bce8/Docx/NOC/.local/atlas-build/go-cache /home/maverick/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.26.10.linux-amd64/bin/go vet ./internal/sentinel ./cmd/aether-sentinel",
+      "exit_code": 0
+    },
+    {
+      "working_directory": "backend",
+      "command": "TMPDIR=/mnt/5fd8cca6-5445-4736-8ab8-89110437bce8/Docx/NOC/.local/atlas-build/tmp GOTMPDIR=/mnt/5fd8cca6-5445-4736-8ab8-89110437bce8/Docx/NOC/.local/atlas-build/tmp GOCACHE=/mnt/5fd8cca6-5445-4736-8ab8-89110437bce8/Docx/NOC/.local/atlas-build/go-cache /home/maverick/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.26.10.linux-amd64/bin/go build -trimpath -o /tmp/aether-sentinel-enrolled-agent ./cmd/aether-sentinel",
+      "exit_code": 0
+    },
+    {
+      "working_directory": ".",
+      "command": "Temporary Python subprocess harness: mode-0600 example YAML; current binary check-config/collect-once; compare boot and memory.total with actual proc sources",
+      "exit_code": 0
+    },
+    {
+      "working_directory": ".",
+      "command": "Verify local links in docs/sentinel/{README,TRANSPORT}.md and inspect supported CLI names/policy/diff",
+      "exit_code": 0
+    }
+  ],
+  "covered_behavior": [
+    "Native fixture collector -> encrypted fsynced queue -> actual localhost TLS receiver -> exact matching receipt -> fsynced deletion",
+    "Ambiguous enrollment reuses same protected token intent/CSR/key; clientAuth certificate/URI SAN/key/issuer/lifetime bindings; identity instance lock",
+    "Server CA/hostname allowlist; no proxy or redirects/identity headers; conflicting/unapproved destinations and managed security sections refused",
+    "Stable event/canonical hash/producer/sequence across retry/restart; fully published pre-checkpoint recovery",
+    "Encrypted files; event/disk/reserve limits; incomplete/corrupt/unknown/symlink files preserved; runtime corruption poisons instance",
+    "Empty/partial/duplicate/case-folded/unknown/trailing/oversized or failed receipts retain pending record",
+    "Exact decimal values >2^53; canonical series boundaries; JSON depth/node/object-key limits",
+    "Applied/desired configuration separated; managed YAML export preserves duration units; disconnected restart buffers observations",
+    "Payload rate/deadline bounds and expired-certificate refusal; unenrolled local commands/CLI token-boundary checks"
+  ],
+  "live_linux": {
+    "scope": "Current enrolled-capable binary, local unenrolled collector command only",
+    "check_exit": 0,
+    "collection_exit": 0,
+    "measurement_count": 471,
+    "source_capabilities": [
+      {
+        "source": "boot_identity",
+        "state": "available"
+      },
+      {
+        "source": "cpu_process",
+        "state": "available"
+      },
+      {
+        "source": "memory",
+        "state": "available"
+      },
+      {
+        "source": "load",
+        "state": "available"
+      },
+      {
+        "source": "uptime",
+        "state": "available"
+      },
+      {
+        "source": "disk_io",
+        "state": "available"
+      },
+      {
+        "source": "network",
+        "state": "available"
+      },
+      {
+        "source": "filesystem",
+        "state": "available"
+      }
+    ],
+    "exact_values": true,
+    "independent_boot_memory_checks": "passed",
+    "identity_state": "unenrolled",
+    "limitations": [
+      "No installed central server, actual enrollment or production source truth was certified by this local smoke"
+    ]
+  },
+  "failures_and_resolution": [
+    {
+      "kind": "environment",
+      "result": "Earlier compiler attempts failed writing crypto/x509 and net/http package archives: host /tmp ENOSPC",
+      "resolution": "Root cleared only its regenerable cache; subsequent tests/build/vet used workspace TMPDIR/GOTMPDIR/GOCACHE and passed"
+    },
+    {
+      "kind": "sandbox",
+      "result": "First TLS fixture run panicked because socket/listen was forbidden",
+      "resolution": "Required socket escalation approved; real localhost TLS suite passed"
+    },
+    {
+      "kind": "regression_found",
+      "result": "New managed YAML roundtrip test caught Duration exported as numeric nanoseconds",
+      "resolution": "Added Duration.MarshalYAML with units and reran full race suite successfully"
+    },
+    {
+      "kind": "harness",
+      "result": "First local smoke assumed a nonexistent memory.bytes metric and raised StopIteration",
+      "resolution": "Corrected independent comparison to implemented memory.total; no product change; current smoke passed"
+    }
+  ],
+  "limitations": [
+    "Localhost fixture TLS receiver is not the central PostgreSQL/mTLS authorization/dedup/projection implementation; no production identity installation certified",
+    "No certificate renewal or authorized historical fingerprint drain; expiry fails closed without deleting identity/backlog",
+    "No signed packaging/update/rollback, complete collector families, log unification or installed OS/resource qualification",
+    "No actual full-filesystem fill, power-cut/directory-fsync fault or operator key/snapshot recovery qualification; bounded admission/corruption/restart branches are component tests",
+    "Host administrators can read protected key and queue; storage/parent ownership and filesystem fsync/lock semantics remain deployment trust boundaries",
+    "Full queue rejects new observations; no indefinite loss-free buffering or host-loss durability is asserted",
+    "Kernel filesystem/proc calls may block beyond context; local stdout can leave one stalled write until process exit",
+    "Source times, hostname and observed values remain claims; a receipt is not proof of source truth, projection, alert evaluation or multi-store recovery"
+  ],
+  "historical_record": "verification.json retains the prior local-only source/binary evidence without rewriting its claims",
+  "next_action": "Integrate native client with installed authorized central signer/receiver/configuration/projection; qualify revocation, receipt replay/retention, queue/key restore and renewal before installed release; keep existing logcollector ownership"
+}

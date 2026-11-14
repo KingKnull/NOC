@@ -1,5 +1,39 @@
 # AETHER ATLAS — project task status
 
+## ENG-002 — full platform implementation
+
+14 November 2026. Active user goal: **build the entire project**, with delegated agents explicitly authorized. The [full build plan](docs/plans/FULL-PLATFORM-BUILD.md) preserves the charter's 43 capability areas, existing active requirements/catalogue IDs, integration/release gates and native [SENTINEL scope](docs/AETHER_SENTINEL_AUDIT.md). ADR-011 excludes historical AI product work; implemented increments do not close the complete goal.
+
+| Field | Current record |
+| --- | --- |
+| Implementation | `IN_PROGRESS` — recovery integrity fixes, native Linux core and approved discovery integration underway; complete platform remains unfinished |
+| Verification | `PARTIAL` — backend suite passed after schema25 synchronization; frontend typing, 147 frontend tests and production bundle passed; Python suite ran359 with121 skips, so installed dependencies remain unverified |
+| Qualification | `UNQUALIFIED` — no enterprise/pilot/production certification from these component checks |
+| Blocker | No general implementation blocker. Installed estate/identity/paging/distribution/HA acceptance still needs its declared environments and evidence. |
+| Evidence | [Build plan](docs/plans/FULL-PLATFORM-BUILD.md), [native core record](docs/sentinel/verification.json), [recovery contract](docs/RECOVERY_SCHEMA_COMPATIBILITY.md); current run logs under `/tmp/noc-atlas-*` pending final source-bound artifact |
+| Next action | Complete disposable PostgreSQL migration/recovery/discovery proof, finish scan exclusions/rate control, then integrate enrolled native mTLS/queue/receipts/configuration and continue remaining capability work. |
+
+Current boundaries: root integrates shared routes, navigation, runtime grants and authoritative records. Agents own recovery/dbschema, native SENTINEL package/CLI, and discovery engine/handlers/component. Other active flow/log work is preserved and coordinated before shared edits. Schema25 discovery migration and recovery bridge must remain coherent; baseline failures during the24→25 source transition were fixed rather than skipped.
+
+The native core now observes actual Linux CPU/load/memory/swap/disk/network/filesystem state with strict YAML, exact decimal values, reset/gap semantics and bounded lifecycle. Its local CLI is explicitly unenrolled; transport, central management, complete collector families and signed installed packages remain required. Discovery now has real separately approved probes and inventory staging via existing workflows; SNMP/link topology and supported-estate qualification remain incomplete.
+
+## ENG-001 — principal engineering guidance adoption
+
+14 November 2026. Adopt the [repository instructions](AGENTS.md), [full charter](docs/PRINCIPAL-ENGINEER-SPEC.md) and [project-status index](docs/PROJECT-STATUS.md), adapted to the actual React/Go/PostgreSQL and existing telemetry/log architecture. [ADR-011](docs/ARCHITECTURE_DECISIONS.md#adr-011--ai-free-product-and-principal-engineering-guidance) retires prior AI scope; F-030/B-39/AUT-011/AUT-012 remain historical IDs, excluded from implementation. Existing task and generated catalogue contracts remain authoritative and unchanged.
+
+| Field | Current record |
+| --- | --- |
+| Implementation | `IMPLEMENTED` — guidance, policy and active-document reconciliation |
+| Verification | `PASSED` — scoped local links/ADR anchors, command declarations, task fields, AI policy, catalogue consistency and whitespace; application checks not run |
+| Qualification | `NOT_APPLICABLE` — documentation-only task; no product/release gate closes |
+| Blocker | `NONE` |
+| Evidence | [Adoption report](docs/reports/PRINCIPAL-ENGINEER-ADOPTION.md); baseline HEAD `2858aeb` plus existing working-tree changes; no runtime change or migration |
+| Next action | ENG-001 is complete within its documentation scope. For the next user-authorized audit/roadmap task, reconcile current migration/runtime/recovery and log/flow source with older records before selecting a fix. |
+
+This entry introduces independent task fields for new/materially updated work. Legacy checkboxes retain their declared source/artifact meaning. Read older roadmap/audit material with the current AI-free policy and current source; this adoption does not certify prior test claims or launch unrelated backlog implementation.
+
+## Previous implementation and audit records
+
 14 November audit: use the [current project gap audit](docs/PROJECT_GAP_AUDIT.md) for closure order. Current-schema backup/recovery has a [Go/SQL compatibility blocker](docs/RECOVERY_SCHEMA_COMPATIBILITY.md); it remains implementation work before live restore qualification. No release gate is closed by this documentation review.
 
 Latest increment: 14 November 2026. Optional approved [monotonic counter rates](docs/METRIC_COUNTER_RATES.md) now use exact uint64 baselines and rational threshold decisions in the shared live/backtest engine, preserve exact evidence, show null unobserved intervals and support guided scale authoring. Consolidated verification is pending (`artifacts/verification/counter-rates-021.json`); [scoped browser evidence](artifacts/verification/counter-rates-browser-021.json). No dependency or migration is introduced; real source units/device semantics, installed qualification and the full roadmap remain open.
@@ -172,7 +206,7 @@ Detailed implementation evidence: [build status](docs/BUILD_STATUS.md), [brandin
 - [ ] B-35/B-27: genuine service/platform SLIs, availability interval semantics, SLOs, error budgets and burn-rate decisions.
 - [ ] B-36: local ITSM synchronization; native change risk/approval/scheduling/backout/post-review workflow remains absent.
 - [ ] B-37: approved privileged diagnostics gateway and audited device sessions.
-- [ ] B-38/M9: isolated approved remediation, rollback and optional local evidence-based AI assistance with measured quality.
+- [ ] B-38/M9: deterministic isolated approved remediation, retained execution evidence and verified rollback. B-39 optional AI scope is retired under ADR-011.
 - [ ] Complete the investigation cockpit: qualified complete remote paging-attempt/callback provenance and recipient evidence, commissioned recovery-proof and service-impact views, discovered impact ranking and wider action commands. Qualify implemented bulk triage, owner/paging/related-record presentation, incident workstream/communications deadlines and recorded recovery/closure requirements on real infrastructure and browsers.
 - [ ] Finish browser-qualified workflow continuity, wider panel-state/preferences and governed shared/install-side saved views with synchronization. Whole-query sorting, atomic restore and account/workspace-separated personal browser definitions are implemented. URL search/filter/sort/selection/page/width state still needs real history/reload, storage/concurrent-edit and request-race tests.
 - [ ] Saved/custom dashboards and wall-screen mode; broader saved-view/command-center performance qualification.
@@ -206,7 +240,7 @@ Detailed implementation evidence: [build status](docs/BUILD_STATUS.md), [brandin
 
 1. **P0 — prove the operational loop:** real critical alert → deduplicate → establish evidence-based impact → acknowledge/assign → page → create/coordinate incident → detect recovery → close with proof. Exercise browser, PostgreSQL isolation, identity, collector/store, gateway and restart/restore on representative infrastructure. Set a measured operator task-time target and retain the results.
 2. **P1 — enterprise NOC capabilities:** selected discovery/topology, vendor packs, device configuration backup/diff/verified restore, explainable correlation, service availability/SLOs and required NetBox/ITSM/protocol/log integrations. Add approved shared views, dashboards/wallboards and Arabic/RTL where required. Privileged execution, credential isolation, approvals and containment precede remediation. Move an exact capability forward when the pilot depends on it.
-3. **P2/P3 — measured expansion:** advanced correlation/anomaly detection, forecasting, governed remediation, broader virtualization/containers/APM/tracing, mobile and supplier workflows; optional local AI, federation and marketplace follow trustworthy data and current-authority controls. P0 buffering, numeric-policy, bulk-triage, browser and recovery qualification remain release gates.
+3. **P2/P3 — measured expansion:** deterministic correlation/statistical anomaly rules, conventional capacity projections, governed remediation, broader virtualization/containers/APM/tracing, mobile and supplier workflows; federation and marketplace follow trustworthy data and current-authority controls. AI scope is retired under ADR-011. P0 buffering, numeric-policy, bulk-triage, browser and recovery qualification remain release gates.
 4. Complete M3–M5 reliable estate/response/pilot evidence, including operational drills, retained evidence, reports and named ownership; complete M6 disconnected installation/upgrade/rollback and M7 HA/PITR/security/SLI/load acceptance.
 5. Deliver and qualify remaining M8/v1 and M9/v2 capabilities. Defer new standalone modules until the operational loop and its immediate dependencies are qualified; preserve all original requirements and acceptance gates.
 
@@ -226,7 +260,7 @@ The critique is broadly supported; numerical scores are subjective and a source 
 | Production/device qualification missing | Confirmed: isolated host-input/WAL tests and standalone SQL checks cover limited behavior. Complete live infrastructure, restore/HA/load, supported vendor matrix and operator trials remain open. |
 | Too much breadth for a compelling first release | Valid product-risk assessment. Prioritize the operational loop and expose supporting modules contextually; keep the enterprise roadmap intact. |
 
-The larger 22-area maturity checklist is reviewed in [maturity review](docs/MATURITY_REVIEW.md). It is a roadmap, not an absence inventory; broad vendor/AI/protocol coverage is prioritized against the supported pilot rather than treated as universal P0.
+The larger 22-area maturity checklist is reviewed in [maturity review](docs/MATURITY_REVIEW.md). It is a historical roadmap, not an absence inventory; broad vendor/protocol coverage is prioritized against the supported pilot rather than treated as universal P0. Its AI proposals are excluded under ADR-011.
 
 ## Stack and build commands
 
@@ -243,3 +277,31 @@ make build
 Use the documented Go 1.26.10/Node 24/PostgreSQL 17 development environment. These commands require the corresponding tools, dependencies and permitted local services. See [development/commissioning](docs/DEVELOPMENT.md), [technology stack](docs/TECH_STACK.md), [implementation roadmap](docs/IMPLEMENTATION_ROADMAP.md) and [current feature gap register](docs/IMPLEMENTATION_GAP_REGISTER.md).
 
 Keep this file current when implementation, qualification or release evidence changes. A green unit test or successful build alone does not close a real-infrastructure acceptance task.
+
+## TEL-011/TEL-013 — isolated localhost IPFIX pilot
+
+14 November 2026. User selected localhost and an isolated IPFIX pilot because the exporter device/model is not yet known.
+
+| Field | Current record |
+| --- | --- |
+| Implementation | `IMPLEMENTED` — bounded native IPFIX record ingress, exact counters, retained receipts, scoped traffic view and disposable pilot runner |
+| Verification | `PASSED` — flow/API/schema regressions, complete backend suite and Go vet at the tested source snapshot; 147 frontend tests, type check/build; five offline Chromium checks |
+| Qualification | `PILOT_VALIDATED` — original synthetic localhost exporter, authenticated TLS ingress and non-owner PostgreSQL; no estate/production acceptance |
+| Blocker | Exporter model/firmware/field contract and independent human reviewers remain unknown for real-device commissioning |
+| Evidence | [Runbook and boundaries](docs/LOCAL_SEC503_PILOT.md), [final native pilot](artifacts/verification/sec503-local-pilot-final.json), [browser evidence](artifacts/verification/flow-investigation-browser.json). Source hashes stayed unchanged during the final native run; cleanup completed. Schema suite: 45 pass / 1 standalone RLS skip; 25 API checks pass. |
+| Next action | Qualify the first known exporter against required delta counters, clocks, declarations, restart/sampling semantics and chosen retention/capacity. Zeek/IDS/packet/forecast lifecycles remain separate work. |
+
+This pilot retains at most 5,000 immutable records per collector across revisions; it makes no UDP completeness, actual header domain/template/sequence binding, sampling scaling, utilization or production-capacity claim. Numeric storage is a test double in the native flow scenario; the service diagnostic native contract uses local DNS/HTTPS fixtures and file output. Concurrent native collector/discovery/recovery work remains independently owned and is not qualified by this entry.
+
+
+## SEN-AUDIT-20261114 — native AETHER SENTINEL gap audit and collector test cleanup
+
+- Assessment implementation: **IMPLEMENTED**; coverage of all 22 specification sections, ten collector families and every first-Linux-release acceptance item in [AETHER_SENTINEL_AUDIT.md](docs/AETHER_SENTINEL_AUDIT.md).
+- Native release implementation: **IN_PROGRESS**; unique endpoint enrollment/mTLS lifecycle, central configuration, native metrics/security/services, packages/upgrades and complete installed qualification remain required.
+- Verification: **PARTIAL** overall. Frozen collector source 002 passes 16 test events under race, zero skipped tests, top-level exit 0; command package has no tests. Scoped Go vet and 24 Python evidence/build/source regressions pass, zero Python skips. Frozen focused log API race: 40 pass events, one export-fixture admission failure, exit 1. Initial build errors and outage-fixture timeout remain retained.
+- Qualification: **UNQUALIFIED** for the native release. Component successes do not establish enrolled/installed endpoint or enterprise readiness.
+- Code change: `backend/internal/logcollector/collector_test.go` releases the intentionally stalled TLS fixture before server cleanup and defers runtime cancellation. The actual two-second shutdown assertion remains intact; production log code was not changed by this audit.
+- Decision: [ADR-012](docs/ARCHITECTURE_DECISIONS.md#adr-012--native-aether-sentinel-endpoint-collection) adopts user-requested native Linux endpoint ownership while preserving Telegraf/device paths and existing storage.
+- Evidence: [audit check record](artifacts/verification/aether-sentinel-audit-checks-001.json), source/archive and trace pins in the report. [WAL follow-up](docs/ATLAS_SENTINEL_WAL_CANDIDATE.md) records original-batch recovery after actual ENOSPC, 160 reported byte-pressure drops, 18 itemized model skips and retained failed stop-deadline attempt. Candidate remains unsigned/uninstalled.
+- Blocker: captured sender emits `raw_base64`/`collector_metadata`, receiving strict LogInput does not accept them; native identity/control-plane contracts and Linux release evidence remain incomplete. Incoming log export fixture failure is being handled by its owning work.
+- Next executable action: recheck current sources, align and test the real log sender/receiver receipt contract, then complete native secure enrollment/persistent identity/mTLS/heartbeat through the actual backend. Preserve ongoing implementation by other authorized sessions.

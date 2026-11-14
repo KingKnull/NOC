@@ -1,0 +1,144 @@
+{
+  "component": "AETHER SENTINEL opt-in native Linux processes and read-only systemd services",
+  "recorded_at": "2026-11-14T18:52:28.644369+00:00",
+  "implementation": "IMPLEMENTED",
+  "verification": "PASSED",
+  "qualification": "UNQUALIFIED",
+  "blocker": "NONE within implemented component scope; installed systemd/central qualification remains open",
+  "scope": "Process/service collector implementations, optional configuration compatibility, shared CLI/daemon scheduling, encrypted sample/outbox/mTLS publication and truthful environment gaps",
+  "source_head": "2858aebde7891a7363618327628297792c544523",
+  "source_state": "Working tree; concurrent unrelated changes preserved",
+  "source_sha256": {
+    "backend/cmd/aether-sentinel/main.go": "7445e51e08c93ba72670438fd2e948366526ae8fdbd1405f8bfffe5c7e0d1145",
+    "backend/cmd/aether-sentinel/main_test.go": "042f5e27558177308a248332574f7941f07676a2f7a165a2f91a53bc4c44f587",
+    "backend/internal/sentinel/client.go": "99adffc06ca626cdbff114693afec7930107ca569a69b6c74674116e09b15295",
+    "backend/internal/sentinel/client_test.go": "81ec54b4e13b8771932042a9d9cf7436844221e875f6e591d93fb04271a65f70",
+    "backend/internal/sentinel/collector_config.go": "a561d9a0e3327ca4796d773d371e9a2a17ed9a722336948d26a4e530ed0f52fd",
+    "backend/internal/sentinel/config.go": "037e9788e96062aedc5d99628594b1cc2b9fb43d4e30108feaf70db41d3a456d",
+    "backend/internal/sentinel/config_test.go": "caf0f7054a94a1f2ec83b52819805b9a7f330ea0f3140d5099b5824ed40c1e5c",
+    "backend/internal/sentinel/daemon.go": "26180b7b79ac4e89f7cb636c2ca190273c8d4306bc3a406753b802cf99672867",
+    "backend/internal/sentinel/envelope.go": "9ec27ebda39bb2ee93d6087450b0825f35c4cb45260f089e2f1d5254816e8f09",
+    "backend/internal/sentinel/filesystem.go": "be7ecccd48ff277984a3ba27f4e44d2f45f65112eccad268ecbe1531d4e43e6b",
+    "backend/internal/sentinel/filesystem_test.go": "0bf4e0641d34ae3d08cf1f330ae5404e4004c3605032363052d9b05ee42f8fad",
+    "backend/internal/sentinel/outbox.go": "6ddb3f88eaed4c3660e44bb826689d19cc70c3fa884e4c0b26d6ae972496a0a3",
+    "backend/internal/sentinel/outbox_test.go": "d53640c6ca5448693b99cbc6036f88f874e5ed52309dd99deb424a489a911389",
+    "backend/internal/sentinel/private_io.go": "58cac1d1f63f079130acd7b25a9651cf3f26d710425e045bb41e37f26ac42628",
+    "backend/internal/sentinel/processes.go": "650f3cb8ccd18c7c7fc73c1371193d88df23e7e8e6880c0bd84fca6295ef3a1a",
+    "backend/internal/sentinel/processes_test.go": "897c47940b75e0fe38acd87d76f55b0e66287c070b79b31ef4e38dcd47cc5566",
+    "backend/internal/sentinel/protocol.go": "58b58db1994c1fe0416357fda94255192ab0097d107d9ae231335cfa749aeabe",
+    "backend/internal/sentinel/runner.go": "e727d958309a1c1bb19bcf9e52f1baad592470a28aace717bda98f0905299743",
+    "backend/internal/sentinel/runner_test.go": "f5cc6383a995edd301f4d79620d19c76a63678bbc3fda007c124bcd9dfd0c5c3",
+    "backend/internal/sentinel/schedules.go": "cb1467ef6f5f44204dfd56693840ede7f4bcebf179a89fff9fa1d7e6fa074759",
+    "backend/internal/sentinel/services.go": "e7cfa0b703c81d44910953ad6d35d0e3a0926f3ef426dc84b4becffb2a4c5160",
+    "backend/internal/sentinel/services_test.go": "443e77673744ae2b9cc873b46b103500fa8af6fc412fdd63170d51a79ceba7a1",
+    "backend/internal/sentinel/system.go": "1395ced479ca333bd3b5dc3cab1b8edbc9b574384fbee9834adfc4efe4e90288",
+    "backend/internal/sentinel/system_test.go": "305ccc16598ed17fdff89b7102e107a9b3c568ca104ed086ff62c95fbed9b150",
+    "docs/sentinel/PROCESSES-SERVICES.md": "bd64f13f2c55f7ba3905ea8db2e9efa3741beb6496e15cb5bde9b54828234b81",
+    "docs/sentinel/README.md": "d87848bbdc42fb52e977433992a7085e6e025a0d5602252a89944af939647663",
+    "docs/sentinel/TRANSPORT.md": "b12ae6c6f6b7cd6f6562c4a744da14efb05aff8ac2a9ae1e6ea10cd2471cb169",
+    "docs/sentinel/example.yaml": "3d55496876f41aea4d10a1aa6e9ba2b6c05a28cdb1358ae54046a527638d2edc"
+  },
+  "binary_path": "/tmp/aether-sentinel-processes-services-agent",
+  "binary_sha256": "7655cd4344f34d47f1726ae13a7e5b3cbcf9f49e77c7a13e9c7cd7a2f27f6afb",
+  "legacy_compatibility": {
+    "schema_version": 1,
+    "absent_optional_collectors": "nil and omitted; canonical legacy hash unchanged",
+    "frozen_enabled_system_default_sha256": "c90566f824537094364de25cd177a9bec8d613045d2b0806ef43d160e4e31fda",
+    "reference": "Pre-phase /tmp/aether-sentinel-enrolled-agent and verification-transport.json binary identity",
+    "new_explicit_sections": "enter normalized managed hash; deployment must increase approved revision",
+    "existing_sample_wire": "unchanged"
+  },
+  "commands": [
+    {
+      "working_directory": "backend",
+      "command": "TMPDIR=/mnt/5fd8cca6-5445-4736-8ab8-89110437bce8/Docx/NOC/.local/atlas-build/tmp GOTMPDIR=/mnt/5fd8cca6-5445-4736-8ab8-89110437bce8/Docx/NOC/.local/atlas-build/tmp GOCACHE=/mnt/5fd8cca6-5445-4736-8ab8-89110437bce8/Docx/NOC/.local/atlas-build/go-cache /home/maverick/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.26.10.linux-amd64/bin/go test -race ./internal/sentinel ./cmd/aether-sentinel -count=1",
+      "exit_code": 0,
+      "result": "sentinel passed 4.283s; CLI passed 1.050s; disposable localhost TLS sockets approved"
+    },
+    {
+      "working_directory": "backend",
+      "command": "TMPDIR=/mnt/5fd8cca6-5445-4736-8ab8-89110437bce8/Docx/NOC/.local/atlas-build/tmp GOTMPDIR=/mnt/5fd8cca6-5445-4736-8ab8-89110437bce8/Docx/NOC/.local/atlas-build/tmp GOCACHE=/mnt/5fd8cca6-5445-4736-8ab8-89110437bce8/Docx/NOC/.local/atlas-build/go-cache /home/maverick/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.26.10.linux-amd64/bin/go vet ./internal/sentinel ./cmd/aether-sentinel",
+      "exit_code": 0
+    },
+    {
+      "working_directory": "backend",
+      "command": "TMPDIR=/mnt/5fd8cca6-5445-4736-8ab8-89110437bce8/Docx/NOC/.local/atlas-build/tmp GOTMPDIR=/mnt/5fd8cca6-5445-4736-8ab8-89110437bce8/Docx/NOC/.local/atlas-build/tmp GOCACHE=/mnt/5fd8cca6-5445-4736-8ab8-89110437bce8/Docx/NOC/.local/atlas-build/go-cache /home/maverick/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.26.10.linux-amd64/bin/go build -trimpath -o /tmp/aether-sentinel-processes-services-agent ./cmd/aether-sentinel",
+      "exit_code": 0
+    },
+    {
+      "working_directory": ".",
+      "command": "Temporary Python CLI smoke with mode-0600 process/service-only YAML and an actual ephemeral sleep process: check-config, collect-once, observe/SIGTERM; independently compare PID start ticks/RSS and default argument privacy",
+      "exit_code": 0
+    },
+    {
+      "working_directory": ".",
+      "command": "Check affected local documentation links, configuration/helper/command names and diff whitespace",
+      "exit_code": 0
+    }
+  ],
+  "covered_behavior": [
+    "Exact process CPU counters above 2^53, actual RSS page size, UID/name/kernel state, stable PID+start-ticks identity and source gaps",
+    "Actual current-process/kernel observation and ephemeral child exit; fixture PID reuse/counter decrease/denied/malformed/read identity races",
+    "Default no cmdline reads/export; explicit opt-in bounded command line and separate capability; configured scopes and enumeration/cardinality limits",
+    "Read-only systemd active/failed/restart/state-change/monotonic uptime sources; partial/per-unit unavailable and non-systemd states",
+    "Safe exact unit names, fixed root-owned ELF helper/parent paths and descriptor pinning; no arbitrary shell/path/mutation action",
+    "Actual subprocess group cancellation and stdout/stderr output cap through fixture helper process; safe unit/helper trust/fallback negatives",
+    "Frozen nil/omitted legacy SHA and managed defaults/YAML roundtrip; scope/privacy/type/unknown-path rejection",
+    "Optional-only local CLI runs processes/services; enrolled daemon schedules system/processes/services, persists applied config, then buffers disconnected",
+    "Actual encrypted queue and localhost mTLS receipt path for kernel process and explicitly labeled service-source fixture measurements"
+  ],
+  "live_linux": {
+    "scope": "Current binary native process/service local commands; no installed central server or service success claimed",
+    "check_exit": 0,
+    "collect_exit": 0,
+    "observe_sigterm_exit": 0,
+    "process_measurements": 4,
+    "independent_start_ticks_rss": "passed",
+    "command_line_default_exclusion": "passed",
+    "observed_collectors": [
+      "processes",
+      "services"
+    ],
+    "observe_samples": 4,
+    "pid1_comm": "codex",
+    "systemctl_uid": 65534,
+    "service_capabilities": [
+      {
+        "source": "boot_identity",
+        "state": "available"
+      },
+      {
+        "source": "services",
+        "state": "unavailable",
+        "code": "non_systemd_or_runtime_unavailable"
+      }
+    ],
+    "service_measurements": 0,
+    "qualification": "UNQUALIFIED"
+  },
+  "failures_and_resolution": [
+    {
+      "result": "New typed PID/UID YAML scope case accidentally also ran string-path validation, rejecting valid process scopes; full integration/CLI/compatibility tests failed",
+      "resolution": "Separated numeric/string sequence validation; reran final scoped full race suite successfully"
+    },
+    {
+      "result": "Direct legacy binary check of checked-in example refused group-writable repository file permissions",
+      "resolution": "Used a disposable mode-0600 copy, matching documented deployed configuration requirements; security check preserved"
+    }
+  ],
+  "limitations": [
+    "Production/resource/installed collector qualification remains UNQUALIFIED",
+    "This environment is non-systemd (PID1 codex) and systemctl UID65534; real service success is not certified, fixture success data is explicitly test data",
+    "No central PostgreSQL/site/RLS/receipt retention/projection/GUI installation qualification in this phase; localhost receiver fixtures establish only their scope",
+    "Process/stat/status observations are sequential; intermediate process/service transitions and source truth are not proven",
+    "Kernel I/O cannot be forcibly canceled; per-file/enumeration/cardinality deadlines are bounds, not a measured large-fleet CPU/RSS envelope",
+    "Command-line opt-in may expose sensitive arguments and adds dynamic cardinality; no environment, arbitrary execution or inventory/security event contract",
+    "Exact CPU ticks do not assert CPU percentages; systemd active flags do not assert app reachability; restart/reset history between polls remains unknown",
+    "Renewal/history/drain, log unification, signed packages/update/rollback, distribution-specific permissions, lifecycle/suspend and queue/key/multi-store recovery remain gates"
+  ],
+  "historical_records": [
+    "verification.json",
+    "verification-transport.json"
+  ],
+  "next_action": "Installed central control-plane/projection and native log collector unification; define typed retained inventory/security/event contracts for remaining collector families without numeric placeholder events; qualify distribution/resource/storage recovery before release"
+}

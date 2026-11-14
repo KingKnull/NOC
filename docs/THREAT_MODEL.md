@@ -45,7 +45,7 @@ Key rotation and revoked-compromised keys need a tested recovery trust path. App
 
 Audit critical actions in the same transaction as state changes, then protect copies outside ordinary application write/delete permissions. Evidence has checksum, source/time, actor/policy context and protected manifest. Corrective records append. A signed manifest authenticates the signer/key context; it does not prove the original observation was truthful.
 
-Local records retain operational/restricted audience. Legal holds and deletion/revocation survive retention and recovery. Optional AI retrieval and telemetry queries enforce the same authorization at source and presentation. Export/support diagnostics run locally with bounded fields, size and redaction.
+Local records retain operational/restricted audience. Legal holds and deletion/revocation survive retention and recovery. Evidence retrieval and telemetry queries enforce the same authorization at source and presentation. Export/support diagnostics run locally with bounded fields, size and redaction. The product is strictly AI-free under [ADR-011](ARCHITECTURE_DECISIONS.md#adr-011--ai-free-product-and-principal-engineering-guidance); former optional AI retrieval scope is retired.
 
 ## Release security gate
 

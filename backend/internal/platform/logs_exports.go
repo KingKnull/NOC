@@ -8,6 +8,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -26,6 +27,8 @@ const logExportLifetime = 24 * time.Hour
 var errLogExportInput = errors.New("invalid log export request")
 var errLogExportBudget = errors.New("log export budget exceeded")
 var errLogExportIncomplete = errors.New("log export frozen inputs unavailable")
+var logExportSecretAssignment = regexp.MustCompile(`(?i)("?(?:password|passwd|secret|token|authorization|api[_-]?key)"?\s*[:=]\s*)(?:"[^"\r\n]*"|[^\s,;]+)`)
+var logExportBearer = regexp.MustCompile(`(?i)Bearer\s+[a-z0-9._~+/-]+=*`)
 
 type logExportRequest struct {
 	Query         string `json:"q"`
@@ -165,8 +168,43 @@ func logExportPublic(row Object, now time.Time) Object {
 func logExportProjection(event logintel.Event) (logintel.Event, error) {
 	event.RawMessage, event.RawBase64 = "", ""
 	event.IngestionMetadata = nil
+	var fields Object
+	if err := json.Unmarshal(Marshal(event), &fields); err != nil {
+		return event, err
+	}
+	var mask func(any)
+	mask = func(value any) {
+		switch object := value.(type) {
+		case map[string]any:
+			for key, child := range object {
+				canonical := strings.ToLower(strings.NewReplacer("_", "", "-", "").Replace(key))
+				switch canonical {
+				case "rawmessage", "rawbase64", "originalbase64", "ingestionmetadata":
+					delete(object, key)
+					continue
+				case "password", "passwd", "secret", "token", "authorization", "apikey", "accesstoken", "refreshtoken", "credential":
+					object[key] = "[REDACTED]"
+					continue
+				}
+				if text, ok := child.(string); ok {
+					object[key] = logExportBearer.ReplaceAllString(logExportSecretAssignment.ReplaceAllString(text, "${1}[REDACTED]"), "Bearer [REDACTED]")
+				} else {
+					mask(child)
+				}
+			}
+		case []any:
+			for i, child := range object {
+				if text, ok := child.(string); ok {
+					object[i] = logExportBearer.ReplaceAllString(logExportSecretAssignment.ReplaceAllString(text, "${1}[REDACTED]"), "Bearer [REDACTED]")
+				} else {
+					mask(child)
+				}
+			}
+		}
+	}
+	mask(map[string]any(fields))
 	var projection logintel.Event
-	err := json.Unmarshal(Marshal(event), &projection)
+	err := json.Unmarshal(Marshal(fields), &projection)
 	return projection, err
 }
 func (s *Server) logExportEntry(ctx context.Context, t *Tx, m Membership, id string) (logExportCensusEntry, logintel.Event, error) {
@@ -599,10 +637,18 @@ func logExportCSVSafe(value string) string {
 }
 func buildLogExportArtifact(manifest logExportManifest, events []logintel.Event) ([]byte, error) {
 	var buffer bytes.Buffer
+	if len(events) > logExportMaxInputs {
+		return nil, errLogExportBudget
+	}
+	estimated := len(Marshal(manifest)) + 1024
 	if manifest.Definition.Format == "json" {
 		// Object projections avoid even empty original-field placeholders.
 		rows := make([]Object, 0, len(events))
 		for _, event := range events {
+			estimated += len(Marshal(event)) + 32
+			if estimated > logintel.MaxSavedExportBytes {
+				return nil, errLogExportBudget
+			}
 			var row Object
 			if json.Unmarshal(Marshal(event), &row) != nil {
 				return nil, errLogExportIncomplete
@@ -654,6 +700,7 @@ func (s *Server) runClaimedLogExport(ctx context.Context, ws string, claim Objec
 	events := []logintel.Event{}
 	census := []logExportCensusEntry{}
 	var query *logintel.Query
+	estimated := 16384
 	if buildErr == nil {
 		query, buildErr = logintel.ParseQuery(definition.Query)
 	}
@@ -679,6 +726,11 @@ func (s *Server) runClaimedLogExport(ctx context.Context, ws string, claim Objec
 		}
 		census = append(census, entry)
 		if query.Match(event, definition.CaseSensitive) {
+			estimated += len(Marshal(event)) + 32
+			if estimated > logintel.MaxSavedExportBytes {
+				buildErr = errLogExportBudget
+				break
+			}
 			events = append(events, event)
 		}
 	}
@@ -703,6 +755,12 @@ func (s *Server) runClaimedLogExport(ctx context.Context, ws string, claim Objec
 		}
 		if buildErr == nil {
 			buildErr = s.Logs.Journal.SaveExport(ctx, logintel.Scope{WorkspaceID: ws, Sites: m.Sites}, Str(row, "id"), artifact)
+		}
+		// Publication can block on protected storage. Recheck lease/authority
+		// after it returns; an expired owner cannot finalize the job.
+		row, _, err = logExportClaimCurrent(ctx, t, claim)
+		if err != nil {
+			return err
 		}
 		version := Num(row, "version")
 		if buildErr != nil {

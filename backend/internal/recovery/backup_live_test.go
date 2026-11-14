@@ -16,6 +16,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"noc.local/platform/db"
+	"noc.local/platform/internal/dbschema"
 	"noc.local/platform/internal/evidence"
 )
 
@@ -111,6 +112,16 @@ func TestBackupLivePGXExportedSnapshotRestoreAndTamper(t *testing.T) {
 	if _, err = source.Exec(ctx, "INSERT INTO telemetry_series_registry VALUES($1,$2,$3,clock_timestamp())", workspace, collector, strings.Repeat("b", 64)); err != nil {
 		t.Fatal(err)
 	}
+	logID := "40000000-0000-4000-8000-000000000023"
+	if _, err = source.Exec(ctx, `INSERT INTO log_records(workspace_id,id,kind,data,version) VALUES($1::uuid,$2::uuid,'source',jsonb_build_object('id',$2::uuid::text,'workspace_id',$1::uuid::text,'site','Isolated backup fixture','version',1,'created_at','2026-11-14T00:00:00Z','updated_at','2026-11-14T00:00:00Z','name','Original retained log source'),1)`, workspace, logID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = source.Exec(ctx, `INSERT INTO log_record_history(workspace_id,record_id,version,data) SELECT workspace_id,id,version,data FROM log_records WHERE workspace_id=$1 AND id=$2`, workspace, logID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = source.Exec(ctx, `INSERT INTO flow_records(workspace_id,connector_id,record_key,definition_hash,site,end_ms,received_at,data) VALUES($1,$2,$3,$4,'Isolated backup fixture',1794614400000,clock_timestamp(),'{"octets":"9007199254740993","packets":"5","fixture":true}')`, workspace, collector, strings.Repeat("d", 64), strings.Repeat("e", 64)); err != nil {
+		t.Fatal(err)
+	}
 	bin := os.Getenv("NOC_PG_BIN")
 	if bin == "" {
 		bin = "/usr/lib/postgresql/17/bin"
@@ -131,7 +142,7 @@ func TestBackupLivePGXExportedSnapshotRestoreAndTamper(t *testing.T) {
 	if captured.Workspaces[0].Name != "Original snapshot" {
 		t.Fatal("source snapshot was not isolated")
 	}
-	for _, name := range []string{"telemetry_admission_buckets", "telemetry_series_registry"} {
+	for _, name := range []string{"telemetry_admission_buckets", "telemetry_series_registry", "log_records", "log_record_history", "flow_records"} {
 		found := false
 		for _, table := range captured.Data.Tables {
 			if table.Name == name && table.Rows == 1 {
@@ -139,7 +150,7 @@ func TestBackupLivePGXExportedSnapshotRestoreAndTamper(t *testing.T) {
 			}
 		}
 		if !found {
-			t.Fatalf("schema-021 backup omitted %s", name)
+			t.Fatalf("schema-%03d backup omitted %s", dbschema.Current, name)
 		}
 	}
 	if err = CheckArchive(ctx, filepath.Join(dir, "database.dump"), bin, captured.ArchiveSHA256, captured.ArchiveSize); err != nil {
@@ -223,6 +234,24 @@ func TestBackupLivePGXExportedSnapshotRestoreAndTamper(t *testing.T) {
 	if _, err = InspectRestoredBackup(ctx, dsns[sourceName], verified); err == nil {
 		t.Fatal("live source accepted as isolated restored target")
 	}
+	t.Run("MigrationGapAtSameCountMaximum", func(t *testing.T) {
+		var appliedAt time.Time
+		if err := target.QueryRow(ctx, "DELETE FROM schema_migrations WHERE version=1 RETURNING applied_at").Scan(&appliedAt); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := target.Exec(ctx, "INSERT INTO schema_migrations(version,applied_at) VALUES(0,$1)", appliedAt); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := InspectRestoredBackup(ctx, dsns[targetName], verified); err == nil || !strings.Contains(err.Error(), "migration set") {
+			t.Fatal("missing migration passed trusted restore admission", err)
+		}
+		if _, err := target.Exec(ctx, "UPDATE schema_migrations SET version=1 WHERE version=0"); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := InspectRestoredBackup(ctx, dsns[targetName], verified); err != nil {
+			t.Fatal("restored exact migration ledger no longer matches signed backup", err)
+		}
+	})
 	t.Run("AdmissionStateTamper", func(t *testing.T) {
 		if _, err := target.Exec(ctx, "UPDATE telemetry_admission_buckets SET sample_tokens=0 WHERE workspace_id=$1", workspace); err != nil {
 			t.Fatal(err)
@@ -243,6 +272,20 @@ func TestBackupLivePGXExportedSnapshotRestoreAndTamper(t *testing.T) {
 		}
 		if _, err := target.Exec(ctx, "UPDATE telemetry_series_registry SET series_hash=$1 WHERE workspace_id=$2", strings.Repeat("b", 64), workspace); err != nil {
 			t.Fatal(err)
+		}
+	})
+	t.Run("RetainedLogSourceTamper", func(t *testing.T) {
+		if _, err := target.Exec(ctx, "UPDATE log_records SET data=jsonb_set(data,'{name}',to_jsonb('Altered source'::text)) WHERE workspace_id=$1 AND id=$2", workspace, logID); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := InspectRestoredBackup(ctx, dsns[targetName], verified); err == nil {
+			t.Fatal("altered retained log metadata passed signed restore inspection")
+		}
+		if _, err := target.Exec(ctx, "UPDATE log_records SET data=jsonb_set(data,'{name}',to_jsonb('Original retained log source'::text)) WHERE workspace_id=$1 AND id=$2", workspace, logID); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := InspectRestoredBackup(ctx, dsns[targetName], verified); err != nil {
+			t.Fatal("restored log source no longer matches signed backup", err)
 		}
 	})
 	if _, err = target.Exec(ctx, "UPDATE workspaces SET name='Altered target' WHERE id=$1", workspace); err != nil {

@@ -1,0 +1,114 @@
+{
+  "component": "AETHER SENTINEL native Linux system collector/lifecycle core",
+  "recorded_at": "2026-11-14T17:37:43.526897+00:00",
+  "implementation": "IMPLEMENTED",
+  "verification": "PASSED",
+  "qualification": "UNQUALIFIED",
+  "scope": "Native system collection, bounded YAML/lifecycle and local CLI only; complete enrolled agent remains unfinished",
+  "source_head": "2858aebde7891a7363618327628297792c544523",
+  "source_state": "Working tree, with existing and concurrent unrelated changes preserved",
+  "source_sha256": {
+    "backend/cmd/aether-sentinel/main.go": "c66b53a435318fea1fbb5229ab0d0611b4595cba57c763ea34cf33632d75e992",
+    "backend/cmd/aether-sentinel/main_test.go": "6257cc299a1f4e236f7a44aef7638ab44d4290eeff2e59cacaf5eaa98e7635e6",
+    "backend/internal/sentinel/config.go": "0cb005538feb33b21fffe2cc3454a4548214207d400f34e0ae860d4a2ae3c84a",
+    "backend/internal/sentinel/config_test.go": "692c7048f14b2fb85b3883126a1e2e246e96066310ef27087a62dc658bb502a7",
+    "backend/internal/sentinel/envelope.go": "abedb4431e455688d42dab99c1c2e03a0bd2b807069164d56b2de22b39dcbe60",
+    "backend/internal/sentinel/filesystem.go": "be7ecccd48ff277984a3ba27f4e44d2f45f65112eccad268ecbe1531d4e43e6b",
+    "backend/internal/sentinel/filesystem_test.go": "0bf4e0641d34ae3d08cf1f330ae5404e4004c3605032363052d9b05ee42f8fad",
+    "backend/internal/sentinel/runner.go": "e727d958309a1c1bb19bcf9e52f1baad592470a28aace717bda98f0905299743",
+    "backend/internal/sentinel/runner_test.go": "f5cc6383a995edd301f4d79620d19c76a63678bbc3fda007c124bcd9dfd0c5c3",
+    "backend/internal/sentinel/system.go": "3ce912a2bcf23f855366028011c4459ccad5f184d1326af02fbe539886fa11d5",
+    "backend/internal/sentinel/system_test.go": "305ccc16598ed17fdff89b7102e107a9b3c568ca104ed086ff62c95fbed9b150",
+    "backend/go.mod": "6e95121cf0de467bd09447cf9a5de5b825eb769676614bf75e83013f8873e45a",
+    "backend/go.sum": "619a913d289a65e8467dfc8a9d667ec9833d7fc10112757a3036157395de7487",
+    "docs/sentinel/README.md": "d5efd824bd9cafb7dda7cd123e704d7612c8111f86507c57e0df930aaa2c1965",
+    "docs/sentinel/example.yaml": "3d55496876f41aea4d10a1aa6e9ba2b6c05a28cdb1358ae54046a527638d2edc"
+  },
+  "binary_sha256": "5f2ea89675aea047034ebc13c237d7d8ccc9a875959fe6b27aade55956b0f88d",
+  "commands": [
+    {
+      "working_directory": "backend",
+      "command": "GOCACHE=/tmp/noc-sentinel-go-cache /home/maverick/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.26.10.linux-amd64/bin/go test -race ./internal/sentinel ./cmd/aether-sentinel -count=1",
+      "exit_code": 0,
+      "result": "Both packages passed; added filesystem configuration rejection cases additionally passed the targeted configuration test"
+    },
+    {
+      "working_directory": "backend",
+      "command": "GOCACHE=/tmp/noc-sentinel-go-cache /home/maverick/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.26.10.linux-amd64/bin/go test ./internal/sentinel -run TestStrictYAMLConfiguration -count=1",
+      "exit_code": 0
+    },
+    {
+      "working_directory": "backend",
+      "command": "GOCACHE=/tmp/noc-sentinel-go-cache /home/maverick/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.26.10.linux-amd64/bin/go vet ./internal/sentinel ./cmd/aether-sentinel",
+      "exit_code": 0
+    },
+    {
+      "working_directory": "backend",
+      "command": "GOCACHE=/tmp/noc-sentinel-go-cache /home/maverick/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.26.10.linux-amd64/bin/go build -trimpath -o /tmp/aether-sentinel-core-agent ./cmd/aether-sentinel",
+      "exit_code": 0
+    },
+    {
+      "working_directory": ".",
+      "command": "Temporary Python subprocess harness: private mode-0600 example config; check-config, collect-once, two-sample observe/SIGTERM and undrained-pipe failure",
+      "exit_code": 0,
+      "source": "The harness supplied only scheduling/config-file substitutions and compared actual local Linux observations; no network or backend mocks were used"
+    }
+  ],
+  "live_linux": {
+    "local_native_collection": "passed",
+    "measurement_count": 471,
+    "source_capabilities": [
+      {
+        "source": "boot_identity",
+        "state": "available"
+      },
+      {
+        "source": "cpu_process",
+        "state": "available"
+      },
+      {
+        "source": "memory",
+        "state": "available"
+      },
+      {
+        "source": "load",
+        "state": "available"
+      },
+      {
+        "source": "uptime",
+        "state": "available"
+      },
+      {
+        "source": "disk_io",
+        "state": "available"
+      },
+      {
+        "source": "network",
+        "state": "available"
+      },
+      {
+        "source": "filesystem",
+        "state": "available"
+      }
+    ],
+    "two_sample_observe": "passed",
+    "sigterm_exit": 0,
+    "stalled_pipe_exit": 1,
+    "observed_rss_kib": 8376,
+    "rss_scope": "one local two-sample process; not sustained/collector-fleet resource qualification",
+    "identity_state": "unenrolled",
+    "limitations": [
+      "No enrolled mTLS, durable queue or backend receipt was exercised",
+      "No production OS/package/HA/resource qualification"
+    ]
+  },
+  "limitations": [
+    "No enrolled identity, mTLS, central heartbeat/configuration, durable queue, backend ingestion or per-event receipt is implemented by this core.",
+    "Process-local sequence and in-memory counter baselines do not survive restart and are not central dedup IDs.",
+    "Kernel/mount observation is not atomic; endpoint administrators and configured roots/mounts are trusted; context cannot forcibly interrupt kernel I/O.",
+    "A single blocked local output writer can remain until process exit; timeout stops further writes and returns failure.",
+    "Resource result is a short local observation, not the promised full-collector fleet/offline/drain envelope.",
+    "All ten collector families, signed packaging/update/rollback and installed Linux qualification remain full endpoint goals."
+  ],
+  "next_action": "Integrate the Collector/Runner/Sample contract with server-derived enrolled identity, mTLS, durable queue/receipts and authorized central ingestion; reuse current logcollector for logs."
+}

@@ -1,0 +1,78 @@
+# SENTINEL enrollment, encrypted samples and mTLS transport
+
+This documents the native endpoint implementation in `backend/internal/sentinel` and `backend/cmd/aether-sentinel`. The shared wire structs are in `protocol.go`. [ADR-012](../ARCHITECTURE_DECISIONS.md#adr-012--native-aether-sentinel-endpoint-collection) governs ownership. Source and localhost TLS fixture results establish component behavior; installed ATLAS authorization/persistence/retention and fleet qualification need separate evidence.
+
+## Local trust and storage
+
+Start with [example.yaml](example.yaml), then add deployment-owned settings. Substitute real approved values before enrollment; the example origin/workspace below grants no identity or authority.
+
+```yaml
+control_plane:
+  origin: https://atlas.example:9443
+  allowed_hosts: [atlas.example]
+  workspace_id: 22222222-2222-4222-8222-222222222222
+  server_ca_file: /etc/aether-sentinel/server-ca.pem
+  identity_directory: /var/lib/aether-sentinel/identity
+  request_timeout: 10s
+  max_bytes_per_second: 1048576
+queue:
+  directory: /var/lib/aether-sentinel/samples
+  max_bytes: 268435456
+  max_events: 10000
+  reserve_bytes: 67108864
+```
+
+Both sections are required together. The origin is HTTPS scheme/host/optional port with no user info, path, query or fragment. Its exact hostname must appear in the explicit allowlist. No proxy environment, redirect, identity headers, disabled verification or public default trust is used. TLS 1.3 verifies the configured server CA and destination hostname. Trust files must be regular and not writable by group/others; protected keys/tokens must be owned by the running account with no group/other access. Path components refuse symlinks. Host administrators, parent ownership, DNS administration and configured source roots remain trust boundaries.
+
+Identity and sample directories must be distinct, absolute and private (0700, owned by the running account). Files are 0600. The identity and queue each hold a nonblocking instance lock until closed. Store both on a local filesystem whose file/directory fsync and advisory locks have been qualified. Do not mount an unqualified remote filesystem and infer the same durability from syscall success.
+
+Local queue limits are 8 MiB–16 GiB, 1–100,000 records, and a configured minimum free-disk reserve of 1 MiB–1 TiB. Record bytes, conservative metadata and temporary checkpoint publication reserve count toward admission. The reserve is checked against current available blocks; another process may consume space after that check. A real ENOSPC or uncertain fsync is an integrity failure that stops the instance and preserves files. No pending event is silently evicted. A full queue rejects new observations; indefinite loss-free collection is not claimed.
+
+Payload transmission shares a bounded rate across concurrent requests, with at most one 100ms/64 KiB initial chunk. Request timeout includes transmission. Choose throughput/deadlines appropriate to the bounded sample size; an excessively large/slow request times out and remains queued. Samples are at most 4 MiB/4096 measurements. Source reads, directory scans and in-flight records are bounded independently of backlog.
+
+## Explicit enrollment and operation
+
+Build using the repository Go toolchain, then supply a one-use token through a protected file. Token provisioning belongs to authenticated ATLAS administration; this CLI cannot grant itself workspace/site authority.
+
+```bash
+cd backend
+go build -trimpath -o /tmp/aether-sentinel ./cmd/aether-sentinel
+/tmp/aether-sentinel check-config --config /etc/aether-sentinel/sentinel.yaml
+/tmp/aether-sentinel enroll --config /etc/aether-sentinel/sentinel.yaml --token-file /protected/path/enrollment-token
+/tmp/aether-sentinel run --config /etc/aether-sentinel/sentinel.yaml
+```
+
+`--hostname` is optional reported enrollment metadata. The token never belongs in YAML, an argument value, logs or a source file. `check-config` with transport settings reports identity `not_checked`; configuration validity does not assert enrollment. `collect-once`/`observe` retain explicitly unenrolled local stdout behavior.
+
+Enrollment persists a private Ed25519 key and CSR before sending the token. An ambiguous HTTP outcome retains `pending.json`; retrying with the same token/hostname/origin/workspace reuses the same CSR and key. ATLAS must reconcile a consumed token with identical issuance, or an operator must resolve ambiguity without deleting evidence. Changing a pending intent is refused. An existing identity is never silently overwritten/re-enrolled.
+
+The returned client certificate must match the key, verify against the issuer returned by the authenticated pinned server, have explicit clientAuth usage, a positive serial, at most 30-day validity and exactly the required agent/workspace URI SANs. Asset/source UUIDs and site binding are response bindings, not locally selected measurement labels. Identity storage binds the exact original server origin and workspace. A changed origin is an explicit migration, not automatic failover.
+
+`run` requires a verified managed configuration on first enrolled startup. It validates collector limits, initializes enabled sources, persists `applied.yaml`, starts the schedule and acknowledges the applied revision. A previously persisted valid managed configuration allows disconnected restart. Desired and applied revisions remain separate; validation/activation failure preserves the prior active configuration. Managed configuration covers schema/revision/system and present optional process/service sections; endpoint trust, CA, key and queue storage paths cannot be changed centrally through this contract. Optional absent sections preserve old hashes. See [collector scope and compatibility](PROCESSES-SERVICES.md). Applying configuration means validated/initialized collection, not proof that every source is available.
+
+Heartbeat reports current applied revision/hash, producer identity and queue state. Delivery retries the oldest record with bounded exponential backoff/jitter while collection continues independently until capacity. Output reports connected/disconnected/configuration acknowledgment/queue states. SIGTERM cancels network work and schedules. An unresponsive runtime output pipe returns failure; one blocked write may remain until process exit. Kernel filesystem/proc calls cannot be forcibly interrupted by Go context, so unqualified stalled storage remains a release risk.
+
+## Durable record and receipt boundary
+
+The outbox initializes one protected state bundle containing format, agent identity, certificate fingerprint, producer UUID, next sequence and random AES key. Each record has a stable event UUID and persisted producer/sequence. AES-GCM authenticates canonical full `SampleRequest{event_id,sample}` bytes and the sequence filename. The key is protected by local file ownership; encryption does not protect against an administrator who can read both key and queue.
+
+Publication order is encrypted file write → file fsync → exclusive publication → directory fsync → atomic next-sequence checkpoint → directory fsync. Startup authenticates records using small directory batches and recovers a fully published sequence if a crash interrupted checkpoint advancement. It retains one decoded pending sample, rather than loading a decoded backlog. Record/checkpoint ambiguity, corrupt ciphertext, unsafe files, unexpected entries and incomplete temporary files fail closed and preserve originals.
+
+`POST /api/v1/sentinel/{workspace}/agents/{agent}/samples` sends the exact queued bytes. A successful HTTP status, parsed response, heartbeat or configuration acknowledgment never deletes a sample. Deletion requires all of:
+
+- `state: accepted`;
+- matching stable event UUID and full canonical SHA-256;
+- a valid durable receipt UUID and nonzero UTC receipt time;
+- revalidated current encrypted record contents.
+
+The sender then unlinks only that record and fsyncs its directory. Empty, partial, duplicate-key, case-folded-key, unknown-field, oversized, ambiguous, conflicting and failed responses retain backlog. JSON parsing rejects duplicate keys throughout objects/labels, excessive nesting/node counts, unknown exact schema keys and trailing content. Authority-selecting tenant/workspace/site/asset labels are forbidden. Certificate fingerprint in an existing record is immutable.
+
+Central `accepted` must mean its documented transactional receipt/original persistence boundary. The client cannot infer that backend durability merely from bytes or a signature. Receipt acknowledgment does not prove VictoriaMetrics projection, alert evaluation, host-loss survival, restoration or source truth. A source timestamp and hostname remain endpoint claims. Central authentication must verify TLS chain and current workspace/agent/certificate binding on each request, with revocation/site/audience authority enforced centrally.
+
+## Recovery and release limitations
+
+Preserve `identity.json`, `pending.json`, `applied.yaml`, queue `state.json`, all `.sample` files and all incomplete files before investigating integrity failure. Preserve ownership and modes. No automatic quarantine, key regeneration, queue cleanup, bypass or destructive repair is implemented. An operator needs a documented backup/reconciliation procedure before altering these artifacts. Lost AES keys make queued ciphertext unrecoverable. Restoring old producer/sequence snapshots can collide centrally and must be handled through an approved identity/producer recovery procedure.
+
+The first-certificate implementation fails closed on expiry while retaining identity/backlog. Certificate renewal and authorized same-agent fingerprint history are unfinished; queued fingerprints are never rewritten to make delivery succeed. Server revocation can prevent receipt while disconnected collection still has no fresh authority knowledge. Central revocation/retention/drain policies require installed tests.
+
+Remaining release gates include native log collector unification, complete collector families/inventory, signed installation/update/rollback, OS matrix, true full-disk/power-loss/corruption/operator recovery labs, sustained queue scans/RSS/CPU/drain throughput, central PostgreSQL authorization/dedup/projection, and multi-store backup/restore. This component does not certify those gates.

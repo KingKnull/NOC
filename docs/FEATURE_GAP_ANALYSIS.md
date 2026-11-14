@@ -1,5 +1,7 @@
 # Feature gap analysis
 
+Policy supersession, 14 November 2026: optional AI scope in this historical analysis is retired by [ADR-011](ARCHITECTURE_DECISIONS.md#adr-011--ai-free-product-and-principal-engineering-guidance). Preserve prior feature counts and IDs as historical context; implement only the deterministic automation/diagnostics scope with current authorization and acceptance evidence.
+
 Historical assessment. Use the [14 November project gap audit](PROJECT_GAP_AUDIT.md) and [build status](BUILD_STATUS.md) for current implementation facts and qualification limits.
 
 Status: proposed v0.2 · 3 November 2026

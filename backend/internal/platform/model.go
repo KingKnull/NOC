@@ -147,6 +147,9 @@ type Change struct {
 }
 
 type Config struct {
+	SentinelAddr, SentinelServerCertFile, SentinelServerKeyFile       string
+	SentinelCACertFile, SentinelCAKeyFile                             string
+	SentinelJournalDirectory, SentinelStorageKeyFile                  string
 	CollectorRepairPublicKeyID                                        string
 	CollectorRepairPublicKeyFile                                      string
 	Addr, DatabaseURL, MigrationURL, PublicURL, FrontendDir, AuthMode string

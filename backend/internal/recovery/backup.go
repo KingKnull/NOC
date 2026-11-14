@@ -55,7 +55,7 @@ func (w *boundedDiscard) Write(b []byte) (int, error) {
 	return len(b), nil
 }
 func archiveOpen(path string) (*os.File, os.FileInfo, error) {
-	f, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NOFOLLOW, 0)
+	f, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
 	if err != nil {
 		return nil, nil, err
 	}

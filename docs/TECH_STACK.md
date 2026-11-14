@@ -38,7 +38,7 @@ Build workspace access, inventory/service context, connector normalization, aler
 
 Start with centrally approved Telegraf templates for the organization’s host/vSphere/SNMP/probe scope and a local VictoriaMetrics store. The NOC binds ingress credentials to approved integrations and injects workspace/asset labels; operators query only through authorized bounded NOC endpoints. Shared vCenter/interface series require reviewed resource mapping before claiming per-resource authorization. See [collection commissioning](TELEGRAF_COLLECTION.md).
 
-For v1, prefer existing local NetBox, configuration-backup tooling and ITSM. Select one local log backend only when its use cases are agreed; avoid parallel overlapping stacks. Optional local AI requires explicit hardware/model-license and data-boundary evaluation; core workflows operate without it.
+For v1, prefer existing local NetBox, configuration-backup tooling and ITSM. The current log subsystem uses VictoriaLogs; inspect its [architecture and qualified scope](log-intelligence/ARCHITECTURE.md) before considering storage changes, and avoid parallel overlapping stacks. The product remains strictly AI-free, including optional/local components, under [ADR-011](ARCHITECTURE_DECISIONS.md#adr-011--ai-free-product-and-principal-engineering-guidance).
 
 ## Architecture choices and alternatives
 

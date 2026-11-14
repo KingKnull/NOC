@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"log/slog"
+	"net"
 	"net/http"
 	"noc.local/platform/internal/platform"
 	"os"
@@ -27,6 +28,13 @@ func main() {
 	cfg.DevReviewerPassword = os.Getenv("NOC_DEV_REVIEWER_PASSWORD")
 	cfg.CollectorRepairPublicKeyFile = os.Getenv("NOC_COLLECTOR_REPAIR_PUBLIC_KEY_FILE")
 	cfg.CollectorRepairPublicKeyID = os.Getenv("NOC_COLLECTOR_REPAIR_PUBLIC_KEY_ID")
+	cfg.SentinelAddr = os.Getenv("NOC_SENTINEL_ADDR")
+	cfg.SentinelServerCertFile = os.Getenv("NOC_SENTINEL_SERVER_CERT_FILE")
+	cfg.SentinelServerKeyFile = os.Getenv("NOC_SENTINEL_SERVER_KEY_FILE")
+	cfg.SentinelCACertFile = os.Getenv("NOC_SENTINEL_CA_CERT_FILE")
+	cfg.SentinelCAKeyFile = os.Getenv("NOC_SENTINEL_CA_KEY_FILE")
+	cfg.SentinelJournalDirectory = os.Getenv("NOC_SENTINEL_JOURNAL_DIR")
+	cfg.SentinelStorageKeyFile = os.Getenv("NOC_SENTINEL_STORAGE_KEY_FILE")
 	if cfg.DatabaseURL == "" {
 		slog.Error("NOC_DATABASE_URL is required")
 		os.Exit(1)
@@ -53,6 +61,9 @@ func main() {
 		slog.Error("application initialization failed", "error", err)
 		os.Exit(1)
 	}
+	if handler.Sentinel != nil {
+		defer handler.Sentinel.Close()
+	}
 	if err = platform.Seed(ctx, handler); err != nil {
 		slog.Error("training initialization failed", "error", err)
 		os.Exit(1)
@@ -61,6 +72,7 @@ func main() {
 		slog.Error("log subsystem initialization failed", "error", err)
 		os.Exit(1)
 	}
+	handler.StartSentinelServices(ctx)
 	if cfg.RunWorker {
 		pager, pagingErr := platform.PagingFromEnv()
 		if pagingErr != nil {
@@ -74,15 +86,44 @@ func main() {
 		}
 	}
 	server := &http.Server{Addr: cfg.Addr, Handler: handler, ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 32768}
+	native, err := handler.NativeSentinelHTTPServer()
+	if err != nil {
+		slog.Error("native SENTINEL listener configuration failed", "error", err)
+		os.Exit(1)
+	}
+	nativeFailure := make(chan error, 1)
+	if native != nil {
+		listener, listenErr := net.Listen("tcp", native.Addr)
+		if listenErr != nil {
+			slog.Error("native SENTINEL listener failed", "error", listenErr)
+			os.Exit(1)
+		}
+		go func() {
+			if serveErr := native.ServeTLS(listener, "", ""); serveErr != nil && serveErr != http.ErrServerClosed {
+				nativeFailure <- serveErr
+				cancel()
+			}
+		}()
+		slog.Info("native SENTINEL direct TLS listener starting", "address", native.Addr)
+	}
 	go func() {
 		<-ctx.Done()
 		shutdown, c := context.WithTimeout(context.Background(), 10*time.Second)
 		defer c()
 		_ = server.Shutdown(shutdown)
+		if native != nil {
+			_ = native.Shutdown(shutdown)
+		}
 	}()
 	slog.Info("AETHER ATLAS API starting", "address", cfg.Addr, "development", cfg.Dev, "training_data", cfg.Seed)
 	if err = server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 		slog.Error("HTTP server failed", "error", err)
 		os.Exit(1)
+	}
+	select {
+	case nativeErr := <-nativeFailure:
+		slog.Error("native SENTINEL TLS server failed", "error", nativeErr)
+		os.Exit(1)
+	default:
 	}
 }

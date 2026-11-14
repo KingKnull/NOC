@@ -22,6 +22,7 @@ import (
 	"sync"
 	"syscall"
 	"time"
+	"unicode/utf8"
 )
 
 var ErrCapacity = errors.New("collector_buffer_full")
@@ -198,6 +199,9 @@ func ReadFile(path string, max int64, private bool) ([]byte, error) {
 	return raw, nil
 }
 func StrictJSON(raw []byte, out any) error {
+	if !utf8.Valid(raw) {
+		return ErrIntegrity
+	}
 	d := json.NewDecoder(bytes.NewReader(raw))
 	d.UseNumber()
 	nodes := 0
@@ -377,12 +381,17 @@ func Open(opts Options) (*Store, error) {
 		}
 		plain, err := s.aead.Open(nil, ciphertext[:s.aead.NonceSize()], ciphertext[s.aead.NonceSize():], []byte(s.state.Namespace+"/"+id))
 		var event Event
-		if err != nil || StrictJSON(plain, &event) != nil || s.validate(event) != nil {
+		if err != nil || StrictJSON(plain, &event) != nil || event.EventID != id || s.validate(event) != nil {
 			return nil, ErrIntegrity
 		}
-		s.events[id] = event
+		metadata := event
+		metadata.RawBase64 = ""
+		s.events[id] = metadata
 		s.sizes[id] = int64(len(ciphertext))
 		s.bytes += int64(len(ciphertext))
+	}
+	recovery := s.ordered(opts.MaxEvents + 1)
+	for _, event := range recovery {
 		if err = s.advance(event); err != nil {
 			return nil, err
 		}
@@ -412,6 +421,9 @@ func (s *Store) Close() error {
 func (s *Store) validate(e Event) error {
 	raw, err := base64.StdEncoding.DecodeString(e.RawBase64)
 	if err != nil || len(raw) < 1 || len(raw) > MaxEventBytes || Hash(raw) != e.RawSHA256 || e.Format != "noc/log-collector-event/v1" || e.SourceID != s.opts.SourceID || !uuidPattern.MatchString(e.EventID) || !uuidPattern.MatchString(e.Generation) || e.EventID != identity(s.state.Namespace, e.InputID, e.Generation, e.StartOffset, e.EndOffset, e.Checkpoint.Cursor) || e.Checkpoint.InputID != e.InputID || e.Checkpoint.Generation != e.Generation || e.StartOffset < 0 || e.EndOffset < e.StartOffset || e.Mode != "backfill" && e.Mode != "live_recovery" {
+		return ErrIntegrity
+	}
+	if e.Checkpoint.Offset != e.EndOffset || e.Checkpoint.Kind == "file" && e.EndOffset-e.StartOffset != int64(len(raw)) || e.Checkpoint.Kind == "journald" && (e.EndOffset-e.StartOffset != 1 || e.Checkpoint.Cursor == "") {
 		return ErrIntegrity
 	}
 	return nil
@@ -497,6 +509,11 @@ func (s *Store) Enqueue(ctx context.Context, raw []byte, p Position, start int64
 		if old.RawSHA256 != e.RawSHA256 {
 			return Event{}, ErrIntegrity
 		}
+		loaded, readErr := s.readEvent(e.EventID)
+		if readErr != nil {
+			return Event{}, readErr
+		}
+		old = loaded
 		if err := s.advance(old); err != nil {
 			return Event{}, err
 		}
@@ -523,7 +540,9 @@ func (s *Store) Enqueue(ctx context.Context, raw []byte, p Position, start int64
 	if err = publish(filepath.Join(s.opts.Directory, e.EventID+".event"), ciphertext, true); err != nil {
 		return Event{}, err
 	}
-	s.events[e.EventID] = e
+	metadata := e
+	metadata.RawBase64 = ""
+	s.events[e.EventID] = metadata
 	s.sizes[e.EventID] = int64(len(ciphertext))
 	s.bytes += int64(len(ciphertext))
 	if err = s.advance(e); err != nil {
@@ -534,23 +553,52 @@ func (s *Store) Enqueue(ctx context.Context, raw []byte, p Position, start int64
 	}
 	return e, nil
 }
-func (s *Store) Pending(limit int) []Event {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+func (s *Store) ordered(limit int) []Event {
 	events := []Event{}
 	for _, event := range s.events {
 		events = append(events, event)
 	}
 	sort.Slice(events, func(i, j int) bool {
-		if events[i].InputID == events[j].InputID && events[i].Generation == events[j].Generation {
-			return events[i].StartOffset < events[j].StartOffset
+		if events[i].InputID != events[j].InputID {
+			return events[i].InputID < events[j].InputID
 		}
-		return events[i].ObservedAt < events[j].ObservedAt
+		if events[i].Generation != events[j].Generation {
+			return events[i].Generation < events[j].Generation
+		}
+		return events[i].StartOffset < events[j].StartOffset
 	})
 	if len(events) > limit {
 		events = events[:limit]
 	}
 	return events
+}
+func (s *Store) readEvent(id string) (Event, error) {
+	raw, err := ReadFile(filepath.Join(s.opts.Directory, id+".event"), MaxEventBytes*2+8192, true)
+	if err != nil || len(raw) < s.aead.NonceSize() {
+		return Event{}, ErrIntegrity
+	}
+	plain, err := s.aead.Open(nil, raw[:s.aead.NonceSize()], raw[s.aead.NonceSize():], []byte(s.state.Namespace+"/"+id))
+	var e Event
+	if err != nil || StrictJSON(plain, &e) != nil || e.EventID != id || s.validate(e) != nil {
+		return Event{}, ErrIntegrity
+	}
+	return e, nil
+}
+func (s *Store) Pending(limit int) ([]Event, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if limit < 1 || limit > 256 {
+		return nil, ErrCapacity
+	}
+	events := s.ordered(limit)
+	for i, e := range events {
+		loaded, err := s.readEvent(e.EventID)
+		if err != nil {
+			return nil, err
+		}
+		events[i] = loaded
+	}
+	return events, nil
 }
 func (s *Store) Acknowledge(id string) error {
 	s.mu.Lock()

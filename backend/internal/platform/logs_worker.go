@@ -322,7 +322,7 @@ func (s *Server) executeLogRule(ctx context.Context, ws string, snapshot Object)
 		events, evalErr := s.logWindowAt(ctx, membership, start, end, claimedAt)
 		var evaluation logintel.Evaluation
 		if evalErr == nil {
-			evaluation, evalErr = logintel.EvaluateWithCoverage(rule, events, start, end, capabilities)
+			evaluation, evalErr = logintel.EvaluateWithCoverage(rule, liveCollectorLogs(events), start, end, capabilities)
 		}
 		more := end.Add(interval).Before(latest) || end.Add(interval).Equal(latest)
 		continuing := more && i+1 < logRuleCatchupWindows

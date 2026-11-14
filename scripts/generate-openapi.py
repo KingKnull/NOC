@@ -624,6 +624,12 @@ for response_kind in ["alerts", "incidents"]:
 output.write_text(json.dumps(contract, indent=2) + "\n")
 from log_openapi import add_log_api
 add_log_api(contract)
+from flow_openapi import add_flow_api
+add_flow_api(contract)
+from discovery_openapi import add_discovery_api
+add_discovery_api(contract)
+from sentinel_openapi import add_sentinel_api
+add_sentinel_api(contract)
 output.write_text(json.dumps(contract, indent=2) + "\n")
 print("Updated api/openapi.json from implemented endpoints")
 

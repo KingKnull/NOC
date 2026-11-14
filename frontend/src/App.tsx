@@ -25,6 +25,8 @@ import { RetentionPanel } from "./RetentionPanel";
 import { LifecyclePanel, ReportsPanel } from "./OperationalPanels";
 import { AssetCoveragePanel } from "./AssetCoveragePanel";
 import { CollectorPanel } from "./CollectorPanel";
+import { DiscoveryPanel } from "./DiscoveryPanel";
+import { SentinelPanel } from "./SentinelPanel";
 import { MetricExplorer } from "./MetricExplorer";
 import { LogIntelligence } from "./LogIntelligence";
 import { RetiredConditionValidation } from "./MetricConditions";
@@ -1017,6 +1019,7 @@ function Workspace({
             </button>
             <button
               className="command-trigger"
+              aria-label="Go to operations view"
               onClick={() => setPalette(true)}
             >
               <Icon name="search" />
@@ -1294,6 +1297,36 @@ function Workspace({
                         csrf={user.csrf_token}
                         onChanged={load}
                       />
+                    )}
+                    {view === "connectors" && (
+                      <details className="sentinel-integration">
+                        <summary>Native endpoint enrollment and configuration</summary>
+                        <SentinelPanel
+                          base={base}
+                          authorityKey={authorityKey}
+                          actorId={principal.id}
+                          csrf={principal.csrf_token}
+                          canEngineer={canEngineer}
+                          canApprove={canConfigure}
+                          assets={data.assets}
+                        />
+                      </details>
+                    )}
+                    {view === "connectors" && (
+                      <details className="discovery-integration">
+                        <summary>Network discovery and inventory review</summary>
+                        <DiscoveryPanel
+                          key={authorityKey}
+                          base={base}
+                          authorityKey={authorityKey}
+                          actorId={principal.id}
+                          csrf={principal.csrf_token}
+                          canEngineer={canEngineer}
+                          canApprove={canConfigure}
+                          sites={[...new Set([...(active?.sites || []), ...data.assets.map((row) => row.site || "")].filter(Boolean))]}
+                          onInventory={() => { setView("inventory_candidates"); setSearch(""); setFilter("all"); void load(); }}
+                        />
+                      </details>
                     )}
                     <ResourceTable
                       kind={view === "overview" ? "alerts" : view}
@@ -1845,6 +1878,7 @@ function Detail({
         )}
       </dl>
       {(kind === "alerts" || kind === "incidents") && <ResponseCockpit
+        csrf={csrf}
         entity={entity} kind={kind} base={`/api/v1/workspaces/${data.workspace_id}`} authorityKey={authorityKey}
         refreshKey={data.cursor} actorId={actorId} editable={canWrite} busy={busy}
         onAction={onAction} onOpen={onOpen} onIncident={onIncident}
@@ -2539,13 +2573,18 @@ function Modal({
   const titleId = useId();
   const origin = useRef<HTMLElement | null>(null);
   useEffect(() => {
-    origin.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    dialog.current?.showModal();
-    const firstControl = dialog.current?.querySelector<HTMLElement>("input, select, textarea, button:not([aria-label='Close dialog'])");
+    const element = dialog.current;
+    const opening = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    if (!origin.current && opening && !element?.contains(opening)) origin.current = opening;
+    element?.showModal();
+    const firstControl = element?.querySelector<HTMLElement>("input, select, textarea, button:not([aria-label='Close dialog'])");
     firstControl?.focus();
     return () => {
-      dialog.current?.close();
-      origin.current?.focus();
+      element?.close();
+      const target = origin.current;
+      requestAnimationFrame(() => {
+        if (target?.isConnected && !document.querySelector("dialog[open]")) target.focus();
+      });
     };
   }, []);
   return (

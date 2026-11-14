@@ -44,7 +44,7 @@ Detailed requirements, tasks and tests are authoritative in their respective reg
 | Pilot | Representative devices, real local notification/acknowledgement, maintenance, freshness, handover, backup restore and offline daily work |
 | Production | Qualified hardware/topology, full enterprise load, fenced failover/PITR, protected evidence and signed offline install/update/rollback |
 | v1 | Explainable topology/IPAM, configuration restore, approved sessions, selected telemetry and validated local ITSM/SLO integration |
-| v2 | Isolated approved remediation and evaluated optional local AI |
+| v2 | Deterministic isolated approved remediation, execution evidence and verified rollback; AI scope retired under [ADR-011](ARCHITECTURE_DECISIONS.md#adr-011--ai-free-product-and-principal-engineering-guidance) |
 
 The pilot can have a declared bounded topology. Production cannot claim site/host independence before power, network, storage, identity and paging dependencies have been exercised.
 

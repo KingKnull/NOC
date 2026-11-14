@@ -4,6 +4,8 @@ Status: proposed v0.2 · 3 November 2026
 
 These are implementation decisions for the on-premises product direction. They remain proposed until verified on representative infrastructure. Record approved changes and reasons here; a new library or tool must not silently change the system's contract.
 
+Decision status is per entry. ADR-001–010 retain their existing qualification limits. ADR-011 is an accepted product/governance decision; acceptance of that policy does not certify an implementation or release.
+
 ## ADR-001 — locally owned installation
 
 **Decision:** deliver an installable Linux application suite with bundled local UI assets, identity, secrets and operational integrations. Core daily work and installation/update are internet-independent. The organization operates and owns its installation.
@@ -28,6 +30,8 @@ These are implementation decisions for the on-premises product direction. They r
 
 **Reconsider when:** queue contention, regional ingestion or burst requirements fail the qualified envelope after tuning. A broker migration preserves identity, transactional outbox and replay proof.
 
+**Bounded pilot extension, 14 November 2026:** the [local IPFIX pilot](LOCAL_SEC503_PILOT.md) retains normalized flow records in PostgreSQL under existing workspace authorization and forced RLS, with exact decimal counters, immutable receipts and a hard 5,000-record limit per collector across revisions. This uses the existing durability boundary for a limited qualification workload. It does not select PostgreSQL for high-volume flow retention; production retention, legal holds, deletion and measured query capacity require a separate decision before increasing the budget. No per-conversation metric labels or new storage dependency are introduced.
+
 ## ADR-004 — workspace isolation with explicit infrastructure trust
 
 **Decision:** enforce membership/scopes/audiences in domain/API operations and workspace RLS/composite relationships in the database. Ordinary worker/stream/export paths use the same boundary. Platform administration and operational access are separate.
@@ -45,6 +49,8 @@ These are implementation decisions for the on-premises product direction. They r
 **Reconsider when:** an organization's established on-premises identity/vault can satisfy equivalent contracts. Existing infrastructure is preferred to overlapping products.
 
 ## ADR-006 — monitoring tools own collection
+
+**Status update, 14 November 2026:** [ADR-012](#adr-012--native-aether-sentinel-endpoint-collection) defines native endpoint ownership for the user-requested AETHER SENTINEL. This historical decision remains applicable to existing external/device integrations and their tested collection paths.
 
 **Decision:** use Telegraf for hosts, VMware, SNMP firewalls/devices and probes, with NOC-owned independent enrollment/config approval and centrally generated templates. Keep numeric samples in local VictoriaMetrics; PostgreSQL owns approval, receipt and alarm state. Add OpenTelemetry only when application traces are needed. The application owns operational context and workflows, while Telegraf supplies qualified protocol plugins. Topology and NetBox follow source-of-truth rules. See [the implemented collection contract](TELEGRAF_COLLECTION.md).
 
@@ -83,3 +89,103 @@ These are implementation decisions for the on-premises product direction. They r
 **Consequence:** trust keys, offline mirrors/media, preflight disk/version checks, backups and schema-compatible rollback are tested. No mutable `latest` image or download-at-startup dependency.
 
 **Reconsider when:** the organization has an equivalent signed internal repository and release system. Verify the same evidence and rollback contract through that system.
+
+## ADR-011 — AI-free product and principal engineering guidance
+
+**Status:** accepted · 14 November 2026 · user authorized adoption of the reviewed principal-engineer recommendations.
+
+**Context:** the supplied charter requires an AI-free product, a single primary engineer, preservation of existing architecture and evidence-based completion. The source uses React/TypeScript rather than Svelte. Existing task, architecture and feature records already provide continuity; older roadmaps include optional local AI and conflate source implementation with qualification in some summaries.
+
+**Decision:** adopt root [AGENTS.md](../AGENTS.md), the [engineering charter](PRINCIPAL-ENGINEER-SPEC.md) and a [status index](PROJECT-STATUS.md). The current user request defines the active scope. Whole-repository ownership requires complete affected integrations and recording adjacent findings, rather than automatically executing the full backlog. Use one primary agent unless the user explicitly requests delegation.
+
+The product contains no LLMs, AI agents, machine learning, generative/predictive AI, AI APIs or AI-based investigation/detection/remediation, including optional or local features. AI development tooling remains permitted. Deterministic rules, conventional statistics, graph calculations, reviewed evidence and explicitly approved automation remain in scope.
+
+**Scope retirement:** F-030, B-39, AUT-011 and AUT-012 are excluded from product implementation. Preserve their IDs and historical catalogue/audit entries; a legacy `missing` state is not an active instruction to build them. F-029/B-38 approved automation remains in scope. AC-44 retains deterministic approval, execution isolation, evidence-access and rollback acceptance; its former AI evaluation scope is retired. Any other historical AI proposal is superseded by this policy. Record future product-policy changes explicitly rather than silently reactivating an old checkbox.
+
+**Continuity and compatibility:** `task.md` remains the implementation/session registry; `MISSING_FEATURE_TASKS.md` supplies detailed work; `docs/feature-register/catalogue.json` remains the editable catalogue. Generated JSON/CSV/Markdown contracts and existing feature IDs/priorities are unchanged. New task records separate implementation, verification, qualification, blocker, evidence and next action. Legacy fields/checkmarks do not acquire new verification meaning. Keep current React, Go/PostgreSQL and existing collector/storage architecture; no runtime dependency, service, schema migration or framework replacement is introduced.
+
+**Alternatives:** installing the charter verbatim would impose the wrong frontend and duplicate existing authoritative records. Rewriting every catalogue row/status would change generated contracts and erase historical context. Keeping optional AI as a future feature would violate the user's product policy.
+
+**Consequences:** active requirements and roadmaps retire AI scope. Historical/generated records can still mention it, and must be read with this explicit exclusion. The status index flags stale summaries rather than inventing current qualification. Documentation checks verify adoption only; production approval, security gates, installed acceptance and actual recovery proof remain independent requirements.
+
+**Verification:** [adoption report](reports/PRINCIPAL-ENGINEER-ADOPTION.md), including affected local links, commands, policy references and catalogue consistency. No comprehensive runtime audit or application qualification is claimed.
+
+## ADR-012 — native AETHER SENTINEL endpoint collection
+
+**Status:** accepted implementation direction · 14 November 2026 · based on the user's explicit native Go AETHER SENTINEL specification. Production deployment and Linux qualification remain unapproved/unqualified.
+
+**Context:** ADR-006 assigned host collection to Telegraf. The latest specification explicitly requires a native endpoint daemon with its own identity, enrollment, versioned YAML, collector interfaces and management integration. The earlier companion-only proposal does not satisfy that requirement. Existing native Linux log collection and the existing telemetry stores are reuse foundations. See [the specification and source gap audit](AETHER_SENTINEL_AUDIT.md).
+
+**Decision:** implement AETHER SENTINEL as the native Linux-first collection/forwarding component, using the existing Go module and shared platform conventions where appropriate. Give collection, scheduling, normalization, persistent queue/checkpoints, transport/receipts, identity, configuration and health explicit interfaces. Keep central storage, searching, deterministic analysis and operational workflows in ATLAS. ADR-011's AI-free policy applies. No arbitrary server commands or general remote shell is introduced.
+
+Reuse the existing Linux log collector/outbox after its real receiving contract and reliability checks pass. Keep VictoriaMetrics for metrics, VictoriaLogs for log search, PostgreSQL for operational identity/configuration/inventory/receipts, and protected originals/evidence under their existing ownership. A new broker, metrics backend, parallel log store or independent control plane is not authorized by this decision.
+
+**Coexistence and migration:** retain existing Telegraf host/device deployments and their evidence until a named native capability has equivalent installed acceptance. External vSphere/SNMP/probe collectors remain independent integrations. Bind each enabled producer to an explicit agent/source/asset and configured telemetry scope. During pilot comparison, distinguish sources; do not silently merge identities or double-count duplicate measurements. Cutover requires a declared drain/retention/reconciliation policy for unacknowledged old backlog and rollback to the previous qualified configuration. Do not rename or advertise the unsigned WAL candidate as Sentinel.
+
+**Identity/API dependencies:** connector bearer authentication is not endpoint enrollment. Propose the agent/enrollment/certificate/configuration/heartbeat/receipt contracts and tenant/site authorization against current backend schemas before implementing them. Resolve tenant identity server-side and recheck current authority at acceptance. Define durable receipt, ambiguous retry, dedup retention, key recovery and offline certificate/configuration transitions. A registered or lab-only route is not permission to use development authentication in production.
+
+**Log compatibility refinement:** [the sender/receipt decision](decisions/SENTINEL_LOG_RECEIPTS.md) extends existing log routes with exact base64 originals and bounded immutable collector provenance, retaining their authenticated source, journal/PostgreSQL durability and asynchronous indexing boundaries.
+
+**Alternatives:** a Telegraf companion would preserve the old ownership but would not deliver the requested native collectors. Replacing every existing collector at once would discard working coverage and amplify migration risk. A disconnected prototype or second ingestion platform would fail the integration requirement.
+
+**Consequences and acceptance:** implement a complete secure Linux enrollment/identity/mTLS/heartbeat slice first, then logs/metrics with durable queue/checkpoints/receipts, authorized security and service collection, central configuration and health. Signed packaging, update/rollback, full-disk/corruption recovery, tenant/revocation negatives and resource benchmarks are Linux release gates. Each operating-system/distribution support claim requires actual package/collector tests. Windows/macOS follow Linux. This records architecture direction; it does not assert implementation, exactly-once delivery, loss-free indefinite buffering or production readiness.
+
+**Recovery:** preserve unacknowledged originals and current approved configurations during rollout or failure. Retain last-valid configuration; fail closed on unknown identity or integrity. Rollback does not erase evidence or manufacture delivery acknowledgments. Qualify queue/key/schema compatibility and recovery before any installed upgrade/cutover.
+
+**Verification:** source gap matrix and captured component outcomes in [AETHER_SENTINEL_AUDIT.md](AETHER_SENTINEL_AUDIT.md). No endpoint, runtime dependency, database migration or deployment changed in adopting this direction.
+
+## ADR-013 — bounded native discovery and strict SENTINEL configuration
+
+**Status:** accepted for implementation · 14 November 2026 · within the user's full-project build goal. Installed/production qualification remains separate.
+
+**Context:** network discovery and native endpoint collection are active requirements. Current inventory accepts reviewed source snapshots but does not produce native discovery observations. The requested endpoint uses YAML; an invented JSON-only subset would fail that contract. Existing Go/PostgreSQL/React conventions, approval, scoped inventory and retained evidence should be reused.
+
+**Decision:** add a bounded native discovery engine with explicit literal-IP/CIDR scope, ports, deadlines and concurrency. A separate authorized reviewer approves immutable scope before any probe; current authorization and expiry are rechecked while running. Retain plan/run evidence under workspace RLS and current-version fences. Feed actual observations into existing reviewed inventory; silence cannot prove asset absence or retire inventory. TCP supports exact IPv4/IPv6 targets. ICMP capabilities/privilege failures remain explicit; this increment does not claim complete SNMP/link topology.
+
+Use non-destructive migration025 for discovery plans/runs, with retained-history/write fences and least-privilege runtime grants. Update the common schema contract and exact recovery-ledger checks together; qualify the installed migration/API/RLS path. Root integrates real console routes and controls rather than exposing a disconnected module.
+
+For native SENTINEL configuration, add cached `gopkg.in/yaml.v3 v3.0.1` with existing pinned checksum evidence. Enforce bounded private-file reads, one strict document, known fields/types, duplicate/alias/anchor/custom-tag rejection and depth/resource limits. Normalize configuration revision/hash explicitly. Collector configuration conveys no enrollment or certificate authority.
+
+**Alternatives:** simulated discovery would not fulfill the requirement. Automatically scanning inferred networks or adopting discovered assets would bypass target approval. A new inventory database/control plane would duplicate existing authority. A handwritten partial YAML parser would create avoidable compatibility/security risk.
+
+**Consequences:** approved scans may generate real network traffic; tests use disposable localhost and this decision grants no live-infrastructure scan approval. Discovery observations and native metrics require explicit capability/unknown states, actual integration and supported-estate proof. No new external infrastructure service or AI product component is introduced. [Full build plan](plans/FULL-PLATFORM-BUILD.md) records scope and verification.
+
+## ADR-015 — bounded network metadata and owned point findings
+
+**Status:** accepted for localhost/offline implementation, 14 November 2026.
+
+Reuse IPFIX records and encrypted log originals/receipts for reviewed Zeek and
+Suricata metadata. Sources bind a canonical sensor/run/profile hash and explicit
+same-site observed assets. Metadata joins require source, sensor, run, tuple and
+time; site coincidence and UID alone confer no attribution. Persist point
+findings as log detections with an audited operator lifecycle and explicit
+incident links, without automatic paging, blocking or availability effects.
+Bound sources, admission, retained metadata and query results. Existing log
+retention/custody boundaries remain authoritative; no packet storage/database
+or migration is added. Deterministic record-distribution baselines are advisory.
+Coverage reports declared paths, freshness, reported drops and unknown loss.
+Native engines run against original offline exercises; production deployment,
+capture visibility, capacity and loss remain separate qualification gates.
+See [implementation plan](plans/SEC503-NETWORK-INVESTIGATION.md).
+
+## ADR-014 — enrolled native endpoint transport and durable receipts
+
+**Status:** accepted for implementation · 14 November 2026 · follows ADR-012 under the full-project build goal. This is not production-deployment approval or a completed endpoint claim.
+
+**Context:** native Linux observations and strict managed configuration now exist, but local stdout/bearer connector credentials do not establish endpoint enrollment, mTLS identity, receipt durability or centrally applied configuration. Native endpoints must share existing platform authorization, workspace/site/asset context, PostgreSQL and telemetry storage.
+
+**Decision:** implement endpoint enrollment/identity/configuration/heartbeat/receipt operations in the existing Go backend. Operator proposals and a separate current authorized approver bind immutable asset/site/hostname/configuration scope. A short-lived one-use token is retained only by hash. Enrollment verifies TLS server trust, token scope/expiry and PKCS10 proof of private-key possession before atomically recording the agent and issuing a client-auth certificate from a separately provisioned local CA.
+
+The native listener is an explicitly configured HTTPS transport of the same application/codebase; it introduces no second backend or identity service. Independently provision server/issuing certificates and protected keys; never generate trust implicitly on startup. Validate direct client-certificate chains, signed agent/workspace URI SANs, current fingerprint/revocation and live workspace/site/asset/source authority for every endpoint request. Forwarded identity headers confer no authority. Enrollment, contact, source observation, configuration delivery and application acknowledgement are separate facts.
+
+Share versioned bounded wire structs/canonical hashing between receiver and client in `internal/sentinel`. Stable event and producer IDs survive queue/retry/restart; process-local sequences alone are not deduplication identity. The endpoint outbox encrypts and synchronizes original canonical bytes before publication and removes them only for its own valid durable receipt. HTTP success or a partial/ambiguous response is insufficient.
+
+Central receipt acceptance requires an independently recoverable exact original in bounded protected storage plus committed workspace receipt metadata/audit. Keep metadata in PostgreSQL and numeric projections in existing VictoriaMetrics. Projection effects are outside the domain transaction with retained retry/reconciliation; `accepted` does not claim indexed visibility or exact float64 storage. Raw originals/receipts and telemetry projections have distinct retention/backup boundaries. Incomplete storage/commit cannot produce a fabricated accepted receipt.
+
+Managed configuration contains collector settings/revision/hash only. Local endpoint origin/CA/key/storage settings are independently controlled and cannot be replaced by a central collector update. Retain validated desired versus actually applied revision/hash. Revocation, certificate expiry/renewal, old-config backlog, key recovery and explicit poison/full-disk disposition need documented current-authority rules; never rewrite original capture provenance to drain a queue.
+
+**Persistence and compatibility:** migration026 will hold scoped native enrollment/agent/config/certificate/receipt metadata with explicit RLS, composite relationships, immutable history/write fences and limited grants. Update common schema/checkpoint admission and exact SQL recovery gates with that migration. Preserve historical IDs and backups; verify installed migration/runtime/recovery paths before qualification.
+
+**Alternatives:** advertised enrollment over development authentication, trusted proxy headers or bearer-only transport would not meet native identity requirements. A standalone backend/broker/log/metrics service would duplicate existing authority/storage. Returning success before raw publication/receipt commit would invent durability. Changing queue content or silently discarding failures would destroy provenance.
+
+**Verification required:** actual CA/client TLS enrollment and token-race tests; wrong/expired/revoked/mismatched cert and tenant/site/approval negatives; exact originals, idempotent retry/conflict, storage/commit failure and restart/outage tests; non-owner PostgreSQL/RLS; actual managed-config application/ack; and installed queue/cert/key/package/update/rollback evidence. The complete ten-collector and supported-platform gates remain independent unfinished scope until demonstrated.

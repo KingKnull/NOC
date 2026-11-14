@@ -1,0 +1,442 @@
+package platform
+
+import (
+	"context"
+	"crypto/tls"
+	"errors"
+	"net/http"
+	"strconv"
+	"strings"
+	"time"
+
+	"noc.local/platform/internal/sentinel"
+	"noc.local/platform/internal/sentinelcontrol"
+)
+
+func (t *Tx) sentinelAgentAuthority(ctx context.Context, agent Object) error {
+	if err := t.RequireActive(ctx); err != nil {
+		return err
+	}
+	if Str(agent, "state") != "active" || Str(agent, "source_state") != "active" {
+		return errSentinelIdentity
+	}
+	expires, err := time.Parse(time.RFC3339Nano, Str(agent, "certificate_expires_at"))
+	if err != nil || !t.now.Before(expires) {
+		return errSentinelIdentity
+	}
+	if _, err = t.sentinelAsset(ctx, agent); err != nil {
+		return errSentinelIdentity
+	}
+	source, err := t.Get(ctx, "connectors", Str(agent, "source_id"))
+	if err != nil || Str(source, "kind") != "native_sentinel" || Str(source, "state") != "active" || Str(source, "site") != Str(agent, "site") || Str(source, "sentinel_agent_id") != Str(agent, "id") || Str(source, "asset_id") != Str(agent, "asset_id") {
+		return errSentinelIdentity
+	}
+	if t.sql != nil {
+		var id string
+		if err = t.sql.QueryRow(ctx, "SELECT id::text FROM connectors WHERE workspace_id=$1 AND id=$2 FOR SHARE", t.WS, Str(agent, "source_id")).Scan(&id); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+func (s *Server) sentinelNative(ctx context.Context, t *Tx, r *http.Request) (Object, error) {
+	if err := s.sentinelAvailable(); err != nil {
+		return nil, err
+	}
+	fingerprint, err := s.Sentinel.Authority.Verify(r.TLS, r.PathValue("id"), t.WS, t.now)
+	if err != nil {
+		return nil, errSentinelIdentity
+	}
+	agent, err := t.sentinelGet(ctx, "sentinel_agents", r.PathValue("id"))
+	if err != nil || Str(agent, "certificate_sha256") != fingerprint {
+		return nil, errSentinelIdentity
+	}
+	if err = t.sentinelAgentAuthority(ctx, agent); err != nil {
+		return nil, err
+	}
+	return agent, nil
+}
+func sentinelBindProducer(agent Object, producer string) error {
+	if !sentinel.IsUUID(producer) {
+		return errSentinelInput
+	}
+	old := Str(agent, "producer_id")
+	if old != "" && old != producer {
+		return errSentinelIdentity
+	}
+	agent["producer_id"] = producer
+	return nil
+}
+
+func (s *Server) sentinelEnroll(w http.ResponseWriter, r *http.Request) {
+	if err := s.sentinelAvailable(); err != nil {
+		sentinelFailure(w, err)
+		return
+	}
+	if r.TLS == nil || r.TLS.Version < tls.VersionTLS13 {
+		sentinelFailure(w, errSentinelIdentity)
+		return
+	}
+	authorization := r.Header.Get("Authorization")
+	if !strings.HasPrefix(authorization, "Bearer ") || len(authorization) != 7+64 {
+		sentinelFailure(w, errSentinelIdentity)
+		return
+	}
+	tokenHash := HashToken(strings.TrimPrefix(authorization, "Bearer "))
+	var request sentinel.EnrollmentRequest
+	if sentinelDecode(r, &request, 32<<10) != nil || request.ProtocolVersion != sentinel.ProtocolVersion || !sentinelHostname.MatchString(request.Hostname) {
+		sentinelFailure(w, errSentinelInput)
+		return
+	}
+	csr, err := sentinelcontrol.ParseCSR(request.CSRPEM)
+	if err != nil {
+		sentinelFailure(w, errSentinelInput)
+		return
+	}
+	requestHash := sentinel.PayloadSHA256(Marshal(Object{"protocol_version": request.ProtocolVersion, "hostname": request.Hostname, "csr_der": csr.Raw}))
+	var response sentinel.EnrollmentResponse
+	err = s.Store.With(r.Context(), r.PathValue("ws"), func(t *Tx) error {
+		if err := t.RequireActive(r.Context()); err != nil {
+			return err
+		}
+		enrollment, err := t.sentinelFind(r.Context(), "sentinel_enrollments", Object{"_token_sha256": tokenHash})
+		if err != nil {
+			return errSentinelIdentity
+		}
+		expires, e := time.Parse(time.RFC3339Nano, Str(enrollment, "expires_at"))
+		if e != nil || !t.now.Before(expires) || request.Hostname != Str(enrollment, "hostname") {
+			return errSentinelIdentity
+		}
+		for _, check := range []struct{ id, action string }{{Str(enrollment, "proposed_by"), "engineer"}, {Str(enrollment, "approved_by"), "approve"}} {
+			if _, err = t.sentinelOperator(r.Context(), Principal{ID: check.id}, enrollment, check.action); err != nil {
+				return errSentinelIdentity
+			}
+		}
+		if _, err = t.sentinelAsset(r.Context(), enrollment); err != nil {
+			return errSentinelIdentity
+		}
+		if Str(enrollment, "state") == "enrolled" {
+			if Str(enrollment, "_request_sha256") != requestHash {
+				return errSentinelIdentity
+			}
+			agent, err := t.sentinelGet(r.Context(), "sentinel_agents", Str(enrollment, "agent_id"))
+			if err != nil {
+				return errSentinelIdentity
+			}
+			if err = t.sentinelAgentAuthority(r.Context(), agent); err != nil {
+				return err
+			}
+			if Str(agent, "_csr_sha256") != sentinel.PayloadSHA256(csr.Raw) {
+				return errSentinelIdentity
+			}
+			return sentinel.DecodeStrictJSON(Marshal(enrollment["_issuance"]), &response, 64<<10)
+		}
+		if Str(enrollment, "state") != "approved" {
+			return errSentinelIdentity
+		}
+		agents, err := t.sentinelRows(r.Context(), "sentinel_agents")
+		if err != nil {
+			return err
+		}
+		if len(agents) >= 100 {
+			return errSentinelCapacity
+		}
+		for _, agent := range agents {
+			if Str(agent, "asset_id") == Str(enrollment, "asset_id") && Str(agent, "state") == "active" {
+				return ErrConflict
+			}
+		}
+		agentID, sourceID := ID(), ID()
+		certPEM, cert, err := s.Sentinel.Authority.Issue(csr, agentID, t.WS, t.now)
+		if err != nil {
+			return err
+		}
+		source := NewObject(t.now, Object{"id": sourceID, "name": "SENTINEL · " + request.Hostname, "kind": "native_sentinel", "site": enrollment["site"], "asset_id": enrollment["asset_id"], "sentinel_agent_id": agentID, "state": "active", "description": "Native certificate-bound metrics source. No Telegraf credential or remote execution authority."})
+		if err = t.Put(r.Context(), "connectors", source, 0); err != nil {
+			return err
+		}
+		agent := NewObject(t.now, Object{"id": agentID, "site": enrollment["site"], "asset_id": enrollment["asset_id"], "source_id": sourceID, "hostname": request.Hostname, "state": "active", "source_state": "active", "certificate_sha256": sentinel.PayloadSHA256(cert.Raw), "certificate_expires_at": Stamp(cert.NotAfter), "certificate_not_before": Stamp(cert.NotBefore), "desired_config_revision": enrollment["config_revision"], "desired_config_sha256": enrollment["config_sha256"], "applied_config_revision": "", "applied_config_sha256": "", "_certificate_pem": certPEM, "_csr_sha256": sentinel.PayloadSHA256(csr.Raw), "enrollment_id": enrollment["id"]})
+		if err = t.sentinelRecord(r.Context(), agentID, "sentinel.enrolled", "sentinel_agents", agent, 0); err != nil {
+			return err
+		}
+		configuration := NewObject(t.now, Object{"agent_id": agentID, "site": enrollment["site"], "asset_id": enrollment["asset_id"], "revision": enrollment["config_revision"], "sha256": enrollment["config_sha256"], "configuration_yaml": enrollment["configuration_yaml"], "state": "approved", "proposed_by": enrollment["proposed_by"], "approved_by": enrollment["approved_by"], "approved_at": enrollment["approved_at"]})
+		if err = t.sentinelRecord(r.Context(), agentID, "sentinel.configuration.initial", "sentinel_configurations", configuration, 0); err != nil {
+			return err
+		}
+		response = sentinel.EnrollmentResponse{AgentID: agentID, WorkspaceID: t.WS, SiteID: Str(agent, "site"), AssetID: Str(agent, "asset_id"), SourceID: sourceID, CertificatePEM: certPEM, IssuingCAPEM: s.Sentinel.Authority.PEM, ExpiresAt: cert.NotAfter, ConfigRevision: Str(agent, "desired_config_revision"), ConfigSHA256: Str(agent, "desired_config_sha256")}
+		version := Num(enrollment, "version")
+		enrollment["state"], enrollment["agent_id"], enrollment["_request_sha256"], enrollment["_issuance"] = "enrolled", agentID, requestHash, response
+		return t.sentinelRecord(r.Context(), agentID, "sentinel.enrollment.consumed", "sentinel_enrollments", enrollment, version)
+	})
+	if err != nil {
+		sentinelFailure(w, err)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	respond(w, 200, response)
+}
+func (s *Server) sentinelHeartbeat(w http.ResponseWriter, r *http.Request) {
+	var request sentinel.HeartbeatRequest
+	if sentinelDecode(r, &request, 16<<10) != nil || request.ProtocolVersion != 1 || !sentinel.IsUUID(request.ProducerID) || request.BootID != "" && !sentinel.IsUUID(request.BootID) || request.ObservedAt.IsZero() || request.Queue.Events < 0 || request.Queue.Bytes < 0 || request.Queue.MaxEvents < 1 || request.Queue.MaxEvents > 100000 || request.Queue.Events > request.Queue.MaxEvents || request.Queue.MaxBytes < 8<<20 || request.Queue.MaxBytes > 16<<30 || request.Queue.Bytes > request.Queue.MaxBytes {
+		sentinelFailure(w, errSentinelInput)
+		return
+	}
+	switch request.Queue.State {
+	case "ready", "capacity", "integrity_failure", "closed":
+	default:
+		sentinelFailure(w, errSentinelInput)
+		return
+	}
+	var response sentinel.HeartbeatResponse
+	err := s.Store.With(r.Context(), r.PathValue("ws"), func(t *Tx) error {
+		agent, err := s.sentinelNative(r.Context(), t, r)
+		if err != nil {
+			return err
+		}
+		if request.ObservedAt.After(t.now.Add(5 * time.Minute)) {
+			return errSentinelInput
+		}
+		if err = sentinelBindProducer(agent, request.ProducerID); err != nil {
+			return err
+		}
+		if _, err = t.sentinelApprovedConfiguration(r.Context(), agent, request.AppliedConfigRevision, request.AppliedConfigSHA256); err != nil {
+			return errSentinelIdentity
+		}
+		version := Num(agent, "version")
+		agent["last_contact_at"], agent["last_observed_at"], agent["reported_boot_id"], agent["reported_queue"] = Stamp(t.now), Stamp(request.ObservedAt), request.BootID, request.Queue
+		agent["applied_config_revision"], agent["applied_config_sha256"] = request.AppliedConfigRevision, request.AppliedConfigSHA256
+		if err = t.sentinelRecord(r.Context(), Str(agent, "id"), "sentinel.contact", "sentinel_agents", agent, version); err != nil {
+			return err
+		}
+		response = sentinel.HeartbeatResponse{AgentID: Str(agent, "id"), State: "active", ReceivedAt: t.now, DesiredConfigRevision: Str(agent, "desired_config_revision"), DesiredConfigSHA256: Str(agent, "desired_config_sha256")}
+		return nil
+	})
+	if err != nil {
+		sentinelFailure(w, err)
+		return
+	}
+	respond(w, 200, response)
+}
+func (s *Server) sentinelConfiguration(w http.ResponseWriter, r *http.Request) {
+	var response sentinel.ConfigurationResponse
+	err := s.Store.With(r.Context(), r.PathValue("ws"), func(t *Tx) error {
+		agent, err := s.sentinelNative(r.Context(), t, r)
+		if err != nil {
+			return err
+		}
+		row, err := t.sentinelApprovedConfiguration(r.Context(), agent, Str(agent, "desired_config_revision"), Str(agent, "desired_config_sha256"))
+		if err != nil {
+			return err
+		}
+		response = sentinel.ConfigurationResponse{AgentID: Str(agent, "id"), Revision: Str(row, "revision"), SHA256: Str(row, "sha256"), ConfigurationYAML: Str(row, "configuration_yaml")}
+		return nil
+	})
+	if err != nil {
+		sentinelFailure(w, err)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	respond(w, 200, response)
+}
+func (s *Server) sentinelConfigurationAck(w http.ResponseWriter, r *http.Request) {
+	var request sentinel.ConfigurationAck
+	if sentinelDecode(r, &request, 1024) != nil || request.State != "applied" {
+		sentinelFailure(w, errSentinelInput)
+		return
+	}
+	err := s.Store.With(r.Context(), r.PathValue("ws"), func(t *Tx) error {
+		agent, err := s.sentinelNative(r.Context(), t, r)
+		if err != nil {
+			return err
+		}
+		if _, err = t.sentinelApprovedConfiguration(r.Context(), agent, request.Revision, request.SHA256); err != nil {
+			return errSentinelIdentity
+		}
+		version := Num(agent, "version")
+		agent["applied_config_revision"], agent["applied_config_sha256"], agent["applied_reported_at"], agent["last_contact_at"] = request.Revision, request.SHA256, Stamp(t.now), Stamp(t.now)
+		return t.sentinelRecord(r.Context(), Str(agent, "id"), "sentinel.configuration.reported_applied", "sentinel_agents", agent, version)
+	})
+	if err != nil {
+		sentinelFailure(w, err)
+		return
+	}
+	respond(w, 200, request)
+}
+
+func (s *Server) sentinelSamples(w http.ResponseWriter, r *http.Request) {
+	var request sentinel.SampleRequest
+	if sentinelDecode(r, &request, sentinel.MaxSampleBytes) != nil {
+		sentinelFailure(w, errSentinelInput)
+		return
+	}
+	canonical, err := sentinel.CanonicalSampleBytes(request)
+	if err != nil {
+		sentinelFailure(w, errSentinelInput)
+		return
+	}
+	hash := sentinel.PayloadSHA256(canonical)
+	var response sentinel.SampleReceipt
+	err = s.Store.With(r.Context(), r.PathValue("ws"), func(t *Tx) error {
+		agent, err := s.sentinelNative(r.Context(), t, r)
+		if err != nil {
+			return err
+		}
+		if request.Sample.AgentID != Str(agent, "id") || request.Sample.CertificateSHA256 != Str(agent, "certificate_sha256") {
+			return errSentinelIdentity
+		}
+		if err = sentinelBindProducer(agent, request.Sample.ProducerID); err != nil {
+			return err
+		}
+		configuration, err := t.sentinelApprovedConfiguration(r.Context(), agent, request.Sample.ConfigRevision, request.Sample.ConfigSHA256)
+		if err != nil {
+			return errSentinelIdentity
+		}
+		if err = sentinelSampleScope(request.Sample, configuration); err != nil {
+			return err
+		}
+		notBefore, e := time.Parse(time.RFC3339Nano, Str(agent, "certificate_not_before"))
+		if e != nil || request.Sample.ObservedAt.Before(notBefore) || request.Sample.ObservedAt.After(t.now.Add(5*time.Minute)) {
+			return errSentinelInput
+		}
+		existing, err := t.sentinelGet(r.Context(), "sentinel_samples", request.EventID)
+		if err == nil {
+			if Str(existing, "sha256") != hash || Str(existing, "agent_id") != Str(agent, "id") {
+				return ErrIdempotency
+			}
+			if _, err = s.Sentinel.Journal.Get(r.Context(), t.WS, Str(agent, "id"), request.EventID, hash); err != nil {
+				return err
+			}
+			received, e := time.Parse(time.RFC3339Nano, Str(existing, "received_at"))
+			if e != nil {
+				return e
+			}
+			response = sentinel.SampleReceipt{EventID: request.EventID, SHA256: hash, State: "accepted", ReceiptID: Str(existing, "receipt_id"), ReceivedAt: received}
+			return nil
+		}
+		if !errors.Is(err, ErrNotFound) {
+			return err
+		}
+		duplicate, e := t.sentinelFind(r.Context(), "sentinel_samples", Object{"agent_id": agent["id"], "producer_id": request.Sample.ProducerID, "sequence": request.Sample.Sequence})
+		if e == nil && duplicate != nil {
+			return ErrIdempotency
+		}
+		if e != nil && !errors.Is(e, ErrNotFound) {
+			return e
+		}
+		key, err := s.Sentinel.Journal.Put(r.Context(), t.WS, Str(agent, "id"), request.EventID, canonical)
+		if err != nil {
+			return err
+		}
+		receipt := NewObject(t.now, Object{"id": request.EventID, "receipt_id": ID(), "agent_id": agent["id"], "asset_id": agent["asset_id"], "source_id": agent["source_id"], "site": agent["site"], "producer_id": request.Sample.ProducerID, "sequence": request.Sample.Sequence, "certificate_sha256": request.Sample.CertificateSHA256, "config_revision": request.Sample.ConfigRevision, "config_sha256": request.Sample.ConfigSHA256, "collector": request.Sample.Collector, "sha256": hash, "journal_key": key, "received_at": Stamp(t.now), "observed_at": Stamp(request.Sample.ObservedAt), "measurements": len(request.Sample.Measurements), "state": "accepted", "projection_offset": 0, "projection_attempts": 0, "generation": 0})
+		if err = t.sentinelRecord(r.Context(), Str(agent, "id"), "sentinel.sample.accepted", "sentinel_samples", receipt, 0); err != nil {
+			return err
+		}
+		version := Num(agent, "version")
+		agent["last_contact_at"], agent["last_sample_at"], agent["last_sample_state"], agent["last_sample_id"] = Stamp(t.now), Stamp(request.Sample.ObservedAt), "accepted", request.EventID
+		agent["last_observed_at"] = Stamp(request.Sample.ObservedAt)
+		if err = t.sentinelRecord(r.Context(), Str(agent, "id"), "sentinel.sample.observed", "sentinel_agents", agent, version); err != nil {
+			return err
+		}
+		response = sentinel.SampleReceipt{EventID: request.EventID, SHA256: hash, State: "accepted", ReceiptID: Str(receipt, "receipt_id"), ReceivedAt: t.now}
+		return nil
+	})
+	if err != nil {
+		sentinelFailure(w, err)
+		return
+	}
+	respond(w, 200, response)
+}
+
+func sentinelSampleScope(sample sentinel.Sample, row Object) error {
+	cfg, hash, err := sentinelManaged(Str(row, "configuration_yaml"))
+	if err != nil || hash != sample.ConfigSHA256 {
+		return errSentinelInput
+	}
+	limit := 0
+	allowedSources := map[string]bool{}
+	prefixes := []string{}
+	switch sample.Collector {
+	case "system":
+		if !cfg.System.Enabled {
+			return errSentinelIdentity
+		}
+		limit = cfg.System.MaxMeasurements
+		for _, source := range []string{"boot_identity", "cpu_process", "memory", "load", "uptime", "disk_io", "network", "filesystem"} {
+			allowedSources[source] = true
+		}
+		prefixes = []string{"cpu.", "system.", "memory.", "disk_io.", "network.", "filesystem."}
+	case "processes":
+		if cfg.Processes == nil || !cfg.Processes.Enabled {
+			return errSentinelIdentity
+		}
+		limit = cfg.Processes.MaxMeasurements
+		allowedSources["processes"], allowedSources["process_command_line"] = true, true
+		prefixes = []string{"process."}
+	case "services":
+		if cfg.Services == nil || !cfg.Services.Enabled {
+			return errSentinelIdentity
+		}
+		limit = cfg.Services.MaxMeasurements
+		allowedSources["services"] = true
+		for _, unit := range cfg.Services.Units {
+			allowedSources["service_unit."+sentinel.PayloadSHA256([]byte(unit))[:16]] = true
+		}
+		prefixes = []string{"service."}
+	default:
+		return errSentinelInput
+	}
+	if len(sample.Measurements) > limit {
+		return errSentinelInput
+	}
+	for _, capability := range sample.Capabilities {
+		if !allowedSources[capability.Source] {
+			return errSentinelInput
+		}
+	}
+	for _, measurement := range sample.Measurements {
+		matched := false
+		for _, prefix := range prefixes {
+			matched = matched || strings.HasPrefix(measurement.Name, prefix)
+		}
+		if !matched || !allowedSources[measurement.Source] {
+			return errSentinelInput
+		}
+		if sample.Collector == "processes" {
+			if _, ok := measurement.Labels["command_line"]; ok && !cfg.Processes.IncludeCommandLine {
+				return errSentinelIdentity
+			}
+			pid, e := strconv.ParseUint(measurement.Labels["pid"], 10, 32)
+			if e != nil || pid == 0 {
+				return errSentinelInput
+			}
+			uid, e := strconv.ParseUint(measurement.Labels["uid"], 10, 32)
+			if e != nil {
+				return errSentinelInput
+			}
+			selected := cfg.Processes.All
+			for _, v := range cfg.Processes.PIDs {
+				selected = selected || uint32(pid) == v
+			}
+			for _, v := range cfg.Processes.UIDs {
+				selected = selected || uint32(uid) == v
+			}
+			for _, v := range cfg.Processes.Names {
+				selected = selected || measurement.Labels["name"] == v
+			}
+			if !selected {
+				return errSentinelIdentity
+			}
+		}
+		if sample.Collector == "services" {
+			unit := measurement.Labels["unit"]
+			selected := false
+			for _, v := range cfg.Services.Units {
+				selected = selected || unit == v
+			}
+			if !selected || measurement.Source != "service_unit."+sentinel.PayloadSHA256([]byte(unit))[:16] {
+				return errSentinelIdentity
+			}
+		}
+	}
+	return nil
+}

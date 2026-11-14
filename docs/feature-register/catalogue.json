@@ -2,7 +2,7 @@
   "review_date": "2026-11-05",
   "decision_audit_date": "2026-11-14",
   "decision_audit_report": "docs/PROJECT_GAP_AUDIT.md",
-  "scope": "Consolidated inventory of the supplied enterprise gap audit, current source implementations, original F-001\u2013F-045 requirements and AC-01\u2013AC-44 release gates. Optional expansions remain explicit; no production capability or vendor compatibility is certified.",
+  "scope": "Consolidated inventory of the supplied enterprise gap audit, current source implementations, original F-001–F-045 requirements and AC-01–AC-44 release gates. Optional expansions remain explicit; no production capability or vendor compatibility is certified.",
   "columns": [
     "id",
     "feature",
@@ -102,7 +102,12 @@
         "backend/internal/platform/inventory_bulk.go",
         "backend/internal/platform/inventory_test.go",
         "docs/INVENTORY_RECONCILIATION.md",
-        "docs/CONNECTOR_ENGINEERING.md"
+        "docs/CONNECTOR_ENGINEERING.md",
+        "backend/internal/discovery/discovery.go",
+        "backend/internal/platform/discovery.go",
+        "backend/db/migrations/025_network_discovery.sql",
+        "docs/NETWORK_DISCOVERY.md",
+        "docs/reports/NETWORK-DISCOVERY-VERIFICATION.md"
       ],
       "dependencies": [
         "Declared estate and source identity authority",
@@ -115,7 +120,7 @@
         "Discovery must not silently adopt assets, overwrite owned fields or equate missing discovery with a confirmed outage.",
         "Neighbor/link evidence must retain source/time/confidence and represent cycles and redundant paths."
       ],
-      "api_database": "Current inventory endpoints stage complete source snapshots and reviewed candidates; PostgreSQL stores workspace-scoped inventory/asset provenance. Native scanning/topology producers and graph APIs are absent.",
+      "api_database": "Source-neutral inventory stages reviewed candidates. Migration025 adds workspace-scoped independently approved discovery plans and retained actual probe runs with RLS, bounded destinations/exclusions/rate and authority checks. Positive observations stage candidates without automatic adoption or absence inference. Protocol-derived neighbor/topology producers and graph APIs remain absent.",
       "competitors": [
         "LibreNMS",
         "NetBox",
@@ -125,11 +130,11 @@
         [
           "NET-001",
           "Active network discovery engine",
-          "missing",
+          "partial",
           "P1",
           "v1",
           "XL",
-          "Approved bounded scans and resource identity reconciliation are absent.",
+          "Bounded independently approved literal-IP/CIDR TCP and IPv4 ICMP scans now retain runs and stage reviewed inventory; installed schema25 HTTPS/PostgreSQL evidence covers TCP/exclusions/approval/retry/adoption/RLS. Supported-estate ICMP, broader discovery protocols, stable device identity reconciliation and production acceptance remain open.",
           "Scan an approved subnet, respect exclusions/rate limits and stage deduplicated candidates without automatic adoption.",
           "Scan plans/jobs, destination scope, observed identity and review receipts."
         ],

@@ -104,6 +104,15 @@ func searchEnvelope(event Event) (map[string]any, error) {
 	// Exact originals belong to the encrypted journal/evidence, not the index.
 	event.RawMessage = ""
 	event.RawBase64 = ""
+	// Full collector cursors and offsets are protected-original provenance.
+	// Copy before removing them so indexing never mutates a retained original.
+	metadata := make(map[string]any, len(event.IngestionMetadata))
+	for key, value := range event.IngestionMetadata {
+		if key != "collector_metadata" {
+			metadata[key] = value
+		}
+	}
+	event.IngestionMetadata = metadata
 	raw, err := json.Marshal(event)
 	if err != nil || len(raw) > 256<<10 {
 		return nil, fmt.Errorf("normalized log event exceeds indexing budget")
@@ -443,7 +452,9 @@ func decodeStoredEvent(row map[string]string, scope Scope) (Event, error) {
 		return event, ErrBackendUnavailable
 	}
 	var trailing any
-	if decoder.Decode(&trailing)!=io.EOF { return Event{},ErrBackendUnavailable }
+	if decoder.Decode(&trailing) != io.EOF {
+		return Event{}, ErrBackendUnavailable
+	}
 	if len(scope.Sites) > 0 {
 		allowed := false
 		for _, site := range scope.Sites {

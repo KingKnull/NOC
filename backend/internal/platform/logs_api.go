@@ -295,6 +295,11 @@ func (s *Server) logOriginal(w http.ResponseWriter, r *http.Request) {
 	respond(w, 200, Object{"event_id": e.EventID, "raw_base64": e.RawBase64, "raw_sha256": e.RawSHA256, "encoding": "base64; exact original bytes", "sensitive": true})
 }
 func logRecordVisible(p Principal, m Membership, kind string, o Object) bool {
+	// Network findings/receipts require current sensor/profile/asset authority
+	// and per-link audience filtering supplied by the network evidence endpoint.
+	if Str(o, "origin") == "network_point" || o["network_record"] != nil {
+		return false
+	}
 	if !visible(m, o) {
 		return false
 	}

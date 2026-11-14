@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"noc.local/platform/internal/dbschema"
 )
 
 const NormalizeSQL = `SELECT set_config('TimeZone','UTC',true),set_config('DateStyle','ISO, YMD',true),set_config('extra_float_digits','3',true),set_config('bytea_output','hex',true),set_config('search_path','public,pg_catalog',true)`
@@ -174,7 +175,14 @@ func BackupIdentity(ctx context.Context, tx pgx.Tx) error {
 	if !complete {
 		return fmt.Errorf("trusted complete backup/restore identity with explicit BYPASSRLS required")
 	}
-	return nil
+	// All backup, census and restored-content reviews pass this boundary in
+	// their own snapshot. A maximum/count pair alone cannot establish that each
+	// required migration exists (a version zero can conceal a missing version).
+	var versions []int
+	if err := tx.QueryRow(ctx, dbschema.CurrentVersionsSQL).Scan(&versions); err != nil {
+		return err
+	}
+	return dbschema.ValidateCurrentVersions(versions)
 }
 
 func Census(ctx context.Context, tx pgx.Tx) ([]WorkspaceProof, error) {

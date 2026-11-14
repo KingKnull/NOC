@@ -1,3 +1,4 @@
+import "./network-investigation.css";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
@@ -7,6 +8,9 @@ import "./typography.css";
 import "./command-palette.css";
 import "./operations-wallboard.css";
 import "./console-usability.css";
+import "./flow-investigation.css";
+import "./discovery.css";
+import "./sentinel.css";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

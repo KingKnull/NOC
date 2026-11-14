@@ -1,0 +1,156 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net"
+	"net/netip"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"noc.local/platform/internal/sentinel"
+)
+
+type failWriter struct{}
+
+func (failWriter) Write([]byte) (int, error) { return 0, errors.New("test output unavailable") }
+
+func commandConfig(t *testing.T, body string) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "sentinel.yaml")
+	if err := os.WriteFile(path, []byte(body), 0600); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+type blockedWriter struct{ release chan struct{} }
+
+func (w blockedWriter) Write(raw []byte) (int, error) { <-w.release; return len(raw), nil }
+
+func TestStalledPublicationIsBoundedAndUnconfirmed(t *testing.T) {
+	w := blockedWriter{release: make(chan struct{})}
+	defer close(w.release)
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
+	defer cancel()
+	start := time.Now()
+	if err := publishJSON(ctx, w, sentinel.Sample{Format: sentinel.SampleFormat}); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("stalled output became success: %v", err)
+	}
+	if time.Since(start) > time.Second {
+		t.Fatal("stalled publication held collector")
+	}
+}
+
+func TestCheckConfigShowsUnenrolledProvenance(t *testing.T) {
+	path := commandConfig(t, "schema_version: 1\nrevision: 9007199254740993\nsystem: {enabled: true}\n")
+	var out, diagnostics bytes.Buffer
+	if code := run([]string{"check-config", "--config", path}, &out, &diagnostics); code != 0 {
+		t.Fatalf("valid config failed: %d %s", code, diagnostics.String())
+	}
+	var result map[string]any
+	if err := json.Unmarshal(out.Bytes(), &result); err != nil {
+		t.Fatal(err)
+	}
+	if result["identity_state"] != "unenrolled" || result["revision"] != "9007199254740993" || result["valid"] != true {
+		t.Fatalf("wrong check response: %+v", result)
+	}
+	if code := run([]string{"check-config", "--config", path}, failWriter{}, &diagnostics); code == 0 {
+		t.Fatal("output failure claimed success")
+	}
+}
+
+func TestCLIRejectsMissingUnsafeAndUnsupportedWork(t *testing.T) {
+	var out, diagnostics bytes.Buffer
+	for _, args := range [][]string{nil, {"register"}, {"collect-once"}, {"collect-once", "--config", "/does/not/exist"}} {
+		if code := run(args, &out, &diagnostics); code == 0 {
+			t.Fatalf("invalid operation claimed success: %v", args)
+		}
+	}
+	path := commandConfig(t, "schema_version: 1\nrevision: 1\nsystem: {enabled: false}\n")
+	if code := run([]string{"collect-once", "--config", path}, &out, &diagnostics); code == 0 {
+		t.Fatal("disabled collector produced success")
+	}
+}
+
+func TestCLIEnrollmentCannotUseLocalObservationOrTokenArguments(t *testing.T) {
+	path := commandConfig(t, "schema_version: 1\nrevision: 1\nsystem: {enabled: true}\n")
+	var out, diagnostics bytes.Buffer
+	for _, args := range [][]string{
+		{"enroll", "--config", path, "--token-file", "/protected/missing"},
+		{"run", "--config", path},
+		{"observe", "--config", path, "--token-file", "/protected/missing"},
+		{"enroll", "--config", path, "--token", "must-never-be-an-argument"},
+	} {
+		if code := run(args, &out, &diagnostics); code == 0 {
+			t.Fatalf("local/argument enrollment allowed %+v", args)
+		}
+	}
+}
+
+func TestCLIProcessesAndServicesParticipateWithoutSystemCollector(t *testing.T) {
+	path := commandConfig(t, fmt.Sprintf("schema_version: 1\nrevision: 1\nsystem: {enabled: false}\nprocesses: {enabled: true, pids: [%d]}\nservices: {enabled: true, units: [systemd-journald.service]}\n", os.Getpid()))
+	var out, diagnostics bytes.Buffer
+	if code := run([]string{"collect-once", "--config", path}, &out, &diagnostics); code != 0 {
+		t.Fatalf("optional-only collectors rejected %d %s", code, diagnostics.String())
+	}
+	decoder := json.NewDecoder(&out)
+	seen := map[string]bool{}
+	for decoder.More() {
+		var sample sentinel.Sample
+		if err := decoder.Decode(&sample); err != nil {
+			t.Fatal(err)
+		}
+		seen[sample.Collector] = true
+		if sample.Collector == "processes" && len(sample.Measurements) == 0 {
+			t.Fatal("current process unobserved")
+		}
+		if sample.IdentityState != "unenrolled" {
+			t.Fatal("local command invented identity")
+		}
+	}
+	if !seen["processes"] || !seen["services"] || seen["system"] {
+		t.Fatalf("wrong CLI schedules %+v", seen)
+	}
+}
+
+func TestCLIProbeOnlyPublishesActualConnection(t *testing.T) {
+	listener, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer listener.Close()
+	go func() {
+		conn, err := listener.Accept()
+		if err == nil {
+			conn.Close()
+		}
+	}()
+	address := netip.MustParseAddrPort(listener.Addr().String())
+	path := commandConfig(t, fmt.Sprintf("schema_version: 1\nrevision: 1\nsystem: {enabled: false}\nprobes:\n  enabled: true\n  allowed_hosts: [127.0.0.1]\n  allowed_addresses: ['%s']\n  targets: [{id: local_tcp, kind: tcp, host: 127.0.0.1, port: %d}]\n", address.String(), address.Port()))
+	var out, diagnostics bytes.Buffer
+	if code := run([]string{"collect-once", "--config", path}, &out, &diagnostics); code != 0 {
+		t.Fatalf("real probe CLI failed %d %s", code, diagnostics.String())
+	}
+	var sample sentinel.Sample
+	if err = json.Unmarshal(out.Bytes(), &sample); err != nil {
+		t.Fatal(err)
+	}
+	if sample.Collector != "probes" || sample.IdentityState != "unenrolled" {
+		t.Fatal("wrong local probe provenance")
+	}
+	found := false
+	for _, m := range sample.Measurements {
+		if m.Name == "probe.tcp_connected" && m.Value == "1" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatal("local CLI invented/missed real probe connection")
+	}
+}

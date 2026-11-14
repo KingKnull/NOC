@@ -118,7 +118,7 @@ func (s *Server) indexLogReceipts(ctx context.Context, ws string, snapshots []Ob
 	originals := make([]original, 0, len(claims))
 	for _, claim := range claims {
 		e, err := s.Logs.Journal.Get(ctx, logintel.Scope{WorkspaceID: ws}, Str(claim, "id"))
-		if err == nil && (e.EventID != Str(claim, "id") || e.WorkspaceID != ws || e.RawSHA256 != Str(claim, "payload_sha256") || e.SourceID != Str(claim, "source_id") || e.Site != Str(claim, "site")) {
+		if err == nil && (e.EventID != Str(claim, "id") || e.WorkspaceID != ws || e.RawSHA256 != Str(claim, "payload_sha256") || e.SourceID != Str(claim, "source_id") || e.Site != Str(claim, "site") || logCollectorProvenance(e) != Str(claim, "collector_metadata_sha256")) {
 			err = logintel.ErrIdentityConflict
 		}
 		originals = append(originals, original{claim: claim, event: e, err: err})
@@ -171,8 +171,11 @@ func (s *Server) indexLogReceipts(ctx context.Context, ws string, snapshots []Ob
 				if err == nil {
 					_, _, err = t.logApprovedAuthority(ctx, source)
 				}
+				if err == nil {
+					err = t.commitNetworkRecord(ctx, source, current, item.event)
+				}
 				if err != nil {
-					if !errors.Is(err, ErrNotFound) {
+					if !errors.Is(err, ErrNotFound) && !errors.Is(err, ErrConflict) && !errors.Is(err, logintel.ErrIdentityConflict) {
 						return err
 					}
 					current["state"], current["last_error"] = "quarantined", "source_authority_changed"
@@ -204,6 +207,7 @@ func (s *Server) indexLogReceipts(ctx context.Context, ws string, snapshots []Ob
 			item.event.RawMessage, item.event.RawBase64 = "", ""
 			item.event.StructuredFields = map[string]any(scrub(Object(item.event.StructuredFields)))
 			item.event.IngestionMetadata = map[string]any(scrub(Object(item.event.IngestionMetadata)))
+			delete(item.event.IngestionMetadata, "collector_metadata")
 			size := len(Marshal(item.event))
 			if batchBytes+size > logIndexBatchBytes {
 				current["state"], current["due_at"], current["last_error"] = "accepted", Stamp(t.now.Add(5*time.Second)), "index_batch_budget"
