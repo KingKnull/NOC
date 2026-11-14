@@ -210,7 +210,7 @@ func (s *Server) sentinelHeartbeat(w http.ResponseWriter, r *http.Request) {
 		if err = t.sentinelRecord(r.Context(), Str(agent, "id"), "sentinel.contact", "sentinel_agents", agent, version); err != nil {
 			return err
 		}
-		response = sentinel.HeartbeatResponse{AgentID: Str(agent, "id"), State: "active", ReceivedAt: t.now, DesiredConfigRevision: Str(agent, "desired_config_revision"), DesiredConfigSHA256: Str(agent, "desired_config_sha256")}
+		response = sentinel.HeartbeatResponse{AgentID: Str(agent, "id"), State: "active", ReceivedAt: t.now.UTC(), DesiredConfigRevision: Str(agent, "desired_config_revision"), DesiredConfigSHA256: Str(agent, "desired_config_sha256")}
 		return nil
 	})
 	if err != nil {
@@ -331,16 +331,16 @@ func (s *Server) sentinelSamples(w http.ResponseWriter, r *http.Request) {
 		}
 		receipt := NewObject(t.now, Object{"id": request.EventID, "receipt_id": ID(), "agent_id": agent["id"], "asset_id": agent["asset_id"], "source_id": agent["source_id"], "site": agent["site"], "producer_id": request.Sample.ProducerID, "sequence": request.Sample.Sequence, "certificate_sha256": request.Sample.CertificateSHA256, "config_revision": request.Sample.ConfigRevision, "config_sha256": request.Sample.ConfigSHA256, "collector": request.Sample.Collector, "sha256": hash, "journal_key": key, "received_at": Stamp(t.now), "observed_at": Stamp(request.Sample.ObservedAt), "measurements": len(request.Sample.Measurements), "state": "accepted", "projection_offset": 0, "projection_attempts": 0, "generation": 0})
 		receipt["id"] = request.EventID
-		if err = t.sentinelRecord(r.Context(), Str(agent, "id"), "sentinel.sample.accepted", "sentinel_samples", receipt, 0); err != nil {
-			return err
-		}
 		version := Num(agent, "version")
 		agent["last_contact_at"], agent["last_sample_at"], agent["last_sample_state"], agent["last_sample_id"] = Stamp(t.now), Stamp(request.Sample.ObservedAt), "accepted", request.EventID
 		agent["last_observed_at"] = Stamp(request.Sample.ObservedAt)
 		if err = t.sentinelRecord(r.Context(), Str(agent, "id"), "sentinel.sample.observed", "sentinel_agents", agent, version); err != nil {
 			return err
 		}
-		response = sentinel.SampleReceipt{EventID: request.EventID, SHA256: hash, State: "accepted", ReceiptID: Str(receipt, "receipt_id"), ReceivedAt: t.now}
+		if err = t.sentinelRecord(r.Context(), Str(agent, "id"), "sentinel.sample.accepted", "sentinel_samples", receipt, 0); err != nil {
+			return err
+		}
+		response = sentinel.SampleReceipt{EventID: request.EventID, SHA256: hash, State: "accepted", ReceiptID: Str(receipt, "receipt_id"), ReceivedAt: t.now.UTC()}
 		return nil
 	})
 	if err != nil {
@@ -385,6 +385,12 @@ func sentinelSampleScope(sample sentinel.Sample, row Object) error {
 			allowedSources["service_unit."+sentinel.PayloadSHA256([]byte(unit))[:16]] = true
 		}
 		prefixes = []string{"service."}
+	case "probes":
+		if cfg.Probes == nil || !cfg.Probes.Enabled { return errSentinelIdentity }
+		limit = cfg.Probes.MaxMeasurements
+		allowedSources["probes"] = true
+		for _, target := range cfg.Probes.Targets { allowedSources["probe."+target.ID] = true }
+		prefixes = []string{"probe."}
 	default:
 		return errSentinelInput
 	}
@@ -439,6 +445,16 @@ func sentinelSampleScope(sample sentinel.Sample, row Object) error {
 			if !selected || measurement.Source != "service_unit."+sentinel.PayloadSHA256([]byte(unit))[:16] {
 				return errSentinelIdentity
 			}
+		}
+		if sample.Collector == "probes" {
+			matchedTarget := false
+			for _, target := range cfg.Probes.Targets {
+				if measurement.Labels["target_id"] != target.ID { continue }
+				matchedTarget = measurement.Source == "probe."+target.ID && measurement.Labels["host"] == target.Host && measurement.Labels["protocol"] == target.Kind
+				if target.Port > 0 { matchedTarget = matchedTarget && measurement.Labels["port"] == strconv.Itoa(int(target.Port)) }
+				if target.Kind == "dns" { matchedTarget = matchedTarget && measurement.Labels["resolver"] == target.Resolver && measurement.Labels["record_type"] == target.RecordType }
+			}
+			if !matchedTarget { return errSentinelIdentity }
 		}
 	}
 	return nil

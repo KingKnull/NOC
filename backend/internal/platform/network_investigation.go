@@ -60,6 +60,7 @@ func (t *Tx) sourceNetworkSnapshot(ctx context.Context, source Object, m Members
 		receipt Object
 	}
 	all := []entry{}
+	admitted := []entry{}
 	for _, receipt := range rows {
 		if Str(receipt, "state") != "accepted" && Str(receipt, "state") != "indexed" && receipt["acceptance_committed"] != true {
 			continue
@@ -74,6 +75,7 @@ func (t *Tx) sourceNetworkSnapshot(ctx context.Context, source Object, m Members
 		if Str(receipt, "raw_sha256") != Str(receipt, "payload_sha256") {
 			return nil, ErrConflict
 		}
+		admitted = append(admitted, entry{r, receipt})
 		at, _ := time.Parse(time.RFC3339Nano, r.ObservedAt)
 		if !at.Before(from) && !at.After(to) {
 			all = append(all, entry{r, receipt})
@@ -88,6 +90,43 @@ func (t *Tx) sourceNetworkSnapshot(ctx context.Context, source Object, m Members
 		return a.After(b)
 	})
 	items, joins, findings := []Object{}, []Object{}, []Object{}
+	selected := map[string]networkintel.Record{}
+	for _, e := range all {
+		if e.r.Kind == "conn" {
+			key := e.r.Protocol + ":" + e.r.DstPort
+			if _, exists := selected[key]; !exists && len(selected) < 50 {
+				selected[key] = e.r
+			}
+		}
+	}
+	histories := map[string][]string{}
+	for _, e := range admitted {
+		key := e.r.Protocol + ":" + e.r.DstPort
+		latest, ok := selected[key]
+		if !ok || e.r.Kind != "conn" {
+			continue
+		}
+		at, _ := time.Parse(time.RFC3339Nano, e.r.ObservedAt)
+		latestAt, _ := time.Parse(time.RFC3339Nano, latest.ObservedAt)
+		if at.Before(latestAt) {
+			histories[key] = append(histories[key], e.r.Fields["orig_bytes"])
+		}
+	}
+	bestCount := -1
+	baseline := Object{"cohort_protocol": "", "cohort_destination_port": "", "comparison": networkintel.Compare(nil, "", p.SamplingStatus)}
+	keys := []string{}
+	for key := range selected {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		r := selected[key]
+		history := histories[key]
+		if len(history) > bestCount {
+			baseline = Object{"cohort_protocol": r.Protocol, "cohort_destination_port": r.DstPort, "comparison": networkintel.Compare(history, r.Fields["orig_bytes"], p.SamplingStatus), "selection_note": "Among up to 50 observed cohorts, choose the cohort with most earlier comparable records; latest selected-window record uses origin bytes only."}
+			bestCount = len(history)
+		}
+	}
 	coverage := Object{"state": "no_records_in_window", "mode": p.Mode, "declared_paths": p.Paths, "observed_asset_ids": p.Assets, "reported_capture_drops": "", "loss_state": "unknown", "latest_record_at": "", "health_record_at": "", "measurement_note": "Declared observation paths are not proof of packet visibility. Offline analysis is not live sensor health. Missing capture counters cannot establish zero loss."}
 	if len(all) > 0 {
 		coverage["latest_record_at"] = all[0].r.ObservedAt
@@ -149,7 +188,7 @@ func (t *Tx) sourceNetworkSnapshot(ctx context.Context, source Object, m Members
 			break
 		}
 	}
-	return Object{"source_id": Str(source, "id"), "name": Str(source, "name"), "site": Str(source, "site"), "engine": Str(source, "source_type"), "profile": p, "profile_hash": networkintel.Hash(p), "from": Stamp(from), "to": Stamp(to), "coverage": coverage, "items": items, "joins": joins, "findings": findings, "total": len(all), "retained_records": len(rows), "record_limit": networkintel.RecordLimit, "more_available": len(all) > 50, "measurement_note": "Reviewed source/run/asset mapping; metadata associations are not causality or restoration proof. Findings are owned point observations and have no automatic paging, blocking or availability effects."}, nil
+	return Object{"source_id": Str(source, "id"), "name": Str(source, "name"), "site": Str(source, "site"), "engine": Str(source, "source_type"), "profile": p, "profile_hash": networkintel.Hash(p), "from": Stamp(from), "to": Stamp(to), "coverage": coverage, "items": items, "joins": joins, "findings": findings, "baseline": baseline, "total": len(all), "retained_records": len(rows), "record_limit": networkintel.RecordLimit, "more_available": len(all) > 50, "measurement_note": "Reviewed source/run/asset mapping; metadata associations are not causality or restoration proof. Findings are owned point observations and have no automatic paging, blocking or availability effects."}, nil
 }
 
 func (s *Server) sourceNetworkEvidence(w http.ResponseWriter, r *http.Request) {
@@ -362,15 +401,23 @@ func (s *Server) responseNetwork(w http.ResponseWriter, r *http.Request) {
 			if e != nil {
 				return e
 			}
-			source, def, _, e := t.collectorApprovedBinding(ctx, Str(asset, "connector_id"))
+			source, e := t.Get(ctx, "connectors", Str(asset, "connector_id"))
 			if e == ErrNotFound {
 				continue
 			}
 			if e != nil {
 				return e
 			}
+			def := monitoringProfile(source, "collector_config")
 			if !visible(m, source) || Str(def, "template") != "probe_service" {
 				continue
+			}
+			_, _, _, e = t.collectorApprovedBinding(ctx, Str(source, "id"))
+			if e == ErrNotFound || e == ErrConflict {
+				continue
+			}
+			if e != nil {
+				return e
 			}
 			h, e := t.coverageHistoryPage(ctx, Str(a, "id"), m, "", "", 100)
 			if e != nil {

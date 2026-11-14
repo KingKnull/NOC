@@ -167,6 +167,14 @@ func (s *Server) networkFindingAction(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
+	result = Clone(result)
+	links := []Object{}
+	for _, link := range objectRows(result, "incident_links") {
+		if Str(link, "audience") != "restricted" || allowed(m, "configure") {
+			links = append(links, link)
+		}
+	}
+	result["incident_links"] = links
 	respond(w, 200, result)
 }
 func hasInvalidNetworkAction(e error) bool { return len(e.Error()) >= 7 && e.Error()[:7] == "invalid" }

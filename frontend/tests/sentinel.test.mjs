@@ -9,7 +9,7 @@ const approver = "10000000-0000-4000-8000-000000000004";
 const at = "2026-11-14T12:00:00Z";
 function agent() { return { id: agentID, workspace_id: ws, site: "Test-only site", asset_id: proposer, source_id: approver, hostname: "test-endpoint", state: "active", certificate_sha256: "a".repeat(64), certificate_expires_at: at, desired_config_revision: "9007199254740993", desired_config_sha256: "b".repeat(64), created_at: at }; }
 function enrollment() { return { id: proposer, workspace_id: ws, site: "Test-only site", asset_id: approver, hostname: "test-endpoint", state: "approved", proposed_by: proposer, approved_by: approver, configuration_yaml: "schema_version: 1\nrevision: 1\nsystem:\n  enabled: true\n", config_revision: "1", config_sha256: "b".repeat(64), created_at: at, expires_at: at }; }
-function configuration() { return { agent_id: agentID, revision: "9007199254740993", sha256: "b".repeat(64), configuration_yaml: "schema_version: 1\nrevision: 9007199254740993\n", state: "approved", proposed_by: proposer, approved_by: approver, created_at: at, approved_at: at }; }
+function configuration() { return { agent_id: agentID, workspace_id: ws, site: agent().site, asset_id: agent().asset_id, revision: "9007199254740993", sha256: "b".repeat(64), configuration_yaml: "schema_version: 1\nrevision: 9007199254740993\n", state: "approved", proposed_by: proposer, approved_by: approver, created_at: at, approved_at: at }; }
 function snapshot() { return { enabled: true, agents: [agent()], enrollments: [enrollment()], configurations: [configuration()] }; }
 
 test("native authority, certificate and exact revision responses fail closed", () => {
@@ -32,7 +32,7 @@ test("enrollment and managed changes require independent retained approval", () 
 });
 test("bounded snapshot rejects duplicate, foreign and disconnected evidence", () => {
   assert.equal(ui.sentinelSnapshotCurrent(snapshot(), ws), true);
-  for (const change of [s => s.agents.push(agent()), s => s.agents[0].workspace_id = "foreign", s => s.configurations[0].agent_id = approver, s => s.configurations.push(configuration()), s => s.enrollments.push(enrollment()), s => s.agents = null, s => s.enabled = "true"]) {
+  for (const change of [s => s.agents.push(agent()), s => s.agents[0].workspace_id = "foreign", s => s.configurations[0].workspace_id = proposer, s => s.configurations[0].site = "foreign", s => s.configurations[0].asset_id = approver, s => s.configurations[0].agent_id = approver, s => s.configurations.push(configuration()), s => s.enrollments.push(enrollment()), s => s.agents = null, s => s.enabled = "true"]) {
     const s = snapshot(); change(s); assert.equal(ui.sentinelSnapshotCurrent(s, ws), false);
   }
   assert.equal(ui.sentinelSnapshotCurrent({enabled:false, agents:[], enrollments:[], configurations:[]}, ws), true);

@@ -4,6 +4,14 @@
 
 This audit follows the latest 22-section AETHER SENTINEL specification. It supersedes the companion-only delivery proposal in [the earlier Atlas audit](ATLAS_SENTINEL_AUDIT.md), while retaining its historical evidence. AETHER-SENTINEL-001 identifies the component specification; it must not be the shared identity of every installed agent.
 
+## Implementation follow-up: native log receipts
+
+The captured sender/receiver incompatibility is now fixed. [The receipt implementation report](reports/SENTINEL-LOG-RECEIPTS.md) records canonical provenance/exact original bytes, permanent item conflict responses, protected index projections and migration026's repair of a real PostgreSQL log-quota scope mismatch. Actual log-daemon SIGKILL/restart/replay over verified TLS into non-owner PostgreSQL27 passed, preserving two identical occurrences and original observation clocks; confirmed retries preserve quota balances, and cross-workspace quota writes fail live RLS. Scoped race checks pass60 platform and373 library/schema/recovery test events; four external skipped paths are explicitly excluded. Source-bound auxiliary checks pass27 Python cases; static analysis/builds pass.
+
+This closes the **receiving compatibility and controlled receipt-replay slice**, not the Linux release. Actual VictoriaLogs, enrolled log identity, poison-item progress, long/fleet backlog, real endpoint disk-full/power/host-loss, security mappings, remaining collectors, signed packages/upgrades and distribution/resource acceptance remain open. Native enrollment/configuration/system/process/service code has also advanced independently; its current ledger is [docs/sentinel](sentinel/README.md), and its tests are not inherited from this receiver verification.
+
+The matrices and findings below retain the **earlier audit snapshot**. Their missing/partial entries must be read with this follow-up and the native implementation ledger; they are not a claim that newly added source is still absent. The receipt report pins archived sources, evidence hashes, failures and subsequent shared-tree drift.
+
 ## Scope and evidence
 
 Inspected Go entry points, collector and log-collector implementations, transport and authentication, metric normalization/admission, log receipt/journal/index boundaries, deployment definitions, configuration, current ADRs, CI, tests and the existing milestone records. This is a focused source and contract audit; it is not an exhaustive line-by-line security assessment or an installed Sentinel qualification.

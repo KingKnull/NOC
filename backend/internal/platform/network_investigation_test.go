@@ -191,3 +191,57 @@ func TestNetworkStagedReceiptRecoveryAndAdmissionBudget(t *testing.T) {
 		t.Fatal("unbounded network admission", err)
 	}
 }
+
+func TestNetworkResponseSharedAssetWithoutProbeAndMappingRevocation(t *testing.T) {
+	f, _ := newLogsFixture(t)
+	now := time.Now().UTC()
+	f.store.Clock = func() time.Time { return now }
+	source, token, p := enabledNetworkSource(t, f, "zeek", now)
+	ingestNetworkTest(t, f, source, token, "conn", netRecord(p, "conn", now))
+	var alert Object
+	if err := f.store.With(context.Background(), CoreWorkspace, func(tx *Tx) error {
+		rows, e := tx.All(context.Background(), "alerts")
+		if e != nil {
+			return e
+		}
+		for _, a := range rows {
+			if Str(a, "asset_id") == f.asset {
+				alert = a
+				break
+			}
+		}
+		return nil
+	}); err != nil || alert == nil {
+		t.Fatal("fixture alert missing", err)
+	}
+	path := "/api/v1/workspaces/" + CoreWorkspace + "/alerts/" + Str(alert, "id") + "/network"
+	w := f.do("GET", path, nil, 0, true)
+	if w.Code != 200 {
+		t.Fatal("metadata without active probe unavailable", w.Code, w.Body.String())
+	}
+	snapshot := decodeObject(t, w)
+	if len(objectRows(snapshot, "sensors")) != 1 || len(objectRows(snapshot, "service_history")) != 0 {
+		t.Fatal(snapshot)
+	}
+	for _, q := range []string{"?window=7d", "?window=1h&window=24h", "?to=2999-01-01T00:00:00Z", "?asset_id=foreign"} {
+		if r := f.do("GET", path+q, nil, 0, true); r.Code != 400 {
+			t.Fatal("unbounded query accepted", q, r.Code)
+		}
+	}
+	// Retained originals remain in custody, while current mapping/site changes
+	// remove their attribution from the incident view.
+	if err := f.store.With(context.Background(), CoreWorkspace, func(tx *Tx) error {
+		asset, e := tx.Get(context.Background(), "assets", f.asset)
+		if e != nil {
+			return e
+		}
+		asset["site"] = "foreign site"
+		return tx.Put(context.Background(), "assets", asset, Num(asset, "version"))
+	}); err != nil {
+		t.Fatal(err)
+	}
+	w = f.do("GET", path, nil, 0, true)
+	if w.Code != 200 || len(objectRows(decodeObject(t, w), "sensors")) != 0 {
+		t.Fatal("stale mapping attribution retained", w.Code, w.Body.String())
+	}
+}

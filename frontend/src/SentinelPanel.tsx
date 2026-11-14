@@ -62,7 +62,7 @@ function SentinelPanelContent({ base, authorityKey, actorId, csrf, canEngineer, 
     const abort = new AbortController(); setDetail(null);
     request<{ agent: unknown; configurations: unknown[] }>(`${base}/sentinel/agents/${selected}`, { signal: abort.signal }).then(value => {
       if (abort.signal.aborted || !mounted.current || current.current !== identity) return;
-      if (!sentinelAgentCurrent(value.agent, workspace) || value.agent.id !== selected || !Array.isArray(value.configurations) || value.configurations.length > 32 || !value.configurations.every(c => sentinelConfigurationCurrent(c, selected)) || new Set(value.configurations.map(c => (c as SentinelConfiguration).revision)).size !== value.configurations.length) throw new Error("Configuration history could not be verified for this agent.");
+      if (!sentinelAgentCurrent(value.agent, workspace) || value.agent.id !== selected || !Array.isArray(value.configurations) || value.configurations.length > 32 || !value.configurations.every(c => sentinelConfigurationCurrent(c, value.agent as SentinelAgent)) || new Set(value.configurations.map(c => (c as SentinelConfiguration).revision)).size !== value.configurations.length) throw new Error("Configuration history could not be verified for this agent.");
       setDetail({ agent: value.agent, configurations: value.configurations as SentinelConfiguration[] });
     }).catch(cause => { if (!abort.signal.aborted && mounted.current && current.current === identity) setError((cause as Error).message); });
     return () => abort.abort();
@@ -83,7 +83,7 @@ function SentinelPanelContent({ base, authorityKey, actorId, csrf, canEngineer, 
         if (!sentinelEnrollmentCurrent(value, workspace) || value.asset_id !== asset?.id || value.site !== asset.site || value.hostname !== draft.hostname.trim() || value.proposed_by !== actorId) throw new Error("Enrollment proposal could not be verified. Refresh retained proposals.");
         setDraft(blank()); setNotice("Enrollment proposed; a different lead or administrator must approve it.");
       } else if (kind === "configuration") {
-        if (!sentinelConfigurationCurrent(value, selected)) throw new Error("Configuration response could not be verified. Refresh retained history.");
+        if (!agent || !sentinelConfigurationCurrent(value, agent)) throw new Error("Configuration response could not be verified. Refresh retained history.");
         setConfiguration(""); setNotice(value.state === "approved" ? "Configuration approved; endpoint application remains pending." : "Configuration proposed for independent review.");
       } else {
         if (!sentinelAgentCurrent(value, workspace) || value.id !== selected || value.state !== "revoked") throw new Error("Revocation could not be verified. Refresh the current agent.");

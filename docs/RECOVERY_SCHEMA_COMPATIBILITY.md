@@ -1,6 +1,8 @@
 # Recovery schema compatibility and integrity
 
-Current-source reconciliation: 14 November 2026. The earlier schema-020/021 blocker below is historical. At the start of this implementation check, embedded migrations and `dbschema.Current` both declared schema 024; Go capture, census, reconciliation and proof validators already used that common contract. The discovery increment now declares schema 025 and retains checkpoint 024 compatibility. Migration 025 updates SQL quarantine/evidence-import gates and checks the exact ordered migration ledger before mutations or receipt replay. Do not treat the old blocker as proof that today's source still requires schema 020.
+Current-source reconciliation: 14 November 2026. The earlier schema-020/021 blocker below is historical. At the start of the recovery implementation check, embedded migrations and `dbschema.Current` declared schema024. Discovery advanced it to025; migration026 adds the previously rejected log admission scopes; independent native enrollment migration027 advances the current source to027. Each step retains its declared additive checkpoint compatibility and advances SQL quarantine/evidence-import complete-ledger guards together. Read the common declaration and applied migration set before using a recovery artifact. The executed schema025 backup/restore evidence below retains its original boundary and does not qualify a schema027 backup.
+
+The [log receipt verification](reports/SENTINEL-LOG-RECEIPTS.md) runs actual non-owner PostgreSQL27 receipt/restart/RLS behavior and separately tests a true025→026 quota upgrade, unchanged metric balances and idempotent026 recovery-guard bridging. Source006 schema/recovery race tests pass with live backup and GnuPG cases explicitly skipped. It does not establish schema027 multi-store backup/restore or production recovery acceptance.
 
 ## Current admission contract
 
