@@ -135,8 +135,14 @@ func classifyLog(e *Event) {
 		assign("database", "connection_failure", "failure")
 	}
 	status := logField(e.StructuredFields, "http.response.status_code", "http_status", "status", "status_code")
-	if status=="" { if match:=httpAccessStatus.FindStringSubmatch(text);match!=nil { status=match[1] } }
-	if len(status)==3 { e.StructuredFields["http_status"] = status }
+	if status == "" {
+		if match := httpAccessStatus.FindStringSubmatch(text); match != nil {
+			status = match[1]
+		}
+	}
+	if len(status) == 3 {
+		e.StructuredFields["http_status"] = status
+	}
 	if len(status) == 3 && status[0] == '5' {
 		assign("web", "http_error", "failure")
 	}
@@ -199,7 +205,17 @@ func classifyAudit(e *Event, assign func(string, string, string)) {
 	}
 	key := strings.ToLower(logField(f, "key"))
 	name := strings.ToLower(logField(f, "name"))
-	if path:=logField(f,"name");path!="" { e.StructuredFields["path"] = path }
+	if path := logField(f, "name"); path != "" {
+		e.StructuredFields["path"] = path
+	}
+	// A watched path or audit rule key does not prove a modification. Native
+	// audit PATH records need a same-serial successful mutation syscall before
+	// mutation-specific rules may run. A source can also report explicit op.
+	operation := strings.ToLower(logField(f, "op", "operation"))
+	mutated := outcome == "success" && (operation == "write" || operation == "truncate" || operation == "rename" || operation == "unlink" || operation == "chmod" || operation == "chown" || operation == "create" || operation == "delete")
+	if name != "" && !mutated {
+		assign("file", "path_observation", outcome)
+	}
 	switch e.EventCode {
 	case "USER_AUTH", "USER_LOGIN":
 		assign("authentication", "login", outcome)
@@ -213,17 +229,17 @@ func classifyAudit(e *Event, assign func(string, string, string)) {
 		assign("system", "audit_service_stop", outcome)
 	}
 	switch {
-	case strings.Contains(name, "authorized_keys") || strings.Contains(key, "authorized_keys"):
+	case mutated && (strings.Contains(name, "authorized_keys") || strings.Contains(key, "authorized_keys")):
 		assign("file", "authorized_keys_change", outcome)
-	case strings.Contains(key, "cron") || strings.Contains(name, "/cron"):
+	case mutated && (strings.Contains(key, "cron") || strings.Contains(name, "/cron")):
 		assign("configuration", "cron_change", outcome)
-	case strings.Contains(key, "systemd") || strings.Contains(name, "/systemd/"):
+	case mutated && (strings.Contains(key, "systemd") || strings.Contains(name, "/systemd/")):
 		assign("configuration", "systemd_change", outcome)
 	case strings.Contains(key, "kernel_module"):
 		assign("system", "kernel_module_load", outcome)
-	case strings.Contains(key, "permission") || strings.Contains(key, "chmod"):
+	case mutated && (strings.Contains(key, "permission") || strings.Contains(key, "chmod")):
 		assign("file", "permission_change", outcome)
-	case strings.Contains(key, "critical_file") || strings.Contains(key, "identity") || strings.Contains(key, "passwd") || strings.Contains(key, "shadow"):
+	case mutated && (strings.Contains(key, "critical_file") || strings.Contains(key, "identity") || strings.Contains(key, "passwd") || strings.Contains(key, "shadow")):
 		assign("file", "critical_file_change", outcome)
 	}
 	e.ParserName += "+linux-audit"

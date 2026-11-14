@@ -396,6 +396,13 @@ def inside(args):
         code = 0
     except Exception as error:
         report['failure'] = str(error)
+        try:
+            native = subprocess.run(['/usr/local/bin/telegraf-noc', 'version'], capture_output=True, timeout=5,
+                                    env={'LANG': 'C', 'PATH': '/usr/bin:/bin'})
+            report['native_version_diagnostic'] = {'exit_code': native.returncode,
+                'output': (native.stdout + native.stderr).decode(errors='replace')[:8192]}
+        except Exception as diagnostic:
+            report['native_version_diagnostic'] = {'failure': str(diagnostic)}
     with (work/'case.json').open('x') as stream:
         json.dump(report, stream, indent=2)
         stream.write('\n')
@@ -443,6 +450,14 @@ def outside(args):
         report.update(source_sha256=manifest, source_archive_sha256=sha(source_archive))
         report['source_manifest_sha256'] = hashlib.sha256(json.dumps(manifest, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
         report['companion_sha256'][source_archive.name] = sha(source_archive)
+        # Docker's numeric --user alone does not provide an OS account. Telegraf
+        # resolves the service user's home even during its version check.
+        passwd, group = root/'passwd', root/'group'
+        passwd.write_text('root:x:0:0:root:/root:/bin/sh\n'
+                          + f'noc:x:{os.getuid()}:{os.getgid()}:Disposable collector:/work:/usr/sbin/nologin\n')
+        group.write_text('root:x:0:\n'+f'noc:x:{os.getgid()}:\n')
+        passwd.chmod(0o444)
+        group.chmod(0o444)
         for mode in ('bytes', 'inodes'):
             work = root/mode
             work.mkdir(mode=0o700)
@@ -451,12 +466,14 @@ def outside(args):
             try:
                 command = ['docker', 'run', '--detach', '--pull=never', '--name', name,
                            '--network=none', '--read-only', '--cap-drop=ALL', '--security-opt=no-new-privileges',
-                           '--user='+str(os.getuid())+':'+str(os.getgid()), '--memory=256m', '--pids-limit=96',
+                           '--user='+str(os.getuid())+':'+str(os.getgid()), '--memory=512m', '--cpus=1', '--pids-limit=96',
                            '--tmpfs', f'/wal:rw,size={WAL_BYTES},nr_inodes={WAL_INODES},mode=0700,uid={os.getuid()},gid={os.getgid()}',
                            '--tmpfs', '/tmp:rw,size=16m,mode=1777',
                            '--mount', f'type=bind,src={frozen},dst=/opt/noc,readonly',
                            '--mount', f'type=bind,src={work},dst=/work',
                            '--mount', f'type=bind,src={binary},dst=/usr/local/bin/telegraf-noc,readonly',
+                           '--mount', f'type=bind,src={passwd},dst=/etc/passwd,readonly',
+                           '--mount', f'type=bind,src={group},dst=/etc/group,readonly',
                            image, '/usr/local/bin/python3', '/opt/noc/scripts/qualify-collector-filesystem.py',
                            '--inside', '--case', mode]
                 launched = True

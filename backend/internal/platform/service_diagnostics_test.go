@@ -202,7 +202,7 @@ func TestServiceProbeFailuresMissingTLSAndCommitRollback(t *testing.T) {
 	}
 	previous := serviceProbeSnapshot(t, f)
 	conflict.Metrics[3].Fields["response_time"] = json.RawMessage("0.2")
-	if r := f.sendTelegraf(token, conflict); r.Code != 412 {
+	if r := f.sendTelegraf(token, conflict); r.Code != 409 {
 		t.Fatal("same-clock changed observation accepted", r.Code, r.Body.String())
 	}
 	if string(Marshal(previous["stages"])) != string(Marshal(serviceProbeSnapshot(t, f)["stages"])) {
