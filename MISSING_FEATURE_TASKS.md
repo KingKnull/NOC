@@ -35,6 +35,8 @@ Execution preference: implementation only from the user’s latest instruction; 
 - [x] REP-006 implementation: acknowledgement cohort API, exact intervals/durations, scoped metadata exports and console presentation are present. Full verification and installed qualification remain open.
 - [x] REP-007 implementation: independent outcome proposals/approvals, response-episode and grouped-signal binding, separate exact KPI denominators, metadata exports and incident/report console workflows. Verification is deferred.
 - [x] UI-014/local console recovery implementation: immediate browser offline status, stale-stream retirement and authorized snapshot refresh on reconnection. Full accessibility/installed qualification remains open.
+- [ ] UI-007 implementation: versioned workspace shared-view storage, owner/lead lifecycle controls, current-authority read/apply, exact supported query/layout restoration, conflict handling and scoped history.
+- [ ] TEL-002/operator metrics: expand the collector sparkline foundation into a scoped metric explorer with explicit time windows, units, missing-data handling and bounded refresh.
 - [ ] Verification deferred by user: complete the localhost qualification rerun later. Existing failure evidence is retained; no further tests are scheduled in this work session.
 
 Implemented source for this increment: `backend/internal/platform/acknowledgement_reports.go`, `incident_outcomes.go`, `incident_outcome_reports.go`, firing paths, scoped `reports.go`, `frontend/src/IncidentOutcomePanel.tsx`, `OperationalPanels.tsx`, and `App.tsx`. Contracts: `api/openapi.json`; semantics: [REPORTS_AND_EXPORTS.md](docs/REPORTS_AND_EXPORTS.md). No migration is needed; outcome metadata lives in existing workspace-scoped incident records.
