@@ -171,6 +171,7 @@ func TestServiceProbeRejectsWrongTargetsAndInvalidEvidenceBeforeStoreWrite(t *te
 func TestServiceProbeFailuresMissingTLSAndCommitRollback(t *testing.T) {
 	f, source, token, now := serviceProbeFixture(t)
 	batch := serviceProbeBatch(monitoringProfile(source, "collector_config"), *now)
+	batch.Metrics[0].Fields["result_code"] = json.RawMessage("2")
 	batch.Metrics[0].Fields["rcode_value"] = json.RawMessage("2")
 	batch.Metrics[1].Fields["result_code"] = json.RawMessage("1")
 	batch.Metrics[3].Fields["result_code"] = json.RawMessage("6")
@@ -257,6 +258,7 @@ func TestServiceProbeNumericAlertCarriesDiagnosisIntoIncident(t *testing.T) {
 	source = conditionAction(t, f, source, "condition-approve", Object{"definition_hash": Str(monitoringProfile(source, "condition_candidate"), "definition_hash")})
 	restore()
 	batch := serviceProbeBatch(monitoringProfile(source, "collector_config"), *now)
+	batch.Metrics[0].Fields["result_code"] = json.RawMessage("2")
 	batch.Metrics[0].Fields["rcode_value"] = json.RawMessage("2")
 	if r := f.sendTelegraf(token, batch); r.Code != 204 {
 		t.Fatal(r.Code, r.Body.String())

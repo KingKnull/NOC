@@ -73,7 +73,7 @@ func (s *Server) logCurrent(ctx context.Context, p Principal, old Membership) (M
 	if err != nil {
 		return current, err
 	}
-	if HashToken(string(Marshal(current))) != HashToken(string(Marshal(old))) {
+	if current.ID != old.ID || current.Role != old.Role || current.State != old.State || HashToken(string(Marshal(current.Sites))) != HashToken(string(Marshal(old.Sites))) {
 		return current, ErrConflict
 	}
 	return current, nil

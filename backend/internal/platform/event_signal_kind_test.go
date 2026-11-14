@@ -24,6 +24,20 @@ func TestEventSignalKindsPreserveAvailability(t *testing.T) {
 	for _, kind := range []string{"security", "performance"} {
 		t.Run(kind, func(t *testing.T) {
 			f := newFixture(t)
+			// Clear the fixture's pre-existing synthetic outage through the normal
+			// source protocol before testing an independent availability cycle.
+			var seeds []Object
+			_ = f.store.With(context.Background(), CoreWorkspace, func(tx *Tx) error {
+				seeds, _ = tx.All(context.Background(), "alerts")
+				return nil
+			})
+			for _, seed := range seeds {
+				if Str(seed, "asset_id") == Str(signalAsset(t, f), "id") && Str(seed, "state") == "firing" {
+					clear := f.event(Str(seed, "occurrence_id"), "recovered", Num(seed, "state_version")+1)
+					clear.ConditionKey = Str(seed, "condition_key")
+					f.apply(t, clear)
+				}
+			}
 			before := signalAsset(t, f)
 			event := f.event(kind, "firing", 1)
 			event.SignalKind = kind

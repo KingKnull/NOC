@@ -4,6 +4,11 @@
 through actual ATLAS API/domain code, PostgreSQL and VictoriaMetrics. It does not
 implement or certify the proposed native Atlas Sentinel agent.
 
+**Release blocker:** the later [real filesystem exhaustion experiment](ATLAS_SENTINEL_FILESYSTEM_FAILURE.md)
+confirmed Telegraf WAL corruption and failed replay after byte exhaustion. Inode
+recovery passed for the original fixture. The combined live command exits 1;
+these historical outage/restart results do not qualify full-filesystem recovery.
+
 Follow-up: [collector COMMIT/API crash recovery](ATLAS_SENTINEL_COMMIT_RECOVERY.md)
 now has separate-process live evidence from an archived source snapshot, with
 actual deferred PostgreSQL commit rejection, API SIGKILL and automatic WAL retry.
@@ -118,8 +123,10 @@ The follow-up targeted Go race command completed with exit 0. It exercised curre
 unit tests for mid-write binding/credential changes, operational rollback,
 strict parsing, template/clock rejection, capacity accounting and exact counter
 thresholds. This is unit-test evidence, not rerun qualification of the deployed
-collector/store path. Real ENOSPC/EDQUOT/inode exhaustion, malformed-WAL disposition,
-whole-queue drain, prolonged replay and fleet load remain open.
+collector/store path. Real tmpfs byte and inode exhaustion have since been
+exercised in the linked failure report; byte recovery failed. EDQUOT, production
+filesystem recovery, malformed-WAL disposition, whole-queue drain, prolonged
+replay and fleet load remain open.
 
 ## Defects fixed during live execution
 

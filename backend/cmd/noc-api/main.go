@@ -57,6 +57,10 @@ func main() {
 		slog.Error("training initialization failed", "error", err)
 		os.Exit(1)
 	}
+	if err = handler.StartLogServices(ctx); err != nil {
+		slog.Error("log subsystem initialization failed", "error", err)
+		os.Exit(1)
+	}
 	if cfg.RunWorker {
 		pager, pagingErr := platform.PagingFromEnv()
 		if pagingErr != nil {

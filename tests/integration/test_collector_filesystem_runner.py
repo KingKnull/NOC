@@ -19,6 +19,44 @@ def metric():
 
 
 class FilesystemEvidence(unittest.TestCase):
+    def test_incomplete_or_failed_recovery_cannot_qualify_combined_run(self):
+        cases = [{'container_exit_code': 0, 'case': {'mode': mode, 'kernel_exhaustion': {'errno': 28},
+                  'unacknowledged_original_batch_recovered': True}} for mode in ('bytes', 'inodes')]
+        self.assertTrue(RUNNER.case_summary(cases)['unacknowledged_original_batches_recovered'])
+        self.assertFalse(RUNNER.case_summary(cases[:1])['kernel_exhaustion_cases_completed'])
+        for edit in (lambda c: c[0].update(container_exit_code=1),
+                     lambda c: c[0]['case'].update(unacknowledged_original_batch_recovered=False),
+                     lambda c: c[0]['case'].update(unacknowledged_original_batch_recovered=1),
+                     lambda c: c[0]['case'].update(mode='inodes'),
+                     lambda c: c[0]['case']['kernel_exhaustion'].update(errno=5)):
+            altered = copy.deepcopy(cases)
+            edit(altered)
+            self.assertFalse(RUNNER.case_summary(altered)['unacknowledged_original_batches_recovered'])
+
+    def test_corruption_and_drop_flags_remain_visible_with_successful_inode_case(self):
+        cases = [{'container_exit_code': 1, 'case': {'mode': 'bytes', 'kernel_exhaustion': {'errno': 28},
+                  'native_corrupt_wal_rejected': True, 'collector_loss_detected': True}},
+                 {'container_exit_code': 0, 'case': {'mode': 'inodes', 'kernel_exhaustion': {'errno': 28},
+                  'unacknowledged_original_batch_recovered': True}}]
+        result = RUNNER.case_summary(cases)
+        self.assertTrue(result['kernel_exhaustion_cases_completed'])
+        self.assertTrue(result['native_corrupt_wal_rejected'])
+        self.assertTrue(result['collector_loss_detected'])
+        self.assertFalse(result['unacknowledged_original_batches_recovered'])
+        self.assertFalse(result['loss_free_recovery_qualified'])
+
+    def test_read_only_native_inspection_reports_truncation_without_repair(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root/'segment'
+            for raw, valid in ((b'\x01x', True), (b'\x02x', False), (b'\x80', False)):
+                source.write_bytes(raw)
+                result = RUNNER.native_framing(root, {'segment': RUNNER.sha(source)})
+                self.assertEqual(result[0]['framing_valid'], valid)
+                self.assertEqual(source.read_bytes(), raw)
+            with self.assertRaises(AssertionError):
+                RUNNER.native_framing(root, {'segment': 'a'*64})
+
     def test_original_requires_exact_clock_tags_and_value(self):
         original = metric()
         for change in (lambda m: m.update(timestamp=m['timestamp'] + 1),

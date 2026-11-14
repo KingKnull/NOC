@@ -68,6 +68,7 @@ Build the NOC workflows and integration layer. Reuse established collection, ide
 | Build | [Development and commissioning](docs/DEVELOPMENT.md) | Local commands, OIDC, Telegraf, paging, backups and signing |
 | Verify | [Controlled monitoring-loop lab](docs/MONITORING_LOOP_ACCEPTANCE.md) | Prepared installed-component scenario; live execution, supported estate and production acceptance remain open |
 | Build | [Telegraf enrollment and collection](docs/TELEGRAF_COLLECTION.md) | Approved templates, local sample store, config export and silent-agent alarms |
+| Build | [Service diagnostics](docs/SERVICE_DIAGNOSTICS.md) | DNS/TCP/certificate/HTTPS evidence, scoped incident diagnosis and reviewable numeric rules |
 | Build | [Collector disk buffering](docs/COLLECTOR_BUFFERING.md) | Reviewed native WAL choice, private revision directories and installed crash/restart verification |
 | Build | [Managed collector host fencing](docs/COLLECTOR_HOST_FENCING.md) | Optional inherited lease, durable restart fence and scoped locked native capture; release/qualification remain open |
 | Build | [Signed collector authorization](docs/COLLECTOR_AUTHORIZATION.md) | Separate signing, current one-use API claims and retained local intent; execution/release qualification remains open |
@@ -101,6 +102,7 @@ Build the NOC workflows and integration layer. Reuse established collection, ide
 | 6 | [Operator experience](docs/OPERATOR_EXPERIENCE.md) | Command center, triage, investigation and accessible interaction |
 | 6a | [Console UI acceptance](docs/UI_ACCEPTANCE.md) | Browser, keyboard, accessibility and visual evidence required before release |
 | 7 | [Detection and reliability](docs/DETECTION_AND_RELIABILITY.md) | Event correctness, fault behavior, SLIs and alert-noise controls |
+| 7a | [Log intelligence acceptance](docs/LOG_INTELLIGENCE_ACCEPTANCE.md) | Durable ingestion, source identity, rule prerequisites, search/evidence completeness, backend capability proof and executable release gates |
 | 8 | [Connector engineering](docs/CONNECTOR_ENGINEERING.md) | Local/site collection, protocol qualification, repair and offline operation |
 | 9 | [Data model and API](docs/DATA_MODEL_AND_API.md) | Entities, constraints, event envelope and API surface |
 | 10 | [Threat model](docs/THREAT_MODEL.md) | Trust boundaries, abuse cases and security verification |

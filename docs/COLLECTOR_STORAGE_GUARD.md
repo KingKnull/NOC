@@ -2,6 +2,14 @@
 
 Implemented bounded Linux control; enterprise qualification remains open. The existing capacity inspector and watchdog alarms already report pressure. This increment adds the missing managed stop and durable restart block, preserving the existing collector/repair architecture. [Verification record](../artifacts/verification/collector-storage-guard-021.json).
 
+**Confirmed recovery limitation:** [real tmpfs byte exhaustion](ATLAS_SENTINEL_FILESYSTEM_FAILURE.md)
+produces metric-drop warnings and a corrupt Telegraf 1.40.3 WAL that cannot restart
+after capacity returns. Inode-exhaustion recovery passed for the original fixture.
+The guard preserves restart control and original files; capacity-only resume does
+not establish WAL integrity. Preserve the whole affected WAL and diagnose it
+through the reviewed recovery procedure before attempting operational resume.
+Do not follow a native error's suggestion to delete the WAL as automatic recovery.
+
 ## Source, dependencies and implementation plan
 
 [collector-host.py](../scripts/collector-host.py) retains the collector-wide lease, private control namespace, pinned configuration/executable, PIDFD signalling and repair/release checks. The storage protocol reuses [the read-only capacity inspector](../scripts/check-collector-buffer.py). It needs Linux PIDFD/flock/memfd, Python 3.11+, libc `prctl` and the reviewed Telegraf 1.40.3 ELF executable. No new package, service, database migration or architecture is introduced.

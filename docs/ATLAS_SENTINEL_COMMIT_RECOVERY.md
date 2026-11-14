@@ -5,6 +5,10 @@ two additional live failure cases under the Go race detector. This extends the
 [Linux milestone](ATLAS_SENTINEL_LINUX_MILESTONE.md); native Sentinel identity,
 mTLS and enterprise production qualification remain open.
 
+The subsequent [real filesystem exhaustion experiment](ATLAS_SENTINEL_FILESYSTEM_FAILURE.md)
+found WAL corruption and failed byte-exhaustion recovery. This report's successful
+commit/crash retries do not close that separate release blocker.
+
 ## What passed
 
 The API ran in separate test executable processes using the actual application
