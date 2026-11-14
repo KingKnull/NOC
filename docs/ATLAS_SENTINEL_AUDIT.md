@@ -2,6 +2,11 @@
 
 Date: 14 November 2026. Status: initial source audit; proposed delivery plan.
 
+Follow-up: the [Linux collection reliability milestone](ATLAS_SENTINEL_LINUX_MILESTONE.md)
+now has actual installed host, outage/restart/replay and controlled monitoring-loop
+evidence under race. Native Sentinel and enterprise production qualification
+remain open; this does not change the original audit's stated scope.
+
 The supplied Sentinel specification describes a future native agent. The current
 repository implements a Telegraf integration and operational platform, not that
 agent. This report does not approve an architecture change or certify a release.

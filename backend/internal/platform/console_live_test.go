@@ -23,7 +23,7 @@ func TestConsoleLivePGXBrowserKeyboardReloadAndAccessibility(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	store, _ := monitoringLoopDatabase(t, ctx, os.Getenv("NOC_TEST_ADMIN_URL"), origin)
+	store, _ := disposableMonitoringDatabase(t, ctx, os.Getenv("NOC_TEST_ADMIN_URL"), origin, false)
 	owner := *origin
 	owner.Path = "/" + store.Pool.Config().ConnConfig.Database
 	auth := NewAuth(store)

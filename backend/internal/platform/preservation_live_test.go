@@ -11,7 +11,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"strings"
 	"testing"
 	"time"
 
@@ -254,7 +253,7 @@ func TestPreservationLivePGXCurrentHoldsSharedSnapshotRawRestoreAndTamper(t *tes
 		// The actual raw backup/restores are exercised. Storage identity is a
 		// separately labeled signed fixture: no encryption/custody is executed.
 		storagePub, storagePriv, _ := ed25519.GenerateKey(rand.Reader)
-		storageSource := recovery.StorageSource{SchemaVersion: 1, Kind: "noc.encrypted-backup-source", ID: ID(), InstallationID: captured.Backup.InstallationID, DatabaseSchema: dbschema.Current, BackupID: captured.Backup.ID, BackupManifestSHA256: b.SHA256, ArchiveSHA256: captured.Backup.ArchiveSHA256, ArchiveSize: captured.Backup.ArchiveSize, CiphertextSHA256: evidence.Hash([]byte("metadata fixture; no encryption")), CiphertextSize: 100, Encryption: recovery.StorageEncryption, StorageKeyID: evidence.Hash([]byte("metadata fixture key identity")), ProtectedAt: Stamp(time.Now()), ProtectedBy: "live_raw_reference_fixture", Reason: "Storage assertion fixture only"}
+		storageSource := recovery.StorageSource{SchemaVersion: 1, Kind: "noc.encrypted-backup-source", ID: ID(), InstallationID: captured.Backup.InstallationID, DatabaseSchema: dbschema.Current, BackupID: captured.Backup.ID, BackupManifestSHA256: b.SHA256, ArchiveSHA256: captured.Backup.ArchiveSHA256, ArchiveSize: captured.Backup.ArchiveSize, CiphertextSHA256: evidence.Hash([]byte("metadata fixture; no encryption")), CiphertextSize: captured.Backup.ArchiveSize + 100, Encryption: recovery.StorageEncryption, StorageKeyID: evidence.Hash([]byte("metadata fixture key identity")), ProtectedAt: Stamp(time.Now()), ProtectedBy: "live_raw_reference_fixture", Reason: "Storage assertion fixture only"}
 		storageRaw, err := recovery.SealStorage(storageSource, storagePriv, time.Now())
 		if err != nil {
 			t.Fatal(err)

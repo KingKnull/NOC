@@ -555,6 +555,7 @@ function Workspace({
   }, [
     base,
     collection,
+    view,
     hasCollection,
     workspace,
     pageCursor,
@@ -883,6 +884,7 @@ function Workspace({
               <strong>{user.name}</strong>
               <small>{active?.role} · Local identity</small>
             </span>
+            <span className="sr-only">Sign out</span>
             <Icon name="logout" />
           </button>
           <div className="sidebar-version">

@@ -319,6 +319,7 @@ func TestLinuxCollectorReliabilityLiveInstalledComponents(t *testing.T) {
 		units[metric] = measurement.unit
 	}
 	monitoringLoopEvidence(t, "store_query", Object{"verified_metrics": verified, "verified_units": units, "exact_source_samples_present": true, "value_relative_tolerance": 1e-12, "value_absolute_tolerance": 1e-12, "export_sha256": HashToken(string(exportRaw)), "export_samples": len(exportedSamples)})
+	domainFailure := linuxCollectorDomainFailure(t, ctx, u, server, vm, client, api.URL, ingress, Str(connector, "id"), token, definition, originals[0])
 	monitoringLoopCall(t, ctx, client, api.URL, monitoringLoopActor{}, "POST", ingress, json.RawMessage(originals[0]), 0, "incorrect-lab-token", 401)
 	var poisoned TelegrafBatch
 	if json.Unmarshal(originals[0], &poisoned) != nil {
@@ -358,7 +359,7 @@ func TestLinuxCollectorReliabilityLiveInstalledComponents(t *testing.T) {
 	if capture.truncated.Load() {
 		t.Fatal("Linux ingress evidence exceeded the capture budget")
 	}
-	monitoringLoopEvidence(t, "complete", Object{"production_ready": false, "full_g1_accepted": false, "negative_statuses": Object{"wrong_token": 401, "reserved_workspace": 400, "site_scope": 404, "retired_token": 401, "new_token": 204, "disabled_token": 401}, "ingress_trace": capture.frames()})
+	monitoringLoopEvidence(t, "complete", Object{"production_ready": false, "full_g1_accepted": false, "post_store_domain_failure": domainFailure, "negative_statuses": Object{"wrong_token": 401, "reserved_workspace": 400, "site_scope": 404, "retired_token": 401, "new_token": 204, "disabled_token": 401}, "ingress_trace": capture.frames()})
 }
 
 var linuxCollectorRequired = []struct{ name, field, unit string }{

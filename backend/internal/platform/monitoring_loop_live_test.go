@@ -471,6 +471,13 @@ func monitoringLoopAdmin(raw string) (*url.URL, error) {
 }
 
 func monitoringLoopDatabase(t *testing.T, ctx context.Context, dsn string, origin *url.URL) (*Store, string) {
+	return disposableMonitoringDatabase(t, ctx, dsn, origin, true)
+}
+
+// Console qualification shares the same scoped database setup without emitting
+// monitoring-loop stages. Installed collector scenarios always require stages
+// bound to their externally supplied run identity and source manifest.
+func disposableMonitoringDatabase(t *testing.T, ctx context.Context, dsn string, origin *url.URL, emitEvidence bool) (*Store, string) {
 	t.Helper()
 	admin, err := pgx.Connect(ctx, dsn)
 	if err != nil {
@@ -543,7 +550,9 @@ func monitoringLoopDatabase(t *testing.T, ctx context.Context, dsn string, origi
 	if err := store.Pool.QueryRow(ctx, `SELECT r.rolsuper,r.rolbypassrls,d.datdba=r.oid FROM pg_roles r JOIN pg_database d ON d.datname=current_database() WHERE r.rolname=current_user`).Scan(&super, &bypass, &owns); err != nil || super || bypass || owns {
 		t.Fatal("runtime must be non-owner, non-superuser and subject to RLS")
 	}
-	monitoringLoopEvidence(t, "database", Object{"database": name, "runtime_role": role, "non_owner": true, "superuser": false, "bypass_rls": false, "identity_scope": "separate fixture identities; no IdP qualification", "server_version_num": versionNumber, "schema_version": schemaVersion, "requester_id": BootstrapUser, "reviewer_id": secondary})
+	if emitEvidence {
+		monitoringLoopEvidence(t, "database", Object{"database": name, "runtime_role": role, "non_owner": true, "superuser": false, "bypass_rls": false, "identity_scope": "separate fixture identities; no IdP qualification", "server_version_num": versionNumber, "schema_version": schemaVersion, "requester_id": BootstrapUser, "reviewer_id": secondary})
+	}
 	return store, secondary
 }
 

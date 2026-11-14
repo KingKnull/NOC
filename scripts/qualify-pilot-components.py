@@ -42,6 +42,8 @@ def manifest():
              ROOT / 'backend/go.mod', ROOT / 'backend/go.sum', Path(__file__),
              ROOT / 'frontend/scripts/live-console.mjs']
     paths += list((ROOT / 'frontend/dist').rglob('*'))
+    paths += list((ROOT / 'frontend/src').rglob('*'))
+    paths += list((ROOT / 'tests/integration').glob('test_postgres*.py'))
     return {str(p.relative_to(ROOT)): digest(p) for p in sorted(paths) if p.is_file()}
 
 
@@ -136,12 +138,22 @@ def main():
                                 details.append(json.loads(text.removeprefix('CONSOLE_LIVE_EVIDENCE ')))
                     record.update(test_outcomes=outcomes, skipped_tests=skipped, operator_evidence=details)
                     exit_code = 0 if result.returncode == 0 and not skipped and all(outcomes.get(n) == 'pass' for n in tests) else 1
+                    sql = subprocess.run(['python3', '-m', 'unittest', 'test_postgres_live', '-v'],
+                        cwd=ROOT / 'tests/integration', env=environment, capture_output=True, timeout=180)
+                    sql_output = sql.stdout + sql.stderr
+                    sql_lines = sql_output.decode('utf8', errors='replace').splitlines()
+                    sql_cases = [line for line in sql_lines if line.startswith('test_')]
+                    sql_passed = sql.returncode == 0 and bool(sql_cases) and all(line.endswith(' ... ok') for line in sql_cases)
+                    record['postgres_live'] = {'exit_code': sql.returncode, 'passed': sql_passed,
+                        'cases': sql_cases, 'output_sha256': hashlib.sha256(sql_output).hexdigest()}
+                    if not sql_passed:
+                        exit_code = 1
                     if exit_code:
                         # Keep diagnostics private; never include raw credential-bearing output in evidence.
                         diagnostic = output.with_name(output.name + '.private.log')
                         diagnostic.parent.mkdir(parents=True, exist_ok=True)
                         with diagnostic.open('xb') as stream:
-                            stream.write(result.stdout + b'\n' + result.stderr)
+                            stream.write(result.stdout + b'\n' + result.stderr + b'\n' + sql_output)
                         diagnostic.chmod(0o600)
                         record['diagnostic_file'] = str(diagnostic.relative_to(ROOT)) if diagnostic.is_relative_to(ROOT) else str(diagnostic)
                 finally:
