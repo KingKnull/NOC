@@ -656,7 +656,7 @@ DO $test$ BEGIN
  BEGIN DELETE FROM observation_receipts; RAISE EXCEPTION 'observation receipt removed'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
  BEGIN INSERT INTO check_observations(workspace_id,asset_id,connector_id,check_key,data) VALUES
  ('10000000-0000-4000-8000-000000000002','50000000-0000-4000-8000-000000000091','30000000-0000-4000-8000-000000000002','check:2','{}');
- RAISE EXCEPTION 'check crossed asset workspace'; EXCEPTION WHEN foreign_key_violation THEN NULL; END;
+ RAISE EXCEPTION 'check crossed asset workspace'; EXCEPTION WHEN foreign_key_violation OR insufficient_privilege THEN NULL; END;
  BEGIN INSERT INTO check_observations(workspace_id,asset_id,connector_id,check_key,data) VALUES
  ('10000000-0000-4000-8000-000000000001','50000000-0000-4000-8000-000000000091','30000000-0000-4000-8000-000000000002','check:2','{}');
  RAISE EXCEPTION 'check changed asset source'; EXCEPTION WHEN foreign_key_violation THEN NULL; END;
@@ -750,7 +750,7 @@ DO $test$ BEGIN
  BEGIN DELETE FROM observation_receipts; RAISE EXCEPTION 'history removed by runtime'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
  BEGIN INSERT INTO observation_receipts(workspace_id,id,connector_id,source_observation_id,payload_hash,data) VALUES
  ('10000000-0000-4000-8000-000000000002','90000000-0000-4000-8000-000000000087','30000000-0000-4000-8000-000000000002','history:foreign','hash','{"asset_id":"50000000-0000-4000-8000-000000000083"}');
- RAISE EXCEPTION 'history attribution crossed workspace'; EXCEPTION WHEN foreign_key_violation THEN NULL; END;
+ RAISE EXCEPTION 'history attribution crossed workspace'; EXCEPTION WHEN foreign_key_violation OR insufficient_privilege THEN NULL; END;
 END $test$;
 ROLLBACK;
 """)

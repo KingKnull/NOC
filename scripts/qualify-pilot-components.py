@@ -26,6 +26,7 @@ RECOVERY = [
     'TestPreservationLivePGXCurrentHoldsSharedSnapshotRawRestoreAndTamper',
 ]
 OPERATIONS = [
+    'TestAcknowledgementReportLivePGXScopedProjectionAndBudget',
     'TestAlertBatchLivePGXSavepointsRetryAndAuthority',
     'TestPagingReconciliationLivePGXRollbackRetiredCallbacksAndIdentity',
     'TestDutyReplacementLivePGXAtomicCutoverRollbackAndWithdrawal',

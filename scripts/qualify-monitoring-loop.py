@@ -791,6 +791,14 @@ def main(argv=None, *, test=TEST, scope=SCOPE, validator=None,
             record['test_failure_literals'] = safe_test_diagnostics(output, test)
             record['test_http_failures'], record['test_sample_failure_literals'] = safe_http_diagnostics(output, test)
             record["stages"], errors = interpret_go_events(output, process.returncode,run_id=run_id,source_manifest_sha256=manifest,started_at=started_at,finished_at=finished_at,telegraf_hash=binaries['telegraf']['sha256'],test=test,validator=validator)
+            if process.returncode or errors:
+                # Raw diagnostics may contain endpoint data. Keep them private
+                # and outside the public evidence record.
+                diagnostic = args.evidence.with_name(args.evidence.name + '.private.log')
+                diagnostic.parent.mkdir(parents=True, exist_ok=True)
+                descriptor = os.open(diagnostic, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+                with os.fdopen(descriptor, 'w') as stream:
+                    stream.write(output)
             errors+=pipe_errors
             try:
                 after_sources,after_binaries=selected_sources(),binary_hashes(environment)

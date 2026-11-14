@@ -1,0 +1,2998 @@
+# AETHER ATLAS — missing feature tasks
+
+Created: 14 November 2026. Requested scope: complete missing features; localhost is the selected development and pilot environment.
+
+Source: [project gap audit](docs/PROJECT_GAP_AUDIT.md), [complete feature register](docs/feature-register/enterprise-feature-gap-register.v1.json), and [execution roadmap](docs/EXECUTION_ROADMAP.md). This file preserves every feature ID and acceptance criterion. The register is a planning baseline; check current source before rebuilding a capability added after its review.
+
+## Backlog
+
+The register contains 309 capabilities: 177 missing, 73 partial and 59 implemented foundations. The implementation queue below contains 250 tasks. The final queue contains 59 foundations that still need their declared acceptance evidence. No task is marked complete merely because related code or a fixture exists.
+
+| Priority | Implementation tasks | Foundation qualification tasks |
+| --- | ---: | ---: |
+| P0 | 65 | 56 |
+| P1 | 126 | 3 |
+| P2 | 52 | 0 |
+| P3 | 7 | 0 |
+
+## Execution order
+
+1. Preserve existing work and verify the current localhost monitoring, response, isolation, console and recovery paths. Resolve software failures before treating them as installed acceptance.
+2. Finish P0 functional gaps in collection, detection, authority, paging and recovery. Hardware, external recipients, independent review, HA, PITR and measured capacity require their own evidence.
+3. Add P1 features whose prerequisites are already present. Start with REP-006 acknowledgement reporting, then separate restoration/resolution reporting and governed shared views. Implement each through its data contract, current-authority API, console, documentation and meaningful failure tests.
+4. Build discovery/topology, native change management, configuration history, vendor packs and integrations in the dependency order recorded below. Localhost fixtures develop these contracts; supported device and integration claims require actual endpoints.
+5. Complete P2/P3 product depth and qualify the full supported release.
+
+## Completion rule
+
+A functional task is complete when its stated behavior works through the application, current workspace/site authority is enforced, stale/retry/failure cases pass, relevant checks pass, and the implementation plus limits are documented. Record the changed files and reproducible evidence alongside the task. Production qualification remains separate when it requires real equipment, humans, infrastructure or independent assurance.
+
+## Current work
+
+- [x] Create this task file before new feature implementation; retain all 309 register IDs.
+- [ ] REP-006: implement first-class acknowledgement cohort reporting with exact intervals, open/unknown cohorts, bounded exports, scoped API and console presentation.
+- [ ] UI-014/local console recovery: expose browser offline status immediately, retire stale streams, and refresh current authorized state on reconnection.
+- [ ] Finish the current localhost qualification rerun and retain its failures and successful evidence separately.
+
+Existing increments to verify before implementation: counter rates (DET-008) already have a monotonic uint64 foundation; reset/rollover/device semantics remain open. CI now exists in `.github/workflows/verify.yml`; accepted assurance and full security qualification remain open. The original recovery schema mismatch has source repairs; complete current-source restore evidence still needs verification.
+
+## Functional implementation queue
+
+### P0 — 65 tasks
+
+#### B/C. Infrastructure, host and protocol monitoring packs
+
+- [ ] **MON-001 — Linux host monitoring** · partial · Pilot · effort M
+
+  Build: Telegraf host templates lack full installed profile/failure qualification.
+
+  Acceptance: On the declared Linux version detect selected host breaches and missing values; clear only from fresh matching evidence.
+
+  Data/API: Versioned host checks, selected series/units, freshness and recovery receipts.
+
+  Prerequisites: TEL-001, MON-044
+
+- [ ] **MON-002 — SNMPv3 interface monitoring** · partial · Pilot · effort L
+
+  Build: Generic templates are not model/firmware-qualified interface packs.
+
+  Acceptance: Verify supported OIDs, interface identity, wrap/reset behavior and disconnect/recovery on a named device.
+
+  Data/API: Device profile/version/OID/units and stable interface mappings.
+
+  Prerequisites: TEL-001, MON-044
+
+#### D. Collectors, telemetry and data reliability
+
+- [ ] **TEL-002 — Metric ingestion and local VictoriaMetrics** · partial · Pilot · effort L
+
+  Build: Bounded returned-series and final export authority/binding validation are implemented; full installed acceptance and store outage qualification remain open.
+
+  Acceptance: Validate returned scope/finite ordered matrix evidence, reject partial or malformed queries, recheck export session/site/bindings and preserve zero versus absent values.
+
+  Data/API: Sample/receipt contracts, scoped label bindings, bounded query evidence and actual store acceptance evidence.
+
+  Prerequisites: TEL-001, MON-045
+
+- [ ] **TEL-003 — Collector disk buffering** · partial · Pilot · effort L
+
+  Build: Capture, alarms, signed repair/release/backout controls and reviewed retries exist. Optional immutable local storage policy now stops/fences managed writers on pressure/unverified inspection, contains supervisor death and requires fresh explicit resume without altering WAL. Installed Telegraf synthetic native-restart evidence exists. Hard quotas/reserve, postbackout reconciliation, real authority/custody, API/store delivery and outage/loss/drain qualification remain incomplete.
+
+  Acceptance: Restart during a bounded outage, retain accepted samples and expose exact loss/backlog limits.
+
+  Data/API: Buffer configuration approvals, backlog/loss measurements and durable replay cursors.
+
+  Prerequisites: TEL-001, TEL-004, TEL-005
+
+- [ ] **TEL-004 — Backpressure and sustained rate budgets** · partial · Pilot · effort L
+
+  Build: Durable telemetry workspace/collector integer sample/byte reservations now precede external writes, with exact policy parsing, no refunds, explicit temporary/permanent errors and scoped read-only usage. General producer/event quotas, measured multi-replica retry/backpressure and installed outage/drain qualification remain open.
+
+  Acceptance: Apply measured rate/burst budgets and communicate retry/backpressure without silent loss.
+
+  Data/API: Admission budgets, quota state, throttling receipts and retry hints.
+
+  Prerequisites: TEL-001
+
+- [ ] **TEL-005 — Storage capacity and cardinality controls** · partial · Production · effort L
+
+  Build: Attempted-series budgets/expiry/reservations and scoped visibility, storage alarms and opt-in supervised stop/resume are implemented. An offline exact declared model now computes retry/rate/series/burst costs and outage WAL/shared-disk budgets. Neither modeling nor periodic observation enforces disk quotas. Native WAL/disk reserve, measured allocation/loss and actual label-explosion/pressure/service-user/gateway qualification remain incomplete.
+
+  Acceptance: Exercise label explosions and storage pressure; reject before unsafe acceptance and preserve operational queues.
+
+  Data/API: Cardinality budgets, store capacity/reserve measurements and admission decisions.
+
+  Prerequisites: TEL-001
+
+- [ ] **TEL-006 — Telemetry retention, deletion and legal holds** · partial · Production · effort L
+
+  Build: PostgreSQL retention does not enforce complete external sample-store holds/deletion.
+
+  Acceptance: Prove scoped expiry and held-data preservation in the actual external store and restored copy.
+
+  Data/API: External data-class manifests, hold mappings and verified deletion receipts.
+
+  Prerequisites: SEC-012
+
+- [ ] **TEL-018 — Multi-site collectors and proxies** · partial · Production · effort XL
+
+  Build: Site-scoped collectors exist; distributed partition/buffering and repair are unqualified.
+
+  Acceptance: Partition a supported site, bound buffering and resume without cross-site leakage or false health.
+
+  Data/API: Site transport identities, queue quotas, replay cursors and health evidence.
+
+  Prerequisites: TEL-003, TEL-007
+
+- [ ] **TEL-020 — Telemetry backlog recovery throughput** · partial · Production · effort L
+
+  Build: Accepted-source freshness, native replay/repair/backout and opt-in storage resume remain distinct from measured oldest queued age. An offline declared model now subtracts ongoing arrivals from successful recovery service and exports conditional drain estimates or explicit non-drain constraints. Postbackout reconciliation/source renewal, custody/holds, duplicate/rejected handling and measured live outage/drain/recovery remain incomplete.
+
+  Acceptance: Drain the declared outage backlog while preserving live ingestion and response deadlines; distinguish newest accepted-source age from independently measured oldest queued age.
+
+  Data/API: Separate per-source queued age/bytes, accepted-source freshness, drain rates and capacity qualification evidence.
+
+  Prerequisites: TEL-003, TEL-004
+
+- [ ] **TEL-021 — Duplicate, delayed and out-of-order telemetry** · partial · Pilot · effort M
+
+  Build: Detector tests exist; full producer/store replay contract remains unqualified.
+
+  Acceptance: Replay duplicates and stale samples across restart; stale evidence cannot clear a current occurrence.
+
+  Data/API: Sample identity/time/sequence contracts and accepted/rejected replay evidence.
+
+  Prerequisites: TEL-002, DET-002
+
+#### E1. Deterministic detection and alert policy
+
+- [ ] **DET-010 — Alert storm control** · partial · Production · effort L
+
+  Build: Bounded worker/dedup controls do not prove storm fairness and operational throughput.
+
+  Acceptance: Apply a declared storm workload without losing critical response deadlines; disclose throttled/coalesced events.
+
+  Data/API: Admission/fairness policies, storm measurements and retained suppression counters.
+
+  Prerequisites: DET-002, TEL-004
+
+- [ ] **DET-015 — Replay-safe detection through worker restart** · partial · Pilot · effort L
+
+  Build: Domain checks exist; live transaction/lease/restart proof remains open.
+
+  Acceptance: Crash during event processing and preserve occurrence identity, state and response deadlines.
+
+  Data/API: Durable processed receipts/state versions and live restart traces.
+
+  Prerequisites: DET-002, OPS-014
+
+#### E2/F. Correlation, service intelligence and SLOs
+
+- [ ] **INT-015 — Independent operational truth model** · partial · Pilot · effort L
+
+  Build: Several workflows distinguish observations/assessment; uniform API/timeline truth labels remain incomplete.
+
+  Acceptance: Trace one incident through observed, inferred, operator-confirmed, external-confirmed and unknown states; inferred recovery cannot display as verified.
+
+  Data/API: Evidence provenance/confidence and verification state across incident/service APIs.
+
+  Prerequisites: No feature-ID prerequisites; apply the domain prerequisites in the source register.
+
+#### I. Paging, on-call and stakeholder delivery
+
+- [ ] **PAG-010 — SMTP delivery through local gateway** · partial · Pilot · effort L
+
+  Build: HTTPS transport exists; no native SMTP adapter or commissioned mail delivery.
+
+  Acceptance: Commission the selected local gateway and confirm recipient delivery versus accepted/unknown mail outcome.
+
+  Data/API: Gateway channel capability/version, dispatch references and recipient receipts.
+
+  Prerequisites: PAG-005, PAG-008
+
+- [ ] **PAG-011 — SMS delivery through local gateway** · partial · Pilot · effort L
+
+  Build: No native SMS adapter or commissioned SMS recipient path.
+
+  Acceptance: Verify selected SMS gateway delivery receipts and unavailable/ambiguous fallback behavior.
+
+  Data/API: SMS gateway capability, dispatch/delivery evidence and redacted recipient mapping.
+
+  Prerequisites: PAG-005, PAG-008
+
+- [ ] **PAG-012 — Voice calling through local gateway** · partial · Pilot · effort L
+
+  Build: No native voice adapter or qualified responder engagement.
+
+  Acceptance: Verify call acceptance, connection and human acknowledgment separately on the selected gateway.
+
+  Data/API: Voice transport/engagement event mappings and authenticated receipts.
+
+  Prerequisites: PAG-005, PAG-008
+
+- [ ] **PAG-020 — Gateway readiness freshness commissioning** · partial · Pilot · effort M
+
+  Build: challenge-v1 code exists; matching real API/gateway TLS and separate-host commissioning remain open.
+
+  Acceptance: Reject replayed/status-only/late readiness replies; only fresh verified readiness may clear the watchdog outage.
+
+  Data/API: Existing challenge-v1 contract and probe evidence; gateway deployment/version records.
+
+  Prerequisites: DEP-016
+
+#### J. Operator console and portals
+
+- [ ] **UI-002 — Alert investigation and response cockpit** · partial · Pilot · effort L
+
+  Build: Context panels include provenance/freshness and request-bound telemetry evidence; full linked investigation/recovery browser workflow remains unqualified.
+
+  Acceptance: Complete triage-to-verified-recovery with evidence, owner, delivery outcome and next action visible.
+
+  Data/API: Existing response/detail APIs plus remaining contextual investigation contracts.
+
+  Prerequisites: OPS-001, INT-015, UI-022
+
+- [ ] **UI-012 — Keyboard navigation qualification** · partial · Production · effort M
+
+  Build: Focused fixture checks exist; all installed console workflows lack keyboard acceptance.
+
+  Acceptance: Complete critical workflows without pointer input with stable focus, dialogs and reconnect behavior.
+
+  Data/API: Focus/navigation contracts and browser/operator evidence.
+
+  Prerequisites: UI-002
+
+- [ ] **UI-013 — Screen-reader qualification** · missing · Production · effort M
+
+  Build: No complete screen-reader acceptance evidence.
+
+  Acceptance: Complete critical workflow using selected screen reader/browser and verify meaningful status announcements.
+
+  Data/API: Accessible labels/live regions and supported assistive-technology evidence.
+
+  Prerequisites: UI-012
+
+- [ ] **UI-014 — Accessibility acceptance** · partial · Production · effort L
+
+  Build: Semantic foundations exist; installed WCAG/operator acceptance remains open.
+
+  Acceptance: Qualify declared accessibility criteria across keyboard, contrast, zoom, dialogs and live updates.
+
+  Data/API: Accessibility acceptance matrix, defect records and verified component behavior.
+
+  Prerequisites: UI-012, UI-013
+
+#### K. Reports, operational KPIs and capacity analytics
+
+- [ ] **REP-012 — Coverage completeness and collector-health KPIs** · partial · Pilot · effort M
+
+  Build: Scoped coverage/backlog metrics exist; estate eligibility and complete KPI reporting remain incomplete.
+
+  Acceptance: Measure expected versus monitored assets plus freshness/backlog/lag without treating unknown inventory as covered.
+
+  Data/API: Expected asset/check cohorts, coverage history and collector measurements.
+
+  Prerequisites: TEL-007, NET-002
+
+- [ ] **REP-024 — Platform SLIs and backlog metrics** · partial · Production · effort M
+
+  Build: Authenticated gauges exist; release SLIs and sustained envelopes are unproven.
+
+  Acceptance: Measure receipt/query latency, original backlog age and failures on the declared workload.
+
+  Data/API: Existing Prometheus metrics plus SLI definitions and qualification measurements.
+
+  Prerequisites: No feature-ID prerequisites; apply the domain prerequisites in the source register.
+
+#### L. Identity, isolation, evidence and security governance
+
+- [ ] **SEC-003 — Local OIDC and MFA federation** · partial · Pilot · effort L
+
+  Build: Token validation exists; actual local IdP/MFA/session lifecycle is unqualified.
+
+  Acceptance: Commission the selected local IdP and verify issuer/audience/key rotation/MFA and revoked access.
+
+  Data/API: Existing OIDC/session bindings plus IdP version/policy and authentication evidence.
+
+  Prerequisites: SEC-001, SEC-005
+
+- [ ] **SEC-006 — Credential and secret lifecycle** · partial · Production · effort L
+
+  Build: Connector rotation/revocation and in-flight collector hash/generation rechecks exist; production key/secret lifecycle, custody and installed concurrent rotation qualification remain open.
+
+  Acceptance: Rotate and revoke declared credentials without leaking them or silently retaining obsolete access.
+
+  Data/API: Secret reference/version/custody policy, rotation records and revocation receipts.
+
+  Prerequisites: No feature-ID prerequisites; apply the domain prerequisites in the source register.
+
+- [ ] **SEC-007 — Certificate and PKI lifecycle** · partial · Production · effort L
+
+  Build: TLS trust configuration exists; managed issuing/rotation/revocation lifecycle is incomplete.
+
+  Acceptance: Rotate approved service certificates and trust roots with documented failure and revocation behavior.
+
+  Data/API: Certificate/trust version manifests, custody and commissioning records.
+
+  Prerequisites: No feature-ID prerequisites; apply the domain prerequisites in the source register.
+
+- [ ] **SEC-011 — Audit export and cryptographic verification** · partial · Production · effort L
+
+  Build: Bounded proofs exist; complete archive export/custody/omission model is incomplete.
+
+  Acceptance: Verify exact archive bytes against trusted checkpoints and disclose undetectable source omission limits.
+
+  Data/API: Archive manifests, signed references, authorized export and verification receipts.
+
+  Prerequisites: SEC-010, SEC-013
+
+- [ ] **SEC-012 — Retention tiers, holds and deletion ledger** · partial · Production · effort L
+
+  Build: Governed inventory/control-plane retention exists; all data classes/external copies remain incomplete.
+
+  Acceptance: Preserve held content and audit exact eligible deletions across active/archive/restore states.
+
+  Data/API: Existing policy/hold/ledger plus complete data-class/external-copy manifests.
+
+  Prerequisites: No feature-ID prerequisites; apply the domain prerequisites in the source register.
+
+- [ ] **SEC-014 — Recovery evidence reconciliation and quarantine** · partial · Production · effort XL
+
+  Build: Current-schema recovery is blocked by schema-020 Go capture/proof/reconciliation checks and schema-021 SQL gates. Inventory/access import foundations exist; complete held-content and release qualification remain open.
+
+  Acceptance: Restore isolated data, revoke obsolete access, reconcile held/deleted content and retain fence until review.
+
+  Data/API: Existing recovery receipts/plans plus all-data-class release evidence.
+
+  Prerequisites: SEC-005, SEC-012, SEC-013
+
+- [ ] **SEC-015 — Production key custody and rotation** · partial · Production · effort L
+
+  Build: Signing/encryption tooling exists; named custodians, recovery and rotation remain unqualified.
+
+  Acceptance: Recover and rotate separately held keys on a qualification installation and reject old unauthorized signatures.
+
+  Data/API: Key identities, custodians, rotation/recovery ceremony and trusted key versions.
+
+  Prerequisites: SEC-013
+
+- [ ] **SEC-016 — SSRF and DNS rebinding resistance** · partial · Production · effort L
+
+  Build: Approved destinations/TLS bounds exist; adversarial DNS/network qualification remains open.
+
+  Acceptance: Attempt redirects/rebinding/private destination escapes and reject unauthorized network paths.
+
+  Data/API: Destination/trust policies and resolver/connection authorization evidence.
+
+  Prerequisites: No feature-ID prerequisites; apply the domain prerequisites in the source register.
+
+- [ ] **SEC-017 — Supply-chain scanning and dependency controls** · partial · Production · effort M
+
+  Build: Dependency/bundle checks exist; continuous vulnerability handling and operating review remain incomplete.
+
+  Acceptance: Scan exact shipped artifacts, reconcile findings and retain approved mitigation/expiry decisions.
+
+  Data/API: Dependency manifests, vulnerability findings and release risk decisions.
+
+  Prerequisites: No feature-ID prerequisites; apply the domain prerequisites in the source register.
+
+- [ ] **SEC-018 — SBOM and artifact provenance** · partial · Production · effort L
+
+  Build: Signed bundle foundation exists; complete offline SBOM/provenance qualification remains open.
+
+  Acceptance: Verify shipped BOM/provenance against exact binaries/images and reject tampered or unsupported artifacts.
+
+  Data/API: Release SBOM, build provenance, signature/trust and compatibility manifests.
+
+  Prerequisites: DEP-003
+
+- [ ] **SEC-019 — Independent penetration testing** · missing · Production · effort L
+
+  Build: No independent installed assessment and findings acceptance evidence.
+
+  Acceptance: Assess declared attack surfaces and resolve critical findings or retain formal residual-risk acceptance.
+
+  Data/API: Assessment scope/build identities, findings, retests and named risk approvals.
+
+  Prerequisites: SEC-016, DEP-001
+
+- [ ] **SEC-023 — Workspace removal and complete purge controls** · partial · Production · effort L
+
+  Build: Archive and bounded inventory compaction exist; complete removal across all stores is absent.
+
+  Acceptance: Execute approved removal only after retention/hold checks and verify all declared replicas/backups handling.
+
+  Data/API: Removal plans, data-class manifests, hold checks and verified purge receipts.
+
+  Prerequisites: SEC-012, SEC-022
+
+- [ ] **SEC-024 — Evidence integrity versus source truth** · partial · Production · effort M
+
+  Build: Cryptographic foundations exist; complete declared omission/provenance assurance argument remains open.
+
+  Acceptance: Demonstrate detectable alteration/omission within the stated trust model and disclose unobservable source loss.
+
+  Data/API: Trust-model version, expected manifests and evidence verification results.
+
+  Prerequisites: SEC-013
+
+#### M. Installation, upgrades, HA and recovery
+
+- [ ] **DEP-001 — Linux deployment and release bill of materials** · partial · Pilot · effort L
+
+  Build: Compose/CLI exist; supported installed OS/topology/BOM remain unqualified.
+
+  Acceptance: Install the exact release on the declared Linux candidate and retain actual binaries/services/configuration identities.
+
+  Data/API: Release BOM/topology/version manifests and installation commissioning record.
+
+  Prerequisites: No feature-ID prerequisites; apply the domain prerequisites in the source register.
+
+- [ ] **DEP-002 — Disconnected offline installation** · partial · Production · effort L
+
+  Build: Bundle tooling exists; clean genuinely disconnected installation is unqualified.
+
+  Acceptance: Install from signed media without external network/package access and complete declared readiness checks.
+
+  Data/API: Offline artifact/dependency manifest, trust roots and installation evidence.
+
+  Prerequisites: DEP-001, SEC-018
+
+- [ ] **DEP-004 — Upgrade management** · partial · Production · effort L
+
+  Build: Migration/bundle foundations lack qualified mixed-version and failure lifecycle.
+
+  Acceptance: Upgrade supported versions with preserved data/authority and explicit interruption outcomes.
+
+  Data/API: Compatibility matrix, upgrade plans/checkpoints and migration receipts.
+
+  Prerequisites: DEP-002, DEP-005
+
+- [ ] **DEP-005 — Application and database rollback** · partial · Production · effort L
+
+  Build: No complete qualified binary/schema/data rollback path.
+
+  Acceptance: Interrupt a declared upgrade and restore a compatible state without releasing stale authority or losing accepted obligations.
+
+  Data/API: Rollback artifacts, schema compatibility and verified data/state reconciliation.
+
+  Prerequisites: DEP-013
+
+- [ ] **DEP-006 — Multi-node deployment and API/worker failover** · partial · Production · effort XL
+
+  Build: Target HA architecture exists; complete supported deployment/failure qualification is absent.
+
+  Acceptance: Fail supported nodes during work and preserve authority, occurrence identity and original obligations.
+
+  Data/API: Node/topology identities, leader/lease state and failover traces.
+
+  Prerequisites: DEP-007, DEP-008
+
+- [ ] **DEP-007 — PostgreSQL HA and fencing** · missing · Production · effort XL
+
+  Build: No qualified shipped Patroni/etcd failover topology or stale-writer fencing.
+
+  Acceptance: Partition primary/replica during transactions and prevent dual authorized writers while measuring recovery.
+
+  Data/API: Supported DB HA topology/config, fencing and failover/transaction evidence.
+
+  Prerequisites: No feature-ID prerequisites; apply the domain prerequisites in the source register.
+
+- [ ] **DEP-008 — Redis HA and dependency behavior** · missing · Production · effort L
+
+  Build: Planned Sentinel/HA dependencies are not qualified deployed services.
+
+  Acceptance: For any claimed Redis role, fail/partition it and prove preserved PostgreSQL authority and stated degraded behavior.
+
+  Data/API: Actual Redis role/topology/BOM, failover and cache-loss evidence.
+
+  Prerequisites: No feature-ID prerequisites; apply the domain prerequisites in the source register.
+
+- [ ] **DEP-010 — Backup encryption and key recovery** · partial · Production · effort L
+
+  Build: Current-schema recovery is blocked by schema-020 Go capture/proof/reconciliation checks and schema-021 SQL gates. Crypto storage plumbing exists; real tool/key custody and recovery remain unqualified.
+
+  Acceptance: Encrypt, independently recover keys and restore on isolated infrastructure with exact integrity verification.
+
+  Data/API: Encrypted artifact/key identities, custody/recovery receipts and restore proof.
+
+  Prerequisites: DEP-009, SEC-015
+
+- [ ] **DEP-011 — Independent backup verification** · partial · Production · effort L
+
+  Build: Current-schema recovery is blocked by schema-020 Go capture/proof/reconciliation checks and schema-021 SQL gates. Signed review/reference tooling exists; genuine independent full restoration remains unqualified.
+
+  Acceptance: Verify a separately restored complete backup against trusted original and detect declared corruption/omission.
+
+  Data/API: Independent restore/reference manifests, verifier identity and authenticated review.
+
+  Prerequisites: DEP-010, SEC-013
+
+- [ ] **DEP-012 — Point-in-time recovery** · missing · Production · effort XL
+
+  Build: No commissioned WAL/archive/PITR qualification.
+
+  Acceptance: Restore to declared target times around committed operations and measure actual RPO/RTO.
+
+  Data/API: WAL/archive identities, target timeline, restore plan and reconciled verification receipts.
+
+  Prerequisites: DEP-007, DEP-011
+
+- [ ] **DEP-013 — Complete isolated disaster restoration** · partial · Production · effort XL
+
+  Build: Current-schema recovery is blocked by schema-020 Go capture/proof/reconciliation checks and schema-021 SQL gates. NOC database/control-plane tooling lacks qualified complete external data/config/key restoration.
+
+  Acceptance: Restore all declared stores/config/keys in quarantine and verify service and evidence before release.
+
+  Data/API: Full dependency/backup manifest, isolated restore plan and independent service proof.
+
+  Prerequisites: DEP-011, TEL-006
+
+- [ ] **DEP-014 — Recovery quarantine and reviewed release** · partial · Production · effort XL
+
+  Build: Current-schema recovery is blocked by schema-020 Go capture/proof/reconciliation checks and schema-021 SQL gates. Durable fencing exists; all-workspace independent operational release remains unqualified.
+
+  Acceptance: Reject readiness/pages/actions until access/data/service reconciliation and independent review succeed.
+
+  Data/API: Existing quarantine/review receipts plus complete release requirements and signed decisions.
+
+  Prerequisites: DEP-013, SEC-014
+
+- [ ] **DEP-015 — Measured RPO and RTO** · missing · Production · effort L
+
+  Build: Targets exist; real loss/recovery timing evidence is absent.
+
+  Acceptance: Measure data loss and restoration time for the declared simultaneous-failure and recovery scope.
+
+  Data/API: Failure/commit/restore timestamps, lost-data inventory and qualification measurements.
+
+  Prerequisites: DEP-012, DEP-014
+
+- [ ] **DEP-017 — Independent external watchdog** · partial · Pilot · effort L
+
+  Build: Freshness-bound endpoint watchdog and optional local capacity alarms exist; actual separate-host/systemd/gateway/power-loss qualification remains open.
+
+  Acceptance: Remove primary API/DB/network/gateway and still notify through the independent path; detect watchdog failure.
+
+  Data/API: Independent host/topology/trust identities, probe intervals and recipient/self-health evidence.
+
+  Prerequisites: DEP-016, PAG-020
+
+- [ ] **DEP-018 — Supported deployment compatibility matrix** · partial · Pilot · effort M
+
+  Build: Pilot matrix documents exist; declared device/OS/IdP/gateway configurations lack accepted evidence.
+
+  Acceptance: List exact qualified versions and reject universal support claims from generic templates.
+
+  Data/API: Support configuration/version/evidence records and incompatibility/upgrade policy.
+
+  Prerequisites: DEP-001
+
+- [ ] **DEP-019 — Measured enterprise capacity envelope** · missing · Production · effort XL
+
+  Build: 10,000-device/100-operator/event-rate targets remain unproven. A bounded offline declared telemetry model exists; it does not measure combined database/query/operator/page/log/service or failure/recovery capacity.
+
+  Acceptance: Measure combined samples/logs/alerts/pages/queries/backlog workload with stated latency/failure limits.
+
+  Data/API: Hardware/data/cardinality/workload manifests and measured qualification results.
+
+  Prerequisites: TEL-005, DET-010, REP-024
+
+- [ ] **DEP-020 — Degraded-mode correctness** · partial · Pilot · effort L
+
+  Build: Individual fail-closed paths exist; full component/site/identity degraded contract remains unqualified.
+
+  Acceptance: Fail DB/store/gateway/IdP/site and document what continues, stops or queues without false success.
+
+  Data/API: Versioned degraded-mode matrix, state transitions and failure/recovery evidence.
+
+  Prerequisites: DEP-016, PAG-007
+
+- [ ] **DEP-021 — Recovery evidence preservation requirements** · partial · Production · effort L
+
+  Build: Current-schema recovery is blocked by schema-020 Go capture/proof/reconciliation checks and schema-021 SQL gates. Sophisticated preservation code exists; declared guarantees and full live qualification remain incomplete.
+
+  Acceptance: Retain integrity, key recovery, quarantine, retention and audit guarantees through simplified restore design.
+
+  Data/API: Threat/guarantee mapping, retained artifacts and design-review/recovery evidence.
+
+  Prerequisites: DEP-011, SEC-024
+
+#### Additional integrations, connector ecosystem and product extensions
+
+- [ ] **INTEG-013 — Connector credential isolation** · partial · Pilot · effort L
+
+  Build: Local reference/scoping foundations lack general per-adapter credential isolation qualification.
+
+  Acceptance: A compromised test connector cannot read another connector's credentials or expand destination scope.
+
+  Data/API: Per-connector credential/trust policies, execution identity and access receipts.
+
+  Prerequisites: SEC-006
+
+- [ ] **INTEG-014 — Connector health and failure/recovery contracts** · partial · Pilot · effort L
+
+  Build: Heartbeat/freshness exists; complete general adapter failure/capacity contracts remain open.
+
+  Acceptance: Declare loss/buffering/freshness and recovery semantics; disconnected connectors cannot imply healthy assets.
+
+  Data/API: Connector health/capacity contract versions, backlog/loss and recovery observations.
+
+  Prerequisites: TEL-007
+
+#### Operating assurance and release acceptance
+
+- [ ] **GOV-001 — Live operational-loop pilot qualification** · missing · Pilot · effort XL
+
+  Build: Controlled component lab and v2 runner now require current source/executable/run bindings, connected stage evidence, original accepted ingress and independent replay debit checks. Source/fixture checks only; no completed live execution or real supported collect/detect/page/ack/recover/verify trace.
+
+  Acceptance: Pass a supported collector-to-store-to-alert-to-page-to-incident-to-independent-recovery scenario with exact versions.
+
+  Data/API: Qualification run manifest, timestamps, recipient/verification evidence and named review.
+
+  Prerequisites: TEL-002, DET-004, PAG-010, OPS-001, INT-015, DEP-018
+
+- [ ] **GOV-002 — Failure semantics and allowed conclusions** · partial · Pilot · effort L
+
+  Build: Controlled lab assertions now distinguish replay, acceptance/delivery/engagement and numeric clear/assessment; live and comprehensive multi-failure outcome qualification remain incomplete.
+
+  Acceptance: Define duplicate/reorder/disconnect/ambiguous delivery/partial recovery/dependency failure outcomes and pass them.
+
+  Data/API: Failure contract/scenario versions, allowed-state assertions and evidence.
+
+  Prerequisites: INT-015
+
+- [ ] **GOV-003 — Deterministic CI fault and race tests** · partial · Pilot · effort L
+
+  Build: Substantial tests exist; full simultaneous-failure/installed-path coverage remains incomplete.
+
+  Acceptance: Inject deterministic component/worker failures and assert preserved authority, obligations and explicit uncertainty.
+
+  Data/API: Scenario seeds, source/build identities, results and coverage/skip limits.
+
+  Prerequisites: GOV-002
+
+- [ ] **GOV-004 — Multi-node qualification chaos** · missing · Production · effort XL
+
+  Build: No realistic multi-node partition/storage/simultaneous-failure qualification.
+
+  Acceptance: Fail DB while dispatch runs and exercise network/storage/failover faults within isolated limits.
+
+  Data/API: Qualification topology, fault timeline, workload and invariant evidence.
+
+  Prerequisites: GOV-003, DEP-006
+
+- [ ] **GOV-012 — Independent security assurance argument** · missing · Production · effort L
+
+  Build: Threat model exists; independent mission/threat/assurance review remains open.
+
+  Acceptance: Review declared claims against evidence and independent assessment without certification-style labels.
+
+  Data/API: Mission/threat/claim-evidence argument, reviewer identity and findings decisions.
+
+  Prerequisites: SEC-019, GOV-013
+
+- [ ] **GOV-013 — Residual-risk register and release acceptance** · partial · Production · effort M
+
+  Build: Templates exist; named acceptance/expiry and release decisions are absent.
+
+  Acceptance: List outstanding risks with accountable acceptance, expiry and retest triggers for exact release scope.
+
+  Data/API: Risk IDs, evidence, accountable decisions and release approval records.
+
+  Prerequisites: No feature-ID prerequisites; apply the domain prerequisites in the source register.
+
+- [ ] **GOV-014 — Operator cognitive load and task acceptance** · missing · Production · effort L
+
+  Build: No measured real-operator triage/response/recovery study.
+
+  Acceptance: Measure task time/errors for declared workflows, conflicts/reconnects and uncertainty comprehension.
+
+  Data/API: Task protocols, operator cohort, consent, measurements and acceptance review.
+
+  Prerequisites: UI-014, GOV-001
+
+- [ ] **GOV-015 — Operational staffing, training and ownership** · partial · Pilot · effort L
+
+  Build: Workflow roles/templates exist; actual organizational coverage and accepted ownership remain unproven.
+
+  Acceptance: Assign accountable owners, exercise handover/escalation and retain completed operator training evidence.
+
+  Data/API: Named role acceptance, coverage/training records and operating procedure versions.
+
+  Prerequisites: No feature-ID prerequisites; apply the domain prerequisites in the source register.
+
+- [ ] **GOV-016 — Exit-based roadmap and supported release control** · partial · Pilot · effort M
+
+  Build: Roadmap/gates exist; accepted scope/owner/evidence transitions remain open.
+
+  Acceptance: Tie release claims to passed exit criteria and exact BOM; retain unqualified scope and retest triggers.
+
+  Data/API: Feature/gate statuses, scope/version manifests, evidence and accountable reviews.
+
+  Prerequisites: GOV-013, DEP-018
+
+### P1 — 126 tasks
+
+#### A. Discovery, topology and asset intelligence
+
+- [ ] **NET-001 — Active network discovery engine** · missing · v1 · effort XL
+
+  Build: Approved bounded scans and resource identity reconciliation are absent.
+
+  Acceptance: Scan an approved subnet, respect exclusions/rate limits and stage deduplicated candidates without automatic adoption.
+
+  Data/API: Scan plans/jobs, destination scope, observed identity and review receipts.
+
+  Prerequisites: NET-002, INTEG-013
+
+- [ ] **NET-003 — ARP and MAC discovery** · missing · v1 · effort L
+
+  Build: No protocol-derived ARP/MAC acquisition or endpoint reconciliation.
+
+  Acceptance: Join approved ARP/FDB observations with aging and multi-interface ambiguity; stale entries cannot establish live presence.
+
+  Data/API: Timestamped ARP/FDB observations, interface binding and identity candidates.
+
+  Prerequisites: NET-002, MON-002
+
+- [ ] **NET-004 — LLDP and CDP neighbor discovery** · missing · v1 · effort L
+
+  Build: No neighbor acquisition or qualified chassis/port mapping.
+
+  Acceptance: Reconcile reciprocal and one-sided neighbor evidence; preserve age and conflicts without inventing links.
+
+  Data/API: Neighbor observations with protocol, chassis/port identities and freshness.
+
+  Prerequisites: NET-002, MON-002
+
+- [ ] **NET-005 — Physical and logical link mapping** · missing · v1 · effort L
+
+  Build: Ports, circuits, VLANs and logical links lack native graph representation.
+
+  Acceptance: Represent distinct physical/logical relationships with endpoints, provenance and conflicts.
+
+  Data/API: Versioned interface/link/circuit entities and scoped graph queries.
+
+  Prerequisites: NET-004, NET-017
+
+- [ ] **NET-008 — Automatic network topology** · missing · v1 · effort XL
+
+  Build: Discovery observations are not reconciled into a qualified topology graph.
+
+  Acceptance: Build a reproducible graph from approved evidence; unknown links remain unknown and cycles are supported.
+
+  Data/API: Topology reconciliation jobs, graph versions and node/edge evidence.
+
+  Prerequisites: NET-003, NET-004, NET-005
+
+- [ ] **NET-009 — Redundancy-aware topology and impact** · missing · v1 · effort XL
+
+  Build: No path/redundancy evaluation for alternate links or HA members.
+
+  Acceptance: Exercise alternate-path loss and total-path loss; single-link failure must not imply unavailable redundant service.
+
+  Data/API: Path groups, failure domains and versioned reachability evaluation.
+
+  Prerequisites: NET-008
+
+- [ ] **NET-010 — VMware inventory and migrations** · partial · v1 · effort L
+
+  Build: Generic inventory and vSphere metrics lack datastore/snapshot/HA/vMotion discovery.
+
+  Acceptance: Track supported VM identity across host migration and retain datastore/cluster relationships and absent-source uncertainty.
+
+  Data/API: vCenter resource bindings, lifecycle events and migration relationship history.
+
+  Prerequisites: NET-011, MON-024
+
+- [ ] **NET-011 — Native hypervisor resource discovery** · missing · v1 · effort XL
+
+  Build: No resource-specific VM/host/cluster discovery producer.
+
+  Acceptance: Discover a declared hypervisor estate and reconcile appearance, migration and disappearance with review.
+
+  Data/API: Connector-specific resource snapshots mapped to stable source-neutral candidates.
+
+  Prerequisites: NET-002, INTEG-001
+
+- [ ] **NET-016 — NetBox and IPAM synchronization** · missing · v1 · effort L
+
+  Build: No field-authority/conflict-aware NetBox adapter.
+
+  Acceptance: Import and reconcile approved NetBox fields; retain conflicts and prevent bidirectional update loops.
+
+  Data/API: External object/version mappings, field ownership and reviewed sync receipts.
+
+  Prerequisites: NET-002, INTEG-003
+
+- [ ] **NET-017 — Resource relationship and migration mapping** · partial · v1 · effort L
+
+  Build: Reviewed service links exist; automatic resource relationship/migration inference is absent.
+
+  Acceptance: Retain observed versus operator-confirmed relationships through resource migration.
+
+  Data/API: Typed relationship provenance, validity intervals and reconciliation proposals.
+
+  Prerequisites: NET-002
+
+- [ ] **NET-019 — Network path analysis** · missing · v1 · effort L
+
+  Build: No bounded diagnostic path model or route evidence.
+
+  Acceptance: Compare approved route/path observations, alternate paths and unreachable/unknown hops.
+
+  Data/API: Diagnostic plan/receipt and time-bound path evidence linked to topology.
+
+  Prerequisites: NET-008, AUT-001
+
+- [ ] **NET-021 — IP address management and conflict detection** · missing · v1 · effort L
+
+  Build: No native prefix/address allocation, utilization or conflict engine.
+
+  Acceptance: Reconcile declared allocation authority with observations and flag conflicting addresses without automatic reassignment.
+
+  Data/API: Prefixes, addresses, allocation ownership, utilization and conflict evidence.
+
+  Prerequisites: NET-002, NET-003
+
+#### B/C. Infrastructure, host and protocol monitoring packs
+
+- [ ] **MON-003 — SNMP traps and informs** · missing · v1 · effort L
+
+  Build: No native trap/inform receiver, authentication or durable acknowledgment.
+
+  Acceptance: Authenticate supported traps, persist before inform acknowledgment and deduplicate retransmissions.
+
+  Data/API: Trap receiver identities, receipts, OID normalization and bounded replay state.
+
+  Prerequisites: TEL-001, MON-044
+
+- [ ] **MON-004 — BGP monitoring** · missing · v1 · effort L
+
+  Build: No peer/session/route profile and freshness semantics.
+
+  Acceptance: Detect supported peer state changes and separate absent collection from confirmed session loss.
+
+  Data/API: Peer identities, state observations, route counts and versioned rules.
+
+  Prerequisites: TEL-001, MON-044
+
+- [ ] **MON-006 — VPN tunnel monitoring** · missing · v1 · effort L
+
+  Build: No supported tunnel identity/state/traffic profiles.
+
+  Acceptance: Distinguish administratively disabled, failed and unobserved tunnels on a declared platform.
+
+  Data/API: Tunnel inventory, peer bindings and state/counter definitions.
+
+  Prerequisites: TEL-001, MON-044
+
+- [ ] **MON-008 — ISP and circuit monitoring** · missing · v1 · effort L
+
+  Build: No circuit/provider dependency and signal pack.
+
+  Acceptance: Correlate declared circuit tests with carrier ownership; preserve unknown and redundant path states.
+
+  Data/API: Circuit/provider/service bindings, checks and escalation contacts.
+
+  Prerequisites: TEL-001, MON-044
+
+- [ ] **MON-011 — Load balancer and ADC monitoring** · missing · v1 · effort L
+
+  Build: No virtual-service/pool/member/HA profiles.
+
+  Acceptance: Detect member and pool failure with redundancy and independently probe service behavior.
+
+  Data/API: Virtual service/pool/member links and state/probe evidence.
+
+  Prerequisites: TEL-001, MON-044
+
+- [ ] **MON-012 — Firewall HA monitoring** · missing · v1 · effort L
+
+  Build: No supported firewall cluster/failover profile.
+
+  Acceptance: Detect member failure and split/unknown HA state without inferring service recovery.
+
+  Data/API: HA member roles, failover events and independent service probes.
+
+  Prerequisites: TEL-001, MON-044
+
+- [ ] **MON-014 — SAN and storage monitoring** · missing · v1 · effort L
+
+  Build: No array/volume/path/replication profiles.
+
+  Acceptance: Exercise capacity, degraded paths and replication failures with retained unknown evidence.
+
+  Data/API: Array/volume/path identities, units and redundancy mappings.
+
+  Prerequisites: TEL-001, MON-044
+
+- [ ] **MON-015 — Backup-job monitoring** · missing · v1 · effort L
+
+  Build: No external backup job/last-success/restore-test adapter.
+
+  Acceptance: Detect failed and missed backups; job success cannot substitute for restore verification.
+
+  Data/API: Job schedules, completion receipts, freshness and independent restore evidence.
+
+  Prerequisites: TEL-001, MON-044
+
+- [ ] **MON-018 — Certificate expiry monitoring** · missing · v1 · effort M
+
+  Build: Application TLS diagnostics do not provide estate-wide certificate inventory.
+
+  Acceptance: Track supported certificate endpoints/chains and alert on approved expiry windows without bypassing TLS validation.
+
+  Data/API: Certificate fingerprint, endpoint ownership, validity and renewal obligations.
+
+  Prerequisites: TEL-001, MON-044
+
+- [ ] **MON-020 — Windows Server monitoring** · missing · v1 · effort L
+
+  Build: No approved Windows service/hardware/counter profile.
+
+  Acceptance: Qualify least-privilege collection and selected failure/recovery states on declared Windows versions.
+
+  Data/API: Windows capability/permission profile, counters and service identities.
+
+  Prerequisites: TEL-001, MON-044
+
+- [ ] **MON-021 — Hardware health and sensors** · missing · v1 · effort L
+
+  Build: No qualified BMC/Redfish/IPMI hardware profile.
+
+  Acceptance: Verify supported component/sensor failures and stale BMC data with secure transport.
+
+  Data/API: Hardware component IDs, sensor units, BMC permissions and check mappings.
+
+  Prerequisites: TEL-001, MON-044
+
+- [ ] **MON-022 — Service and process monitoring** · partial · v1 · effort M
+
+  Build: Generic checks lack supported process/service identities and restart semantics.
+
+  Acceptance: Detect selected service/process failures and verify independent functional recovery.
+
+  Data/API: Service/process identity, expected state, freshness and synthetic probe binding.
+
+  Prerequisites: TEL-001, MON-044
+
+- [ ] **MON-024 — VMware metric monitoring** · partial · v1 · effort L
+
+  Build: Basic vSphere templates lack full health, datastore and HA qualification.
+
+  Acceptance: Qualify declared vCenter/ESXi permissions, resource mappings and fresh recovery evidence.
+
+  Data/API: vSphere profile versions, selected counters and resource bindings.
+
+  Prerequisites: TEL-001, MON-044
+
+- [ ] **MON-029 — Database service monitoring** · missing · v1 · effort L
+
+  Build: NOC PostgreSQL readiness does not monitor external database services.
+
+  Acceptance: Qualify supported database connection, query, replication and capacity checks with scoped credentials.
+
+  Data/API: Database/service profile, query allowlist, permissions and state checks.
+
+  Prerequisites: TEL-001, MON-044
+
+- [ ] **MON-032 — Synthetic monitoring locations** · partial · v1 · effort L
+
+  Build: HTTP/TCP templates lack qualified distributed locations and functional service assertions.
+
+  Acceptance: Probe a declared service from approved locations; retain failed versus unavailable probes and independent recovery.
+
+  Data/API: Probe/location identity, expected assertions and freshness/deadline evidence.
+
+  Prerequisites: TEL-001, MON-044
+
+- [ ] **MON-033 — DNS monitoring and analytics** · missing · v1 · effort M
+
+  Build: No supported recursive/authoritative DNS health profile.
+
+  Acceptance: Verify declared records/resolvers, latency and failure modes while distinguishing DNS from probe failure.
+
+  Data/API: Resolver/zone/record checks and answer/time/failure evidence.
+
+  Prerequisites: TEL-001, MON-044
+
+- [ ] **MON-034 — DHCP monitoring** · missing · v1 · effort L
+
+  Build: No scope/pool/lease allocation health profile.
+
+  Acceptance: Detect exhausted pools and allocation failures on supported servers with privacy-safe lease evidence.
+
+  Data/API: DHCP server/scope/pool identity, utilization and allocation checks.
+
+  Prerequisites: TEL-001, MON-044
+
+- [ ] **MON-035 — NTP and clock synchronization monitoring** · missing · v1 · effort M
+
+  Build: Local time configuration does not provide estate clock-drift monitoring.
+
+  Acceptance: Detect drift/source loss with bounded uncertainty and trusted measurement references.
+
+  Data/API: Clock/source identities, offset/jitter units and evidence confidence.
+
+  Prerequisites: TEL-001, MON-044
+
+- [ ] **MON-036 — Disaster recovery site monitoring** · missing · v1 · effort L
+
+  Build: No independent secondary-site readiness and dependency pack.
+
+  Acceptance: Verify secondary services, replication and independent reachability without relying solely on the primary site.
+
+  Data/API: DR site/dependency checks, replicated-data age and independent probe receipts.
+
+  Prerequisites: TEL-001, MON-044
+
+- [ ] **MON-037 — Cisco vendor monitoring pack** · missing · v1 · effort L
+
+  Build: No published tested Cisco model/firmware/OID/permission matrix.
+
+  Acceptance: Qualify the selected Cisco device with breach, collection loss and recovery cases.
+
+  Data/API: Immutable Cisco capabilities, supported versions and profile evidence.
+
+  Prerequisites: TEL-001, MON-044
+
+- [ ] **MON-038 — MikroTik vendor monitoring pack** · missing · v1 · effort L
+
+  Build: No tested RouterOS/model monitoring pack.
+
+  Acceptance: Qualify selected RouterOS interface/tunnel/resource checks and identity behavior.
+
+  Data/API: MikroTik model/version/units/permission profile and test receipts.
+
+  Prerequisites: TEL-001, MON-044
+
+- [ ] **MON-039 — Fortinet vendor monitoring pack** · missing · v1 · effort L
+
+  Build: No tested FortiOS/model health/HA pack.
+
+  Acceptance: Verify selected Fortinet HA/tunnel/resource failures and independently checked recovery.
+
+  Data/API: Fortinet version/OID/API profile and HA/service bindings.
+
+  Prerequisites: TEL-001, MON-044
+
+- [ ] **MON-040 — Huawei vendor monitoring pack** · missing · v1 · effort L
+
+  Build: No tested Huawei model/firmware pack.
+
+  Acceptance: Verify selected Huawei interfaces/peers/resources and stale evidence semantics.
+
+  Data/API: Huawei version/profile manifests and supported check evidence.
+
+  Prerequisites: TEL-001, MON-044
+
+- [ ] **MON-041 — Juniper vendor monitoring pack** · missing · v1 · effort L
+
+  Build: No tested Junos/model pack.
+
+  Acceptance: Qualify selected Juniper interfaces/routing/HA with failure and recovery traces.
+
+  Data/API: Junos profile/version/permissions and check mappings.
+
+  Prerequisites: TEL-001, MON-044
+
+- [ ] **MON-042 — HPE hardware monitoring pack** · missing · v1 · effort L
+
+  Build: No qualified HPE platform/sensor pack.
+
+  Acceptance: Verify selected HPE management interfaces, sensor failures and recovery.
+
+  Data/API: HPE model/firmware/sensor/permission manifest.
+
+  Prerequisites: TEL-001, MON-044
+
+- [ ] **MON-043 — Dell hardware monitoring pack** · missing · v1 · effort L
+
+  Build: No qualified Dell platform/sensor pack.
+
+  Acceptance: Verify selected Dell management interfaces, sensor failures and recovery.
+
+  Data/API: Dell model/firmware/sensor/permission manifest.
+
+  Prerequisites: TEL-001, MON-044
+
+#### D. Collectors, telemetry and data reliability
+
+- [ ] **TEL-008 — Collector configuration canary and rollback** · missing · v1 · effort L
+
+  Build: No central staged rollout/health gate/automatic bounded rollback.
+
+  Acceptance: Deploy exact config to a canary, stop on defined failures and restore the prior approved config.
+
+  Data/API: Rollout cohorts, immutable config artifacts, health gates and rollback receipts.
+
+  Prerequisites: TEL-001, TEL-007
+
+- [ ] **TEL-009 — Log ingestion and search** · missing · v1 · effort XL
+
+  Build: No dedicated durable log pipeline, store or investigation API.
+
+  Acceptance: Persist approved logs with bounded retention/search, scope isolation and explicit ingestion loss.
+
+  Data/API: Log schemas/receipts, selected store, index budgets and authorized search APIs.
+
+  Prerequisites: TEL-004, TEL-005, TEL-006, INTEG-013
+
+- [ ] **TEL-010 — Syslog ingestion** · missing · v1 · effort L
+
+  Build: No syslog listener/parser/durable receipt path.
+
+  Acceptance: Normalize supported syslog transport formats and declare UDP loss or durable TLS acknowledgment limits.
+
+  Data/API: Sender/transport identity, parser versions and durable log receipts.
+
+  Prerequisites: TEL-009
+
+- [ ] **TEL-011 — Network flow ingestion and analysis** · missing · v1 · effort XL
+
+  Build: No exporter/template/flow pipeline or top-talker investigation.
+
+  Acceptance: Ingest declared flow protocols with sampling/template-loss semantics and bounded query budgets.
+
+  Data/API: Exporter/template state, flow records, sampling metadata and retention/query contracts.
+
+  Prerequisites: TEL-004, TEL-005, TEL-006
+
+- [ ] **TEL-013 — NetFlow adapter** · missing · v1 · effort L
+
+  Build: No version-qualified NetFlow parser/exporter lifecycle.
+
+  Acceptance: Replay supported NetFlow versions, missing templates and exporter resets without fabricated traffic totals.
+
+  Data/API: NetFlow exporter/version/template/sequence state and ingestion receipts.
+
+  Prerequisites: TEL-011
+
+- [ ] **TEL-014 — sFlow adapter** · missing · v1 · effort L
+
+  Build: No sampled counter/packet ingestion or scaling semantics.
+
+  Acceptance: Decode declared sFlow versions and report sampling uncertainty and sequence gaps.
+
+  Data/API: sFlow agent identity, sample rates, sequence state and normalized records.
+
+  Prerequisites: TEL-011
+
+- [ ] **TEL-015 — IPFIX adapter** · missing · v1 · effort L
+
+  Build: No IPFIX template/enterprise-field handling.
+
+  Acceptance: Handle template expiry, unknown fields and restarts with explicit undecodable/lost evidence.
+
+  Data/API: Observation domains, template versions and field mappings.
+
+  Prerequisites: TEL-011
+
+- [ ] **TEL-019 — Collector upgrade lifecycle** · missing · v1 · effort L
+
+  Build: No staged binary/plugin compatibility upgrade controller.
+
+  Acceptance: Upgrade a declared canary and roll back on health loss with exact artifact identity.
+
+  Data/API: Collector artifact/version compatibility, rollout cohorts and rollback receipts.
+
+  Prerequisites: TEL-008, SEC-018
+
+#### E1. Deterministic detection and alert policy
+
+- [ ] **DET-007 — Rate-of-change detection** · missing · v1 · effort M
+
+  Build: No approved rate-of-change rule semantics.
+
+  Acceptance: Evaluate slope using declared sampling/timestamp rules; gaps and resets remain unknown.
+
+  Data/API: Versioned derivative rule, units/time horizon and contributing samples.
+
+  Prerequisites: TEL-002, DET-004
+
+- [ ] **DET-008 — Counter-rate calculations** · missing · v1 · effort M
+
+  Build: No qualified wrap/reset/discontinuity rate evaluator.
+
+  Acceptance: Handle declared widths, resets and missed intervals without false traffic spikes.
+
+  Data/API: Counter width/reset metadata, discontinuity marker and rate evidence.
+
+  Prerequisites: TEL-002, MON-002
+
+- [ ] **DET-009 — Compound and enum conditions** · missing · v1 · effort L
+
+  Build: No versioned multi-signal Boolean/enum condition evaluator.
+
+  Acceptance: Evaluate approved compounds with explicit three-valued unknown semantics and timing windows.
+
+  Data/API: Expression schema, operand provenance and deterministic evaluation history.
+
+  Prerequisites: DET-004, DET-006
+
+- [ ] **DET-011 — Explainable suppression and maintenance** · partial · v1 · effort L
+
+  Build: Maintenance/source policy foundations lack complete explainable event suppression.
+
+  Acceptance: Show exact scope/reason/expiry and retained evidence for each suppression; unknown dependencies cannot hide faults.
+
+  Data/API: Suppression decisions, policy/version/window and operator review.
+
+  Prerequisites: OPS-006, DET-003
+
+#### E2/F. Correlation, service intelligence and SLOs
+
+- [ ] **INT-001 — Cross-device event correlation** · missing · v1 · effort XL
+
+  Build: No bounded multi-resource correlation engine.
+
+  Acceptance: Group declared related faults with retained members, reasons and uncertainty; unrelated critical faults remain visible.
+
+  Data/API: Correlation policies/groups, member occurrence IDs and explainable decisions.
+
+  Prerequisites: DET-002, NET-017
+
+- [ ] **INT-003 — Dependency-based correlation** · missing · v1 · effort XL
+
+  Build: No qualified dependency evaluator for grouping/suppression.
+
+  Acceptance: Use a versioned verified dependency graph; stale or unverified edges cannot justify hiding failures.
+
+  Data/API: Dependency graph versions, propagation rules and evidence-bound correlation decisions.
+
+  Prerequisites: INT-001, INT-005
+
+- [ ] **INT-004 — Root-cause analysis** · missing · v1 · effort XL
+
+  Build: No evidence-based causal hypothesis evaluation.
+
+  Acceptance: Evaluate declared fault cases and distinguish candidate cause from independently confirmed cause.
+
+  Data/API: Causal hypotheses, supporting/contradicting evidence and confidence/review records.
+
+  Prerequisites: INT-003, INT-015
+
+- [ ] **INT-005 — Service dependency intelligence** · partial · v1 · effort XL
+
+  Build: Manual links exist; functional dependencies, redundancy and automatic service state evaluation are absent.
+
+  Acceptance: Evaluate supported AND/OR dependencies, cycles and unknown inputs without false service restoration.
+
+  Data/API: Typed dependency rules, graph versions and service evaluation evidence.
+
+  Prerequisites: INT-002, NET-009
+
+- [ ] **INT-008 — Service impact assessment** · partial · v1 · effort L
+
+  Build: Recorded operator impact exists; automated validated dependency impact is absent.
+
+  Acceptance: Show separate observed, inferred and operator-confirmed impact with graph/version provenance.
+
+  Data/API: Existing incident assessment plus computed impact snapshots and provenance.
+
+  Prerequisites: INT-005, INT-015
+
+- [ ] **INT-009 — Service availability interval engine** · missing · v1 · effort XL
+
+  Build: No authoritative service interval/unknown/exclusion calculation.
+
+  Acceptance: Rebuild availability from immutable evidence and represent no-data, degraded and unverified intervals explicitly.
+
+  Data/API: Service interval ledger, evaluation policy and exclusion/provenance records.
+
+  Prerequisites: INT-005, TEL-007, INT-015
+
+- [ ] **INT-010 — SLI and SLO definitions** · missing · v1 · effort L
+
+  Build: No governed service objective, denominator or window entities.
+
+  Acceptance: Version approved objectives and compute SLIs with documented missing-data/exclusion rules.
+
+  Data/API: SLI formulas, SLO versions, windows and eligible interval references.
+
+  Prerequisites: INT-009
+
+- [ ] **INT-011 — Error-budget calculation** · missing · v1 · effort L
+
+  Build: No trusted budget consumption calculation.
+
+  Acceptance: Recompute a declared objective's budget from exact eligible intervals and retain policy changes.
+
+  Data/API: Budget periods, consumption entries, exclusions and calculation versions.
+
+  Prerequisites: INT-010
+
+- [ ] **INT-012 — Error-budget burn-rate alerts** · missing · v1 · effort L
+
+  Build: No multi-window burn-rate detection or response contract.
+
+  Acceptance: Trigger declared multi-window burn alerts with deterministic restart and unknown-input behavior.
+
+  Data/API: Burn-rule versions, window evidence and linked alert occurrences.
+
+  Prerequisites: INT-011, DET-005
+
+- [ ] **INT-013 — Historical SLA and service-level intelligence** · partial · v1 · effort XL
+
+  Build: Incident metadata reports do not establish contractual availability or SLA compliance.
+
+  Acceptance: Calculate an approved service contract using qualified intervals and explicitly report unverifiable periods.
+
+  Data/API: SLA contract versions, eligibility/exclusions, interval references and compliance results.
+
+  Prerequisites: INT-009, INT-010
+
+- [ ] **INT-014 — Maintenance impact simulation** · missing · v1 · effort L
+
+  Build: No governed dependency simulation of proposed maintenance.
+
+  Acceptance: Simulate exact graph/version and outage scope without side effects; disclose unsupported/unknown dependencies.
+
+  Data/API: Simulation plans, input graph snapshots and impact result artifacts.
+
+  Prerequisites: INT-005, OPS-007
+
+#### F. Incident, problem, change and NOC workflows
+
+- [ ] **OPS-007 — Native change-management lifecycle** · missing · v1 · effort L
+
+  Build: Maintenance records are not governed native changes.
+
+  Acceptance: Track proposed, approved, executed, validated and reviewed changes with exact implementation/backout artifacts.
+
+  Data/API: Change entities, artifact versions, lifecycle transitions and review receipts.
+
+  Prerequisites: OPS-001, OPS-006
+
+- [ ] **OPS-008 — Change approval workflow** · missing · v1 · effort M
+
+  Build: No independent approval tied to exact change scope/artifacts.
+
+  Acceptance: Reject self/stale/unauthorized approval and invalidate approval when scoped content changes.
+
+  Data/API: Change approval versions, separation-of-duty and expiry state.
+
+  Prerequisites: OPS-007, SEC-025
+
+- [ ] **OPS-009 — Change scheduling** · missing · v1 · effort M
+
+  Build: No governed change calendar and execution windows.
+
+  Acceptance: Schedule exact approved changes with timezone and maintenance coordination; execution outside authority is rejected.
+
+  Data/API: Change schedule occurrences, windows and maintenance bindings.
+
+  Prerequisites: OPS-008
+
+- [ ] **OPS-010 — Change risk assessment** · missing · v1 · effort L
+
+  Build: No evidence-backed risk assessment or review policy.
+
+  Acceptance: Assess approved scope against dependencies and backout evidence while exposing unknowns.
+
+  Data/API: Versioned risk assessments, evidence, policy and review decisions.
+
+  Prerequisites: OPS-008, INT-005
+
+#### G. Network configuration management
+
+- [ ] **CFG-001 — Network configuration acquisition engine** · missing · v1 · effort XL
+
+  Build: No supported device configuration collector or protected repository.
+
+  Acceptance: Acquire an approved device configuration with exact target/artifact identity and protected secret handling.
+
+  Data/API: Device acquisition jobs, protected artifact references and provenance manifests.
+
+  Prerequisites: INTEG-013, SEC-006
+
+- [ ] **CFG-002 — Versioned configuration repository and snapshots** · missing · v1 · effort L
+
+  Build: No immutable device configuration versions or snapshot retention.
+
+  Acceptance: Retain exact immutable snapshots with source/time/hash and scoped encrypted access.
+
+  Data/API: Configuration versions, encrypted objects, manifests and retention/hold mappings.
+
+  Prerequisites: CFG-001, SEC-012
+
+- [ ] **CFG-003 — Configuration comparison and diff** · missing · v1 · effort M
+
+  Build: No structured or redacted configuration comparison.
+
+  Acceptance: Compare exact device versions and redact secrets before display/export while retaining protected originals.
+
+  Data/API: Redacted diff artifacts, parser versions and source configuration references.
+
+  Prerequisites: CFG-002, CFG-011
+
+- [ ] **CFG-004 — Configuration drift detection** · missing · v1 · effort L
+
+  Build: Inventory drift does not compare device configuration against approved baseline.
+
+  Acceptance: Detect semantic drift against exact approved baseline and retain unknown acquisition outcomes.
+
+  Data/API: Baseline versions, normalized configuration evidence and drift occurrences.
+
+  Prerequisites: CFG-003
+
+- [ ] **CFG-005 — Change attribution and history** · missing · v1 · effort M
+
+  Build: No device change provenance/actor linkage.
+
+  Acceptance: Distinguish observed change from confirmed actor attribution and link authorized change receipts.
+
+  Data/API: Change history, device/artifact versions and actor/evidence provenance.
+
+  Prerequisites: CFG-002, OPS-007
+
+- [ ] **CFG-006 — Approved configuration deployment** · missing · v1 · effort XL
+
+  Build: No governed device write adapter or execution gateway.
+
+  Acceptance: Execute only exact approved device/artifact under current authority and fencing; retain partial/unknown outcomes.
+
+  Data/API: Deployment approvals, execution receipts, fencing and pre/post artifact hashes.
+
+  Prerequisites: AUT-001, AUT-002, AUT-005, CFG-010
+
+- [ ] **CFG-008 — Configuration backup scheduling** · missing · v1 · effort M
+
+  Build: No scheduled device collection with missed-backup alarms.
+
+  Acceptance: Run bounded backups for declared devices and track missed/failed/unknown acquisition separately.
+
+  Data/API: Device backup schedules, due obligations and acquisition receipts.
+
+  Prerequisites: CFG-001, OPS-014
+
+- [ ] **CFG-009 — Configuration restoration** · missing · v1 · effort XL
+
+  Build: No reviewed device restore or independently checked functional outcome.
+
+  Acceptance: Restore an exact protected backup on a qualification device and verify service behavior before claiming recovery.
+
+  Data/API: Restore plan/approval/artifact/fencing and independent verification receipts.
+
+  Prerequisites: CFG-002, AUT-001, CFG-010, CFG-012
+
+- [ ] **CFG-010 — Pre-change and post-change validation** · missing · v1 · effort L
+
+  Build: No declared device/service pre/post validation contract.
+
+  Acceptance: Preserve baseline tests, execute approved change and keep success unverified if health checks fail.
+
+  Data/API: Versioned validation plans, observations and approval-bound result records.
+
+  Prerequisites: MON-032, OPS-008
+
+- [ ] **CFG-011 — Configuration secret redaction** · missing · v1 · effort M
+
+  Build: No protected configuration parser/redaction policy.
+
+  Acceptance: Verify declared secret patterns cannot appear in diffs, logs or exports while authorized restore retains originals.
+
+  Data/API: Redaction policy/parser versions and protected/unprotected artifact separation.
+
+  Prerequisites: CFG-001, SEC-006
+
+- [ ] **CFG-012 — Rollback verification** · missing · v1 · effort L
+
+  Build: No exact prior-state rollback execution and independent service validation.
+
+  Acceptance: Force a partial deployment, roll back approved prior configuration and verify dependencies before release.
+
+  Data/API: Backout artifacts, execution/unknown receipts and independent validation evidence.
+
+  Prerequisites: CFG-002, AUT-001, CFG-010
+
+#### H. Diagnostics, automation and local AI
+
+- [ ] **AUT-001 — Privileged execution gateway** · missing · v1 · effort XL
+
+  Build: No isolated remote execution service with enforceable target/action authority.
+
+  Acceptance: Reject arbitrary destinations/actions, stale approvals and expired fencing; preserve partial or unknown side effects.
+
+  Data/API: Gateway action/target approvals, stable execution IDs, leases and receipts.
+
+  Prerequisites: SEC-001, SEC-006
+
+- [ ] **AUT-002 — Vault-backed credential retrieval** · missing · v1 · effort L
+
+  Build: Environment/local secret references do not provide governed per-action vault retrieval.
+
+  Acceptance: Retrieve least-privilege credentials only for an authorized action and revoke access after expiry.
+
+  Data/API: Credential references, vault policy/lease bindings and redacted access receipts.
+
+  Prerequisites: SEC-006, AUT-001
+
+- [ ] **AUT-003 — SSH device diagnostics** · missing · v1 · effort L
+
+  Build: No approved device SSH command adapter.
+
+  Acceptance: Run only approved read-only commands against pinned target identity with bounded output/time.
+
+  Data/API: Command allowlists, host-key bindings, session plans and redacted results.
+
+  Prerequisites: AUT-001, AUT-002
+
+- [ ] **AUT-004 — Audited device sessions** · missing · v1 · effort L
+
+  Build: No device session transcript/custody lifecycle.
+
+  Acceptance: Record authorized command/output provenance and protect secrets with retained session audit.
+
+  Data/API: Session IDs, target/actor authority, transcript artifacts and retention controls.
+
+  Prerequisites: AUT-003, SEC-012
+
+- [ ] **AUT-005 — Approved remote commands** · missing · v1 · effort L
+
+  Build: No immutable approved remote action definition.
+
+  Acceptance: Bind approval to exact command/artifact/target and reject replay under revoked authority.
+
+  Data/API: Action definitions, approval versions, execution IDs and idempotency receipts.
+
+  Prerequisites: AUT-001, SEC-025
+
+- [ ] **AUT-006 — Execution isolation and containment** · missing · v1 · effort XL
+
+  Build: No remote execution sandbox, resource bounds or containment.
+
+  Acceptance: Contain a runaway action with defined CPU/output/network limits and verified cancellation semantics.
+
+  Data/API: Execution policies, resource limits, cancellation/fencing and containment receipts.
+
+  Prerequisites: AUT-001
+
+- [ ] **AUT-007 — Execution timeout and stale-holder fencing** · missing · v1 · effort L
+
+  Build: No downstream device operation authority/fencing enforcement.
+
+  Acceptance: Expire a lease mid-action; the stale executor cannot initiate another authorized effect.
+
+  Data/API: Monotonic deadlines, fencing tokens and gateway-enforced operation receipts.
+
+  Prerequisites: AUT-001, GOV-008
+
+#### I. Paging, on-call and stakeholder delivery
+
+- [ ] **PAG-013 — Telegram integration** · missing · v1 · effort M
+
+  Build: No declared native or gateway-owned Telegram connector qualification.
+
+  Acceptance: Verify scoped chat destinations, receipt limits and fallback when Telegram is unavailable.
+
+  Data/API: Channel capability/config approvals and destination/delivery mappings.
+
+  Prerequisites: INTEG-001, PAG-007
+
+- [ ] **PAG-014 — Microsoft Teams integration** · missing · v1 · effort M
+
+  Build: No declared native or gateway-owned Teams connector qualification.
+
+  Acceptance: Verify approved Teams destinations, authenticated acknowledgment and uncertain delivery behavior.
+
+  Data/API: Teams adapter capability, secret references and authenticated receipt mappings.
+
+  Prerequisites: INTEG-001, PAG-007
+
+- [ ] **PAG-015 — Slack integration** · missing · v1 · effort M
+
+  Build: No declared native or gateway-owned Slack connector qualification.
+
+  Acceptance: Verify approved Slack destinations and acknowledgment identity without equating HTTP acceptance with engagement.
+
+  Data/API: Slack adapter capability/destination scopes and delivery/engagement receipts.
+
+  Prerequisites: INTEG-001, PAG-007
+
+- [ ] **PAG-018 — Actual stakeholder communication delivery** · missing · v1 · effort L
+
+  Build: Internal issued-update records do not deliver to stakeholder recipients.
+
+  Acceptance: Send an exact reviewed update to authorized recipients and retain delivery uncertainty and retry history.
+
+  Data/API: Stakeholder directory, reviewed publication/delivery jobs and receipts.
+
+  Prerequisites: OPS-004, INTEG-005
+
+#### J. Operator console and portals
+
+- [ ] **UI-006 — Personal browser-local saved views** · partial · v1 · effort M
+
+  Build: Local views exist; governed account-side synchronization is absent.
+
+  Acceptance: Restore exact supported query/layout state without granting access across accounts/workspaces.
+
+  Data/API: Existing browser view schema plus versioned account-side preference APIs.
+
+  Prerequisites: No feature-ID prerequisites; apply the domain prerequisites in the source register.
+
+- [ ] **UI-007 — Shared saved views** · missing · v1 · effort M
+
+  Build: No governed workspace view sharing and version lifecycle.
+
+  Acceptance: Share exact view definitions with current authority and handle stale/conflicting edits.
+
+  Data/API: Workspace view/version/owner/access records and reauthorized read/write APIs.
+
+  Prerequisites: UI-006, SEC-001
+
+- [ ] **UI-008 — Custom dashboards** · missing · v1 · effort L
+
+  Build: No approved dashboard definitions or bounded cross-panel queries.
+
+  Acceptance: Create scoped dashboards with independently bounded queries and explicit stale/no-data states.
+
+  Data/API: Dashboard/layout definitions, widget query bindings and access policy.
+
+  Prerequisites: UI-009, UI-007
+
+- [ ] **UI-009 — Dashboard widget framework** · missing · v1 · effort L
+
+  Build: No supported custom widget schema/capability lifecycle.
+
+  Acceptance: Render approved widgets with bounded inputs and accessible unknown/error presentation.
+
+  Data/API: Widget capability/schema versions, bindings and query budgets.
+
+  Prerequisites: INTEG-007
+
+- [ ] **UI-010 — Wallboard mode** · missing · v1 · effort M
+
+  Build: No dedicated wall display with stale/session-expiry behavior.
+
+  Acceptance: Show approved service/queue state on a wall display and visibly signal stale or revoked sessions.
+
+  Data/API: Wallboard definition, refresh policy and scoped display session controls.
+
+  Prerequisites: UI-008, SEC-005
+
+- [ ] **UI-011 — Responsive mobile operator experience** · partial · v1 · effort L
+
+  Build: Responsive foundations exist; dedicated poor-link/touch workflow remains unqualified.
+
+  Acceptance: Complete mobile triage and acknowledgment with visible pending/unknown outcomes and safe replay.
+
+  Data/API: Responsive state/interaction contracts and durable attempt retrieval.
+
+  Prerequisites: UI-018, SEC-005
+
+- [ ] **UI-015 — Arabic localization** · missing · v1 · effort L
+
+  Build: English text has no complete Arabic resource/translation lifecycle.
+
+  Acceptance: Review Arabic operational terminology and local dates/numbers across critical workflows.
+
+  Data/API: Locale dictionaries, formatting policy, translation review and language preference.
+
+  Prerequisites: UI-016
+
+- [ ] **UI-016 — RTL layout and bidirectional content** · partial · v1 · effort L
+
+  Build: Basic direction preference exists; complete Arabic/bidirectional qualification is absent.
+
+  Acceptance: Verify RTL layout while preserving readable IPs/IDs/code and correct keyboard/focus behavior.
+
+  Data/API: Direction preference plus component-level bidirectional layout contracts.
+
+  Prerequisites: No feature-ID prerequisites; apply the domain prerequisites in the source register.
+
+#### K. Reports, operational KPIs and capacity analytics
+
+- [ ] **REP-002 — Historical SLA reports** · missing · v1 · effort L
+
+  Build: No contractual historical interval-based SLA reporting.
+
+  Acceptance: Reproduce an approved SLA window with explicit unknown periods and exclusions.
+
+  Data/API: SLA versions, eligible interval references and report calculation artifacts.
+
+  Prerequisites: INT-013
+
+- [ ] **REP-003 — SLO compliance and error-budget reports** · missing · v1 · effort L
+
+  Build: No trusted objective/window/budget reporting.
+
+  Acceptance: Report exact SLO/budget versions with denominators, missing data and consumption evidence.
+
+  Data/API: SLO/budget calculation records and scoped report queries.
+
+  Prerequisites: INT-011
+
+- [ ] **REP-004 — Historical availability reports** · missing · v1 · effort L
+
+  Build: Incident lists do not yield qualified uptime intervals.
+
+  Acceptance: Recompute service uptime/degraded/unknown periods from qualified interval evidence.
+
+  Data/API: Availability interval/report schema and policy/exclusion references.
+
+  Prerequisites: INT-009
+
+- [ ] **REP-005 — Mean time to detect (MTTD)** · missing · v1 · effort M
+
+  Build: No operational failure-start/detection measurement cohort.
+
+  Acceptance: Calculate MTTD only where failure start is known and disclose unknown/censored cohorts.
+
+  Data/API: Fault-start provenance, detection timestamps and cohort formula versions.
+
+  Prerequisites: DET-002, INT-015
+
+- [ ] **REP-006 — Mean time to acknowledge (MTTA)** · missing · v1 · effort M
+
+  Build: No first-class acknowledgment KPI/cohort reporting.
+
+  Acceptance: Measure eligible detection-to-human-ack intervals preserving escalation and unresolved cohorts.
+
+  Data/API: Detection/ack timestamps, eligible cohorts and aggregate definitions.
+
+  Prerequisites: PAG-006
+
+- [ ] **REP-007 — Mean time to restore or resolve (MTTR)** · missing · v1 · effort M
+
+  Build: No governed distinction between verified restoration and incident resolution metrics.
+
+  Acceptance: Report separately approved restore/resolve intervals and retain unverified/open incidents.
+
+  Data/API: Verified recovery/resolution timestamps and versioned KPI formulas.
+
+  Prerequisites: OPS-001, INT-015
+
+- [ ] **REP-009 — Alert noise and false-positive analytics** · missing · v1 · effort L
+
+  Build: No reviewed actionable/incorrect detection cohorts and denominators.
+
+  Acceptance: Compute noise and false-positive rates from adjudicated eligible outcomes and disclose unevaluated alerts.
+
+  Data/API: Operator outcome labels, evaluation cohorts and formula/provenance records.
+
+  Prerequisites: OPS-001
+
+- [ ] **REP-010 — Deduplication effectiveness analytics** · missing · v1 · effort M
+
+  Build: No operational duplicate/received-event ratio reporting.
+
+  Acceptance: Reconcile receipt counts and duplicates over exact source windows without double counting retries.
+
+  Data/API: Received/dedup event counters, source windows and cohort records.
+
+  Prerequisites: DET-002
+
+- [ ] **REP-011 — Paging delivery and engagement analytics** · missing · v1 · effort L
+
+  Build: No confirmed-delivery/eligible-attempt reporting distinct from engagement.
+
+  Acceptance: Report confirmed delivery, unknown outcomes and responder acknowledgment separately with exact denominators.
+
+  Data/API: Delivery/engagement receipts, eligible attempts and aggregate definitions.
+
+  Prerequisites: PAG-008
+
+- [ ] **REP-013 — Recovery verification rate** · missing · v1 · effort M
+
+  Build: No independently verified recovery cohort reporting.
+
+  Acceptance: Count only incidents with required independent validation; show open/unverified outcomes.
+
+  Data/API: Incident verification provenance, eligibility and aggregate formula versions.
+
+  Prerequisites: INT-015, OPS-001
+
+- [ ] **REP-015 — Operator workload analytics** · missing · v1 · effort M
+
+  Build: No eligible queue/action/task-time workload model.
+
+  Acceptance: Measure workload and task times with declared interpretation and privacy controls.
+
+  Data/API: Task/action/shift cohorts, measurement consent and aggregate definitions.
+
+  Prerequisites: OPS-005
+
+- [ ] **REP-020 — Infrastructure utilization reports** · missing · v1 · effort M
+
+  Build: No qualified multi-resource utilization aggregation.
+
+  Acceptance: Report supported units/limits/periods and retain unknown or incompatible resource samples.
+
+  Data/API: Resource profile/limit mappings, interval aggregates and report formulas.
+
+  Prerequisites: TEL-002
+
+#### L. Identity, isolation, evidence and security governance
+
+- [ ] **SEC-004 — AD and LDAP identity integration** · missing · v1 · effort L
+
+  Build: No direct LDAP adapter; local OIDC federation to AD/LDAP is unqualified.
+
+  Acceptance: Qualify declared AD/LDAP federation through the chosen IdP or reviewed direct adapter with outage/revocation behavior.
+
+  Data/API: Federation/group mappings, source versions and session/membership reconciliation.
+
+  Prerequisites: SEC-003
+
+- [ ] **SEC-008 — Privileged access management** · missing · v1 · effort L
+
+  Build: No governed elevation/session lifecycle beyond current roles.
+
+  Acceptance: Authorize exact bounded privilege with independent review and revoke it at expiry.
+
+  Data/API: Privileged grant/request/session records and enforcement receipts.
+
+  Prerequisites: SEC-001, SEC-025
+
+- [ ] **SEC-009 — Just-in-time administrative access** · missing · v1 · effort L
+
+  Build: No time-bound reviewed elevation mechanism.
+
+  Acceptance: Expire a reviewed grant and reject stale/replayed administrative operations.
+
+  Data/API: Grant scope/version/expiry, reviewer identity and audit evidence.
+
+  Prerequisites: SEC-008, SEC-005
+
+#### Additional integrations, connector ecosystem and product extensions
+
+- [ ] **INTEG-001 — Connector SDK and extension architecture** · missing · v1 · effort XL
+
+  Build: Documented contracts lack a shipped versioned SDK and governed extension lifecycle.
+
+  Acceptance: Implement a reference local adapter using validated capability/schema/failure contracts and isolated credentials.
+
+  Data/API: SDK contract versions, capability registry and approved connector artifacts.
+
+  Prerequisites: INTEG-003, INTEG-004
+
+- [ ] **INTEG-002 — Connector lifecycle and compatibility** · partial · v1 · effort L
+
+  Build: Collector approvals exist; general connector compatibility/upgrade/retirement lifecycle is absent.
+
+  Acceptance: Commission, upgrade, revoke and retire a supported adapter with preserved source identities.
+
+  Data/API: Connector/version/capability/compatibility records and lifecycle receipts.
+
+  Prerequisites: TEL-001, INTEG-003
+
+- [ ] **INTEG-003 — Connector schema and capability declarations** · partial · v1 · effort M
+
+  Build: Fixed template schemas exist; general validated capability registry is absent.
+
+  Acceptance: Reject unsupported schemas/capabilities and bind accepted data to exact connector versions.
+
+  Data/API: Capability manifests, schema versions and validation/admission receipts.
+
+  Prerequisites: No feature-ID prerequisites; apply the domain prerequisites in the source register.
+
+- [ ] **INTEG-004 — Connector test harness** · partial · v1 · effort L
+
+  Build: Fixed collector fixtures exist; general vendor adapter qualification harness is absent.
+
+  Acceptance: Replay malformed, duplicate, delayed and unavailable-source cases for a declared connector contract.
+
+  Data/API: Harness scenario/version/result artifacts and supported capability matrix.
+
+  Prerequisites: INTEG-003
+
+- [ ] **INTEG-005 — General outbound webhooks** · missing · v1 · effort L
+
+  Build: Paging/callback transport does not provide managed event subscriptions.
+
+  Acceptance: Dispatch authorized versioned events with durable identity, bounded retry and explicit ambiguous receipt state.
+
+  Data/API: Subscription/secret/destination versions, outbox receipts and retry/expiry state.
+
+  Prerequisites: SEC-001, INTEG-013
+
+- [ ] **INTEG-006 — Local ITSM synchronization** · missing · v1 · effort XL
+
+  Build: No supported conflict-aware local incident/change/CMDB adapter.
+
+  Acceptance: Reconcile approved fields and remote failures without duplicate tickets or authority overwrite.
+
+  Data/API: External record/version bindings, field authority and durable sync/conflict receipts.
+
+  Prerequisites: INTEG-005, INTEG-009
+
+- [ ] **INTEG-008 — Integration service accounts** · partial · v1 · effort M
+
+  Build: Collector credentials exist; general narrowly scoped integration identity lifecycle is absent.
+
+  Acceptance: Grant only approved API capabilities and revoke credentials without stale request access.
+
+  Data/API: Service account/capability/token versions, expiry and audit records.
+
+  Prerequisites: SEC-001, SEC-005
+
+- [ ] **INTEG-009 — CMDB synchronization** · missing · v1 · effort L
+
+  Build: No general field-authority/lifecycle CMDB adapter.
+
+  Acceptance: Reconcile declared asset relationships and conflicts while preserving source and operator ownership.
+
+  Data/API: External asset/version mapping, relationship authority and sync review receipts.
+
+  Prerequisites: NET-002, INTEG-003
+
+- [ ] **INTEG-015 — Connector configuration approval** · partial · v1 · effort M
+
+  Build: Telegraf independent approval exists; generic adapter change governance is absent.
+
+  Acceptance: Bind approval to exact schema/config/destination and revoke it after material changes.
+
+  Data/API: Connector proposals/config hashes, independent approvals and lifecycle versions.
+
+  Prerequisites: TEL-001, INTEG-003
+
+#### Operating assurance and release acceptance
+
+- [ ] **GOV-006 — Formal alert occurrence model** · missing · v1 · effort L
+
+  Build: No checked formal occurrence state-machine model.
+
+  Acceptance: Model duplicate/reorder/restart and prove one logical occurrence cannot fork response lifecycles.
+
+  Data/API: Versioned model, assumptions, invariant checks and implementation conformance scenarios.
+
+  Prerequisites: GOV-002
+
+- [ ] **GOV-007 — Formal notification obligation model** · missing · v1 · effort L
+
+  Build: No checked deadline/ambiguity/escalation model.
+
+  Acceptance: Check retries and ambiguous outcomes cannot erase original escalation obligations.
+
+  Data/API: Notification model, liveness assumptions and counterexample/conformance evidence.
+
+  Prerequisites: GOV-002
+
+- [ ] **GOV-008 — Formal lease and fencing model** · missing · v1 · effort L
+
+  Build: No checked stale-holder authority model.
+
+  Acceptance: Model lease expiry/partition and prove stale holders cannot perform authorized effects under declared enforcement.
+
+  Data/API: Lease/gateway model, enforcement assumptions and conformance tests.
+
+  Prerequisites: GOV-002
+
+- [ ] **GOV-009 — Formal workspace isolation model** · missing · v1 · effort L
+
+  Build: No bounded checked request/job/worker authority model.
+
+  Acceptance: Model scope changes/replay/concurrency and show no cross-workspace authorized operation.
+
+  Data/API: Authority model, threat assumptions and adversarial implementation traces.
+
+  Prerequisites: GOV-002
+
+- [ ] **GOV-010 — Formal recovery and quarantine model** · missing · v1 · effort L
+
+  Build: No checked reconciliation/release state machine.
+
+  Acceptance: Prove unverified restored data/access cannot transition into trusted operational state.
+
+  Data/API: Recovery model, release predicates and implementation conformance evidence.
+
+  Prerequisites: GOV-002
+
+- [ ] **GOV-011 — Formal evidence verification model** · missing · v1 · effort L
+
+  Build: No checked integrity/omission/provenance model with explicit trusted references.
+
+  Acceptance: Check declared alteration/omission detection and document source truth/completeness assumptions.
+
+  Data/API: Evidence model, trusted-reference assumptions and adversarial conformance artifacts.
+
+  Prerequisites: SEC-024
+
+- [ ] **GOV-017 — Supplier and local dependency governance** · partial · v1 · effort M
+
+  Build: Procedure templates exist; real support/ownership/failure obligations remain unproven.
+
+  Acceptance: Assign local system/vendor owners and execute escalation/restore obligations for supported dependencies.
+
+  Data/API: Dependency contracts, accepted owners, support windows and exercise evidence.
+
+  Prerequisites: No feature-ID prerequisites; apply the domain prerequisites in the source register.
+
+### P2 — 52 tasks
+
+#### A. Discovery, topology and asset intelligence
+
+- [ ] **NET-007 — Topology history and change tracking** · missing · v2 · effort L
+
+  Build: No graph history or topology change comparison.
+
+  Acceptance: Compare topology at two times and attribute changes to source observations without rewriting history.
+
+  Data/API: Temporal graph snapshots, edge validity intervals and scoped diff API.
+
+  Prerequisites: NET-008
+
+- [ ] **NET-012 — Hyper-V discovery** · missing · v2 · effort L
+
+  Build: No supported Hyper-V host/VM/cluster acquisition.
+
+  Acceptance: Discover a supported Hyper-V version with least-privilege access and stable migrated VM identities.
+
+  Data/API: Hyper-V capability/version profile and host/VM/cluster resource bindings.
+
+  Prerequisites: NET-011
+
+- [ ] **NET-013 — Proxmox and KVM discovery** · missing · v2 · effort L
+
+  Build: No Proxmox/libvirt resource discovery or lifecycle adapter.
+
+  Acceptance: Reconcile supported nodes, guests and migration events without duplicate asset adoption.
+
+  Data/API: Cluster/node/guest identities, API permissions and lifecycle snapshots.
+
+  Prerequisites: NET-011
+
+- [ ] **NET-014 — Docker discovery** · missing · v2 · effort L
+
+  Build: No container inventory producer.
+
+  Acceptance: Track short-lived containers by stable runtime identities and distinguish replacement from restart.
+
+  Data/API: Runtime scopes, image/container identities and lifecycle retention rules.
+
+  Prerequisites: NET-002, INTEG-001
+
+- [ ] **NET-015 — Kubernetes discovery** · missing · v2 · effort XL
+
+  Build: No cluster/node/workload/service relationship discovery.
+
+  Acceptance: Reconcile a declared cluster using scoped credentials and bounded watch recovery after disconnection.
+
+  Data/API: Cluster UIDs, resource versions, workload relationships and replay cursors.
+
+  Prerequisites: NET-002, INTEG-001
+
+- [ ] **NET-018 — Hardware lifecycle and warranty intelligence** · missing · v2 · effort M
+
+  Build: No warranty/EOL/EOS source and lifecycle warning workflow.
+
+  Acceptance: Display versioned vendor lifecycle evidence with ownership and unknown dates.
+
+  Data/API: Asset lifecycle metadata, source validity and renewal obligations.
+
+  Prerequisites: NET-002
+
+#### B/C. Infrastructure, host and protocol monitoring packs
+
+- [ ] **MON-005 — OSPF monitoring** · missing · v2 · effort L
+
+  Build: No adjacency/area/route profiles.
+
+  Acceptance: Verify adjacency failures and recovery on declared versions with stale data retained as unknown.
+
+  Data/API: Area/neighbor identities and adjacency evidence.
+
+  Prerequisites: TEL-001, MON-044
+
+- [ ] **MON-007 — SD-WAN monitoring** · missing · v2 · effort L
+
+  Build: No overlay/underlay/link-quality or controller profiles.
+
+  Acceptance: Evaluate supported path/overlay failures and redundant-path behavior with fresh evidence.
+
+  Data/API: Controller/site/path identities, SLA probes and state profiles.
+
+  Prerequisites: TEL-001, MON-044
+
+- [ ] **MON-009 — Wireless controller monitoring** · missing · v2 · effort L
+
+  Build: No supported controller health/capacity/HA profile.
+
+  Acceptance: Exercise declared controller failures, failover and stale collection.
+
+  Data/API: Controller profiles, resource identities and HA/check evidence.
+
+  Prerequisites: TEL-001, MON-044
+
+- [ ] **MON-010 — Wireless access point detail** · missing · v2 · effort L
+
+  Build: No AP/radio/client detail or replacement reconciliation.
+
+  Acceptance: Track supported AP/radio health and distinguish client absence from collection loss.
+
+  Data/API: AP/radio identities, bounded client metrics and source permissions.
+
+  Prerequisites: TEL-001, MON-044
+
+- [ ] **MON-013 — Firewall sessions and licences** · missing · v2 · effort M
+
+  Build: No supported session utilization or licence-state pack.
+
+  Acceptance: Verify thresholds, units, licence expiry and missing API values on a declared version.
+
+  Data/API: Session/limit/licence identities and versioned conditions.
+
+  Prerequisites: TEL-001, MON-044
+
+- [ ] **MON-016 — UPS and generator monitoring** · missing · v2 · effort L
+
+  Build: No qualified power-system profile.
+
+  Acceptance: Verify mains/battery/runtime/transfer failures on supported hardware with safe qualification scenarios.
+
+  Data/API: Power topology, sensor units and vendor/state mappings.
+
+  Prerequisites: TEL-001, MON-044
+
+- [ ] **MON-019 — Licence expiry monitoring** · missing · v2 · effort M
+
+  Build: No inventory-wide entitlement source or expiry workflow.
+
+  Acceptance: Record entitlement provenance and alert named owners at declared warning windows.
+
+  Data/API: Entitlement IDs, validity intervals and source/owner metadata.
+
+  Prerequisites: TEL-001, MON-044
+
+- [ ] **MON-023 — Patch compliance monitoring** · missing · v2 · effort L
+
+  Build: No approved patch baseline and package inventory comparison.
+
+  Acceptance: Evaluate selected OS baseline with evidence age and explicit exceptions.
+
+  Data/API: Package/patch inventory, approved baseline versions and exception records.
+
+  Prerequisites: TEL-001, MON-044
+
+- [ ] **MON-025 — Hyper-V monitoring** · missing · v2 · effort L
+
+  Build: No supported Hyper-V resource/health pack.
+
+  Acceptance: Detect supported host/guest failures with collection-loss uncertainty.
+
+  Data/API: Hyper-V counter/state profiles and stable resource check identities.
+
+  Prerequisites: TEL-001, MON-044
+
+- [ ] **MON-026 — Proxmox and KVM monitoring** · missing · v2 · effort L
+
+  Build: No supported node/guest/cluster health pack.
+
+  Acceptance: Exercise supported node/guest faults and migration without false clears.
+
+  Data/API: Node/guest profile versions, counter definitions and lifecycle checks.
+
+  Prerequisites: TEL-001, MON-044
+
+- [ ] **MON-027 — Kubernetes monitoring** · missing · v2 · effort XL
+
+  Build: No qualified cluster/node/workload signal and health model.
+
+  Acceptance: Detect declared workload/control-plane faults without equating readiness with service recovery.
+
+  Data/API: Cluster/workload check mappings, freshness and independent service probes.
+
+  Prerequisites: TEL-001, MON-044
+
+- [ ] **MON-028 — Container resource monitoring** · missing · v2 · effort L
+
+  Build: No approved runtime/cgroup resource pack.
+
+  Acceptance: Evaluate supported resource limits and replacement identities; reset counters remain explicit.
+
+  Data/API: Runtime/container IDs, cgroup units/limits and counter semantics.
+
+  Prerequisites: TEL-001, MON-044
+
+- [ ] **MON-030 — Application performance monitoring** · missing · v2 · effort XL
+
+  Build: No application request/latency/error instrumentation and investigation pipeline.
+
+  Acceptance: Evaluate a declared application profile with bounded ingestion, privacy and service linkage.
+
+  Data/API: Request measurements, application identities, retention and query contracts.
+
+  Prerequisites: TEL-001, MON-044
+
+- [ ] **MON-031 — Real-user monitoring** · missing · v2 · effort XL
+
+  Build: No browser instrumentation or privacy-governed experience model.
+
+  Acceptance: Collect approved experience signals with consent/privacy controls and separate sampling gaps.
+
+  Data/API: Session/page aggregates, sampling policy and scoped retention/search APIs.
+
+  Prerequisites: TEL-001, MON-044
+
+#### D. Collectors, telemetry and data reliability
+
+- [ ] **TEL-012 — Distributed tracing pipeline** · missing · v2 · effort XL
+
+  Build: No span ingestion/store/query or trace-service mapping.
+
+  Acceptance: Retain authorized sampled traces; partial traces remain explicit and sensitive attributes are redacted.
+
+  Data/API: Trace/span schemas, sampler/retention policy and scoped query APIs.
+
+  Prerequisites: TEL-004, TEL-005, TEL-006
+
+- [ ] **TEL-016 — Log, metric and trace correlation** · missing · v2 · effort XL
+
+  Build: No qualified cross-signal investigation joins.
+
+  Acceptance: Link signals by declared resource/time identities and display uncertain or partial joins.
+
+  Data/API: Cross-signal identity/time mappings and scoped investigation queries.
+
+  Prerequisites: TEL-009, TEL-012, TEL-002
+
+- [ ] **TEL-017 — gNMI streaming telemetry** · missing · v2 · effort L
+
+  Build: No supported subscription/encoding/path adapter.
+
+  Acceptance: Reconnect declared subscriptions, preserve gaps and validate paths/units on supported devices.
+
+  Data/API: Subscription versions, path schemas, sequence/freshness and reconnect state.
+
+  Prerequisites: INTEG-001, TEL-004
+
+#### E1. Deterministic detection and alert policy
+
+- [ ] **DET-012 — Dynamic thresholds** · missing · v2 · effort L
+
+  Build: No governed baseline training/threshold revision.
+
+  Acceptance: Evaluate baseline quality with missing-data treatment and reversible operator approval.
+
+  Data/API: Baseline cohorts, candidate thresholds, evaluation metrics and approval versions.
+
+  Prerequisites: DET-004, REP-009
+
+- [ ] **DET-013 — Anomaly detection** · missing · v2 · effort XL
+
+  Build: No measured anomaly model or feedback lifecycle.
+
+  Acceptance: Measure false positives and misses on held-out operational data and expose confidence/limitations.
+
+  Data/API: Model/data versions, anomaly evidence, feedback and validation cohorts.
+
+  Prerequisites: DET-012
+
+#### E2/F. Correlation, service intelligence and SLOs
+
+- [ ] **INT-006 — Probable-cause ranking** · missing · v2 · effort L
+
+  Build: No measured ranking and operator feedback loop.
+
+  Acceptance: Rank candidate causes against labelled incidents and expose evidence, confidence and omissions.
+
+  Data/API: Ranking policy/model versions, cohorts, scores and confirmed outcomes.
+
+  Prerequisites: INT-004, REP-014
+
+- [ ] **INT-007 — Automatic incident recurrence detection** · missing · v2 · effort L
+
+  Build: Problem cohorts exist; automatic recurrence matching is absent.
+
+  Acceptance: Identify repeated supported fault signatures with explainable matching and reviewed grouping.
+
+  Data/API: Recurrence signatures/cohorts, evaluation metrics and operator decisions.
+
+  Prerequisites: OPS-002, DET-002
+
+#### F. Incident, problem, change and NOC workflows
+
+- [ ] **OPS-011 — Change collision detection** · missing · v2 · effort L
+
+  Build: No shared-resource/dependency collision evaluation.
+
+  Acceptance: Detect overlapping supported changes on shared resources and preserve explainable conflict evidence.
+
+  Data/API: Change resource/dependency bindings and collision evaluation records.
+
+  Prerequisites: OPS-009, INT-005
+
+- [ ] **OPS-012 — Supplier and carrier tickets** · missing · v2 · effort L
+
+  Build: External links exist; supplier ticket ownership/sync/deadlines are absent.
+
+  Acceptance: Create and reconcile a declared carrier ticket without duplicate side effects or lost deadlines.
+
+  Data/API: Supplier identity, external ticket/version mapping and durable sync receipts.
+
+  Prerequisites: OPS-001, INTEG-005
+
+- [ ] **OPS-017 — Training and simulation lifecycle** · partial · v2 · effort L
+
+  Build: Labelled development training exists; production-safe scenarios/scoring/replay are absent.
+
+  Acceptance: Run isolated training scenarios without real pages or privileged actions and retain scored replay.
+
+  Data/API: Training scenario/version/session/score entities and execution isolation.
+
+  Prerequisites: OPS-001, AUT-006
+
+#### G. Network configuration management
+
+- [ ] **CFG-007 — Configuration compliance policies** · missing · v2 · effort L
+
+  Build: No governed device baseline/compliance evaluator.
+
+  Acceptance: Evaluate exact policy/config versions and disclose unsupported syntax or unknown acquisition.
+
+  Data/API: Compliance policies, versioned findings, exceptions and evidence.
+
+  Prerequisites: CFG-003
+
+#### H. Diagnostics, automation and local AI
+
+- [ ] **AUT-008 — Automated remediation** · missing · v2 · effort XL
+
+  Build: No approved bounded automation using qualified recovery actions.
+
+  Acceptance: Run one declared remediation only after gateway/approval/credential prerequisites pass; ambiguous results remain unverified.
+
+  Data/API: Remediation policies, trigger evidence, action approvals and verified outcomes.
+
+  Prerequisites: AUT-002, AUT-005, AUT-006, AUT-007, AUT-009
+
+- [ ] **AUT-009 — Remediation rollback** · missing · v2 · effort XL
+
+  Build: No approved backout orchestration or service verification.
+
+  Acceptance: Force partial remediation and validate exact approved backout with independent health checks.
+
+  Data/API: Backout plans/artifacts, execution receipts and service verification evidence.
+
+  Prerequisites: AUT-005, CFG-010
+
+#### I. Paging, on-call and stakeholder delivery
+
+- [ ] **PAG-016 — Mobile push notifications** · missing · v2 · effort L
+
+  Build: No device registration/revocation or push delivery workflow.
+
+  Acceptance: Register authorized devices, revoke lost devices and retain ambiguous push outcomes.
+
+  Data/API: Account/device registration, push token references and delivery receipts.
+
+  Prerequisites: SEC-005, PAG-007
+
+- [ ] **PAG-017 — Native mobile on-call application** · missing · v2 · effort XL
+
+  Build: No dedicated mobile app or offline/poor-link interaction lifecycle.
+
+  Acceptance: Acknowledge under poor connectivity with stable request identity, reauthorization and clear pending outcome.
+
+  Data/API: Mobile session/device lifecycle, attempt retrieval and notification bindings.
+
+  Prerequisites: PAG-016, UI-011, UI-018
+
+- [ ] **PAG-019 — Public status page publication** · missing · Optional · effort L
+
+  Build: No approved public publication boundary or status service.
+
+  Acceptance: Publish only reviewed public fields and distinguish inferred from verified service recovery.
+
+  Data/API: Publication approvals, public service mappings and isolated status snapshots.
+
+  Prerequisites: PAG-018, INT-009
+
+#### J. Operator console and portals
+
+- [ ] **UI-019 — Multi-tenant customer portal** · missing · Optional · effort XL
+
+  Build: No delegated customer portal or customer lifecycle model.
+
+  Acceptance: Restrict customer views/actions to approved installation/workspace scope with adversarial isolation.
+
+  Data/API: Customer delegations, portal sessions and separate scoped projections.
+
+  Prerequisites: SEC-001, SEC-002
+
+- [ ] **UI-020 — Executive service-health portal** · missing · Optional · effort L
+
+  Build: No business-facing governed service-health portal.
+
+  Acceptance: Expose approved qualified service state and unknown intervals without restricted incident data.
+
+  Data/API: Executive audience/visibility policy and service snapshot APIs.
+
+  Prerequisites: INT-009, SEC-001
+
+#### K. Reports, operational KPIs and capacity analytics
+
+- [ ] **REP-008 — Mean time between failures (MTBF)** · missing · v2 · effort M
+
+  Build: No qualified operating-time and failure recurrence model.
+
+  Acceptance: Compute only from declared service operating intervals and confirmed failure episodes.
+
+  Data/API: Operating interval/failure episode ledger and eligible cohort definitions.
+
+  Prerequisites: INT-009
+
+- [ ] **REP-014 — Incident recurrence analytics** · missing · v2 · effort L
+
+  Build: Manual problem cohorts lack automatic trend/recurrence reporting.
+
+  Acceptance: Report reviewed recurrence cohorts and matching uncertainty without claiming causal identity.
+
+  Data/API: Recurrence grouping/evaluation records and trend query APIs.
+
+  Prerequisites: INT-007
+
+- [ ] **REP-016 — Capacity forecasting** · missing · v2 · effort L
+
+  Build: No validated historical workload/capacity forecast.
+
+  Acceptance: Backtest forecast against measured workloads and disclose uncertainty and unsupported extrapolation.
+
+  Data/API: History/cohort/model versions, capacity limits and confidence intervals.
+
+  Prerequisites: DEP-019, REP-024
+
+- [ ] **REP-017 — Network bandwidth forecasting** · missing · v2 · effort L
+
+  Build: No qualified counter-rate history and forecast.
+
+  Acceptance: Backtest per-link forecast using reset-aware rates and explicit missing periods.
+
+  Data/API: Interface-rate history, forecast versions and confidence/evaluation records.
+
+  Prerequisites: DET-008, REP-016
+
+- [ ] **REP-018 — Storage growth forecasting** · missing · v2 · effort L
+
+  Build: No verified storage/retention growth model.
+
+  Acceptance: Predict declared storage horizon using measured ingest/retention and evaluate against actual growth.
+
+  Data/API: Storage usage/retention history and versioned forecast artifacts.
+
+  Prerequisites: TEL-005, REP-016
+
+- [ ] **REP-019 — CPU and memory trend forecasting** · missing · v2 · effort L
+
+  Build: No approved host resource trend/forecast model.
+
+  Acceptance: Evaluate declared resource trends with gaps, workload changes and prediction limits.
+
+  Data/API: Resource history, forecast cohorts and validation metrics.
+
+  Prerequisites: MON-001, REP-016
+
+- [ ] **REP-021 — Scheduled PDF and executive reports** · missing · v2 · effort L
+
+  Build: No background rendering, scheduling or governed report delivery.
+
+  Acceptance: Generate authorized immutable reports on schedule with current access and retained delivery uncertainty.
+
+  Data/API: Report schedule/job/artifact/delivery records and reauthorized downloads.
+
+  Prerequisites: REP-001, PAG-018
+
+- [ ] **REP-022 — Cross-site comparison** · missing · v2 · effort M
+
+  Build: No comparable per-site metric/cohort normalization.
+
+  Acceptance: Compare eligible sites using identical formulas/windows and disclose coverage differences.
+
+  Data/API: Site cohort/formula mappings and scoped comparison queries.
+
+  Prerequisites: REP-012, REP-020
+
+- [ ] **REP-023 — Custom report builder** · missing · v2 · effort L
+
+  Build: No governed custom formula/query definition builder.
+
+  Acceptance: Execute approved bounded report definitions without arbitrary SQL or authority expansion.
+
+  Data/API: Versioned report schemas, field allowlists, budgets and access policy.
+
+  Prerequisites: REP-001, SEC-001
+
+- [ ] **REP-025 — Network traffic and top-talker analytics** · missing · v2 · effort L
+
+  Build: No flow-backed traffic attribution/search reports.
+
+  Acceptance: Report sampled traffic by declared scopes with template-loss/sampling uncertainty and privacy controls.
+
+  Data/API: Normalized flow aggregates, sampling metadata and authorized report queries.
+
+  Prerequisites: TEL-011
+
+#### L. Identity, isolation, evidence and security governance
+
+- [ ] **SEC-020 — Security policy and compliance reporting** · missing · v2 · effort L
+
+  Build: No governed control mapping and evidence-based compliance reports.
+
+  Acceptance: Map declared controls to actual evidence and show untested/failed controls explicitly.
+
+  Data/API: Control/policy versions, evidence references and compliance review records.
+
+  Prerequisites: SEC-010, SEC-019
+
+- [ ] **SEC-021 — Vulnerability exposure integration** · missing · v2 · effort L
+
+  Build: No authorized scanner/feed asset exposure adapter.
+
+  Acceptance: Map supported exposure evidence to exact assets/versions and retain matching uncertainty.
+
+  Data/API: Scanner/feed capability, asset matching provenance and finding lifecycle.
+
+  Prerequisites: NET-002, INTEG-001
+
+#### Additional integrations, connector ecosystem and product extensions
+
+- [ ] **INTEG-010 — Packet capture integration** · missing · Optional · effort L
+
+  Build: No approved bounded packet acquisition/artifact investigation workflow.
+
+  Acceptance: Capture only approved destinations/time/size with privacy controls and immutable evidence provenance.
+
+  Data/API: Capture approvals/plans, protected artifacts, budgets and access/retention receipts.
+
+  Prerequisites: AUT-001, SEC-012
+
+#### Operating assurance and release acceptance
+
+- [ ] **GOV-005 — Controlled production resilience experiments** · missing · v2 · effort L
+
+  Build: No approved bounded experiment/abort/rollback operating programme.
+
+  Acceptance: Run only declared experiments with explicit blast radius, stop criteria and verified rollback.
+
+  Data/API: Experiment approval, scope, rollback/abort policy and actual outcome records.
+
+  Prerequisites: GOV-004, GOV-013
+
+### P3 — 7 tasks
+
+#### A. Discovery, topology and asset intelligence
+
+- [ ] **NET-020 — Public-cloud discovery** · missing · Optional · effort XL
+
+  Build: No optional approved-account cloud resource adapter.
+
+  Acceptance: Discover only approved accounts/regions and remain functional with cloud connectors disabled.
+
+  Data/API: Account scopes, cloud resource IDs and reviewed lifecycle snapshots.
+
+  Prerequisites: NET-002, INTEG-013
+
+#### B/C. Infrastructure, host and protocol monitoring packs
+
+- [ ] **MON-017 — Environmental and door sensors** · missing · Optional · effort M
+
+  Build: No qualified facility sensor profiles.
+
+  Acceptance: Verify sensor thresholds and disconnected-sensor uncertainty with approved physical simulations.
+
+  Data/API: Sensor type/unit/location and source freshness definitions.
+
+  Prerequisites: TEL-001, MON-044
+
+#### H. Diagnostics, automation and local AI
+
+- [ ] **AUT-011 — Local AI investigation assistant** · missing · Optional · effort XL
+
+  Build: No optional authorized retrieval/model/evaluation workflow.
+
+  Acceptance: Evaluate recommendations with source authorization, citations and uncertainty; operate fully with AI disabled.
+
+  Data/API: Model/retrieval/data versions, scoped evidence citations and evaluation results.
+
+  Prerequisites: INT-015, SEC-025
+
+- [ ] **AUT-012 — AI-assisted remediation with approval** · missing · Optional · effort XL
+
+  Build: No evaluated AI proposal path bound to governed execution.
+
+  Acceptance: Treat AI output as a proposal and require exact current human approval and gateway controls.
+
+  Data/API: Proposal/evidence/model versions linked to immutable approved actions.
+
+  Prerequisites: AUT-011, AUT-008
+
+- [ ] **AUT-013 — Predictive operational analytics** · missing · Optional · effort XL
+
+  Build: No validated predictive model and uncertainty reporting.
+
+  Acceptance: Evaluate held-out forecasts against operational outcomes with known limits and missing-data handling.
+
+  Data/API: Model/cohort versions, confidence intervals and feedback evidence.
+
+  Prerequisites: REP-016, INT-015
+
+#### Additional integrations, connector ecosystem and product extensions
+
+- [ ] **INTEG-011 — Multi-site federation** · missing · Optional · effort XL
+
+  Build: Multi-site collectors do not provide independent-installation federation.
+
+  Acceptance: Federate approved summaries across isolated installations with explicit authority and partition semantics.
+
+  Data/API: Installation trust/delegation versions, summary replication and conflict/revocation state.
+
+  Prerequisites: INTEG-008, SEC-002
+
+- [ ] **INTEG-012 — API integration marketplace** · missing · Optional · effort XL
+
+  Build: No governed reusable connector distribution/catalogue.
+
+  Acceptance: Distribute exact reviewed signed connector artifacts with capability/compatibility declarations and offline install support.
+
+  Data/API: Connector package/catalogue/provenance/trust and installation receipts.
+
+  Prerequisites: INTEG-001, SEC-018
+
+## Implemented foundation qualification queue
+
+These tasks qualify existing foundations. Do not replace working modules solely because their release evidence is incomplete.
+
+- [ ] **AUT-010 — Local platform diagnostics and support export** · P0
+
+  Remaining: Installed permission/redaction and actual deployment checks remain unqualified.
+
+  Acceptance: Run bounded read-only diagnostics and export authorized redacted support evidence.
+
+- [ ] **DEP-003 — Signed artifact verification** · P0
+
+  Remaining: Installed trust/custody and tamper/downgrade rejection remain unqualified.
+
+  Acceptance: Reject modified/untrusted artifacts and verify exact accepted release identity offline.
+
+- [ ] **DEP-009 — Database backup integrity** · P0
+
+  Remaining: Backup tooling exists; genuine installed backup/reference qualification remains open.
+
+  Acceptance: Capture exact declared backup scope and verify integrity against independent original reference.
+
+- [ ] **DEP-016 — Monitoring the NOC and authenticated readiness** · P0
+
+  Remaining: Readiness/metrics fixtures exist; installed dependency health/freshness remain unqualified.
+
+  Acceptance: Fail declared dependencies and retain explicit not-ready/unknown state; validate challenge-v1 when requested.
+
+- [ ] **DET-001 — Event normalization** · P0
+
+  Remaining: Installed producer schema/version and malformed-input acceptance remain unqualified.
+
+  Acceptance: Normalize approved source events with stable resource/severity/provenance; reject invalid envelopes before receipt.
+
+- [ ] **DET-002 — Event deduplication and occurrence identity** · P0
+
+  Remaining: Concurrent live ingress/restart qualification remains open.
+
+  Acceptance: Duplicate and reordered events must retain one logical response occurrence and original obligations.
+
+- [ ] **DET-003 — Severity and alert policy governance** · P0
+
+  Remaining: Real policy approval/change and source-version qualification remain open.
+
+  Acceptance: Apply the exact independently approved policy and retain assessed versus reported severity.
+
+- [ ] **DET-004 — Numeric threshold detection** · P0
+
+  Remaining: Selected real series/units and store failure qualification remain open.
+
+  Acceptance: Breach and clear exact approved series with fresh valid values; missing samples cannot become zero.
+
+- [ ] **DET-005 — Hysteresis and sampled windows** · P0
+
+  Remaining: Live timing/jitter/restart and threshold-profile qualification remain open.
+
+  Acceptance: Test oscillation, delayed samples and restart; clear only after the declared fresh window.
+
+- [ ] **DET-006 — Missing and untrusted evidence alarms** · P0
+
+  Remaining: Live disconnect and per-rule retirement qualification remain open.
+
+  Acceptance: Raise evidence-loss concern when selected values disappear despite heartbeat; retain breach independently.
+
+- [ ] **DET-014 — Condition proposal, preview and retirement** · P0
+
+  Remaining: Guided authoring, exact validation and bounded historical numeric/gap simulation now exist; native browser, real plugin/units, installed authority/lifecycle and G1 qualification remain open.
+
+  Acceptance: Preview without side effects; retire exact versions and prevent historical samples reviving them.
+
+- [ ] **DET-016 — Monitoring change and detector journal** · P0
+
+  Remaining: Append-only transitions exist; full interval reconstruction and live sequencing remain unqualified.
+
+  Acceptance: Retain exact profile/baseline/transition/retirement order with receipt-driven recovery and monotonic commit sequence.
+
+- [ ] **DET-017 — Ingress mapping quarantine and reviewed replay** · P0
+
+  Remaining: Repair/replay exists; actual upstream reconciliation and concurrent authority remain unqualified.
+
+  Acceptance: Quarantine invalid identities/order/clocks and replay only after authorized repair without a duplicate occurrence.
+
+- [ ] **INT-002 — Manual service catalogue and component links** · P0
+
+  Remaining: Installed ownership/link review and source reconciliation remain unqualified.
+
+  Acceptance: Review current owned components and record incident impact without claiming discovered topology.
+
+- [ ] **INTEG-007 — Authenticated documented local API** · P0
+
+  Remaining: OpenAPI/local source/operator paths exist; installed integration acceptance remains open.
+
+  Acceptance: Run declared authenticated workflows against current schema and enforce workspace/site boundaries.
+
+- [ ] **MON-044 — Monitoring template governance** · P0
+
+  Remaining: Immutable shared/site definitions exist; actual vendor/profile and browser qualification remain open.
+
+  Acceptance: Independently approve exact templates and reject expired/retired/stale definitions without losing historical provenance.
+
+- [ ] **MON-045 — Expected-check profiles and explicit source bindings** · P0
+
+  Remaining: Profile bindings exist; real resource mapping, units and completeness qualification remain open.
+
+  Acceptance: Bind logical checks to exact source identities and retain unprofiled/missing/disabled/error states.
+
+- [ ] **NET-002 — Reviewed source-neutral inventory import** · P0
+
+  Remaining: Installed source ingestion, absence semantics and operator review remain unqualified.
+
+  Acceptance: Replay a complete source snapshot; retain appearance/drift/absence evidence and require current-authority review.
+
+- [ ] **NET-006 — Inventory source drift review** · P0
+
+  Remaining: Live source conflict/authority and lifecycle qualification remain open.
+
+  Acceptance: Review owned-field drift, reject stale versions and retain competing-source evidence.
+
+- [ ] **NET-022 — Atomic reviewed fleet import batches** · P0
+
+  Remaining: Bounded import/repair exists; installed concurrency/browser/large-estate qualification remains open.
+
+  Acceptance: Import up to 50 reviewed candidates atomically with stable replay, owner fields and explicit abandonment.
+
+- [ ] **OPS-001 — Incident lifecycle and timeline** · P0
+
+  Remaining: Live source-to-incident and independently validated closure remain unqualified.
+
+  Acceptance: Create, assign, hand over and close a scoped incident using current versions and retained recovery evidence.
+
+- [ ] **OPS-002 — Problem investigations** · P0
+
+  Remaining: Installed review, linked-incident integration and corrective outcome qualification remain open.
+
+  Acceptance: Review cause/workaround independently and close only with required corrective evidence.
+
+- [ ] **OPS-004 — Major incident command** · P0
+
+  Remaining: Actual command staffing, communication delivery and live handover remain unqualified.
+
+  Acceptance: Exercise command roles, cadence, workstreams, recovery validation and reviewed stand-down.
+
+- [ ] **OPS-005 — Owner assignment and response handover** · P0
+
+  Remaining: Real eligibility/commit races and operator handover remain unqualified.
+
+  Acceptance: Assign eligible current owners; preserve original obligations and reject stale/unauthorized handoff.
+
+- [ ] **OPS-006 — Maintenance windows** · P0
+
+  Remaining: Installed overlap/expiry and suppression qualification remain open.
+
+  Acceptance: Apply exact scoped windows and retain observations; expired maintenance cannot suppress new faults.
+
+- [ ] **OPS-013 — Runbook guidance and reviewed completion** · P0
+
+  Remaining: Installed procedure quality, operator completion and recovery linkage remain unqualified.
+
+  Acceptance: Present the exact scoped runbook and retain evidence-backed step completion without assuming remote execution.
+
+- [ ] **OPS-014 — Scheduled workers and response commitments** · P0
+
+  Remaining: Real concurrent transaction/fencing and restart qualification remain open.
+
+  Acceptance: Crash a worker and preserve due commitments with current authority and bounded retries.
+
+- [ ] **OPS-015 — Bulk triage and safe replay** · P0
+
+  Remaining: Focused browser checks exist; installed full-console and cross-device attempt recovery remain open.
+
+  Acceptance: Repeat reviewed acknowledgments/assignments after ambiguous response and recover only verified per-record outcomes.
+
+- [ ] **OPS-016 — Incident link and evidence governance** · P0
+
+  Remaining: Installed restricted-evidence and stale-reference qualification remain open.
+
+  Acceptance: Link only currently authorized records; preserve historical evidence without granting source access.
+
+- [ ] **OPS-018 — Incident response-readiness projection** · P0
+
+  Remaining: Permitted totals/deadlines exist; installed workflow and complete recovery validation remain unqualified.
+
+  Acceptance: Show all permitted active obligations and current recovery/stand-down requirements, with restricted/history labels.
+
+- [ ] **PAG-001 — On-call schedules and eligible duty selection** · P0
+
+  Remaining: Real identity/availability and installed route selection remain unqualified.
+
+  Acceptance: Select currently eligible scoped primary/secondary/fallback duty and reject revoked or ended duties.
+
+- [ ] **PAG-002 — Weekly and alternating rotations** · P0
+
+  Remaining: Installed calendar/browser and mixed-version qualification remain open.
+
+  Acceptance: Project exact rotation occurrences and preserve stable duty identity through replay.
+
+- [ ] **PAG-003 — Timezone and DST decisions** · P0
+
+  Remaining: Live operator/timezone data compatibility remains unqualified.
+
+  Acceptance: Exercise skipped/repeated hours with approved explicit decisions and correct UTC duty boundaries.
+
+- [ ] **PAG-004 — Exceptions and atomic replacement shifts** · P0
+
+  Remaining: Real commit races/cutover and coverage-loss qualification remain open.
+
+  Acceptance: Cut over or withdraw exact replacement duties atomically; preserve attempted-page identity.
+
+- [ ] **PAG-005 — Primary, secondary and fallback paging** · P0
+
+  Remaining: Actual recipient delivery/engagement and independent fallback remain unqualified.
+
+  Acceptance: Dispatch to declared recipients and demonstrate fallback when the primary gateway is unavailable.
+
+- [ ] **PAG-006 — Acknowledgment deadlines and escalation** · P0
+
+  Remaining: Live acknowledgment/escalation races and restart qualification remain open.
+
+  Acceptance: Race acknowledgment with escalation; preserve original deadlines and exactly recorded outcomes.
+
+- [ ] **PAG-007 — Retry, lease and ambiguous outcome handling** · P0
+
+  Remaining: Real accepted-but-response-lost and stale-worker gateway tests remain unqualified.
+
+  Acceptance: Lose a gateway response after acceptance; retain delivery uncertainty and original obligations.
+
+- [ ] **PAG-008 — Authenticated gateway callbacks** · P0
+
+  Remaining: Actual gateway authentication/replay and ordering qualification remain open.
+
+  Acceptance: Reject forged/stale/mismatched callbacks and distinguish transport, delivery and human acknowledgment.
+
+- [ ] **PAG-009 — Reviewed final-fallback resend** · P0
+
+  Remaining: Real duplicate-risk review and recipient evidence remain unqualified.
+
+  Acceptance: Independently approve a resend with new delivery identity while retaining historical deadlines/callback boundaries.
+
+- [ ] **REP-001 — Scoped metadata reports and CSV export** · P0
+
+  Remaining: Installed query budgets, authorization and spreadsheet handling remain unqualified.
+
+  Acceptance: Reproduce declared metadata formulas with current scope and bounded escaped CSV output.
+
+- [ ] **SEC-001 — Workspace membership, RBAC and site scoping** · P0
+
+  Remaining: Live API/worker/concurrent authority qualification remains open.
+
+  Acceptance: Attempt cross-workspace/site reads, mutations and jobs under current/revoked authority; all are denied.
+
+- [ ] **SEC-002 — Forced PostgreSQL RLS and runtime roles** · P0
+
+  Remaining: Standalone SQL exists; live pgx/pool/concurrent worker qualification remains open.
+
+  Acceptance: Exercise non-owner runtime roles and pooled concurrent transactions without scope leakage or bypass.
+
+- [ ] **SEC-005 — Session revocation and recovery access fencing** · P0
+
+  Remaining: Installed identity/cache/worker revocation races remain unqualified.
+
+  Acceptance: Revoke sessions/credentials and reject in-flight/replayed privileged actions across restart and recovery.
+
+- [ ] **SEC-010 — Audit trail and scoped evidence** · P0
+
+  Remaining: Installed protected storage/export and completeness qualification remain open.
+
+  Acceptance: Retain authorized mutation provenance and detect declared alteration relative to trusted reference.
+
+- [ ] **SEC-013 — Signed source and access checkpoints** · P0
+
+  Remaining: Separate-key evidence exists; live custody/publication/restore acceptance remains unqualified.
+
+  Acceptance: Verify source/access bindings under independent keys and reject mismatched installation/checkpoint identities.
+
+- [ ] **SEC-022 — Workspace activation, pause and archive** · P0
+
+  Remaining: Installed lifecycle/current-authority and full removal acceptance remain unqualified.
+
+  Acceptance: Pause/archive a workspace and fence new jobs/pages while preserving authorized evidence.
+
+- [ ] **SEC-025 — Restricted operational notes and independent reviews** · P0
+
+  Remaining: Audience/approval foundations exist; installed export/revocation and separation-of-duty remain unqualified.
+
+  Acceptance: Restrict note/history access by current authority and reject self-review where independent approval is required.
+
+- [ ] **TEL-001 — Approved Telegraf enrollment and configuration** · P0
+
+  Remaining: Real identity, plugin and operator commissioning remain unqualified.
+
+  Acceptance: Enroll and independently approve a scoped collector; reject changed or revoked configuration at use.
+
+- [ ] **TEL-007 — Collector freshness and selected-value coverage** · P0
+
+  Remaining: Accepted-source/configuration-bound check freshness and atomic operational admission exist; oldest queued age and installed disconnect/replacement/credential/failure qualification remain open.
+
+  Acceptance: A healthy heartbeat cannot substitute for missing selected samples; old/unbound clocks cannot become current under a bound collector profile, and failed admission cannot commit partial coverage/recovery.
+
+- [ ] **TEL-022 — Retained device check evidence history** · P0
+
+  Remaining: Retained accepting-definition history exists; installed provenance/retention/browser/storage qualification remains open.
+
+  Acceptance: Read chronological/exact-check evidence with original admission/profile provenance and current site authorization.
+
+- [ ] **UI-001 — Priority command center** · P0
+
+  Remaining: Installed operators, live update and response prioritization remain unqualified.
+
+  Acceptance: Show server-ranked permitted work with original deadlines, ownership and evidence uncertainty.
+
+- [ ] **UI-004 — URL state and deep-link restoration** · P0
+
+  Remaining: Full browser reconnect/authorization and link restoration remain unqualified.
+
+  Acceptance: Reload/deep-link scoped search/filter/page/selection and reject unavailable unauthorized selections.
+
+- [ ] **UI-005 — Server-side whole-query queue sorting** · P0
+
+  Remaining: Live pagination/concurrency and operator acceptance remain unqualified.
+
+  Acceptance: Sort the full eligible queue with query/authority-bound pages, deterministic ties and no misleading stale results.
+
+- [ ] **UI-018 — Pending-batch recovery and verified results** · P0
+
+  Remaining: Same-tab fixture evidence exists; full installed/cross-device attempt recovery remains open.
+
+  Acceptance: Reload or reauthenticate after ambiguous batch submission and release pending state only after complete valid outcomes.
+
+- [ ] **UI-021 — Scoped live streams and reconnect continuity** · P0
+
+  Remaining: SSE/cursor and collector request/context guards exist; installed reconnect, revocation, failed-refresh and stale-result browser qualification remain open.
+
+  Acceptance: Reconnect using scoped cursors, reject foreign streams and superseded replies, clear failed-refresh samples and refresh safely after revocation or missed history.
+
+- [ ] **UI-022 — Monitoring evidence and change-history investigation** · P0
+
+  Remaining: Lazy history panels exist; complete browser paging/focus/permission acceptance remains open.
+
+  Acceptance: Inspect scoped device receipts and detector changes with retained provenance and explicit missing history.
+
+- [ ] **OPS-003 — Known-error database** · P1
+
+  Remaining: Real recurrence linking/search and access qualification remain open.
+
+  Acceptance: Publish reviewed known errors and link scoped incidents without exposing restricted evidence.
+
+- [ ] **UI-003 — Navigation palette and eight-mode navigation** · P1
+
+  Remaining: Installed keyboard/focus and operator usability remain unqualified.
+
+  Acceptance: Navigate supported modes through keyboard and palette with preserved scoped selection.
+
+- [ ] **UI-017 — Theme and density preferences** · P1
+
+  Remaining: Installed contrast/viewport/identity persistence remain unqualified.
+
+  Acceptance: Restore selected theme/density and maintain accessible critical status at supported sizes.
+
+## Work log
+
+| Date | Task | State | Files / evidence |
+| --- | --- | --- | --- |
+| 2026-11-14 | Backlog creation | Complete | This file; all 309 IDs retained and 250 implementation tasks listed |
+| 2026-11-14 | REP-006 | Next | First new feature selected because acknowledgement, scope and reporting foundations already exist |

@@ -99,10 +99,12 @@ try {
   await activate(page.getByRole("button", { name: "Create incident", exact: true }));
   await keyboardTo(dialog.getByLabel("Summary", { exact: true }));
   await page.keyboard.type("Disposable browser incident");
-  await keyboardTo(dialog.getByLabel("Site", { exact: true }));
-  await page.keyboard.type("Tripoli DC");
+  await keyboardTo(dialog.getByLabel("Description", { exact: true }));
+  await page.keyboard.type("Synthetic training incident created during disposable real-API keyboard qualification.");
+  await keyboardTo(dialog.getByRole("combobox", { name: "Site", exact: true }));
+  await page.keyboard.press("Home");
   const createdResponse = page.waitForResponse((response) => response.url().endsWith("/incidents") && response.request().method() === "POST");
-  await activate(dialog.getByRole("button", { name: /Create|Save/ }).last());
+  await activate(dialog.getByRole("button", { name: "Create record", exact: true }));
   const created = await createdResponse;
   assert.equal(created.status(), 201);
   checks.push("keyboard_incident_creation_real_api");

@@ -87,7 +87,7 @@ func linuxCollectorDomainFailure(t *testing.T, ctx context.Context, origin *url.
 	before := snapshot()
 	previous := server.Telemetry
 	server.Telemetry = collectorBoundaryStore{TelemetryStore: previous, afterWrite: func() error {
-		_, err := owner.Exec(ctx, `CREATE FUNCTION noc_test_reject_domain() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'injected post-store domain outage'; END $$; CREATE TRIGGER noc_test_reject_domain BEFORE INSERT ON mutations FOR EACH ROW EXECUTE FUNCTION noc_test_reject_domain()`)
+		_, err := owner.Exec(ctx, `CREATE FUNCTION noc_test_reject_domain() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'injected post-store domain outage'; END $$; CREATE TRIGGER noc_test_reject_domain BEFORE UPDATE ON connectors FOR EACH ROW EXECUTE FUNCTION noc_test_reject_domain()`)
 		return err
 	}}
 	defer func() { server.Telemetry = previous }()
@@ -122,12 +122,12 @@ func linuxCollectorDomainFailure(t *testing.T, ctx context.Context, origin *url.
 		exportRaw = Marshal(stored)
 		return res.StatusCode == 200 && linuxCollectorStored(samples, stored)
 	})
-	if _, err := owner.Exec(ctx, `DROP TRIGGER noc_test_reject_domain ON mutations; DROP FUNCTION noc_test_reject_domain()`); err != nil {
+	if _, err := owner.Exec(ctx, `DROP TRIGGER noc_test_reject_domain ON connectors; DROP FUNCTION noc_test_reject_domain()`); err != nil {
 		t.Fatal(err)
 	}
 	return Object{"http_status": 500, "domain_unchanged": true, "workspace_tables": tables,
 		"before_sha256": HashToken(string(before)), "after_sha256": HashToken(string(snapshot())),
 		"store_samples_present": true, "export_sha256": HashToken(string(exportRaw)),
 		"sample_cost": len(samples), "byte_cost": len(raw), "before_quota": beforeQuota, "after_quota": afterQuota,
-		"reservation_retained": true, "failure": "PostgreSQL mutation trigger after actual VictoriaMetrics acceptance"}
+		"reservation_retained": true, "failure": "PostgreSQL connector-update trigger after actual VictoriaMetrics acceptance"}
 }

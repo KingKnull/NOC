@@ -70,6 +70,52 @@ retained in the accepted/503 evidence trace. The increment adds no text-only,
 inventory or log ingestion contract. Matching selected samples does not prove
 that the entire queue is empty or establish its oldest queued event.
 
+## Source review clarifications
+
+A follow-up source review distinguishes existing controls from live qualification:
+
+- Ingress rejects clocks more than one minute ahead of server time and samples
+  older than 24 hours. These bounds cannot establish that an authorized endpoint
+  reports truthful measurements or that its clock is accurate within that window.
+- The API limits the JSON body to 256 KiB, each batch to 100 metrics and 2,000
+  numeric samples, and each metric to 32 tags and 128 fields. Tag values are
+  bounded and only approved tag names are retained. Durable workspace/collector
+  admission budgets enforce attempted sample/byte rates and active-series limits.
+  They do not establish measured fleet replay capacity or global concurrent-request
+  limits. The ingress parser does not implement gzip decompression.
+- A schema-invalid metric rejects the whole batch before store I/O. Text/null
+  fields are intentionally omitted from this numeric protocol. Neither behavior
+  qualifies malformed-WAL recovery: permanently rejected backlog needs explicit
+  preserved-batch diagnosis and authorized disposition, not endless retry or
+  silent deletion.
+- Ingress checks the current credential and approved binding before store I/O
+  and again before the operational commit. Unit tests exercise rotation,
+  disablement and binding changes during a store write, with operational rollback.
+  A store write already in progress can still leave numeric samples behind.
+  Actual PostgreSQL commit failure, process crash and HTTP/2 revocation timing
+  remain live qualification work.
+- Retry freshness uses approved configuration/check/source-clock identities,
+  rather than the raw JSON body hash. Preserving bytes in this harness verifies
+  unchanged retransmission and its attempted-byte cost. It does not prove semantic
+  conflict handling for different values at the same series and storage timestamp.
+- VictoriaMetrics samples use float64 and millisecond clocks. The decimal
+  tolerance is not an exact uint64 guarantee. Explicit counter-rate rules retain
+  decimal uint64 baselines and use integer/rational arithmetic for operational
+  threshold decisions; their charts/store samples remain floating-point values.
+- A supplied revision label binds admission to an approved definition, but is
+  not runtime attestation. Signed configuration alone cannot prove what a host
+  administrator is actually executing or whether required inputs remain enabled.
+- Telegraf uses an actual loopback TCP/TLS server in the live harness. In-process
+  API execution still leaves separate-process failures, deployed Caddy behavior,
+  service-user limits and representative connection exhaustion unqualified.
+
+The follow-up targeted Go race command completed with exit 0. It exercised current
+unit tests for mid-write binding/credential changes, operational rollback,
+strict parsing, template/clock rejection, capacity accounting and exact counter
+thresholds. This is unit-test evidence, not rerun qualification of the deployed
+collector/store path. Real ENOSPC/EDQUOT/inode exhaustion, malformed-WAL disposition,
+whole-queue drain, prolonged replay and fleet load remain open.
+
 ## Defects fixed during live execution
 
 - The existing lab identity insert reused one prepared-statement parameter for
@@ -161,17 +207,63 @@ python3 scripts/smoke-collector-storage.py \
 
 Final installed records:
 
+- [Machine-readable milestone summary](../artifacts/verification/atlas-sentinel-linux-milestone-001.json)
 - [Linux host reliability under race](../artifacts/verification/sentinel-linux-reliability-race-002.json)
 - [Its disposable lab profile](../artifacts/verification/sentinel-linux-reliability-race-002.json.lab.json)
 - [Controlled detection-to-recovery under race](../artifacts/verification/sentinel-linux-monitoring-loop-race-001.json)
 - [Its disposable lab profile](../artifacts/verification/sentinel-linux-monitoring-loop-race-001.json.lab.json)
 - [Installed synthetic storage exercise](../artifacts/verification/sentinel-linux-storage-attempt-001.json)
 
+Evidence file digests are pinned below. Verify transferred files against these
+digests using a trusted copy of this document. Hashes detect changed bytes;
+they are not evidence signatures, an artifact archive or current-source qualification.
+
+| Record | SHA-256 |
+| --- | --- |
+| [atlas-sentinel-linux-milestone-001.json](../artifacts/verification/atlas-sentinel-linux-milestone-001.json) | `4a22407245e14a9d872613f6be90793cc1eb9e3cec582babd817ccd80262f9f3` |
+| [sentinel-linux-reliability-race-002.json](../artifacts/verification/sentinel-linux-reliability-race-002.json) | `f14f04f90c85b8cb4d8b61e7df9fa48052bce4a9b9f0afedcbb9d76ff7702aa5` |
+| [sentinel-linux-reliability-race-002.json.lab.json](../artifacts/verification/sentinel-linux-reliability-race-002.json.lab.json) | `3af506b5d90b9dbadef2946b2d68278883abe98460a96eb5547251590fadf256` |
+| [sentinel-linux-monitoring-loop-race-001.json](../artifacts/verification/sentinel-linux-monitoring-loop-race-001.json) | `4a9691e62b6b04d5902822c11a7a7008ea025ac9b7d9e2fa3da85bee71fbf9f3` |
+| [sentinel-linux-monitoring-loop-race-001.json.lab.json](../artifacts/verification/sentinel-linux-monitoring-loop-race-001.json.lab.json) | `0ae5fb000003dacf163557c4a040c0cf7490c959659ccda9d6190cb88c8998e0` |
+| [sentinel-linux-storage-attempt-001.json](../artifacts/verification/sentinel-linux-storage-attempt-001.json) | `ce21d534771130f9e88b314f63d2a0f375edab220f5b70ea5284437135f314f4` |
+| [sentinel-linux-backend-race-002.jsonl](../artifacts/verification/sentinel-linux-backend-race-002.jsonl) | `9a25b3dcbf8da9c8aac866f9ba99c7a0cc4870699d806aaf42507ea988072e90` |
+
 The 33 Python evidence cases, three new Go regressions, Go vet and API/worker/CLI
 builds passed. The first full backend race run hit its cumulative five-minute
 package deadline after 462 passing tests and seven skips, with no individual test
-failure or race report. A larger-deadline run is recorded separately; its actual
-result must be read before treating it as a passing full-suite check.
+failure or race report. The [larger-deadline backend race log](../artifacts/verification/sentinel-linux-backend-race-002.jsonl)
+contains 873 passing test/subtest events and 12 skipped tests. Every backend
+package has a terminal pass or no-test skip, with no test failures or race reports.
+The command wrapper exited 143 while its Go child continued to completion; this
+is evidence of package results, not a zero-exit full-suite command.
+
+The 12 skipped test names and their declared gates in that larger-deadline log:
+
+| Test | Missing opt-in/dependency |
+| --- | --- |
+| `TestBackupLivePGXExportedSnapshotRestoreAndTamper` | `NOC_TEST_ADMIN_URL` |
+| `TestAlertBatchLivePGXSavepointsRetryAndAuthority` | `NOC_TEST_ADMIN_URL` |
+| `TestStorageLiveGnuPGIndependentKeyRecoveryAndIntegrity` | `NOC_TEST_GPG` |
+| `TestCollectorNativeDiskBufferCrashRecovery` | `NOC_TEST_TELEGRAF` |
+| `TestConsoleLivePGXBrowserKeyboardReloadAndAccessibility` | Explicit disposable console-lab opt-in |
+| `TestInstallationLivePGXCensusStoredCaptureAndCurrentAccess` | `NOC_TEST_ADMIN_URL` |
+| `TestLinuxCollectorReliabilityLiveInstalledComponents` | Explicit disposable collector-lab opt-in |
+| `TestMonitoringLoopLiveInstalledComponents` | Explicit disposable collector-lab opt-in |
+| `TestDutyReplacementLivePGXAtomicCutoverRollbackAndWithdrawal` | `NOC_TEST_ADMIN_URL` |
+| `TestPagingReconciliationLivePGXRollbackRetiredCallbacksAndIdentity` | `NOC_TEST_ADMIN_URL` |
+| `TestPreservationLivePGXCurrentHoldsSharedSnapshotRawRestoreAndTamper` | `NOC_TEST_ADMIN_URL` |
+| `TestRecoveryLivePGXQuarantineAccessRollbackAndRetry` | `NOC_TEST_ADMIN_URL` |
+
+The first run timed out before reaching the latter five tests; seven was its
+observed skip count, not the expected skip count of a completed suite. The two
+collector scenarios have separate opt-in passing live records above. None of
+the other skipped live scenarios is qualified by either broad race log.
+
+Concurrent work has changed files since the live runs. Their before/after source
+and executable checks passed during execution, but these historical records do
+not qualify the current shared tree. The summary records subsequent source drift
+and hashes the evidence files. Local verification artifacts are gitignored;
+retain them separately when transferring this handoff.
 
 Native Sentinel identity/enrollment, agent mTLS/certificate lifecycle, signed
 configuration/polling, Linux service/process/package inventory, Windows, release

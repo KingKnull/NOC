@@ -258,7 +258,7 @@ export function ReportsPanel({
     setError("");
     try {
       const params = new URLSearchParams({ format, site });
-      if (kind === "incidents") {
+      if (kind !== "coverage") {
         params.set("from", new Date(`${from}:00Z`).toISOString());
         params.set("to", new Date(`${to}:00Z`).toISOString());
       }
@@ -293,7 +293,7 @@ export function ReportsPanel({
     } catch (error) {
       if (!abort.signal.aborted) setError((error as Error).message);
     } finally {
-      setPending(false);
+      if (activeRequest.current === abort) setPending(false);
     }
   }
   return (
@@ -323,6 +323,7 @@ export function ReportsPanel({
               }}
             >
               <option value="incidents">Incident opening cohort</option>
+              <option value="acknowledgements">Human acknowledgement cohort</option>
               <option value="coverage">Current observation coverage</option>
             </select>
           </label>
@@ -344,10 +345,10 @@ export function ReportsPanel({
               ))}
             </datalist>
           </label>
-          {kind === "incidents" && (
+          {kind !== "coverage" && (
             <>
               <label>
-                Opened from · UTC
+                {kind === "acknowledgements" ? "Detected from · UTC" : "Opened from · UTC"}
                 <input
                   type="datetime-local"
                   required
@@ -359,7 +360,7 @@ export function ReportsPanel({
                 />
               </label>
               <label>
-                Opened before · UTC
+                {kind === "acknowledgements" ? "Detected before · UTC" : "Opened before · UTC"}
                 <input
                   type="datetime-local"
                   required
@@ -405,7 +406,15 @@ export function ReportsPanel({
           <p className="measurement-copy">{report.measurement_note}</p>
           <div className="report-metrics">
             {Object.entries(report.summary).map(([key, value]) =>
-              typeof value === "object" && value !== null ? (
+              key === "mean_recorded_acknowledgement_seconds" && value !== null ? (
+                <div className="report-metric" key={key}>
+                  <span>Mean recorded acknowledgement seconds</span>
+                  <strong>
+                    {String((value as Record<string, string>).numerator)} / {String((value as Record<string, string>).denominator)}
+                  </strong>
+                  <small>Exact mean · valid human acknowledgements only</small>
+                </div>
+              ) : typeof value === "object" && value !== null ? (
                 <div className="report-metric" key={key}>
                   <span>{key.replaceAll("_", " ")}</span>
                   <dl>
@@ -440,9 +449,9 @@ export function ReportsPanel({
                   <th>Record</th>
                   <th>Site</th>
                   <th>State</th>
-                  <th>{kind === "incidents" ? "Measurement" : "Freshness"}</th>
+                  <th>{kind !== "coverage" ? "Measurement" : "Freshness"}</th>
                   <th>
-                    {kind === "incidents" ? "Recorded seconds" : "Binding"}
+                    {kind !== "coverage" ? "Recorded seconds" : "Binding"}
                   </th>
                 </tr>
               </thead>
@@ -452,7 +461,7 @@ export function ReportsPanel({
                     key={`${value(row, "kind")}:${row.id}:${value(row, "check_key")}`}
                   >
                     <td>
-                      {row.number || row.name || row.id}
+                      {row.number || row.name || row.asset_name || row.id}
                       {value(row, "check_key") && (
                         <small> · {value(row, "check_key")}</small>
                       )}
@@ -464,18 +473,24 @@ export function ReportsPanel({
                     <td>
                       {value(
                         row,
-                        kind === "incidents"
+                        kind !== "coverage"
                           ? "measurement_status"
                           : row.coverage_state
                             ? "coverage_state"
                             : "freshness",
                       ).replaceAll("_", " ")}
+                      {report.kind === "acknowledgements" && value(row, "first_human_ack_at") && (
+                        <small>
+                          {dateLabel(value(row, "first_human_ack_at"), true)} · {value(row, "first_human_ack_source")}
+                          {value(row, "first_human_ack_escalation_stage") && ` · stage ${value(row, "first_human_ack_escalation_stage")}`}
+                        </small>
+                      )}
                     </td>
                     <td>
-                      {kind === "incidents"
-                        ? row.recorded_restoration_seconds == null
+                      {kind !== "coverage"
+                        ? (report.kind === "acknowledgements" ? row.recorded_acknowledgement_seconds : row.recorded_restoration_seconds) == null
                           ? "—"
-                          : String(row.recorded_restoration_seconds)
+                          : String(report.kind === "acknowledgements" ? row.recorded_acknowledgement_seconds : row.recorded_restoration_seconds)
                         : value(row, "binding_status").replaceAll("_", " ") ||
                           "—"}
                     </td>

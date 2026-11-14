@@ -458,3 +458,50 @@ test("Arabic language boundaries preserve technical order and responsive type si
   await expect(page.locator(".page-heading h1")).toHaveCSS("font-size", "60px");
   await expect(page.locator(".page-heading h1")).toBeVisible();
 });
+
+test("human acknowledgement report preserves exact evidence and reauthorizes CSV", async ({ page }) => {
+  await mockInstallation(page);
+  const reportQueries: URL[] = [];
+  let permitExport = true;
+  const report = {
+    report_id: "00000000-0000-0000-0000-000000000201", workspace_id: workspaceId,
+    kind: "acknowledgements", site: "", as_of: "2026-11-14T12:00:00Z",
+    from: "2026-11-14T08:00:00Z", to: "2026-11-14T10:00:00Z",
+    formula_version: "detection-to-first-human-ack-v1", measurement_note: "One human acknowledgement per occurrence. Unknown detection rows remain outside the interval denominator.",
+    summary: { cohort_alerts: 2, acknowledgement_samples: 1, unacknowledged_firing: 1, missing_detection: 1, mean_recorded_acknowledgement_seconds: { numerator: "3600000000001", denominator: "1000000000" } },
+    items: [
+      { id: alertId, asset_name: "Edge router", site: "Tripoli DC", state: "recovered", in_detection_cohort: true, measurement_status: "sample", first_human_ack_at: "2026-11-14T11:00:00.000000001Z", first_human_ack_source: "gateway.primary", first_human_ack_escalation_stage: 2, recorded_acknowledgement_seconds: "3600.000000001" },
+      { id: "open-report", asset_name: "Open router", state: "firing", measurement_status: "unacknowledged_firing", recorded_acknowledgement_seconds: null },
+      { id: "legacy-report", asset_name: "Legacy router", state: "recovered", in_detection_cohort: false, measurement_status: "missing_detection", recorded_acknowledgement_seconds: null },
+    ],
+  };
+  await page.route("**/reports/acknowledgements?*", async (route) => {
+    const url = new URL(route.request().url());
+    reportQueries.push(url);
+    if (url.searchParams.get("format") === "csv") {
+      if (!permitExport) return route.fulfill({ status: 404, json: { message: "The site is unavailable." } });
+      return route.fulfill({ contentType: "text/csv", headers: { "X-NOC-Report-ID": report.report_id }, body: "report_id,recorded_acknowledgement_seconds\n" + report.report_id + ",3600.000000001\n" });
+    }
+    return route.fulfill({ json: report });
+  });
+  await page.goto("/");
+  await signIn(page);
+  await page.goto("/?view=reports");
+  await page.getByRole("combobox", { name: /^Report/ }).selectOption("acknowledgements");
+  await page.getByLabel("Detected from · UTC").fill("2026-11-14T08:00");
+  await page.getByLabel("Detected before · UTC").fill("2026-11-14T10:00");
+  await page.getByRole("button", { name: "Generate report", exact: true }).click();
+  await expect(page.getByRole("cell", { name: "3600.000000001", exact: true })).toBeVisible();
+  await expect(page.getByText("3600000000001 / 1000000000", { exact: true })).toBeVisible();
+  await expect(page.getByRole("cell", { name: "missing detection", exact: true })).toBeVisible();
+  await expect(page.getByRole("cell", { name: "unacknowledged firing", exact: true })).toBeVisible();
+  expect(reportQueries[0].searchParams.get("from")).toBe(report.from);
+  expect(reportQueries[0].searchParams.get("to")).toBe(report.to);
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Export current CSV", exact: true }).click();
+  expect((await download).suggestedFilename()).toBe(`noc-acknowledgements-${report.report_id}.csv`);
+  permitExport = false;
+  await page.getByRole("button", { name: "Export current CSV", exact: true }).click();
+  await expect(page.getByRole("alert")).toHaveText("The site is unavailable.");
+  expect(reportQueries.filter((url) => url.searchParams.get("format") === "csv")).toHaveLength(2);
+});

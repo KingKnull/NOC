@@ -4,11 +4,11 @@ Implementation 0.1.0 · B-16/F-028 foundation. Use [BUILD_STATUS.md](BUILD_STATU
 
 ## Report access and budget
 
-`GET /api/v1/workspaces/{ws}/reports/{report}` supports `incidents` and `coverage`. `format` is `json` by default or `csv`. An optional exact `site` narrows the caller's permitted scope; it never broadens it. Unknown, repeated or oversized parameters fail validation. Incidents additionally require explicit `from`/`to` RFC 3339 timestamps with a timezone. Coverage accepts no historical interval.
+`GET /api/v1/workspaces/{ws}/reports/{report}` supports `incidents`, `acknowledgements` and `coverage`. `format` is `json` by default or `csv`. An optional exact `site` narrows the caller's permitted scope; it never broadens it. Unknown, repeated or oversized parameters fail validation. Incidents and acknowledgements additionally require explicit `from`/`to` RFC 3339 timestamps with a timezone. Coverage accepts no historical interval.
 
 The request authenticates the current user and rereads workspace membership. Suspended/archived evidence requires an admin, lead or auditor; site boundaries remain enforced. There are no reusable public download URLs or cached report payloads. Every new download uses current records and permissions. A role/scope change can deny a retry.
 
-Each selected collection has a 2,000-record synchronous budget and a ten-second request deadline. SQL reads fixed metadata projections with workspace/site filters and a bounded LIMIT. If a collection exceeds the budget, the request returns HTTP 413 `report_limit`; no partial totals or CSV are delivered. Narrow the site scope. Incident selection currently scans all scoped incident metadata before applying the opening interval, so a narrower date interval alone does not bypass this collection budget.
+Each selected collection has a 2,000-record synchronous budget and a ten-second request deadline. SQL reads fixed metadata projections with workspace/site filters and a bounded LIMIT. If a collection exceeds the budget, the request returns HTTP 413 `report_limit`; no partial totals or CSV are delivered. Narrow the site scope. Incident and acknowledgement selection currently scans all scoped incident/alert/notification metadata before applying the opening interval, so a narrower date interval alone does not bypass this collection budget.
 
 This foundation is below the 10,000-device verification target. Background report jobs, higher-volume indexed aggregation, capacity usage and permission checks at queued execution/download time remain necessary for the full enterprise reporting feature.
 
@@ -28,6 +28,23 @@ Restoration can occur after `to`; the interval selects opening records, not comp
 The report exposes cohort count, valid sample count, not-currently-restored count, missing-restoration count, invalid-restoration count, missing/invalid opening count and outside-interval count. Invalid opening timestamps and future openings are excluded and counted. Negative, malformed or future restoration timestamps are excluded and counted. No valid samples produces JSON `null`, displayed as **No valid samples**.
 
 Example: an incident opens at 08:00 and records restoration at 11:30. An opening interval 08:00–11:00 includes the incident and its 12,600-second recorded duration when evaluated after restoration. Reopening it excludes that sample until another restoration is recorded.
+
+## Human acknowledgement cohort (REP-006)
+
+Choose **Human acknowledgement cohort** in the console or request `reports/acknowledgements?from=...&to=...`. Formula version `detection-to-first-human-ack-v1` selects retained first firing timestamps in **[from, to)** and evaluates current evidence at `as_of`. `detected_at` is written once for newly processed occurrences and survives recovery: `source_event` uses the firing event timestamp; `source_sample` uses the numeric firing sample; `local_evaluation` uses the coverage detector firing time. Latest `observed_at`, incident creation, delivery acceptance and recovery never substitute for initial detection. Legacy occurrences are not backfilled from later transitions; recovery-only records remain unknown.
+
+A valid sample requires the earliest recorded human acknowledgement with a member UUID, a valid timestamp between detection and `as_of`, and a known source (`console`, `gateway.primary` or `gateway.fallback`). Notification evidence must match both alert ID and exact site. Original and escalated notifications may contribute; one alert occurrence contributes one duration. Notification retries, extra paging stages and later console acknowledgement cannot increase the sample denominator or replace earlier valid engagement. Gateway acknowledgement timestamps represent authenticated callback receipt, not an unverified gateway-supplied action time. Gateway acceptance and recipient delivery do not count as human acknowledgement.
+
+```text
+recorded_acknowledgement_nanoseconds = first_human_ack_at - detected_at
+mean_recorded_acknowledgement_seconds = sum(valid nanoseconds) / (samples × 1,000,000,000)
+```
+
+Per-row seconds are exact decimal strings and nanoseconds are integer strings. The mean is a reduced rational `{numerator, denominator}` in seconds, displayed as a fraction. This preserves nanosecond precision and long historical durations without floating-point loss or duration overflow. No samples produces `null`.
+
+`cohort_alerts` is the interval denominator. `acknowledgement_samples`, `unacknowledged_firing`, `recovered_without_acknowledgement` and `invalid_acknowledgement` partition that cohort. Missing/invalid/future detection clocks have separate counts and explicit rows with `in_detection_cohort=false`; their interval membership is unknown. Valid detections outside the interval are counted and excluded. Invalid human evidence is counted even when another valid candidate exists. Source clock uncertainty remains a limitation; this is recorded response time rather than verified service outage time.
+
+The fixed CSV whitelist includes occurrence identity, detection clock, selected acknowledgement timestamp/member/source/notification/stage, exact durations, evidence counts and measurement status. Narrative, notification history and transport errors remain excluded. Both alert and notification collections must fit the 2,000-row scoped budget; an oversized collection returns no partial result. Narrowing only the date interval does not bypass the collection budget.
 
 ## Current observation coverage
 

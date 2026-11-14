@@ -345,9 +345,14 @@ func (t *Tx) apply(ctx context.Context, r Receipt) (string, string, error) {
 			return "processed", "older transition preserved without state regression", t.Audit(ctx, "worker", "event.ignored_stale", Str(alert, "id"), Object{"receipt_id": r.ID})
 		}
 	} else if findErr == ErrNotFound {
-		alert = NewObject(t.now, Object{"asset_id": Str(asset, "id"), "asset_name": Str(asset, "name"), "site": Str(asset, "site"), "service": Str(asset, "service"), "connector_id": r.Connector, "condition_key": e.ConditionKey, "occurrence_id": e.OccurrenceID, "acknowledged": false, "owner": "", "timeline": []any{}})
+		alert = NewObject(t.now, Object{"asset_id": Str(asset, "id"), "asset_name": Str(asset, "name"), "site": Str(asset, "site"), "service": Str(asset, "service"), "connector_id": r.Connector, "condition_key": e.ConditionKey, "occurrence_id": e.OccurrenceID, "detection_recording_version": 1, "acknowledged": false, "owner": "", "timeline": []any{}})
 	} else {
 		return "", "", findErr
+	}
+	// Preserve first known firing evidence. Never backfill legacy occurrences
+	// from a later transition or mistake a recovery for initial detection.
+	if e.State == "firing" && Num(alert, "detection_recording_version") == 1 && Str(alert, "detected_at") == "" {
+		alert["detected_at"], alert["detection_clock"] = Stamp(e.OccurredAt), "source_event"
 	}
 	alert["state"] = e.State
 	alert["state_version"] = *e.StateVersion
