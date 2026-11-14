@@ -1,7 +1,7 @@
 -- Operational log metadata; raw log bytes live only in protected external storage.
 CREATE TABLE IF NOT EXISTS log_records (
  workspace_id uuid NOT NULL REFERENCES workspaces(id), id uuid NOT NULL,
- kind text NOT NULL CHECK(kind IN ('source','rule','saved_search','receipt','detection','evidence','search_history','retention')),
+ kind text NOT NULL CHECK(kind IN ('source','rule','saved_search','receipt','detection','evidence','search_history','retention','export')),
  data jsonb NOT NULL, version bigint NOT NULL CHECK(version>0),
  PRIMARY KEY(workspace_id,id),
  CHECK(jsonb_typeof(data)='object' AND data->>'id'=id::text AND data->>'workspace_id'=workspace_id::text AND (data->>'version')::bigint=version),
@@ -9,6 +9,8 @@ CREATE TABLE IF NOT EXISTS log_records (
  CHECK(jsonb_typeof(data->'site')='string' AND octet_length(data->>'site')<=256),
  CHECK(octet_length(data::text)<=65536)
 );
+ALTER TABLE log_records DROP CONSTRAINT IF EXISTS log_records_kind_check;
+ALTER TABLE log_records ADD CONSTRAINT log_records_kind_check CHECK(kind IN ('source','rule','saved_search','receipt','detection','evidence','search_history','retention','export'));
 CREATE INDEX IF NOT EXISTS log_records_scope ON log_records(workspace_id,kind,(data->>'site'),id);
 CREATE INDEX IF NOT EXISTS log_records_work ON log_records(workspace_id,kind,(data->>'state'),(data->>'due_at'),id);
 CREATE TABLE IF NOT EXISTS log_record_history (

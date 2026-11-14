@@ -143,7 +143,9 @@ class CommitEvidence(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             root, frozen = Path(folder)/'root', Path(folder)/'frozen'
             for name in ('backend/go.mod', 'backend/go.sum', 'backend/sample.go', 'backend/db/example.sql',
-                         'deployment/monitoring-loop.lab.yaml', 'scripts/runner.py'):
+                         'deployment/monitoring-loop.lab.yaml', 'scripts/runner.py',
+                         'third_party/telegraf-wal/wal.go', 'third_party/telegraf-wal/LICENSE',
+                         'third_party/telegraf-wal/UPSTREAM.json'):
                 p = root/name
                 p.parent.mkdir(parents=True, exist_ok=True)
                 p.write_text('original '+name)

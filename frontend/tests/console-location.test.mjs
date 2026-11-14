@@ -53,12 +53,13 @@ test("unreadable workspace and hostile lookup fields cannot restore foreign inve
 });
 
 test("navigation has eight modes and retains every contextual destination exactly once", () => {
-  assert.deepEqual(navigationModes.map((mode) => mode.label), ["Command center", "Alerts", "Incidents", "Services", "Assets", "Response", "Knowledge", "Administration"]);
+  assert.deepEqual(navigationModes.map((mode) => mode.label), ["Command center", "Alerts", "Incidents", "Services", "Infrastructure", "Response", "Knowledge", "Administration"]);
   assert.equal(navigation.length, 24);
   assert.equal(new Set(navigation.map((item) => item.id)).size, navigation.length);
   assert.equal(modeFor("notifications").id, "response");
   assert.equal(modeFor("policies").id, "administration");
   assert.equal(modeFor("inventory_candidates").id, "assets");
+  assert.equal(modeFor("logs").id, "assets");
   assert.equal(visibleDestinations(navigation, members[0]).some((item) => item.id === "retention"), false);
   assert.equal(visibleDestinations(navigation, { ...members[0], role: "admin", sites: [] }).some((item) => item.id === "retention"), true);
 });

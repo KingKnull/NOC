@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"net/http"
 	"noc.local/platform/internal/logintel"
 	"sort"
@@ -14,7 +13,7 @@ import (
 func (t *Tx) logWork(ctx context.Context, kind string, limit int) ([]Object, error) {
 	out := []Object{}
 	if t.sql != nil {
-		rows, err := t.sql.Query(ctx, `SELECT data FROM log_records WHERE workspace_id=$1 AND kind=$2 AND data->>'state'=ANY($3::text[]) AND (data->>'due_at')::timestamptz<=now() ORDER BY (data->>'due_at')::timestamptz,id LIMIT $4`, t.WS, kind, map[string][]string{"receipt": {"staged", "accepted", "indexing"}, "rule": {"enabled"}}[kind], limit)
+		rows, err := t.sql.Query(ctx, `SELECT data FROM log_records WHERE workspace_id=$1 AND kind=$2 AND data->>'state'=ANY($3::text[]) AND (data->>'due_at')::timestamptz<=$5 AND (data->>'state'<>'staged' OR (data->>'created_at')::timestamptz<=$5-interval '30 seconds') ORDER BY (data->>'due_at')::timestamptz,id LIMIT $4`, t.WS, kind, map[string][]string{"receipt": {"staged", "accepted", "indexing"}, "rule": {"enabled"}}[kind], limit, t.now)
 		if err != nil {
 			return nil, err
 		}
@@ -37,13 +36,24 @@ func (t *Tx) logWork(ctx context.Context, kind string, limit int) ([]Object, err
 		if kind == "receipt" && (state != "staged" && state != "accepted" && state != "indexing") || kind == "rule" && state != "enabled" {
 			continue
 		}
+		if state == "staged" {
+			created, err := time.Parse(time.RFC3339Nano, Str(o, "created_at"))
+			if err != nil || created.Add(logClaimDuration).After(t.now) {
+				continue
+			}
+		}
 		due, err := time.Parse(time.RFC3339Nano, Str(o, "due_at"))
 		if err != nil || due.After(t.now) {
 			continue
 		}
 		out = append(out, Clone(o))
 	}
-	sort.Slice(out, func(i, j int) bool { return Str(out[i], "due_at") < Str(out[j], "due_at") })
+	sort.Slice(out, func(i, j int) bool {
+		if Str(out[i], "due_at") == Str(out[j], "due_at") {
+			return Str(out[i], "id") < Str(out[j], "id")
+		}
+		return Str(out[i], "due_at") < Str(out[j], "due_at")
+	})
 	if len(out) > limit {
 		out = out[:limit]
 	}
@@ -52,8 +62,11 @@ func (t *Tx) logWork(ctx context.Context, kind string, limit int) ([]Object, err
 func (s *Server) logCycle(ctx context.Context, ws string) error {
 	var receipts, rules []Object
 	err := s.Store.With(ctx, ws, func(t *Tx) error {
+		if err := t.RequireActive(ctx); err != nil {
+			return err
+		}
 		var err error
-		receipts, err = t.logWork(ctx, "receipt", 20)
+		receipts, err = t.logWork(ctx, "receipt", logReceiptBatchSize)
 		if err != nil {
 			return err
 		}
@@ -63,109 +76,27 @@ func (s *Server) logCycle(ctx context.Context, ws string) error {
 	if err != nil {
 		return err
 	}
-	for _, receipt := range receipts {
-		if ctx.Err() != nil {
-			return ctx.Err()
-		}
-		if err = s.indexLogReceipt(ctx, ws, receipt); err != nil {
+	// Independent deadlines prevent either queue from consuming the entire cycle.
+	var failures []error
+	if len(receipts) > 0 {
+		batchCtx, cancel := context.WithTimeout(ctx, 7*time.Second)
+		err = s.indexLogReceipts(batchCtx, ws, receipts)
+		cancel()
+		if err != nil {
 			s.Logs.Failed.Add(1)
-			return err
+			failures = append(failures, err)
 		}
 	}
 	for _, rule := range rules {
-		if err = s.executeLogRule(ctx, ws, rule); err != nil {
+		ruleCtx, cancel := context.WithTimeout(ctx, 7*time.Second)
+		err = s.executeLogRule(ruleCtx, ws, rule)
+		cancel()
+		if err != nil {
 			s.Logs.Failed.Add(1)
-			return err
+			failures = append(failures, err)
 		}
 	}
-	return nil
-}
-func (s *Server) indexLogReceipt(ctx context.Context, ws string, snapshot Object) error {
-	var claim Object
-	err := s.Store.With(ctx, ws, func(t *Tx) error {
-		var err error
-		claim, err = t.logGet(ctx, "receipt", Str(snapshot, "id"))
-		if err != nil {
-			return err
-		}
-		if Num(claim, "version") != Num(snapshot, "version") {
-			return ErrConflict
-		}
-		claim["state"], claim["due_at"], claim["attempts"] = "indexing", Stamp(t.now.Add(30*time.Second)), Num(claim, "attempts")+1
-		return t.logRuntimePut(ctx, "receipt", claim, Num(claim, "version"))
-	})
-	if err == ErrConflict {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	e, readErr := s.Logs.Journal.Get(ctx, logintel.Scope{WorkspaceID: ws}, Str(claim, "id"))
-	if readErr == nil && (e.RawSHA256 != Str(claim, "payload_sha256") || e.SourceID != Str(claim, "source_id")) {
-		readErr = logintel.ErrIdentityConflict
-	}
-	writeErr := readErr
-	if writeErr == nil {
-		e.RawMessage = ""
-		e.RawBase64 = ""
-		e.StructuredFields = map[string]any(scrub(Object(e.StructuredFields)))
-		e.IngestionMetadata = map[string]any(scrub(Object(e.IngestionMetadata)))
-		writeErr = s.Logs.Backend.Write(ctx, []logintel.Event{e})
-	}
-	err = s.Store.With(ctx, ws, func(t *Tx) error {
-		current, err := t.logGet(ctx, "receipt", Str(claim, "id"))
-		if err != nil {
-			return err
-		}
-		if Num(current, "version") != Num(claim, "version") {
-			return ErrConflict
-		}
-		if writeErr == nil {
-			current["state"], current["indexed_at"] = "indexed", Stamp(t.now)
-			delete(current, "last_error")
-		} else {
-			current["state"], current["last_error"], current["due_at"] = "accepted", "storage_unavailable", Stamp(t.now.Add(time.Duration(min(300, 5*Num(current, "attempts")))*time.Second))
-			if errors.Is(readErr, logintel.ErrEventNotFound) {
-				current["state"], current["last_error"] = "staged", "protected_original_missing"
-			}
-		}
-		if err = t.logRuntimePut(ctx, "receipt", current, Num(current, "version")); err != nil {
-			return err
-		}
-		return t.Audit(ctx, "log-worker", "logs.index."+Str(current, "state"), Str(current, "id"), Object{"attempt": Num(current, "attempts")})
-	})
-	if err != nil {
-		return err
-	}
-	if writeErr != nil {
-		return nil
-	}
-	s.Logs.Indexed.Add(1)
-	return nil
-}
-func (s *Server) logWindow(ctx context.Context, m Membership, from, to time.Time) ([]logintel.Event, error) {
-	req := logintel.SearchRequest{Scope: logintel.Scope{WorkspaceID: m.ID, Sites: m.Sites}, From: from, To: to, AsOf: time.Now().UTC(), Limit: 200, Ascending: true}
-	out := []logintel.Event{}
-	for {
-		page, err := s.Logs.Backend.Search(ctx, req)
-		if err != nil {
-			return nil, err
-		}
-		if !page.Complete && page.NextCursor == "" {
-			return nil, logintel.ErrRuleBudget
-		}
-		out = append(out, page.Events...)
-		if len(out) > logintel.MaxRuleEvents {
-			return nil, logintel.ErrRuleBudget
-		}
-		if page.NextCursor == "" {
-			return out, nil
-		}
-		if page.NextCursor == req.Cursor {
-			return nil, fmt.Errorf("nonadvancing log cursor")
-		}
-		req.Cursor = page.NextCursor
-	}
+	return errors.Join(failures...)
 }
 func (s *Server) logCapabilities(ctx context.Context, t *Tx, site string) ([]string, error) {
 	sources, err := t.logPage(ctx, "source", "enabled", "", Membership{ID: t.WS}, 1001)
@@ -216,8 +147,14 @@ func (s *Server) testLogRule(w http.ResponseWriter, r *http.Request, p Principal
 		if err != nil || !visible(m, record) {
 			return ErrNotFound
 		}
+		if err = t.RequireActive(r.Context()); err != nil {
+			return err
+		}
 		if err = json.Unmarshal(Marshal(record["definition"]), &rule); err != nil {
 			return err
+		}
+		if !logRuleDefinitionValid(record, rule) {
+			return ErrConflict
 		}
 		capabilities, err = s.logCapabilities(r.Context(), t, rule.Site)
 		return err
@@ -236,7 +173,7 @@ func (s *Server) testLogRule(w http.ResponseWriter, r *http.Request, p Principal
 		logBackendFailure(w, err)
 		return
 	}
-	evaluation, err := logintel.EvaluateWithCoverage(rule, events, body.From, body.To, capabilities)
+	evaluation, err := evaluateLogHistory(ctx, rule, events, body.From, body.To, capabilities)
 	if err != nil {
 		problem(w, 400, "rule_test_failed", err.Error())
 		return
@@ -253,7 +190,14 @@ func (s *Server) testLogRule(w http.ResponseWriter, r *http.Request, p Principal
 		if err != nil || !allowed(authority, "configure") || !visible(authority, current) {
 			return ErrNotFound
 		}
+		if err = t.RequireActive(ctx); err != nil {
+			return err
+		}
+		if HashToken(string(Marshal(current["definition"]))) != HashToken(string(Marshal(record["definition"]))) {
+			return ErrConflict
+		}
 		current["last_test_sha256"], current["last_test_state"], current["last_test_at"], current["last_test_matches"], current["last_test_coverage"] = Str(current, "definition_sha256"), "complete", Stamp(t.now), len(evaluation.Detections), evaluation.Coverage
+		current["last_test_windows"], current["last_test_unique_events"], current["last_test_cooldown_suppressed"] = evaluation.Windows, evaluation.UniqueEvents, evaluation.CooldownSuppressed
 		if rule.Status == "draft" || rule.Status == "disabled" {
 			rule.Status = "testing"
 			current["definition"], current["state"] = rule, "testing"
@@ -280,29 +224,33 @@ func (s *Server) executeLogRule(ctx context.Context, ws string, snapshot Object)
 	var rule logintel.Rule
 	var capabilities []string
 	var actor Principal
-	var m Membership
+	var membership Membership
 	err := s.Store.With(ctx, ws, func(t *Tx) error {
 		var err error
 		claim, err = t.logGet(ctx, "rule", Str(snapshot, "id"))
 		if err != nil {
 			return err
 		}
-		if Num(claim, "version") != Num(snapshot, "version") || Str(claim, "state") != "enabled" {
+		due, dueErr := time.Parse(time.RFC3339Nano, Str(claim, "due_at"))
+		if Num(claim, "version") != Num(snapshot, "version") || Str(claim, "state") != "enabled" || dueErr != nil || due.After(t.now) {
 			return ErrConflict
 		}
-		actor = Principal{ID: Str(claim, "approved_by")}
-		m, err = t.sharedViewMembership(ctx, actor, false)
-		if err != nil || !allowed(m, "configure") || !visible(m, claim) {
-			return ErrNotFound
+		actor, membership, err = t.logApprovedAuthority(ctx, claim)
+		if err != nil {
+			return err
 		}
 		if err = json.Unmarshal(Marshal(claim["definition"]), &rule); err != nil {
 			return err
+		}
+		if !logRuleDefinitionValid(claim, rule) {
+			return ErrConflict
 		}
 		capabilities, err = s.logCapabilities(ctx, t, rule.Site)
 		if err != nil {
 			return err
 		}
-		claim["due_at"] = Stamp(t.now.Add(45 * time.Second))
+		claim["claim_definition_sha256"] = HashToken(string(Marshal(claim["definition"])))
+		setLogClaim(claim, ID(), t.now)
 		return t.logRuntimePut(ctx, "rule", claim, Num(claim, "version"))
 	})
 	if err == ErrConflict || err == ErrNotFound {
@@ -312,44 +260,125 @@ func (s *Server) executeLogRule(ctx context.Context, ws string, snapshot Object)
 		return err
 	}
 	if rule.Site != "" {
-		m.Sites = []string{rule.Site}
+		membership.Sites = []string{rule.Site}
 	}
-	end := time.Now().UTC().Add(-time.Duration(rule.AllowedLatenessSeconds) * time.Second).Truncate(time.Duration(rule.IntervalSeconds) * time.Second)
-	start := end.Add(-time.Duration(rule.WindowSeconds) * time.Second)
-	events, evalErr := s.logWindow(ctx, m, start, end)
-	var evaluation logintel.Evaluation
-	if evalErr == nil {
-		evaluation, evalErr = logintel.EvaluateWithCoverage(rule, events, start, end, capabilities)
+	claimedAt, err := time.Parse(time.RFC3339Nano, Str(claim, "updated_at"))
+	if err != nil {
+		return err
 	}
-	return s.Store.With(ctx, ws, func(t *Tx) error {
-		current, err := t.logGet(ctx, "rule", Str(claim, "id"))
+	interval := time.Duration(rule.IntervalSeconds) * time.Second
+	latest := claimedAt.UTC().Add(-time.Duration(rule.AllowedLatenessSeconds) * time.Second).Truncate(interval)
+	end := latest
+	if pending := Str(claim, "pending_window_end"); pending != "" && Str(claim, "pending_definition_sha256") == Str(claim, "definition_sha256") {
+		end, err = time.Parse(time.RFC3339Nano, pending)
 		if err != nil {
 			return err
 		}
-		if Num(current, "version") != Num(claim, "version") || Str(current, "state") != "enabled" {
-			return ErrConflict
-		}
-		currentM, err := t.sharedViewMembership(ctx, actor, false)
-		if err != nil || !allowed(currentM, "configure") || !visible(currentM, current) {
-			return ErrNotFound
-		}
-		current["due_at"], current["last_execution_at"] = Stamp(t.now.Add(time.Duration(rule.IntervalSeconds)*time.Second)), Stamp(t.now)
-		current["last_execution_at"] = Stamp(t.now)
-		if evalErr != nil {
-			current["execution_state"] = "incomplete"
-			current["execution_error"] = "query_or_evaluation_unavailable"
-			current["failed_executions"] = Num(current, "failed_executions") + 1
-			return t.logRuntimePut(ctx, "rule", current, Num(current, "version"))
-		}
-		current["execution_state"], current["last_window_end"], current["coverage"], current["last_match_count"] = "complete", Stamp(end), evaluation.Coverage, len(evaluation.Detections)
-		for _, d := range evaluation.Detections {
-			if err = s.commitLogDetection(ctx, t, actor, currentM, rule, d); err != nil {
-				return err
-			}
-		}
-		if err = t.logRuntimePut(ctx, "rule", current, Num(current, "version")); err != nil {
+	} else if previous := Str(claim, "last_window_end"); previous != "" && Str(claim, "checkpoint_definition_sha256") == Str(claim, "definition_sha256") {
+		checkpoint, err := time.Parse(time.RFC3339Nano, previous)
+		if err != nil {
 			return err
 		}
-		return t.Audit(ctx, "log-worker", "logs.rule.executed", Str(current, "id"), Object{"window_end": Stamp(end), "matches": len(evaluation.Detections), "coverage": evaluation.Coverage.State})
-	})
+		end = checkpoint.Add(interval)
+	}
+	if end.After(latest) {
+		return s.Store.With(ctx, ws, func(t *Tx) error {
+			current, err := t.logGet(ctx, "rule", Str(claim, "id"))
+			if err != nil {
+				return err
+			}
+			if !logClaimCurrent(current, claim, t.now) {
+				return ErrConflict
+			}
+			clearLogClaim(current)
+			current["due_at"] = Stamp(t.now.Add(interval))
+			return t.logRuntimePut(ctx, "rule", current, Num(current, "version"))
+		})
+	}
+	for i := 0; i < logRuleCatchupWindows && !end.After(latest); i++ {
+		// Persist the pending boundary before querying so a failed first run also
+		// resumes this exact window instead of skipping forward on the next tick.
+		err = s.Store.With(ctx, ws, func(t *Tx) error {
+			current, err := t.logGet(ctx, "rule", Str(claim, "id"))
+			if err != nil {
+				return err
+			}
+			if !logClaimCurrent(current, claim, t.now) || Str(current, "state") != "enabled" || HashToken(string(Marshal(current["definition"]))) != Str(claim, "claim_definition_sha256") {
+				return ErrConflict
+			}
+			if _, _, err = t.logApprovedAuthority(ctx, current); err != nil {
+				return err
+			}
+			current["pending_window_end"], current["pending_definition_sha256"] = Stamp(end), Str(current, "definition_sha256")
+			if err = t.logRuntimePut(ctx, "rule", current, Num(current, "version")); err == nil {
+				claim = current
+			}
+			return err
+		})
+		if err != nil {
+			return err
+		}
+		start := end.Add(-time.Duration(rule.WindowSeconds) * time.Second)
+		events, evalErr := s.logWindowAt(ctx, membership, start, end, claimedAt)
+		var evaluation logintel.Evaluation
+		if evalErr == nil {
+			evaluation, evalErr = logintel.EvaluateWithCoverage(rule, events, start, end, capabilities)
+		}
+		more := end.Add(interval).Before(latest) || end.Add(interval).Equal(latest)
+		continuing := more && i+1 < logRuleCatchupWindows
+		err = s.Store.With(ctx, ws, func(t *Tx) error {
+			current, err := t.logGet(ctx, "rule", Str(claim, "id"))
+			if err != nil {
+				return err
+			}
+			if !logClaimCurrent(current, claim, t.now) || Str(current, "state") != "enabled" || HashToken(string(Marshal(current["definition"]))) != Str(claim, "claim_definition_sha256") {
+				return ErrConflict
+			}
+			currentActor, currentM, err := t.logApprovedAuthority(ctx, current)
+			if err != nil || currentActor.ID != actor.ID {
+				return ErrNotFound
+			}
+			current["last_execution_at"] = Stamp(t.now)
+			if evalErr != nil {
+				current["execution_state"], current["execution_error"], current["failed_executions"] = "incomplete", "query_or_evaluation_unavailable", Num(current, "failed_executions")+1
+				current["due_at"] = Stamp(t.now.Add(interval))
+				clearLogClaim(current)
+				if err = t.logRuntimePut(ctx, "rule", current, Num(current, "version")); err != nil {
+					return err
+				}
+				return t.Audit(ctx, "log-worker", "logs.rule.incomplete", Str(current, "id"), Object{"window_end": Stamp(end)})
+			}
+			for _, detection := range evaluation.Detections {
+				if err = s.commitLogDetection(ctx, t, currentActor, currentM, rule, detection); err != nil {
+					return err
+				}
+			}
+			current["execution_state"], current["last_window_end"], current["coverage"], current["last_match_count"] = "complete", Stamp(end), evaluation.Coverage, len(evaluation.Detections)
+			delete(current, "execution_error")
+			delete(current, "pending_window_end")
+			delete(current, "pending_definition_sha256")
+			current["checkpoint_definition_sha256"] = Str(current, "definition_sha256")
+			if !continuing {
+				clearLogClaim(current)
+				current["due_at"] = Stamp(t.now.Add(interval))
+				if more {
+					current["due_at"] = Stamp(t.now)
+				}
+			}
+			if err = t.logRuntimePut(ctx, "rule", current, Num(current, "version")); err != nil {
+				return err
+			}
+			claim = current
+			return t.Audit(ctx, "log-worker", "logs.rule.executed", Str(current, "id"), Object{"window_end": Stamp(end), "matches": len(evaluation.Detections), "coverage": evaluation.Coverage.State})
+		})
+		if err != nil {
+			return err
+		}
+		if evalErr != nil {
+			s.Logs.Failed.Add(1)
+			return nil
+		}
+		end = end.Add(interval)
+	}
+	return nil
 }

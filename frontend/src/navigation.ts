@@ -10,11 +10,10 @@ export const navigationModes: NavigationMode[] = [
   { id: "alerts", label: "Alerts", icon: "bell", destinations: [{ id: "alerts", label: "Alert queue", icon: "bell" }] },
   { id: "incidents", label: "Incidents", icon: "incident", destinations: [{ id: "incidents", label: "Incidents", icon: "incident" }] },
   { id: "services", label: "Services", icon: "network", destinations: [{ id: "services", label: "Services", icon: "network" }] },
-  { id: "assets", label: "Assets", icon: "server", destinations: [{ id: "assets", label: "Asset inventory", icon: "server" }, { id: "inventory_candidates", label: "Discovery review", icon: "server" }, { id: "metrics", label: "Metric explorer", icon: "pulse" }] },
+  { id: "assets", label: "Infrastructure", icon: "server", destinations: [{ id: "assets", label: "Asset inventory", icon: "server" }, { id: "inventory_candidates", label: "Discovery review", icon: "server" }, { id: "metrics", label: "Metric explorer", icon: "pulse" }, { id: "logs", label: "Log Intelligence", icon: "terminal" }] },
   { id: "response", label: "Response", icon: "handover", destinations: [{ id: "handovers", label: "Shift handover", icon: "handover" }, { id: "notifications", label: "Paging outbox", icon: "pulse" }, { id: "oncall_schedules", label: "On-call coverage", icon: "calendar" }, { id: "maintenance", label: "Maintenance", icon: "calendar" }] },
   { id: "knowledge", label: "Knowledge", icon: "book", destinations: [{ id: "runbooks", label: "Runbooks", icon: "book" }, { id: "problems", label: "Problems & known errors", icon: "book" }] },
   { id: "administration", label: "Administration", icon: "settings", destinations: [
-    { id: "logs", label: "Log Intelligence", icon: "terminal" },
     { id: "connectors", label: "Collectors & integrations", icon: "link" },
     { id: "monitoring_templates", label: "Monitoring templates", icon: "shield" },
     { id: "notification_routes", label: "Paging routes", icon: "settings" },

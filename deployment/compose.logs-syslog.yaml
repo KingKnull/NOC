@@ -1,0 +1,17 @@
+# Add after compose.yaml and compose.logs.yaml only after source approval.
+services:
+  logs_initialize:
+    secrets: [syslog_certificate, syslog_private_key, syslog_client_ca]
+  api:
+    environment:
+      NOC_LOGS_LISTENERS_FILE: /etc/noc/log-listeners.json
+    volumes:
+      - ../.local/deployment/log-listeners.json:/etc/noc/log-listeners.json:ro
+    ports:
+      - ${NOC_LOGS_BIND_ADDRESS:-127.0.0.1}:${NOC_SYSLOG_UDP_PORT:-1514}:1514/udp
+      - ${NOC_LOGS_BIND_ADDRESS:-127.0.0.1}:${NOC_SYSLOG_TCP_PORT:-1514}:1514/tcp
+      - ${NOC_LOGS_BIND_ADDRESS:-127.0.0.1}:${NOC_SYSLOG_TLS_PORT:-16514}:16514/tcp
+secrets:
+  syslog_certificate: {file: ../.local/deployment/secrets/syslog_certificate}
+  syslog_private_key: {file: ../.local/deployment/secrets/syslog_private_key}
+  syslog_client_ca: {file: ../.local/deployment/secrets/syslog_client_ca}

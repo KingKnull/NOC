@@ -21,6 +21,7 @@ build:
 	cd backend && $(GO) build -buildvcs=false -trimpath -o ../bin/noc-api ./cmd/noc-api
 	cd backend && $(GO) build -buildvcs=false -trimpath -o ../bin/noc-worker ./cmd/noc-worker
 	cd backend && $(GO) build -buildvcs=false -trimpath -o ../bin/nocctl ./cmd/nocctl
+	cd backend && $(GO) build -buildvcs=false -trimpath -o ../bin/noc-log-evidence-verify ./cmd/noc-log-evidence-verify
 	npm --prefix frontend run build
 configure:
 	$(NODE) deployment/configure.mjs

@@ -39,6 +39,7 @@ async function installation(page: Page, role = "lead") {
     if (url.pathname.endsWith(`/rules/${ruleID}/enable`)) { currentRule = { ...currentRule, version: 3, state: "enabled" }; return route.fulfill({ json: currentRule }); }
     if (url.pathname.endsWith("/logs/catalogue")) return route.fulfill({ json: { items: [{ id: "LIN-AUTH-001", name: "SSH brute-force attempts", type: "count", threshold: 10 }] } });
     if (url.pathname.endsWith("/logs/saved-searches")) return route.fulfill({ json: { items: [{ id: "saved-one", version: 1, name: "Authentication failures", state: "active", site: "Tripoli", owner_id: actor, sharing: "private", favorite: false, query: "application:sshd" }], next_cursor: "" } });
+    if (url.pathname.endsWith("/logs/search-history")) return route.fulfill({ json: { items: [{ id: "history-one", version: 1, state: "active", site: "Tripoli", owner_id: actor, query: "severity:error", from: "2026-11-14T09:00:00Z", to: "2026-11-14T10:00:00Z", created_at: "2026-11-14T10:00:01Z", result_count: 1, count_exact: true, duration_ms: 5 }], next_cursor: "" } });
     if (url.pathname.endsWith(`/incidents/${incidentID}`)) return route.fulfill({ json: { id: incidentID, version: 5, state: "investigating", site: "Tripoli", summary: "Fixture SSH investigation" } });
     if (url.pathname.endsWith(`/logs/investigations/${incidentID}`)) return route.fulfill({ json: { incident_id: incidentID, events: [event], items: [{ at: event.timestamp, kind: "log", action: "supporting_log", resource_id: eventID }], complete: true, from: event.timestamp, to: event.received_timestamp } });
     if (url.pathname.endsWith("/link")) return route.fulfill({ json: { linked: true } });
@@ -72,7 +73,12 @@ test("log explorer executes scoped queries, escapes events and handles original 
   await page.getByRole("button", { name: "Apply query" }).click();
   await expect.poll(() => calls.filter((call) => call.path.includes("/logs/search?")).length).toBe(2);
   const applied = calls.filter((call) => call.path.includes("/logs/search?")).at(-1)!;
-  expect(new URL(`https://fixture${applied.path}`).searchParams.get("q")).toBe("(application:sshd)");
+  expect(new URL(`https://fixture${applied.path}`).searchParams.get("q")).toBe("application:sshd");
+  expect(new URL(`https://fixture${applied.path}`).searchParams.get("saved_search_id")).toBe("saved-one");
+  await page.getByLabel("AETHER query", { exact: true }).fill("severity:warning");
+  await page.getByRole("button", { name: "Search stored logs" }).click();
+  await expect.poll(() => calls.filter((call) => call.path.includes("/logs/search?")).length).toBe(3);
+  expect(new URL(`https://fixture${calls.filter((call) => call.path.includes("/logs/search?")).at(-1)!.path}`).searchParams.has("saved_search_id")).toBe(false);
 });
 
 test("source credentials are transient and rule activation follows historical testing", async ({ page }) => {
@@ -155,4 +161,18 @@ test("storage errors remain visible and failed searches cannot expose retained r
   await page.getByRole("button", { name: "Search stored logs" }).click();
   await expect(page.getByRole("alert")).toHaveText("Log store is unavailable.");
   await expect(page.getByRole("button", { name: event.message, exact: true })).toHaveCount(0);
+});
+
+test("recent searches replay their retained query and interval under current scope", async ({ page }) => {
+  const calls = await installation(page);
+  await page.getByRole("button", { name: "Saved searches", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Recent searches" })).toBeVisible();
+  await page.getByRole("button", { name: "Replay query and interval" }).click();
+  await expect(page.getByText("1 matching events · 5 ms · query complete")).toBeVisible();
+  const replay = calls.find((call) => call.path.includes("/logs/search?"))!;
+  const params = new URL(`https://fixture${replay.path}`).searchParams;
+  expect(params.get("q")).toBe("severity:error");
+  expect(params.get("from")).toBe("2026-11-14T09:00:00.000Z");
+  expect(params.get("to")).toBe("2026-11-14T10:00:00.000Z");
+  expect(params.has("saved_search_id")).toBe(false);
 });

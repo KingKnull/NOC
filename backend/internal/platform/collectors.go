@@ -24,6 +24,7 @@ var telegrafTemplates = map[string][]string{
 	"host_linux": {}, "vsphere": {"endpoint"}, "snmp_v3": {"address", "username"},
 	"probe_http": {"url"}, "probe_tcp": {"address", "port"},
 	"probe_service": {"url", "resolver", "record_type", "expected_http_status", "certificate_warning_days", "tls_trust"},
+	"flow_ipfix":    {"listen_ip", "port", "exporter_ip", "observation_domain_id", "template_id", "sampling_status"},
 }
 
 func collectorDefinitionHash(definition Object) string {
@@ -102,6 +103,11 @@ func collectorSettings(template, text string) (Object, error) {
 	}
 	if template == "probe_service" {
 		if err := validateServiceProbeSettings(settings); err != nil {
+			return nil, err
+		}
+	}
+	if template == "flow_ipfix" {
+		if err := validateFlowSettings(settings); err != nil {
 			return nil, err
 		}
 	}
@@ -227,14 +233,30 @@ func renderTelegraf(origin string, connector, config Object, dev bool) string {
 		fmt.Fprintf(&body, "[[inputs.net_response]]\n  protocol = \"tcp\"\n  address = %s\n  timeout = \"5s\"\n", strconv.Quote(net.JoinHostPort(Str(settings, "address"), Str(settings, "port"))))
 	case "probe_service":
 		body.WriteString(renderServiceProbe(settings))
+	case "flow_ipfix":
+		body.WriteString(renderFlowInput(settings))
+	}
+	if Str(config, "template") == "flow_ipfix" {
+		body.WriteString("\n# Agent metrics retain the numeric ingress; flows use the dedicated record endpoint.\n")
 	}
 	fmt.Fprintf(&body, "\n[[outputs.http]]\n  url = %s\n  method = \"POST\"\n  timeout = \"10s\"\n  data_format = \"json\"\n  json_timestamp_units = \"1ns\"\n  use_batch_format = true\n", strconv.Quote(strings.TrimSuffix(origin, "/")+"/api/v1/ingest/"+Str(connector, "id")+"/telegraf"))
 	if !dev {
 		body.WriteString("  tls_ca = \"/etc/telegraf/noc-ca.pem\"\n  insecure_skip_verify = false\n")
 	}
 	body.WriteString("  [outputs.http.headers]\n    Content-Type = \"application/json\"\n    Authorization = \"Bearer ${NOC_INGRESS_TOKEN}\"\n")
+	if Str(config, "template") == "flow_ipfix" {
+		text := body.String()
+		text = strings.Replace(text, "[[outputs.http]]\n", "[[outputs.http]]\n  namepass = [\"internal_*\"]\n", 1)
+		body.Reset()
+		body.WriteString(text)
+		fmt.Fprintf(&body, "\n[[outputs.http]]\n  namepass = [\"netflow\"]\n  url = %s\n  method = \"POST\"\n  timeout = \"10s\"\n  data_format = \"json\"\n  json_timestamp_units = \"1ns\"\n  use_batch_format = true\n", strconv.Quote(strings.TrimSuffix(origin, "/")+"/api/v1/ingest/"+Str(connector, "id")+"/flows"))
+		if !dev {
+			body.WriteString("  tls_ca = \"/etc/telegraf/noc-ca.pem\"\n  insecure_skip_verify = false\n")
+		}
+		body.WriteString("  [outputs.http.headers]\n    Content-Type = \"application/json\"\n    Authorization = \"Bearer ${NOC_INGRESS_TOKEN}\"\n")
+	}
 	configText := body.String()
-	if Str(config, "template") == "probe_service" {
+	if Str(config, "template") == "probe_service" || Str(config, "template") == "flow_ipfix" {
 		configText = strings.Replace(configText, "omit_hostname = false", "omit_hostname = true", 1)
 	}
 	return configText

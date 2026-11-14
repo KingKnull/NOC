@@ -277,3 +277,74 @@ func TestLogAuthenticationScopeAndQueryAbuse(t *testing.T) {
 		t.Fatal(usage, err)
 	}
 }
+
+func TestLogRuleIncidentAndEvidenceWorkflow(t *testing.T) {
+	f, _ := newLogsFixture(t)
+	source, token := enabledLogSource(t, f)
+	now := time.Now().UTC().Add(-2 * time.Minute)
+	for _, producer := range []string{"ssh-1", "ssh-2"} {
+		w := logIngestTest(f, token, Object{"source_id": Str(source, "id"), "event_id": producer, "event": Object{"timestamp": Stamp(now), "hostname": "server01", "message": "Failed password for alice from 192.0.2.9 port 22 ssh2"}})
+		if w.Code != 202 {
+			t.Fatal(w.Code, w.Body.String())
+		}
+	}
+	if err := f.s.logCycle(context.Background(), CoreWorkspace); err != nil {
+		t.Fatal(err)
+	}
+	rule := logintel.Rule{ID: "ignored-client-id", Name: "Repeated SSH failures", Description: "Two failures on a host", Version: 1, Status: "draft", Type: "count", Query: "event.action:ssh_login AND event.outcome:failure", GroupBy: []string{"hostname"}, Threshold: 2, WindowSeconds: 600, IntervalSeconds: 60, CooldownSeconds: 3600, AllowedLatenessSeconds: 600, Severity: "critical", CreateIncident: true}
+	base := "/api/v1/workspaces/" + CoreWorkspace + "/logs"
+	w := f.do("POST", base+"/rules", Object{"definition": rule, "site": Str(source, "site")}, 0, true)
+	if w.Code != 201 {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	record := decodeObject(t, w)
+	w = f.do("POST", base+"/rules/"+Str(record, "id")+"/test", Object{"from": Stamp(now.Add(-time.Minute)), "to": Stamp(now.Add(time.Minute))}, Num(record, "version"), true)
+	if w.Code != 200 {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	result := decodeObject(t, w)
+	if result["complete"] != true {
+		t.Fatal(result)
+	}
+	w = f.do("GET", base+"/rules/"+Str(record, "id"), nil, 0, true)
+	record = decodeObject(t, w)
+	reviewer, cookie := logsReviewer(t, f)
+	w = logDoAs(f, reviewer, cookie, "POST", base+"/rules/"+Str(record, "id")+"/enable", Object{"reason": "reviewed historical test"}, Num(record, "version"))
+	if w.Code != 200 {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	record = decodeObject(t, w)
+	f.store.Clock = func() time.Time { return time.Now().Add(12 * time.Minute) }
+	if err := f.s.executeLogRule(context.Background(), CoreWorkspace, record); err != nil {
+		t.Fatal(err)
+	}
+	var incident Object
+	err := f.store.With(context.Background(), CoreWorkspace, func(tx *Tx) error {
+		var err error
+		incident, err = tx.Find(context.Background(), "incidents", Object{"log_rule_id": Str(record, "id")})
+		return err
+	})
+	if err != nil {
+		t.Fatal("rule did not create incident", err)
+	}
+	id := logEventID(CoreWorkspace, Str(source, "id"), "ssh-1")
+	w = f.do("POST", base+"/evidence", Object{"incident_id": Str(incident, "id"), "event_ids": []string{id}, "reason": "preserve authentication finding", "custody_reference": "case-test"}, 0, true)
+	if w.Code != 201 {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	preserved := decodeObject(t, w)
+	if err = f.s.Logs.Journal.Delete(context.Background(), CoreWorkspace, id); err != nil {
+		t.Fatal(err)
+	}
+	w = f.do("GET", base+"/evidence/"+Str(preserved, "id")+"/download", nil, 0, true)
+	if w.Code != 200 {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	bundle, err := logintel.ParseEvidence(w.Body.Bytes())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = logintel.VerifyEvidence(bundle, Str(preserved, "manifest_sha256")); err != nil {
+		t.Fatal(err)
+	}
+}

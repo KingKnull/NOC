@@ -1,0 +1,73 @@
+"""Implemented Log Intelligence routes; imported by the central API generator."""
+
+def add_log_api(contract):
+    paths, schemas = contract["paths"], contract["components"]["schemas"]
+    string = {"type": "string"}
+    uuid = {"type": "string", "format": "uuid"}
+    date = {"type": "string", "format": "date-time"}
+    obj = {"type": "object", "additionalProperties": True}
+    def ref(name): return {"$ref": "#/components/schemas/" + name}
+    def parameter(name, where="path", schema=None, required=True):
+        return {"name": name, "in": where, "required": required, "schema": schema or string}
+    def response(schema): return {"description": "Successful operation", "content": {"application/json": {"schema": schema}}}
+    def operation(identity, description, params, result=None, request=None, status="200", collector=False):
+        op = {"operationId": identity, "summary": description, "parameters": params,
+              "security": [{"connectorBearer" if collector else "sessionCookie": []}],
+              "responses": {status: response(result or obj)}}
+        for code, detail in [("400", "Invalid bounded input"), ("401", "Authentication failed"), ("403", "Current permission or CSRF denied"), ("404", "Unavailable in current scope"), ("409", "Identity or integrity conflict"), ("412", "Current resource version changed"), ("503", "Module or dependency unavailable")]:
+            op["responses"][code] = {"description": detail, "content": {"application/json": {"schema": ref("Problem")}}}
+        if request:
+            op["requestBody"] = {"required": True, "content": {"application/json": {"schema": request}}}
+        return op
+    contract["components"]["securitySchemes"].setdefault("connectorBearer", {"type": "http", "scheme": "bearer", "description": "Current existing connector credential; source identity determines workspace/site."})
+    event_props = {name: string for name in ["event_id", "workspace_id", "site", "source_id", "source_name", "source_type", "asset_id", "hostname", "source_ip", "destination_ip", "transport_peer_ip", "severity", "application", "service", "process_name", "process_id", "user_name", "event_category", "event_action", "event_outcome", "event_code", "message", "raw_message", "raw_sha256", "parser_name", "parser_version", "parse_status"]}
+    event_props.update({name: date for name in ["timestamp", "observed_timestamp", "received_timestamp"]})
+    event_props.update({name: {"type": "integer"} for name in ["schema_version", "facility", "severity_code", "priority"]})
+    event_props.update({"structured_fields": obj, "ingestion_metadata": obj})
+    schemas["NormalizedLogEvent"] = {"type": "object", "properties": event_props, "description": "Masked normalized search projection. Original byte payload is excluded; restricted original retrieval is separate."}
+    schemas["LogSearchResult"] = {"type": "object", "properties": {"events": {"type": "array", "maxItems": 200, "items": ref("NormalizedLogEvent")}, "next_cursor": string, "count": {"type": "integer"}, "count_exact": {"type": "boolean"}, "complete": {"type": "boolean"}, "as_of": date, "duration_ms": {"type": "integer"}}}
+    item = {"type": "object", "additionalProperties": False, "required": ["event_id"], "properties": {"event_id": {"type": "string", "minLength": 1, "maxLength": 256}, "raw_message": {"type": "string", "maxLength": 65536}, "event": obj}, "description": "Supply raw_message or event. Distinct producer identities preserve identical legitimate messages; conflicting identity reuse is rejected."}
+    ingest_body = {"type": "object", "additionalProperties": False, "required": ["source_id"], "properties": {"source_id": uuid, "events": {"type": "array", "minItems": 1, "maxItems": 256, "items": item}, **item["properties"]}, "description": "Use a single item or events array; do not mix. Maximum outer request 1 MiB, individual original 64 KiB."}
+    for route in ["/api/v1/logs/ingest", "/api/v1/logs/ingest/batch"]:
+        op = operation("ingestLog" + ("Batch" if route.endswith("batch") else "Event"), "Durable encrypted journal and committed receipt acceptance; search indexing is asynchronous.", [], request=ingest_body, status="202", collector=True)
+        op["responses"]["207"] = response({"type": "object", "properties": {"items": {"type": "array", "items": obj}, "accepted": {"type": "integer"}, "rejected": {"type": "integer"}, "acceptance": string}})
+        paths[route] = {"post": op}
+    base = "/api/v1/workspaces/{ws}/logs"
+    workspace = [parameter("ws", schema=uuid)]
+    mutation = workspace + [parameter("X-CSRF-Token", "header")]
+    versioned = mutation + [parameter("id", schema=uuid), parameter("If-Match", "header")]
+    search_params = workspace + [parameter(name, "query", schema, False) for name, schema in [("q", {"type": "string", "maxLength": 4096}), ("from", date), ("to", date), ("as_of", date), ("limit", {"type": "integer", "minimum": 1, "maximum": 200}), ("cursor", string), ("case_sensitive", {"type": "boolean"}), ("ascending", {"type": "boolean"}), ("saved_search_id", uuid)]]
+    paths[base + "/search"] = {"get": operation("searchLogs", "Authorized AETHER query; positive time window up to 31 days, default last hour. Cursor binds query, scope and receipt-time cutoff; backend replay is not a transactional snapshot.", search_params, ref("LogSearchResult"))}
+    export = operation("exportLogs", "Current engineer permission and audit; bounded page export. A next cursor means more results exist.", search_params + [parameter("format", "query", {"enum": ["csv", "json"]}, True)], ref("LogSearchResult"))
+    export["responses"]["200"]["content"]["text/csv"] = {"schema": {"type": "string"}}
+    paths[base + "/export"] = {"get": export}
+    paths[base + "/events/{id}"] = {"get": operation("logEvent", "Current workspace/site authorized normalized event inspection.", workspace + [parameter("id", schema=uuid)], ref("NormalizedLogEvent"))}
+    paths[base + "/events/{id}/original"] = {"get": operation("logOriginal", "Current audit permission; exact protected original base64 plus checksum, audited and no-store.", workspace + [parameter("id", schema=uuid)])}
+    for section in ["health", "catalogue"]:
+        paths[base + "/" + section] = {"get": operation("logs" + section.title(), "Current authorized log " + section + "; unavailable components are explicit.", workspace)}
+    for section in ["overview", "volume", "sources"]:
+        paths[base + "/analytics/" + section] = {"get": operation("logAnalytics" + section.title(), "Exact stored-event analytics within bounded aggregation budget.", search_params)}
+    config_bodies = {
+        "sources": {"type": "object", "additionalProperties": False, "required": ["name", "source_type", "site"], "properties": {**{name: string for name in ["name", "source_type", "site", "asset_id", "timezone", "description"]}, "redactions": {"type": "array", "items": obj}, "data_capabilities": {"type": "array", "items": string}}},
+        "rules": {"type": "object", "additionalProperties": False, "required": ["definition"], "properties": {"site": string, "catalogue_id": string, "definition": obj}},
+        "saved-searches": {"type": "object", "additionalProperties": False, "required": ["name", "query", "sharing"], "properties": {**{name: string for name in ["name", "query", "site", "description"]}, "sharing": {"enum": ["private", "workspace"]}, "favorite": {"type": "boolean"}}},
+        "retention": {"type": "object", "additionalProperties": False, "required": ["days", "reason"], "properties": {**{name: string for name in ["name", "site", "source_type", "severity", "reason"]}, "days": {"type": "integer", "minimum": 1, "maximum": 3650}}}}
+    for section in ["sources", "rules", "saved-searches", "retention", "receipts", "detections", "evidence", "search-history"]:
+        description = "Current scoped log metadata; private history and saved searches require owner/sharing permission."
+        paths[base + "/" + section] = {"get": operation("listLogs" + section.title().replace("-", ""), description, workspace + [parameter("cursor", "query", uuid, False)])}
+        paths[base + "/" + section + "/{id}"] = {"get": operation("getLogs" + section.title().replace("-", ""), description, workspace + [parameter("id", schema=uuid)])}
+        if section in config_bodies:
+            paths[base + "/" + section]["post"] = operation("createLogs" + section.title().replace("-", ""), "Current configuration authority; source creation returns one-time existing connector credential. Saved searches use write authority.", mutation, request=config_bodies[section], status="201")
+            paths[base + "/" + section + "/{id}"].update({"put": operation("updateLogs" + section.title().replace("-", ""), "Current revision required; active rules/sources must be disabled before editing.", versioned, request=config_bodies[section]), "delete": operation("archiveLogs" + section.title().replace("-", ""), "Soft archive retains history; current revision required.", versioned)})
+            paths[base + "/" + section + "/{id}/history"] = {"get": operation("historyLogs" + section.title().replace("-", ""), "Retained configuration revisions, bounded latest 100 entries.", workspace + [parameter("id", schema=uuid)])}
+    review_body = {"type": "object", "required": ["reason"], "properties": {"reason": {"type": "string", "minLength": 1, "maxLength": 2048}}}
+    for section in ["sources", "rules", "retention"]:
+        for action in ["enable", "disable", "archive"] + (["testing"] if section == "rules" else []):
+            detail = "Current independent source/rule review and exact version; original proposer must remain eligible. Rule activation requires a complete historical test."
+            if section == "retention" and action == "enable": detail = "Currently rejects enable: indexed selective retention is not commissioned. A policy draft does not enforce deletion."
+            paths[base + "/" + section + "/{id}/" + action] = {"post": operation("logs" + section.title() + action.title(), detail, versioned, request=review_body)}
+    paths[base + "/rules/{id}/test"] = {"post": operation("testLogRule", "Side-effect-free historical event evaluation; current implementation requires range within rule window and at most 24 hours. Saves test metadata; creates no incidents or pages.", mutation + [parameter("id", schema=uuid)], request={"type": "object", "additionalProperties": False, "required": ["from", "to"], "properties": {"from": date, "to": date}})}
+    paths[base + "/evidence"]["post"] = operation("preserveLogEvidence", "Current configure authority; selected exact originals copied to separate encrypted evidence namespace. Completeness is selected_ids_only.", mutation, request={"type": "object", "additionalProperties": False, "required": ["incident_id", "event_ids", "reason"], "properties": {"incident_id": uuid, "event_ids": {"type": "array", "minItems": 1, "maxItems": 100, "uniqueItems": True, "items": uuid}, "reason": string, "custody_reference": string}}, status="201")
+    paths[base + "/evidence/{id}/download"] = {"get": operation("exportLogEvidence", "Current audit authority; verifies against recorded manifest, exports exact sensitive evidence and records audit. Independent verification requires a separately trusted digest.", workspace + [parameter("id", schema=uuid)])}
+    paths[base + "/investigations/{id}"] = {"get": operation("logInvestigation", "Current incident/site authority; bounded linked logs and operator timeline with explicit completeness.", workspace + [parameter("id", schema=uuid)])}
+    paths[base + "/investigations/{id}/link"] = {"post": operation("linkIncidentLogs", "Current incident revision and write authority; every log must match incident site.", versioned, request={"type": "object", "additionalProperties": False, "required": ["event_ids", "reason"], "properties": {"event_ids": {"type": "array", "minItems": 1, "maxItems": 100, "items": uuid}, "reason": string}})}

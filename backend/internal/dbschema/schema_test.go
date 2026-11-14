@@ -11,7 +11,7 @@ import (
 func TestDeclaredCheckpointBridgesRejectDowngradeAndUnknownVersions(t *testing.T) {
 	for source := 0; source <= Current+2; source++ {
 		for target := 0; target <= Current+2; target++ {
-			want := source >= 18 && source <= 21 && target >= source && target <= 21
+			want := source >= 18 && source <= Current && target >= source && target <= Current
 			if CheckpointCompatible(source, target) != want {
 				t.Fatalf("checkpoint bridge %d -> %d: expected %v", source, target, want)
 			}

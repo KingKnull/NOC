@@ -1,0 +1,186 @@
+/* Operational controls keep their targets and focus at small viewports.
+   Load after typography.css; typography tokens and table density stay shared. */
+
+.app-shell .topbar {
+  column-gap: 20px;
+  row-gap: 8px;
+  padding-block: 8px;
+}
+
+.app-shell .breadcrumb {
+  min-inline-size: 0;
+  flex: 1 1 18rem;
+}
+
+.app-shell .breadcrumb > span {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-shell .breadcrumb > svg {
+  flex-shrink: 0;
+}
+
+.app-shell .topbar-actions {
+  min-inline-size: 0;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.app-shell .command-trigger {
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  justify-content: center;
+}
+
+.app-shell .sidebar {
+  max-block-size: 100dvh;
+}
+
+.app-shell .sidebar nav {
+  min-block-size: 0;
+  padding: 4px;
+  margin-inline: -4px;
+  overscroll-behavior: contain;
+}
+
+.app-shell .sidebar-footer {
+  padding-block-end: env(safe-area-inset-bottom, 0px);
+}
+
+.app-shell :is(.nav-item, .nav-subitem),
+.app-shell .workspace-picker select,
+.app-shell .heading-actions .button,
+.app-shell .saved-view-controls :is(input, select, .button),
+.app-shell .shared-view-manager :is(select, .button),
+.app-shell .sort-control select,
+.app-shell .table-search-clear,
+.app-shell .saved-view-management summary {
+  min-block-size: 44px;
+}
+
+.app-shell .workspace-picker select {
+  block-size: auto;
+}
+
+.app-shell .table-search-clear {
+  flex-basis: 44px;
+  inline-size: 44px;
+}
+
+.app-shell .table-scroll {
+  max-inline-size: 100%;
+  overscroll-behavior-inline: contain;
+}
+
+.app-shell :is(button, a, input, select, textarea, summary):focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+  scroll-margin-block: 6rem;
+}
+
+/* Inset focus stays visible at the clipped edge of a scrollable data table. */
+.app-shell .table-scroll :is(button, input):focus-visible {
+  outline-offset: 0;
+}
+
+.app-shell .table-scroll:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: -3px;
+}
+
+.app-shell .modal {
+  max-block-size: min(85dvh, calc(100dvh - 32px));
+  overscroll-behavior: contain;
+  background: var(--surface);
+  border-color: var(--border);
+}
+
+.app-shell .modal > header {
+  gap: 16px;
+  align-items: flex-start;
+}
+
+.app-shell .modal > header h2 {
+  min-inline-size: 0;
+}
+
+.app-shell .resource-form footer,
+.app-shell .heading-actions {
+  flex-wrap: wrap;
+}
+
+@media (max-width: 960px) {
+  .app-shell .topbar-actions {
+    flex: 1 1 100%;
+    justify-content: flex-start;
+  }
+}
+
+@media (max-width: 720px) {
+  .app-shell .topbar {
+    padding-inline: 14px;
+  }
+
+  .app-shell .breadcrumb {
+    flex-basis: 100%;
+  }
+
+  .app-shell .connection-state {
+    flex: 1 1 100%;
+    min-block-size: 28px;
+  }
+
+  .app-shell .page-heading {
+    gap: 16px;
+  }
+
+  .app-shell .page-heading > div:first-child {
+    min-inline-size: 0;
+    flex: 1 1 100%;
+  }
+
+  .app-shell .page-heading p {
+    max-inline-size: 48ch;
+  }
+
+  .app-shell .heading-actions {
+    flex-direction: row;
+  }
+
+  .app-shell .modal {
+    padding: 16px;
+    inline-size: calc(100% - 24px);
+    max-inline-size: 640px;
+    max-block-size: calc(100dvh - 24px);
+  }
+
+  .app-shell .resource-form footer .button {
+    flex: 1 1 8rem;
+  }
+
+  .app-shell .toast {
+    bottom: max(16px, env(safe-area-inset-bottom, 0px));
+  }
+}
+
+@media (forced-colors: active) {
+  .app-shell :is(button, a, input, select, textarea, summary):focus-visible,
+  .app-shell .table-scroll:focus-visible {
+    outline-color: Highlight;
+  }
+
+  .app-shell .nav-item.active,
+  .app-shell .nav-subitem.active {
+    border: 1px solid Highlight;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-shell :is(.sidebar, .nav-mode-arrow, .skip-link),
+  .app-shell :is(button, a) {
+    transition: none;
+  }
+}

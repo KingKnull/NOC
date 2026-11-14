@@ -82,7 +82,7 @@ def wait(predicate, timeout=15, process=None):
     raise AssertionError('controlled observation deadline exceeded')
 
 
-def inventory(path):
+def inventory(path, allow_empty=False):
     files = {}
     total = 0
     for source in sorted(path.rglob('*')):
@@ -93,7 +93,7 @@ def inventory(path):
             if len(files) >= 1024 or total > 32 << 20:
                 raise AssertionError('native WAL inventory exceeded budget')
             files[str(source.relative_to(path))] = sha(source)
-    if not files or total <= 0:
+    if not allow_empty and (not files or total <= 0):
         raise AssertionError('nonempty original WAL required')
     return files
 
@@ -433,6 +433,19 @@ sys.exit(75)
                 except ProcessLookupError:
                     pass
                 os.close(child_fd)
+            # Failure evidence must survive removal of the disposable tmpfs,
+            # including a guard deadline failure before the normal archive.
+            try:
+                failed_wal = inventory(spool, allow_empty=True)
+                retained = work/'native-after-case.tar'
+                with tarfile.open(retained, mode='x') as archive:
+                    for name in sorted(failed_wal):
+                        archive.add(spool/name, arcname=name, recursive=False)
+                record['final_native_sha256'] = failed_wal
+                record['final_native_archive_sha256'] = sha(retained)
+                record['final_managed_state'] = host.status(config, binding, control)
+            except Exception as error:
+                record['final_diagnostic_error'] = str(error)
 
 
 def inside(args):
@@ -550,6 +563,7 @@ def outside(args):
                 for suffix, source in [('case-'+mode+'.json', work/'case.json'),
                                        ('case-'+mode+'.log', work/'collector.log'),
                                        ('case-'+mode+'.native.tar', work/'native-before-resume.tar'),
+                                       ('case-'+mode+'.final-native.tar', work/'native-after-case.tar'),
                                        ('case-'+mode+'.accepted.jsonl', work/'accepted.jsonl'),
                                        ('case-'+mode+'.offline.json', work/'offline.json')]:
                     if source.exists():

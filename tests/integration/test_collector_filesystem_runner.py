@@ -19,6 +19,15 @@ def metric():
 
 
 class FilesystemEvidence(unittest.TestCase):
+    def test_final_diagnostics_preserve_zero_byte_native_files(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            segment = root/'00000000000000000001'
+            segment.write_bytes(b'')
+            with self.assertRaises(AssertionError):
+                RUNNER.inventory(root)
+            self.assertEqual(RUNNER.inventory(root, allow_empty=True), {segment.name: RUNNER.sha(segment)})
+
     def test_incomplete_or_failed_recovery_cannot_qualify_combined_run(self):
         cases = [{'container_exit_code': 0, 'case': {'mode': mode, 'kernel_exhaustion': {'errno': 28},
                   'unacknowledged_original_batch_recovered': True}} for mode in ('bytes', 'inodes')]
