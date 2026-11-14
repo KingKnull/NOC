@@ -490,34 +490,47 @@ def validate_stages(stages, run_id, manifest, started_at, finished_at, telegraf_
 
 
 def interpret_go_events(output, returncode, *, run_id=None, source_manifest_sha256=None,
-                        started_at=0, finished_at=0, telegraf_hash=None):
+                        started_at=0, finished_at=0, telegraf_hash=None,
+                        test=None, validator=None):
     """Validate current process evidence; source fixtures never qualify a live gate."""
+    test = TEST if test is None else test
+    validator = validate_stages if validator is None else validator
     stages, test_runs, test_passes, package_passes, failures = [],0,0,0,[]
     if len(output.encode('utf-8')) > 16 << 20: return [],['Go evidence exceeded runner budget']
     active=False
+    pending=''
     for line in output.splitlines():
         try:
             event=strict_json(line); require(isinstance(event,dict),'invalid event')
             require(event.get('Package')==PACKAGE,'unexpected Go package')
             action=event.get('Action')
-            if event.get('Test') not in (None,TEST): failures.append('unexpected Go test in evidence stream')
-            if action=='run' and event.get('Test')==TEST:
+            if event.get('Test') not in (None,test): failures.append('unexpected Go test in evidence stream')
+            if action=='run' and event.get('Test')==test:
                 test_runs+=1;active=True
             if action in ('fail','skip','build-fail'): failures.append('Go test failure/skip; no component qualification')
             if action=='pass':
-                if event.get('Test')==TEST: test_passes+=1;active=False
+                require(not pending, 'incomplete Go output line at test completion')
+                if event.get('Test')==test: test_passes+=1;active=False
                 elif 'Test' not in event:
                     package_passes+=1
                     require(test_passes==1,'package pass precedes test completion')
-            if action=='output' and MARKER in event.get('Output',''):
-                require(active and event.get('Test')==TEST,'stage outside exact active test')
-                record=strict_json(event['Output'].split(MARKER,1)[1].strip())
-                require(isinstance(record,dict),'invalid stage record')
-                stages.append(record)
+            if action=='output' and event.get('Test')==test:
+                require(active and isinstance(event.get('Output'),str), 'output outside exact active test')
+                pending += event['Output']
+                require(len(pending.encode('utf-8')) <= 16 << 20, 'Go output line exceeded budget')
+                while '\n' in pending:
+                    message,pending=pending.split('\n',1)
+                    if MARKER in message:
+                        record=strict_json(message.split(MARKER,1)[1].strip())
+                        require(isinstance(record,dict),'invalid stage record')
+                        stages.append(record)
+            elif action=='output' and MARKER in event.get('Output',''):
+                raise EvidenceError('stage outside exact active test')
         except (ValueError,TypeError,KeyError,OverflowError): failures.append('invalid Go JSON or monitoring stage stream')
     if returncode!=0: failures.append('Go command failed')
+    if pending: failures.append('incomplete Go output line; no component qualification')
     if test_runs!=1 or test_passes!=1 or package_passes!=1: failures.append('exact uncached live test and package passes required')
-    try: validate_stages(stages,run_id,source_manifest_sha256,started_at,finished_at,telegraf_hash)
+    try: validator(stages,run_id,source_manifest_sha256,started_at,finished_at,telegraf_hash)
     except (ValueError,TypeError,KeyError,OverflowError) as error:
         failures.append(str(error) if isinstance(error,EvidenceError) else 'incomplete or invalid stage evidence')
     return stages,sorted(set(failures))
@@ -655,7 +668,48 @@ def read_process_output(process, timeout=360, max_stdout=16<<20, max_stderr=1<<2
     return decoded, metadata, problems
 
 
-def main(argv=None):
+def safe_test_diagnostics(output, test):
+    """Retain only complete literal test failures, never dynamic messages."""
+    literals = set()
+    for path in (ROOT / 'backend/internal/platform').glob('*live_test.go'):
+        literals.update(re.findall(r't\.(?:Fatal|Error)\("([^"\\\n]+)"\)', path.read_text()))
+    messages = set()
+    for line in output.splitlines():
+        try:
+            event = strict_json(line)
+            if event.get('Test') != test or event.get('Action') != 'output':
+                continue
+            for literal in literals:
+                if event.get('Output', '').rstrip().endswith(': ' + literal):
+                    messages.add(literal)
+        except (ValueError, TypeError, AttributeError):
+            continue
+    return sorted(messages)
+
+
+def safe_http_diagnostics(output, test):
+    failures, sample_codes = set(), set()
+    normalizer_messages = set(re.findall(r'invalidTelegraf\("[a-z_]+", "([^"\\\n]+)"\)',
+        (ROOT / 'backend/internal/platform/collectors.go').read_text()))
+    for line in output.splitlines():
+        try:
+            event = strict_json(line)
+            if event.get('Test') != test or event.get('Action') != 'output':
+                continue
+            message = event.get('Output', '')
+            for expected, received, code in re.findall(r'expected (\d{3}), received (\d{3}) \(([a-z0-9_]{1,64})\)', message):
+                failures.add((int(expected), int(received), code))
+            if 'NOC_LAB_SAMPLE_FAILURE ' in message:
+                literal = message.split('NOC_LAB_SAMPLE_FAILURE ', 1)[1].strip()
+                if literal in normalizer_messages:
+                    sample_codes.add(literal)
+        except (ValueError, TypeError, AttributeError):
+            continue
+    return sorted(failures), sorted(sample_codes)
+
+
+def main(argv=None, *, test=TEST, scope=SCOPE, validator=None,
+         format_name='monitoring-loop-run-v2', extra_sources=(), limitations=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--run", action="store_true", help="execute against explicitly opted-in disposable services")
     parser.add_argument("--evidence", type=Path, required=True, help="new JSON evidence path; existing records are preserved")
@@ -664,26 +718,31 @@ def main(argv=None):
         parser.error("evidence path already exists; choose a new record")
     environment, secret_errors = lab_environment(os.environ)
     source_errors=[]; sources={}; binaries={}
-    try: sources=source_hashes();binaries=binary_hashes(environment)
+    def selected_sources():
+        hashes = source_hashes()
+        for path in extra_sources:
+            hashes[str(path.relative_to(ROOT))] = file_digest(path)
+        return hashes
+    try: sources=selected_sources();binaries=binary_hashes(environment)
     except (OSError,ValueError): source_errors.append('source/executable identity unavailable')
     run_id=secrets.token_hex(32)
     manifest=sha(go_json(sources))
     environment['NOC_MONITORING_LOOP_RUN_ID']=run_id
     environment['NOC_MONITORING_LOOP_SOURCE_SHA256']=manifest
     record = {
-        "format":"monitoring-loop-run-v2",
+        "format":format_name,
         "run_id":run_id,
         "source_manifest_sha256":manifest,
         "executable_sha256":binaries,
         "recorded_at": dt.datetime.now(dt.timezone.utc).isoformat(),
-        "scope": SCOPE,
+        "scope": scope,
         "status": "not_executed",
         "live_test_executed": False,
         "command_attempted": False,
         "component_path_passed": False,
         "full_g1_accepted": False,
         "production_ready": False,
-        "limitations": [
+        "limitations": limitations if limitations is not None else [
             "Controlled HTTP target, test-only gateway and SQL fixture identities",
             "No independently confirmed human delivery or real service/device recovery",
             "Ephemeral TLS certificate, accelerated collector cadence and sampled windows",
@@ -699,7 +758,7 @@ def main(argv=None):
     code = 2
     if args.run and not record["blocking_conditions"]:
         command = [go_executable(environment), "test", "./internal/platform",
-                   "-run", "^" + TEST + "$", "-count=1", "-timeout=5m", "-json"]
+                   "-run", "^" + test + "$", "-count=1", "-timeout=5m", "-json"]
         record["command_attempted"] = True
         started_at=time.time_ns()
         record["command_started_at_ns"]=started_at
@@ -712,17 +771,25 @@ def main(argv=None):
             finished_at=time.time_ns()
             record["command_finished_at_ns"]=finished_at
             record["pipe_metadata"]=pipe_metadata
+            failure_locations = set()
             for line in output.splitlines():
                 try:
                     event = json.loads(line)
-                    if isinstance(event, dict) and event.get("Action") == "run" and event.get("Test") == TEST:
+                    if isinstance(event, dict) and event.get("Action") == "run" and event.get("Test") == test:
                         record["live_test_executed"] = True
+                    if isinstance(event, dict) and event.get('Test') == test:
+                        failure_locations.update(re.findall(r'\b([a-zA-Z0-9_]+_test\.go:\d+):', event.get('Output', '')))
                 except (ValueError, TypeError):
                     pass
-            record["stages"], errors = interpret_go_events(output, process.returncode,run_id=run_id,source_manifest_sha256=manifest,started_at=started_at,finished_at=finished_at,telegraf_hash=binaries['telegraf']['sha256'])
+            # Locations are useful for failed tests without retaining messages,
+            # DSNs, environment values or raw subprocess output.
+            record['test_source_locations'] = sorted(failure_locations)
+            record['test_failure_literals'] = safe_test_diagnostics(output, test)
+            record['test_http_failures'], record['test_sample_failure_literals'] = safe_http_diagnostics(output, test)
+            record["stages"], errors = interpret_go_events(output, process.returncode,run_id=run_id,source_manifest_sha256=manifest,started_at=started_at,finished_at=finished_at,telegraf_hash=binaries['telegraf']['sha256'],test=test,validator=validator)
             errors+=pipe_errors
             try:
-                after_sources,after_binaries=source_hashes(),binary_hashes(environment)
+                after_sources,after_binaries=selected_sources(),binary_hashes(environment)
                 record['source_sha256_after']=after_sources
                 record['executable_sha256_after']=after_binaries
                 if after_sources!=sources or after_binaries!=binaries: errors.append('source/executable changed during execution; evidence invalidated')
@@ -754,6 +821,12 @@ def main(argv=None):
     print(record["status"] + ": " + str(args.evidence))
     for problem in record["blocking_conditions"]:
         print("  " + problem)
+    for literal in record.get('test_failure_literals', []):
+        print('  test: ' + literal)
+    for expected, received, code in record.get('test_http_failures', []):
+        print(f'  HTTP: expected {expected}, received {received} ({code})')
+    for literal in record.get('test_sample_failure_literals', []):
+        print('  sample: ' + literal)
     return code
 
 

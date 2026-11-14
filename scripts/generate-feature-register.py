@@ -14,8 +14,9 @@ OUTPUT = ROOT / "docs/feature-register"
 
 def assemble(source):
     features, seen = [], set()
-    if source.get("audit_report"):
-        assert (ROOT / source["audit_report"]).is_file(), "Missing source audit report"
+    for field in ("audit_report", "decision_audit_report"):
+        if source.get(field):
+            assert (ROOT / source[field]).is_file(), f"Missing {field}"
     columns = source["columns"]
     required = {"id", "feature", "implementation", "priority", "milestone", "complexity", "missing_functionality", "acceptance_criteria", "data_requirement"}
     assert len(columns) == len(required) and set(columns) == required, "Catalogue columns changed without updating the register contract"
@@ -91,6 +92,8 @@ def assemble(source):
             "last_updated": source.get("last_updated", source["review_date"]),
             "validation_record": source.get("validation_record", "artifacts/verification/enterprise-feature-register-020.json"),
             "audit_report": source.get("audit_report"),
+            "decision_audit_report": source.get("decision_audit_report"),
+            "decision_audit_date": source.get("decision_audit_date"),
             "evidence_policy": source["evidence_policy"], "classification": source["classification"],
             "complexity_scale": source["complexity_scale"], "audit_corrections": source["audit_corrections"],
             "lab_candidate": source["lab_candidate"], "features": features}
@@ -99,7 +102,7 @@ def assemble(source):
 def markdown(register):
     features = register["features"]
     counts = {state: sum(feature["implementation"] == state for feature in features) for state in ["implemented", "partial", "missing"]}
-    text = ["# AETHER ATLAS — Enterprise Feature Gap Register v1.0", "", f"Source review: {register['review_date']}; latest catalogue update: {register['last_updated']}. Production readiness is not established.", "", register["scope"], "",
+    text = ["# AETHER ATLAS — Enterprise Feature Gap Register v1.0", "", f"Initial catalogue source review: {register['review_date']}; latest catalogue update: {register['last_updated']}. Production readiness is not established.", "", register["scope"], "",
         f"This register contains **{len(features)} features**: {counts['implemented']} implemented foundations, {counts['partial']} partial implementations and {counts['missing']} missing features. All remain unqualified for their full declared release scope. Architectural gaps are an additional classification, not a fourth mutually exclusive implementation state.", "",
         "The [complete JSON](feature-register/enterprise-feature-gap-register.v1.json) and [CSV](feature-register/enterprise-feature-gap-register.v1.csv) contain every requested field for every row: dependencies, security, API/database work, acceptance, milestone, complexity, competitive reference and completion evidence. The [catalogue](feature-register/catalogue.json) is the editable source; regenerate with `python3 scripts/generate-feature-register.py` and verify with `python3 scripts/generate-feature-register.py --check`. The [current validation record](../" + register["validation_record"] + ") records artifact identities and the limits of these checks. The [initial 5 November validation](../artifacts/verification/enterprise-feature-register-020.json) remains historical evidence for that catalogue snapshot.", "",
         "## Evidence and scope rules", "", *["- " + rule for rule in register["evidence_policy"]], "",
@@ -124,6 +127,8 @@ def markdown(register):
     text += ["", "Priorities: " + "; ".join(f"{priority}: {sum(feature['priority'] == priority for feature in features)}" for priority in ["P0", "P1", "P2", "P3"]) + ". All full-scope qualification remains open.", ""]
     if register["audit_report"]:
         text += ["The [source audit](../" + register["audit_report"] + ") explains the five critical gap families, corrections to the supplied assessment and concrete qualification exits.", ""]
+    if register["decision_audit_report"]:
+        text += ["The [current project gap audit](../" + register["decision_audit_report"] + ") is the decision view checked on " + register["decision_audit_date"] + ". It verifies catalogue counts and selected source claims, records the current recovery schema incompatibility and fixes documentation drift. It does not rerun the test suite or qualify any release gate.", ""]
     text += ["## Feature inventory", ""]
     domains = list(dict.fromkeys(feature["functional_domain"] for feature in features))
     def cell(value): return str(value).replace("|", "\\|").replace("\n", " ")

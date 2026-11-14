@@ -85,7 +85,7 @@ with tempfile.TemporaryDirectory(prefix="noc-storage-smoke-") as temporary:
     cipher = b"NOC_TEST_ONLY_CIPHER_NOT_GPG:" + archive
     earlier = (now - timedelta(hours=1)).isoformat()
     backup_payload = dict(schema_version=1, kind="noc.logical-backup-source", id=uid,
-                          installation_id=uid, database_schema=20, database="synthetic", cluster_id="1",
+                          installation_id=uid, database_schema=21, database="synthetic", cluster_id="1",
                           postgresql_version=170000, wal_at_snapshot="0/A", started_at=earlier,
                           completed_at=earlier, captured_by="fixture", archive_sha256=sha(archive),
                           archive_size=len(archive), workspaces=[dict(id=uid, name="Synthetic", state="active",
@@ -93,7 +93,7 @@ with tempfile.TemporaryDirectory(prefix="noc-storage-smoke-") as temporary:
                           tables=[dict(name="workspaces", rows=1, sha256=sha(b"rows"))]))
     signed_backup = sign("noc.logical-backup-manifest", backup_payload)
     payload = dict(schema_version=1, kind="noc.encrypted-backup-source", id=uid, installation_id=uid,
-                   database_schema=20, backup_id=uid, backup_manifest_sha256=sha(signed_backup),
+                   database_schema=21, backup_id=uid, backup_manifest_sha256=sha(signed_backup),
                    archive_sha256=sha(archive), archive_size=len(archive), ciphertext_sha256=sha(cipher),
                    ciphertext_size=len(cipher), encryption="openpgp-symmetric-aes256-mdc", storage_key_id=key_id,
                    protected_at=at, protected_by="fixture", reason="Synthetic CLI trust/denial fixture only")

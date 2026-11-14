@@ -1,5 +1,7 @@
 # Signed recovery inspection and current target review
 
+14 November compatibility check: the current migration set ends at 021, while Go backup/recovery checks still require 020 and updated SQL gates require 021. The workflow below describes its original schema-020 scope and cannot qualify current-schema recovery. See the [compatibility blocker](RECOVERY_SCHEMA_COMPATIBILITY.md) before using these procedures.
+
 Schema 020 implements independently signed original restore inspections, complete all-workspace reconciliation reviews and fresh read-only comparison against a signed review. Review format 3 requires authenticated complete current-content archive provenance and its separately signed full restored-data inspection. These commands support F-031/F-032/F-044 and AC-19/AC-36. Neither acceptance scenario nor operational release is complete.
 
 The installation stays quarantined throughout. The supported scope is `complete_workspace_reconciliation_with_verified_original_rows`. The content proof covers the selected captured recovery point; later unarchived commits are outside it. Format 3 also requires [verified original row preservation](ORIGINAL_ROW_PRESERVATION.md) against a separate complete read-only reference restore. Live raw-history qualification, protected external custody, physical/PITR recovery, external dependencies and independently approved release remain unfinished gates.
@@ -115,7 +117,7 @@ bin/nocctl recovery-review-check "${noc_review_origins[@]}" \
 
 `recovery-review-verify` checks signature/format/domain/digest/key/clocks and the bounded assertion. It performs no origin or fresh database inspection. `recovery-review-seal` additionally authenticates all six origins and indexed checkpoints, including exact original/content inspection equality. `recovery-review-check` additionally recaptures current target state and compares complete fingerprints, workspace witnesses, bindings and durable gate. Capture/check have a 30-minute CLI deadline. Results use private exclusive files; existing files are refused.
 
-Formats 1 and 2 and their earlier scopes are rejected, even with valid signatures. Recapture through the complete content procedure. Adding fields or re-signing an old assertion does not establish an actual complete snapshot/restore. Format 3 is an artifact change; database schema 020 remains unchanged.
+Formats 1 and 2 and their earlier scopes are rejected, even with valid signatures. Recapture through the complete content procedure. Adding fields or re-signing an old assertion does not establish an actual complete snapshot/restore. Format 3 was an artifact change with no migration in that increment. The current migration set ends at 021, and [Go/SQL recovery compatibility](RECOVERY_SCHEMA_COMPATIBILITY.md) remains broken.
 
 ## Checked state and limits
 

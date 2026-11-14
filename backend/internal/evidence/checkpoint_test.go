@@ -200,7 +200,7 @@ func TestRecoveryAuthenticatedProvenanceAndExplicitSchemaBridge(t *testing.T) {
 	if plan, err := BuildPlan(v, target); err != nil || !plan.Compatible {
 		t.Fatal("explicit 018 to 019 bridge rejected", err, plan)
 	}
-	target.DatabaseSchema = 21
+	target.DatabaseSchema = 22
 	if _, err := BuildPlan(v, target); err == nil {
 		t.Fatal("unknown schema bridge accepted")
 	}

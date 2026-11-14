@@ -4,6 +4,7 @@ import (
 	"crypto/ed25519"
 	"crypto/rand"
 	"encoding/json"
+	"noc.local/platform/internal/dbschema"
 	"testing"
 	"time"
 )
@@ -11,7 +12,7 @@ import (
 func reconciledFixture(t *testing.T) (Verified, Target, map[string]bool) {
 	t.Helper()
 	p := fixturePayload(t)
-	p.DatabaseSchema = 20
+	p.DatabaseSchema = dbschema.Current
 	p.CapturedBy = eid(2)
 	p.Members[0].Role = "operator"
 	p.Members[0].Sites = []string{"Tripoli DC"}
@@ -33,7 +34,7 @@ func reconciledFixture(t *testing.T) (Verified, Target, map[string]bool) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	target := Target{DatabaseSchema: 20, InstallationID: p.InstallationID, WorkspaceID: p.Workspace.ID, WorkspaceState: "suspended", Cursor: p.SourceCursor, Members: p.Members, Credentials: p.Credentials, Policies: p.Policies, Holds: p.Holds, Runs: p.Runs, History: p.History, Ledger: p.Ledger, Batches: batches, Targets: map[string][]string{"asset": {eid(12)}}}
+	target := Target{DatabaseSchema: dbschema.Current, InstallationID: p.InstallationID, WorkspaceID: p.Workspace.ID, WorkspaceState: "suspended", Cursor: p.SourceCursor, Members: p.Members, Credentials: p.Credentials, Policies: p.Policies, Holds: p.Holds, Runs: p.Runs, History: p.History, Ledger: p.Ledger, Batches: batches, Targets: map[string][]string{"asset": {eid(12)}}}
 	flags := map[string]bool{eid(1): true, eid(2): true}
 	return v, target, flags
 }

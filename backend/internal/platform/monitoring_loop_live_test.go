@@ -513,7 +513,9 @@ func monitoringLoopDatabase(t *testing.T, ctx context.Context, dsn string, origi
 	}
 	secondary := ID()
 	for _, person := range []struct{ id, name string }{{BootstrapUser, "Lab requester"}, {secondary, "Lab reviewer"}} {
-		if _, err := owner.Exec(ctx, `INSERT INTO users(id,username,name,issuer,subject) VALUES($1,$1::text,$2,'local',$1::text)`, person.id, person.name); err != nil {
+		// Keep the UUID and text parameters separate: pgx's prepared statement
+		// cannot infer one placeholder as both the uuid ID and a text identity.
+		if _, err := owner.Exec(ctx, `INSERT INTO users(id,username,name,issuer,subject) VALUES($1,$2,$3,'local',$2)`, person.id, person.id, person.name); err != nil {
 			t.Fatal("lab identity seed failed")
 		}
 	}
@@ -561,6 +563,11 @@ func monitoringLoopSession(t *testing.T, ctx context.Context, auth *Auth, id str
 func monitoringLoopCall(t *testing.T, ctx context.Context, client *http.Client, origin string, actor monitoringLoopActor, method, path string, body any, version int64, bearer string, expected int) Object {
 	t.Helper()
 	raw := Marshal(body)
+	if serialized, ok := body.(json.RawMessage); ok {
+		// Retries must send the original wire bytes. json.Marshal compacts a
+		// RawMessage, changing the charged byte cost and evidence fingerprint.
+		raw = serialized
+	}
 	req, err := http.NewRequestWithContext(ctx, method, origin+path, bytes.NewReader(raw))
 	if err != nil {
 		t.Fatal("lab request construction failed")
@@ -592,6 +599,10 @@ func monitoringLoopCall(t *testing.T, ctx context.Context, client *http.Client, 
 	if res.StatusCode != expected {
 		var problem Object
 		_ = json.Unmarshal(data, &problem)
+		if Str(problem, "code") == "invalid_samples" {
+			// Normalizer messages are fixed strings and contain no endpoint data.
+			t.Logf("NOC_LAB_SAMPLE_FAILURE %s", Str(problem, "message"))
+		}
 		t.Fatalf("%s %s: expected %d, received %d (%s)", method, strings.Split(path, "?")[0], expected, res.StatusCode, Str(problem, "code"))
 	}
 	if expected == 204 || len(data) == 0 {

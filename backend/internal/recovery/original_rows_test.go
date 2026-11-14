@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/ed25519"
 	"crypto/rand"
+	"noc.local/platform/internal/dbschema"
 	"testing"
 	"time"
 
@@ -27,7 +28,7 @@ func originalRowsFixture(t *testing.T) (OriginalRowsCheck, VerifiedBackup) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r := RestoreCheck{SchemaVersion: 1, Kind: "noc.logical-restore-check", ID: "40000000-0000-4000-8000-000000000091", BackupID: b.ID, BackupSHA256: v.SHA256, InstallationID: b.InstallationID, DatabaseSchema: 20, TargetDatabase: "isolated_original_reference", TargetClusterID: b.ClusterID, CheckedAt: time.Now().UTC().Format(time.RFC3339Nano), CheckedBy: "fixture", Tables: 6, DataVerified: true}
+	r := RestoreCheck{SchemaVersion: 1, Kind: "noc.logical-restore-check", ID: "40000000-0000-4000-8000-000000000091", BackupID: b.ID, BackupSHA256: v.SHA256, InstallationID: b.InstallationID, DatabaseSchema: dbschema.Current, TargetDatabase: "isolated_original_reference", TargetClusterID: b.ClusterID, CheckedAt: time.Now().UTC().Format(time.RFC3339Nano), CheckedBy: "fixture", Tables: 6, DataVerified: true}
 	p := []RetainedPrefix{{Name: "audit_records", Rows: 2, Through: b.CompletedAt}, {Name: "recovery_access_receipts", Rows: 0}, {Name: "recovery_evidence_receipts", Rows: 0}, {Name: "workspace_lifecycle", Rows: 1, Through: b.CompletedAt}}
 	return OriginalRowsCheck{Scope: OriginalRowsScope, Reference: r, Tables: 6, OriginalRows: 6, Prefixes: p, ContentVerified: true}, v
 }

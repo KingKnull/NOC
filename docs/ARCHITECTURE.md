@@ -2,6 +2,8 @@
 
 Status: proposed v0.2 · 3 November 2026
 
+Implementation check: 14 November 2026. This is a target architecture. The current application uses Go/pgx/PostgreSQL, React, approved Telegraf and local VictoriaMetrics; Compose/configuration also includes local Keycloak and optional Prometheus. Redis, vault, Grafana/Alertmanager and database HA integrations/topologies are not implemented here. The [current gap audit](PROJECT_GAP_AUDIT.md) records source and qualification limits.
+
 ## Local system topology
 
 ```mermaid
@@ -10,11 +12,11 @@ flowchart LR
     E --> UI[Bundled React console]
     E --> A[Go API replicas]
     ID[Local Keycloak and directory] --> A
-    V[Local vault] --> A
+    V[Proposed local vault] -.-> A
     T[Approved Telegraf hosts and site collectors] --> A
     A --> TS[(Local VictoriaMetrics samples)]
-    A --> D[(Local PostgreSQL HA)]
-    A --> R[(Local Redis)]
+    A --> D[(Local PostgreSQL; HA unimplemented)]
+    A -.-> R[(Proposed Redis; no current client)]
     W[Go workers] --> D
     W --> P[Local paging gateways]
     W --> O[Protected evidence and backup storage]
@@ -30,7 +32,9 @@ All core components reside in approved local management networks. Optional exter
 
 Use one Go codebase with identity/workspaces, inventory/services, connectors, events/alerts, incidents, maintenance, schedules/notifications, handover/knowledge, reports/evidence, audit and platform modules. Run API, worker and administration CLI separately. Each domain exposes operations with invariants rather than uncontrolled cross-module writes.
 
-PostgreSQL stores authoritative records, receipts, jobs, outbox and audit. Redis holds rate-limit/caching state only. Database transactions atomically persist a domain transition, its history, audit, UI invalidation and notification intent. Network side effects occur after commit through workers.
+PostgreSQL stores authoritative records, receipts, jobs, outbox, audit and current telemetry admission reservations. A future Redis integration may hold shared limits/caches only after its role is implemented and qualified. Database transactions atomically persist a domain transition, its history, audit, UI invalidation and notification intent. Paging network side effects occur after commit through workers.
+
+Telegraf sample ingress has a separate boundary: commit a PostgreSQL attempted-write reservation, write to VictoriaMetrics, then revalidate and commit operational coverage/detector evidence. External sample acceptance is not atomic with the final domain transaction. Reservations are not refunded on store or operational-commit failure; retained samples alone do not prove accepted coverage. See [telemetry admission](TELEMETRY_ADMISSION.md).
 
 ## Workspace and privilege boundaries
 
@@ -68,7 +72,7 @@ The reliability and connector documents define failure cases and proof obligatio
 
 Jobs use leased claims with monotonically increasing generations and database-clock expiry. Before every state commit, verify current generation, owner and lease validity. Renewals and completion use conditional writes; a paused stale worker cannot commit after takeover. Long-running network activity occurs outside database transactions.
 
-No lease can retract a network request already sent. Use stable notification/execution IDs and upstream idempotency/reconciliation. Ambiguous outcomes become explicit repair states. Redis outage conservatively reduces/rejects nonessential ingress with retryable status while durable jobs and incident work continue; no silent removal of limits.
+No lease can retract a network request already sent. Use stable notification/execution IDs and upstream idempotency/reconciliation. Ambiguous outcomes become explicit repair states. If a future release includes Redis for admission, it must qualify conservative rejection/degradation during Redis outage while PostgreSQL-owned jobs and incidents retain their authority. The current process has no Redis dependency or implemented Redis outage mode; durable telemetry admission fails closed when PostgreSQL reservation state is unavailable.
 
 Use weighted rotating workspace scheduling, bounded concurrency and reserved capacity for recovery/overdue paging. A storm must not monopolize the queue. Add NATS only after measured contention or site/ingestion requirements justify a second durability boundary.
 
@@ -95,6 +99,6 @@ Authenticate replay, cursor and visibility on every connection, cap streams, rec
 
 ## Scale and installation
 
-The first supported enterprise profile is local redundant API/workers, supported PostgreSQL HA/PITR, Redis failover and isolated evidence/backups. Site monitoring follows approved connectivity/proxy profiles. Hardware and network failure domains are explicit in the deployment document.
+The proposed enterprise profile requires local redundant API/workers, qualified PostgreSQL HA/PITR and isolated evidence/backups. Redis failover is required only if the declared release includes an implemented Redis role. No enterprise profile is qualified yet. Current-schema backup/recovery also has a [Go/SQL compatibility blocker](RECOVERY_SCHEMA_COMPATIBILITY.md). Site monitoring follows approved connectivity/proxy profiles. Hardware and network failure domains are explicit in the deployment document.
 
 Larger installations can add site/management-zone collectors or separate operational cells only after measurement. Cells need stable workspace routing, ownership, backup and a fenced migration plan; merely multiplying instances is insufficient. Offline installation/update and node diagnostics are first-class platform deliverables.

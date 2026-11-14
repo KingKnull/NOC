@@ -1,5 +1,7 @@
 {
   "review_date": "2026-11-05",
+  "decision_audit_date": "2026-11-14",
+  "decision_audit_report": "docs/PROJECT_GAP_AUDIT.md",
   "scope": "Consolidated inventory of the supplied enterprise gap audit, current source implementations, original F-001\u2013F-045 requirements and AC-01\u2013AC-44 release gates. Optional expansions remain explicit; no production capability or vendor compatibility is certified.",
   "columns": [
     "id",
@@ -49,7 +51,8 @@
     "Current inventory source drift is not network-device configuration drift. NOC database backup is not device configuration backup.",
     "Same-tab pending-batch reload/reauthentication recovery and complete-result validation now have focused Chromium evidence; full-console accessibility and installed workflows remain open.",
     "Watchdog readiness now requires challenge-v1 freshness. Gateway/separate-host commissioning remains open and TLS/nonce evidence cannot establish service recovery or collector truth.",
-    "TanStack, Radix/Tailwind/ECharts, chi/sqlc/goose, Redis HA and other architecture-table choices must not be mistaken for current application dependencies or deployed services."
+    "TanStack, Radix/Tailwind/ECharts, chi/sqlc/goose, Redis HA and other architecture-table choices must not be mistaken for current application dependencies or deployed services.",
+    "The 14 November decision audit confirms migrations through 021, but Go backup/census/proof/reconciliation checks still require schema 020 while updated SQL recovery gates require 021. Recovery rows remain partial pending compatibility implementation and genuine current-schema restore evidence."
   ],
   "lab_candidate": {
     "status": "Unqualified local authoring/lab candidate",
@@ -3795,7 +3798,7 @@
           "P0",
           "Production",
           "XL",
-          "Inventory/access import foundations exist; complete held-content and release qualification remain open.",
+          "Current-schema recovery is blocked by schema-020 Go capture/proof/reconciliation checks and schema-021 SQL gates. Inventory/access import foundations exist; complete held-content and release qualification remain open.",
           "Restore isolated data, revoke obsolete access, reconcile held/deleted content and retain fence until review.",
           "Existing recovery receipts/plans plus all-data-class release evidence."
         ],
@@ -4087,7 +4090,7 @@
           "P0",
           "Production",
           "L",
-          "Crypto storage plumbing exists; real tool/key custody and recovery remain unqualified.",
+          "Current-schema recovery is blocked by schema-020 Go capture/proof/reconciliation checks and schema-021 SQL gates. Crypto storage plumbing exists; real tool/key custody and recovery remain unqualified.",
           "Encrypt, independently recover keys and restore on isolated infrastructure with exact integrity verification.",
           "Encrypted artifact/key identities, custody/recovery receipts and restore proof."
         ],
@@ -4098,7 +4101,7 @@
           "P0",
           "Production",
           "L",
-          "Signed review/reference tooling exists; genuine independent full restoration remains unqualified.",
+          "Current-schema recovery is blocked by schema-020 Go capture/proof/reconciliation checks and schema-021 SQL gates. Signed review/reference tooling exists; genuine independent full restoration remains unqualified.",
           "Verify a separately restored complete backup against trusted original and detect declared corruption/omission.",
           "Independent restore/reference manifests, verifier identity and authenticated review."
         ],
@@ -4120,7 +4123,7 @@
           "P0",
           "Production",
           "XL",
-          "NOC database/control-plane tooling lacks qualified complete external data/config/key restoration.",
+          "Current-schema recovery is blocked by schema-020 Go capture/proof/reconciliation checks and schema-021 SQL gates. NOC database/control-plane tooling lacks qualified complete external data/config/key restoration.",
           "Restore all declared stores/config/keys in quarantine and verify service and evidence before release.",
           "Full dependency/backup manifest, isolated restore plan and independent service proof."
         ],
@@ -4131,7 +4134,7 @@
           "P0",
           "Production",
           "XL",
-          "Durable fencing exists; all-workspace independent operational release remains unqualified.",
+          "Current-schema recovery is blocked by schema-020 Go capture/proof/reconciliation checks and schema-021 SQL gates. Durable fencing exists; all-workspace independent operational release remains unqualified.",
           "Reject readiness/pages/actions until access/data/service reconciliation and independent review succeed.",
           "Existing quarantine/review receipts plus complete release requirements and signed decisions."
         ],
@@ -4208,7 +4211,7 @@
           "P0",
           "Production",
           "L",
-          "Sophisticated preservation code exists; declared guarantees and full live qualification remain incomplete.",
+          "Current-schema recovery is blocked by schema-020 Go capture/proof/reconciliation checks and schema-021 SQL gates. Sophisticated preservation code exists; declared guarantees and full live qualification remain incomplete.",
           "Retain integrity, key recovery, quarantine, retention and audit guarantees through simplified restore design.",
           "Threat/guarantee mapping, retained artifacts and design-review/recovery evidence."
         ]

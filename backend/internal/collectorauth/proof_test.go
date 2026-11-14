@@ -3,6 +3,7 @@ package collectorauth
 import (
 	"crypto/ed25519"
 	"encoding/json"
+	"noc.local/platform/internal/dbschema"
 	"noc.local/platform/internal/evidence"
 	"strings"
 	"testing"
@@ -23,7 +24,7 @@ func fixtureSource(t *testing.T) (Source, []byte, ed25519.PrivateKey, time.Time)
 	challenge, _ := json.Marshal(Challenge{Format: "collector-host-challenge-v1", ID: id, Operation: "quarantine", CollectorID: id, Revision: hash, ConfigurationSHA256: hash, BinarySHA256: hash, RepairID: id, FenceNonce: id, FenceSHA256: hash, FenceObservationSHA256: hash, BootID: id, Locks: Locks{Coordination: [2]uint64{5, 1}, Lease: [2]uint64{5, 2}}, CreatedAt: now.Format(time.RFC3339Nano), ExpiresAt: now.Add(Lifetime).Format(time.RFC3339Nano)})
 	binding := Binding{WorkspaceID: id, CollectorID: id, Site: "Tripoli", AssetID: id, SourceAssetID: "host-1", DefinitionSHA256: hash, CredentialFingerprint: hash, ProfileSHA256: hash}
 	b, _ := json.Marshal(binding)
-	source := Source{Kind: SourceKind, ID: id, InstallationID: id, DatabaseSchema: 20, Operation: "quarantine", RepairID: id, SourceVersion: 3, RepairGeneration: 1, Binding: binding, BindingSHA256: evidence.Hash(b), PlanJSON: string(plan), PlanSHA256: evidence.Hash(plan), ChallengeJSON: string(challenge), ChallengeSHA256: evidence.Hash(challenge), RequestedBy: id, ProposerID: id, ApproverID: other, ApprovedAt: now.Add(-time.Minute).Format(time.RFC3339Nano), ApprovalExpiresAt: now.Add(time.Hour - time.Minute).Format(time.RFC3339Nano), CapturedAt: now.Format(time.RFC3339Nano), ExpiresAt: now.Add(Lifetime).Format(time.RFC3339Nano)}
+	source := Source{Kind: SourceKind, ID: id, InstallationID: id, DatabaseSchema: dbschema.Current, Operation: "quarantine", RepairID: id, SourceVersion: 3, RepairGeneration: 1, Binding: binding, BindingSHA256: evidence.Hash(b), PlanJSON: string(plan), PlanSHA256: evidence.Hash(plan), ChallengeJSON: string(challenge), ChallengeSHA256: evidence.Hash(challenge), RequestedBy: id, ProposerID: id, ApproverID: other, ApprovedAt: now.Add(-time.Minute).Format(time.RFC3339Nano), ApprovalExpiresAt: now.Add(time.Hour - time.Minute).Format(time.RFC3339Nano), CapturedAt: now.Format(time.RFC3339Nano), ExpiresAt: now.Add(Lifetime).Format(time.RFC3339Nano)}
 	raw, _ := json.Marshal(source)
 	if _, err := ParseSource(raw, now); err != nil {
 		t.Fatal(err)
@@ -73,7 +74,7 @@ func TestCollectorAuthorityRejectsTamperWrongKeyAndEnvelopeDigest(t *testing.T) 
 }
 func TestCollectorAuthorityRejectsMissingNullAliasDuplicateAndNestedShape(t *testing.T) {
 	_, raw, _, now := fixtureSource(t)
-	for _, changed := range []string{strings.Replace(string(raw), "\"database_schema\":20,", "", 1), strings.Replace(string(raw), "\"database_schema\":20", "\"database_schema\":null", 1), strings.Replace(string(raw), "\"database_schema\":20", "\"Database_Schema\":20", 1), strings.Replace(string(raw), "\"database_schema\":20", "\"database_schema\":20,\"database_schema\":20", 1), strings.Replace(string(raw), "\"credential_generation\":0", "\"Credential_Generation\":0", 1), string(raw) + "{}"} {
+	for _, changed := range []string{strings.Replace(string(raw), "\"database_schema\":21,", "", 1), strings.Replace(string(raw), "\"database_schema\":21", "\"database_schema\":null", 1), strings.Replace(string(raw), "\"database_schema\":21", "\"Database_Schema\":21", 1), strings.Replace(string(raw), "\"database_schema\":21", "\"database_schema\":21,\"database_schema\":21", 1), strings.Replace(string(raw), "\"credential_generation\":0", "\"Credential_Generation\":0", 1), string(raw) + "{}"} {
 		if _, err := ParseSource([]byte(changed), now); err == nil {
 			t.Fatal("ambiguous authority accepted", changed)
 		}

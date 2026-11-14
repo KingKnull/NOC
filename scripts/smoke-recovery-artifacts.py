@@ -34,7 +34,7 @@ with tempfile.TemporaryDirectory(prefix="noc-recovery-smoke-") as temporary:
     uid = "10000000-0000-4000-8000-000000000001"
     h = hashlib.sha256(b"synthetic binding for signing smoke").hexdigest()
     payload = dict(schema_version=1, kind="noc.installation-recovery-source", id=uid,
-                   installation_id=uid, database_schema=20, captured_at=at,
+                   installation_id=uid, database_schema=21, captured_at=at,
                    captured_by="offline-smoke", reason="Synthetic signing smoke only",
                    workspaces=[dict(id=uid, name="Synthetic", state="active", version=1,
                                     archived_at="", retention_until="", checkpoint_sha256=h,

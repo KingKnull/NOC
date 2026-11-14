@@ -3,6 +3,7 @@ package recovery
 import (
 	"crypto/ed25519"
 	"fmt"
+	"noc.local/platform/internal/dbschema"
 	"strings"
 	"time"
 
@@ -10,7 +11,7 @@ import (
 )
 
 func (s RestoreCheck) Validate() error {
-	if s.SchemaVersion != 1 || s.Kind != "noc.logical-restore-check" || !evidence.UUID.MatchString(s.ID) || !evidence.UUID.MatchString(s.BackupID) || !digest.MatchString(s.BackupSHA256) || !evidence.UUID.MatchString(s.InstallationID) || s.DatabaseSchema != 20 || strings.TrimSpace(s.TargetDatabase) == "" || len(s.TargetDatabase) > 63 || !clusterID.MatchString(s.TargetClusterID) || !validClock(s.CheckedAt) || strings.TrimSpace(s.CheckedBy) == "" || len(s.CheckedBy) > 256 || s.Tables < 1 || s.Tables > MaxTables || !s.DataVerified || s.RestoreExecuted || s.ReleaseSupported {
+	if s.SchemaVersion != 1 || s.Kind != "noc.logical-restore-check" || !evidence.UUID.MatchString(s.ID) || !evidence.UUID.MatchString(s.BackupID) || !digest.MatchString(s.BackupSHA256) || !evidence.UUID.MatchString(s.InstallationID) || s.DatabaseSchema != dbschema.Current || strings.TrimSpace(s.TargetDatabase) == "" || len(s.TargetDatabase) > 63 || !clusterID.MatchString(s.TargetClusterID) || !validClock(s.CheckedAt) || strings.TrimSpace(s.CheckedBy) == "" || len(s.CheckedBy) > 256 || s.Tables < 1 || s.Tables > MaxTables || !s.DataVerified || s.RestoreExecuted || s.ReleaseSupported {
 		return fmt.Errorf("invalid original logical restore inspection source")
 	}
 	return nil
@@ -140,7 +141,7 @@ type ReviewSource struct {
 }
 
 func (s ReviewSource) Validate() error {
-	if s.SchemaVersion != 3 || s.Kind != "noc.recovery-review-source" || s.Scope != ReviewScope || !evidence.UUID.MatchString(s.ID) || !evidence.UUID.MatchString(s.InstallationID) || s.DatabaseSchema != 20 || !evidence.UUID.MatchString(s.RecoveryID) || !validClock(s.RecoveryStartedAt) || !digest.MatchString(s.GateReceiptSHA256) || !evidence.UUID.MatchString(s.BackupID) || !digest.MatchString(s.BackupSHA256) || !digest.MatchString(s.InstallationManifestSHA256) || !evidence.UUID.MatchString(s.RestoreID) || !digest.MatchString(s.RestoreManifestSHA256) || !digest.MatchString(s.PreservationManifestSHA256) || !digest.MatchString(s.PreservationRestoreSHA256) || !s.CurrentSnapshotVerified || !evidence.UUID.MatchString(s.StorageID) || !digest.MatchString(s.StorageManifestSHA256) || !digest.MatchString(s.StorageKeyID) || strings.TrimSpace(s.TargetDatabase) == "" || len(s.TargetDatabase) > 63 || !clusterID.MatchString(s.TargetClusterID) || !validClock(s.CapturedAt) || strings.TrimSpace(s.CapturedBy) == "" || len(s.CapturedBy) > 256 || strings.TrimSpace(s.Reason) == "" || len(s.Reason) > 4000 || len(s.Workspaces) < 1 || len(s.Workspaces) > MaxWorkspaces || s.ReleaseSupported {
+	if s.SchemaVersion != 3 || s.Kind != "noc.recovery-review-source" || s.Scope != ReviewScope || !evidence.UUID.MatchString(s.ID) || !evidence.UUID.MatchString(s.InstallationID) || s.DatabaseSchema != dbschema.Current || !evidence.UUID.MatchString(s.RecoveryID) || !validClock(s.RecoveryStartedAt) || !digest.MatchString(s.GateReceiptSHA256) || !evidence.UUID.MatchString(s.BackupID) || !digest.MatchString(s.BackupSHA256) || !digest.MatchString(s.InstallationManifestSHA256) || !evidence.UUID.MatchString(s.RestoreID) || !digest.MatchString(s.RestoreManifestSHA256) || !digest.MatchString(s.PreservationManifestSHA256) || !digest.MatchString(s.PreservationRestoreSHA256) || !s.CurrentSnapshotVerified || !evidence.UUID.MatchString(s.StorageID) || !digest.MatchString(s.StorageManifestSHA256) || !digest.MatchString(s.StorageKeyID) || strings.TrimSpace(s.TargetDatabase) == "" || len(s.TargetDatabase) > 63 || !clusterID.MatchString(s.TargetClusterID) || !validClock(s.CapturedAt) || strings.TrimSpace(s.CapturedBy) == "" || len(s.CapturedBy) > 256 || strings.TrimSpace(s.Reason) == "" || len(s.Reason) > 4000 || len(s.Workspaces) < 1 || len(s.Workspaces) > MaxWorkspaces || s.ReleaseSupported {
 		return fmt.Errorf("invalid complete reconciliation review source")
 	}
 	r := s.OriginalRows

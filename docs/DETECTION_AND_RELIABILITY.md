@@ -19,6 +19,8 @@ Exercise these invariants with model/property tests and real-database crash poin
 
 ## Failure behavior
 
+These are qualification requirements. Redis and vault behavior applies only to a release that implements those integrations; neither is a dependency of the current application. Current telemetry reservations are durable PostgreSQL state. See the [current gap audit](PROJECT_GAP_AUDIT.md) for source limits.
+
 | Fault | Required visible behavior | Required recovery |
 | --- | --- | --- |
 | API dies before receipt commit | Sender sees failure; no false accepted response | Retry stable event identity |
@@ -26,7 +28,7 @@ Exercise these invariants with model/property tests and real-database crash poin
 | Worker pauses beyond lease | New worker may claim; old worker cannot commit | Conditional generation/expiry checks; preserve intent IDs |
 | Network send succeeds but response is lost | Delivery outcome is ambiguous | Provider/gateway idempotency or status reconciliation; no exactly-once claim |
 | PostgreSQL unavailable | No new durable acceptance; operational mutations fail safely | Supported failover/fencing, verified replay and readiness |
-| Redis unavailable | Conservatively throttle/reject nonessential new ingress, expose degraded state | Process durable work; restore shared limits before normal intake |
+| Redis unavailable, if a future release includes it | Qualify conservative ingress throttling/rejection and visible degradation | Preserve PostgreSQL authority; restore shared limits before normal intake |
 | Site WAN/proxy unavailable | Site coverage/freshness becomes unknown; gap risk visible | Qualified local buffering/checkpoint and current-state reconciliation |
 | Local directory/IdP unavailable | New ordinary login fails visibly; existing sessions follow verified policy | Local emergency recovery procedure; no unverified claims |
 | Local vault unavailable | New secret-dependent work fails/retries safely | Restore vault/key access; bounded jobs and monitored lag |

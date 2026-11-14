@@ -102,6 +102,16 @@ func TestBackupLivePGXExportedSnapshotRestoreAndTamper(t *testing.T) {
 	if _, err = source.Exec(ctx, "INSERT INTO workspaces(id,name) VALUES($1,'Original snapshot')", workspace); err != nil {
 		t.Fatal(err)
 	}
+	collector := "40000000-0000-4000-8000-000000000021"
+	if _, err = source.Exec(ctx, "INSERT INTO connectors(workspace_id,id,data,version) VALUES($1,$2,'{}',1)", workspace, collector); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = source.Exec(ctx, "INSERT INTO telemetry_admission_buckets VALUES($1,'workspace',$2,1000000,2000000,clock_timestamp())", workspace, strings.Repeat("a", 64)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = source.Exec(ctx, "INSERT INTO telemetry_series_registry VALUES($1,$2,$3,clock_timestamp())", workspace, collector, strings.Repeat("b", 64)); err != nil {
+		t.Fatal(err)
+	}
 	bin := os.Getenv("NOC_PG_BIN")
 	if bin == "" {
 		bin = "/usr/lib/postgresql/17/bin"
@@ -121,6 +131,17 @@ func TestBackupLivePGXExportedSnapshotRestoreAndTamper(t *testing.T) {
 	}
 	if captured.Workspaces[0].Name != "Original snapshot" {
 		t.Fatal("source snapshot was not isolated")
+	}
+	for _, name := range []string{"telemetry_admission_buckets", "telemetry_series_registry"} {
+		found := false
+		for _, table := range captured.Data.Tables {
+			if table.Name == name && table.Rows == 1 {
+				found = true
+			}
+		}
+		if !found {
+			t.Fatalf("schema-021 backup omitted %s", name)
+		}
 	}
 	if err = CheckArchive(ctx, filepath.Join(dir, "database.dump"), bin, captured.ArchiveSHA256, captured.ArchiveSize); err != nil {
 		t.Fatal(err)
@@ -217,6 +238,28 @@ func TestBackupLivePGXExportedSnapshotRestoreAndTamper(t *testing.T) {
 	if _, err = InspectRestoredBackup(ctx, dsns[sourceName], verified); err == nil {
 		t.Fatal("live source accepted as isolated restored target")
 	}
+	t.Run("AdmissionStateTamper", func(t *testing.T) {
+		if _, err := target.Exec(ctx, "UPDATE telemetry_admission_buckets SET sample_tokens=0 WHERE workspace_id=$1", workspace); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := InspectRestoredBackup(ctx, dsns[targetName], verified); err == nil {
+			t.Fatal("changed admission credits passed signed restore inspection")
+		}
+		if _, err := target.Exec(ctx, "UPDATE telemetry_admission_buckets SET sample_tokens=1000000 WHERE workspace_id=$1", workspace); err != nil {
+			t.Fatal(err)
+		}
+	})
+	t.Run("SeriesRegistryTamper", func(t *testing.T) {
+		if _, err := target.Exec(ctx, "UPDATE telemetry_series_registry SET series_hash=$1 WHERE workspace_id=$2", strings.Repeat("c", 64), workspace); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := InspectRestoredBackup(ctx, dsns[targetName], verified); err == nil {
+			t.Fatal("changed series identity passed signed restore inspection")
+		}
+		if _, err := target.Exec(ctx, "UPDATE telemetry_series_registry SET series_hash=$1 WHERE workspace_id=$2", strings.Repeat("b", 64), workspace); err != nil {
+			t.Fatal(err)
+		}
+	})
 	if _, err = target.Exec(ctx, "UPDATE workspaces SET name='Altered target' WHERE id=$1", workspace); err != nil {
 		t.Fatal(err)
 	}

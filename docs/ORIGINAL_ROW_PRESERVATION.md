@@ -1,8 +1,10 @@
 # Original rows and history through recovery
 
+14 November compatibility check: the current migration set ends at 021, while Go backup/recovery checks still require 020 and updated SQL gates require 021. The workflow below describes its original schema-020 scope and cannot qualify current-schema recovery. See the [compatibility blocker](RECOVERY_SCHEMA_COMPATIBILITY.md) before using these procedures.
+
 Recovery review format 3 requires a second isolated, read-only restore of the same independently signed complete content backup. The reviewer verifies that reference's complete schema, workspace census and raw table fingerprints inside the exact transaction used for comparison. It compares the quarantined target to the original rows and the precise transformations performed by quarantine/access reconciliation. A count-only check cannot establish original content preservation.
 
-This extends [complete current-content preservation](CURRENT_CONTENT_PRESERVATION.md) and [signed recovery review](RECOVERY_REVIEW.md). Database schema remains 020. Review formats 1 and 2 are rejected; the backup/preservation/storage formats remain unchanged. No operational release is implemented.
+This extends [complete current-content preservation](CURRENT_CONTENT_PRESERVATION.md) and [signed recovery review](RECOVERY_REVIEW.md). This preservation increment introduced no migration; its original implementation used schema 020. The current migration set ends at 021, with the [recovery compatibility blocker](RECOVERY_SCHEMA_COMPATIBILITY.md) still open. Review formats 1 and 2 are rejected; the backup/preservation/storage formats remain unchanged. No operational release is implemented.
 
 ## Prepare the original reference
 

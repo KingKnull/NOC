@@ -4,7 +4,7 @@
 
 Telegraf is the primary collector for hosts, VMware, firewalls/devices over SNMPv3 and network probes. OpenTelemetry is deferred until application traces are needed.
 
-The data path is **Telegraf → authenticated NOC ingress → local VictoriaMetrics**. PostgreSQL retains connector identity, approved configuration, sample receipts, monitoring profiles and alarm history. Raw numeric series remain in VictoriaMetrics, with a 30-day retention setting in the supplied deployment override. No raw time-series table or database migration is added; schema remains 020.
+The data path is **Telegraf → authenticated NOC ingress → local VictoriaMetrics**. PostgreSQL retains connector identity, approved configuration, sample receipts, monitoring profiles and alarm history. Raw numeric series remain in VictoriaMetrics, with a 30-day retention setting in the supplied deployment override. This collection increment added no raw time-series table or migration; the current migration set ends at 021, which adds PostgreSQL admission buckets and a series registry.
 
 ## Automated setup for the installed local Linux agent
 

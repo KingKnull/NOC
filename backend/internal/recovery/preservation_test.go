@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"encoding/json"
 	"github.com/jackc/pgx/v5"
+	"noc.local/platform/internal/dbschema"
 	"os"
 	"path/filepath"
 	"testing"
@@ -213,7 +214,7 @@ func TestPreservationSigningClockAndAmbiguousPayloadDenial(t *testing.T) {
 func preservationInspectionFixture(t *testing.T) (PreservationInspection, VerifiedPreservation, VerifiedBackup, VerifiedInstallation) {
 	t.Helper()
 	p, b, i := signedPreservationFixture(t)
-	r := RestoreCheck{SchemaVersion: 1, Kind: "noc.logical-restore-check", ID: "40000000-0000-4000-8000-000000000070", BackupID: b.Payload.ID, BackupSHA256: b.SHA256, InstallationID: b.Payload.InstallationID, DatabaseSchema: 20, TargetDatabase: "isolated-current-content", TargetClusterID: b.Payload.ClusterID, CheckedAt: time.Now().UTC().Add(-time.Minute).Format(time.RFC3339Nano), CheckedBy: "independent recovery inspector", Tables: len(b.Payload.Data.Tables), DataVerified: true, RestoreExecuted: false, ReleaseSupported: false}
+	r := RestoreCheck{SchemaVersion: 1, Kind: "noc.logical-restore-check", ID: "40000000-0000-4000-8000-000000000070", BackupID: b.Payload.ID, BackupSHA256: b.SHA256, InstallationID: b.Payload.InstallationID, DatabaseSchema: dbschema.Current, TargetDatabase: "isolated-current-content", TargetClusterID: b.Payload.ClusterID, CheckedAt: time.Now().UTC().Add(-time.Minute).Format(time.RFC3339Nano), CheckedBy: "independent recovery inspector", Tables: len(b.Payload.Data.Tables), DataVerified: true, RestoreExecuted: false, ReleaseSupported: false}
 	return PreservationInspection{SchemaVersion: 1, Kind: "noc.current-content-restore-check", Scope: PreservationScope, PreservationSHA256: p.SHA256, InstallationManifestSHA256: i.SHA256, Inspection: r, CurrentSnapshotVerified: true, ReleaseSupported: false}, p, b, i
 }
 func TestPreservationFullRestoreInspectionSignatureAndFreshParentProvenance(t *testing.T) {

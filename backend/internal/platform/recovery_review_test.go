@@ -5,6 +5,7 @@ import (
 	"crypto/ed25519"
 	"crypto/rand"
 	"encoding/json"
+	"noc.local/platform/internal/dbschema"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -53,7 +54,7 @@ func reviewOriginFixture(t *testing.T) (recovery.ReviewSource, ReviewInputs, str
 	f.evidenceBaseline(t)
 	source := sourceResponse(t, f.keyed(retentionPath("checkpoints"), Object{"reason": "Independent review fixture"}, 0, ID()))
 	p := source.Payload
-	p.DatabaseSchema = 20
+	p.DatabaseSchema = dbschema.Current
 	source, err := evidence.NewSource(p)
 	if err != nil {
 		t.Fatal(err)
@@ -68,7 +69,7 @@ func reviewOriginFixture(t *testing.T) (recovery.ReviewSource, ReviewInputs, str
 		t.Fatal(err)
 	}
 	w := recovery.WorkspaceProof{ID: p.Workspace.ID, Name: p.Workspace.Name, State: p.Workspace.State, Version: p.Workspace.Version, ArchivedAt: p.Workspace.ArchivedAt, RetentionUntil: p.Workspace.RetentionUntil}
-	backupSource := recovery.BackupSource{SchemaVersion: 1, Kind: "noc.logical-backup-source", ID: ID(), InstallationID: p.InstallationID, DatabaseSchema: 20, Database: "original", ClusterID: "12345", PostgreSQLVersion: 170000, WALAtSnapshot: "0/A", StartedAt: Stamp(time.Now().Add(-3 * time.Minute)), CompletedAt: Stamp(time.Now().Add(-3 * time.Minute)), CapturedBy: "fixture", ArchiveSHA256: evidence.Hash([]byte("synthetic archive")), ArchiveSize: 100, Workspaces: []recovery.WorkspaceProof{w}, Data: recovery.DatabaseProof{SchemaSHA256: evidence.Hash([]byte("schema fixture")), Tables: []recovery.TableProof{{Name: "workspaces", Rows: 1, SHA256: evidence.Hash([]byte("rows"))}}}}
+	backupSource := recovery.BackupSource{SchemaVersion: 1, Kind: "noc.logical-backup-source", ID: ID(), InstallationID: p.InstallationID, DatabaseSchema: dbschema.Current, Database: "original", ClusterID: "12345", PostgreSQLVersion: 170000, WALAtSnapshot: "0/A", StartedAt: Stamp(time.Now().Add(-3 * time.Minute)), CompletedAt: Stamp(time.Now().Add(-3 * time.Minute)), CapturedBy: "fixture", ArchiveSHA256: evidence.Hash([]byte("synthetic archive")), ArchiveSize: 100, Workspaces: []recovery.WorkspaceProof{w}, Data: recovery.DatabaseProof{SchemaSHA256: evidence.Hash([]byte("schema fixture")), Tables: []recovery.TableProof{{Name: "workspaces", Rows: 1, SHA256: evidence.Hash([]byte("rows"))}}}}
 	backupRaw, err := recovery.SealBackup(backupSource, priv, time.Now())
 	if err != nil {
 		t.Fatal(err)
@@ -78,7 +79,7 @@ func reviewOriginFixture(t *testing.T) (recovery.ReviewSource, ReviewInputs, str
 		t.Fatal(err)
 	}
 	current := recovery.CurrentWorkspace{WorkspaceProof: w, CheckpointSHA256: evidence.Hash(raw), PayloadSHA256: source.PayloadSHA256, CaptureID: p.CaptureID, CapturedAt: p.CapturedAt, CheckpointKeyID: evidence.Hash(pub), SourceCursor: p.SourceCursor}
-	installationSource := recovery.InstallationSource{SchemaVersion: 1, Kind: "noc.installation-recovery-source", ID: ID(), InstallationID: p.InstallationID, DatabaseSchema: 20, CapturedAt: Stamp(time.Now()), CapturedBy: "fixture", Reason: "Complete current metadata", Workspaces: []recovery.CurrentWorkspace{current}}
+	installationSource := recovery.InstallationSource{SchemaVersion: 1, Kind: "noc.installation-recovery-source", ID: ID(), InstallationID: p.InstallationID, DatabaseSchema: dbschema.Current, CapturedAt: Stamp(time.Now()), CapturedBy: "fixture", Reason: "Complete current metadata", Workspaces: []recovery.CurrentWorkspace{current}}
 	iRaw, err := recovery.SealInstallation(installationSource, priv, time.Now())
 	if err != nil {
 		t.Fatal(err)
@@ -87,7 +88,7 @@ func reviewOriginFixture(t *testing.T) (recovery.ReviewSource, ReviewInputs, str
 	if err != nil {
 		t.Fatal(err)
 	}
-	rSource := recovery.RestoreCheck{SchemaVersion: 1, Kind: "noc.logical-restore-check", ID: ID(), BackupID: backupSource.ID, BackupSHA256: backup.SHA256, InstallationID: p.InstallationID, DatabaseSchema: 20, TargetDatabase: "isolated", TargetClusterID: "12345", CheckedAt: Stamp(time.Now().Add(-2 * time.Minute)), CheckedBy: "fixture", Tables: 1, DataVerified: true}
+	rSource := recovery.RestoreCheck{SchemaVersion: 1, Kind: "noc.logical-restore-check", ID: ID(), BackupID: backupSource.ID, BackupSHA256: backup.SHA256, InstallationID: p.InstallationID, DatabaseSchema: dbschema.Current, TargetDatabase: "isolated", TargetClusterID: "12345", CheckedAt: Stamp(time.Now().Add(-2 * time.Minute)), CheckedBy: "fixture", Tables: 1, DataVerified: true}
 	rRaw, err := recovery.SealRestore(rSource, backup, priv, time.Now())
 	if err != nil {
 		t.Fatal(err)
@@ -96,7 +97,7 @@ func reviewOriginFixture(t *testing.T) (recovery.ReviewSource, ReviewInputs, str
 	if err != nil {
 		t.Fatal(err)
 	}
-	sSource := recovery.StorageSource{SchemaVersion: 1, Kind: "noc.encrypted-backup-source", ID: ID(), InstallationID: p.InstallationID, DatabaseSchema: 20, BackupID: backupSource.ID, BackupManifestSHA256: backup.SHA256, ArchiveSHA256: backupSource.ArchiveSHA256, ArchiveSize: 100, CiphertextSHA256: evidence.Hash([]byte("synthetic ciphertext")), CiphertextSize: 120, Encryption: recovery.StorageEncryption, StorageKeyID: evidence.Hash([]byte("synthetic storage key")), ProtectedAt: Stamp(time.Now()), ProtectedBy: "fixture", Reason: "Signed metadata only, no encryption"}
+	sSource := recovery.StorageSource{SchemaVersion: 1, Kind: "noc.encrypted-backup-source", ID: ID(), InstallationID: p.InstallationID, DatabaseSchema: dbschema.Current, BackupID: backupSource.ID, BackupManifestSHA256: backup.SHA256, ArchiveSHA256: backupSource.ArchiveSHA256, ArchiveSize: 100, CiphertextSHA256: evidence.Hash([]byte("synthetic ciphertext")), CiphertextSize: 120, Encryption: recovery.StorageEncryption, StorageKeyID: evidence.Hash([]byte("synthetic storage key")), ProtectedAt: Stamp(time.Now()), ProtectedBy: "fixture", Reason: "Signed metadata only, no encryption"}
 	sRaw, err := recovery.SealStorage(sSource, priv, time.Now())
 	if err != nil {
 		t.Fatal(err)
@@ -115,7 +116,7 @@ func reviewOriginFixture(t *testing.T) (recovery.ReviewSource, ReviewInputs, str
 		targetState = "suspended"
 		targetVersion++
 	}
-	review := recovery.ReviewSource{SchemaVersion: 3, Kind: "noc.recovery-review-source", ID: ID(), Scope: recovery.ReviewScope, InstallationID: p.InstallationID, DatabaseSchema: 20, RecoveryID: ID(), RecoveryStartedAt: Stamp(time.Now().Add(-time.Minute)), GateReceiptSHA256: evidence.Hash([]byte("gate")), BackupID: backupSource.ID, BackupSHA256: backup.SHA256, InstallationManifestSHA256: installation.SHA256, RestoreID: rSource.ID, RestoreManifestSHA256: restored.SHA256, PreservationManifestSHA256: preservation.SHA256, PreservationRestoreSHA256: preservationRestore.SHA256, CurrentSnapshotVerified: true, StorageID: sSource.ID, StorageManifestSHA256: storage.SHA256, StorageKeyID: sSource.StorageKeyID, TargetDatabase: rSource.TargetDatabase, TargetClusterID: rSource.TargetClusterID, CapturedAt: Stamp(time.Now()), CapturedBy: "fixture", Reason: "Review fixture", Workspaces: []recovery.ReviewedWorkspace{{CurrentWorkspace: current, TargetState: targetState, TargetVersion: targetVersion, TargetCursor: p.SourceCursor, AccessReceiptID: ID(), AccessReceiptSHA256: evidence.Hash([]byte("access")), EvidenceReceiptID: ID(), EvidenceReceiptSHA256: evidence.Hash([]byte("evidence"))}}, Data: backupSource.Data, OriginalRows: originalRows}
+	review := recovery.ReviewSource{SchemaVersion: 3, Kind: "noc.recovery-review-source", ID: ID(), Scope: recovery.ReviewScope, InstallationID: p.InstallationID, DatabaseSchema: dbschema.Current, RecoveryID: ID(), RecoveryStartedAt: Stamp(time.Now().Add(-time.Minute)), GateReceiptSHA256: evidence.Hash([]byte("gate")), BackupID: backupSource.ID, BackupSHA256: backup.SHA256, InstallationManifestSHA256: installation.SHA256, RestoreID: rSource.ID, RestoreManifestSHA256: restored.SHA256, PreservationManifestSHA256: preservation.SHA256, PreservationRestoreSHA256: preservationRestore.SHA256, CurrentSnapshotVerified: true, StorageID: sSource.ID, StorageManifestSHA256: storage.SHA256, StorageKeyID: sSource.StorageKeyID, TargetDatabase: rSource.TargetDatabase, TargetClusterID: rSource.TargetClusterID, CapturedAt: Stamp(time.Now()), CapturedBy: "fixture", Reason: "Review fixture", Workspaces: []recovery.ReviewedWorkspace{{CurrentWorkspace: current, TargetState: targetState, TargetVersion: targetVersion, TargetCursor: p.SourceCursor, AccessReceiptID: ID(), AccessReceiptSHA256: evidence.Hash([]byte("access")), EvidenceReceiptID: ID(), EvidenceReceiptSHA256: evidence.Hash([]byte("evidence"))}}, Data: backupSource.Data, OriginalRows: originalRows}
 	return review, inputs, directory, pub
 }
 func TestReviewOriginTrustCompleteCensusAndBaselineBinding(t *testing.T) {

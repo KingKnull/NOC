@@ -27,21 +27,21 @@ The platform runs on supported Linux servers and provides a browser-based operat
 
 Design for more than 1,000 devices. The initial enterprise verification target is **10,000 devices across 20 sites, 5 isolated operational workspaces and 100 concurrent operators**. Workspaces represent management domains, departments or separately operated networks; a normal installation can use one workspace. These figures are test targets, not demonstrated capacity.
 
-## Recommended stack
+## Implementation and target stack
 
-| Layer | Recommendation |
-| --- | --- |
-| Server platform | Ubuntu Server 24.04 LTS initially, Linux VMs or physical hosts |
-| Operator console | React + TypeScript + Vite, accessible components and dense operational tables |
-| Application and installation CLI | Go API, workers and implemented `nocctl` foundation |
-| Durable operational state | PostgreSQL with workspace boundaries, transactional jobs and audit |
-| Shared limits/cache | Redis; authoritative records remain in PostgreSQL |
-| Network monitoring | Telegraf host/vSphere/SNMP/probe templates |
-| Host/device samples | Local VictoriaMetrics; centrally approved collector configs and heartbeat alarms |
-| Identity and secrets | Local Keycloak with AD/LDAP federation; local OpenBao or existing on-premises vault |
-| Platform observability | Local Prometheus, Grafana and Alertmanager; independent watchdog |
-| Notifications | Local mail/voice/SMS or paging gateway, stored on-call policies and independent fallback |
-| Packaging | Signed offline OCI/image bundle, Compose for development, redundant local hosts for production |
+Source checked on 14 November 2026. Proposed architecture choices in [the technology stack](docs/TECH_STACK.md) require implementation or installed qualification before they become release claims.
+
+| Layer | Present in this tree | Qualification or implementation still open |
+| --- | --- | --- |
+| Server platform | Linux development and commissioning tools | Ubuntu Server 24.04 LTS support; exact supported OS/components |
+| Operator console | React 19.2.0 + TypeScript + Vite | Installed browser, keyboard and screen-reader acceptance |
+| Application and installation CLI | Go standard-library HTTP API, pgx, workers and `nocctl` | Installed identity, isolation and recovery; chi/sqlc/goose are architecture choices only |
+| Durable operational state and limits | PostgreSQL migrations 001–021, forced RLS definitions and durable telemetry admission | Live pgx/RLS concurrency, HA, PITR and measured pressure; no Redis client or service is included |
+| Network monitoring and samples | Approved Telegraf Linux/vSphere/SNMPv3/HTTP/TCP templates and local VictoriaMetrics transport | Named devices/firmware, complete live loop, disk/store quotas and drain |
+| Identity and secrets | OIDC validation, local Keycloak Compose/configuration and credential references | Live IdP/MFA/federation; OpenBao or vault integration is absent |
+| Platform observability | Prometheus metrics/configuration and a separate watchdog | Installed SLIs and separate-host qualification; Grafana/Alertmanager deployment is absent |
+| Notifications | HTTPS paging gateway contract, stored on-call policies and fallback intents | Real recipients and gateway; native SMTP/SMS/voice adapters are absent |
+| Packaging | Dockerfile, Compose, configuration generator and bundle keygen/seal/verify | Clean offline install, SBOM/provenance, upgrade/rollback and redundant production hosts |
 
 Build the NOC workflows and integration layer. Reuse established collection, identity and storage components. Architecture decisions explain where each component owns state and what happens when it fails.
 
@@ -49,10 +49,12 @@ Build the NOC workflows and integration layer. Reuse established collection, ide
 
 | Read | Document | Purpose |
 | --- | --- | --- |
+| Now | [Project gap audit](docs/PROJECT_GAP_AUDIT.md) | Current decision view: verified catalogue counts, implementation gaps and open release gates |
 | Now | [Execution roadmap](docs/EXECUTION_ROADMAP.md) | Delivery gates, dependencies, product focus and real qualification |
 | Now | [Pilot support matrix](docs/PILOT_SUPPORT_MATRIX.md) | Exact device/version/protocol/failure/recovery records; currently unqualified candidates |
 | Review | [Enterprise NOC source audit](docs/ENTERPRISE_NOC_SOURCE_AUDIT.md) | Five major gap families, source evidence, audit corrections and concrete release exits |
 | Build | [Approved numeric conditions](docs/METRIC_CONDITIONS.md) | Exact-series thresholds, sampled windows, uncertainty and retirement/validation |
+| Build | [Monotonic counter rates](docs/METRIC_COUNTER_RATES.md) | Exact uint64/rational rates, null baselines/resets/gaps and independent evidence recovery |
 | Build | [Numeric evidence coverage](docs/NUMERIC_EVIDENCE_COVERAGE.md) | Separate selected-value gap alarms, shared worker deadlines and trusted-evidence recovery |
 | Build | [Queue ordering and personal views](docs/QUEUE_VIEWS.md) | Whole-query ordering, scoped paging, atomic restore and browser-local query definitions |
 | Now | [Build status](docs/BUILD_STATUS.md) | Delivered code, validation and required release work |
@@ -80,6 +82,7 @@ Build the NOC workflows and integration layer. Reuse established collection, ide
 | Build | [Classification policy control](docs/POLICY_CONTROL.md) | Immutable rules, bounded preview, approval and scheduled activation |
 | Build | [Signed recovery evidence](docs/PROTECTED_EVIDENCE.md) | Complete retained source, separate offline signing, independent trust and read-only recovery plans |
 | Build | [Signed backups and restore proofs](docs/BACKUP_AND_RESTORE_PROOFS.md) | Snapshot capture, independent manifests, complete installation census and read-only restored-data verification |
+| Now | [Recovery schema compatibility](docs/RECOVERY_SCHEMA_COMPATIBILITY.md) | Schema-021 SQL and schema-020 Go checks currently block the complete recovery path |
 | Build | [Encrypted backup storage](docs/ENCRYPTED_BACKUP_STORAGE.md) | Standard local encryption, independently recoverable keys, signed ciphertext binding and private recovery publication |
 | Build | [Original row preservation](docs/ORIGINAL_ROW_PRESERVATION.md) | Verified separate reference restore, exact recovery transformations and retained raw history prefixes |
 | Build | [Complete content preservation](docs/CURRENT_CONTENT_PRESERVATION.md) | Current checkpoint-bound raw snapshot, separate full restore inspection and required recovery-review provenance |
@@ -126,7 +129,7 @@ Build specifications are proposed v0.2 and the implementation is version 0.1.0, 
 
 Hardware, device/vendor mix, site connectivity, retention obligations and operating coverage must be established before service commitments. Performance and recovery numbers are engineering targets until measured. See the blueprint and roadmap for named-owner assignments and approval evidence.
 
-Recovery schemas 019/020: [durable quarantine/access reconciliation](docs/RECOVERY_QUARANTINE.md), [original deletion/control/hold/ledger reconciliation](docs/RECOVERY_EVIDENCE.md) and [signed logical backups/current installation manifests](docs/BACKUP_AND_RESTORE_PROOFS.md). Independent operational release and live restore/PITR qualification remain incomplete.
+Recovery foundations originated in schemas 019/020: [durable quarantine/access reconciliation](docs/RECOVERY_QUARANTINE.md), [original deletion/control/hold/ledger reconciliation](docs/RECOVERY_EVIDENCE.md) and [signed logical backups/current installation manifests](docs/BACKUP_AND_RESTORE_PROOFS.md). The current migration set ends at 021; [Go/SQL schema compatibility](docs/RECOVERY_SCHEMA_COMPATIBILITY.md) is broken. Independent operational release and live restore/PITR qualification remain incomplete.
 
 Collector P0: [source-bound local quarantine-all](docs/COLLECTOR_QUARANTINE.md) now combines current signed claims with an atomic native-spool exchange, exact retained originals and interruption inspection. Selected replay and local release have additional source/installed evidence; full rollback, quotas and production qualification remain open; see [evidence](artifacts/verification/collector-quarantine-020.json).
 

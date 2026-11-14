@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/json"
+	"noc.local/platform/internal/dbschema"
 	"strings"
 	"testing"
 	"time"
@@ -18,11 +19,26 @@ func encodeSignature(key ed25519.PrivateKey, e envelope) string {
 
 func backupFixture() BackupSource {
 	at := time.Now().UTC().Add(-time.Hour).Format(time.RFC3339Nano)
-	return BackupSource{SchemaVersion: 1, Kind: "noc.logical-backup-source", ID: "10000000-0000-4000-8000-000000000001", InstallationID: "20000000-0000-4000-8000-000000000001", DatabaseSchema: 20, Database: "source", ClusterID: "12345678", PostgreSQLVersion: 170000, WALAtSnapshot: "0/ABCD", StartedAt: at, CompletedAt: at, CapturedBy: "backup_owner", ArchiveSHA256: evidence.Hash([]byte("archive")), ArchiveSize: 123, Workspaces: []WorkspaceProof{{ID: "30000000-0000-4000-8000-000000000001", Name: "Core", State: "active", Version: 1}}, Data: DatabaseProof{SchemaSHA256: evidence.Hash([]byte("schema")), Tables: []TableProof{{Name: "workspaces", Rows: 1, SHA256: evidence.Hash([]byte("rows"))}}}}
+	return BackupSource{SchemaVersion: 1, Kind: "noc.logical-backup-source", ID: "10000000-0000-4000-8000-000000000001", InstallationID: "20000000-0000-4000-8000-000000000001", DatabaseSchema: dbschema.Current, Database: "source", ClusterID: "12345678", PostgreSQLVersion: 170000, WALAtSnapshot: "0/ABCD", StartedAt: at, CompletedAt: at, CapturedBy: "backup_owner", ArchiveSHA256: evidence.Hash([]byte("archive")), ArchiveSize: 123, Workspaces: []WorkspaceProof{{ID: "30000000-0000-4000-8000-000000000001", Name: "Core", State: "active", Version: 1}}, Data: DatabaseProof{SchemaSHA256: evidence.Hash([]byte("schema")), Tables: []TableProof{{Name: "workspaces", Rows: 1, SHA256: evidence.Hash([]byte("rows"))}}}}
 }
 func installationFixture() InstallationSource {
 	s := backupFixture()
-	return InstallationSource{SchemaVersion: 1, Kind: "noc.installation-recovery-source", ID: s.ID, InstallationID: s.InstallationID, DatabaseSchema: 20, CapturedAt: s.CompletedAt, CapturedBy: s.CapturedBy, Reason: "Current complete baseline", Workspaces: []CurrentWorkspace{{WorkspaceProof: s.Workspaces[0], CheckpointSHA256: s.ArchiveSHA256, PayloadSHA256: s.Data.SchemaSHA256, CaptureID: s.ID, CapturedAt: s.StartedAt, CheckpointKeyID: s.Data.SchemaSHA256, SourceCursor: 10}}}
+	return InstallationSource{SchemaVersion: 1, Kind: "noc.installation-recovery-source", ID: s.ID, InstallationID: s.InstallationID, DatabaseSchema: dbschema.Current, CapturedAt: s.CompletedAt, CapturedBy: s.CapturedBy, Reason: "Current complete baseline", Workspaces: []CurrentWorkspace{{WorkspaceProof: s.Workspaces[0], CheckpointSHA256: s.ArchiveSHA256, PayloadSHA256: s.Data.SchemaSHA256, CaptureID: s.ID, CapturedAt: s.StartedAt, CheckpointKeyID: s.Data.SchemaSHA256, SourceCursor: 10}}}
+}
+
+func TestFullRecoveryArtifactsRequireCurrentDatabaseSchema(t *testing.T) {
+	for _, version := range []int{18, 19, 20, 22} {
+		backup := backupFixture()
+		backup.DatabaseSchema = version
+		if err := backup.Validate(); err == nil {
+			t.Fatalf("backup schema %d was accepted without a declared full-restore contract", version)
+		}
+		installation := installationFixture()
+		installation.DatabaseSchema = version
+		if err := installation.Validate(); err == nil {
+			t.Fatalf("installation schema %d was accepted as current", version)
+		}
+	}
 }
 
 func TestBackupSignatureTrustAndPrivateProvenance(t *testing.T) {

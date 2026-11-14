@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"noc.local/platform/internal/dbschema"
 	"sort"
 	"time"
 
@@ -26,7 +27,7 @@ func (t *Tx) captureEvidence(ctx context.Context, p Principal, reason string) (e
 	if err != nil {
 		return evidence.Source{}, err
 	}
-	payload := evidence.Payload{SchemaVersion: 1, DatabaseSchema: 18, CaptureID: ID(), CapturedAt: Stamp(t.now.UTC().Truncate(time.Microsecond)), CapturedBy: p.ID, Reason: reason, Workspace: evidence.Workspace{ID: t.WS, Name: Str(ws, "name"), State: Str(ws, "state"), Version: Num(ws, "version"), ArchivedAt: Str(ws, "archived_at"), RetentionUntil: Str(ws, "retention_until")}, Members: []evidence.Member{}, Credentials: []evidence.Credential{}, Policies: []evidence.Record{}, Holds: []evidence.Record{}, Runs: []evidence.Record{}, History: []evidence.Record{}, Ledger: []evidence.Record{}}
+	payload := evidence.Payload{SchemaVersion: 1, DatabaseSchema: dbschema.Current, CaptureID: ID(), CapturedAt: Stamp(t.now.UTC().Truncate(time.Microsecond)), CapturedBy: p.ID, Reason: reason, Workspace: evidence.Workspace{ID: t.WS, Name: Str(ws, "name"), State: Str(ws, "state"), Version: Num(ws, "version"), ArchivedAt: Str(ws, "archived_at"), RetentionUntil: Str(ws, "retention_until")}, Members: []evidence.Member{}, Credentials: []evidence.Credential{}, Policies: []evidence.Record{}, Holds: []evidence.Record{}, Runs: []evidence.Record{}, History: []evidence.Record{}, Ledger: []evidence.Record{}}
 	if t.sql != nil {
 		var captured time.Time
 		if err = t.sql.QueryRow(ctx, "SELECT clock_timestamp(),max(version) FROM schema_migrations").Scan(&captured, &payload.DatabaseSchema); err != nil {

@@ -5,6 +5,7 @@ import (
 	"crypto/ed25519"
 	"encoding/json"
 	"fmt"
+	"noc.local/platform/internal/dbschema"
 	"path/filepath"
 	"strings"
 	"time"
@@ -148,7 +149,7 @@ func authenticateReviewInputs(inputs ReviewInputs, directory string, key ed25519
 			return out, err
 		}
 		p := v.Payload
-		if p.InstallationID != out.installation.InstallationID || p.DatabaseSchema != 20 || p.Workspace.ID != w.ID || p.Workspace.Name != w.Name || p.Workspace.State != w.State || p.Workspace.Version != w.Version || !sameReviewTime(p.Workspace.ArchivedAt, w.ArchivedAt) || !sameReviewTime(p.Workspace.RetentionUntil, w.RetentionUntil) || p.CaptureID != w.CaptureID || p.CapturedAt != w.CapturedAt || p.SourceCursor != w.SourceCursor || v.PayloadSHA256 != w.PayloadSHA256 {
+		if p.InstallationID != out.installation.InstallationID || p.DatabaseSchema != dbschema.Current || p.Workspace.ID != w.ID || p.Workspace.Name != w.Name || p.Workspace.State != w.State || p.Workspace.Version != w.Version || !sameReviewTime(p.Workspace.ArchivedAt, w.ArchivedAt) || !sameReviewTime(p.Workspace.RetentionUntil, w.RetentionUntil) || p.CaptureID != w.CaptureID || p.CapturedAt != w.CapturedAt || p.SourceCursor != w.SourceCursor || v.PayloadSHA256 != w.PayloadSHA256 {
 			return out, fmt.Errorf("current installation binding differs from independently verified checkpoint")
 		}
 		out.checkpoints[w.ID] = v
@@ -273,7 +274,7 @@ func CaptureRecoveryReview(ctx context.Context, dsn string, inputs ReviewInputs,
 	if err = tx.QueryRow(ctx, `SELECT system_identifier::text FROM pg_control_system()`).Scan(&cluster); err != nil {
 		return out, err
 	}
-	if iid != checked.installation.InstallationID || schema != 20 || count != 20 || pgVersion < 170000 || pgVersion >= 180000 || db != checked.restore.TargetDatabase || cluster != checked.restore.TargetClusterID {
+	if iid != checked.installation.InstallationID || schema != dbschema.Current || count != dbschema.Current || pgVersion < 170000 || pgVersion >= 180000 || db != checked.restore.TargetDatabase || cluster != checked.restore.TargetClusterID {
 		return out, fmt.Errorf("review target differs from original signed isolated restore")
 	}
 	var state, rid, gateInstallation, initialWorkspace, initialHash, gateReason string
@@ -305,7 +306,7 @@ func CaptureRecoveryReview(ctx context.Context, dsn string, inputs ReviewInputs,
 	if len(census) != len(checked.installation.Workspaces) {
 		return out, fmt.Errorf("restored/current complete workspace census differs")
 	}
-	out = recovery.ReviewSource{SchemaVersion: 3, Kind: "noc.recovery-review-source", ID: ID(), Scope: recovery.ReviewScope, InstallationID: iid, DatabaseSchema: 20, RecoveryID: rid, RecoveryStartedAt: started.UTC().Format(time.RFC3339Nano), BackupID: checked.backup.ID, BackupSHA256: inputs.Backup.SHA256, InstallationManifestSHA256: inputs.Installation.SHA256, RestoreID: checked.restore.ID, RestoreManifestSHA256: inputs.Restore.SHA256, PreservationManifestSHA256: inputs.Preservation.SHA256, PreservationRestoreSHA256: inputs.PreservationRestore.SHA256, CurrentSnapshotVerified: true, StorageID: checked.storage.ID, StorageManifestSHA256: inputs.Storage.SHA256, StorageKeyID: checked.storage.StorageKeyID, TargetDatabase: db, TargetClusterID: cluster, CapturedBy: actor, Reason: reason, ReleaseSupported: false}
+	out = recovery.ReviewSource{SchemaVersion: 3, Kind: "noc.recovery-review-source", ID: ID(), Scope: recovery.ReviewScope, InstallationID: iid, DatabaseSchema: dbschema.Current, RecoveryID: rid, RecoveryStartedAt: started.UTC().Format(time.RFC3339Nano), BackupID: checked.backup.ID, BackupSHA256: inputs.Backup.SHA256, InstallationManifestSHA256: inputs.Installation.SHA256, RestoreID: checked.restore.ID, RestoreManifestSHA256: inputs.Restore.SHA256, PreservationManifestSHA256: inputs.Preservation.SHA256, PreservationRestoreSHA256: inputs.PreservationRestore.SHA256, CurrentSnapshotVerified: true, StorageID: checked.storage.ID, StorageManifestSHA256: inputs.Storage.SHA256, StorageKeyID: checked.storage.StorageKeyID, TargetDatabase: db, TargetClusterID: cluster, CapturedBy: actor, Reason: reason, ReleaseSupported: false}
 	gateCanonical, err := evidence.Canonical(gate)
 	if err != nil {
 		return out, err
