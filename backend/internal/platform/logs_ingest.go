@@ -20,6 +20,9 @@ type LogInput struct {
 	RawMessage string          `json:"raw_message"`
 	Event      json.RawMessage `json:"event,omitempty"`
 }
+
+var errLogInput = errors.New("invalid log input")
+
 type logBatch struct {
 	SourceID   string          `json:"source_id"`
 	Events     []LogInput      `json:"events,omitempty"`
@@ -73,17 +76,17 @@ func logRedactions(source Object) ([]logintel.RedactionRule, error) {
 }
 func (s *Server) acceptLog(ctx context.Context, ws, sourceID, credentialHash, peer string, input LogInput) (Object, error) {
 	if len(input.EventID) > 256 || input.EventID == "" || strings.ContainsAny(input.EventID, "\r\n\x00") {
-		return nil, fmt.Errorf("event_id must be a bounded stable producer identity")
+		return nil, fmt.Errorf("%w: event_id must be a bounded stable producer identity", errLogInput)
 	}
 	raw := []byte(input.RawMessage)
 	if len(input.Event) > 0 {
 		if len(raw) > 0 {
-			return nil, fmt.Errorf("supply raw_message or event")
+			return nil, fmt.Errorf("%w: supply raw_message or event", errLogInput)
 		}
 		raw = input.Event
 	}
 	if len(raw) < 1 || len(raw) > 65536 {
-		return nil, fmt.Errorf("log event must contain 1 to 65536 bytes")
+		return nil, fmt.Errorf("%w: log event must contain 1 to 65536 bytes", errLogInput)
 	}
 	id := logEventID(ws, sourceID, input.EventID)
 	payloadHash := HashToken(string(raw))
@@ -125,6 +128,9 @@ func (s *Server) acceptLog(ctx context.Context, ws, sourceID, credentialHash, pe
 	})
 	if err != nil {
 		return nil, err
+	}
+	if Str(receipt, "state") == "quarantined" {
+		return nil, fmt.Errorf("receipt quarantined; authenticated operator reconciliation required")
 	}
 	if Str(receipt, "state") == "indexed" || Str(receipt, "state") == "accepted" {
 		original, readErr := s.Logs.Journal.Get(ctx, logintel.Scope{WorkspaceID: ws}, id)
@@ -261,8 +267,24 @@ func (s *Server) ingestLogs(w http.ResponseWriter, r *http.Request) {
 	for i, input := range inputs {
 		receipt, err := s.acceptLog(ctx, ws, body.SourceID, hash, peer, input)
 		if err != nil {
-			code := "invalid_event"
-			retry := false
+			s.Logs.IngestionRejected.Add(1)
+			counterErr := s.Store.With(ctx, ws, func(t *Tx) error {
+				source, err := t.logGet(ctx, "source", body.SourceID)
+				if err != nil {
+					return err
+				}
+				source["ingestion_failures"] = Num(source, "ingestion_failures") + 1
+				return t.logRuntimePut(ctx, "source", source, Num(source, "version"))
+			})
+			if counterErr != nil {
+				s.Logs.RejectionCounterUnavailable.Add(1)
+			}
+			code := "storage_unavailable"
+			retry := true
+			if errors.Is(err, errLogInput) {
+				code = "invalid_event"
+				retry = false
+			}
 			if errors.Is(err, logintel.ErrIdentityConflict) || errors.Is(err, ErrIdempotency) {
 				code = "identity_conflict"
 			} else if errors.Is(err, logintel.ErrCapacity) {
@@ -278,7 +300,16 @@ func (s *Server) ingestLogs(w http.ResponseWriter, r *http.Request) {
 					retry = true
 				}
 			}
-			items = append(items, Object{"index": i, "state": "rejected", "code": code, "retryable": retry})
+			state := "rejected"
+			if retry {
+				state = "unconfirmed"
+			}
+			item := Object{"index": i, "state": state, "code": code, "retryable": retry}
+			if input.EventID != "" && len(input.EventID) <= 256 {
+				item["receipt_id"] = logEventID(ws, body.SourceID, input.EventID)
+				item["event_id"] = item["receipt_id"]
+			}
+			items = append(items, item)
 			continue
 		}
 		receipt["index"] = i

@@ -171,6 +171,22 @@ func (s *Server) metrics(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	var out strings.Builder
 	out.WriteString(s.instrumentation.render())
+	if s.Logs != nil {
+		metricGauge(&out, "noc_logs_process_indexed_events", "Log events confirmed indexed by this process since startup.", s.Logs.Indexed.Load())
+		metricGauge(&out, "noc_logs_process_worker_failures", "Log worker failures observed by this process since startup.", s.Logs.Failed.Load())
+		metricGauge(&out, "noc_logs_process_rejected_items", "Authenticated rejected ingestion items observed by this process since startup.", s.Logs.IngestionRejected.Load())
+		metricGauge(&out, "noc_logs_rejection_counter_unavailable", "Rejected item counters that could not be durably committed by this process.", s.Logs.RejectionCounterUnavailable.Load())
+		metricGauge(&out, "noc_logs_process_search_failures", "Log search failures observed by this process since startup.", s.Logs.SearchFailed.Load())
+		if usage, err := s.Logs.Journal.Usage(ctx); err == nil {
+			metricGauge(&out, "noc_logs_journal_bytes", "Protected journal admission bytes including conservative reservations.", usage.Bytes)
+			metricGauge(&out, "noc_logs_journal_capacity_bytes", "Configured protected journal byte capacity.", usage.MaxBytes)
+			metricGauge(&out, "noc_logs_evidence_bytes", "Separately protected preserved evidence bytes.", usage.EvidenceBytes)
+			metricGauge(&out, "noc_logs_unconfirmed_files", "Legacy ambiguous journal files retained for reconciliation.", usage.UnconfirmedFiles)
+			metricGauge(&out, "noc_logs_journal_measurement_up", "Whether protected journal measurement succeeded.", 1)
+		} else {
+			metricGauge(&out, "noc_logs_journal_measurement_up", "Whether protected journal measurement succeeded.", 0)
+		}
+	}
 	up := 1
 	if s.Store.Pool != nil && s.Store.Pool.Ping(ctx) != nil {
 		up = 0

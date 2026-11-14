@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"noc.local/platform/internal/dbschema"
 )
 
 func eid(n int) string { return fmt.Sprintf("70000000-0000-4000-8000-%012d", n) }
@@ -200,7 +202,7 @@ func TestRecoveryAuthenticatedProvenanceAndExplicitSchemaBridge(t *testing.T) {
 	if plan, err := BuildPlan(v, target); err != nil || !plan.Compatible {
 		t.Fatal("explicit 018 to 019 bridge rejected", err, plan)
 	}
-	target.DatabaseSchema = 22
+	target.DatabaseSchema = dbschema.Current + 1
 	if _, err := BuildPlan(v, target); err == nil {
 		t.Fatal("unknown schema bridge accepted")
 	}

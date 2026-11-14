@@ -79,7 +79,9 @@ func NewServer(ctx context.Context, cfg Config, store *Store, auth *Auth) (*Serv
 		return nil, err
 	}
 	s.Logs, err = LogsFromEnv()
-	if err != nil { return nil, err }
+	if err != nil {
+		return nil, err
+	}
 	if path := cfg.CollectorRepairPublicKeyFile; path != "" {
 		s.CollectorRepairPublicKey, err = evidence.PublicKey(path)
 		if err != nil {
@@ -227,6 +229,8 @@ func NewServer(ctx context.Context, cfg Config, store *Store, auth *Auth) (*Serv
 	s.mux.HandleFunc("POST /api/v1/ingest/{connector}/observations", s.ingest)
 	s.mux.HandleFunc("POST /api/v1/ingest/{connector}/inventory", s.ingest)
 	s.mux.HandleFunc("POST /api/v1/ingest/{connector}/telegraf", s.ingest)
+	s.mux.HandleFunc("POST /api/v1/ingest/{connector}/flows", s.ingest)
+	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/connectors/{id}/flows", s.queryFlows)
 	s.mux.HandleFunc("GET /api/v1/platform/health", s.platformHealth)
 	if cfg.FrontendDir != "" {
 		s.mux.Handle("/", http.FileServer(http.Dir(cfg.FrontendDir)))

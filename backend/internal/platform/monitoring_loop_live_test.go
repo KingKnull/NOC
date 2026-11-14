@@ -25,6 +25,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"noc.local/platform/internal/dbschema"
 )
 
 const monitoringLoopTest = "TestMonitoringLoopLiveInstalledComponents"
@@ -543,8 +544,8 @@ func disposableMonitoringDatabase(t *testing.T, ctx context.Context, dsn string,
 	}
 	t.Cleanup(store.Pool.Close)
 	var versionNumber, schemaVersion int
-	if err := store.Pool.QueryRow(ctx, monitoringLoopRuntimeProfileSQL).Scan(&versionNumber, &schemaVersion); err != nil || versionNumber < 170000 || versionNumber >= 180000 || schemaVersion != 21 {
-		t.Fatal("declared PostgreSQL 17/schema 021 profile does not match installed components")
+	if err := store.Pool.QueryRow(ctx, monitoringLoopRuntimeProfileSQL).Scan(&versionNumber, &schemaVersion); err != nil || versionNumber < 170000 || versionNumber >= 180000 || schemaVersion != dbschema.Current {
+		t.Fatal("declared PostgreSQL 17/current schema profile does not match installed components")
 	}
 	var super, bypass, owns bool
 	if err := store.Pool.QueryRow(ctx, `SELECT r.rolsuper,r.rolbypassrls,d.datdba=r.oid FROM pg_roles r JOIN pg_database d ON d.datname=current_database() WHERE r.rolname=current_user`).Scan(&super, &bypass, &owns); err != nil || super || bypass || owns {

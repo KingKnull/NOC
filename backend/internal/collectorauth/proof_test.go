@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"noc.local/platform/internal/dbschema"
 	"noc.local/platform/internal/evidence"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -74,7 +75,11 @@ func TestCollectorAuthorityRejectsTamperWrongKeyAndEnvelopeDigest(t *testing.T) 
 }
 func TestCollectorAuthorityRejectsMissingNullAliasDuplicateAndNestedShape(t *testing.T) {
 	_, raw, _, now := fixtureSource(t)
-	for _, changed := range []string{strings.Replace(string(raw), "\"database_schema\":21,", "", 1), strings.Replace(string(raw), "\"database_schema\":21", "\"database_schema\":null", 1), strings.Replace(string(raw), "\"database_schema\":21", "\"Database_Schema\":21", 1), strings.Replace(string(raw), "\"database_schema\":21", "\"database_schema\":21,\"database_schema\":21", 1), strings.Replace(string(raw), "\"credential_generation\":0", "\"Credential_Generation\":0", 1), string(raw) + "{}"} {
+	schemaField := "\"database_schema\":" + strconv.Itoa(dbschema.Current)
+	for _, changed := range []string{strings.Replace(string(raw), schemaField+",", "", 1), strings.Replace(string(raw), schemaField, "\"database_schema\":null", 1), strings.Replace(string(raw), schemaField, "\"Database_Schema\":"+strconv.Itoa(dbschema.Current), 1), strings.Replace(string(raw), schemaField, schemaField+","+schemaField, 1), strings.Replace(string(raw), "\"credential_generation\":0", "\"Credential_Generation\":0", 1), string(raw) + "{}"} {
+		if changed == string(raw) {
+			t.Fatal("malformed fixture did not change its source")
+		}
 		if _, err := ParseSource([]byte(changed), now); err == nil {
 			t.Fatal("ambiguous authority accepted", changed)
 		}

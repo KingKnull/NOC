@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/ioutil"
 	"os"
 	"path/filepath"
@@ -121,9 +122,19 @@ type Log struct {
 	segments   []*segment  // all known log segments
 	firstIndex uint64      // index of the first entry in log
 	lastIndex  uint64      // index of the last entry in log
-	sfile      *os.File    // tail segment file handle
+	sfile      segmentFile // tail segment file handle
 	wbatch     Batch       // reusable write batch
 	scache     tinylru.LRU // segment entries cache
+}
+
+// segmentFile permits deterministic filesystem failure tests while production
+// continues to use an ordinary os.File. All access remains under Log.mu.
+type segmentFile interface {
+	Write([]byte) (int, error)
+	Seek(int64, int) (int64, error)
+	Truncate(int64) error
+	Sync() error
+	Close() error
 }
 
 // segment represents a single segment file.
@@ -316,13 +327,16 @@ func (l *Log) Close() error {
 		}
 		return ErrClosed
 	}
-	if err := l.sfile.Sync(); err != nil {
-		return err
-	}
-	if err := l.sfile.Close(); err != nil {
-		return err
-	}
+	// Always close the owned descriptor, including after an uncertain sync.
+	syncErr := l.sfile.Sync()
+	closeErr := l.sfile.Close()
 	l.closed = true
+	if syncErr != nil {
+		return syncErr
+	}
+	if closeErr != nil {
+		return closeErr
+	}
 	if l.corrupt {
 		return ErrCorrupt
 	}
@@ -356,21 +370,25 @@ func (l *Log) cycle() error {
 	if err := l.sfile.Sync(); err != nil {
 		return err
 	}
-	if err := l.sfile.Close(); err != nil {
-		return err
-	}
-	// cache the previous segment
-	l.pushCache(len(l.segments) - 1)
 	s := &segment{
 		index: l.lastIndex + 1,
 		path:  filepath.Join(l.path, segmentName(l.lastIndex+1)),
 	}
-	var err error
-	l.sfile, err = os.OpenFile(s.path, os.O_CREATE|os.O_RDWR|os.O_TRUNC,
+	// Keep the valid tail open if allocation fails, and never truncate an
+	// existing segment to manufacture a successful rotation.
+	next, err := os.OpenFile(s.path, os.O_CREATE|os.O_RDWR|os.O_EXCL,
 		l.opts.FilePerms)
 	if err != nil {
 		return err
 	}
+	if err := l.sfile.Close(); err != nil {
+		next.Close()
+		l.corrupt = true
+		return fmt.Errorf("%w: previous segment close: %v", ErrCorrupt, err)
+	}
+	// cache the previous segment only after the new tail is usable
+	l.pushCache(len(l.segments) - 1)
+	l.sfile = next
 	l.segments = append(l.segments, s)
 	return nil
 }
@@ -470,6 +488,7 @@ func (l *Log) writeBatch(b *Batch) error {
 	}
 
 	mark := len(s.ebuf)
+	entriesMark := len(s.epos)
 	datas := b.datas
 	for i := 0; i < len(b.entries); i++ {
 		data := datas[:b.entries[i].size]
@@ -478,7 +497,7 @@ func (l *Log) writeBatch(b *Batch) error {
 		s.epos = append(s.epos, epos)
 		if len(s.ebuf) >= l.opts.SegmentSize {
 			// segment has reached capacity, cycle now
-			if _, err := l.sfile.Write(s.ebuf[mark:]); err != nil {
+			if err := l.flushAppend(s, mark, entriesMark); err != nil {
 				return err
 			}
 			l.lastIndex = b.entries[i].index
@@ -487,21 +506,53 @@ func (l *Log) writeBatch(b *Batch) error {
 			}
 			s = l.segments[len(l.segments)-1]
 			mark = 0
+			entriesMark = 0
 		}
 		datas = datas[b.entries[i].size:]
 	}
 	if len(s.ebuf)-mark > 0 {
-		if _, err := l.sfile.Write(s.ebuf[mark:]); err != nil {
+		if err := l.flushAppend(s, mark, entriesMark); err != nil {
 			return err
 		}
 		l.lastIndex = b.entries[len(b.entries)-1].index
 	}
+	b.Clear()
+	return nil
+}
+
+// flushAppend restores only this uncommitted append after a failed/short write.
+// Previously completed segments and source records are never removed. If the
+// rollback or its sync cannot be verified, all further Log operations fail
+// closed. A complete write with an uncertain sync is retained for diagnosis,
+// rather than erased or reported as durable.
+func (l *Log) flushAppend(s *segment, mark, entriesMark int) error {
+	wanted := s.ebuf[mark:]
+	n, err := l.sfile.Write(wanted)
+	if err == nil && n != len(wanted) {
+		err = io.ErrShortWrite
+	}
+	if err != nil {
+		rollbackErr := l.sfile.Truncate(int64(mark))
+		if rollbackErr == nil {
+			_, rollbackErr = l.sfile.Seek(int64(mark), io.SeekStart)
+		}
+		if rollbackErr == nil {
+			rollbackErr = l.sfile.Sync()
+		}
+		if rollbackErr != nil {
+			l.corrupt = true
+			return fmt.Errorf("%w: append error %v; rollback error %v", ErrCorrupt, err, rollbackErr)
+		}
+		s.ebuf = s.ebuf[:mark]
+		s.epos = s.epos[:entriesMark]
+		return err
+	}
 	if !l.opts.NoSync {
 		if err := l.sfile.Sync(); err != nil {
-			return err
+			l.corrupt = true
+			return fmt.Errorf("%w: append sync: %v", ErrCorrupt, err)
 		}
 	}
-	b.Clear()
 	return nil
 }
 

@@ -1193,6 +1193,10 @@ func (s *Server) ingest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if Str(source, "kind") == "telegraf" {
+		if strings.HasSuffix(r.URL.Path, "/flows") {
+			s.ingestFlows(w, r, ws, source, storedHash)
+			return
+		}
 		if !strings.HasSuffix(r.URL.Path, "/telegraf") {
 			problem(w, 403, "invalid_source_protocol", "Telegraf credentials accept only the approved metric protocol.")
 			return

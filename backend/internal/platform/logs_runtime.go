@@ -6,19 +6,24 @@ import (
 	"noc.local/platform/internal/logintel"
 	"noc.local/platform/internal/recovery"
 	"os"
+	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 )
 
 type LogRuntime struct {
-	Backend       logintel.Backend
-	Journal       *logintel.Journal
-	Indexed       atomic.Int64
-	Failed        atomic.Int64
-	ParsingFailed atomic.Int64
-	SearchFailed  atomic.Int64
+	Backend                     logintel.Backend
+	Journal                     *logintel.Journal
+	Indexed                     atomic.Int64
+	Failed                      atomic.Int64
+	ParsingFailed               atomic.Int64
+	SearchFailed                atomic.Int64
+	IngestionRejected           atomic.Int64
+	RejectionCounterUnavailable atomic.Int64
+	Requests                    chan struct{}
 }
 
 func logEnvInt(key string, fallback, min, max int64) (int64, error) {
@@ -60,13 +65,20 @@ func LogsFromEnv() (*LogRuntime, error) {
 	if err != nil {
 		return nil, err
 	}
-	journal, err := logintel.NewJournal(logintel.JournalOptions{Directory: os.Getenv("NOC_LOGS_SPOOL_DIR"), Key: derived, MaxBytes: maxBytes, MaxEvents: int(maxEvents), ReserveBytes: uint64(reserve)})
+	workspaceBytes, err := logEnvInt("NOC_LOGS_WORKSPACE_MAX_BYTES", min(maxBytes, 256<<20), 1, maxBytes)
 	if err != nil {
 		return nil, err
 	}
-	return &LogRuntime{Backend: backend, Journal: journal}, nil
+	workspaceEvents, err := logEnvInt("NOC_LOGS_WORKSPACE_MAX_EVENTS", min(maxEvents, 25000), 1, maxEvents)
+	if err != nil {
+		return nil, err
+	}
+	journal, err := logintel.NewJournal(logintel.JournalOptions{Directory: os.Getenv("NOC_LOGS_SPOOL_DIR"), Key: derived, MaxBytes: maxBytes, MaxEvents: int(maxEvents), ReserveBytes: uint64(reserve), MaxWorkspaceBytes: workspaceBytes, MaxWorkspaceEvents: int(workspaceEvents)})
+	if err != nil {
+		return nil, err
+	}
+	return &LogRuntime{Backend: backend, Journal: journal, Requests: make(chan struct{}, 8)}, nil
 }
-func (s *Server) logAvailable(w interface{ Write([]byte) (int, error) }) bool { return s.Logs != nil }
 
 // RunLogWorker is separate from operational incident workers and has bounded
 // batches and deadlines. Every final state change is version fenced.
@@ -76,6 +88,7 @@ func (s *Server) RunLogWorker(ctx context.Context, report func(error)) {
 	}
 	ticker := time.NewTicker(time.Second)
 	defer ticker.Stop()
+	rotation := 0
 	for {
 		select {
 		case <-ctx.Done():
@@ -90,17 +103,34 @@ func (s *Server) RunLogWorker(ctx context.Context, report func(error)) {
 				report(fmt.Errorf("log workspace scheduling budget exceeded"))
 				continue
 			}
-			for _, ws := range workspaces {
-				if ctx.Err() != nil {
-					return
-				}
-				cycle, cancel := context.WithTimeout(ctx, 15*time.Second)
-				err = s.logCycle(cycle, ws)
-				cancel()
-				if err != nil {
-					report(err)
-				}
+			sort.Strings(workspaces)
+			if len(workspaces) == 0 {
+				continue
 			}
+			cycle, cancel := context.WithTimeout(ctx, 15*time.Second)
+			var group sync.WaitGroup
+			slots := make(chan struct{}, 2)
+			count := min(8, len(workspaces))
+			start := rotation % len(workspaces)
+			rotation = (start + count) % len(workspaces)
+			for i := 0; i < count; i++ {
+				ws := workspaces[(start+i)%len(workspaces)]
+				group.Add(1)
+				go func() {
+					defer group.Done()
+					select {
+					case slots <- struct{}{}:
+					case <-cycle.Done():
+						return
+					}
+					defer func() { <-slots }()
+					if err := s.logCycle(cycle, ws); err != nil {
+						report(err)
+					}
+				}()
+			}
+			group.Wait()
+			cancel()
 		}
 	}
 }

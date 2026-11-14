@@ -41,6 +41,8 @@ import { OncallReplacementPanel, replacementDraftValues } from "./OncallReplacem
 import { PagingReconciliationPanel } from "./PagingReconciliationPanel";
 import { PRODUCT_NAME, PRODUCT_DESCRIPTOR, PRODUCT_TAGLINE } from "./brand";
 import { CommandCenter } from "./CommandCenter";
+import { CommandPalette } from "./CommandPalette";
+import { OperationsWallboard } from "./OperationsWallboard";
 import { ResponseCockpit } from "./ResponseCockpit";
 import { IncidentOutcomePanel } from "./IncidentOutcomePanel";
 
@@ -346,6 +348,7 @@ function Workspace({
   const [selectionError, setSelectionError] = useState<{ key: string; message: string } | null>(null);
   const [dialog, setDialog] = useState<Dialog>(null);
   const [palette, setPalette] = useState(false);
+  const [wallboardOpen, setWallboardOpen] = useState(false);
   const [page, setPage] = useState<{
     items: Entity[];
     next_cursor?: string;
@@ -360,6 +363,7 @@ function Workspace({
   const [rotatedCredential, setRotatedCredential] = useState("");
   const [busy, setBusy] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const navigationPanel = useRef<HTMLElement>(null);
   const searchInput = useRef<HTMLInputElement>(null);
   const [triageSelection, setTriageSelection] = useState<Map<string, Entity>>(new Map());
   const selectedRows = new Set(triageSelection.keys());
@@ -402,6 +406,13 @@ function Workspace({
     ) ||
       canConfigure);
   const base = `/api/v1/workspaces/${workspace}`;
+  useEffect(() => { setWallboardOpen(false); }, [authorityKey]);
+  useEffect(() => {
+    if (!sidebarOpen) return;
+    const origin = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    navigationPanel.current?.querySelector<HTMLButtonElement>("button")?.focus();
+    return () => { if (origin?.isConnected) origin.focus(); };
+  }, [sidebarOpen]);
   useEffect(() => {
     try {
       localStorage.setItem("aether-atlas:theme", theme);
@@ -711,20 +722,24 @@ function Workspace({
         setPalette((value) => !value);
       }
       if (!editing && event.key === "/") {
+        if (!searchInput.current || target?.closest("dialog[open]")) return;
         event.preventDefault();
         setPalette(false);
         searchInput.current?.focus();
       }
       if (event.key === "Escape") {
-        setPalette(false);
-        setDialog(null);
+        // Native dialogs own cancellation and restore their opening control.
+        if (event.defaultPrevented || target?.closest("dialog[open]")) return;
+        if (palette) { setPalette(false); return; }
+        if (dialog) { setDialog(null); return; }
+        if (wallboardOpen) { setWallboardOpen(false); return; }
+        if (sidebarOpen) { setSidebarOpen(false); return; }
         setSelected(null);
-        setSidebarOpen(false);
       }
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [workspace, view, authorityKey]);
+  }, [workspace, view, authorityKey, palette, dialog, wallboardOpen, sidebarOpen]);
   useEffect(() => {
     if (data && selected) {
       const table = view === "overview" ? "alerts" : view;
@@ -865,8 +880,15 @@ function Workspace({
     );
   return (
     <div className={`app-shell theme-${theme} density-${density}`} dir={direction}>
-      <a className="skip-link" href="#workspace-content">Skip to content</a>
-      <aside className={`sidebar ${sidebarOpen ? "mobile-open" : ""}`} aria-label="Primary navigation">
+      <a className="skip-link" href="#workspace-content" onClick={() => document.getElementById("workspace-content")?.focus()}>Skip to content</a>
+      <aside ref={navigationPanel} className={`sidebar ${sidebarOpen ? "mobile-open" : ""}`} aria-label="Primary navigation" onKeyDown={(event) => {
+        if (!sidebarOpen || event.key !== "Tab") return;
+        const controls = [...(navigationPanel.current?.querySelectorAll<HTMLElement>("button:not(:disabled), select:not(:disabled), a[href]") || [])].filter((control) => control.getClientRects().length > 0);
+        const first = controls[0], last = controls.at(-1);
+        if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
+        else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
+      }}>
+        {sidebarOpen && <button type="button" className="button subtle sidebar-close" onClick={() => setSidebarOpen(false)}><Icon name="close" />Close navigation</button>}
         <Brand />
         <div className="deployment-label">
           <span className="status-dot" />
@@ -889,6 +911,7 @@ function Workspace({
         <nav aria-label="Main navigation">
           {navigationModes.map((mode) => {
             const items = visibleDestinations(mode.destinations, active);
+            if (!items.length) return null;
             const isActive = modeFor(view)?.id === mode.id;
             return <div className="nav-mode" key={mode.id}>
               <button type="button" className={`nav-item ${isActive ? "active" : ""}`}
@@ -937,7 +960,7 @@ function Workspace({
           onClick={() => setSidebarOpen(false)}
         />
       )}
-      <div className="main-shell">
+      <div className="main-shell" inert={sidebarOpen}>
         <header className="topbar">
           <div className="breadcrumb">
             <button
@@ -964,6 +987,7 @@ function Workspace({
                     ? "Retained evidence"
                     : "Updates disconnected"}
             </span>
+            <button type="button" className="preference-button wallboard-trigger" onClick={() => { setPalette(false); setSidebarOpen(false); setWallboardOpen(true); }} aria-label="Open operations wallboard" title="Open operations wallboard"><Icon name="grid" />Wallboard</button>
             <button
               type="button"
               className="preference-button"
@@ -1001,7 +1025,7 @@ function Workspace({
             </button>
           </div>
         </header>
-        <main id="workspace-content" className="workspace-main">
+        <main id="workspace-content" className="workspace-main" tabIndex={-1}>
           <div className="page-heading">
             <div>
               <div className="eyebrow">
@@ -1062,9 +1086,8 @@ function Workspace({
           {connection === "disconnected" && (
             <div className="warning-banner" role="status">
               <Icon name="pulse" />
-              Live updates disconnected. Last snapshot:{" "}
-              <bdi className="technical-value" dir="ltr">{dateLabel(data?.server_time, true)}</bdi>. Refresh to check current
-              state.
+              <span><strong>Live updates disconnected.</strong> Last snapshot:{" "}
+              <bdi className="technical-value" dir="ltr">{dateLabel(data?.server_time, true)}</bdi>. Refresh to check current state.</span>
             </div>
           )}
           {error && (
@@ -1501,27 +1524,10 @@ function Workspace({
         </Modal>
       )}
       {palette && (
-        <Modal
-          title="Go to an operations view"
-          onClose={() => setPalette(false)}
-        >
-          <div className="palette-list">
-            {visibleDestinations(navigation, active).map((item) => (
-              <button
-                key={item.id}
-                onClick={() => {
-                  setView(item.id);
-                  setPalette(false);
-                }}
-              >
-                <Icon name={item.icon} />
-                <span>{item.label}</span>
-                <Icon name="arrow" />
-              </button>
-            ))}
-          </div>
-        </Modal>
+        <CommandPalette destinations={visibleDestinations(navigation, active)} currentView={view} onNavigate={setView} onClose={() => setPalette(false)}
+          actions={[{ id: "wallboard", label: "Open operations wallboard", icon: "grid", keywords: "screen dashboard display", onSelect: () => setWallboardOpen(true) }]} />
       )}
+      {wallboardOpen && <OperationsWallboard key={authorityKey} base={base} authorityKey={authorityKey} workspaceName={active?.name || "Operational workspace"} connection={connection} refreshKey={data?.cursor || ""} onExit={() => setWallboardOpen(false)} />}
     </div>
   );
 }
@@ -1574,7 +1580,7 @@ export function ResourceTable({
     );
   const alerts = kind === "alerts";
   return (
-    <div className="table-scroll">
+    <div className="table-scroll" tabIndex={0} role="region" aria-label={`${alerts ? "Alert queue" : `${kind} records`} · scroll to view all columns`}>
       <table aria-label={alerts ? "Alert queue" : `${kind} records`}>
         <thead>
           <tr>

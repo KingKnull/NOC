@@ -1,0 +1,100 @@
+# Optional local Log Intelligence profile; combine with compose.yaml.
+# The pinned multi-platform manifest was pulled and inspected on 2026-11-14.
+services:
+  logs_initialize:
+    image: ${NOC_APP_IMAGE:-noc-os:0.1.0}
+    user: "0:0"
+    entrypoint: [/bin/sh, /opt/noc/logs-initialize.sh]
+    restart: "no"
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 128m
+    pids_limit: 32
+    secrets: [logs_password, logs_storage_key]
+    volumes:
+      - ./logs-initialize.sh:/opt/noc/logs-initialize.sh:ro
+      - logs_data:/var/lib/noc/logs
+      - victorialogs_data:/var/lib/victorialogs
+
+  victorialogs:
+    image: ${NOC_VICTORIALOGS_IMAGE:-victoriametrics/victoria-logs:v1.54.0@sha256:ee4e820cac3721f5f5d91641b950c22439593adc4224f9655e5333d5a84c1dfe}
+    user: "10001:10001"
+    restart: unless-stopped
+    command:
+      - -httpListenAddr=0.0.0.0:9428
+      - -storageDataPath=/var/lib/victorialogs/data
+      - -httpAuth.username=noc
+      - -httpAuth.password=file:///var/lib/victorialogs/config/log-password
+      - -retentionPeriod=${NOC_LOGS_HOT_RETENTION:-31d}
+      - -futureRetention=2d
+      - -memory.allowedBytes=${NOC_LOGS_BACKEND_MEMORY:-768MiB}
+      - -storage.minFreeDiskSpaceBytes=${NOC_LOGS_BACKEND_DISK_RESERVE:-512MiB}
+      - -search.maxQueryDuration=10s
+      - -search.maxConcurrentRequests=4
+      - -search.maxQueueDuration=5s
+      - -search.maxQueryLen=64KiB
+      - -defaultParallelReaders=2
+      - -http.disableCORS
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: ${NOC_LOGS_BACKEND_CONTAINER_MEMORY:-1g}
+    cpus: ${NOC_LOGS_BACKEND_CPUS:-2.0}
+    pids_limit: 128
+    volumes: [victorialogs_data:/var/lib/victorialogs]
+    networks: [backend]
+    healthcheck:
+      test: [CMD, /victoria-logs-prod, -healthcheck, -httpListenAddr=127.0.0.1:9428]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+      start_period: 20s
+    depends_on:
+      logs_initialize: {condition: service_completed_successfully}
+
+  api:
+    environment:
+      NOC_LOGS_URL: http://victorialogs:9428
+      NOC_LOGS_ALLOWED_HOSTS: victorialogs
+      NOC_LOGS_ALLOW_INTERNAL_HTTP: "1"
+      NOC_LOGS_PASSWORD_FILE: /var/lib/noc/logs/config/log-password
+      NOC_LOGS_STORAGE_KEY_FILE: /var/lib/noc/logs/config/storage-key
+      NOC_LOGS_SPOOL_DIR: /var/lib/noc/logs/journal
+      NOC_LOGS_SPOOL_MAX_BYTES: ${NOC_LOGS_SPOOL_MAX_BYTES:-1073741824}
+      NOC_LOGS_SPOOL_MAX_EVENTS: ${NOC_LOGS_SPOOL_MAX_EVENTS:-100000}
+      NOC_LOGS_DISK_RESERVE_BYTES: ${NOC_LOGS_DISK_RESERVE_BYTES:-268435456}
+      NOC_LOGS_WORKSPACE_MAX_BYTES: ${NOC_LOGS_WORKSPACE_MAX_BYTES:-268435456}
+      NOC_LOGS_WORKSPACE_MAX_EVENTS: ${NOC_LOGS_WORKSPACE_MAX_EVENTS:-25000}
+    volumes: [logs_data:/var/lib/noc/logs]
+    depends_on:
+      logs_initialize: {condition: service_completed_successfully}
+      victorialogs: {condition: service_healthy}
+
+  worker:
+    environment:
+      NOC_LOGS_URL: http://victorialogs:9428
+      NOC_LOGS_ALLOWED_HOSTS: victorialogs
+      NOC_LOGS_ALLOW_INTERNAL_HTTP: "1"
+      NOC_LOGS_PASSWORD_FILE: /var/lib/noc/logs/config/log-password
+      NOC_LOGS_STORAGE_KEY_FILE: /var/lib/noc/logs/config/storage-key
+      NOC_LOGS_SPOOL_DIR: /var/lib/noc/logs/journal
+      NOC_LOGS_SPOOL_MAX_BYTES: ${NOC_LOGS_SPOOL_MAX_BYTES:-1073741824}
+      NOC_LOGS_SPOOL_MAX_EVENTS: ${NOC_LOGS_SPOOL_MAX_EVENTS:-100000}
+      NOC_LOGS_DISK_RESERVE_BYTES: ${NOC_LOGS_DISK_RESERVE_BYTES:-268435456}
+      NOC_LOGS_WORKSPACE_MAX_BYTES: ${NOC_LOGS_WORKSPACE_MAX_BYTES:-268435456}
+      NOC_LOGS_WORKSPACE_MAX_EVENTS: ${NOC_LOGS_WORKSPACE_MAX_EVENTS:-25000}
+    volumes: [logs_data:/var/lib/noc/logs]
+    depends_on:
+      logs_initialize: {condition: service_completed_successfully}
+      victorialogs: {condition: service_healthy}
+
+volumes:
+  logs_data:
+  victorialogs_data:
+secrets:
+  logs_password: {file: ../.local/deployment/secrets/logs_password}
+  logs_storage_key: {file: ../.local/deployment/secrets/logs_storage_key}

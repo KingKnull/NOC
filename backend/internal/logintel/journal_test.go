@@ -255,3 +255,59 @@ func TestJournalVerifiesOriginalHashBeforeRetry(t *testing.T) {
 		t.Fatal("retry trusted caller-supplied hash without checking original bytes")
 	}
 }
+
+func TestJournalRetryRecoversPendingOriginalWithoutNewReservation(t *testing.T) {
+	ctx := context.Background()
+	opts := protectedTestOptions(t)
+	j := protectedTestJournal(t, opts)
+	ws := "10000000-0000-4000-8000-000000000001"
+	event := protectedTestEvent(t, protectedTestID(1), ws, []byte("first unconfirmed interpretation"))
+	plain, _ := json.Marshal(event)
+	raw, err := j.encryptProtected(plain, ws+"/"+event.EventID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = j.withLock(ctx, func() error {
+		if err := j.reserveQuota(ctx, ws, int64(len(raw)), false); err != nil {
+			return err
+		}
+		dir := filepath.Join(opts.Directory, ws)
+		if err := ensurePrivateDirectory(dir); err != nil {
+			return err
+		}
+		file, err := openNoFollow(filepath.Join(dir, ".publish-"+event.EventID), syscall.O_CREAT|syscall.O_EXCL|syscall.O_WRONLY, 0600)
+		if err != nil {
+			return err
+		}
+		if _, err = file.Write(raw); err == nil {
+			err = file.Sync()
+		}
+		closeErr := file.Close()
+		if err != nil {
+			return err
+		}
+		if closeErr != nil {
+			return closeErr
+		}
+		return syncDirectory(dir)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	retry := event
+	retry.ReceivedTimestamp = retry.ReceivedTimestamp.Add(time.Hour)
+	retry.Timestamp = retry.Timestamp.Add(time.Hour)
+	stored, duplicate, err := j.Put(ctx, retry)
+	if err != nil || !duplicate || !stored.ReceivedTimestamp.Equal(event.ReceivedTimestamp) || !stored.Timestamp.Equal(event.Timestamp) {
+		t.Fatalf("pending retry replaced first provenance %+v %v %v", stored, duplicate, err)
+	}
+	usage, err := j.Usage(ctx)
+	if err != nil || usage.Events != 1 {
+		t.Fatalf("retry reserved a second event slot %+v %v", usage, err)
+	}
+	reopened := protectedTestJournal(t, opts)
+	stored, err = reopened.Get(ctx, Scope{WorkspaceID: ws}, event.EventID)
+	if err != nil || stored.RawSHA256 != event.RawSHA256 {
+		t.Fatal("pending retry could not reopen after recovery", err)
+	}
+}

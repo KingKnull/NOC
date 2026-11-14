@@ -25,6 +25,10 @@ def source_files(root):
     paths += list((root / 'backend').rglob('*.go'))
     paths += list((root / 'backend/db').rglob('*.sql'))
     paths += list((root / 'scripts').glob('*.py'))
+    candidate = root / 'third_party/telegraf-wal'
+    if candidate.is_dir():
+        paths += [path for path in candidate.rglob('*') if path.is_file()
+                  and (path.suffix == '.go' or path.name in ('go.mod', 'go.sum', 'LICENSE', 'UPSTREAM.json'))]
     return sorted(set(paths))
 
 

@@ -1,0 +1,315 @@
+package logcollector
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"regexp"
+	"syscall"
+	"time"
+)
+
+type FileInput struct {
+	ID                     string `json:"id"`
+	Path                   string `json:"path"`
+	StartPattern           string `json:"start_pattern,omitempty"`
+	MaxLines               int    `json:"max_lines"`
+	AssemblyTimeoutSeconds int    `json:"assembly_timeout_seconds"`
+	Mode                   string `json:"mode"`
+}
+type FileReader struct {
+	Input   FileInput
+	Store   *Store
+	pattern *regexp.Regexp
+	handles map[string]*os.File
+	waiting map[string]time.Time
+}
+
+func NewFileReader(store *Store, input FileInput) (*FileReader, error) {
+	if input.ID == "" || len(input.ID) > 128 || !filepath.IsAbs(input.Path) || filepath.Clean(input.Path) != input.Path || input.MaxLines < 1 || input.MaxLines > 256 || input.AssemblyTimeoutSeconds < 1 || input.AssemblyTimeoutSeconds > 300 || input.Mode != "backfill" && input.Mode != "live_recovery" || len(input.StartPattern) > 1024 {
+		return nil, errors.New("invalid_file_input")
+	}
+	var pattern *regexp.Regexp
+	var err error
+	if input.StartPattern != "" {
+		pattern, err = regexp.Compile(input.StartPattern)
+		if err != nil {
+			return nil, errors.New("invalid_multiline_pattern")
+		}
+	}
+	return &FileReader{Input: input, Store: store, pattern: pattern, handles: map[string]*os.File{}, waiting: map[string]time.Time{}}, nil
+}
+func (r *FileReader) Close() {
+	for _, f := range r.handles {
+		f.Close()
+	}
+	r.handles = map[string]*os.File{}
+}
+func fileIdentity(f *os.File) (uint64, uint64, int64, error) {
+	info, err := f.Stat()
+	if err != nil || !info.Mode().IsRegular() {
+		return 0, 0, 0, ErrInputGap
+	}
+	stat, ok := info.Sys().(*syscall.Stat_t)
+	if !ok {
+		return 0, 0, 0, ErrInputGap
+	}
+	return uint64(stat.Dev), uint64(stat.Ino), info.Size(), nil
+}
+func fingerprint(f *os.File, offset int64, length int) (string, int, error) {
+	if length == 0 {
+		return "", 0, nil
+	}
+	raw := make([]byte, length)
+	n, err := f.ReadAt(raw, offset)
+	if err != nil && err != io.EOF {
+		return "", 0, err
+	}
+	return Hash(raw[:n]), n, nil
+}
+func matchesPosition(f *os.File, p Position) bool {
+	device, inode, size, err := fileIdentity(f)
+	if err != nil || device != p.Device || inode != p.Inode || size < p.Offset {
+		return false
+	}
+	if p.PrefixBytes > 0 {
+		hash, n, err := fingerprint(f, 0, p.PrefixBytes)
+		if err != nil || n != p.PrefixBytes || hash != p.PrefixSHA256 {
+			return false
+		}
+	}
+	if p.AnchorBytes > 0 {
+		hash, n, err := fingerprint(f, p.Offset-int64(p.AnchorBytes), p.AnchorBytes)
+		if err != nil || n != p.AnchorBytes || hash != p.AnchorSHA256 {
+			return false
+		}
+	}
+	return true
+}
+func updateFingerprint(f *os.File, p *Position) error {
+	if p.PrefixBytes == 0 {
+		_, _, size, err := fileIdentity(f)
+		if err != nil {
+			return err
+		}
+		p.PrefixSHA256, p.PrefixBytes, err = fingerprint(f, 0, int(min(64, size)))
+		if err != nil {
+			return err
+		}
+	}
+	var err error
+	p.AnchorSHA256, p.AnchorBytes, err = fingerprint(f, max(0, p.Offset-64), int(min(int64(64), p.Offset)))
+	return err
+}
+func (r *FileReader) find(p Position) (*os.File, error) {
+	if f := r.handles[p.Generation]; f != nil {
+		return f, nil
+	}
+	if f, err := OpenNoFollow(p.Path, syscall.O_RDONLY, 0); err == nil {
+		if matchesPosition(f, p) {
+			r.handles[p.Generation] = f
+			return f, nil
+		}
+		f.Close()
+	}
+	dir, err := OpenNoFollow(filepath.Dir(r.Input.Path), syscall.O_RDONLY|syscall.O_DIRECTORY, 0)
+	if err != nil {
+		return nil, ErrInputGap
+	}
+	defer dir.Close()
+	entries, err := dir.ReadDir(4097)
+	if err != nil && err != io.EOF {
+		return nil, ErrInputGap
+	}
+	if len(entries) > 4096 {
+		return nil, errors.New("rotation_directory_budget_exceeded")
+	}
+	for _, entry := range entries {
+		if entry.IsDir() || entry.Type()&os.ModeSymlink != 0 {
+			continue
+		}
+		f, err := OpenNoFollow(filepath.Join(filepath.Dir(r.Input.Path), entry.Name()), syscall.O_RDONLY, 0)
+		if err != nil {
+			continue
+		}
+		if matchesPosition(f, p) {
+			r.handles[p.Generation] = f
+			return f, nil
+		}
+		f.Close()
+	}
+	return nil, ErrInputGap
+}
+
+// Poll drains retained renamed generations and the current path independently.
+// Checkpoints advance only after Store.Enqueue has durably published an event.
+func (r *FileReader) Poll(ctx context.Context, now time.Time, budget int) (int, error) {
+	if budget < 1 || budget > 256 {
+		return 0, errors.New("invalid_file_poll_budget")
+	}
+	current, err := OpenNoFollow(r.Input.Path, syscall.O_RDONLY, 0)
+	if err != nil {
+		return 0, ErrInputGap
+	}
+	device, inode, size, err := fileIdentity(current)
+	if err != nil {
+		current.Close()
+		return 0, err
+	}
+	positions := r.Store.Positions(r.Input.ID)
+	active := r.Store.Active(r.Input.ID)
+	var old Position
+	for _, p := range positions {
+		if p.Generation == active {
+			old = p
+		}
+	}
+	var gap error
+	if active == "" || !matchesPosition(current, old) {
+		generation, err := NewID()
+		if err != nil {
+			current.Close()
+			return 0, err
+		}
+		p := Position{InputID: r.Input.ID, Generation: generation, Kind: "file", Path: r.Input.Path, Device: device, Inode: inode}
+		p.PrefixSHA256, p.PrefixBytes, err = fingerprint(current, 0, int(min(64, size)))
+		if err != nil {
+			current.Close()
+			return 0, err
+		}
+		samePhysical := active != "" && device == old.Device && inode == old.Inode
+		if samePhysical {
+			gap = errors.New("copytruncate_or_rewrite_gap_detected")
+		}
+		if err = r.Store.Begin(p, samePhysical); err != nil {
+			current.Close()
+			return 0, err
+		}
+		r.handles[generation] = current
+		if samePhysical {
+			if f := r.handles[old.Generation]; f != nil {
+				f.Close()
+				delete(r.handles, old.Generation)
+			}
+		}
+	} else {
+		if f := r.handles[active]; f == nil {
+			r.handles[active] = current
+		} else {
+			current.Close()
+		}
+	}
+	positions = r.Store.Positions(r.Input.ID)
+	count := 0
+	for _, p := range positions {
+		if p.Superseded {
+			continue
+		}
+		if count >= budget {
+			break
+		}
+		f, err := r.find(p)
+		if err != nil {
+			if gap == nil {
+				gap = err
+			}
+			continue
+		}
+		for count < budget {
+			if err = ctx.Err(); err != nil {
+				return count, err
+			}
+			if !matchesPosition(f, p) {
+				if gap == nil {
+					gap = ErrInputGap
+				}
+				break
+			}
+			raw, end, incomplete, reason, wait, err := r.record(f, p, now)
+			if err != nil {
+				if gap == nil {
+					gap = err
+				}
+				break
+			}
+			if wait || len(raw) == 0 {
+				break
+			}
+			next := p
+			next.Offset = end
+			if err = updateFingerprint(f, &next); err != nil {
+				return count, err
+			}
+			if _, err = r.Store.Enqueue(ctx, raw, next, p.Offset, incomplete, reason, r.Input.Mode); err != nil {
+				return count, err
+			}
+			delete(r.waiting, p.Generation)
+			p = next
+			count++
+		}
+	}
+	return count, gap
+}
+
+func (r *FileReader) record(f *os.File, p Position, now time.Time) ([]byte, int64, bool, string, bool, error) {
+	buffer := make([]byte, MaxEventBytes+1)
+	n, err := f.ReadAt(buffer, p.Offset)
+	if err != nil && err != io.EOF {
+		return nil, 0, false, "", false, ErrInputGap
+	}
+	buffer = buffer[:n]
+	if n == 0 {
+		return nil, p.Offset, false, "", true, nil
+	}
+	end := 0
+	lines := 0
+	incomplete := false
+	reason := ""
+	for end < len(buffer) {
+		relative := bytes.IndexByte(buffer[end:], '\n')
+		lineEnd := len(buffer)
+		completeLine := relative >= 0
+		if completeLine {
+			lineEnd = end + relative + 1
+		}
+		line := buffer[end:lineEnd]
+		if end > 0 && r.pattern != nil && r.pattern.Match(bytes.TrimSuffix(line, []byte{'\n'})) {
+			return buffer[:end], p.Offset + int64(end), false, "", false, nil
+		}
+		if lines >= r.Input.MaxLines || lineEnd > MaxEventBytes {
+			return nil, 0, false, "", false, ErrOversized
+		}
+		end = lineEnd
+		lines++
+		if r.pattern == nil && completeLine {
+			return buffer[:end], p.Offset + int64(end), false, "", false, nil
+		}
+		if !completeLine {
+			incomplete = true
+			reason = "unterminated_line"
+			break
+		}
+	}
+	if len(buffer) > MaxEventBytes {
+		return nil, 0, false, "", false, ErrOversized
+	}
+	first, ok := r.waiting[p.Generation]
+	if !ok {
+		r.waiting[p.Generation] = now
+		return nil, 0, false, "", true, nil
+	}
+	if now.Sub(first) < time.Duration(r.Input.AssemblyTimeoutSeconds)*time.Second {
+		return nil, 0, false, "", true, nil
+	}
+	if r.pattern != nil {
+		incomplete = true
+		reason = "multiline_deadline"
+	}
+	return buffer[:end], p.Offset + int64(end), incomplete, reason, false, nil
+}
+
+func (r *FileReader) String() string { return fmt.Sprintf("file_input:%s", r.Input.ID) }

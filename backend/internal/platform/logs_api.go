@@ -14,26 +14,28 @@ import (
 )
 
 func (s *Server) registerLogRoutes() {
-	s.mux.HandleFunc("POST /api/v1/logs/ingest", s.ingestLogs)
-	s.mux.HandleFunc("POST /api/v1/logs/ingest/batch", s.ingestLogs)
-	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/logs/search", s.searchLogs)
-	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/logs/export", s.searchLogs)
-	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/logs/events/{id}", s.logEventDetail)
-	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/logs/events/{id}/original", s.logOriginal)
-	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/logs/health", s.logHealth)
-	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/logs/analytics/{section}", s.logAnalytics)
-	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/logs/catalogue", s.logCatalogue)
-	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/logs/{section}", s.logList)
-	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/logs/{section}/{id}", s.logRecordDetail)
-	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/logs/{section}/{id}/history", s.logHistory)
-	s.mux.HandleFunc("POST /api/v1/workspaces/{ws}/logs/{section}", s.logConfigure)
-	s.mux.HandleFunc("PUT /api/v1/workspaces/{ws}/logs/{section}/{id}", s.logConfigure)
-	s.mux.HandleFunc("DELETE /api/v1/workspaces/{ws}/logs/{section}/{id}", s.logConfigure)
-	s.mux.HandleFunc("POST /api/v1/workspaces/{ws}/logs/{section}/{id}/{action}", s.logAction)
-	s.mux.HandleFunc("POST /api/v1/workspaces/{ws}/logs/evidence", s.preserveLogEvidence)
-	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/logs/evidence/{id}/download", s.downloadLogEvidence)
-	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/logs/investigations/{id}", s.logInvestigation)
-	s.mux.HandleFunc("POST /api/v1/workspaces/{ws}/logs/investigations/{id}/link", s.linkLogIncident)
+	register := func(pattern string, handler http.HandlerFunc) { s.mux.HandleFunc(pattern, s.logHandler(handler)) }
+	register("POST /api/v1/logs/ingest", s.ingestLogs)
+	register("POST /api/v1/logs/ingest/batch", s.ingestLogs)
+	register("GET /api/v1/logs/receipts/{id}", s.collectorLogReceipt)
+	register("GET /api/v1/workspaces/{ws}/logs/search", s.searchLogs)
+	register("GET /api/v1/workspaces/{ws}/logs/export", s.searchLogs)
+	register("GET /api/v1/workspaces/{ws}/logs/events/{id}", s.logEventDetail)
+	register("GET /api/v1/workspaces/{ws}/logs/events/{id}/original", s.logOriginal)
+	register("GET /api/v1/workspaces/{ws}/logs/health", s.logHealth)
+	register("GET /api/v1/workspaces/{ws}/logs/analytics/{section}", s.logAnalytics)
+	register("GET /api/v1/workspaces/{ws}/logs/catalogue", s.logCatalogue)
+	register("GET /api/v1/workspaces/{ws}/logs/{section}", s.logList)
+	register("GET /api/v1/workspaces/{ws}/logs/{section}/{id}", s.logRecordDetail)
+	register("GET /api/v1/workspaces/{ws}/logs/{section}/{id}/history", s.logHistory)
+	register("POST /api/v1/workspaces/{ws}/logs/{section}", s.logConfigure)
+	register("PUT /api/v1/workspaces/{ws}/logs/{section}/{id}", s.logConfigure)
+	register("DELETE /api/v1/workspaces/{ws}/logs/{section}/{id}", s.logConfigure)
+	register("POST /api/v1/workspaces/{ws}/logs/{section}/{id}/{action}", s.logAction)
+	register("POST /api/v1/workspaces/{ws}/logs/evidence", s.preserveLogEvidence)
+	register("GET /api/v1/workspaces/{ws}/logs/evidence/{id}/download", s.downloadLogEvidence)
+	register("GET /api/v1/workspaces/{ws}/logs/investigations/{id}", s.logInvestigation)
+	register("POST /api/v1/workspaces/{ws}/logs/investigations/{id}/link", s.linkLogIncident)
 }
 func logKind(section string) string {
 	switch section {
@@ -53,6 +55,8 @@ func logKind(section string) string {
 		return "search_history"
 	case "retention":
 		return "retention"
+	case "exports":
+		return "export"
 	}
 	return ""
 }

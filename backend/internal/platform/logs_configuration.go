@@ -250,7 +250,7 @@ func (s *Server) logConfigure(w http.ResponseWriter, r *http.Request) {
 		return t.CacheMutation(r.Context(), p.ID, r.URL.Path, key, hash, result)
 	})
 	if err != nil {
-		if strings.Contains(err.Error(), "invalid") || strings.Contains(err.Error(), "required") || strings.Contains(err.Error(), "must") || strings.Contains(err.Error(), "disable") {
+		if strings.Contains(err.Error(), "invalid") || strings.Contains(err.Error(), "required") || strings.Contains(err.Error(), "must") || strings.Contains(err.Error(), "disable") || strings.Contains(err.Error(), "unsupported") {
 			problem(w, 400, "invalid_configuration", err.Error())
 		} else {
 			failure(w, err)
@@ -303,6 +303,7 @@ func (s *Server) logAction(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var result Object
+	rotatedToken := ""
 	err = s.Store.With(r.Context(), m.ID, func(t *Tx) error {
 		current, err := t.sharedViewMembership(r.Context(), p, false)
 		if err != nil || !allowed(current, "configure") {
@@ -315,6 +316,22 @@ func (s *Server) logAction(w http.ResponseWriter, r *http.Request) {
 		}
 		if !visible(m, result) || Num(result, "version") != expected {
 			return ErrConflict
+		}
+		if kind == "source" && action == "rotate-credential" {
+			if Str(result, "state") == "archived" {
+				return ErrConflict
+			}
+			rotatedToken = Token()
+			if t.sql != nil {
+				if _, err = t.sql.Exec(r.Context(), "UPDATE connector_credentials SET token_hash=$3,active=true WHERE workspace_id=$1 AND connector_id=$2", m.ID, Str(result, "id"), HashToken(rotatedToken)); err != nil {
+					return err
+				}
+			}
+			result["credential_rotated_at"] = Stamp(t.now)
+			if err = t.logPut(r.Context(), kind, result, expected); err != nil {
+				return err
+			}
+			return t.Audit(r.Context(), p.ID, "logs.source.credential_rotated", Str(result, "id"), Object{"reason": Str(body, "reason")})
 		}
 		target := ""
 		switch action {
@@ -377,6 +394,15 @@ func (s *Server) logAction(w http.ResponseWriter, r *http.Request) {
 			failure(w, err)
 		}
 		return
+	}
+	if rotatedToken != "" {
+		if s.Store.Pool == nil {
+			s.mu.Lock()
+			s.credential[Str(result, "id")] = struct{ WS, Hash string }{m.ID, HashToken(rotatedToken)}
+			s.mu.Unlock()
+		}
+		result = Clone(result)
+		result["credential_token"] = rotatedToken
 	}
 	respond(w, 200, result)
 }

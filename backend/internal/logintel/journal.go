@@ -32,6 +32,8 @@ type JournalOptions struct {
 	MaxWorkspaceEvents int
 	MaxEvidenceBytes   int64
 	MaxEvidenceEvents  int
+	MaxExportBytes     int64
+	MaxExportEvents    int
 }
 type Journal struct {
 	opts JournalOptions
@@ -45,6 +47,8 @@ type JournalUsage struct {
 	EvidenceBytes    int64 `json:"evidence_bytes"`
 	EvidenceEvents   int   `json:"evidence_events"`
 	UnconfirmedFiles int   `json:"unconfirmed_files"`
+	ExportBytes      int64 `json:"export_bytes"`
+	ExportEvents     int   `json:"export_events"`
 }
 
 // NewJournal opens a private, bounded Linux spool. All mutations use an
@@ -64,6 +68,15 @@ func NewJournal(opts JournalOptions) (*Journal, error) {
 	}
 	if opts.MaxEvidenceEvents == 0 {
 		opts.MaxEvidenceEvents = 10000
+	}
+	if opts.MaxExportBytes == 0 {
+		opts.MaxExportBytes = opts.MaxBytes
+	}
+	if opts.MaxExportEvents == 0 {
+		opts.MaxExportEvents = 10000
+	}
+	if opts.MaxExportBytes < 1 || opts.MaxExportBytes > opts.MaxBytes || opts.MaxExportEvents < 1 || opts.MaxExportEvents > 100000 {
+		return nil, fmt.Errorf("invalid export journal quotas")
 	}
 	if opts.MaxWorkspaceBytes < 1 || opts.MaxWorkspaceBytes > opts.MaxBytes || opts.MaxWorkspaceEvents < 1 || opts.MaxWorkspaceEvents > opts.MaxEvents || opts.MaxEvidenceBytes < 1 || opts.MaxEvidenceBytes > opts.MaxBytes || opts.MaxEvidenceEvents < 1 || opts.MaxEvidenceEvents > 100000 {
 		return nil, fmt.Errorf("invalid scoped journal quotas")
@@ -156,8 +169,14 @@ func privateReadContext(ctx context.Context, path string, max int64) ([]byte, er
 	if !info.Mode().IsRegular() || info.Mode().Perm()&0077 != 0 || info.Size() > max {
 		return nil, fmt.Errorf("invalid protected log file")
 	}
+	if stat, ok := info.Sys().(*syscall.Stat_t); ok && stat.Uid != uint32(os.Geteuid()) {
+		return nil, fmt.Errorf("protected file belongs to another user")
+	}
 	raw, err := io.ReadAll(io.LimitReader(contextReader{ctx: ctx, reader: f}, max+1))
-	if err != nil || int64(len(raw)) > max {
+	if err != nil {
+		return nil, err
+	}
+	if int64(len(raw)) > max {
 		return nil, fmt.Errorf("invalid protected log length")
 	}
 	return raw, nil
@@ -221,7 +240,11 @@ func (j *Journal) usage() (JournalUsage, error) {
 }
 func (j *Journal) Usage(ctx context.Context) (JournalUsage, error) {
 	var out JournalUsage
-	err := j.withLock(ctx, func() error { var err error; out, err = j.usage(); return err })
+	err := j.withLock(ctx, func() error {
+		quota, err := j.readQuota(ctx)
+		out = quotaPresentation(quota.Usage, j.opts.MaxBytes, j.opts.MaxEvents)
+		return err
+	})
 	return out, err
 }
 func syncPublish(path string, raw []byte) error {
@@ -235,10 +258,12 @@ func syncPublish(path string, raw []byte) error {
 	}
 	prefix := ".publish-"
 	id := strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))
+	var f *os.File
 	if journalID.MatchString(id) {
-		prefix += id + "-"
+		f, err = openNoFollow(filepath.Join(dir, prefix+id), syscall.O_CREAT|syscall.O_EXCL|syscall.O_WRONLY, 0600)
+	} else {
+		f, err = os.CreateTemp(dir, prefix)
 	}
-	f, err := os.CreateTemp(dir, prefix)
 	if err != nil {
 		return err
 	}
@@ -286,6 +311,9 @@ func (j *Journal) Put(ctx context.Context, e Event) (Event, bool, error) {
 		}
 		path, err := j.path(e.WorkspaceID, e.EventID)
 		if err != nil {
+			return err
+		}
+		if err = j.recoverPending(ctx, e.WorkspaceID, e.EventID, false); err != nil {
 			return err
 		}
 		old, err := j.getContext(ctx, e.WorkspaceID, e.EventID)

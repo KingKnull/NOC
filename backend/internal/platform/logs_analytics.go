@@ -70,5 +70,9 @@ func (s *Server) logAnalytics(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out["source_status"] = status
+	status["ingestion_failure_basis"] = "authenticated per-item rejections committed to source metadata"
+	if s.Logs.RejectionCounterUnavailable.Load() > 0 {
+		status["complete"] = false
+	}
 	respond(w, 200, out)
 }

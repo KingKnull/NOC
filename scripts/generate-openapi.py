@@ -592,6 +592,9 @@ for path, methods in paths.items():
         op["responses"]["413"] = response("Request or retained-view/revision budget exceeded",ref("Problem"))
         if path != view_base: op["responses"]["428"] = response("Current view version required",ref("Problem"))
 
+# Document the generic action dispatcher as well as its concrete shared-view paths.
+paths[view_base+"/{id}/{action}"] = {"post": operation("sharedViewAction", view_description + " Action must be retire, restore, transfer-owner or apply; concrete action paths document their exact bodies and responses.", view_id + [param("action", schema={"enum": ["retire", "restore", "transfer-owner", "apply"]})] + view_controls + view_revision, schema=ref("SharedView"))}
+
 # Operator metric windows retain the exact-selector and finite matrix fences.
 telemetry_query["parameters"] += [param("window","query",{"enum":["15m","1h","6h","24h"],"default":"1h"},False),param("start","query",{"type":"string","format":"date-time"},False),param("end","query",{"type":"string","format":"date-time"},False)]
 telemetry_query["description"] += " Metric queries support one window (15m/1h/6h/24h), or explicit start/end timezone timestamps for a 5-minute to 24-hour interval within the last 30 days. Window and start/end cannot combine. Empty/unknown/duplicate query fields are rejected. No range fields without metric. The server chooses ceil(duration_seconds/60) evaluation step, bounding each series to 61 points; return metadata includes exact window, step and known template-field units or unit_status=unverified. Values remain raw and missing series/slots do not become zero or availability."
@@ -618,6 +621,9 @@ paths["/api/v1/workspaces/{ws}/connectors/{id}/diagnostics"] = {"get": operation
 for response_kind in ["alerts", "incidents"]:
     paths[f"/api/v1/workspaces/{{ws}}/{response_kind}/{{id}}/response"]["get"]["description"] += " Includes at most five approved visible service diagnostic assets from this alert or the bounded existing incident alert group; original scopes and restricted-link audiences apply. diagnostics_more_available discloses truncated diagnosis, not discovered blast radius."
 
+output.write_text(json.dumps(contract, indent=2) + "\n")
+from log_openapi import add_log_api
+add_log_api(contract)
 output.write_text(json.dumps(contract, indent=2) + "\n")
 print("Updated api/openapi.json from implemented endpoints")
 
