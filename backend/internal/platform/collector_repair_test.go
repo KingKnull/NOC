@@ -181,7 +181,11 @@ func TestCollectorRepairApprovalsReleaseAndOriginalSourceEvidence(t *testing.T) 
 		t.Fatal("restart confused with recovery", repair)
 	}
 	before := collectorDomainSnapshot(t, f)
-	if response := f.sendTelegraf(token, telegrafPayload(definition, now, true)); response.Code != 204 || !bytes.Equal(before, collectorDomainSnapshot(t, f)) {
+	batch := telegrafPayload(definition, now, true)
+	var reserved []byte
+	store := f.s.Telemetry.(*testTelemetryStore)
+	store.WriteHook = func() { reserved = collectorReservationSnapshot(t, f, before, batch, store) }
+	if response := f.sendTelegraf(token, batch); response.Code != 204 || len(reserved) == 0 || !bytes.Equal(reserved, collectorDomainSnapshot(t, f)) {
 		t.Fatal("duplicate post-repair receipt mutated evidence")
 	}
 }

@@ -32,6 +32,7 @@ type MetricConditionRule struct {
 	MaxAgeSeconds   int                   `json:"max_age_seconds"`
 	Severity        string                `json:"severity"`
 	GapAlarm        *MetricGapAlarmPolicy `json:"gap_alarm,omitempty"`
+	CounterRate     *MetricCounterRatePolicy `json:"counter_rate,omitempty"`
 }
 
 func conditionIdentityTag(key string) bool {
@@ -63,7 +64,7 @@ func parseMetricConditions(text, template string) ([]MetricConditionRule, error)
 		if json.Unmarshal(entry, &fields) != nil || fields == nil {
 			return nil, fmt.Errorf("invalid condition rule")
 		}
-		allowed := map[string]bool{"gap_alarm": true}
+		allowed := map[string]bool{"gap_alarm": true, "counter_rate": true}
 		for _, key := range []string{"key", "name", "measurement", "field", "identity_tags", "unit", "direction", "fire_threshold", "clear_threshold", "fire_seconds", "recovery_seconds", "max_age_seconds", "severity"} {
 			allowed[key] = true
 			if raw, ok := fields[key]; !ok || string(raw) == "null" {
@@ -95,6 +96,13 @@ func parseMetricConditions(text, template string) ([]MetricConditionRule, error)
 				return nil, fmt.Errorf("invalid numeric gap alarm policy: %w", err)
 			}
 			rule.GapAlarm = policy
+		}
+		if raw, supplied := fields["counter_rate"]; supplied {
+			policy, err := parseMetricCounterRate(raw)
+			if err != nil || rule.FireThreshold < 0 || rule.ClearThreshold < 0 {
+				return nil, fmt.Errorf("invalid explicit monotonic counter rate policy or negative rate thresholds")
+			}
+			rule.CounterRate = policy
 		}
 		seen[rule.Key] = true
 		rules = append(rules, rule)
@@ -286,6 +294,7 @@ type conditionPoint struct {
 	value     float64
 	identity  string
 	uncertain string
+	counterRate *metricCounterRateEvidence
 }
 
 func conditionPoints(batch TelegrafBatch, rule MetricConditionRule) ([]conditionPoint, error) {
@@ -302,7 +311,7 @@ func conditionPoints(batch TelegrafBatch, rule MetricConditionRule) ([]condition
 		if err != nil {
 			return nil, err
 		}
-		if !numeric {
+		if !numeric && rule.CounterRate == nil {
 			continue
 		}
 		tags := map[string]string{}
@@ -320,6 +329,13 @@ func conditionPoints(batch TelegrafBatch, rule MetricConditionRule) ([]condition
 		}
 		point := conditionPoint{at: time.Unix(0, metric.Timestamp).UTC(), value: value}
 		point.identity = HashToken(string(Marshal(Object{"sampled_at": Stamp(point.at), "value": value, "tags": tags, "measurement": metric.Name, "field": rule.Field})))
+		if rule.CounterRate != nil {
+			counter, valid := metricCounterToken(raw)
+			point.value = 0 // No rate exists until a trusted interval is derived.
+			point.counterRate = &metricCounterRateEvidence{Status: "not_evaluated", Counter: counter, To: Stamp(point.at)}
+			point.identity = HashToken(string(Marshal(Object{"sampled_at": Stamp(point.at), "counter_token_sha256": HashToken(string(raw)), "tags": tags, "measurement": metric.Name, "field": rule.Field})))
+			if !valid { point.uncertain = "invalid_counter_value" }
+		}
 		if unsupported {
 			point.uncertain = "unsupported_identity_tags"
 		}
@@ -436,96 +452,22 @@ func (t *Tx) evaluateMetricConditions(ctx context.Context, source Object, batch 
 		}
 		state := metricState(states[rule.Key])
 		for _, point := range points {
-			last, _ := time.Parse(time.RFC3339Nano, Str(state, "last_sample_at"))
-			if point.at.Before(approvedAt) || point.at.Before(last) {
-				continue
-			}
-			reason := point.uncertain
-			if point.at.Equal(last) && point.identity != Str(state, "last_sample_hash") {
-				reason = "conflicting_sample"
-			}
-			if point.at.After(t.now) {
-				reason = "future_clock"
-			}
-			if t.now.Sub(point.at) > time.Duration(rule.MaxAgeSeconds)*time.Second {
-				continue
-			}
-			// An exact replay cannot remove uncertainty or refresh sustained evidence.
-			if reason == "" && point.at.Equal(last) && point.identity == Str(state, "last_sample_hash") {
-				continue
-			}
-			rejected, _ := time.Parse(time.RFC3339Nano, Str(state, "rejected_sample_at"))
-			if reason == "" && !rejected.IsZero() && !point.at.After(rejected) {
-				continue
-			}
-			if reason != "" {
-				if Str(state, "last_rejection_hash") == point.identity && Str(state, "trust_state") == reason {
-					continue
-				}
-				state["trust_state"], state["last_rejection_hash"], state["rejected_at"] = reason, point.identity, Stamp(t.now)
-				if reason != "future_clock" && point.at.After(rejected) {
-					state["rejected_sample_at"] = Stamp(point.at)
-				}
-				delete(state, "breach_since")
-				delete(state, "recovery_since")
-				if err := t.Audit(ctx, "metric-detector", "condition.evidence_rejected", Str(source, "id"), Object{"policy_hash": Str(policy, "definition_hash"), "rule_key": rule.Key, "sample_hash": point.identity, "sampled_at": Stamp(point.at), "reason": reason}); err != nil {
-					return false, err
-				}
-				changed = true
-				continue
-			}
-			if !last.IsZero() && point.at.Sub(last) > time.Duration(rule.MaxAgeSeconds)*time.Second {
-				delete(state, "breach_since")
-				delete(state, "recovery_since")
-			}
-			state["last_sample_at"], state["last_sample_hash"], state["last_value"], state["trust_state"] = Stamp(point.at), point.identity, point.value, "current"
-			delete(state, "last_rejection_hash")
-			if err := t.recoverMetricCoverage(ctx, source, asset, policy, rule, state, point); err != nil {
+			_, pointChanged, err := advanceMetricCondition(rule, state, &point, approvedAt, t.now, metricConditionEffects{
+				accept: func(point conditionPoint) error {
+					return t.recoverMetricCoverage(ctx, source, asset, policy, rule, state, point)
+				},
+				reject: func(point conditionPoint, reason string) error {
+					return t.Audit(ctx, "metric-detector", "condition.evidence_rejected", Str(source, "id"), Object{"policy_hash": Str(policy, "definition_hash"), "rule_key": rule.Key, "sample_hash": point.identity, "sampled_at": Stamp(point.at), "reason": reason})
+				},
+				fire: func(point conditionPoint) error {
+					return t.fireMetricCondition(ctx, source, asset, policy, rule, state, point)
+				},
+				clear: func(point conditionPoint) error { return t.recoverMetricCondition(ctx, state, policy, rule, point) },
+			})
+			if err != nil {
 				return false, err
 			}
-			breach, clear := point.value >= rule.FireThreshold, point.value <= rule.ClearThreshold
-			if rule.Direction == "below" {
-				breach, clear = point.value <= rule.FireThreshold, point.value >= rule.ClearThreshold
-			}
-			if Str(state, "alert_id") == "" {
-				delete(state, "recovery_since")
-				if !breach {
-					state["phase"] = "normal"
-					delete(state, "breach_since")
-				} else {
-					since, err := time.Parse(time.RFC3339Nano, Str(state, "breach_since"))
-					if err != nil {
-						since = point.at
-						state["breach_since"] = Stamp(since)
-					}
-					state["phase"] = "pending_breach"
-					if point.at.Sub(since) >= time.Duration(rule.FireSeconds)*time.Second {
-						if err := t.fireMetricCondition(ctx, source, asset, policy, rule, state, point); err != nil {
-							return false, err
-						}
-						state["phase"] = "firing"
-					}
-				}
-			} else if !clear {
-				state["phase"] = "firing"
-				delete(state, "recovery_since")
-			} else {
-				since, err := time.Parse(time.RFC3339Nano, Str(state, "recovery_since"))
-				if err != nil {
-					since = point.at
-					state["recovery_since"] = Stamp(since)
-				}
-				state["phase"] = "pending_recovery"
-				if point.at.Sub(since) >= time.Duration(rule.RecoverySeconds)*time.Second {
-					if err := t.recoverMetricCondition(ctx, state, policy, rule, point); err != nil {
-						return false, err
-					}
-					state["phase"] = "normal"
-					delete(state, "breach_since")
-					delete(state, "recovery_since")
-				}
-			}
-			changed = true
+			changed = changed || pointChanged
 		}
 		if len(state) > 0 {
 			states[rule.Key] = state

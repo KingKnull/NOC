@@ -8,7 +8,9 @@ import (
 	"io"
 	"os"
 	"sort"
+	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
 	"noc.local/platform/internal/evidence"
@@ -55,18 +57,41 @@ func telemetryCapacityFromEnv() (TelemetryCapacityPolicy, error) {
 			return p, fmt.Errorf("telemetry capacity policy unavailable")
 		}
 		defer f.Close()
-		var raw json.RawMessage
-		decoder := json.NewDecoder(f)
-		if decoder.Decode(&raw) != nil || len(raw) > 8192 || evidence.Strict(raw, &p) != nil {
-			return p, fmt.Errorf("invalid telemetry capacity policy JSON")
-		}
-		// No trailing JSON or silently inherited/omitted fields.
-		var extra any
-		if decoder.Decode(&extra) != io.EOF {
-			return p, fmt.Errorf("invalid telemetry capacity policy JSON")
+		return parseTelemetryCapacity(f)
+	}
+	return p, p.validate()
+}
+
+// A supplied file is a complete deployment profile, never a defaults overlay.
+func parseTelemetryCapacity(reader io.Reader) (TelemetryCapacityPolicy, error) {
+	var p TelemetryCapacityPolicy
+	raw, err := io.ReadAll(io.LimitReader(reader, 8193))
+	invalid := fmt.Errorf("invalid telemetry capacity policy JSON")
+	if err != nil || len(raw) > 8192 || !utf8.Valid(raw) || !exactTelemetryKeys(raw, "version", "workspace", "collector", "series_retention_seconds") || evidence.Strict(raw, &p) != nil {
+		return p, invalid
+	}
+	var fields map[string]json.RawMessage
+	_ = json.Unmarshal(raw, &fields)
+	for _, scope := range []string{"workspace", "collector"} {
+		if !exactTelemetryKeys(fields[scope], "samples_per_second", "sample_burst", "bytes_per_second", "byte_burst", "max_series") {
+			return p, invalid
 		}
 	}
 	return p, p.validate()
+}
+
+func exactTelemetryKeys(raw []byte, keys ...string) bool {
+	var fields map[string]json.RawMessage
+	if json.Unmarshal(raw, &fields) != nil || len(fields) != len(keys) || !telemetryQueryKeys(raw, keys...) {
+		return false
+	}
+	for _, key := range keys {
+		value, ok := fields[key]
+		if !ok || strings.TrimSpace(string(value)) == "null" {
+			return false
+		}
+	}
+	return true
 }
 func (p TelemetryCapacityPolicy) hash() string { return HashToken(string(Marshal(p))) }
 
@@ -84,6 +109,16 @@ type telemetryCapacityError struct {
 func (e *telemetryCapacityError) Error() string { return "telemetry capacity exhausted: " + e.Reason }
 
 var errTelemetryPolicy = errors.New("telemetry admission policy differs from retained quota state")
+var errTelemetryRetained = errors.New("invalid retained telemetry admission state")
+var errTelemetryBatchCapacity = errors.New("whole batch cannot fit configured telemetry capacity")
+
+func telemetryCeilSeconds(duration time.Duration) int64 {
+	seconds := int64(duration / time.Second)
+	if duration%time.Second > 0 {
+		seconds++
+	}
+	return seconds
+}
 
 // Credits are millionths of samples/bytes. Saturate before multiplication to
 // preserve integer accuracy and avoid overflow after a long idle interval.
@@ -102,7 +137,7 @@ func refillTelemetry(tokens, rate, burst int64, updated, now time.Time) int64 {
 func telemetryWait(deficit, rate int64, updated, now time.Time) int64 {
 	wait := (deficit + rate*telemetryTokenUnit - 1) / (rate * telemetryTokenUnit)
 	if updated.After(now) {
-		wait += int64((updated.Sub(now) + time.Second - 1) / time.Second)
+		wait += telemetryCeilSeconds(updated.Sub(now))
 	}
 	if wait < 1 {
 		wait = 1
@@ -113,14 +148,20 @@ func prepareTelemetryBucket(old *telemetryBucket, policy string, limits Telemetr
 	b := telemetryBucket{policy, limits.SampleBurst * telemetryTokenUnit, limits.ByteBurst * telemetryTokenUnit, now}
 	if old != nil {
 		b = *old
+		if !inventoryHash.MatchString(b.Policy) || b.Updated.IsZero() || b.Samples < 0 || b.Bytes < 0 {
+			return b, nil, errTelemetryRetained
+		}
 		if b.Policy != policy {
 			return b, nil, errTelemetryPolicy
 		}
-		if b.Updated.IsZero() || b.Samples < 0 || b.Samples > limits.SampleBurst*telemetryTokenUnit || b.Bytes < 0 || b.Bytes > limits.ByteBurst*telemetryTokenUnit {
-			return b, nil, fmt.Errorf("invalid retained telemetry bucket")
+		if b.Samples > limits.SampleBurst*telemetryTokenUnit || b.Bytes > limits.ByteBurst*telemetryTokenUnit {
+			return b, nil, errTelemetryRetained
 		}
 		b.Samples = refillTelemetry(b.Samples, limits.SamplesPerSecond, limits.SampleBurst, b.Updated, now)
 		b.Bytes = refillTelemetry(b.Bytes, limits.BytesPerSecond, limits.ByteBurst, b.Updated, now)
+	}
+	if samples > limits.SampleBurst || bytes > limits.ByteBurst {
+		return b, nil, errTelemetryBatchCapacity
 	}
 	wait := int64(0)
 	reason := ""
@@ -180,7 +221,7 @@ func (t *Tx) reserveTelemetry(ctx context.Context, collector string, policy Tele
 	if err := policy.validate(); err != nil {
 		return err
 	}
-	if len(samples) > 1000 || len(samples) < 1 || wireBytes < 1 || wireBytes > 262144 || !validID.MatchString(collector) {
+	if len(samples) > 2000 || len(samples) < 1 || wireBytes < 1 || wireBytes > 262144 || !validID.MatchString(collector) {
 		return fmt.Errorf("invalid telemetry reservation cost")
 	}
 	now := t.now
@@ -192,6 +233,7 @@ func (t *Tx) reserveTelemetry(ctx context.Context, collector string, policy Tele
 	keys := []string{"workspace", "collector:" + collector}
 	limits := []TelemetryCapacityLimits{policy.Workspace, policy.Collector}
 	buckets := make([]telemetryBucket, 2)
+	oldBuckets := make([]*telemetryBucket, 2)
 	var limited *telemetryCapacityError
 	for i, key := range keys {
 		old, err := t.telemetryBucket(ctx, key)
@@ -203,6 +245,7 @@ func (t *Tx) reserveTelemetry(ctx context.Context, collector string, policy Tele
 			return err
 		}
 		buckets[i] = b
+		oldBuckets[i] = old
 		if delay != nil && (limited == nil || delay.RetryAfter > limited.RetryAfter) {
 			delay.Reason = key[:min(len(key), 9)] + "_" + delay.Reason
 			limited = delay
@@ -223,56 +266,60 @@ func (t *Tx) reserveTelemetry(ctx context.Context, collector string, policy Tele
 		hashes = append(hashes, hash)
 	}
 	sort.Strings(hashes)
+	if len(hashes) > policy.Collector.MaxSeries || len(hashes) > policy.Workspace.MaxSeries {
+		return errTelemetryBatchCapacity
+	}
 	cutoff := now.Add(-time.Duration(policy.SeriesRetentionSeconds) * time.Second)
-	var workspaceCount, collectorCount, newCount int
-	var earliest time.Time
+	stats, err := t.telemetrySeriesStats(ctx, collector, cutoff)
+	if err != nil {
+		return err
+	}
+	if oldBuckets[0] == nil && (oldBuckets[1] != nil || stats.WorkspaceRetained > 0) || oldBuckets[1] == nil && stats.CollectorRetained > 0 {
+		return errTelemetryRetained
+	}
+	newCount := 0
 	if t.sql != nil {
-		if _, err := t.sql.Exec(ctx, "DELETE FROM telemetry_series_registry WHERE workspace_id=$1 AND last_attempt_at<=$2", t.WS, cutoff); err != nil {
-			return err
-		}
-		if err := t.sql.QueryRow(ctx, `SELECT count(*),count(*) FILTER(WHERE connector_id=$2),min(last_attempt_at) FROM telemetry_series_registry WHERE workspace_id=$1`, t.WS, collector).Scan(&workspaceCount, &collectorCount, &earliest); err != nil {
-			// min is null for a fresh registry.
-			if workspaceCount != 0 {
-				return err
-			}
-		}
 		var existing int
-		if err := t.sql.QueryRow(ctx, `SELECT count(*) FROM telemetry_series_registry WHERE workspace_id=$1 AND connector_id=$2 AND series_hash=ANY($3::text[])`, t.WS, collector, hashes).Scan(&existing); err != nil {
+		if err := t.sql.QueryRow(ctx, `SELECT count(*) FROM telemetry_series_registry WHERE workspace_id=$1 AND connector_id=$2 AND series_hash=ANY($3::text[]) AND last_attempt_at>$4`, t.WS, collector, hashes, cutoff).Scan(&existing); err != nil {
 			return err
 		}
 		newCount = len(hashes) - existing
 	} else {
-		for key, entry := range t.mem.TelemetrySeries {
-			if entry.Workspace != t.WS {
-				continue
-			}
-			if !entry.LastAttempt.After(cutoff) {
-				delete(t.mem.TelemetrySeries, key)
-				continue
-			}
-			workspaceCount++
-			if entry.Collector == collector {
-				collectorCount++
-			}
-			if earliest.IsZero() || entry.LastAttempt.Before(earliest) {
-				earliest = entry.LastAttempt
-			}
-		}
 		for _, hash := range hashes {
-			if _, ok := t.mem.TelemetrySeries[t.WS+":"+collector+":"+hash]; !ok {
+			entry, exists := t.mem.TelemetrySeries[t.WS+":"+collector+":"+hash]
+			if !exists || !entry.LastAttempt.After(cutoff) {
 				newCount++
 			}
 		}
 	}
-	if workspaceCount+newCount > policy.Workspace.MaxSeries || collectorCount+newCount > policy.Collector.MaxSeries {
-		wait := int64(policy.SeriesRetentionSeconds)
-		if !earliest.IsZero() {
-			wait = int64((earliest.Add(time.Duration(policy.SeriesRetentionSeconds)*time.Second).Sub(now) + time.Second - 1) / time.Second)
+	var limitedSeries *telemetryCapacityError
+	for i, count := range []int{stats.WorkspaceCount, stats.CollectorCount} {
+		if count+newCount <= limits[i].MaxSeries {
+			continue
 		}
-		if wait < 1 {
-			wait = 1
+		earliest := []*time.Time{stats.WorkspaceEarliest, stats.CollectorEarliest}[i]
+		wait := policy.SeriesRetentionSeconds
+		if earliest != nil {
+			wait = max(int64(1), telemetryCeilSeconds(earliest.Add(time.Duration(policy.SeriesRetentionSeconds)*time.Second).Sub(now)))
 		}
-		return &telemetryCapacityError{"series_capacity", wait}
+		if limitedSeries == nil || wait > limitedSeries.RetryAfter {
+			limitedSeries = &telemetryCapacityError{[]string{"workspace_series_capacity", "collector_series_capacity"}[i], wait}
+		}
+	}
+	if limitedSeries != nil {
+		return limitedSeries
+	}
+	// Expiry is committed only with a successful whole-batch reservation.
+	if t.sql != nil {
+		if _, err := t.sql.Exec(ctx, "DELETE FROM telemetry_series_registry WHERE workspace_id=$1 AND last_attempt_at<=$2", t.WS, cutoff); err != nil {
+			return err
+		}
+	} else {
+		for key, entry := range t.mem.TelemetrySeries {
+			if entry.Workspace == t.WS && !entry.LastAttempt.After(cutoff) {
+				delete(t.mem.TelemetrySeries, key)
+			}
+		}
 	}
 	for i, key := range keys {
 		if err := t.putTelemetryBucket(ctx, key, buckets[i]); err != nil {
@@ -301,4 +348,63 @@ func (t *Tx) reserveTelemetry(ctx context.Context, collector string, policy Tele
 type telemetrySeriesEntry struct {
 	Workspace, Collector string
 	LastAttempt          time.Time
+}
+
+// Aggregate NULL clocks are meaningful for an empty active registry. Genuine
+// query/scan errors always propagate. Validate BEFORE deleting expired entries.
+const telemetrySeriesStatsSQL = `SELECT
+ count(*) FILTER(WHERE last_attempt_at>$3),
+ count(*) FILTER(WHERE last_attempt_at>$3 AND connector_id=$2),
+ min(last_attempt_at) FILTER(WHERE last_attempt_at>$3),
+ min(last_attempt_at) FILTER(WHERE last_attempt_at>$3 AND connector_id=$2),
+ count(*) FILTER(WHERE NOT isfinite(last_attempt_at) OR last_attempt_at='0001-01-01 00:00:00+00'::timestamptz),
+ count(*),count(*) FILTER(WHERE connector_id=$2)
+ FROM telemetry_series_registry WHERE workspace_id=$1`
+
+type telemetryRegistryStats struct {
+	WorkspaceCount, CollectorCount       int
+	WorkspaceRetained, CollectorRetained int
+	WorkspaceEarliest, CollectorEarliest *time.Time
+}
+
+func (t *Tx) telemetrySeriesStats(ctx context.Context, collector string, cutoff time.Time) (telemetryRegistryStats, error) {
+	var stats telemetryRegistryStats
+	if t.sql != nil {
+		var invalid int
+		if err := t.sql.QueryRow(ctx, telemetrySeriesStatsSQL, t.WS, collector, cutoff).Scan(&stats.WorkspaceCount, &stats.CollectorCount, &stats.WorkspaceEarliest, &stats.CollectorEarliest, &invalid, &stats.WorkspaceRetained, &stats.CollectorRetained); err != nil {
+			return stats, err
+		}
+		if invalid != 0 {
+			return stats, errTelemetryRetained
+		}
+		return stats, nil
+	}
+	for key, entry := range t.mem.TelemetrySeries {
+		if entry.Workspace != t.WS && !strings.HasPrefix(key, t.WS+":") {
+			continue
+		}
+		parts := strings.Split(key, ":")
+		if len(parts) != 3 || parts[0] != t.WS || entry.Workspace != t.WS || parts[1] != entry.Collector || !validID.MatchString(entry.Collector) || !inventoryHash.MatchString(parts[2]) || entry.LastAttempt.IsZero() {
+			return stats, errTelemetryRetained
+		}
+		stats.WorkspaceRetained++
+		if entry.Collector == collector {
+			stats.CollectorRetained++
+		}
+		if !entry.LastAttempt.After(cutoff) {
+			continue
+		}
+		stats.WorkspaceCount++
+		at := entry.LastAttempt
+		if stats.WorkspaceEarliest == nil || at.Before(*stats.WorkspaceEarliest) {
+			stats.WorkspaceEarliest = &at
+		}
+		if entry.Collector == collector {
+			stats.CollectorCount++
+			if stats.CollectorEarliest == nil || at.Before(*stats.CollectorEarliest) {
+				stats.CollectorEarliest = &at
+			}
+		}
+	}
+	return stats, nil
 }

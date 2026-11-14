@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "workspace": {
+    "samples_per_second": 5000,
+    "sample_burst": 20000,
+    "bytes_per_second": 8388608,
+    "byte_burst": 16777216,
+    "max_series": 200000
+  },
+  "collector": {
+    "samples_per_second": 500,
+    "sample_burst": 5000,
+    "bytes_per_second": 1048576,
+    "byte_burst": 2097152,
+    "max_series": 10000
+  },
+  "series_retention_seconds": 2592000
+}

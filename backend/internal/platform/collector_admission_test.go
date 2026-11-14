@@ -209,11 +209,15 @@ func TestCollectorSecondCoverageConflictRollsBackFirstRecovery(t *testing.T) {
 		t.Fatal(err)
 	}
 	before := collectorDomainSnapshot(t, f)
-	response := f.sendTelegraf(token, telegrafPayload(definition, now, true))
+	batch := telegrafPayload(definition, now, true)
+	var reserved []byte
+	store := f.s.Telemetry.(*testTelemetryStore)
+	store.WriteHook = func() { reserved = collectorReservationSnapshot(t, f, before, batch, store) }
+	response := f.sendTelegraf(token, batch)
 	if response.Code != 409 {
 		t.Fatal(response.Code, response.Body.String())
 	}
-	if !bytes.Equal(before, collectorDomainSnapshot(t, f)) {
+	if len(reserved) == 0 || !bytes.Equal(reserved, collectorDomainSnapshot(t, f)) {
 		t.Fatal("second coverage conflict committed first coverage/recovery evidence")
 	}
 	for _, alarm := range f.nativeAlarms(t) {
@@ -242,11 +246,15 @@ func TestCollectorNumericFailureRollsBackCoverageAndMetadata(t *testing.T) {
 		t.Fatal(err)
 	}
 	before := collectorDomainSnapshot(t, f)
-	response := f.sendTelegraf(token, telegrafPayload(definition, now, true))
+	batch := telegrafPayload(definition, now, true)
+	var reserved []byte
+	store := f.s.Telemetry.(*testTelemetryStore)
+	store.WriteHook = func() { reserved = collectorReservationSnapshot(t, f, before, batch, store) }
+	response := f.sendTelegraf(token, batch)
 	if response.Code != 412 {
 		t.Fatal(response.Code, response.Body.String())
 	}
-	if !bytes.Equal(before, collectorDomainSnapshot(t, f)) {
+	if len(reserved) == 0 || !bytes.Equal(reserved, collectorDomainSnapshot(t, f)) {
 		t.Fatal("later numeric failure committed partial coverage evidence")
 	}
 }
@@ -311,10 +319,13 @@ func TestCollectorCoverageProvenanceSeparatesOldSkewAndNewDefinition(t *testing.
 		t.Fatal(err)
 	}
 	before := collectorDomainSnapshot(t, f)
+	var reserved []byte
+	store := f.s.Telemetry.(*testTelemetryStore)
+	store.WriteHook = func() { reserved = collectorReservationSnapshot(t, f, before, batch, store) }
 	if response := f.sendTelegraf(token, batch); response.Code != 204 {
 		t.Fatal(response.Code)
 	}
-	if !bytes.Equal(before, collectorDomainSnapshot(t, f)) {
+	if len(reserved) == 0 || !bytes.Equal(reserved, collectorDomainSnapshot(t, f)) {
 		t.Fatal("duplicate replay rewrote operational evidence")
 	}
 	items := historyItems(t, f.history(t, ""))

@@ -212,3 +212,5 @@ body:lang(ar), :lang(ar):is(p, label, button, input, textarea, select, small,
   .connection-state { max-width: none; overflow: visible; white-space: normal; }
   .brand-copy strong { white-space: normal; }
 }
+
+.numeric-backtest-chart text { font: var(--type-metadata); }

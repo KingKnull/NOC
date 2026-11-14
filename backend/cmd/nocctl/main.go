@@ -17,11 +17,26 @@ import (
 )
 
 func main() {
+	// Pure local planning needs no deployment secrets, network, database or
+	// live authorization context.
+	if len(os.Args) >= 2 && os.Args[1] == "telemetry-workload" {
+		fit, err := telemetryWorkloadCommand(os.Args[2:])
+		if err == flag.ErrHelp {
+			return
+		}
+		if err != nil {
+			fail(err.Error())
+		}
+		if !fit {
+			os.Exit(2)
+		}
+		return
+	}
 	if err := platform.LoadSecretEnv(); err != nil {
 		fail(err.Error())
 	}
 	if len(os.Args) < 2 {
-		fmt.Println("nocctl collector-repair-seal | collector-repair-verify | status | doctor | support-export | migrate | workspace-create | workspace-info | workspace-transition | member-enroll | backup | backup-capture | backup-seal | backup-verify | restore-check | restore-check-seal | restore-check-verify | backup-keygen | backup-key-info | backup-protect | backup-storage-seal | backup-storage-verify | backup-decrypt | installation-capture | installation-seal | installation-verify | evidence-seal | evidence-verify | recovery-plan | recovery-quarantine | recovery-access | recovery-evidence | recovery-review | recovery-review-seal | recovery-review-verify | recovery-review-check | preservation-capture | preservation-seal | preservation-verify | preservation-restore-check | preservation-restore-seal | preservation-restore-verify | bundle-keygen | bundle-seal | bundle-verify\nUse a command with -h for options. Secret values can use NOC_*_FILE configuration.")
+		fmt.Println("nocctl telemetry-workload | collector-repair-seal | collector-repair-verify | status | doctor | support-export | migrate | workspace-create | workspace-info | workspace-transition | member-enroll | backup | backup-capture | backup-seal | backup-verify | restore-check | restore-check-seal | restore-check-verify | backup-keygen | backup-key-info | backup-protect | backup-storage-seal | backup-storage-verify | backup-decrypt | installation-capture | installation-seal | installation-verify | evidence-seal | evidence-verify | recovery-plan | recovery-quarantine | recovery-access | recovery-evidence | recovery-review | recovery-review-seal | recovery-review-verify | recovery-review-check | preservation-capture | preservation-seal | preservation-verify | preservation-restore-check | preservation-restore-seal | preservation-restore-verify | bundle-keygen | bundle-seal | bundle-verify\nUse a command with -h for options. Secret values can use NOC_*_FILE configuration.")
 		return
 	}
 	timeout := 30 * time.Second

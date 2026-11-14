@@ -1,0 +1,59 @@
+{
+  "format": "noc-telemetry-workload-v1",
+  "name": "Declared telemetry planning example; no measured capacity or qualified infrastructure",
+  "outage_seconds": 3600,
+  "recovery_target_seconds": 600,
+  "admission_policy": {
+    "version": 1,
+    "workspace": {
+      "samples_per_second": 5000,
+      "sample_burst": 20000,
+      "bytes_per_second": 8388608,
+      "byte_burst": 16777216,
+      "max_series": 200000
+    },
+    "collector": {
+      "samples_per_second": 500,
+      "sample_burst": 5000,
+      "bytes_per_second": 1048576,
+      "byte_burst": 2097152,
+      "max_series": 10000
+    },
+    "series_retention_seconds": 2592000
+  },
+  "storage_domains": [
+    {
+      "domain_id": "linux-hosts",
+      "instances": 10,
+      "available_bytes_per_instance": 10737418240,
+      "reserve_bytes_per_instance": 1073741824
+    }
+  ],
+  "workspaces": [
+    {
+      "workspace_id": "10000000-0000-4000-8000-000000000001",
+      "profiles": [
+        {
+          "profile_id": "linux-host",
+          "storage_domain_id": "linux-hosts",
+          "collectors_per_instance": 1,
+          "batch_interval_milliseconds": 60000,
+          "metrics_per_batch": 10,
+          "normalized_samples_per_batch": 50,
+          "wire_bytes_per_batch": 8192,
+          "distinct_series_per_batch": 50,
+          "retained_series_per_collector": 1000,
+          "initial_backlog_batches_per_collector": 0,
+          "initial_wal_bytes_per_collector": 65536,
+          "wal_bytes_per_batch": 32768,
+          "storage_budget_bytes_per_collector": 1073741824,
+          "stop_headroom_bytes_per_collector": 16777216,
+          "live_attempts_per_delivery_ppm": 1000000,
+          "recovery_attempts_per_delivery_ppm": 1000000,
+          "recovery_delivery_batches_per_second_ppm": 1000000,
+          "outage_attempt_batches_per_second_ppm": 200000
+        }
+      ]
+    }
+  ]
+}

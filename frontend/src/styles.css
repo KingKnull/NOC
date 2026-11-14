@@ -2874,3 +2874,27 @@ th {
 .condition-gap header { flex-wrap: wrap; }
 .condition-gap small { display: block; margin: 6px 0; }
 .condition-gap button { min-height: 44px; margin-top: 10px; }
+
+/* Historical numeric evidence stays in the contextual policy workflow. */
+.numeric-backtest-panel { margin: 20px 0; padding: 16px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-deep); }
+.numeric-backtest-panel > summary { cursor: pointer; color: var(--accent); }
+.numeric-backtest-panel > label { display: grid; gap: 7px; margin: 14px 0; }
+.numeric-backtest-panel > small { display: block; color: var(--muted); margin: 8px 0; }
+.numeric-backtest-review { margin-top: 20px; border-top: 1px solid var(--border); padding-top: 18px; }
+.numeric-backtest-review > article { margin: 18px 0; padding: 16px 0; border-top: 1px solid var(--border); }
+.numeric-backtest-review h4 { margin: 0 0 10px; }
+.numeric-backtest-review details { margin: 12px 0; }
+.numeric-backtest-review pre { max-height: 360px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+.numeric-backtest-review code { overflow-wrap: anywhere; }
+.numeric-backtest-review .table-scroll { max-width: 100%; overflow: auto; }
+.numeric-backtest-review table { width: 100%; text-align: start; }
+.numeric-backtest-review td, .numeric-backtest-review th { padding: 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
+.numeric-backtest-chart { margin: 16px 0; padding: 10px; border: 1px solid var(--border); border-radius: 6px; }
+.numeric-backtest-chart svg { display: block; width: 100%; height: auto; min-height: 130px; direction: ltr; }
+.numeric-backtest-chart text { fill: var(--muted); }
+.numeric-backtest-chart figcaption { color: var(--muted); margin-top: 8px; }
+.backtest-fire-line { stroke: var(--warning); stroke-width: 1; stroke-dasharray: 5 4; }
+.backtest-clear-line { stroke: var(--accent); stroke-width: 1; stroke-dasharray: 3 4; }
+.backtest-accepted-point { fill: var(--accent); }
+.backtest-discarded-point { fill: var(--surface-deep); stroke: var(--warning); stroke-width: 1.8; }
+@media (max-width: 600px) { .numeric-backtest-panel { padding: 12px; } .numeric-backtest-review td, .numeric-backtest-review th { padding: 6px; } }

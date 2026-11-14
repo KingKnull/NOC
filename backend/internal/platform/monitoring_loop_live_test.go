@@ -3,10 +3,12 @@ package platform
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"encoding/pem"
 	"fmt"
 	"io"
+	"math"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -14,6 +16,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -25,6 +28,7 @@ import (
 )
 
 const monitoringLoopTest = "TestMonitoringLoopLiveInstalledComponents"
+const monitoringLoopRuntimeProfileSQL = "SELECT current_setting('server_version_num')::integer,(SELECT max(version) FROM schema_migrations)"
 
 // Deliberately opt-in: this creates/drops ONLY a random database and runtime
 // role on an explicitly disposable, loopback PostgreSQL administrator endpoint.
@@ -33,6 +37,9 @@ const monitoringLoopTest = "TestMonitoringLoopLiveInstalledComponents"
 func TestMonitoringLoopLiveInstalledComponents(t *testing.T) {
 	if os.Getenv("NOC_TEST_MONITORING_LOOP") != "disposable-lab" {
 		t.Skip("explicit disposable-lab opt-in absent; live monitoring loop unqualified")
+	}
+	if !inventoryHash.MatchString(os.Getenv("NOC_MONITORING_LOOP_RUN_ID")) || !inventoryHash.MatchString(os.Getenv("NOC_MONITORING_LOOP_SOURCE_SHA256")) {
+		t.Fatal("current qualification runner identity/source manifest required")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
 	defer cancel()
@@ -72,12 +79,24 @@ func TestMonitoringLoopLiveInstalledComponents(t *testing.T) {
 	if err != nil || !strings.HasPrefix(strings.TrimSpace(string(version)), "Telegraf 1.40.3 ") {
 		t.Fatal("this scenario requires the reviewed Telegraf 1.40.3 executable")
 	}
-	monitoringLoopEvidence(t, "prerequisites", Object{"telegraf": strings.TrimSpace(string(version)), "store": "actual authenticated VictoriaMetrics HTTP endpoint", "profile": "disposable controlled-component lab"})
+
+	executableFile, err := os.Open(executable)
+	if err != nil {
+		t.Fatal("reviewed agent binary unavailable")
+	}
+	agentDigest := sha256.New()
+	_, hashErr := io.Copy(agentDigest, executableFile)
+	executableFile.Close()
+	if hashErr != nil {
+		t.Fatal("reviewed agent binary could not be hashed")
+	}
+	monitoringLoopEvidence(t, "prerequisites", Object{"telegraf": strings.TrimSpace(string(version)), "telegraf_sha256": fmt.Sprintf("%x", agentDigest.Sum(nil)), "store_metrics_sha256": fmt.Sprintf("%x", sha256.Sum256(metrics)), "store": "actual authenticated VictoriaMetrics HTTP endpoint", "profile": "disposable controlled-component lab"})
 
 	store, secondary := monitoringLoopDatabase(t, ctx, dsn, u)
 	auth := NewAuth(store)
 	// Prevent unrelated ambient installation settings from selecting a store.
 	t.Setenv("NOC_TELEMETRY_URL", "")
+	t.Setenv("NOC_TELEMETRY_CAPACITY_FILE", "")
 	server, err := NewServer(ctx, Config{Dev: true, AuthMode: "local", PublicURL: "https://127.0.0.1"}, store, auth)
 	if err != nil {
 		t.Fatal("lab API initialization failed")
@@ -134,6 +153,7 @@ func TestMonitoringLoopLiveInstalledComponents(t *testing.T) {
 	// Start the real agent from the API export. Test-only cadence and CA path
 	// are the only modifications; approved revision tags/output are preserved.
 	config := Str(call(operator, "GET", connectorPath+"/collector-config", nil, 0, 200), "config")
+	exportedConfigHash := HashToken(config)
 	dir := t.TempDir()
 	ca := filepath.Join(dir, "lab-api-ca.pem")
 	if err := os.WriteFile(ca, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: api.Certificate().Raw}), 0600); err != nil {
@@ -162,7 +182,7 @@ func TestMonitoringLoopLiveInstalledComponents(t *testing.T) {
 	approval := Object{"definition_hash": Str(monitoringProfile(connector, "condition_candidate"), "definition_hash")}
 	call(operator, "POST", connectorPath+"/condition-approve", approval, Num(connector, "version"), 403)
 	connector = call(reviewer, "POST", connectorPath+"/condition-approve", approval, Num(connector, "version"), 200)
-	monitoringLoopEvidence(t, "enrollment", Object{"connector_id": Str(connector, "id"), "asset_id": Str(asset, "id"), "collector": monitoringProfile(connector, "collector_config"), "policy": monitoringProfile(connector, "condition_policy"), "rule": rule, "tls": "trusted ephemeral lab certificate; verification enabled", "test_overrides": Object{"interval_seconds": 2, "flush_seconds": 1, "ca_path": "ephemeral lab CA"}})
+	monitoringLoopEvidence(t, "enrollment", Object{"connector_id": Str(connector, "id"), "asset_id": Str(asset, "id"), "collector": monitoringProfile(connector, "collector_config"), "policy": monitoringProfile(connector, "condition_policy"), "rule": rule, "tls": "trusted ephemeral lab certificate; verification enabled", "test_overrides": Object{"interval_seconds": 2, "flush_seconds": 1, "ca_path": "ephemeral lab CA"}, "configuration_sha256": HashToken(config), "exported_configuration_sha256": exportedConfigHash, "baseline_batch_sha256": HashToken(string(healthyRaw))})
 
 	// Configure duty and routes through actual API review, with no external
 	// gateway or real recipient addresses. Callback keys exist only in this test.
@@ -251,8 +271,31 @@ func TestMonitoringLoopLiveInstalledComponents(t *testing.T) {
 	if replay == nil {
 		t.Fatal("no actual serialized failure batch retained")
 	}
+
+	replayBatch, decodeErr := parseTelegrafBatch(replay, 262144)
+	if decodeErr != nil {
+		t.Fatal("actual replay frame could not be parsed")
+	}
+	replaySamples, _, _, normalizeErr := normalizeTelegraf(replayBatch, CoreWorkspace, before, monitoringProfile(before, "collector_config"), time.Now().UTC())
+	if normalizeErr != nil {
+		t.Fatal("actual replay frame no longer passes normalization")
+	}
+	quotaBefore, quotaErr := monitoringLoopQuota(ctx, store, Str(connector, "id"))
+	if quotaErr != nil {
+		t.Fatal("retained replay accounting unavailable")
+	}
+	previousQuota := quotaBefore
+	replayReservations := []Object{}
+	framesBefore := capture.count()
 	for range 3 {
 		monitoringLoopCall(t, ctx, client, api.URL, monitoringLoopActor{}, "POST", "/api/v1/ingest/"+Str(connector, "id")+"/telegraf", json.RawMessage(replay), 0, token, 204)
+
+		nextQuota, err := monitoringLoopQuota(ctx, store, Str(connector, "id"))
+		if err != nil || !monitoringLoopQuotaDebit(previousQuota, nextQuota, server.TelemetryCapacity, len(replaySamples), len(replay)) {
+			t.Fatal("actual replay attempt lost exact durable debit or changed series identity")
+		}
+		replayReservations = append(replayReservations, nextQuota)
+		previousQuota = nextQuota
 	}
 	after := call(operator, "GET", connectorPath, nil, 0, 200)
 	for _, key := range []string{"last_seen", "last_sample_at"} {
@@ -263,7 +306,7 @@ func TestMonitoringLoopLiveInstalledComponents(t *testing.T) {
 	if !bytes.Equal(Marshal(monitoringProfile(before, "condition_states")), Marshal(monitoringProfile(after, "condition_states"))) || len(monitoringLoopRows(t, ctx, store, "alerts")) != 1 || len(monitoringLoopRows(t, ctx, store, "notifications")) != 1 || gatewayCapture.count() != 1 {
 		t.Fatal("replay changed detector evidence or duplicated fault/page")
 	}
-	monitoringLoopEvidence(t, "replay", Object{"serialized_batch_hash": HashToken(string(replay)), "repeats": 3, "before_sample_at": Str(before, "last_sample_at"), "after_sample_at": Str(after, "last_sample_at"), "occurrences": 1, "notifications": 1})
+	monitoringLoopEvidence(t, "replay", Object{"serialized_batch_hash": HashToken(string(replay)), "repeats": 3, "before_sample_at": Str(before, "last_sample_at"), "after_sample_at": Str(after, "last_sample_at"), "occurrences": 1, "notifications": 1, "before_heartbeat_at": Str(before, "last_seen"), "after_heartbeat_at": Str(after, "last_seen"), "before_detector_sha256": HashToken(string(Marshal(before["condition_states"]))), "after_detector_sha256": HashToken(string(Marshal(after["condition_states"]))), "frames_before": framesBefore, "frames_after": capture.count(), "admission": Object{"policy": server.TelemetryCapacity, "policy_sha256": server.TelemetryCapacity.hash(), "sample_cost": len(replaySamples), "byte_cost": len(replay), "before": quotaBefore, "reservations": replayReservations}})
 
 	callback := pagingCallback{CallbackID: "lab-delivery-" + ID(), Workspace: CoreWorkspace, Notification: Str(notice, "id"), State: "delivered", StateVersion: 1, OccurredAt: time.Now().UTC()}
 	monitoringLoopCall(t, ctx, client, api.URL, monitoringLoopActor{}, "POST", "/api/v1/callbacks/primary", callback, 0, "incorrect-lab-token", 401)
@@ -309,6 +352,7 @@ func TestMonitoringLoopLiveInstalledComponents(t *testing.T) {
 	if Str(incident, "state") != "monitoring" || Str(incident, "restoration_evidence") != "" {
 		t.Fatal("numeric clear automatically established incident restoration")
 	}
+	beforeAssessment := Clone(incident)
 	// An independent HTTP client observes the controlled endpoint, separate
 	// from the collector signal. This still does not validate a real service.
 	probeRequest, _ := http.NewRequestWithContext(ctx, "GET", probe.URL, nil)
@@ -333,7 +377,7 @@ func TestMonitoringLoopLiveInstalledComponents(t *testing.T) {
 	if Str(retained, "restoration_evidence") != assessment || Str(retained, "resolution_summary") != assessment || Str(retained, "state") != "closed" {
 		t.Fatal("recovery/closure assessment not retained")
 	}
-	monitoringLoopEvidence(t, "recovery_and_closure", Object{"alert": alert, "incident": retained, "independent_controlled_observation_at": observedAt, "body_hash": HashToken(string(probeBody))})
+	monitoringLoopEvidence(t, "recovery_and_closure", Object{"alert": alert, "incident": retained, "independent_controlled_observation_at": observedAt, "body_hash": HashToken(string(probeBody)), "before_assessment": beforeAssessment, "evidence_free_resolution_status": 400, "recovery_batch_sha256": HashToken(string(capture.probe(200)))})
 
 	// A 204 import alone is not evidence of queryable persistence. The normal
 	// operator API uses a 60s step, which can omit this short controlled fault.
@@ -346,13 +390,24 @@ func TestMonitoringLoopLiveInstalledComponents(t *testing.T) {
 		start := end.Add(-5 * time.Minute)
 		metric := "telegraf_http_response_http_response_code"
 		scope := map[string]string{"workspace_id": CoreWorkspace, "connector_id": Str(connector, "id"), "asset_id": Str(asset, "id"), "site": "Loop lab"}
-		selector := metric + "{workspace_id=" + strconv.Quote(CoreWorkspace) + ",connector_id=" + strconv.Quote(Str(connector, "id")) + ",asset_id=" + strconv.Quote(Str(asset, "id")) + ",site=\"Loop lab\"}"
+
+		labels := []string{"workspace_id=" + strconv.Quote(CoreWorkspace), "connector_id=" + strconv.Quote(Str(connector, "id")), "asset_id=" + strconv.Quote(Str(asset, "id")), "site=\"Loop lab\""}
+		tagKeys := []string{}
+		for key := range rule.IdentityTags {
+			tagKeys = append(tagKeys, key)
+		}
+		sort.Strings(tagKeys)
+		for _, key := range tagKeys {
+			labels = append(labels, key+"="+strconv.Quote(rule.IdentityTags[key]))
+		}
+		selector := metric + "{" + strings.Join(labels, ",") + "}"
+
 		data, err := vm.Query(ctx, selector, start, end, 1)
 		if err != nil {
 			return false
 		}
 		stored, err = collectorQueryEvidence(data, metric, scope, start, end, 1)
-		return err == nil && monitoringLoopStoredValues(Object{"series": stored}, Str(connector, "id"), Str(asset, "id"))
+		return err == nil && monitoringLoopStoredValues(Object{"series": stored}, Str(connector, "id"), Str(asset, "id"), rule.IdentityTags)
 	})
 	telemetry = call(operator, "GET", connectorPath+"/telemetry?metric=telegraf_http_response_http_response_code", nil, 0, 200)
 	if telemetry["store_configured"] != true || telemetry["series"] == nil {
@@ -375,12 +430,17 @@ func TestMonitoringLoopLiveInstalledComponents(t *testing.T) {
 	}); err != nil || firing != 1 || recovered != 1 || callbacks != 2 || transitions != 4 {
 		t.Fatal("durable audit does not match controlled workflow")
 	}
-	monitoringLoopEvidence(t, "complete", Object{"production_ready": false, "full_g1_accepted": false, "scope": "actual component transport with controlled probe/gateway/local identities; in-process API and workers", "audit_counts": Object{"firing": firing, "recovered": recovered, "callbacks": callbacks, "incident_transitions": transitions}})
+	monitoringLoopEvidence(t, "complete", Object{"production_ready": false, "full_g1_accepted": false, "scope": "actual component transport with controlled probe/gateway/local identities; in-process API and workers", "audit_counts": Object{"firing": firing, "recovered": recovered, "callbacks": callbacks, "incident_transitions": transitions}, "ingress_trace": capture.frames()})
 }
 
 func monitoringLoopEvidence(t *testing.T, stage string, detail Object) {
 	t.Helper()
-	t.Log("NOC_MONITORING_LOOP_EVIDENCE " + string(Marshal(Object{"stage": stage, "recorded_at": Stamp(time.Now().UTC()), "detail": detail})))
+
+	record, err := monitoringLoopStageRecord(os.Getenv("NOC_MONITORING_LOOP_RUN_ID"), os.Getenv("NOC_MONITORING_LOOP_SOURCE_SHA256"), stage, detail, time.Now().UTC())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Log("NOC_MONITORING_LOOP_EVIDENCE " + string(Marshal(record)))
 }
 
 func monitoringLoopOrigin(raw string) (*url.URL, error) {
@@ -473,11 +533,15 @@ func monitoringLoopDatabase(t *testing.T, ctx context.Context, dsn string, origi
 		t.Fatal("non-owner monitoring runtime unavailable")
 	}
 	t.Cleanup(store.Pool.Close)
+	var versionNumber, schemaVersion int
+	if err := store.Pool.QueryRow(ctx, monitoringLoopRuntimeProfileSQL).Scan(&versionNumber, &schemaVersion); err != nil || versionNumber < 170000 || versionNumber >= 180000 || schemaVersion != 21 {
+		t.Fatal("declared PostgreSQL 17/schema 021 profile does not match installed components")
+	}
 	var super, bypass, owns bool
 	if err := store.Pool.QueryRow(ctx, `SELECT r.rolsuper,r.rolbypassrls,d.datdba=r.oid FROM pg_roles r JOIN pg_database d ON d.datname=current_database() WHERE r.rolname=current_user`).Scan(&super, &bypass, &owns); err != nil || super || bypass || owns {
 		t.Fatal("runtime must be non-owner, non-superuser and subject to RLS")
 	}
-	monitoringLoopEvidence(t, "database", Object{"database": name, "runtime_role": role, "non_owner": true, "superuser": false, "bypass_rls": false, "identity_scope": "separate fixture identities; no IdP qualification"})
+	monitoringLoopEvidence(t, "database", Object{"database": name, "runtime_role": role, "non_owner": true, "superuser": false, "bypass_rls": false, "identity_scope": "separate fixture identities; no IdP qualification", "server_version_num": versionNumber, "schema_version": schemaVersion, "requester_id": BootstrapUser, "reviewer_id": secondary})
 	return store, secondary
 }
 
@@ -588,6 +652,8 @@ type monitoringLoopCapture struct {
 	mu       sync.Mutex
 	raw      [][]byte
 	rejected int
+	received []time.Time
+	statuses []int
 }
 
 func (c *monitoringLoopCapture) record(raw []byte, status int) {
@@ -602,6 +668,18 @@ func (c *monitoringLoopCapture) record(raw []byte, status int) {
 		return
 	}
 	c.raw = append(c.raw, append([]byte(nil), raw...))
+	c.received = append(c.received, time.Now().UTC())
+	c.statuses = append(c.statuses, status)
+}
+
+func (c *monitoringLoopCapture) frames() []Object {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	frames := make([]Object, len(c.raw))
+	for i, raw := range c.raw {
+		frames[i] = Object{"frame": i + 1, "batch_json": string(raw), "batch_json_sha256": HashToken(string(raw)), "batch_json_bytes": len(raw), "received_at": Stamp(c.received[i]), "http_status": c.statuses[i]}
+	}
+	return frames
 }
 func (c *monitoringLoopCapture) count() int    { c.mu.Lock(); defer c.mu.Unlock(); return len(c.raw) }
 func (c *monitoringLoopCapture) failures() int { c.mu.Lock(); defer c.mu.Unlock(); return c.rejected }
@@ -691,7 +769,7 @@ func (a *monitoringLoopAgent) stop() {
 	}
 }
 
-func monitoringLoopStoredValues(row Object, connector, asset string) bool {
+func monitoringLoopStoredValues(row Object, connector, asset string, identity map[string]string) bool {
 	// The operator API nests the sanitized matrix under series.
 	var decoded struct {
 		Series struct {
@@ -711,17 +789,39 @@ func monitoringLoopStoredValues(row Object, connector, asset string) bool {
 		if series.Metric["connector_id"] != connector || series.Metric["asset_id"] != asset || series.Metric["workspace_id"] != CoreWorkspace || series.Metric["site"] != "Loop lab" {
 			return false
 		}
+
+		if series.Metric["__name__"] != "telegraf_http_response_http_response_code" {
+			return false
+		}
+		for key, value := range identity {
+			if series.Metric[key] != value {
+				return false
+			}
+		}
+		for key := range series.Metric {
+			if conditionIdentityTag(key) {
+				if _, ok := identity[key]; !ok {
+					return false
+				}
+			}
+		}
+		lastClock := float64(0)
 		for _, pair := range series.Values {
 			if len(pair) != 2 {
-				continue
+				return false
 			}
+			var clock float64
+			if json.Unmarshal(pair[0], &clock) != nil || math.IsNaN(clock) || math.IsInf(clock, 0) || clock <= lastClock {
+				return false
+			}
+			lastClock = clock
 			var text string
 			if json.Unmarshal(pair[1], &text) != nil {
-				continue
+				return false
 			}
 			value, e := strconv.ParseFloat(text, 64)
-			if e != nil {
-				continue
+			if e != nil || math.IsNaN(value) || math.IsInf(value, 0) {
+				return false
 			}
 			fault = fault || value == 503
 			clear = clear || value == 200

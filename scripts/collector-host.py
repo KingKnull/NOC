@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
 """Manage the reviewed collector launch path and retain local restart fences.
 
-Linux only. No spool repair, replay, release or API approval is performed here.
+Linux only. No spool repair, replay, repair-fence release or API approval occurs
+here. An enrolled storage guard resumes only its own local stop intent.
 Direct launches/privileged host changes are outside the managed lease contract.
 """
 import argparse
 import base64
+import ctypes
+import errno
 from contextlib import contextmanager
 from datetime import datetime, timezone
 import fcntl
@@ -21,6 +24,7 @@ import stat
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import tomllib
 import uuid
@@ -306,6 +310,7 @@ class Control:
         if protocol is not None and (set(protocol)!={'format','collector_id','locks'}
                 or protocol.get('format')!='collector-release-protocol-v1' or protocol.get('collector_id')!=self.collector
                 or protocol.get('locks')!=self.registry['locks']):raise Error('invalid_local_release_protocol')
+        StorageGuard.read(self)
 
     def release_record(self):
         """Validate trusted private control-state lineage; no current API claim.
@@ -394,6 +399,12 @@ class Control:
         return intent,ready,challenge
 
     def restart_allowed(self, actual, binary_digest=None):
+        storage = StorageGuard.read(self, actual)
+        if storage is not None and storage[1]['operation'] in ('running', 'stop_requested'):
+            return False
+        return self.repair_restart_allowed(actual, binary_digest)
+
+    def repair_restart_allowed(self, actual, binary_digest=None):
         if read_json(self.directory,'fence.json') is not None:return False
         record=self.release_record()
         if record is None:return True
@@ -448,6 +459,219 @@ class Control:
 
     def __enter__(self):return self
     def __exit__(self,*args):self.close()
+
+
+STORAGE_POLICY_BOUNDS = {
+    'version': (1, 1),
+    'storage_budget_bytes': (1, 1 << 50),
+    'reserve_free_bytes': (1, 1 << 50),
+    'stop_headroom_bytes': (1, 1 << 50),
+    'resume_headroom_bytes': (1, 1 << 50),
+    'poll_milliseconds': (250, 10000),
+    'scan_milliseconds': (100, 1000),
+    'max_entries': (1, 100000),
+}
+
+
+def storage_policy(value):
+    if not isinstance(value, dict) or set(value) != set(STORAGE_POLICY_BOUNDS):
+        raise Error('complete_storage_policy_required')
+    for key, (low, high) in STORAGE_POLICY_BOUNDS.items():
+        if type(value[key]) is not int or not low <= value[key] <= high:
+            raise Error('invalid_storage_policy_limit')
+    if not value['stop_headroom_bytes'] < value['resume_headroom_bytes'] < value['storage_budget_bytes']:
+        raise Error('invalid_storage_headroom_hysteresis')
+    return value
+
+
+def storage_hash(value):
+    raw = json.dumps(value, sort_keys=True, separators=(',', ':'), allow_nan=False).encode()
+    return hashlib.sha256(raw).hexdigest()
+
+
+def load_storage_policy(path):
+    parent = capacity.open_directory(path.parent)
+    try:
+        return storage_policy(json.loads(read_at(parent, path.name, 8192), object_pairs_hook=unique))
+    finally:
+        os.close(parent)
+
+
+class StorageGuard:
+    """A managed stop/inspection protocol, never an atomic filesystem quota.
+
+    The private namespace is trusted like the existing lease/repair controls.
+    Latest and immediate predecessor events are checked; original event files
+    are retained, without claiming independent custody or full-history proof.
+    """
+
+    @staticmethod
+    def event(control, protocol, identifier):
+        if not canonical_uuid(identifier):
+            raise Error('invalid_storage_event_identity')
+        name = 'storage-event-' + identifier + '.json'
+        raw = read_at(control.directory, name)
+        value = json.loads(raw, object_pairs_hook=unique)
+        required = {'format', 'event_id', 'sequence', 'operation', 'binding', 'locks',
+                    'policy_sha256', 'recorded_at', 'previous_event_id',
+                    'previous_event_sha256', 'reason', 'observation'}
+        if (not isinstance(value, dict) or set(value) != required
+                or value['format'] != 'collector-storage-event-v1' or value['event_id'] != identifier
+                or type(value['sequence']) is not int or not 1 <= value['sequence'] < (1 << 63)
+                or value['operation'] not in ('armed', 'running', 'stop_requested', 'resumed')
+                or value['binding'] != protocol['binding'] or value['locks'] != protocol['locks']
+                or value['policy_sha256'] != protocol['policy_sha256']
+                or not isinstance(value['reason'], str) or not 1 <= len(value['reason']) <= 128
+                or not isinstance(value['observation'], dict)):
+            raise Error('invalid_storage_event')
+        if not isinstance(value['recorded_at'], str):
+            raise Error('invalid_storage_event_clock')
+        at = datetime.fromisoformat(value['recorded_at'])
+        if at.utcoffset() != timezone.utc.utcoffset(at):
+            raise Error('invalid_storage_event_clock')
+        if value['sequence'] == 1:
+            if value['operation'] != 'armed' or value['previous_event_id'] is not None or value['previous_event_sha256'] is not None:
+                raise Error('invalid_initial_storage_event')
+        elif (not canonical_uuid(value['previous_event_id'])
+              or not isinstance(value['previous_event_sha256'], str)
+              or not SHA.fullmatch(value['previous_event_sha256'])):
+            raise Error('invalid_storage_predecessor')
+        return value, hashlib.sha256(raw).hexdigest(), inode(os.stat(name, dir_fd=control.directory, follow_symlinks=False))
+
+    @classmethod
+    def read(cls, control, actual=None):
+        protocol = read_json(control.directory, 'storage-protocol.json')
+        state = read_json(control.directory, 'storage-state.json')
+        if protocol is None:
+            if state is not None:
+                raise Error('storage_protocol_missing')
+            return None
+        required = {'format', 'binding', 'locks', 'policy', 'policy_sha256'}
+        if (set(protocol) != required or protocol.get('format') != 'collector-storage-protocol-v1'
+                or not valid_binding(protocol.get('binding')) or protocol['binding']['buffer_mode'] != 'disk'
+                or protocol['binding']['collector_id'] != control.collector
+                or protocol['locks'] != control.registry['locks']
+                or storage_hash(storage_policy(protocol['policy'])) != protocol['policy_sha256']):
+            raise Error('invalid_storage_protocol')
+        if actual is not None and actual != protocol['binding']:
+            raise Error('storage_configuration_binding_changed')
+        if (not isinstance(state, dict) or set(state) != {'format', 'event_id', 'event_sha256', 'event_inode'}
+                or state.get('format') != 'collector-storage-state-v1'
+                or not isinstance(state.get('event_sha256'), str) or not SHA.fullmatch(state['event_sha256'])
+                or not isinstance(state.get('event_inode'), list) or len(state['event_inode']) != 2
+                or any(type(number) is not int or number < 0 for number in state['event_inode'])):
+            raise Error('storage_state_incomplete')
+        event, digest, identity = cls.event(control, protocol, state['event_id'])
+        if digest != state['event_sha256'] or identity != state['event_inode']:
+            raise Error('storage_event_changed')
+        if event['sequence'] > 1:
+            previous, previous_hash, _ = cls.event(control, protocol, event['previous_event_id'])
+            allowed = {'running': ('armed', 'resumed'), 'stop_requested': ('running',), 'resumed': ('running', 'stop_requested')}
+            if (previous_hash != event['previous_event_sha256'] or previous['sequence'] + 1 != event['sequence']
+                    or previous['operation'] not in allowed.get(event['operation'], ())
+                    or datetime.fromisoformat(event['recorded_at']) < datetime.fromisoformat(previous['recorded_at'])):
+                raise Error('storage_event_lineage_changed')
+        return protocol, event
+
+    @classmethod
+    def append(cls, control, protocol, previous, operation, reason, observation):
+        if control.coordination_fd is None:
+            raise Error('storage_coordination_required')
+        identifier = str(uuid.uuid4())
+        event = {'format': 'collector-storage-event-v1', 'event_id': identifier,
+                 'sequence': 1 if previous is None else previous['sequence'] + 1,
+                 'operation': operation, 'binding': protocol['binding'], 'locks': protocol['locks'],
+                 'policy_sha256': protocol['policy_sha256'], 'recorded_at': stamp(),
+                 'previous_event_id': None if previous is None else previous['event_id'],
+                 'previous_event_sha256': None if previous is None else cls.event(control, protocol, previous['event_id'])[1],
+                 'reason': reason, 'observation': observation}
+        if previous is not None and datetime.fromisoformat(event['recorded_at']) < datetime.fromisoformat(previous['recorded_at']):
+            raise Error('storage_clock_moved_backwards')
+        name = 'storage-event-' + identifier + '.json'
+        publish(control.directory, name, event)
+        _, digest, identity = cls.event(control, protocol, identifier)
+        publish(control.directory, 'storage-state.json', {'format': 'collector-storage-state-v1',
+                'event_id': identifier, 'event_sha256': digest, 'event_inode': identity}, replace=True)
+        return event
+
+    @staticmethod
+    def inspect(config, protocol):
+        policy = protocol['policy']
+        binding = {k: v for k, v in protocol['binding'].items() if k != 'buffer_mode'}
+        return capacity.check(config, policy['storage_budget_bytes'], policy['reserve_free_bytes'],
+                              policy['max_entries'], policy['scan_milliseconds'] / 1000, binding)
+
+    @staticmethod
+    def ready(observation, policy, resume=False):
+        observed = observation.get('observation')
+        headroom = observed.get('observed_headroom_ceiling_bytes') if isinstance(observed, dict) else None
+        boundary = policy['resume_headroom_bytes'] if resume else policy['stop_headroom_bytes']
+        return (observation.get('status') == 'capacity_within_declared_limits'
+                and type(headroom) is int and (headroom >= boundary if resume else headroom > boundary))
+
+    @staticmethod
+    def report(protocol, event):
+        return {'format': 'collector-storage-observation-v1', 'binding': protocol['binding'],
+                'policy': protocol['policy'], 'policy_sha256': protocol['policy_sha256'],
+                'event': event, 'restart_fenced': event['operation'] in ('running', 'stop_requested'),
+                'scope': 'Managed stop intent/resume only; running/stop_requested events do not prove quiescence; periodic inspection is not an atomic filesystem quota',
+                'enforces_quota': False, 'queue_empty_status': 'unverified', 'service_recovery_status': 'unverified'}
+
+
+def storage_operation(config, binding, control_root, policy_path=None, resume_event=None):
+    raw, actual = configuration(config, **binding)
+    if actual['buffer_mode'] != 'disk':
+        raise Error('storage_guard_requires_disk')
+    control_location(raw, control_root)
+    policy = load_storage_policy(policy_path) if policy_path is not None else None
+    with Control(control_root, actual['collector_id']) as control:
+        lease = control.lease()
+        try:
+            with control.coordinated():
+                if not control.repair_restart_allowed(actual):
+                    raise Error('repair_restart_fenced')
+                retained = StorageGuard.read(control, actual)
+                if policy is not None:
+                    if retained is not None:
+                        if retained[0]['policy'] != policy:
+                            raise Error('storage_policy_reconciliation_required')
+                        return StorageGuard.report(*retained)
+                    protocol = {'format': 'collector-storage-protocol-v1', 'binding': actual,
+                                'locks': control.registry['locks'], 'policy': policy, 'policy_sha256': storage_hash(policy)}
+                    observation = StorageGuard.inspect(config, protocol)
+                    if not StorageGuard.ready(observation, policy, resume=True):
+                        raise Error('storage_resume_headroom_unverified')
+                    configuration(config, **binding)
+                    publish(control.directory, 'storage-protocol.json', protocol)
+                    event = StorageGuard.append(control, protocol, None, 'armed', 'explicit_local_enrollment', observation)
+                else:
+                    if retained is None or not canonical_uuid(resume_event):
+                        raise Error('current_storage_event_required')
+                    protocol, previous = retained
+                    if not (previous['event_id'] == resume_event and previous['operation'] in ('running', 'stop_requested')
+                            or previous['operation'] == 'resumed' and previous['previous_event_id'] == resume_event):
+                        raise Error('storage_resume_event_changed')
+                    observation = StorageGuard.inspect(config, protocol)
+                    if not StorageGuard.ready(observation, protocol['policy'], resume=True):
+                        raise Error('storage_resume_headroom_unverified')
+                    configuration(config, **binding)
+                    event = previous if previous['operation'] == 'resumed' else StorageGuard.append(
+                        control, protocol, previous, 'resumed', 'explicit_local_resume_after_inspection', observation)
+                return StorageGuard.report(protocol, event)
+        finally:
+            os.close(lease)
+
+
+def storage_parent_watch(parent):
+    # This CLI is single-threaded. Avoid preexec_fn in an embedded threaded
+    # caller; retain the interrupted running event if startup cannot complete.
+    if threading.active_count() != 1:
+        raise Error('storage_guard_requires_single_threaded_launcher')
+    libc = ctypes.CDLL(None, use_errno=True)
+    def watch():
+        if libc.prctl(1, signal.SIGKILL, 0, 0, 0) != 0 or os.getppid() != parent:
+            os._exit(125)
+    return watch
 
 
 def binary_open(path, digest):
@@ -541,6 +765,10 @@ def managed_run(config, binding, binary, binary_digest, control_root, stop_secon
         nonlocal stop_requested
         stop_requested=True
     previous={}
+    storage = None
+    storage_event = None
+    last_inspection = None
+    storage_stopped = False
     try:
         binary_fd=binary_open(binary,binary_digest)
         binary_identity=ident(os.fstat(binary_fd))
@@ -554,7 +782,28 @@ def managed_run(config, binding, binary, binary_digest, control_root, stop_secon
                 except BlockingIOError:raise Error('collector_already_managed') from None
                 if stop_requested:raise Error('startup_stop_requested')
                 if ident(os.fstat(binary_fd)) != binary_identity:raise Error('collector_binary_binding_changed')
-                child=subprocess.Popen([str(binary),'--config',f'/proc/self/fd/{config_fd}'],executable=f'/proc/self/fd/{binary_fd}',pass_fds=(binary_fd,lease,config_fd),start_new_session=True)
+                storage = StorageGuard.read(control, actual)
+                watch = None
+                if storage is not None:
+                    if os.fstat(binary_fd).st_mode & (stat.S_ISUID | stat.S_ISGID):
+                        raise Error('storage_guard_privileged_binary_unsupported')
+                    try:
+                        capabilities = os.getxattr(binary_fd, 'security.capability')
+                    except OSError as error:
+                        # ENODATA/EOPNOTSUPP mean no file capabilities. Other
+                        # inspection failures cannot establish this launch path.
+                        if error.errno not in (errno.ENODATA, errno.EOPNOTSUPP):
+                            raise Error('storage_binary_capabilities_unverified') from None
+                    else:
+                        if capabilities:
+                            raise Error('storage_guard_file_capabilities_unsupported')
+                    watch = storage_parent_watch(os.getpid())
+                    last_inspection = StorageGuard.inspect(config, storage[0])
+                    if not StorageGuard.ready(last_inspection, storage[0]['policy'], resume=True):
+                        raise Error('storage_resume_headroom_unverified')
+                    storage_event = StorageGuard.append(control, storage[0], storage[1], 'running',
+                                                        'managed_launch_intent', last_inspection)
+                child=subprocess.Popen([str(binary),'--config',f'/proc/self/fd/{config_fd}'],executable=f'/proc/self/fd/{binary_fd}',pass_fds=(binary_fd,lease,config_fd),start_new_session=True,preexec_fn=watch)
                 child_pidfd=os.pidfd_open(child.pid)
                 record={'format':'collector-managed-running-v1','binding':actual,'binary_sha256':binary_digest,'telegraf_version':version,'locks':control.registry['locks'],'boot_id':boot_id(),'broker_pid':os.getpid(),'broker_ticks':process_ticks(os.getpid()),'broker_lease_fd':lease,'child_pid':child.pid,'child_ticks':process_ticks(child.pid),'child_lease_fd':lease,'started_at':stamp()}
                 # Refuse unsupported launchers that close the inherited lease.
@@ -562,8 +811,26 @@ def managed_run(config, binding, binary, binary_digest, control_root, stop_secon
                 if (info.st_dev,info.st_ino)!=(os.fstat(lease).st_dev,os.fstat(lease).st_ino):raise Error('child_lease_not_inherited')
                 publish(control.directory,'running.json',record,replace=True)
             stopping=None
+            next_inspection = time.monotonic()
             while child.poll() is None:
+                if storage is not None and stopping is None and time.monotonic() >= next_inspection:
+                    with control.coordinated():
+                        retained = StorageGuard.read(control, actual)
+                        if retained[1]['event_id'] != storage_event['event_id']:
+                            raise Error('storage_running_event_changed')
+                        last_inspection = StorageGuard.inspect(config, storage[0])
+                        if not StorageGuard.ready(last_inspection, storage[0]['policy']):
+                            storage_event = StorageGuard.append(control, storage[0], storage_event, 'stop_requested',
+                                                                'storage_pressure_or_unverified', last_inspection)
+                            storage_stopped = True
+                            stop_requested = True
+                    next_inspection = time.monotonic() + storage[0]['policy']['poll_milliseconds'] / 1000
                 if stop_requested and stopping is None:
+                    if storage is not None and not storage_stopped:
+                        with control.coordinated():
+                            storage_event = StorageGuard.append(control, storage[0], storage_event, 'stop_requested',
+                                                                'operator_stop_requested', last_inspection)
+                            storage_stopped = True
                     try:signal.pidfd_send_signal(child_pidfd,signal.SIGTERM)
                     except ProcessLookupError:pass
                     stopping=time.monotonic()
@@ -571,6 +838,12 @@ def managed_run(config, binding, binary, binary_digest, control_root, stop_secon
                     try:signal.pidfd_send_signal(child_pidfd,signal.SIGKILL)
                     except ProcessLookupError:pass
                 time.sleep(0.03)
+            if storage is not None and not storage_stopped:
+                with control.coordinated():
+                    StorageGuard.append(control, storage[0], storage_event, 'stop_requested',
+                                        'collector_exit_observed', last_inspection)
+            if storage is not None:
+                return 2
             return child.wait()
     finally:
         if child is not None and child.poll() is None:
@@ -684,12 +957,13 @@ def status(config,binding,control_root):
             else:exclusive=True;os.close(lease)
             try:restart_allowed=control.restart_allowed(actual)
             except (Error,OSError,ValueError,TypeError,KeyError,AttributeError):restart_allowed=False
-            return {'binding':actual,'restart_fenced':not restart_allowed,'managed_lease_available':exclusive,'global_source_quiescence':'unverified','queue_empty_status':'unverified','service_recovery_status':'unverified'}
+            storage = StorageGuard.read(control, actual)
+            return {'binding':actual,'restart_fenced':not restart_allowed,'managed_lease_available':exclusive,'global_source_quiescence':'unverified','queue_empty_status':'unverified','service_recovery_status':'unverified','storage_guard':None if storage is None else StorageGuard.report(*storage)}
 
 
 def main(argv=None):
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('operation',choices=['run','fence','status','capture'])
+    parser.add_argument('operation',choices=['run','fence','status','capture','storage-enroll','storage-resume'])
     parser.add_argument('--config',required=True,type=Path)
     parser.add_argument('--collector',required=True)
     parser.add_argument('--revision',required=True)
@@ -702,14 +976,25 @@ def main(argv=None):
     parser.add_argument('--decoder',type=Path)
     parser.add_argument('--decoder-sha256')
     parser.add_argument('--output',type=Path)
+    parser.add_argument('--storage-policy',type=Path)
+    parser.add_argument('--storage-event-id')
     args=parser.parse_args(argv)
     binding={'collector':args.collector,'revision':args.revision,'digest':args.configuration_sha256}
     try:
+        if args.storage_policy is not None and args.operation != 'storage-enroll':
+            raise Error('storage_policy_only_for_enrollment')
+        if args.storage_event_id is not None and args.operation != 'storage-resume':
+            raise Error('storage_event_only_for_resume')
         if args.operation=='run':
             if args.binary_sha256 is None:raise Error('reviewed_binary_sha256_required')
             code=managed_run(args.config,binding,args.binary,args.binary_sha256,args.control_root)
             return code if 0<=code<=255 else 1
-        if args.operation=='fence':result=request_fence(args.config,binding,args.control_root,args.repair_id)
+        if args.operation == 'storage-enroll':
+            if args.storage_policy is None:raise Error('storage_policy_required')
+            result = storage_operation(args.config, binding, args.control_root, policy_path=args.storage_policy)
+        elif args.operation == 'storage-resume':
+            result = storage_operation(args.config, binding, args.control_root, resume_event=args.storage_event_id)
+        elif args.operation=='fence':result=request_fence(args.config,binding,args.control_root,args.repair_id)
         elif args.operation=='status':result=status(args.config,binding,args.control_root)
         else:
             if args.fence_nonce is None or args.decoder is None or args.decoder_sha256 is None or args.output is None:raise Error('capture_arguments_required')

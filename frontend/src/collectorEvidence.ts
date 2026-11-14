@@ -1,4 +1,4 @@
-export type CollectorLane = "telemetry" | "configuration" | "samples" | "replay_review" | "numeric_validation";
+export type CollectorLane = "telemetry" | "configuration" | "samples" | "replay_review" | "numeric_validation" | "numeric_backtest" | "admission_capacity";
 export type CollectorTicket = { epoch: number; context: string; lane: CollectorLane; sequence: number };
 
 // An epoch also invalidates A→B→A responses; matching a context string alone
@@ -6,7 +6,7 @@ export type CollectorTicket = { epoch: number; context: string; lane: CollectorL
 export class CollectorRequestGate {
   private context = "";
   private epoch = 0;
-  private sequences = { telemetry: 0, configuration: 0, samples: 0, replay_review: 0, numeric_validation: 0 };
+  private sequences = { telemetry: 0, configuration: 0, samples: 0, replay_review: 0, numeric_validation: 0, numeric_backtest: 0, admission_capacity: 0 };
   setContext(context: string) {
     if (context !== this.context) { this.context = context; this.epoch++; }
   }

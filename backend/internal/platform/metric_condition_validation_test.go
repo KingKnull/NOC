@@ -70,7 +70,7 @@ func TestNumericPolicyValidationRejectsDuplicateAliasedAndUnboundedDefinitions(t
 }
 
 func TestNumericPolicyValidationRequiresCurrentScopeCSRFVersionAndBinding(t *testing.T) {
-	for _, scenario := range []string{"version", "configuration", "csrf", "viewer", "site", "paused"} {
+	for _, scenario := range []string{"version", "configuration", "csrf", "viewer", "site", "paused", "query"} {
 		t.Run(scenario, func(t *testing.T) {
 			f, source, _, _ := conditionFixture(t, numericRule())
 			body := conditionProposal(source, numericRule())
@@ -94,9 +94,15 @@ func TestNumericPolicyValidationRequiresCurrentScopeCSRFVersionAndBinding(t *tes
 				code = 404
 			case "csrf":
 				code = 403
+			case "query":
+				code = 400
 			}
 			before := collectorDomainSnapshot(t, f)
-			request := httptest.NewRequest("POST", numericValidationPath(f), bytes.NewReader(Marshal(body)))
+			path := numericValidationPath(f)
+			if scenario == "query" {
+				path += "?unexpected=1"
+			}
+			request := httptest.NewRequest("POST", path, bytes.NewReader(Marshal(body)))
 			request.Header.Set("Content-Type", "application/json")
 			request.Header.Set("If-Match", json.Number(string(Marshal(version))).String())
 			request.AddCookie(f.cookie)

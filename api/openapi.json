@@ -4507,7 +4507,7 @@
     "/api/v1/ingest/{connector}/telegraf": {
       "post": {
         "operationId": "telegrafSamples",
-        "description": "Approved Telegraf connector only. Requires active workspace, current asset/site/profile binding and exact noc_config_revision tag. Backend assigns reserved workspace/connector/asset/site labels, filters numeric fields and allowed tags, and forwards at most 2000 samples in a 256 KiB request to local VictoriaMetrics. HTTP 204 follows store acceptance and coverage commit. Transient store or coverage failure is retryable; store writes and PostgreSQL coverage are at-least-once, not a distributed atomic transaction. Only numeric internal_* input evidence advances agent heartbeat; other configured plugin evidence advances sample coverage. Replayed old source clocks never move last-seen to retry time. Generic event/heartbeat/observation routes are forbidden for Telegraf credentials. After store acceptance, one workspace domain transaction reloads the approved collector/asset/site and exact monitoring-profile snapshot, rechecks the active credential hash and credential generation, and then commits both coverage receipts/projections/recovery transitions together with numeric state, audit/cursors, paging intents and connector metadata. A binding change or later coverage/numeric failure rolls back all operational changes; raw store writes may remain and must not be treated as committed coverage. Pending proposals do not replace the approved binding. Collector provenance is internal metadata: clients cannot supply it through generic observation fields. New profile approvals bind collector_definition_hash; old/unbound retained coverage remains before_collector_configuration or collector_configuration_unverified, even if a prior source clock crosses the new approval time. First coverage clocks under a new definition are ordered independently of the old definition; duplicate receipts preserve original admission and provenance. Existing profiles/receipts are not rewritten; use matching API/worker builds and independently approve a new collector revision to establish the bound profile contract. Installed concurrent PostgreSQL/credential/transport acceptance remains open. Approved numeric rules evaluate only after successful store acceptance and current configuration revalidation. Final operational transaction commits detector state, alerts, audit and paging intents atomically. Exact replay/older/preapproval/stale samples cannot refresh rule trust or complete a sampled delay. Future/ambiguous/conflicting/unsupported identities remain uncertain. Inclusive thresholds, strict hysteresis and continuous freshness-bounded sampled windows govern breach/clear; no device/service state is inferred. Batch decoding now rejects recursive duplicate JSON keys, invalid UTF-8, unknown fields and case-aliased envelope/metric fields before any store write. Shared replay-review normalization produces stable validation codes without exposing raw source labels/values. Collector repair fences block admission before store writes and are rechecked after external acceptance; changed collector_repair_generation rejects pre-fence in-flight commits even after release. No prior raw store writes are retracted.",
+        "description": "Approved Telegraf connector only. Requires active workspace, current asset/site/profile binding and exact noc_config_revision tag. Backend assigns reserved workspace/connector/asset/site labels, filters numeric fields and allowed tags, and forwards at most 2000 samples in a 256 KiB request to local VictoriaMetrics. HTTP 204 follows store acceptance and coverage commit. Transient store or coverage failure is retryable; store writes and PostgreSQL coverage are at-least-once, not a distributed atomic transaction. Only numeric internal_* input evidence advances agent heartbeat; other configured plugin evidence advances sample coverage. Replayed old source clocks never move last-seen to retry time. Generic event/heartbeat/observation routes are forbidden for Telegraf credentials. After store acceptance, one workspace domain transaction reloads the approved collector/asset/site and exact monitoring-profile snapshot, rechecks the active credential hash and credential generation, and then commits both coverage receipts/projections/recovery transitions together with numeric state, audit/cursors, paging intents and connector metadata. A binding change or later coverage/numeric failure rolls back all operational changes; raw store writes may remain and must not be treated as committed coverage. Pending proposals do not replace the approved binding. Collector provenance is internal metadata: clients cannot supply it through generic observation fields. New profile approvals bind collector_definition_hash; old/unbound retained coverage remains before_collector_configuration or collector_configuration_unverified, even if a prior source clock crosses the new approval time. First coverage clocks under a new definition are ordered independently of the old definition; duplicate receipts preserve original admission and provenance. Existing profiles/receipts are not rewritten; use matching API/worker builds and independently approve a new collector revision to establish the bound profile contract. Installed concurrent PostgreSQL/credential/transport acceptance remains open. Approved numeric rules evaluate only after successful store acceptance and current configuration revalidation. Final operational transaction commits detector state, alerts, audit and paging intents atomically. Exact replay/older/preapproval/stale samples cannot refresh rule trust or complete a sampled delay. Future/ambiguous/conflicting/unsupported identities remain uncertain. Inclusive thresholds, strict hysteresis and continuous freshness-bounded sampled windows govern breach/clear; no device/service state is inferred. Batch decoding now rejects recursive duplicate JSON keys, invalid UTF-8, unknown fields and case-aliased envelope/metric fields before any store write. Shared replay-review normalization produces stable validation codes without exposing raw source labels/values. Collector repair fences block admission before store writes and are rechecked after external acceptance; changed collector_repair_generation rejects pre-fence in-flight commits even after release. No prior raw store writes are retracted. Schema-021 durable whole-batch attempted-write reservation precedes external store I/O and rechecks active credential/configuration/profile/repair generation. Workspace and collector integer sample/byte buckets plus normalized stored-label series registry commit atomically under the workspace lock. The 2000-sample/256 KiB protocol remains accepted when its cost fits configured policy. Replay and failed/ambiguous external store attempts consume again; no refund. Expiry cleanup commits only on successful reservation. Retained mismatch/corruption/missing required bucket fails closed with no reset. Temporary 429 Retry-After is an advisory earliest limiting-scope recheck, not a whole-batch acceptance guarantee. A permanently impossible burst/series cost returns 422 telemetry_batch_capacity: preserve original bytes and review batch sizing/deployment policy; waiting alone cannot resolve it. Do not configure Telegraf to discard these errors. Configured budgets do not qualify measured storage capacity, disk reserve, WAL quotas, replay delivery or outage/drain recovery.",
         "parameters": [
           {
             "name": "connector",
@@ -4579,7 +4579,7 @@
             }
           },
           "503": {
-            "description": "Local telemetry store or coverage unavailable; retry batch",
+            "description": "Store/coverage unavailable or durable admission policy mismatch/corruption/dependency/recovery failure. No refunds after an attempted external write.",
             "content": {
               "application/json": {
                 "schema": {
@@ -4600,6 +4600,35 @@
           },
           "412": {
             "description": "Samples may be stored, but changed configuration/profile/site/asset/credential binding prevents all operational admission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Temporary durable capacity exhaustion; preserve unchanged batch",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Integer seconds to advisory earliest recheck; no whole-batch guarantee",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[1-9][0-9]*$"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Whole batch permanently exceeds configured burst/series capacity; preserve and review sizing/policy",
             "content": {
               "application/json": {
                 "schema": {
@@ -6990,6 +7019,170 @@
                   "collector_definition_hash": {
                     "type": "string",
                     "pattern": "^[a-f0-9]{64}$"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{ws}/connectors/{id}/condition-backtest": {
+      "post": {
+        "operationId": "backtestNumericPolicyDraft",
+        "description": "Current active engineer, CSRF and exact connector If-Match required. Recheck session after body read and again before export, with current transactional membership/site/asset/configuration binding. Exact rules_json, collector_definition_hash and history_json strings; no query fields. The dedicated route alone permits up to 2 MiB outer JSON to account for string escaping; history is <=256 KiB UTF-8, 1\u2013200 frames, <=2000 numeric fields and <=31 days. Raw integer nanosecond sample tokens are preserved. Shared live numeric state machine and evidence-gap timing replay an unobserved initial state with explicit receipt clocks and ideal boundary scheduling, ingestion first on equal clocks. Malformed history rejects the entire request; semantically rejected ingress frames are disclosed and do not advance threshold state. Durable rate/cardinality admission is not attempted or simulated; normalization success does not establish actual admission. Quiet/trailing time evaluates separate gap alarms. Totals cover all supplied frames; first 100 events/200 points per rule have explicit truncation. Canonical rules and exact raw history hashes remain bound to current scope/version. Simulation runs outside the operational transaction. No policy, detector, coverage, alert, audit, job, store, idempotency cache or paging writes; operational_changes=false, evaluation_status=simulation_only and source_evidence_status=operator_supplied_unverified. Source authenticity/units, counter rates, real transport/scheduling/pauses/maintenance/classification/delivery/existing alert state, browser and operational qualification are not established. Optional simulation does not replace independent proposal/approval or real commissioning. No database migration is introduced by this endpoint.",
+        "parameters": [
+          {
+            "name": "ws",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NumericPolicyBacktest"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Current role/scope/origin denies operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource unavailable in current scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Application/dependency failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Current collector/version/binding changed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Current If-Match required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "rules_json",
+                  "collector_definition_hash",
+                  "history_json"
+                ],
+                "properties": {
+                  "rules_json": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 16000,
+                    "description": "JSON array of 1\u201330 complete MetricConditionRule definitions"
+                  },
+                  "collector_definition_hash": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  },
+                  "history_json": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 262144,
+                    "description": "Exact raw NumericPolicyHistory JSON, UTF-8 byte limit applies; do not round integer nanosecond timestamps in JavaScript."
                   }
                 },
                 "additionalProperties": false
@@ -9909,6 +10102,138 @@
                   }
                 },
                 "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{ws}/connectors/{id}/admission-capacity": {
+      "get": {
+        "operationId": "collectorAdmissionCapacity",
+        "description": "Current active engineer and exact collector If-Match required; no query parameters. Transactional active member and current approved collector/asset/source/site binding are checked. PostgreSQL clock is sampled after the workspace lock. Read-only integer refill projection and active attempted-series window; no quota debit, expiry cleanup/renewal, audit, cursor increment, store I/O, reset/bypass or admission grant. Site-scoped engineers receive workspace=null and workspace_visibility=restricted; no hidden workspace usage/counts/clocks/hash is exported. Only shared blocking metadata can be disclosed. Loaded canonical policy SHA256, known zero vs null/corrupt/mismatch and clock rollback remain explicit. Consistent does not mean a batch will fit. Budgets do not prove measured capacity, metric retention, WAL/disk quota, oldest queued age/emptiness, delivery, infrastructure health, recovery or production readiness. Live PostgreSQL/pgx/RLS/multi-replica, Telegraf/store/outage, browser and operator qualification remain open. Schema 021 already owns durable tables and recovery coupling; no migration is introduced by this endpoint.",
+        "parameters": [
+          {
+            "name": "ws",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TelemetryAdmissionCapacity"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Current role/scope/origin denies operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource unavailable in current scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Application/dependency failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Current collector version/configuration changed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Collector version required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Workspace/recovery/policy/database unavailable; no usable projection",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
               }
             }
           }
@@ -13263,6 +13588,574 @@
         },
         "additionalProperties": false
       },
+      "NumericBacktestPoint": {
+        "type": "object",
+        "required": [
+          "frame",
+          "sampled_at",
+          "evaluated_at",
+          "value",
+          "disposition"
+        ],
+        "properties": {
+          "frame": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200
+          },
+          "sampled_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Canonical UTC RFC3339Nano, exact to nanoseconds; trailing fractional zeros and subnanosecond clocks are rejected."
+          },
+          "evaluated_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Canonical UTC RFC3339Nano, exact to nanoseconds; trailing fractional zeros and subnanosecond clocks are rejected."
+          },
+          "value": {
+            "type": "number"
+          },
+          "disposition": {
+            "enum": [
+              "accepted",
+              "before_policy_start",
+              "out_of_order",
+              "stale",
+              "exact_replay",
+              "rejected_watermark",
+              "duplicate_rejection",
+              "unsupported_identity_tags",
+              "ambiguous_series",
+              "conflicting_sample",
+              "future_clock"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "NumericBacktestEvent": {
+        "type": "object",
+        "required": [
+          "frame",
+          "kind",
+          "evaluated_at",
+          "sampled_at",
+          "value",
+          "reason"
+        ],
+        "properties": {
+          "frame": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 200
+          },
+          "kind": {
+            "enum": [
+              "sample",
+              "threshold_firing",
+              "threshold_cleared",
+              "gap_firing",
+              "gap_cleared"
+            ]
+          },
+          "evaluated_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Canonical UTC RFC3339Nano, exact to nanoseconds; trailing fractional zeros and subnanosecond clocks are rejected."
+          },
+          "sampled_at": {
+            "type": "string"
+          },
+          "value": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Frame 0 denotes the ideal quiet-time scheduler. Gap firing has no supplied sample/value. Events and sampled transitions are simulation only."
+      },
+      "NumericBacktestFinalState": {
+        "type": "object",
+        "required": [
+          "phase",
+          "evidence_status",
+          "sampled_at",
+          "value",
+          "breach_since",
+          "recovery_since",
+          "threshold_firing",
+          "gap_phase",
+          "gap_status",
+          "gap_since",
+          "gap_eligible_at",
+          "gap_firing"
+        ],
+        "properties": {
+          "phase": {
+            "enum": [
+              "",
+              "normal",
+              "pending_breach",
+              "firing",
+              "pending_recovery"
+            ]
+          },
+          "evidence_status": {
+            "type": "string"
+          },
+          "sampled_at": {
+            "type": "string"
+          },
+          "value": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "breach_since": {
+            "type": "string"
+          },
+          "recovery_since": {
+            "type": "string"
+          },
+          "threshold_firing": {
+            "type": "boolean"
+          },
+          "gap_phase": {
+            "type": "string"
+          },
+          "gap_status": {
+            "type": "string"
+          },
+          "gap_since": {
+            "type": "string"
+          },
+          "gap_eligible_at": {
+            "type": "string"
+          },
+          "gap_firing": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "NumericBacktestRule": {
+        "type": "object",
+        "required": [
+          "rule",
+          "matching_points",
+          "dispositions",
+          "threshold_fires",
+          "threshold_clears",
+          "gap_fires",
+          "gap_clears",
+          "events",
+          "events_total",
+          "events_truncated",
+          "points",
+          "points_truncated",
+          "final_state"
+        ],
+        "properties": {
+          "rule": {
+            "$ref": "#/components/schemas/MetricConditionRule"
+          },
+          "matching_points": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2000
+          },
+          "dispositions": {
+            "type": "object",
+            "propertyNames": {
+              "enum": [
+                "accepted",
+                "before_policy_start",
+                "out_of_order",
+                "stale",
+                "exact_replay",
+                "rejected_watermark",
+                "duplicate_rejection",
+                "unsupported_identity_tags",
+                "ambiguous_series",
+                "conflicting_sample",
+                "future_clock"
+              ]
+            },
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2000
+            }
+          },
+          "threshold_fires": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000
+          },
+          "threshold_clears": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000
+          },
+          "gap_fires": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000
+          },
+          "gap_clears": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000
+          },
+          "events": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "$ref": "#/components/schemas/NumericBacktestEvent"
+            }
+          },
+          "events_total": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000
+          },
+          "events_truncated": {
+            "type": "boolean"
+          },
+          "points": {
+            "type": "array",
+            "maxItems": 200,
+            "items": {
+              "$ref": "#/components/schemas/NumericBacktestPoint"
+            }
+          },
+          "points_truncated": {
+            "type": "boolean"
+          },
+          "final_state": {
+            "$ref": "#/components/schemas/NumericBacktestFinalState"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Totals and final state include the full supplied history. Display retains the first 100 events and 200 matched points per rule, with explicit truncation flags; no samples between supplied values are inferred."
+      },
+      "NumericBacktestFrame": {
+        "type": "object",
+        "required": [
+          "frame",
+          "evaluated_at",
+          "status",
+          "validation_code",
+          "numeric_sample_count",
+          "batch_sha256"
+        ],
+        "properties": {
+          "frame": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200
+          },
+          "evaluated_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Canonical UTC RFC3339Nano, exact to nanoseconds; trailing fractional zeros and subnanosecond clocks are rejected."
+          },
+          "status": {
+            "enum": [
+              "passes_ingress_validation",
+              "rejected_ingress"
+            ]
+          },
+          "validation_code": {
+            "type": "string"
+          },
+          "numeric_sample_count": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 2000
+          },
+          "batch_sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Current shared ingress validation at the explicit historical receipt clock. Rejected batches have a disclosed code and null numeric_sample_count; they advance no numeric state."
+      },
+      "NumericPolicyBacktest": {
+        "type": "object",
+        "required": [
+          "workspace_id",
+          "connector_id",
+          "connector_version",
+          "asset_id",
+          "source_asset_id",
+          "site",
+          "collector_definition_hash",
+          "template",
+          "as_of",
+          "rules_json_sha256",
+          "rules_json_bytes",
+          "canonical_rules_json",
+          "canonical_rules_sha256",
+          "policy_status",
+          "measurement_note",
+          "backtest_kind",
+          "evaluation_status",
+          "source_evidence_status",
+          "operational_changes",
+          "history_json_sha256",
+          "history_json_bytes",
+          "starts_at",
+          "ends_at",
+          "initial_state",
+          "scheduler_model",
+          "frame_count",
+          "supplied_numeric_fields",
+          "frames",
+          "rules",
+          "event_limit_per_rule",
+          "point_limit_per_rule"
+        ],
+        "properties": {
+          "workspace_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "connector_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "connector_version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "asset_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "source_asset_id": {
+            "type": "string"
+          },
+          "site": {
+            "type": "string"
+          },
+          "collector_definition_hash": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "template": {
+            "enum": [
+              "host_linux",
+              "vsphere",
+              "snmp_v3",
+              "probe_http",
+              "probe_tcp"
+            ]
+          },
+          "as_of": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "rules_json_sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "rules_json_bytes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 16000
+          },
+          "canonical_rules_json": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 16000
+          },
+          "canonical_rules_sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "policy_status": {
+            "const": "not_proposed"
+          },
+          "measurement_note": {
+            "type": "string"
+          },
+          "backtest_kind": {
+            "const": "numeric-policy-backtest-v1"
+          },
+          "evaluation_status": {
+            "const": "simulation_only"
+          },
+          "source_evidence_status": {
+            "const": "operator_supplied_unverified"
+          },
+          "operational_changes": {
+            "const": false
+          },
+          "history_json_sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "history_json_bytes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 262144
+          },
+          "starts_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Canonical UTC RFC3339Nano, exact to nanoseconds; trailing fractional zeros and subnanosecond clocks are rejected."
+          },
+          "ends_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Canonical UTC RFC3339Nano, exact to nanoseconds; trailing fractional zeros and subnanosecond clocks are rejected."
+          },
+          "initial_state": {
+            "const": "unobserved"
+          },
+          "scheduler_model": {
+            "const": "ideal_boundary_ingest_first_on_equal_clock"
+          },
+          "frame_count": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200
+          },
+          "supplied_numeric_fields": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2000
+          },
+          "frames": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 200,
+            "items": {
+              "$ref": "#/components/schemas/NumericBacktestFrame"
+            }
+          },
+          "rules": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 30,
+            "items": {
+              "$ref": "#/components/schemas/NumericBacktestRule"
+            }
+          },
+          "event_limit_per_rule": {
+            "const": 100
+          },
+          "point_limit_per_rule": {
+            "const": 200
+          }
+        },
+        "additionalProperties": false
+      },
+      "NumericPolicyHistory": {
+        "type": "object",
+        "required": [
+          "format",
+          "initial_state",
+          "starts_at",
+          "ends_at",
+          "frames"
+        ],
+        "properties": {
+          "format": {
+            "const": "numeric-policy-history-v1"
+          },
+          "initial_state": {
+            "const": "unobserved"
+          },
+          "starts_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Canonical UTC RFC3339Nano, exact to nanoseconds; trailing fractional zeros and subnanosecond clocks are rejected."
+          },
+          "ends_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Canonical UTC RFC3339Nano, exact to nanoseconds; trailing fractional zeros and subnanosecond clocks are rejected."
+          },
+          "frames": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 200,
+            "items": {
+              "type": "object",
+              "required": [
+                "evaluated_at",
+                "batch"
+              ],
+              "properties": {
+                "evaluated_at": {
+                  "type": "string",
+                  "format": "date-time",
+                  "description": "Canonical UTC RFC3339Nano, exact to nanoseconds; trailing fractional zeros and subnanosecond clocks are rejected."
+                },
+                "batch": {
+                  "type": "object",
+                  "required": [
+                    "metrics"
+                  ],
+                  "properties": {
+                    "metrics": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "name",
+                          "tags",
+                          "fields",
+                          "timestamp"
+                        ],
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "tags": {
+                            "type": "object",
+                            "additionalProperties": {
+                              "type": "string"
+                            }
+                          },
+                          "fields": {
+                            "type": "object",
+                            "additionalProperties": true
+                          },
+                          "timestamp": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 9223372036854775807,
+                            "description": "Exact integer nanosecond token, never a floating or exponent token."
+                          }
+                        },
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              },
+              "additionalProperties": false
+            }
+          }
+        },
+        "additionalProperties": false,
+        "description": "At most 256 KiB UTF-8, 2000 supplied numeric fields including rejected frames, positive window <=31 days ending no later than the server snapshot; nondecreasing explicit receipt clocks within the window. Exact fields, recursive duplicate rejection and integer nanoseconds required. Sample timestamps may precede policy start or be late/out of order: shared ingress and numeric evaluation disclose their disposition. Malformed shapes/numbers/clocks reject the request; semantically invalid ingress frames remain explicit."
+      },
       "MetricConditionContext": {
         "type": "object",
         "required": [
@@ -14264,6 +15157,275 @@
           }
         },
         "additionalProperties": false
+      },
+      "TelemetryCapacityLimits": {
+        "type": "object",
+        "required": [
+          "samples_per_second",
+          "sample_burst",
+          "bytes_per_second",
+          "byte_burst",
+          "max_series"
+        ],
+        "properties": {
+          "samples_per_second": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000000
+          },
+          "sample_burst": {
+            "type": "integer",
+            "minimum": 1000,
+            "maximum": 10000000
+          },
+          "bytes_per_second": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1073741824
+          },
+          "byte_burst": {
+            "type": "integer",
+            "minimum": 262144,
+            "maximum": 1073741824
+          },
+          "max_series": {
+            "type": "integer",
+            "minimum": 1000,
+            "maximum": 1000000
+          }
+        },
+        "additionalProperties": false
+      },
+      "TelemetryCapacityPolicy": {
+        "type": "object",
+        "required": [
+          "version",
+          "workspace",
+          "collector",
+          "series_retention_seconds"
+        ],
+        "properties": {
+          "version": {
+            "const": 1
+          },
+          "workspace": {
+            "$ref": "#/components/schemas/TelemetryCapacityLimits"
+          },
+          "collector": {
+            "$ref": "#/components/schemas/TelemetryCapacityLimits"
+          },
+          "series_retention_seconds": {
+            "type": "integer",
+            "minimum": 86400,
+            "maximum": 2678400
+          }
+        },
+        "additionalProperties": false,
+        "description": "Complete exact-case duplicate-free UTF-8 deployment file <=8192 bytes. All non-null fields required; no defaults merge. Absent NOC_TELEMETRY_CAPACITY_FILE loads explicit defaults. Collector limits must fit workspace limits. Rates/bursts are configured budgets, not a measured capacity claim. All replicas require the same canonical policy hash; retained mismatch/corruption/missing required scope fails closed with no reset/bypass endpoint."
+      },
+      "TelemetryCapacityScope": {
+        "type": "object",
+        "required": [
+          "bucket_status",
+          "retained_policy_hash",
+          "last_reservation_at",
+          "available_sample_tokens",
+          "available_byte_tokens",
+          "series_status",
+          "active_attempted_series",
+          "earliest_series_expiry"
+        ],
+        "properties": {
+          "bucket_status": {
+            "enum": [
+              "unreserved",
+              "current",
+              "clock_rollback",
+              "policy_mismatch",
+              "invalid_retained_state"
+            ]
+          },
+          "retained_policy_hash": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "last_reservation_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "available_sample_tokens": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 10000000000000
+          },
+          "available_byte_tokens": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1073741824000000
+          },
+          "series_status": {
+            "enum": [
+              "current",
+              "invalid_retained_state"
+            ]
+          },
+          "active_attempted_series": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "earliest_series_expiry": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Credits in millionths (token_unit=1000000). Known zero differs from unverified/null. Unreserved starts with full declared burst only when retained series does not require a missing bucket. Read-only projection never advances reservation clocks or series expiry. Clock rollback grants no refill. Mismatch/invalid bucket gives null credits. Invalid registry gives null series count/expiry. Earliest series expiry is advisory, not a full-batch fit guarantee."
+      },
+      "TelemetryAdmissionCapacity": {
+        "type": "object",
+        "required": [
+          "snapshot_kind",
+          "workspace_id",
+          "connector_id",
+          "connector_version",
+          "asset_id",
+          "source_asset_id",
+          "site",
+          "collector_definition_hash",
+          "as_of",
+          "policy",
+          "policy_sha256",
+          "token_unit",
+          "series_window_starts_at",
+          "retained_state_status",
+          "workspace_visibility",
+          "workspace",
+          "collector",
+          "admission_status",
+          "operational_changes",
+          "measurement_note"
+        ],
+        "properties": {
+          "snapshot_kind": {
+            "const": "telemetry-admission-capacity-v1"
+          },
+          "workspace_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "connector_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "connector_version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "asset_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "source_asset_id": {
+            "type": "string"
+          },
+          "site": {
+            "type": "string"
+          },
+          "collector_definition_hash": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "as_of": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "policy": {
+            "$ref": "#/components/schemas/TelemetryCapacityPolicy"
+          },
+          "policy_sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "token_unit": {
+            "const": 1000000
+          },
+          "series_window_starts_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "retained_state_status": {
+            "enum": [
+              "consistent",
+              "policy_mismatch",
+              "invalid_retained_state"
+            ]
+          },
+          "workspace_visibility": {
+            "enum": [
+              "restricted",
+              "whole_workspace"
+            ]
+          },
+          "workspace": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TelemetryCapacityScope"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "collector": {
+            "$ref": "#/components/schemas/TelemetryCapacityScope"
+          },
+          "admission_status": {
+            "const": "not_attempted"
+          },
+          "operational_changes": {
+            "const": false
+          },
+          "measurement_note": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false,
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "workspace_visibility": {
+                  "const": "restricted"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "workspace": {
+                  "type": "null"
+                }
+              }
+            }
+          }
+        ]
       }
     }
   }

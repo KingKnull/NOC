@@ -3,6 +3,7 @@ import { dateLabel, request, type Entity } from "./api";
 import { CollectorRequestGate, type CollectorTicket } from "./collectorEvidence";
 import { compileNumericDrafts, emptyNumericDraft, identityTagNames, measurementHints, numericDraftHash, numericRuleDraft, numericValidationCurrent, parseNumericRuleJSON, type NumericDraft, type NumericValidation } from "./numericPolicyDraft";
 import type { NumericRule } from "./MetricConditions";
+import { NumericBacktestPanel } from "./NumericBacktestPanel";
 
 export function NumericRuleReview({ rules }: { rules: NumericRule[] }) {
   return <div className="numeric-policy-review">{rules.map((rule) => <article key={rule.key}>
@@ -101,6 +102,7 @@ function NumericPolicyEditorContent({ connector, base, csrf, busy, current, appr
       {!compiled && <p role="status">Complete every rule with exact tags, finite thresholds, strict hysteresis and explicit whole-second delays before validation.</p>}
       <button type="button" className="button" disabled={held || pending || !current || !bound || !compiled} onClick={() => void validate()}>{pending ? "Validating draft…" : "Validate draft against current collector"}</button>
       {validated && <section className="numeric-validation" aria-label="Validated numeric policy draft"><strong>Draft structure and collector binding validated</strong><NumericRuleReview rules={parseNumericRuleJSON(validated.canonical_rules_json, definition.template)!} /><p>{validated.measurement_note}</p><small>Validated {dateLabel(validated.as_of, true)} · current version {validated.connector_version}.</small><details><summary>Exact canonical rules</summary><pre>{validated.canonical_rules_json}</pre><code>{validated.canonical_rules_sha256}</code></details></section>}
+      <NumericBacktestPanel connector={connector} base={base} csrf={csrf} rulesJSON={compiled?.json || ""} permitted={current && bound} busy={held} />
       <label>Policy reason<textarea required maxLength={4000} value={reason} disabled={held} onChange={(event) => { setReason(event.target.value); setChecked(false); }} /></label>
       <label>Series identity, units and failure/recovery qualification evidence<textarea required maxLength={4000} value={evidence} disabled={held} onChange={(event) => { setEvidence(event.target.value); setChecked(false); }} /></label>
       <label className="inline-check"><input type="checkbox" checked={checked} disabled={held || !validated} onChange={(event) => setChecked(event.target.checked)} />I reviewed these exact identities, inclusive thresholds, sampled delays, any zero delays and separate missing-value alarms. Validation does not establish source truth or service availability.</label>
