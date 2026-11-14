@@ -4,7 +4,7 @@ Initial catalogue source review: 2026-11-05; latest catalogue update: 2026-11-14
 
 Consolidated inventory of the supplied enterprise gap audit, current source implementations, original F-001–F-045 requirements and AC-01–AC-44 release gates. Optional expansions remain explicit; no production capability or vendor compatibility is certified.
 
-This register contains **309 features**: 59 implemented foundations, 73 partial implementations and 177 missing features. All remain unqualified for their full declared release scope. Architectural gaps are an additional classification, not a fourth mutually exclusive implementation state.
+This register contains **309 features**: 59 implemented foundations, 75 partial implementations and 175 missing features. All remain unqualified for their full declared release scope. Architectural gaps are an additional classification, not a fourth mutually exclusive implementation state.
 
 The [complete JSON](feature-register/enterprise-feature-gap-register.v1.json) and [CSV](feature-register/enterprise-feature-gap-register.v1.csv) contain every requested field for every row: dependencies, security, API/database work, acceptance, milestone, complexity, competitive reference and completion evidence. The [catalogue](feature-register/catalogue.json) is the editable source; regenerate with `python3 scripts/generate-feature-register.py` and verify with `python3 scripts/generate-feature-register.py --check`. The [current validation record](../artifacts/verification/telemetry-workload-021.json) records artifact identities and the limits of these checks. The [initial 5 November validation](../artifacts/verification/enterprise-feature-register-020.json) remains historical evidence for that catalogue snapshot.
 
@@ -41,6 +41,7 @@ The JSON/CSV `gap_kinds` array preserves overlapping classifications: a partial 
 - Watchdog readiness now requires challenge-v1 freshness. Gateway/separate-host commissioning remains open and TLS/nonce evidence cannot establish service recovery or collector truth.
 - TanStack, Radix/Tailwind/ECharts, chi/sqlc/goose, Redis HA and other architecture-table choices must not be mistaken for current application dependencies or deployed services.
 - The 14 November decision audit confirms migrations through 021, but Go backup/census/proof/reconciliation checks still require schema 020 while updated SQL recovery gates require 021. Recovery rows remain partial pending compatibility implementation and genuine current-schema restore evidence.
+- 14 November source increment: REP-006 acknowledgement cohorts and REP-007 separately reviewed restoration/resolution outcomes are now partial implementations with scoped API/console/exports. Full installed qualification remains open; later verification is deferred by user instruction.
 
 ## Engine boundaries
 
@@ -62,7 +63,7 @@ Counts include the operating-assurance and qualification activities retained in 
 | --- | --- | --- | --- | --- | --- |
 | Discovery | 3 | 2 | 17 | 22 | 4 |
 | Monitoring | 14 | 16 | 54 | 84 | 3 |
-| Intelligence | 2 | 6 | 32 | 40 | 5 |
+| Intelligence | 2 | 8 | 30 | 40 | 5 |
 | Operations | 30 | 18 | 52 | 100 | 4 |
 | Trust | 10 | 31 | 22 | 63 | 0 |
 
@@ -339,8 +340,8 @@ The [current project gap audit](../docs/PROJECT_GAP_AUDIT.md) is the decision vi
 | REP-003 | SLO compliance and error-budget reports | missing | No trusted objective/window/budget reporting. | P1 / v1 | L |
 | REP-004 | Historical availability reports | missing | Incident lists do not yield qualified uptime intervals. | P1 / v1 | L |
 | REP-005 | Mean time to detect (MTTD) | missing | No operational failure-start/detection measurement cohort. | P1 / v1 | M |
-| REP-006 | Mean time to acknowledge (MTTA) | missing | No first-class acknowledgment KPI/cohort reporting. | P1 / v1 | M |
-| REP-007 | Mean time to restore or resolve (MTTR) | missing | No governed distinction between verified restoration and incident resolution metrics. | P1 / v1 | M |
+| REP-006 | Mean time to acknowledge (MTTA) | partial | Retained first-detection clocks, earliest exact-site human acknowledgement cohorts, exact duration/rational means and scoped API/console/CSV are implemented. Full installed acceptance, scale and final verification remain open. | P1 / v1 | M |
+| REP-007 | Mean time to restore or resolve (MTTR) | partial | Independent restoration/resolution proposals and approvals, current response-episode/group binding and separate exact report denominators with scoped console/exports are implemented. New workflow verification, uniform truth-model coverage and installed acceptance remain open. | P1 / v1 | M |
 | REP-008 | Mean time between failures (MTBF) | missing | No qualified operating-time and failure recurrence model. | P2 / v2 | M |
 | REP-009 | Alert noise and false-positive analytics | missing | No reviewed actionable/incorrect detection cohorts and denominators. | P1 / v1 | L |
 | REP-010 | Deduplication effectiveness analytics | missing | No operational duplicate/received-event ratio reporting. | P1 / v1 | M |

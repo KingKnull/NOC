@@ -4,7 +4,7 @@ Implementation 0.1.0 · B-16/F-028 foundation. Use [BUILD_STATUS.md](BUILD_STATU
 
 ## Report access and budget
 
-`GET /api/v1/workspaces/{ws}/reports/{report}` supports `incidents`, `acknowledgements` and `coverage`. `format` is `json` by default or `csv`. An optional exact `site` narrows the caller's permitted scope; it never broadens it. Unknown, repeated or oversized parameters fail validation. Incidents and acknowledgements additionally require explicit `from`/`to` RFC 3339 timestamps with a timezone. Coverage accepts no historical interval.
+`GET /api/v1/workspaces/{ws}/reports/{report}` supports `incidents`, `acknowledgements`, `outcomes` and `coverage`. `format` is `json` by default or `csv`. An optional exact `site` narrows the caller's permitted scope; it never broadens it. Unknown, repeated or oversized parameters fail validation. Incidents, acknowledgements and outcomes additionally require explicit `from`/`to` RFC 3339 timestamps with a timezone. Coverage accepts no historical interval.
 
 The request authenticates the current user and rereads workspace membership. Suspended/archived evidence requires an admin, lead or auditor; site boundaries remain enforced. There are no reusable public download URLs or cached report payloads. Every new download uses current records and permissions. A role/scope change can deny a retry.
 
@@ -45,6 +45,27 @@ Per-row seconds are exact decimal strings and nanoseconds are integer strings. T
 `cohort_alerts` is the interval denominator. `acknowledgement_samples`, `unacknowledged_firing`, `recovered_without_acknowledgement` and `invalid_acknowledgement` partition that cohort. Missing/invalid/future detection clocks have separate counts and explicit rows with `in_detection_cohort=false`; their interval membership is unknown. Valid detections outside the interval are counted and excluded. Invalid human evidence is counted even when another valid candidate exists. Source clock uncertainty remains a limitation; this is recorded response time rather than verified service outage time.
 
 The fixed CSV whitelist includes occurrence identity, detection clock, selected acknowledgement timestamp/member/source/notification/stage, exact durations, evidence counts and measurement status. Narrative, notification history and transport errors remain excluded. Both alert and notification collections must fit the 2,000-row scoped budget; an oversized collection returns no partial result. Narrowing only the date interval does not bypass the collection budget.
+
+## Independently approved restoration and resolution (REP-007)
+
+Choose **Approved restoration and resolution** or request `reports/outcomes?from=...&to=...`. Formula version `incident-opening-to-approved-outcomes-v1` selects incident openings in **[from, to)**. Each incident produces one restoration row and one resolution row. Each measurement has its own valid sample denominator, exact nanosecond total and reduced rational mean. The console previews both outcomes separately; CSV exports their identity, confirmed time, basis, proposal and reviewer metadata, status and exact duration.
+
+The incident detail panel proposes either a confirmed restoration time or the exact recorded resolution transition. Restoration can be proposed while monitoring, resolved or closed. Resolution requires a `resolved_at` transition; `restored_at`, closure and legacy timestamps cannot substitute. `operator_confirmed` and `external_confirmed` are declared evidence bases reviewed by humans. They do not establish independent automated service truth or prove an external system's assertion.
+
+`POST /api/v1/workspaces/{ws}/incidents/{id}/outcome-propose` accepts exactly `outcome`, `occurred_at`, `basis`, `evidence`. `outcome-approve` accepts exactly `outcome`, `proposal_id`, `review_reason`. Fields are strings; narratives are bounded to 4,000 bytes, timestamps require a timezone, duplicate/unknown keys and query parameters are rejected. Both require CSRF and the current incident `If-Match` version. Proposal requires write permission; approval requires a different current lead/admin, also different from the actor who recorded resolution. The original proposal author must still be an active in-scope responder. Outcomes cannot predate opening or the current reopening, or lie in the future.
+
+Both mutations review all active grouped signals and bind their current versions. Approval fails after a signal/group change, proposal replacement, reopening, stale incident version or authority revocation. There is no reusable cached approval result; a stale retry needs a fresh incident and signal review. Evidence and reviews are retained in the response timeline and audit. Restricted grouped evidence retains its audience filtering.
+
+A new proposal replaces the current outcome's approval. The prior proposal/decision remains historical in the timeline and cannot count until a replacement is independently approved. Reopening allocates a new response episode; previous approvals remain historical. The report independently rechecks the current grouped signal scope. It excludes hidden or changed scopes rather than reporting restoration from incomplete evidence.
+
+```text
+approved_outcome_nanoseconds = current approved outcome time - original incident created_at
+mean_approved_seconds = sum(valid nanoseconds) / (outcome samples × 1,000,000,000)
+```
+
+The interval selects opening records; an outcome may occur after `to` but its approval must exist by `as_of`. Reopened and unresolved incidents stay in the cohort as `open`. Other categories are `unverified`, `previous_episode`, `changed_scope`, `restricted_scope` and `invalid_evidence`. No samples produces `null`. These are original-opening-to-current-approved-outcome coordination durations, not episode-only outage time, MTBF or historical service availability.
+
+Outcome projections exclude narratives and read at most 2,000 incident metadata rows. Each cohort incident contributes two export rows. Complete group review adds bounded related-record queries within the same ten-second deadline; dependency/budget failures deliver no partial totals. Large reports and background aggregation remain future work. New outcome implementation has not been tested; verification is deferred at the user's request.
 
 ## Current observation coverage
 
