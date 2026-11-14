@@ -14,6 +14,8 @@ import (
 )
 
 type MemoryState struct {
+	SharedViews           map[string]map[string]Object
+	SharedViewVersions    map[string]map[string][]Object
 	TelemetryBuckets      map[string]telemetryBucket
 	TelemetrySeries       map[string]telemetrySeriesEntry
 	RecoveryQuarantined   bool

@@ -298,6 +298,35 @@ export type OperationalReport = {
   summary: Record<string, unknown>;
   items: Entity[];
 };
+export type SharedViewDefinition = {
+  schema_version: 1;
+  view: string;
+  search: string;
+  filter: string;
+  sort: string;
+  panel_width: number;
+  density: "comfortable" | "compact";
+};
+export type SharedView = {
+  id: string;
+  workspace_id: string;
+  version: number;
+  schema_version: 1;
+  name: string;
+  site: string;
+  state: "active" | "retired";
+  owner_id: string;
+  owner_name: string;
+  created_at: string;
+  updated_at: string;
+  changed_by: string;
+  changed_by_name: string;
+  change_reason: string;
+  definition: SharedViewDefinition;
+  can_edit: boolean;
+  can_transfer_owner: boolean;
+  can_apply: boolean;
+};
 export type Collection =
   | "asset_service_links"
   | "monitoring_templates"

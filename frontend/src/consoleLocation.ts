@@ -133,6 +133,12 @@ export function useConsoleLocation(members: Membership[]) {
       commit(next, "push");
       return true;
     },
+    restoreSharedQuery: (query: SavedQuery & { panelWidth: number }) => {
+      const next = restoreSavedQuery(current.current, query, memberRef.current);
+      if (!next || investigationWidth(query.panelWidth) !== query.panelWidth) return false;
+      commit({ ...next, panelWidth: query.panelWidth }, "push");
+      return true;
+    },
     select: (record: string) => commit({ ...current.current, record }, "push"),
     open: (view: View, record: string) => {
       views.current.set(key(current.current), current.current);

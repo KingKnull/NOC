@@ -9,6 +9,7 @@ CREATE TABLE IF NOT EXISTS shared_views (
  CHECK(octet_length(data::text)<=16384)
 );
 CREATE INDEX IF NOT EXISTS shared_views_scope ON shared_views(workspace_id,(data->>'site'),(data->>'state'),id);
+CREATE UNIQUE INDEX IF NOT EXISTS shared_views_name ON shared_views(workspace_id,(data->>'site'),(lower(data->>'name')));
 CREATE TABLE IF NOT EXISTS shared_view_versions (
  workspace_id uuid NOT NULL, view_id uuid NOT NULL, version bigint NOT NULL CHECK(version>0),
  data jsonb NOT NULL, recorded_at timestamptz NOT NULL,
@@ -41,6 +42,22 @@ BEGIN
  RETURN NEW;
 END $body$;
 REVOKE ALL ON FUNCTION fence_shared_view_writes() FROM PUBLIC;
+CREATE OR REPLACE FUNCTION lock_shared_view_member(target uuid,person uuid,retained boolean)
+ RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public AS $body$
+DECLARE result jsonb; workspace_state text;
+BEGIN
+ IF target IS NULL OR person IS NULL OR NULLIF(current_setting('app.workspace_id',true),'')::uuid IS DISTINCT FROM target THEN RETURN NULL; END IF;
+ PERFORM public.require_normal_installation();
+ SELECT state INTO workspace_state FROM public.workspaces WHERE id=target FOR SHARE;
+ IF NOT FOUND THEN RETURN NULL; END IF;
+ SELECT jsonb_build_object('id',u.id,'name',u.name,'role',m.role,'sites',m.sites,'state',workspace_state) INTO result
+ FROM public.users u JOIN public.memberships m ON m.user_id=u.id
+ WHERE u.id=person AND u.active AND m.workspace_id=target AND m.active
+  AND (workspace_state='active' OR (retained AND m.role IN ('admin','lead','auditor')))
+ FOR SHARE OF u,m;
+ RETURN result;
+END $body$;
+REVOKE ALL ON FUNCTION lock_shared_view_member(uuid,uuid,boolean) FROM PUBLIC;
 DROP TRIGGER IF EXISTS shared_view_write_fence ON shared_views;
 CREATE TRIGGER shared_view_write_fence BEFORE INSERT OR UPDATE OR DELETE ON shared_views FOR EACH ROW EXECUTE FUNCTION fence_shared_view_writes();
 DROP TRIGGER IF EXISTS shared_view_history_fence ON shared_view_versions;
