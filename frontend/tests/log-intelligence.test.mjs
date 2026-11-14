@@ -1,0 +1,36 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { loadUI } from "./support/load-ui.mjs";
+
+const { buildLogQuery, logSearchSummary, logOriginalBytes, LogDashboard, LogEventTable, createElement, renderToStaticMarkup } = await loadUI("export { buildLogQuery, logSearchSummary, logOriginalBytes, LogDashboard, LogEventTable } from './src/LogIntelligence';");
+
+test("log filters preserve quoted source values and exclude unsupported scope fields", () => {
+  assert.equal(buildLogQuery('severity:error OR severity:critical', { hostname: 'server \"01\"', source_id: 'source-one', workspace_id: 'foreign', source_ip: '' }), '(severity:error OR severity:critical) AND hostname:"server \\"01\\"" AND source_id:"source-one"');
+  assert.equal(buildLogQuery('', { hostname: '  server01  ', severity: 'warning' }), 'hostname:"server01" AND severity:"warning"');
+});
+
+test("search summaries distinguish measured totals, page counts and completeness", () => {
+  assert.equal(logSearchSummary({ count: 100, count_exact: false, complete: false, duration_ms: 42 }), '100 events returned; total not measured · 42 ms · incomplete result');
+  assert.equal(logSearchSummary({ count: 2, count_exact: true, complete: true, duration_ms: 7 }), '2 matching events · 7 ms · query complete');
+});
+
+test("original-byte decoding preserves binary evidence", () => {
+  assert.deepEqual([...logOriginalBytes({ raw_base64: '/wAK' })], [255, 0, 10]);
+});
+
+test("event messages and source names render as escaped untrusted content", () => {
+  const event = { event_id: 'event-one', timestamp: '2026-11-14T10:00:00Z', severity: 'error', hostname: '<script>host</script>', source_name: '<img src=x onerror=bad>', message: '<script>window.pwned=true</script>', application: 'sshd', event_category: 'authentication' };
+  const html = renderToStaticMarkup(createElement(LogEventTable, { events: [event], onOpen() {} }));
+  assert.doesNotMatch(html, /<script>|<img/);
+  assert.match(html, /&lt;script&gt;window.pwned/);
+  assert.match(html, /&lt;img src=x/);
+});
+
+test("dashboard displays actual data while unavailable storage and source counters stay explicit", () => {
+  const analytics = { total_events: 17, events_per_second: 0.5, critical_events: 3, warning_events: 2, sources: [{ value: 'firewall', count: 17 }], hosts: [], severities: [{ value: 'critical', count: 3 }], timeline: [{ timestamp: '2026-11-14T10:00:00Z', count: 17 }], complete: true, as_of: '2026-11-14T10:00:00Z' };
+  const html = renderToStaticMarkup(createElement(LogDashboard, { analytics }));
+  assert.match(html, /17 events across 1 intervals/);
+  assert.match(html, /Unavailable/);
+  assert.match(html, /Storage health is unavailable/);
+  assert.doesNotMatch(html, /All systems healthy|Simulated|99\.9/);
+});
