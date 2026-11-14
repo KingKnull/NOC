@@ -200,19 +200,14 @@ func TestNetworkResponseSharedAssetWithoutProbeAndMappingRevocation(t *testing.T
 	ingestNetworkTest(t, f, source, token, "conn", netRecord(p, "conn", now))
 	var alert Object
 	if err := f.store.With(context.Background(), CoreWorkspace, func(tx *Tx) error {
-		rows, e := tx.All(context.Background(), "alerts")
+		asset, e := tx.Get(context.Background(), "assets", f.asset)
 		if e != nil {
 			return e
 		}
-		for _, a := range rows {
-			if Str(a, "asset_id") == f.asset {
-				alert = a
-				break
-			}
-		}
-		return nil
-	}); err != nil || alert == nil {
-		t.Fatal("fixture alert missing", err)
+		alert = NewObject(now, Object{"summary": "Original network metadata fixture", "asset_id": f.asset, "site": Str(asset, "site"), "state": "firing", "severity": "warning"})
+		return tx.Put(context.Background(), "alerts", alert, 0)
+	}); err != nil {
+		t.Fatal(err)
 	}
 	path := "/api/v1/workspaces/" + CoreWorkspace + "/alerts/" + Str(alert, "id") + "/network"
 	w := f.do("GET", path, nil, 0, true)

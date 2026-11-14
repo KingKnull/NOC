@@ -2,6 +2,7 @@ package platform
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"os"
 	"time"
@@ -37,6 +38,25 @@ func (t *Tx) logApprovedAuthority(ctx context.Context, record Object) (Principal
 	}
 	if err := t.RequireActive(ctx); err != nil {
 		return Principal{}, Membership{}, err
+	}
+	if nativeLogSource(record) {
+		agent, err := t.sentinelGet(ctx, "sentinel_agents", Str(record, "sentinel_agent_id"))
+		if err != nil || Str(agent, "source_id") != Str(record, "id") || Str(agent, "site") != Str(record, "site") || Str(agent, "asset_id") != Str(record, "asset_id") || Str(record, "state") != "enabled" {
+			return Principal{}, Membership{}, ErrNotFound
+		}
+		if err = t.sentinelAgentAuthority(ctx, agent); err != nil {
+			return Principal{}, Membership{}, ErrNotFound
+		}
+		row, err := t.sentinelApprovedConfiguration(ctx, agent, Str(agent, "desired_config_revision"), Str(agent, "desired_config_sha256"))
+		if err != nil || Str(row, "proposed_by") == Str(row, "approved_by") {
+			return Principal{}, Membership{}, ErrNotFound
+		}
+		if _, err = t.sentinelOperator(ctx, Principal{ID: Str(row, "proposed_by")}, row, "engineer"); err != nil {
+			return Principal{}, Membership{}, ErrNotFound
+		}
+		reviewer := Principal{ID: Str(row, "approved_by")}
+		m, err := t.sentinelOperator(ctx, reviewer, row, "approve")
+		return reviewer, m, err
 	}
 	author, reviewer := Str(record, "created_by"), Str(record, "approved_by")
 	if author == "" || reviewer == "" || author == reviewer {
@@ -111,9 +131,10 @@ func (s *Server) indexLogReceipts(ctx context.Context, ws string, snapshots []Ob
 	}
 
 	type original struct {
-		claim Object
-		event logintel.Event
-		err   error
+		claim    Object
+		event    logintel.Event
+		err      error
+		metadata *LogCollectorMetadata
 	}
 	originals := make([]original, 0, len(claims))
 	for _, claim := range claims {
@@ -121,7 +142,14 @@ func (s *Server) indexLogReceipts(ctx context.Context, ws string, snapshots []Ob
 		if err == nil && (e.EventID != Str(claim, "id") || e.WorkspaceID != ws || e.RawSHA256 != Str(claim, "payload_sha256") || e.SourceID != Str(claim, "source_id") || e.Site != Str(claim, "site") || logCollectorProvenance(e) != Str(claim, "collector_metadata_sha256")) {
 			err = logintel.ErrIdentityConflict
 		}
-		originals = append(originals, original{claim: claim, event: e, err: err})
+		var metadata *LogCollectorMetadata
+		if raw, ok := e.IngestionMetadata["collector_metadata"].(string); ok {
+			var m LogCollectorMetadata
+			if json.Unmarshal([]byte(raw), &m) == nil {
+				metadata = &m
+			}
+		}
+		originals = append(originals, original{claim: claim, event: e, err: err, metadata: metadata})
 	}
 	// Commit recovered acceptance and custody before any backend indexing occurs.
 	ready := []original{}
@@ -162,6 +190,23 @@ func (s *Server) indexLogReceipts(ctx context.Context, ws string, snapshots []Ob
 				}
 				s.Logs.Failed.Add(1)
 				continue
+			}
+			sourceCheck, sourceErr := t.logGet(ctx, "source", Str(current, "source_id"))
+			if sourceErr == nil && nativeLogSource(sourceCheck) {
+				sourceErr = t.sentinelLogOriginalAuthority(ctx, sourceCheck, item.event)
+				if sourceErr != nil {
+					current["state"], current["last_error"] = "quarantined", "native_source_authority_changed"
+					clearLogClaim(current)
+					if err = t.logRuntimePut(ctx, "receipt", current, Num(current, "version")); err != nil {
+						return err
+					}
+					if err = t.Audit(ctx, "log-worker", "logs.index.quarantined", Str(current, "id"), Object{"reason": "native_source_authority_changed"}); err != nil {
+						return err
+					}
+					continue
+				}
+			} else if sourceErr != nil && !errors.Is(sourceErr, ErrNotFound) {
+				return sourceErr
 			}
 			if current["acceptance_committed"] != true {
 				source, err := t.logGet(ctx, "source", Str(current, "source_id"))
@@ -248,6 +293,23 @@ func (s *Server) indexLogReceipts(ctx context.Context, ws string, snapshots []Ob
 			}
 			if !logClaimCurrent(current, item.claim, t.now) || Str(current, "state") != "indexing" {
 				continue
+			}
+			if item.metadata != nil && item.metadata.Sentinel != nil {
+				source, authErr := t.logGet(ctx, "source", Str(current, "source_id"))
+				if authErr == nil {
+					authErr = t.sentinelLogEventAuthority(ctx, source, item.metadata)
+				}
+				if authErr != nil {
+					current["state"], current["last_error"] = "quarantined", "native_source_authority_changed"
+					clearLogClaim(current)
+					if err = t.logRuntimePut(ctx, "receipt", current, Num(current, "version")); err != nil {
+						return err
+					}
+					if err = t.Audit(ctx, "log-worker", "logs.index.quarantined", Str(current, "id"), Object{"reason": "native_source_authority_changed_after_write"}); err != nil {
+						return err
+					}
+					continue
+				}
 			}
 			if writeErr == nil {
 				current["state"], current["indexed_at"] = "indexed", Stamp(t.now)

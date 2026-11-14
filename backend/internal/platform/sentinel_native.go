@@ -189,6 +189,10 @@ func (s *Server) sentinelHeartbeat(w http.ResponseWriter, r *http.Request) {
 		sentinelFailure(w, errSentinelInput)
 		return
 	}
+	if request.Logs != nil && request.Logs.Validate() != nil {
+		sentinelFailure(w, errSentinelInput)
+		return
+	}
 	var response sentinel.HeartbeatResponse
 	err := s.Store.With(r.Context(), r.PathValue("ws"), func(t *Tx) error {
 		agent, err := s.sentinelNative(r.Context(), t, r)
@@ -203,6 +207,34 @@ func (s *Server) sentinelHeartbeat(w http.ResponseWriter, r *http.Request) {
 		}
 		if _, err = t.sentinelApprovedConfiguration(r.Context(), agent, request.AppliedConfigRevision, request.AppliedConfigSHA256); err != nil {
 			return errSentinelIdentity
+		}
+		if request.Logs != nil {
+			if request.Logs.ObservedAt.After(t.now.Add(2 * time.Minute)) {
+				return errSentinelInput
+			}
+			row, e := t.sentinelApprovedConfiguration(r.Context(), agent, request.AppliedConfigRevision, request.AppliedConfigSHA256)
+			if e != nil {
+				return errSentinelIdentity
+			}
+			cfg, _, e := sentinelManaged(Str(row, "configuration_yaml"))
+			if e != nil {
+				return e
+			}
+			permitted := map[string]bool{}
+			if cfg.Logs != nil && cfg.Logs.Enabled {
+				for _, f := range cfg.Logs.Files {
+					permitted[f.ID] = true
+				}
+				for _, j := range cfg.Logs.Journals {
+					permitted[j.ID] = true
+				}
+			}
+			for id := range request.Logs.InputStates {
+				if !permitted[id] {
+					return errSentinelInput
+				}
+			}
+			agent["reported_logs"] = request.Logs
 		}
 		version := Num(agent, "version")
 		agent["last_contact_at"], agent["last_observed_at"], agent["reported_boot_id"], agent["reported_queue"] = Stamp(t.now), Stamp(request.ObservedAt), request.BootID, request.Queue
@@ -386,10 +418,14 @@ func sentinelSampleScope(sample sentinel.Sample, row Object) error {
 		}
 		prefixes = []string{"service."}
 	case "probes":
-		if cfg.Probes == nil || !cfg.Probes.Enabled { return errSentinelIdentity }
+		if cfg.Probes == nil || !cfg.Probes.Enabled {
+			return errSentinelIdentity
+		}
 		limit = cfg.Probes.MaxMeasurements
 		allowedSources["probes"] = true
-		for _, target := range cfg.Probes.Targets { allowedSources["probe."+target.ID] = true }
+		for _, target := range cfg.Probes.Targets {
+			allowedSources["probe."+target.ID] = true
+		}
 		prefixes = []string{"probe."}
 	default:
 		return errSentinelInput
@@ -447,14 +483,41 @@ func sentinelSampleScope(sample sentinel.Sample, row Object) error {
 			}
 		}
 		if sample.Collector == "probes" {
+			unit, knownMetric := map[string]string{"probe.tcp_connected": "boolean", "probe.tcp_latency": "nanoseconds", "probe.dns_rcode": "code", "probe.dns_answers": "addresses", "probe.dns_latency": "nanoseconds", "probe.dns_expected_match": "boolean", "probe.tls_verified": "boolean", "probe.tls_latency": "nanoseconds", "probe.certificate_not_before": "seconds", "probe.certificate_not_after": "seconds", "probe.certificate_expiry": "seconds", "probe.certificate_warning": "boolean", "probe.http_status": "code", "probe.http_expected_match": "boolean", "probe.https_latency": "nanoseconds"}[measurement.Name]
+			if !knownMetric || measurement.Kind != "gauge" || measurement.Unit != unit || unit == "boolean" && measurement.Value != "0" && measurement.Value != "1" {
+				return errSentinelInput
+			}
 			matchedTarget := false
 			for _, target := range cfg.Probes.Targets {
-				if measurement.Labels["target_id"] != target.ID { continue }
+				if measurement.Labels["target_id"] != target.ID {
+					continue
+				}
 				matchedTarget = measurement.Source == "probe."+target.ID && measurement.Labels["host"] == target.Host && measurement.Labels["protocol"] == target.Kind
-				if target.Port > 0 { matchedTarget = matchedTarget && measurement.Labels["port"] == strconv.Itoa(int(target.Port)) }
-				if target.Kind == "dns" { matchedTarget = matchedTarget && measurement.Labels["resolver"] == target.Resolver && measurement.Labels["record_type"] == target.RecordType }
+				if target.Port > 0 {
+					matchedTarget = matchedTarget && measurement.Labels["port"] == strconv.Itoa(int(target.Port))
+				}
+				if target.Kind == "dns" {
+					matchedTarget = matchedTarget && measurement.Labels["resolver"] == target.Resolver && measurement.Labels["record_type"] == target.RecordType
+				}
+				if target.Kind == "https" && !strings.HasPrefix(measurement.Name, "probe.dns_") {
+					matchedTarget = matchedTarget && measurement.Labels["path"] == target.Path
+				}
+				if strings.HasPrefix(measurement.Name, "probe.dns_") {
+					matchedTarget = matchedTarget && target.Resolver != "" && measurement.Labels["resolver"] == target.Resolver && measurement.Labels["record_type"] == target.RecordType
+				}
+				if strings.HasPrefix(measurement.Name, "probe.tcp_") {
+					matchedTarget = matchedTarget && target.Kind == "tcp"
+				}
+				if strings.HasPrefix(measurement.Name, "probe.tls_") || strings.HasPrefix(measurement.Name, "probe.certificate_") {
+					matchedTarget = matchedTarget && target.Kind == "tls"
+				}
+				if strings.HasPrefix(measurement.Name, "probe.http_") || measurement.Name == "probe.https_latency" {
+					matchedTarget = matchedTarget && target.Kind == "https"
+				}
 			}
-			if !matchedTarget { return errSentinelIdentity }
+			if !matchedTarget {
+				return errSentinelIdentity
+			}
 		}
 	}
 	return nil

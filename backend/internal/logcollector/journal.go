@@ -13,11 +13,11 @@ import (
 )
 
 type JournalInput struct {
-	ID             string   `json:"id"`
-	Units          []string `json:"units"`
-	Since          string   `json:"since"`
-	Mode           string   `json:"mode"`
-	JournalctlPath string   `json:"journalctl_path"`
+	ID             string   `json:"id" yaml:"id"`
+	Units          []string `json:"units" yaml:"units"`
+	Since          string   `json:"since" yaml:"since"`
+	Mode           string   `json:"mode" yaml:"mode"`
+	JournalctlPath string   `json:"journalctl_path" yaml:"journalctl_path"`
 }
 type JournalReader struct {
 	Input JournalInput

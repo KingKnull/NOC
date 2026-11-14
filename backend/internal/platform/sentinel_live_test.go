@@ -1,0 +1,374 @@
+package platform
+
+import (
+	"bytes"
+	"context"
+	"crypto/tls"
+	"crypto/x509"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+	"noc.local/platform/internal/sentinel"
+)
+
+// Runs only on an explicitly disposable PostgreSQL17 administrator endpoint.
+// Creates/removes its own database/runtime role; shared lab data is untouched.
+func TestSentinelInstalledNativeClientPostgresRLSExactRecoveryAndMetricProjection(t *testing.T) {
+	if os.Getenv("NOC_TEST_SENTINEL") != "disposable-lab" {
+		t.Skip("NOC_TEST_SENTINEL=disposable-lab, dedicated noc_acceptance_lab PostgreSQL17 and optional isolated VM endpoint required")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 150*time.Second)
+	defer cancel()
+	dsn := os.Getenv("NOC_TEST_ADMIN_URL")
+	origin, err := monitoringLoopAdmin(dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	store, reviewerID := disposableMonitoringDatabase(t, ctx, dsn, origin, false)
+	auth := NewAuth(store)
+	t.Setenv("NOC_TELEMETRY_URL", "")
+	t.Setenv("NOC_TELEMETRY_CAPACITY_FILE", "")
+	server, err := NewServer(ctx, Config{Dev: true, AuthMode: "local", PublicURL: "https://127.0.0.1"}, store, auth)
+	if err != nil {
+		t.Fatal(err)
+	}
+	trust := sentinelTrust(t)
+	server.Sentinel = trust.runtime
+	host := sentinelTLSHost(t, server, trust)
+	server.Config.PublicURL = host.URL
+	roots := x509.NewCertPool()
+	roots.AddCert(trust.cert)
+	transport := http.DefaultTransport.(*http.Transport).Clone()
+	transport.Proxy = nil
+	transport.TLSClientConfig = &tls.Config{MinVersion: tls.VersionTLS13, RootCAs: roots}
+	operatorClient := &http.Client{Transport: transport, Timeout: 5 * time.Second}
+	defer transport.CloseIdleConnections()
+	requester, reviewer := monitoringLoopSession(t, ctx, auth, BootstrapUser), monitoringLoopSession(t, ctx, auth, reviewerID)
+	call := func(actor monitoringLoopActor, method, path string, body any, key string, expected int) Object {
+		t.Helper()
+		request, err := http.NewRequestWithContext(ctx, method, host.URL+path, bytes.NewReader(Marshal(body)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		request.Header.Set("Content-Type", "application/json")
+		request.Header.Set("Origin", host.URL)
+		if actor.cookie != nil {
+			request.AddCookie(actor.cookie)
+			request.Header.Set("X-CSRF-Token", actor.csrf)
+		}
+		if key != "" {
+			request.Header.Set("Idempotency-Key", key)
+		}
+		response, err := operatorClient.Do(request)
+		if err != nil {
+			t.Fatal("disposable operator HTTPS request unavailable")
+		}
+		defer response.Body.Close()
+		raw, err := io.ReadAll(io.LimitReader(response.Body, 2<<20))
+		if err != nil || response.StatusCode != expected {
+			t.Fatalf("operator %s %s status%d expected%d", method, path, response.StatusCode, expected)
+		}
+		var out Object
+		if json.Unmarshal(raw, &out) != nil {
+			t.Fatal("operator response malformed")
+		}
+		return out
+	}
+	var assetID string
+	site := "Explicit disposable Sentinel site"
+	if err = store.With(ctx, CoreWorkspace, func(tx *Tx) error {
+		source := NewObject(tx.now, Object{"name": "Existing disposable Telegraf fixture source", "kind": "telegraf", "site": site, "state": "active"})
+		if err := tx.Put(ctx, "connectors", source, 0); err != nil {
+			return err
+		}
+		asset := NewObject(tx.now, Object{"name": "Existing disposable host", "connector_id": source["id"], "source_id": "fixture:existing:host", "site": site, "type": "Server", "state": "unknown"})
+		assetID = Str(asset, "id")
+		return tx.Put(ctx, "assets", asset, 0)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	base := "/api/v1/workspaces/" + CoreWorkspace + "/sentinel"
+	call(monitoringLoopActor{}, "GET", base, nil, "", 401)
+	body := Object{"site": site, "asset_id": assetID, "hostname": "native-installed-host", "configuration_yaml": sentinelTestManaged}
+	enrollment := call(requester, "POST", base+"/enrollments", body, "installed-enrollment", 201)
+	retryProposal := call(requester, "POST", base+"/enrollments", body, "installed-enrollment", 201)
+	if Str(retryProposal, "id") != Str(enrollment, "id") {
+		t.Fatal("proposal retry lost identity")
+	}
+	approvePath := base + "/enrollments/" + Str(enrollment, "id") + "/approve"
+	call(requester, "POST", approvePath, Object{}, "", 403)
+	approval := call(reviewer, "POST", approvePath, Object{}, "", 200)
+	call(reviewer, "POST", approvePath, Object{}, "", 412)
+	token := Str(approval, "enrollment_token")
+	tokenFile := filepath.Join(t.TempDir(), "token")
+	if err = os.WriteFile(tokenFile, []byte(token+"\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	cfg := sentinelEndpointConfig(t, host, trust)
+	issued, err := sentinel.Enroll(ctx, cfg, tokenFile, "native-installed-host")
+	if err != nil {
+		t.Fatal("installed enrollment failed", err)
+	}
+	identity, err := sentinel.LoadIdentity(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer identity.Close()
+	client, err := sentinel.NewClient(cfg, identity)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer client.Close()
+	configuration, _, err := client.Configuration(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = client.AcknowledgeConfiguration(ctx, sentinel.ConfigurationAck{Revision: configuration.Revision, SHA256: configuration.SHA256, State: "applied"}); err != nil {
+		t.Fatal(err)
+	}
+	queueCfg := sentinel.QueueConfig{Directory: filepath.Join(t.TempDir(), "queue"), MaxBytes: 16 << 20, MaxEvents: 10, ReserveBytes: 1 << 20}
+	queue, err := sentinel.OpenOutbox(queueCfg, issued.AgentID, identity.CertificateSHA256)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { queue.Close() }()
+	sample := sentinelLocalSample()
+	sample.ConfigSHA256 = configuration.SHA256
+	sampleRequest, err := queue.Enqueue(ctx, sample)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pending, err := queue.Next()
+	if err != nil {
+		t.Fatal(err)
+	}
+	canonical, _ := sentinel.CanonicalSampleBytes(sampleRequest)
+	hash := sentinel.PayloadSHA256(canonical)
+	// Inject a SQL receipt failure solely into this test-created database. The
+	// actual HTTP handler must retain an encrypted original without committing a
+	// success/audit/cursor or dropping the endpoint queue head.
+	adminURL := *origin
+	adminURL.Path = "/" + store.Pool.Config().ConnConfig.Database
+	owner, err := pgx.Connect(ctx, adminURL.String())
+	if err != nil {
+		t.Fatal("disposable fault owner unavailable")
+	}
+	defer owner.Close(context.Background())
+	faultDDL := `CREATE FUNCTION sentinel_disposable_receipt_fault() RETURNS trigger LANGUAGE plpgsql AS $b$ BEGIN RAISE EXCEPTION 'explicit disposable SQL receipt failure'; END $b$; CREATE TRIGGER sentinel_disposable_receipt_fault BEFORE INSERT ON sentinel_samples FOR EACH ROW EXECUTE FUNCTION sentinel_disposable_receipt_fault()`
+	if _, err = owner.Exec(ctx, faultDDL); err != nil {
+		t.Fatal("disposable SQL fault installation failed", err)
+	}
+	var beforeCursor int64
+	if err = store.With(ctx, CoreWorkspace, func(tx *Tx) error {
+		return tx.sql.QueryRow(ctx, `SELECT cursor FROM ui_cursors WHERE workspace_id=$1`, CoreWorkspace).Scan(&beforeCursor)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = client.Send(ctx, pending); err == nil {
+		t.Fatal("receipt failure falsely acknowledged")
+	}
+	raw, err := trust.runtime.Journal.Get(ctx, CoreWorkspace, issued.AgentID, sampleRequest.EventID, hash)
+	if err != nil || !bytes.Equal(raw, canonical) {
+		t.Fatal("durable orphan missing after SQL failure", err)
+	}
+	if err = store.With(ctx, CoreWorkspace, func(tx *Tx) error {
+		var count int
+		var cursor int64
+		if err := tx.sql.QueryRow(ctx, `SELECT count(*) FROM sentinel_samples WHERE id=$1`, sampleRequest.EventID).Scan(&count); err != nil {
+			return err
+		}
+		if err := tx.sql.QueryRow(ctx, `SELECT cursor FROM ui_cursors WHERE workspace_id=$1`, CoreWorkspace).Scan(&cursor); err != nil {
+			return err
+		}
+		if count != 0 || cursor != beforeCursor {
+			return errors.New("receipt failure committed partial domain evidence")
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if queue.Stats().Events != 1 {
+		t.Fatal("unconfirmed receipt dropped queue head")
+	}
+	if _, err = owner.Exec(ctx, `DROP TRIGGER sentinel_disposable_receipt_fault ON sentinel_samples; DROP FUNCTION sentinel_disposable_receipt_fault()`); err != nil {
+		t.Fatal(err)
+	}
+	restarted, err := NewSentinelRuntime(trust.cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	server.Sentinel = restarted
+	receipt, err := client.Send(ctx, pending)
+	if err != nil || receipt.State != "accepted" {
+		t.Fatal("durable orphan retry failed", err)
+	}
+	retry, err := client.Send(ctx, pending)
+	if err != nil || retry != receipt {
+		t.Fatal("installed receipt retry changed identity", err)
+	}
+	producer := queue.ProducerID()
+	if err = queue.Close(); err != nil {
+		t.Fatal(err)
+	}
+	queue, err = sentinel.OpenOutbox(queueCfg, issued.AgentID, identity.CertificateSHA256)
+	if err != nil || queue.ProducerID() != producer {
+		t.Fatal("endpoint queue restart changed producer", err)
+	}
+	pending, err = queue.Next()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = queue.Acknowledge(pending, receipt); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = client.Heartbeat(ctx, sentinel.HeartbeatRequest{ProtocolVersion: 1, ProducerID: producer, BootID: sample.BootID, ObservedAt: time.Now().UTC(), AppliedConfigRevision: "1", AppliedConfigSHA256: configuration.SHA256, Queue: queue.Stats()}); err != nil {
+		t.Fatal(err)
+	}
+	secondYAML := strings.Replace(sentinelTestManaged, "revision: 1", "revision: 2", 1)
+	agentPath := base + "/agents/" + issued.AgentID
+	proposal := call(requester, "POST", agentPath+"/configurations", Object{"configuration_yaml": secondYAML}, "installed-config2", 201)
+	if Str(proposal, "revision") != "2" {
+		t.Fatal("configuration revision not exact string")
+	}
+	call(requester, "POST", agentPath+"/configurations/2/approve", Object{}, "", 403)
+	call(reviewer, "POST", agentPath+"/configurations/2/approve", Object{}, "", 200)
+	detail := call(requester, "GET", agentPath, nil, "", 200)
+	agent := monitoringProfile(detail, "agent")
+	if Str(agent, "desired_config_revision") != "2" || Str(agent, "applied_config_revision") != "1" {
+		t.Fatal("desired and endpoint-applied configurations conflated")
+	}
+	configuration, _, err = client.Configuration(ctx)
+	if err != nil || configuration.Revision != "2" {
+		t.Fatal("approved desired config not delivered", err)
+	}
+	if err = client.AcknowledgeConfiguration(ctx, sentinel.ConfigurationAck{Revision: "2", SHA256: configuration.SHA256, State: "applied"}); err != nil {
+		t.Fatal(err)
+	}
+	// Schema readiness/replay, non-owner RLS and immutable originals/provenance.
+	if err = store.SchemaReady(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err = Migrate(ctx, adminURL.String(), "", ""); err != nil {
+		t.Fatal("schema027 replay failed", err)
+	}
+	for _, table := range []string{"sentinel_enrollments", "sentinel_agents", "sentinel_configurations", "sentinel_samples"} {
+		var forced bool
+		if err = store.Pool.QueryRow(ctx, `SELECT relforcerowsecurity FROM pg_class WHERE oid=$1::regclass`, table).Scan(&forced); err != nil || !forced {
+			t.Fatal("native forced RLS absent", table, err)
+		}
+		for _, scope := range []string{"", LabWorkspace} {
+			tx, err := store.Pool.Begin(ctx)
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, err = tx.Exec(ctx, `SELECT set_config('app.workspace_id',$1,true)`, scope)
+			var count int
+			if err == nil {
+				err = tx.QueryRow(ctx, "SELECT count(*) FROM "+table).Scan(&count)
+			}
+			tx.Rollback(ctx)
+			if err != nil || count != 0 {
+				t.Fatal("native unscoped/foreign RLS leaked", table, err)
+			}
+		}
+	}
+	deny := func(query string, id string) {
+		t.Helper()
+		err := store.With(ctx, CoreWorkspace, func(tx *Tx) error { _, err := tx.sql.Exec(ctx, query, id); return err })
+		var pgerr *pgconn.PgError
+		if !errors.As(err, &pgerr) || pgerr.Code != "42501" {
+			t.Fatal("native immutable write fence failed", err)
+		}
+	}
+	deny(`UPDATE sentinel_agents SET data=jsonb_set(jsonb_set(data,'{certificate_sha256}','"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"'),'{version}',to_jsonb(version+1)),version=version+1 WHERE id=$1`, issued.AgentID)
+	deny(`UPDATE sentinel_samples SET data=jsonb_set(jsonb_set(data,'{sequence}','"2"'),'{version}',to_jsonb(version+1)),version=version+1 WHERE id=$1`, sampleRequest.EventID)
+	deny(`DELETE FROM sentinel_samples WHERE id=$1`, sampleRequest.EventID)
+	list := call(requester, "GET", base, nil, "", 200)
+	serialized := Marshal(list)
+	if bytes.Contains(serialized, []byte(token)) || bytes.Contains(serialized, []byte(HashToken(token))) || bytes.Contains(serialized, []byte("_certificate_pem")) {
+		t.Fatal("operator native secret redaction failed")
+	}
+	// Real optional metric projection into a separately commissioned disposable
+	// VictoriaMetrics instance. Original above remains exact; float64 is projection.
+	vmOrigin := os.Getenv("NOC_TEST_SENTINEL_VM_URL")
+	if vmOrigin == "" {
+		t.Log("actual VictoriaMetrics projection NOT RUN: explicit disposable VM URL absent")
+	} else {
+		vmURL, e := url.Parse(vmOrigin)
+		if e != nil || vmURL.Scheme != "http" || vmURL.Hostname() != "127.0.0.1" || vmURL.Port() == "" || vmURL.User != nil || vmURL.Path != "" || vmURL.RawQuery != "" {
+			t.Fatal("explicit literal-loopback disposable VM origin required")
+		}
+		vm, e := NewVictoriaMetrics(vmOrigin, strings.Repeat("disposable-lab-", 3), []string{"127.0.0.1"}, true)
+		if e != nil {
+			t.Fatal(e)
+		}
+		server.Telemetry = vm
+		processed, e := server.ProcessSentinelSamples(ctx, CoreWorkspace, 1)
+		if e != nil || processed != 1 {
+			t.Fatal("actual VM projection failed", processed, e)
+		}
+		var row Object
+		if e = store.With(ctx, CoreWorkspace, func(tx *Tx) error {
+			var err error
+			row, err = tx.sentinelGet(ctx, "sentinel_samples", sampleRequest.EventID)
+			return err
+		}); e != nil || Str(row, "state") != "indexed" || Num(row, "projection_offset") != 1 {
+			t.Fatal("indexed receipt/progress missing", e)
+		}
+		query := fmt.Sprintf(`sentinel_system_interrupts{tenant=%q,agent_id=%q}`, CoreWorkspace, issued.AgentID)
+		queryURL := vmOrigin + "/api/v1/query?" + url.Values{"query": {query}, "time": {fmt.Sprint(sample.ObservedAt.Unix())}}.Encode()
+		var observed bool
+		for attempt := 0; attempt < 30; attempt++ {
+			req, _ := http.NewRequestWithContext(ctx, "GET", queryURL, nil)
+			resp, e := vm.Client.Do(req)
+			if e != nil {
+				t.Fatal("disposable VM query unavailable")
+			}
+			var result struct {
+				Status string `json:"status"`
+				Data   struct {
+					Result []struct {
+						Value []json.RawMessage `json:"value"`
+					} `json:"result"`
+				} `json:"data"`
+			}
+			decodeErr := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&result)
+			resp.Body.Close()
+			if decodeErr == nil && result.Status == "success" && len(result.Data.Result) == 1 {
+				observed = true
+				break
+			}
+			select {
+			case <-ctx.Done():
+				t.Fatal(ctx.Err())
+			case <-time.After(100 * time.Millisecond):
+			}
+		}
+		if !observed {
+			t.Fatal("actual VM query did not expose admitted sample in observed time range")
+		}
+		t.Log("actual VictoriaMetrics write+query passed; metric value is float64 projection, encrypted exact9007199254740993 original remains authoritative")
+	}
+	// Revoke current certificate in SQL-backed operator flow; retained originals
+	// remain readable from the journal but native agent APIs reject future contact.
+	call(requester, "POST", agentPath+"/revoke", Object{"reason": "Explicit disposable installed verification"}, "", 200)
+	if _, _, err = client.Configuration(ctx); err == nil {
+		t.Fatal("SQL revoked certificate retained API authority")
+	}
+	raw, err = server.Sentinel.Journal.Get(ctx, CoreWorkspace, issued.AgentID, sampleRequest.EventID, hash)
+	if err != nil || !bytes.Equal(raw, canonical) {
+		t.Fatal("revocation destroyed retained original", err)
+	}
+	t.Log("actual PostgreSQL17/schema027 replay, non-owner forced RLS, native TLS1.3 client enrollment/config/ACK/first sample, durable SQL-failure orphan/restart/retry, queue producer restart, separate current approval, desired/applied distinction, secret redaction, immutable receipt/certificate fences and revoke passed; no production/multi-store/HA/renewal qualification")
+}

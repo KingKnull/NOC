@@ -65,6 +65,7 @@ type HeartbeatRequest struct {
 	AppliedConfigRevision string     `json:"applied_config_revision"`
 	AppliedConfigSHA256   string     `json:"applied_config_sha256"`
 	Queue                 QueueStats `json:"queue"`
+	Logs                  *LogHealth `json:"logs,omitempty"`
 }
 type QueueStats struct {
 	Events    int    `json:"events"`
