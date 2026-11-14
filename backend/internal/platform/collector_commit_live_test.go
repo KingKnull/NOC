@@ -243,7 +243,7 @@ func TestCollectorCommitCrashLiveInstalledComponents(t *testing.T) {
 	}
 	output := export[strings.Index(export, "[[outputs.http]]"):]
 	output = strings.Replace(output, "  data_format = \"json\"", "  tls_ca = "+strconv.Quote(certPath)+"\n  insecure_skip_verify = false\n  data_format = \"json\"", 1)
-	config := fmt.Sprintf("[global_tags]\n  noc_config_revision = %s\n[agent]\n  interval = \"1s\"\n  flush_interval = \"1s\"\n  metric_batch_size = 2\n  metric_buffer_limit = 1000\n  buffer_strategy = \"disk\"\n  buffer_directory = %s\n  buffer_disk_sync = true\n[[inputs.file]]\n  files = [%s]\n  data_format = \"influx\"\n", strconv.Quote(Str(definition, "definition_hash")), strconv.Quote(spool), strconv.Quote(input)) + output
+	config := fmt.Sprintf("[global_tags]\n  noc_config_revision = %s\n[agent]\n  interval = \"1s\"\n  precision = \"1ns\"\n  flush_interval = \"1s\"\n  metric_batch_size = 2\n  metric_buffer_limit = 1000\n  buffer_strategy = \"disk\"\n  buffer_directory = %s\n  buffer_disk_sync = true\n[[inputs.file]]\n  files = [%s]\n  data_format = \"influx\"\n", strconv.Quote(Str(definition, "definition_hash")), strconv.Quote(spool), strconv.Quote(input)) + output
 	if err := os.WriteFile(configPath, []byte(config), 0600); err != nil {
 		t.Fatal("private input/output profile write failed")
 	}
@@ -285,6 +285,10 @@ func TestCollectorCommitCrashLiveInstalledComponents(t *testing.T) {
 		api.start(mode == "api_sigkill_after_store")
 		client.CloseIdleConnections()
 		before, beforeClock := snapshot(), freshness()
+		beforeQuota, err := monitoringLoopQuota(ctx, store, Str(connector, "id"))
+		if err != nil {
+			t.Fatal("current admission reservation unavailable")
+		}
 		sourceClock := writeInput()
 		if mode == "deferred_commit_failure" {
 			// A deferred constraint trigger fires inside COMMIT, after every
@@ -333,6 +337,11 @@ func TestCollectorCommitCrashLiveInstalledComponents(t *testing.T) {
 		if err != nil || len(expected) != 2 || heartbeat.IsZero() || latest.IsZero() {
 			t.Fatal("original normalized metric clocks unavailable")
 		}
+		afterQuota, err := monitoringLoopQuota(ctx, store, Str(connector, "id"))
+		policy := defaultTelemetryCapacity()
+		if err != nil || !monitoringLoopQuotaDebit(beforeQuota, afterQuota, policy, len(expected), len(raw)) {
+			t.Fatal("failed delivery did not retain attempted-write admission costs")
+		}
 		exportBefore := commitLabExport(t, ctx, vm, Str(connector, "id"), expected)
 		if mode == "deferred_commit_failure" {
 			if _, err := owner.Exec(ctx, `DROP TRIGGER noc_commit_reject ON connectors; DROP FUNCTION noc_commit_reject()`); err != nil {
@@ -367,6 +376,7 @@ func TestCollectorCommitCrashLiveInstalledComponents(t *testing.T) {
 		}
 		exportAfter := commitLabExport(t, ctx, vm, Str(connector, "id"), expected)
 		cycle := Object{"mode": mode, "failure_http_status": original["http_status"], "batch_json": string(raw), "batch_sha256": HashToken(string(raw)), "source_timestamp_ns": sourceClock, "before": beforeClock, "after_failure": afterFailureClock, "after_replay": afterReplay, "workspace_tables": tables, "before_domain_sha256": HashToken(string(before)), "failed_domain_sha256": HashToken(string(after)), "recovered_domain_sha256": HashToken(string(recovered)), "duplicate_domain_sha256": HashToken(string(afterDuplicates)), "wal": wal, "original_store_samples_present": true, "store_before_retry_export": string(exportBefore), "store_after_retry_export": string(exportAfter), "store_before_retry_sha256": HashToken(string(exportBefore)), "store_after_retry_sha256": HashToken(string(exportAfter)), "replay_batch_sha256": replay["batch_sha256"], "duplicate_statuses": []int{204, 204, 204}, "sample_count": len(expected)}
+		cycle["failed_admission"] = Object{"policy": policy, "policy_sha256": policy.hash(), "before": beforeQuota, "after": afterQuota, "sample_cost": len(expected), "byte_cost": len(raw)}
 		if mode == "api_sigkill_after_store" {
 			cycle["api_exit_signal"] = "SIGKILL"
 			cycle["barrier"] = api.lastBarrier
@@ -378,7 +388,7 @@ func TestCollectorCommitCrashLiveInstalledComponents(t *testing.T) {
 	}
 	agent.stop(false)
 	api.stop(false)
-	monitoringLoopEvidence(t, "recovery", Object{"cycles": cycles, "value_relative_tolerance": 1e-12, "value_absolute_tolerance": 1e-12})
+	monitoringLoopEvidence(t, "replay", Object{"cycles": cycles, "value_relative_tolerance": 1e-12, "value_absolute_tolerance": 1e-12})
 	monitoringLoopEvidence(t, "complete", Object{"production_ready": false, "full_g1_accepted": false, "api_processes_started": api.runs, "api_processes_reaped": api.reaped, "collector_processes_started": agent.runs, "collector_processes_reaped": agent.reaped, "scope": "separate API processes; actual PostgreSQL COMMIT rejection/API SIGKILL, VictoriaMetrics and Telegraf; synthetic numeric input"})
 }
 

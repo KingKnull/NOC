@@ -10,7 +10,7 @@ SPEC = importlib.util.spec_from_file_location('commit_loop', ROOT / 'scripts/qua
 LOOP = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(LOOP)
 TEST = 'TestCollectorCommitCrashLiveInstalledComponents'
-STAGES = ('prerequisites', 'database', 'enrollment', 'recovery', 'complete')
+STAGES = ('prerequisites', 'database', 'enrollment', 'replay', 'complete')
 
 
 def freshness(value):
@@ -112,7 +112,7 @@ def validate_stages(stages, run_id, manifest, started_at, finished_at, telegraf_
     definition = {k: v for k, v in collector.items() if k not in ('definition_hash', 'approved_by', 'approved_at')}
     LOOP.require(LOOP.sha(LOOP.go_json(definition)) == collector.get('definition_hash'), 'definition hash differs')
     baseline = freshness(en.get('baseline'))
-    recovery = details['recovery']
+    recovery = details['replay']
     cycles = recovery.get('cycles')
     LOOP.require(isinstance(cycles, list) and len(cycles) == 2
                  and [c.get('mode') for c in cycles] == ['deferred_commit_failure', 'api_sigkill_after_store'],
@@ -139,6 +139,23 @@ def validate_stages(stages, run_id, manifest, started_at, finished_at, telegraf_
                      and LOOP.digest(wal.get('sha256')) and cycle.get('original_store_samples_present') is True
                      and cycle.get('sample_count') == 2, 'persisted original WAL/store evidence required')
         wanted = original_samples(cycle, en)
+        admission = cycle.get('failed_admission', {})
+        policy = admission.get('policy', {})
+        policy_hash = LOOP.capacity_policy(policy)
+        LOOP.require(admission.get('policy_sha256') == policy_hash and admission.get('sample_cost') == 2
+                     and admission.get('byte_cost') == len(cycle['batch_json'].encode()), 'actual admission costs required')
+        before_quota, after_quota = admission.get('before'), admission.get('after')
+        LOOP.quota_snapshot(before_quota, policy, policy_hash)
+        LOOP.quota_snapshot(after_quota, policy, policy_hash)
+        LOOP.require(before_quota['series_counts'] == after_quota['series_counts'], 'failed retry changed series count')
+        for scope in ('workspace', 'collector'):
+            old, new, limits = before_quota[scope], after_quota[scope], policy[scope]
+            interval = LOOP.clock(new['updated_at']) - LOOP.clock(old['updated_at'])
+            LOOP.require(0 <= interval <= 240*10**9, 'admission reservation clock differs')
+            for key, rate, burst, cost in [('sample_tokens', 'samples_per_second', 'sample_burst', 'sample_cost'),
+                                         ('byte_tokens', 'bytes_per_second', 'byte_burst', 'byte_cost')]:
+                expected = min(limits[burst]*1000000, old[key] + interval//1000*limits[rate]) - admission[cost]*1000000
+                LOOP.require(new[key] == expected, 'failed attempt admission reservation refunded/changed')
         stored_samples(cycle, 'store_before_retry', wanted)
         stored_samples(cycle, 'store_after_retry', wanted)
         LOOP.require(cycle.get('replay_batch_sha256') == cycle['batch_sha256'], 'automatic WAL retry changed original bytes')

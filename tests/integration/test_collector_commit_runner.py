@@ -58,6 +58,21 @@ def fixture():
                  'original_store_samples_present': True, 'replay_batch_sha256': LOOP.sha(raw),
                  'store_before_retry_export': export, 'store_after_retry_export': export,
                  'store_before_retry_sha256': LOOP.sha(export), 'store_after_retry_sha256': LOOP.sha(export)}
+        limits = {'samples_per_second': 500, 'sample_burst': 5000, 'bytes_per_second': 1048576,
+                  'byte_burst': 2097152, 'max_series': 10000}
+        policy = {'version': 1, 'workspace': copy.deepcopy(limits), 'collector': copy.deepcopy(limits),
+                  'series_retention_seconds': 86400}
+        policy_hash = LOOP.capacity_policy(policy)
+        before_quota = {scope: {'policy_sha256': policy_hash, 'sample_tokens': 5000*1000000,
+                               'byte_tokens': 2097152*1000000, 'updated_at': stamp(1)}
+                        for scope in ('workspace', 'collector')}
+        before_quota['series_counts'] = {'workspace': 2, 'collector': 2}
+        after_quota = copy.deepcopy(before_quota)
+        for scope in ('workspace', 'collector'):
+            after_quota[scope].update(sample_tokens=(5000-2)*1000000,
+                                     byte_tokens=(2097152-len(raw.encode()))*1000000, updated_at=stamp(second))
+        cycle['failed_admission'] = {'policy': policy, 'policy_sha256': policy_hash, 'before': before_quota,
+                                    'after': after_quota, 'sample_cost': 2, 'byte_cost': len(raw.encode())}
         if index == 0:
             cycle.update(postgresql_sqlstate='23514', trigger_deferrable=True)
         else:
@@ -119,6 +134,10 @@ class CommitEvidence(unittest.TestCase):
     def test_missing_stage_or_other_run_rejected(self):
         self.reject(lambda s: s.pop())
         self.reject(lambda s: s[3].update(run_id=LOOP.sha('other')))
+
+    def test_refunded_or_incorrect_attempt_cost_rejected(self):
+        self.reject(lambda s: s[3]['detail']['cycles'][0]['failed_admission'].update(byte_cost=1))
+        self.reject(lambda s: s[3]['detail']['cycles'][0]['failed_admission']['after']['collector'].update(sample_tokens=5000*1000000))
 
     def test_snapshot_is_independent_and_archive_has_exact_source_bytes(self):
         with tempfile.TemporaryDirectory() as folder:

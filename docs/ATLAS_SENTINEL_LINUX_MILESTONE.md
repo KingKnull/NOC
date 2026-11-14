@@ -4,6 +4,11 @@
 through actual ATLAS API/domain code, PostgreSQL and VictoriaMetrics. It does not
 implement or certify the proposed native Atlas Sentinel agent.
 
+Follow-up: [collector COMMIT/API crash recovery](ATLAS_SENTINEL_COMMIT_RECOVERY.md)
+now has separate-process live evidence from an archived source snapshot, with
+actual deferred PostgreSQL commit rejection, API SIGKILL and automatic WAL retry.
+This extends the tested cases without changing the historical records below.
+
 ## Result and scope
 
 The installed Linux reliability scenario and the controlled detection-to-recovery
