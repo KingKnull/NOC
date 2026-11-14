@@ -186,6 +186,21 @@ func validateJournalEvent(e Event) error {
 	}
 	return nil
 }
+
+func scopedEvent(scope Scope, event Event) bool {
+	if scope.WorkspaceID != event.WorkspaceID {
+		return false
+	}
+	if len(scope.Sites) == 0 {
+		return true
+	}
+	for _, site := range scope.Sites {
+		if site == event.Site {
+			return true
+		}
+	}
+	return false
+}
 func (j *Journal) encryptProtected(plain []byte, aad string) ([]byte, error) {
 	nonce := make([]byte, j.aead.NonceSize())
 	if _, err := rand.Read(nonce); err != nil {
