@@ -6,7 +6,7 @@
 
 B-41 now includes an independently approved, optional native Telegraf disk buffer. The implementation target is **Telegraf 1.40.3**. Upstream still marks this feature experimental. This delivery provides restart persistence for admitted metrics; staged rollout/rollback, bounded outage budgets, automated backlog repair, filesystem exhaustion and real HTTP/store/power-loss qualification remain open.
 
-The production path remains Telegraf → authenticated AETHER ATLAS ingress → local VictoriaMetrics. Collection mode and review evidence are retained in the connector's approved definition and authenticated by its configuration hash. PostgreSQL schema remains 020.
+The production path remains Telegraf → authenticated AETHER ATLAS ingress → local VictoriaMetrics. Collection mode and review evidence are retained in the connector's approved definition and authenticated by its configuration hash. This buffering increment introduced no migration; the current PostgreSQL migration set ends at 021.
 
 ## Select and review the buffer
 

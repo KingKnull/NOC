@@ -5,6 +5,7 @@ import (
 	"crypto/ed25519"
 	"encoding/json"
 	"fmt"
+	"noc.local/platform/internal/dbschema"
 	"path/filepath"
 	"strings"
 	"time"
@@ -41,7 +42,7 @@ func preservationCheckpoints(installation recovery.VerifiedInstallation, directo
 			return i, nil, err
 		}
 		p := v.Payload
-		if p.InstallationID != i.InstallationID || p.DatabaseSchema != 20 || p.Workspace.ID != w.ID || p.Workspace.Name != w.Name || p.Workspace.State != w.State || p.Workspace.Version != w.Version || !sameReviewTime(p.Workspace.ArchivedAt, w.ArchivedAt) || !sameReviewTime(p.Workspace.RetentionUntil, w.RetentionUntil) || p.CaptureID != w.CaptureID || p.CapturedAt != w.CapturedAt || p.SourceCursor != w.SourceCursor || v.PayloadSHA256 != w.PayloadSHA256 {
+		if p.InstallationID != i.InstallationID || p.DatabaseSchema != dbschema.Current || p.Workspace.ID != w.ID || p.Workspace.Name != w.Name || p.Workspace.State != w.State || p.Workspace.Version != w.Version || !sameReviewTime(p.Workspace.ArchivedAt, w.ArchivedAt) || !sameReviewTime(p.Workspace.RetentionUntil, w.RetentionUntil) || p.CaptureID != w.CaptureID || p.CapturedAt != w.CapturedAt || p.SourceCursor != w.SourceCursor || v.PayloadSHA256 != w.PayloadSHA256 {
 			return i, nil, fmt.Errorf("current-content indexed checkpoint/source binding differs")
 		}
 		out[w.ID] = v
@@ -123,7 +124,7 @@ func capturePreservationSnapshot(ctx context.Context, tx pgx.Tx, b recovery.Back
 }
 
 func currentPreservationTargets(p evidence.Payload, t evidence.Target) error {
-	if t.InstallationID != p.InstallationID || t.DatabaseSchema != 20 || t.WorkspaceID != p.Workspace.ID {
+	if t.InstallationID != p.InstallationID || t.DatabaseSchema != dbschema.Current || t.WorkspaceID != p.Workspace.ID {
 		return fmt.Errorf("current-content preservation target domain differs")
 	}
 	for _, h := range p.Holds {

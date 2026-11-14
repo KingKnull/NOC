@@ -1,5 +1,7 @@
 # AETHER ATLAS maturity checklist review
 
+Historical assessment. Use the [14 November project gap audit](PROJECT_GAP_AUDIT.md) and [build status](BUILD_STATUS.md) for current implementation facts and qualification limits.
+
 Reviewed against current source and documentation · 4 November 2026.
 
 The supplied 22-section checklist is broadly useful as a maturity roadmap. It is inaccurate if every unchecked item is read as absent implementation, and its P0 labels are too broad for a single first release. A score of 4.5/10 or 10/10 has no defined evaluation method here. Production readiness requires repeatable acceptance evidence and operator evaluation, not a count of features or a numerical opinion.

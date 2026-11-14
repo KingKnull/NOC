@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/ed25519"
 	"fmt"
+	"noc.local/platform/internal/dbschema"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -71,8 +72,8 @@ func CaptureInstallation(ctx context.Context, dsn, directory string, index recov
 	if err = tx.QueryRow(ctx, `SELECT gen_random_uuid(),i.id,current_user,clock_timestamp(),(SELECT max(version) FROM schema_migrations),(SELECT count(*) FROM schema_migrations) FROM installation_identity i WHERE singleton`).Scan(&out.ID, &out.InstallationID, &out.CapturedBy, &at, &out.DatabaseSchema, &count); err != nil {
 		return out, err
 	}
-	if out.DatabaseSchema != 20 || count != 20 {
-		return out, fmt.Errorf("schema 020 installation required")
+	if out.DatabaseSchema != dbschema.Current || count != dbschema.Current {
+		return out, fmt.Errorf("schema 021 installation required")
 	}
 	census, err := recovery.Census(ctx, tx)
 	if err != nil {

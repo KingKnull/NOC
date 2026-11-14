@@ -7,6 +7,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"noc.local/platform/internal/dbschema"
 	"regexp"
 	"strings"
 	"time"
@@ -85,7 +86,7 @@ func (p DatabaseProof) Validate() error {
 	return nil
 }
 func (s BackupSource) Validate() error {
-	if s.SchemaVersion != 1 || s.Kind != "noc.logical-backup-source" || !evidence.UUID.MatchString(s.ID) || !evidence.UUID.MatchString(s.InstallationID) || s.DatabaseSchema != 20 || strings.TrimSpace(s.Database) == "" || len(s.Database) > 63 || !clusterID.MatchString(s.ClusterID) || s.PostgreSQLVersion < 170000 || s.PostgreSQLVersion >= 180000 || !lsn.MatchString(s.WALAtSnapshot) || !validClock(s.StartedAt) || !validClock(s.CompletedAt) || strings.TrimSpace(s.CapturedBy) == "" || len(s.CapturedBy) > 256 || !digest.MatchString(s.ArchiveSHA256) || s.ArchiveSize < 5 || s.ArchiveSize > MaxArchiveBytes || len(s.Workspaces) < 1 || len(s.Workspaces) > MaxWorkspaces {
+	if s.SchemaVersion != 1 || s.Kind != "noc.logical-backup-source" || !evidence.UUID.MatchString(s.ID) || !evidence.UUID.MatchString(s.InstallationID) || s.DatabaseSchema != dbschema.Current || strings.TrimSpace(s.Database) == "" || len(s.Database) > 63 || !clusterID.MatchString(s.ClusterID) || s.PostgreSQLVersion < 170000 || s.PostgreSQLVersion >= 180000 || !lsn.MatchString(s.WALAtSnapshot) || !validClock(s.StartedAt) || !validClock(s.CompletedAt) || strings.TrimSpace(s.CapturedBy) == "" || len(s.CapturedBy) > 256 || !digest.MatchString(s.ArchiveSHA256) || s.ArchiveSize < 5 || s.ArchiveSize > MaxArchiveBytes || len(s.Workspaces) < 1 || len(s.Workspaces) > MaxWorkspaces {
 		return fmt.Errorf("invalid logical backup source")
 	}
 	start, _ := time.Parse(time.RFC3339Nano, s.StartedAt)
@@ -148,7 +149,7 @@ type InstallationSource struct {
 }
 
 func (s InstallationSource) Validate() error {
-	if s.SchemaVersion != 1 || s.Kind != "noc.installation-recovery-source" || !evidence.UUID.MatchString(s.ID) || !evidence.UUID.MatchString(s.InstallationID) || s.DatabaseSchema != 20 || !validClock(s.CapturedAt) || strings.TrimSpace(s.CapturedBy) == "" || len(s.CapturedBy) > 256 || strings.TrimSpace(s.Reason) == "" || len(s.Reason) > 4000 || len(s.Workspaces) < 1 || len(s.Workspaces) > MaxWorkspaces {
+	if s.SchemaVersion != 1 || s.Kind != "noc.installation-recovery-source" || !evidence.UUID.MatchString(s.ID) || !evidence.UUID.MatchString(s.InstallationID) || s.DatabaseSchema != dbschema.Current || !validClock(s.CapturedAt) || strings.TrimSpace(s.CapturedBy) == "" || len(s.CapturedBy) > 256 || strings.TrimSpace(s.Reason) == "" || len(s.Reason) > 4000 || len(s.Workspaces) < 1 || len(s.Workspaces) > MaxWorkspaces {
 		return fmt.Errorf("invalid complete installation source")
 	}
 	previous := ""

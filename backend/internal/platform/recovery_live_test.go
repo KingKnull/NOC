@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"encoding/json"
 	"net/url"
+	"noc.local/platform/internal/dbschema"
 	"os"
 	"testing"
 	"time"
@@ -78,7 +79,7 @@ func TestRecoveryLivePGXQuarantineAccessRollbackAndRetry(t *testing.T) {
 	f.evidenceBaseline(t)
 	source := sourceResponse(t, f.keyed(retentionPath("checkpoints"), Object{"reason": "Live recovery baseline"}, 0, ID()))
 	p := source.Payload
-	p.DatabaseSchema = 20
+	p.DatabaseSchema = dbschema.Current
 	p.Members[0].Role = "operator"
 	p.Members[0].Sites = []string{"Tripoli DC"}
 	p.CapturedBy = p.Members[1].UserID

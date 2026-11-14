@@ -40,6 +40,44 @@ class MonitoringLoopQualificationEvidence(unittest.TestCase):
         self.assertFalse(errors)
         self.assertEqual(len(stages), len(RUNNER.STAGES))
 
+    def test_test2json_fragments_are_reassembled_before_stage_validation(self):
+        events = []
+        for event in stream():
+            if event.get('Action') == 'output':
+                output = event['Output']
+                events.extend({**event, 'Output': output[offset:offset+127]}
+                              for offset in range(0, len(output), 127))
+            else:
+                events.append(event)
+        stages, errors = self.interpret(events)
+        self.assertFalse(errors)
+        self.assertEqual(len(stages), len(RUNNER.STAGES))
+
+    def test_unfinished_fragment_and_cross_test_continuation_cannot_qualify(self):
+        events = stream()
+        events[-3]['Output'] = events[-3]['Output'].rstrip('\n')
+        self.assertTrue(self.interpret(events)[1])
+        events = stream()
+        output = events[1]['Output']
+        events[1]['Output'] = output[:40]
+        events.insert(2, {**events[1], 'Test': 'OtherTest', 'Output': output[40:]})
+        self.assertTrue(self.interpret(events)[1])
+
+    def test_safe_failure_diagnostics_discard_dynamic_secret_messages(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / 'backend/internal/platform/fixture_live_test.go'
+            source.parent.mkdir(parents=True)
+            source.write_text('t.Fatal("safe fixture failure")\n')
+            events = [
+                {'Test': RUNNER.TEST, 'Action': 'output', 'Output': 'fixture_live_test.go:1: safe fixture failure\n'},
+                {'Test': RUNNER.TEST, 'Action': 'output', 'Output': 'fixture_live_test.go:2: password=private-value\n'},
+                {'Test': RUNNER.TEST, 'Action': 'output', 'Output': 'fixture_live_test.go:3: safe fixture failure private-value\n'},
+            ]
+            with patch.object(RUNNER, 'ROOT', root):
+                messages = RUNNER.safe_test_diagnostics('\n'.join(json.dumps(e) for e in events) + '\nbroken', RUNNER.TEST)
+            self.assertEqual(messages, ['safe fixture failure'])
+
     def test_zero_exit_with_skip_or_no_test_never_qualifies(self):
         for events in ([{"Action": "skip", "Test": RUNNER.TEST}, {"Action": "pass"}],
                        [{"Action": "pass"}], []):

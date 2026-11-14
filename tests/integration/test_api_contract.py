@@ -7,6 +7,30 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class APIContract(unittest.TestCase):
+    def test_counter_rate_contract_preserves_optional_gauge_mode_and_unknown_values(self):
+        contract = json.loads((ROOT / 'api/openapi.json').read_text())
+        schemas = contract['components']['schemas']
+        rule = schemas['MetricConditionRule']
+        self.assertNotIn('counter_rate', rule['required'])
+        self.assertEqual(rule['properties']['counter_rate'], {'$ref': '#/components/schemas/MetricCounterRatePolicy'})
+        policy = schemas['MetricCounterRatePolicy']
+        self.assertEqual(set(policy['required']), {'scale_numerator', 'scale_denominator'})
+        self.assertFalse(policy['additionalProperties'])
+        for scale in policy['properties'].values():
+            self.assertEqual(scale, {'type': 'integer', 'minimum': 1, 'maximum': 1000000000})
+        evidence = schemas['MetricCounterRateEvidence']
+        self.assertFalse(evidence['additionalProperties'])
+        for key in ('counter', 'previous_counter', 'delta', 'interval_nanoseconds', 'rate_exact'):
+            self.assertIn(key, evidence['required'])
+            self.assertEqual(evidence['properties'][key], {'type': 'string'})
+        self.assertEqual(schemas['NumericBacktestPoint']['properties']['value']['type'], ['number', 'null'])
+        for name in ('NumericBacktestPoint', 'NumericBacktestEvent', 'NumericBacktestFinalState'):
+            self.assertIn('counter_rate', schemas[name]['properties'])
+            self.assertNotIn('counter_rate', schemas[name]['required'])
+        op = contract['paths']['/api/v1/workspaces/{ws}/connectors/{id}/condition-backtest']['post']
+        for text in ('exact uint64', 'rational', 'reject noninteger', 'without fabricating zero', 'no policy'):
+            self.assertIn(text, op['description'].lower())
+
     def test_telemetry_admission_snapshot_is_read_only_and_restricts_workspace_usage(self):
         contract=json.loads((ROOT/'api/openapi.json').read_text())
         op=contract['paths']['/api/v1/workspaces/{ws}/connectors/{id}/admission-capacity']['get']
@@ -58,7 +82,7 @@ class APIContract(unittest.TestCase):
         self.assertEqual(set(request['required']), {'rules_json','collector_definition_hash'})
         self.assertFalse(request['additionalProperties'])
         self.assertEqual(request['properties']['rules_json']['maxLength'],16000)
-        for text in ('CSRF','If-Match','duplicate/case-aliased','no sample preview or historical backtest','idempotency cache','schema remains 020'):
+        for text in ('CSRF','If-Match','duplicate/case-aliased','no sample preview or historical backtest','idempotency cache','current database schema is 021'):
             self.assertIn(text.lower(),op['description'].lower())
         result=contract['components']['schemas']['NumericPolicyValidation']
         self.assertFalse(result['additionalProperties'])
@@ -72,7 +96,7 @@ class APIContract(unittest.TestCase):
             op=contract['paths']['/api/v1/workspaces/{ws}/connectors/{id}/collector-repair-backout-'+action]['post']
             request=op['requestBody']['content']['application/json']['schema']
             self.assertFalse(request['additionalProperties'])
-            for text in ['ACTUAL','fences admission','operator_report_only','retry never renews','schema remains 020']:
+            for text in ['ACTUAL','fences admission','operator_report_only','retry never renews','current database schema is 021']:
                 self.assertIn(text.lower(),op['description'].lower())
         plan=contract['components']['schemas']['CollectorBackoutPlan']
         self.assertFalse(plan['additionalProperties'])
@@ -263,7 +287,7 @@ class APIContract(unittest.TestCase):
         schemas = contract["components"]["schemas"]
         rule = schemas["MetricConditionRule"]
         self.assertFalse(rule["additionalProperties"])
-        self.assertEqual(set(rule["required"]), set(rule["properties"]) - {"gap_alarm"})
+        self.assertEqual(set(rule["required"]), set(rule["properties"]) - {"gap_alarm", "counter_rate"})
         self.assertEqual(rule["properties"]["fire_seconds"]["minimum"], 0)
         self.assertEqual(rule["properties"]["max_age_seconds"]["minimum"], 60)
         context = schemas["MetricConditionContext"]

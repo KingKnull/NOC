@@ -74,7 +74,7 @@ with tempfile.TemporaryDirectory(prefix="noc-review-smoke-") as temporary:
     for n in (1, 2):
         workspace = dict(id=ident(n), name=f"Fixture domain {n}", state="active", version=1,
                          archived_at="", retention_until="")
-        payload = dict(schema_version=1, database_schema=20, installation_id=ident(10), capture_id=ident(20+n),
+        payload = dict(schema_version=1, database_schema=21, installation_id=ident(10), capture_id=ident(20+n),
                        captured_at=earlier, captured_by=ident(30+n), reason="Synthetic current checkpoint",
                        source_cursor=5, workspace=workspace, members=[dict(user_id=ident(30+n),
                        identity_hash=sha(f"identity-{n}".encode()), active=True, role="admin", sites=[])],
@@ -87,12 +87,12 @@ with tempfile.TemporaryDirectory(prefix="noc-review-smoke-") as temporary:
         original_workspaces.append(workspace)
     data = dict(schema_sha256=sha(b"schema fixture"), tables=[dict(name="workspaces", rows=2, sha256=sha(b"original rows"))])
     backup = dict(schema_version=1, kind="noc.logical-backup-source", id=ident(40), installation_id=ident(10),
-                  database_schema=20, database="synthetic_original", cluster_id="1", postgresql_version=170000,
+                  database_schema=21, database="synthetic_original", cluster_id="1", postgresql_version=170000,
                   wal_at_snapshot="0/A", started_at=earlier, completed_at=earlier, captured_by="offline_fixture",
                   archive_sha256=sha(b"NOT A DATABASE BACKUP"), archive_size=100,
                   workspaces=original_workspaces, data=data)
     installation = dict(schema_version=1, kind="noc.installation-recovery-source", id=ident(41),
-                        installation_id=ident(10), database_schema=20, captured_at=earlier,
+                        installation_id=ident(10), database_schema=21, captured_at=earlier,
                         captured_by="offline_fixture", reason="Synthetic installation metadata",
                         workspaces=current_workspaces)
     backup_raw, installation_raw = sign("noc.logical-backup-manifest", backup, "backup"), sign("noc.installation-recovery-manifest", installation, "installation")
@@ -101,7 +101,7 @@ with tempfile.TemporaryDirectory(prefix="noc-review-smoke-") as temporary:
     installation_path.write_bytes(installation_raw)
     bflags = ["--backup-manifest", backup_path, "--backup-key", keys["backup"][1], "--expected-backup-sha256", sha(backup_raw)]
     restore = dict(schema_version=1, kind="noc.logical-restore-check", id=ident(42), backup_id=ident(40),
-                   backup_sha256=sha(backup_raw), installation_id=ident(10), database_schema=20,
+                   backup_sha256=sha(backup_raw), installation_id=ident(10), database_schema=21,
                    target_database="synthetic_target", target_cluster_id="1",
                    checked_at=(now-timedelta(minutes=30)).isoformat(), checked_by="offline_fixture",
                    tables=1, data_verified=True, restore_executed=False, release_supported=False)
@@ -119,7 +119,7 @@ with tempfile.TemporaryDirectory(prefix="noc-review-smoke-") as temporary:
     checks.append("original restore source sealing/verification, private output and independent OpenSSL interoperability")
 
     storage = dict(schema_version=1, kind="noc.encrypted-backup-source", id=ident(43), installation_id=ident(10),
-                   database_schema=20, backup_id=ident(40), backup_manifest_sha256=sha(backup_raw),
+                   database_schema=21, backup_id=ident(40), backup_manifest_sha256=sha(backup_raw),
                    archive_sha256=backup["archive_sha256"], archive_size=100,
                    ciphertext_sha256=sha(b"NOT ENCRYPTION"), ciphertext_size=120,
                    encryption="openpgp-symmetric-aes256-mdc", storage_key_id=sha(b"synthetic key identity"),
@@ -159,7 +159,7 @@ with tempfile.TemporaryDirectory(prefix="noc-review-smoke-") as temporary:
     original_rows = dict(scope="complete_original_rows_after_exact_recovery_transformations", reference=reference, tables=1, original_rows=2, prefixes=[], content_verified=True, release_supported=False)
     review = dict(schema_version=3, kind="noc.recovery-review-source", id=ident(44),
                   scope="complete_workspace_reconciliation_with_verified_original_rows",
-                  installation_id=ident(10), database_schema=20, recovery_id=ident(45),
+                  installation_id=ident(10), database_schema=21, recovery_id=ident(45),
                   recovery_started_at=(now-timedelta(minutes=10)).isoformat(), gate_receipt_sha256=sha(b"gate fixture"),
                   backup_id=ident(40), backup_sha256=sha(backup_raw), installation_manifest_sha256=sha(installation_raw),
                   restore_id=ident(42), restore_manifest_sha256=sha(restore_path.read_bytes()),

@@ -8,6 +8,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"noc.local/platform/internal/dbschema"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -226,7 +227,7 @@ func ParseSource(raw []byte, now time.Time) (Source, error) {
 	// Quarantine binds the plan's original fence observation. Release must use
 	// a fresh observation without rewriting the already executed plan; the
 	// exact original plan and reported execution remain separately bound below.
-	if s.Kind != SourceKind || s.DatabaseSchema != 20 || s.SourceVersion < 1 || s.SourceVersion > 1000000000 || s.RepairGeneration < 1 || s.RepairGeneration > 1000000000 || s.Binding.CredentialGeneration < 0 || s.Binding.CredentialGeneration > 1000000000 || !text(s.Binding.Site, 256) || !text(s.Binding.SourceAssetID, 512) || s.ProposerID == s.ApproverID || evidence.Hash(binding) != s.BindingSHA256 || evidence.Hash([]byte(s.PlanJSON)) != s.PlanSHA256 || evidence.Hash([]byte(s.ChallengeJSON)) != s.ChallengeSHA256 || challenge.Operation != s.Operation || challenge.CollectorID != s.Binding.CollectorID || challenge.RepairID != s.RepairID || challenge.Revision != s.Binding.DefinitionSHA256 || challenge.ConfigurationSHA256 != configurationDigest || s.Operation == "quarantine" && challenge.FenceObservationSHA256 != plan.LocalFenceSHA256 {
+	if s.Kind != SourceKind || s.DatabaseSchema != dbschema.Current || s.SourceVersion < 1 || s.SourceVersion > 1000000000 || s.RepairGeneration < 1 || s.RepairGeneration > 1000000000 || s.Binding.CredentialGeneration < 0 || s.Binding.CredentialGeneration > 1000000000 || !text(s.Binding.Site, 256) || !text(s.Binding.SourceAssetID, 512) || s.ProposerID == s.ApproverID || evidence.Hash(binding) != s.BindingSHA256 || evidence.Hash([]byte(s.PlanJSON)) != s.PlanSHA256 || evidence.Hash([]byte(s.ChallengeJSON)) != s.ChallengeSHA256 || challenge.Operation != s.Operation || challenge.CollectorID != s.Binding.CollectorID || challenge.RepairID != s.RepairID || challenge.Revision != s.Binding.DefinitionSHA256 || challenge.ConfigurationSHA256 != configurationDigest || s.Operation == "quarantine" && challenge.FenceObservationSHA256 != plan.LocalFenceSHA256 {
 		return s, fmt.Errorf("invalid mismatched authority binding")
 	}
 	captured, e1 := clock(s.CapturedAt)

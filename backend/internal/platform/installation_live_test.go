@@ -5,6 +5,7 @@ import (
 	"crypto/ed25519"
 	"crypto/rand"
 	"net/url"
+	"noc.local/platform/internal/dbschema"
 	"os"
 	"path/filepath"
 	"strings"
@@ -77,7 +78,7 @@ func TestInstallationLivePGXCensusStoredCaptureAndCurrentAccess(t *testing.T) {
 	f.evidenceBaseline(t)
 	source := sourceResponse(t, f.keyed(retentionPath("checkpoints"), Object{"reason": "Current complete live installation"}, 0, ID()))
 	p := source.Payload
-	p.DatabaseSchema = 20
+	p.DatabaseSchema = dbschema.Current
 	if err = conn.QueryRow(ctx, "SELECT id FROM installation_identity WHERE singleton").Scan(&p.InstallationID); err != nil {
 		t.Fatal(err)
 	}
@@ -153,7 +154,7 @@ func TestInstallationLivePGXCensusStoredCaptureAndCurrentAccess(t *testing.T) {
 			t.Fatal(err)
 		}
 		w := manifest.Workspaces[0].WorkspaceProof
-		bSource := recovery.BackupSource{SchemaVersion: 1, Kind: "noc.logical-backup-source", ID: ID(), InstallationID: p.InstallationID, DatabaseSchema: 20, Database: "synthetic_origin_no_pg_dump", ClusterID: cluster, PostgreSQLVersion: 170000, WALAtSnapshot: "0/A", StartedAt: Stamp(time.Now().Add(-time.Minute)), CompletedAt: Stamp(time.Now()), CapturedBy: "live_metadata_fixture", ArchiveSHA256: evidence.Hash([]byte("NOT A BACKUP: signed metadata fixture")), ArchiveSize: 100, Workspaces: []recovery.WorkspaceProof{w}, Data: snapshot()}
+		bSource := recovery.BackupSource{SchemaVersion: 1, Kind: "noc.logical-backup-source", ID: ID(), InstallationID: p.InstallationID, DatabaseSchema: dbschema.Current, Database: "synthetic_origin_no_pg_dump", ClusterID: cluster, PostgreSQLVersion: 170000, WALAtSnapshot: "0/A", StartedAt: Stamp(time.Now().Add(-time.Minute)), CompletedAt: Stamp(time.Now()), CapturedBy: "live_metadata_fixture", ArchiveSHA256: evidence.Hash([]byte("NOT A BACKUP: signed metadata fixture")), ArchiveSize: 100, Workspaces: []recovery.WorkspaceProof{w}, Data: snapshot()}
 		bRaw, err := recovery.SealBackup(bSource, priv, time.Now())
 		if err != nil {
 			t.Fatal(err)
@@ -182,7 +183,7 @@ func TestInstallationLivePGXCensusStoredCaptureAndCurrentAccess(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		sSource := recovery.StorageSource{SchemaVersion: 1, Kind: "noc.encrypted-backup-source", ID: ID(), InstallationID: p.InstallationID, DatabaseSchema: 20, BackupID: bSource.ID, BackupManifestSHA256: backup.SHA256, ArchiveSHA256: bSource.ArchiveSHA256, ArchiveSize: 100, CiphertextSHA256: evidence.Hash([]byte("NO ENCRYPTION: signed metadata fixture")), CiphertextSize: 120, Encryption: recovery.StorageEncryption, StorageKeyID: evidence.Hash([]byte("synthetic key identity")), ProtectedAt: Stamp(time.Now()), ProtectedBy: "live_metadata_fixture", Reason: "Review plumbing only; no storage encryption executed"}
+		sSource := recovery.StorageSource{SchemaVersion: 1, Kind: "noc.encrypted-backup-source", ID: ID(), InstallationID: p.InstallationID, DatabaseSchema: dbschema.Current, BackupID: bSource.ID, BackupManifestSHA256: backup.SHA256, ArchiveSHA256: bSource.ArchiveSHA256, ArchiveSize: 100, CiphertextSHA256: evidence.Hash([]byte("NO ENCRYPTION: signed metadata fixture")), CiphertextSize: 120, Encryption: recovery.StorageEncryption, StorageKeyID: evidence.Hash([]byte("synthetic key identity")), ProtectedAt: Stamp(time.Now()), ProtectedBy: "live_metadata_fixture", Reason: "Review plumbing only; no storage encryption executed"}
 		sRaw, err := recovery.SealStorage(sSource, priv, time.Now())
 		if err != nil {
 			t.Fatal(err)

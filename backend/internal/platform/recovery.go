@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"noc.local/platform/internal/dbschema"
 	"strings"
 	"time"
 
@@ -148,8 +149,8 @@ func ReconcileRecoveryAccess(ctx context.Context, dsn string, v evidence.Verifie
 	if err != nil {
 		return nil, err
 	}
-	if target.DatabaseSchema != 20 {
-		return nil, fmt.Errorf("recovery access application requires schema 020")
+	if target.DatabaseSchema != dbschema.Current {
+		return nil, fmt.Errorf("recovery access application requires schema 021")
 	}
 	plan, err := evidence.BuildPlan(v, target)
 	if err != nil {

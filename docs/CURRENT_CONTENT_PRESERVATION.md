@@ -1,5 +1,7 @@
 # Complete current-content recovery snapshots
 
+14 November compatibility check: the current migration set ends at 021, while Go backup/recovery checks still require 020 and updated SQL gates require 021. The workflow below describes its original schema-020 scope and cannot qualify current-schema recovery. See the [compatibility blocker](RECOVERY_SCHEMA_COMPATIBILITY.md) before using these procedures.
+
 Schema 020 adds a complete logical archive whose exact exported PostgreSQL snapshot is checked against independently signed current installation/workspace checkpoints. The archive contains all raw supported public-table data, including incident bodies and restricted notes. Checkpoint metadata and held target IDs alone cannot recover that content. Recovery review format 3 now requires this archive provenance and its independently signed full restored-data inspection.
 
 This is recovery at the captured snapshot, not recovery of later unarchived commits. It implements another gate for F-031/F-032/F-044 and AC-19/AC-36; it does not qualify production recovery or release quarantine. See [the backup fingerprint contract](BACKUP_AND_RESTORE_PROOFS.md), [encrypted storage](ENCRYPTED_BACKUP_STORAGE.md) and [recovery review](RECOVERY_REVIEW.md).
@@ -125,7 +127,7 @@ bin/nocctl restore-check-seal "${noc_content_backup[@]}" \
 
 Then quarantine and reconcile access/deletion/control/hold/history/ledger evidence for every indexed workspace. Follow [the recovery-review procedure](RECOVERY_REVIEW.md), adding independent preservation and preservation-inspection manifest/key/digest inputs. Format 3 rejects absent, fabricated, changed or unrelated content origins before database connection or offline review publication. The current target's unaffected raw operational tables must still match the original complete archive; a fresh signed-review check rejects later target drift. Review and successful verification leave quarantine in place.
 
-Legacy review formats 1 and 2 are rejected. Recapture format 3 through the full procedure; changing JSON fields or re-signing an old source cannot substitute for actual capture/restore evidence. The database schema remains 020.
+Legacy review formats 1 and 2 are rejected. Recapture format 3 through the full procedure; changing JSON fields or re-signing an old source cannot substitute for actual capture/restore evidence. This preservation increment introduced no migration. The current migration set ends at 021; Go recovery tooling remains bound to 020, as described in the [compatibility blocker](RECOVERY_SCHEMA_COMPATIBILITY.md).
 
 ## Limits and verification
 

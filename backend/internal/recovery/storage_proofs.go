@@ -3,6 +3,7 @@ package recovery
 import (
 	"crypto/ed25519"
 	"fmt"
+	"noc.local/platform/internal/dbschema"
 	"strings"
 	"time"
 
@@ -34,7 +35,7 @@ type StorageSource struct {
 }
 
 func (s StorageSource) Validate() error {
-	if s.SchemaVersion != 1 || s.Kind != "noc.encrypted-backup-source" || !evidence.UUID.MatchString(s.ID) || !evidence.UUID.MatchString(s.InstallationID) || s.DatabaseSchema != 20 || !evidence.UUID.MatchString(s.BackupID) || !digest.MatchString(s.BackupManifestSHA256) || !digest.MatchString(s.ArchiveSHA256) || s.ArchiveSize < 5 || s.ArchiveSize > MaxArchiveBytes || !digest.MatchString(s.CiphertextSHA256) || s.CiphertextSize <= s.ArchiveSize || s.CiphertextSize > MaxCipherBytes || s.Encryption != StorageEncryption || !digest.MatchString(s.StorageKeyID) || !validClock(s.ProtectedAt) || strings.TrimSpace(s.ProtectedBy) == "" || len(s.ProtectedBy) > 256 || strings.TrimSpace(s.Reason) == "" || len(s.Reason) > 4000 {
+	if s.SchemaVersion != 1 || s.Kind != "noc.encrypted-backup-source" || !evidence.UUID.MatchString(s.ID) || !evidence.UUID.MatchString(s.InstallationID) || s.DatabaseSchema != dbschema.Current || !evidence.UUID.MatchString(s.BackupID) || !digest.MatchString(s.BackupManifestSHA256) || !digest.MatchString(s.ArchiveSHA256) || s.ArchiveSize < 5 || s.ArchiveSize > MaxArchiveBytes || !digest.MatchString(s.CiphertextSHA256) || s.CiphertextSize <= s.ArchiveSize || s.CiphertextSize > MaxCipherBytes || s.Encryption != StorageEncryption || !digest.MatchString(s.StorageKeyID) || !validClock(s.ProtectedAt) || strings.TrimSpace(s.ProtectedBy) == "" || len(s.ProtectedBy) > 256 || strings.TrimSpace(s.Reason) == "" || len(s.Reason) > 4000 {
 		return fmt.Errorf("invalid encrypted backup storage source")
 	}
 	return nil

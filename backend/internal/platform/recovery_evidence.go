@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"noc.local/platform/internal/dbschema"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
@@ -77,8 +78,8 @@ func ReconcileRecoveryEvidence(ctx context.Context, dsn string, v evidence.Verif
 		if err != nil {
 			return nil, err
 		}
-		if target.DatabaseSchema != 20 {
-			return nil, fmt.Errorf("recovery evidence application requires schema 020")
+		if target.DatabaseSchema != dbschema.Current {
+			return nil, fmt.Errorf("recovery evidence application requires schema 021")
 		}
 		plan, err := evidence.BuildPlan(v, target)
 		if err != nil {

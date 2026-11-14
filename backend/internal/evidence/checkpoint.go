@@ -13,6 +13,7 @@ import (
 	"encoding/pem"
 	"fmt"
 	"io"
+	"noc.local/platform/internal/dbschema"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -286,7 +287,7 @@ func in(value string, values ...string) bool {
 }
 func clock(value string) bool { _, err := time.Parse(time.RFC3339Nano, value); return err == nil }
 func (p Payload) Validate() error {
-	if p.SchemaVersion != 1 || (p.DatabaseSchema < 18 || p.DatabaseSchema > 20) || !UUID.MatchString(p.InstallationID) || !UUID.MatchString(p.CaptureID) || !UUID.MatchString(p.CapturedBy) || !clock(p.CapturedAt) || strings.TrimSpace(p.Reason) == "" || len(p.Reason) > 4000 || p.SourceCursor < 0 {
+	if p.SchemaVersion != 1 || !dbschema.CheckpointSupported(p.DatabaseSchema) || !UUID.MatchString(p.InstallationID) || !UUID.MatchString(p.CaptureID) || !UUID.MatchString(p.CapturedBy) || !clock(p.CapturedAt) || strings.TrimSpace(p.Reason) == "" || len(p.Reason) > 4000 || p.SourceCursor < 0 {
 		return fmt.Errorf("invalid checkpoint identity/schema/time/reason")
 	}
 	if !UUID.MatchString(p.Workspace.ID) || p.Workspace.Version < 1 || !in(p.Workspace.State, "active", "suspended", "archived") || len(p.Workspace.Name) > 256 {

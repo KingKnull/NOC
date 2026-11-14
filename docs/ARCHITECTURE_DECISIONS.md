@@ -22,7 +22,7 @@ These are implementation decisions for the on-premises product direction. They r
 
 ## ADR-003 — PostgreSQL as initial durability boundary
 
-**Decision:** receipts, state transitions, jobs/outbox, audit and UI changes commit transactionally in PostgreSQL. Redis is disposable state. Domain changes and side effects are linked through durable intents.
+**Decision:** receipts, state transitions, jobs/outbox, audit and UI changes commit transactionally in PostgreSQL. Current telemetry admission reservations also use PostgreSQL. Any future Redis role must remain disposable shared state; no Redis integration is implemented in this tree. Domain changes and side effects are linked through durable intents.
 
 **Consequence:** database queue/index/retention load is part of capacity testing. Leases need generation fencing; event uniqueness and partitioning need explicit design.
 

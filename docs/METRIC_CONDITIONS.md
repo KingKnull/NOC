@@ -1,6 +1,6 @@
 # AETHER ATLAS — approved numeric condition alerting
 
-Implementation version 0.1.0, database schema 020. This adds deterministic numeric alerts to the existing Telegraf collection path. It does not qualify real devices, the installed store, paging or enterprise scale. See [collection](TELEGRAF_COLLECTION.md), [pilot scope](PILOT_SUPPORT_MATRIX.md), [execution gates](EXECUTION_ROADMAP.md) and [current status](../task.md).
+Implementation version 0.1.0; current database migrations through 021. The original numeric-condition increment used schema 020. This adds deterministic numeric alerts to the existing Telegraf collection path. It does not qualify real devices, the installed store, paging or enterprise scale. See [collection](TELEGRAF_COLLECTION.md), [pilot scope](PILOT_SUPPORT_MATRIX.md), [execution gates](EXECUTION_ROADMAP.md) and [current status](../task.md).
 
 ## Policy and identity
 
@@ -8,7 +8,7 @@ An engineer proposes 1–30 explicit rules for an already approved collector. A 
 
 Each rule selects one measurement/field and the **complete** retained resource identity tags. A partial tag match cannot combine multiple hosts, VMs or interfaces. The volatile result/status_code tags are excluded from resource identity. Unknown incoming tags make an otherwise matching series uncertain because omitted identity could merge distinct resources. Multiple same-time matches with differing volatile tags are ambiguous; duplicate normalized series/timestamps are rejected before storage. New identity values do not silently update an approved rule. Commission exact tags against real samples before approval.
 
-Units and threshold meanings are operator-reviewed facts. The detector compares supplied numeric/boolean values; strings/null are ignored and invalid/nonfinite fields reject the batch. It does not calculate counter rates, latency percentiles or application availability. Compound/range/enum comparisons are not implemented; a numeric probe rule must be chosen against its actual result-code semantics and may not cover every failure type. One collector still has one configured asset; per-resource discovered assets require additional mapping work.
+Units and threshold meanings are operator-reviewed facts. Without `counter_rate`, the detector compares supplied numeric/boolean values; strings/null are ignored and invalid/nonfinite fields reject the batch. Optional [monotonic counter rates](METRIC_COUNTER_RATES.md) derive exact rates from two fresh trusted unsigned integer samples. Latency percentiles and application availability are not calculated. Compound/range/enum comparisons are not implemented; a numeric probe rule must be chosen against its actual result-code semantics and may not cover every failure type. One collector still has one configured asset; per-resource discovered assets require additional mapping work.
 
 Example definition for a specifically reviewed Linux host:
 
@@ -86,6 +86,6 @@ Rule edits invalidate validation. Collector version/configuration changes retain
 
 ## Qualification limits
 
-Domain/HTTP/race and frontend markup/callback/state checks cover sample ordering, thresholds, delays, recovery, conflicts, rollback, retirement, site/cache/role boundaries and operator wording. Offline native Chromium screenshots provide only static fixture layout evidence. None substitutes for live pgx/RLS, actual collector/store/device/recipient/browser failure-to-recovery exercises, power-loss/disk/backpressure tests or enterprise load. Per-rule evidence-gap detection is now separately implemented; dynamic thresholds, rates, discovered dependencies and anomaly/root-cause intelligence remain unfinished.
+Domain/HTTP/race and frontend markup/callback/state checks cover sample ordering, thresholds, delays, recovery, conflicts, rollback, retirement, site/cache/role boundaries and operator wording. Offline native Chromium screenshots provide only static fixture layout evidence. None substitutes for live pgx/RLS, actual collector/store/device/recipient/browser failure-to-recovery exercises, power-loss/disk/backpressure tests or enterprise load. Per-rule evidence-gap detection is now separately implemented; dynamic thresholds, discovered dependencies and anomaly/root-cause intelligence remain unfinished. Optional [monotonic counter-rate implementation](METRIC_COUNTER_RATES.md) now has separate evidence; real source semantics remain unqualified.
 
 Final [verification evidence](../artifacts/verification/metric-conditions-020.json): 267 top-level backend race cases passed/eight conditional skips, 11 focused numeric cases, 35 frontend cases, seven API contracts and strict builds/vet. Native actual-TSX fixture screenshots were inspected at 900/320 pixels. These results preserve the live qualification limits above.

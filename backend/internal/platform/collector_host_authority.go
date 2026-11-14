@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"noc.local/platform/internal/dbschema"
 	"strconv"
 	"strings"
 	"time"
@@ -319,7 +320,7 @@ func (s *Server) captureCollectorHostAuthority(ctx context.Context, t *Tx, row O
 		}
 	}
 	var installation string
-	schema := 20
+	schema := dbschema.Current
 	if t.sql != nil {
 		if err := t.sql.QueryRow(ctx, "SELECT id,(SELECT max(version) FROM schema_migrations) FROM installation_identity WHERE singleton").Scan(&installation, &schema); err != nil {
 			return out, err

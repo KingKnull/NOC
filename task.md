@@ -1,5 +1,9 @@
 # AETHER ATLAS — project task status
 
+14 November audit: use the [current project gap audit](docs/PROJECT_GAP_AUDIT.md) for closure order. Current-schema backup/recovery has a [Go/SQL compatibility blocker](docs/RECOVERY_SCHEMA_COMPATIBILITY.md); it remains implementation work before live restore qualification. No release gate is closed by this documentation review.
+
+Latest increment: 14 November 2026. Optional approved [monotonic counter rates](docs/METRIC_COUNTER_RATES.md) now use exact uint64 baselines and rational threshold decisions in the shared live/backtest engine, preserve exact evidence, show null unobserved intervals and support guided scale authoring. Consolidated verification is pending (`artifacts/verification/counter-rates-021.json`); [scoped browser evidence](artifacts/verification/counter-rates-browser-021.json). No dependency or migration is introduced; real source units/device semantics, installed qualification and the full roadmap remain open.
+
 **Infrastructure Intelligence Platform**  
 **See Everything. Understand Everything. Control Everything.**
 
@@ -42,6 +46,8 @@ Checked items below mean the described code or artifact exists. They do not mean
 The [Enterprise Feature Gap Register v1.0](docs/ENTERPRISE_FEATURE_GAP_REGISTER.md) consolidates 309 capabilities with stable IDs, missing work, acceptance, priorities and full JSON/CSV dependency/security/API/evidence records. It preserves all original requirements and acceptance gates; all full-scope qualification remains open. Use its P0/P1/P2/P3 ordering with the [execution gates](docs/EXECUTION_ROADMAP.md).
 
 ## Finished implementation and artifacts
+
+- [x] Optional monotonic counter-rate policy, exact uint64/rational live/backtest semantics, original evidence and null baselines/resets/gaps; guided editor and forged-arithmetic/report checks. [Runbook](docs/METRIC_COUNTER_RATES.md), Consolidated verification is pending (`artifacts/verification/counter-rates-021.json`); [scoped browser evidence](artifacts/verification/counter-rates-browser-021.json); real units/device reset/rollover and installed qualification remain open.
 
 - [x] Offline declared telemetry workload model: exact retry/admission/cardinality/burst costs, outage/WAL/shared-disk budgets and recovery after live arrivals; private exclusive reports and actual CLI 0/1/2 checks. [Acceptance](docs/TELEMETRY_WORKLOAD_MODEL.md), [evidence](artifacts/verification/telemetry-workload-021.json). Measured capacity, hard quotas and enterprise qualification remain open.
 - [x] Guided numeric-policy editor and current-source draft validation: exact tags, explicit finite thresholds/strict hysteresis/sampled delays/freshness, independent gap alarms, canonical review/Go hash interoperability and retained draft/rebind/obsolete-response/duplicate-submit safeguards. Structural validation changes no policy/detector/alert/audit/paging records; independent approval remains separate. [Runbook](docs/METRIC_CONDITIONS.md), [evidence](artifacts/verification/numeric-policy-editor-020.json); sample preview/backtest, native browser and live plugin/identity/unit commissioning remain open.
@@ -146,7 +152,7 @@ Detailed implementation evidence: [build status](docs/BUILD_STATUS.md), [brandin
 - [ ] Finish B-41: measured storage/outage/backpressure budgets, safe expired/rejected-backlog repair, staged config deployment/acknowledgement/rollback and raw telemetry retention/backup/capacity qualification.
 - [ ] Qualify the oldest local queued-sample age and outage/drain envelope separately from newest accepted-source freshness; execute the prepared collector DOM lifecycle cases on a permitted browser host. Qualify the implemented configuration/profile/credential-replacement and whole-domain rollback schedules with live concurrent PostgreSQL/RLS/transport. External store writes remain outside the operational transaction.
 - [ ] Add reviewed per-VM/host/interface asset discovery and mapping; resource appearance/disappearance, migration and host/cluster relationships.
-- [ ] Qualify approved CPU/disk/probe numeric policies and optional evidence-gap alarms against real units, identities, disappearance/untrusted evidence and device failures/recovery. Qualify the implemented guided editor/structural validation; add real-sample preview/backtest, compound/enum logic and counter-rate semantics. Deterministic threshold/hysteresis/window and selected-value gap code is implemented; heartbeat/sample coverage and device/service availability remain separate.
+- [ ] Qualify approved CPU/disk/probe numeric policies and optional evidence-gap alarms against real units, identities, disappearance/untrusted evidence and device failures/recovery. Qualify the implemented guided editor/structural validation; qualify the implemented operator-supplied historical backtest and exact monotonic counter-rate semantics; add compound/enum logic. Deterministic threshold/hysteresis/window and selected-value gap code is implemented; heartbeat/sample coverage and device/service availability remain separate.
 - [ ] Implement network scanning, LLDP/CDP neighbors and ARP/MAC-derived discovery/topology.
 - [ ] Decide and implement a NOC-owned endpoint agent if required; the current collector is third-party Telegraf.
 - [ ] Add Hyper-V, Proxmox/KVM and Docker/Kubernetes discovery/coverage; public-cloud coverage is optional for a deployment that uses it.

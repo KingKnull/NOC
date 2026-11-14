@@ -56,7 +56,7 @@ with tempfile.TemporaryDirectory(prefix="noc-preservation-smoke-") as temporary:
     originals,current=[],[]
     for n in (1,2):
         w=dict(id=ident(n),name=f"Fixture preserved domain {n}",state="active",version=1,archived_at="",retention_until="")
-        payload=dict(schema_version=1,database_schema=20,installation_id=ident(10),capture_id=ident(20+n),captured_at=earlier,captured_by=ident(30+n),reason="Synthetic metadata only",source_cursor=5,workspace=w,members=[dict(user_id=ident(30+n),identity_hash=sha(f"identity-{n}".encode()),active=True,role="admin",sites=[])],credentials=[],policies=[],holds=[],runs=[],history=[],ledger=[])
+        payload=dict(schema_version=1,database_schema=21,installation_id=ident(10),capture_id=ident(20+n),captured_at=earlier,captured_by=ident(30+n),reason="Synthetic metadata only",source_cursor=5,workspace=w,members=[dict(user_id=ident(30+n),identity_hash=sha(f"identity-{n}".encode()),active=True,role="admin",sites=[])],credentials=[],policies=[],holds=[],runs=[],history=[],ledger=[])
         raw=sign("noc.retention-checkpoint",payload,"checkpoint")
         (checkpoint_directory/f"{ident(n)}.json").write_bytes(raw)
         originals.append(w)
@@ -68,8 +68,8 @@ with tempfile.TemporaryDirectory(prefix="noc-preservation-smoke-") as temporary:
     tool=tool_directory/"pg_restore"
     tool.write_text('#!/bin/sh\n[ "$1" = --list ] && [ "$2" = /proc/self/fd/3 ] || exit 2\nIFS= read -r data < /proc/self/fd/3\n[ "$data" = PGDMPSYNTHETIC_METADATA_FIXTURE_NOT_A_DATABASE_BACKUP ] || exit 3\n')
     tool.chmod(0o700)
-    backup=dict(schema_version=1,kind="noc.logical-backup-source",id=ident(40),installation_id=ident(10),database_schema=20,database="synthetic_original",cluster_id="1",postgresql_version=170000,wal_at_snapshot="0/A",started_at=earlier,completed_at=completed,captured_by="offline_fixture",archive_sha256=sha(archive),archive_size=len(archive),workspaces=originals,data=dict(schema_sha256=sha(b"schema fixture"),tables=[dict(name="workspaces",rows=2,sha256=sha(b"raw row fixture"))]))
-    installation=dict(schema_version=1,kind="noc.installation-recovery-source",id=ident(41),installation_id=ident(10),database_schema=20,captured_at=earlier,captured_by="offline_fixture",reason="Synthetic current metadata",workspaces=current)
+    backup=dict(schema_version=1,kind="noc.logical-backup-source",id=ident(40),installation_id=ident(10),database_schema=21,database="synthetic_original",cluster_id="1",postgresql_version=170000,wal_at_snapshot="0/A",started_at=earlier,completed_at=completed,captured_by="offline_fixture",archive_sha256=sha(archive),archive_size=len(archive),workspaces=originals,data=dict(schema_sha256=sha(b"schema fixture"),tables=[dict(name="workspaces",rows=2,sha256=sha(b"raw row fixture"))]))
+    installation=dict(schema_version=1,kind="noc.installation-recovery-source",id=ident(41),installation_id=ident(10),database_schema=21,captured_at=earlier,captured_by="offline_fixture",reason="Synthetic current metadata",workspaces=current)
     bRaw,iRaw=sign("noc.logical-backup-manifest",backup,"backup"),sign("noc.installation-recovery-manifest",installation,"installation")
     bPath,iPath=directory/"backup-manifest.json",root/"installation.json"
     bPath.write_bytes(bRaw);iPath.write_bytes(iRaw)
@@ -92,7 +92,7 @@ with tempfile.TemporaryDirectory(prefix="noc-preservation-smoke-") as temporary:
     verify_args[verify_args.index("--expected-sha256")+1]=sha(pRaw)
     run("preservation-verify",*verify_args)
     pOrigins=[*origins,"--preservation-manifest",preservation_path,"--preservation-key",keys["preservation"][1],"--expected-preservation-sha256",sha(pRaw)]
-    inspection=dict(schema_version=1,kind="noc.current-content-restore-check",scope=capture["scope"],preservation_sha256=sha(pRaw),installation_manifest_sha256=sha(iRaw),inspection=dict(id=ident(42),schema_version=1,kind="noc.logical-restore-check",backup_id=ident(40),backup_sha256=sha(bRaw),installation_id=ident(10),database_schema=20,target_database="synthetic_isolated",target_cluster_id="1",checked_at=at,checked_by="offline_fixture_no_restore",tables=1,data_verified=True,restore_executed=False,release_supported=False),current_snapshot_verified=True,release_supported=False)
+    inspection=dict(schema_version=1,kind="noc.current-content-restore-check",scope=capture["scope"],preservation_sha256=sha(pRaw),installation_manifest_sha256=sha(iRaw),inspection=dict(id=ident(42),schema_version=1,kind="noc.logical-restore-check",backup_id=ident(40),backup_sha256=sha(bRaw),installation_id=ident(10),database_schema=21,target_database="synthetic_isolated",target_cluster_id="1",checked_at=at,checked_by="offline_fixture_no_restore",tables=1,data_verified=True,restore_executed=False,release_supported=False),current_snapshot_verified=True,release_supported=False)
     inspection_source,inspection_path=root/"inspection-source.json",root/"inspection.json"
     inspection_source.write_bytes(canonical(inspection))
     run("preservation-restore-seal","--source",inspection_source,"--key",keys["inspection"][0],"--output",inspection_path,*pOrigins)

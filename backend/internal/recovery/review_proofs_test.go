@@ -4,6 +4,7 @@ import (
 	"crypto/ed25519"
 	"crypto/rand"
 	"encoding/json"
+	"noc.local/platform/internal/dbschema"
 	"strings"
 	"testing"
 	"time"
@@ -23,14 +24,14 @@ func restoreFixture(t *testing.T) (RestoreCheck, VerifiedBackup) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return RestoreCheck{SchemaVersion: 1, Kind: "noc.logical-restore-check", ID: "40000000-0000-4000-8000-000000000001", BackupID: b.ID, BackupSHA256: v.SHA256, InstallationID: b.InstallationID, DatabaseSchema: 20, TargetDatabase: "isolated", TargetClusterID: "12345678", CheckedAt: time.Now().UTC().Add(-30 * time.Minute).Format(time.RFC3339Nano), CheckedBy: "recovery_owner", Tables: len(b.Data.Tables), DataVerified: true}, v
+	return RestoreCheck{SchemaVersion: 1, Kind: "noc.logical-restore-check", ID: "40000000-0000-4000-8000-000000000001", BackupID: b.ID, BackupSHA256: v.SHA256, InstallationID: b.InstallationID, DatabaseSchema: dbschema.Current, TargetDatabase: "isolated", TargetClusterID: "12345678", CheckedAt: time.Now().UTC().Add(-30 * time.Minute).Format(time.RFC3339Nano), CheckedBy: "recovery_owner", Tables: len(b.Data.Tables), DataVerified: true}, v
 }
 func reviewFixture() ReviewSource {
 	i := installationFixture()
 	at := time.Now().UTC().Add(-10 * time.Minute).Format(time.RFC3339Nano)
 	h := evidence.Hash([]byte("independently held origin"))
-	reference := RestoreCheck{SchemaVersion: 1, Kind: "noc.logical-restore-check", ID: "40000000-0000-4000-8000-000000000090", BackupID: backupFixture().ID, BackupSHA256: h, InstallationID: i.InstallationID, DatabaseSchema: 20, TargetDatabase: "original_reference", TargetClusterID: "12345678", CheckedAt: at, CheckedBy: "reference_inspector", Tables: 1, DataVerified: true}
-	return ReviewSource{SchemaVersion: 3, Kind: "noc.recovery-review-source", ID: "40000000-0000-4000-8000-000000000010", Scope: ReviewScope, InstallationID: i.InstallationID, DatabaseSchema: 20, RecoveryID: "40000000-0000-4000-8000-000000000011", RecoveryStartedAt: at, GateReceiptSHA256: h, BackupID: backupFixture().ID, BackupSHA256: h, InstallationManifestSHA256: h, RestoreID: "40000000-0000-4000-8000-000000000012", RestoreManifestSHA256: h, PreservationManifestSHA256: h, PreservationRestoreSHA256: h, CurrentSnapshotVerified: true, StorageID: "40000000-0000-4000-8000-000000000013", StorageManifestSHA256: h, StorageKeyID: h, TargetDatabase: "isolated", TargetClusterID: "12345678", CapturedAt: at, CapturedBy: "review_owner", Reason: "Independent metadata review", Workspaces: []ReviewedWorkspace{{CurrentWorkspace: i.Workspaces[0], TargetState: "suspended", TargetVersion: 2, TargetCursor: 5, AccessReceiptID: "40000000-0000-4000-8000-000000000014", AccessReceiptSHA256: h, EvidenceReceiptID: "40000000-0000-4000-8000-000000000015", EvidenceReceiptSHA256: h}}, Data: backupFixture().Data, OriginalRows: OriginalRowsCheck{Scope: OriginalRowsScope, Reference: reference, Tables: 1, OriginalRows: 1, Prefixes: []RetainedPrefix{}, ContentVerified: true}}
+	reference := RestoreCheck{SchemaVersion: 1, Kind: "noc.logical-restore-check", ID: "40000000-0000-4000-8000-000000000090", BackupID: backupFixture().ID, BackupSHA256: h, InstallationID: i.InstallationID, DatabaseSchema: dbschema.Current, TargetDatabase: "original_reference", TargetClusterID: "12345678", CheckedAt: at, CheckedBy: "reference_inspector", Tables: 1, DataVerified: true}
+	return ReviewSource{SchemaVersion: 3, Kind: "noc.recovery-review-source", ID: "40000000-0000-4000-8000-000000000010", Scope: ReviewScope, InstallationID: i.InstallationID, DatabaseSchema: dbschema.Current, RecoveryID: "40000000-0000-4000-8000-000000000011", RecoveryStartedAt: at, GateReceiptSHA256: h, BackupID: backupFixture().ID, BackupSHA256: h, InstallationManifestSHA256: h, RestoreID: "40000000-0000-4000-8000-000000000012", RestoreManifestSHA256: h, PreservationManifestSHA256: h, PreservationRestoreSHA256: h, CurrentSnapshotVerified: true, StorageID: "40000000-0000-4000-8000-000000000013", StorageManifestSHA256: h, StorageKeyID: h, TargetDatabase: "isolated", TargetClusterID: "12345678", CapturedAt: at, CapturedBy: "review_owner", Reason: "Independent metadata review", Workspaces: []ReviewedWorkspace{{CurrentWorkspace: i.Workspaces[0], TargetState: "suspended", TargetVersion: 2, TargetCursor: 5, AccessReceiptID: "40000000-0000-4000-8000-000000000014", AccessReceiptSHA256: h, EvidenceReceiptID: "40000000-0000-4000-8000-000000000015", EvidenceReceiptSHA256: h}}, Data: backupFixture().Data, OriginalRows: OriginalRowsCheck{Scope: OriginalRowsScope, Reference: reference, Tables: 1, OriginalRows: 1, Prefixes: []RetainedPrefix{}, ContentVerified: true}}
 }
 
 func TestRestoreSignatureIndependentTrustBackupBindingAndProvenance(t *testing.T) {

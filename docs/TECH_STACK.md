@@ -12,11 +12,11 @@ Use an installable Linux application suite with a Go modular monolith, separatel
 | UI | React, TypeScript, Vite | Bundled SPA assets served from the local HTTPS origin |
 | Navigation/data/tables | TanStack Router, Query and Table | URL-preserved views, bounded server queries and virtualized operational tables |
 | Components/charts | Tailwind, accessible Radix primitives, Apache ECharts | Consistent interaction and evidence charts; React Flow for v1 topology |
-| API/workers/CLI | Go, chi, pgx, sqlc, goose | Domain logic, connectors, explicit SQL/migrations and planned `nocctl` administration |
+| API/workers/CLI | Go and pgx; chi/sqlc/goose are planned choices | Domain logic, standard-library HTTP routing, explicit SQL/migrations and implemented `nocctl` foundation |
 | Operational database | PostgreSQL 17 initial qualification | Workspace RLS, entities, receipts/jobs/outbox and audit; HA/PITR separately configured |
 | Default production database HA | Patroni with three etcd voters, unless an approved existing local HA service is used | Quorum, controlled promotion and fencing; qualify operational recovery before production |
-| Ephemeral shared state | Redis | Shared token buckets and bounded caches; no authoritative incident or paging state |
-| Default production Redis HA | Primary/replica with three Sentinel voters, unless an approved existing local service is used | Supported failover and conservative admission during counter/state uncertainty |
+| Ephemeral shared state | Redis is proposed; no current application integration | Current telemetry admission uses PostgreSQL; any future shared cache/limit role needs an explicit contract |
+| Redis HA if included in the release | Primary/replica with three Sentinel voters, or an approved existing local service | Implement the claimed role, then qualify failover and conservative admission during uncertainty |
 | Network monitoring | Telegraf | Approved host/vSphere/SNMP/probe templates, independent enrollment and heartbeat/sample alarms |
 | Time-series samples | Local VictoriaMetrics | Authenticated scoped ingestion/queries; raw numeric history kept outside operational PostgreSQL |
 | Identity | Local Keycloak; approved on-premises OIDC alternative | Local accounts, MFA, AD/LDAP federation; application owns scoped authorization |
@@ -26,9 +26,9 @@ Use an installable Linux application suite with a Go modular monolith, separatel
 | Objects/backups | Existing local S3-compatible storage or approved NAS/storage appliance | Authorized evidence/export objects and isolated encrypted recovery copies |
 | Delivery | Signed OCI archives and offline release manifest | Importable images, checksums, SBOM, migration compatibility and offline upgrade |
 | Hosting | Local Linux containers; Compose in development | Known, maintainable topology; redundant VM/physical hosts for production |
-| Verification | Go tests/race detector, Vitest, Playwright and k6 | Domain, integration, isolation, browser, offline, failure and load evidence |
+| Verification | Go tests/race detector, Python checks, Node test runner and Playwright; k6 is proposed | Domain, integration, isolation, browser, offline, failure and load evidence |
 
-The current implementation uses Go 1.26.10 with the standard-library HTTP router, pgx and explicit SQL migrations; React 19.2.0, TypeScript 5.9.3 and Vite 7.3.7 with a pinned npm lockfile; and PostgreSQL 17. The `nocctl` administration CLI, API/workers, development launcher and commissioning configuration generator exist. Strict frontend checking, production builds and backend compilation pass. The table includes planned libraries and supporting services: chi/sqlc/goose, TanStack, Radix/Tailwind/ECharts and Redis are not current application dependencies. Do not add them solely to match the architecture table.
+Source checked on 14 November 2026: the current implementation uses Go with the standard-library HTTP router, pgx and explicit SQL migrations 001–021; React 19.2.0, TypeScript 5.9.3 and Vite 7.3.7 with a pinned npm lockfile; and PostgreSQL 17. The documented build toolchain is Go 1.26.10; `go.mod` declares Go 1.26.0. The `nocctl` administration CLI, API/workers, development launcher and commissioning configuration generator exist. Earlier verification records report strict frontend checking, production builds and backend compilation; this source review did not rerun them. The table includes planned libraries and supporting services: chi/sqlc/goose, TanStack, Radix/Tailwind/ECharts, Redis, OpenBao, Grafana and Alertmanager are not current application integrations. Compose includes Keycloak and optional Prometheus/VictoriaMetrics profiles, which remain uncommissioned. Do not add services solely to match the architecture table. See the [current gap audit](PROJECT_GAP_AUDIT.md) and [recovery schema mismatch](RECOVERY_SCHEMA_COMPATIBILITY.md).
 
 Signed bundle code exists, but a clean disconnected installation, production installer, approved image digests and the complete compatibility matrix remain unqualified. Ubuntu 24.04/PostgreSQL 17 are initial qualification choices. New Telegraf/VictoriaMetrics code is partial integration work; it requires commissioning before operational support is claimed.
 

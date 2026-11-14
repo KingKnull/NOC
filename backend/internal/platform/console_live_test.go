@@ -1,0 +1,72 @@
+package platform
+
+import (
+	"context"
+	"fmt"
+	"net/http/httptest"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"testing"
+	"time"
+)
+
+// Runs the built console against the actual API and a disposable PostgreSQL
+// runtime role. Browser requests are never fulfilled by API mocks.
+func TestConsoleLivePGXBrowserKeyboardReloadAndAccessibility(t *testing.T) {
+	if os.Getenv("NOC_TEST_CONSOLE_LIVE") != "disposable-lab" {
+		t.Skip("explicit console disposable-lab opt-in absent")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	defer cancel()
+	origin, err := monitoringLoopAdmin(os.Getenv("NOC_TEST_ADMIN_URL"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	store, _ := monitoringLoopDatabase(t, ctx, os.Getenv("NOC_TEST_ADMIN_URL"), origin)
+	owner := *origin
+	owner.Path = "/" + store.Pool.Config().ConnConfig.Database
+	auth := NewAuth(store)
+	root, err := filepath.Abs("../../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	password := Token()
+	cfg := Config{Dev: true, Seed: true, AuthMode: "local", DatabaseURL: owner.String(),
+		BootstrapUsername: BootstrapUser, BootstrapPassword: password,
+		FrontendDir: filepath.Join(root, "frontend", "dist"), PublicURL: "https://127.0.0.1"}
+	if _, err := os.Stat(filepath.Join(cfg.FrontendDir, "index.html")); err != nil {
+		t.Fatal("build console assets before live browser acceptance")
+	}
+	if err := Bootstrap(ctx, cfg, store, auth); err != nil {
+		t.Fatal("disposable browser identity bootstrap failed", err)
+	}
+	s, err := NewServer(ctx, cfg, store, auth)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := Seed(ctx, s); err != nil {
+		t.Fatal("labeled browser training records failed", err)
+	}
+	api := httptest.NewTLSServer(s)
+	defer api.Close()
+	s.Config.PublicURL = api.URL
+	secret := filepath.Join(t.TempDir(), "browser-password")
+	if err := os.WriteFile(secret, []byte(password), 0600); err != nil {
+		t.Fatal(err)
+	}
+	node := os.Getenv("NOC_NODE")
+	if node == "" {
+		node = "/home/maverick/.nvm/versions/node/v24.16.0/bin/node"
+	}
+	cmd := exec.CommandContext(ctx, node, filepath.Join(root, "frontend", "scripts", "live-console.mjs"))
+	cmd.Dir = root
+	cmd.Env = append(os.Environ(), "NOC_UI_BASE_URL="+api.URL,
+		"NOC_UI_USERNAME="+BootstrapUser, "NOC_UI_PASSWORD_FILE="+secret,
+		"NOC_UI_WORKSPACE="+CoreWorkspace)
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("live browser failed: %s", out)
+	}
+	fmt.Print(string(out))
+}

@@ -1,5 +1,7 @@
 # Recovery evidence reconciliation
 
+14 November compatibility check: the current migration set ends at 021, while Go backup/recovery checks still require 020 and updated SQL gates require 021. The workflow below describes its original schema-020 scope and cannot qualify current-schema recovery. See the [compatibility blocker](RECOVERY_SCHEMA_COMPATIBILITY.md) before using these procedures.
+
 Implementation 0.1.0 · schema 020 · partial F-044. The isolated recovery path now restores signed retention policies, holds, cleanup runs, history and deletion ledger, and reapplies exact historical inventory body compactions. The installation remains quarantined. **Independent operational release and complete backup/PITR verification are still required and are not implemented by this command.** See [quarantine and access](RECOVERY_QUARANTINE.md).
 
 ## Prerequisites and command

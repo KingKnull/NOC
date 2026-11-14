@@ -1,5 +1,7 @@
 # Encrypted backup storage and independent key recovery
 
+14 November compatibility check: the current migration set ends at 021, while Go backup/recovery checks still require 020 and updated SQL gates require 021. The workflow below describes its original schema-020 scope and cannot qualify current-schema recovery. See the [compatibility blocker](RECOVERY_SCHEMA_COMPATIBILITY.md) before using these procedures.
+
 Schema 020 now implements an encrypted storage layer for [signed logical backups](BACKUP_AND_RESTORE_PROOFS.md). It uses trusted local GnuPG tools to create standard OpenPGP symmetric AES256 files, verifies a decrypt-to-hash round trip, and binds the ciphertext, recovery key identity and original signed snapshot in a separately signed storage manifest. Database restoration and operational release remain separate recovery gates.
 
 The implementation uses GnuPG rather than a custom encryption algorithm/container. Storage manifests retain the existing Ed25519 recovery-proof signature format with a distinct `noc.encrypted-backup-manifest` domain. No database migration or runtime API permission is added.

@@ -2,6 +2,7 @@ package evidence
 
 import (
 	"fmt"
+	"noc.local/platform/internal/dbschema"
 	"sort"
 )
 
@@ -286,10 +287,10 @@ func BuildPlan(v Verified, t Target) (Plan, error) {
 	return out, nil
 }
 
-// Schemas 019/020 add recovery fencing/import receipts without changing schema
-// 018 retention proofs. No earlier or future migration bridge is implied.
+// Schemas 019–021 add fencing, imports and admission metadata without changing
+// schema-018 retention proofs. Full backup restore uses an exact schema match.
 func RecoverySchemaCompatible(source, target int) bool {
-	return source >= 18 && source <= 20 && target >= source && target <= 20
+	return dbschema.CheckpointCompatible(source, target)
 }
 func commonRole(a, b string) string {
 	if a == b {

@@ -1,6 +1,6 @@
 # Numeric-policy historical preview and backtest
 
-Implemented bounded simulation; operational qualification remains open. This completes the historical rule-preview implementation within the guided [numeric-policy editor](METRIC_CONDITIONS.md). It does not qualify the real monitoring loop, supported device/plugin versions, source authenticity, units, counter semantics or enterprise release.
+Implemented bounded simulation; operational qualification remains open. This completes the historical rule-preview implementation within the guided [numeric-policy editor](METRIC_CONDITIONS.md). It does not qualify the real monitoring loop, supported device/plugin versions, source authenticity, units, real counter semantics or enterprise release. Explicit [monotonic counter-rate rules](METRIC_COUNTER_RATES.md) now share live uint64/rational arithmetic and disclose null baselines, resets and stale intervals; supplied-value rules remain compatible.
 
 The current detector already provides exact resource identity, inclusive thresholds, strict hysteresis, sampled firing/recovery windows and independent selected-value evidence-gap alarms. The implementation extracts sampled advancement and gap timing into shared engines, preserving live transactional alert/audit/paging effects while supplying private simulated effects for historical replay. No database migration or dependency is introduced by this endpoint.
 

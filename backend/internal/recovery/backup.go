@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"noc.local/platform/internal/dbschema"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -195,8 +196,8 @@ func captureBackup(ctx context.Context, dsn string, o BackupOptions, run dumpRun
 	if err = tx.QueryRow(ctx, `SELECT gen_random_uuid(),i.id,current_database(),current_user,clock_timestamp(),current_setting('server_version_num')::integer,NOT pg_is_in_recovery(),(SELECT max(version) FROM schema_migrations),(SELECT count(*) FROM schema_migrations) FROM installation_identity i WHERE singleton`).Scan(&out.ID, &out.InstallationID, &out.Database, &out.CapturedBy, &start, &out.PostgreSQLVersion, &primary, &out.DatabaseSchema, &schemaCount); err != nil {
 		return out, err
 	}
-	if !primary || out.DatabaseSchema != 20 || schemaCount != 20 || out.PostgreSQLVersion < 170000 || out.PostgreSQLVersion >= 180000 {
-		return out, fmt.Errorf("supported normal PostgreSQL 17/schema 020 primary required")
+	if !primary || out.DatabaseSchema != dbschema.Current || schemaCount != dbschema.Current || out.PostgreSQLVersion < 170000 || out.PostgreSQLVersion >= 180000 {
+		return out, fmt.Errorf("supported normal PostgreSQL 17/schema 021 primary required")
 	}
 	if err = tx.QueryRow(ctx, `SELECT system_identifier::text FROM pg_control_system()`).Scan(&out.ClusterID); err != nil {
 		return out, err
