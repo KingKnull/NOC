@@ -15,6 +15,7 @@ import (
 type JournalInput struct {
 	ID             string   `json:"id" yaml:"id"`
 	Units          []string `json:"units" yaml:"units"`
+	AllUnits       bool     `json:"all_units,omitempty" yaml:"all_units,omitempty"`
 	Since          string   `json:"since" yaml:"since"`
 	Mode           string   `json:"mode" yaml:"mode"`
 	JournalctlPath string   `json:"journalctl_path" yaml:"journalctl_path"`

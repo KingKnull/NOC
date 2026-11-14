@@ -47,7 +47,7 @@ try {
     await page.screenshot({ path: resolve(output, `network-${width}.png`), fullPage: true });
     checks.push({ name: `responsive_${width}`, passed: true });
   }
-  const disclosure = page.getByText("Receipt and fingerprint", { exact: true });
+  const disclosure = page.getByText("Receipt and fingerprint", { exact: true }).first();
   await disclosure.focus(); await page.keyboard.press("Enter");
   assert.equal(await disclosure.evaluate((e) => e.parentElement.open), true);
   checks.push({ name: "keyboard_original_disclosure", passed: true });

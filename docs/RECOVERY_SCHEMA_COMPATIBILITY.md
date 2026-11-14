@@ -1,6 +1,24 @@
 # Recovery schema compatibility and integrity
 
-Current-source reconciliation: 14 November 2026. The earlier schema-020/021 blocker below is historical. At the start of the recovery implementation check, embedded migrations and `dbschema.Current` declared schema024. Discovery advanced it to025; migration026 adds the previously rejected log admission scopes; independent native enrollment migration027 advances the current source to027. Each step retains its declared additive checkpoint compatibility and advances SQL quarantine/evidence-import complete-ledger guards together. Read the common declaration and applied migration set before using a recovery artifact. The executed schema025 backup/restore evidence below retains its original boundary and does not qualify a schema027 backup.
+Current source declares schema **030**. The [FIM integration report](reports/SENTINEL-FILE-INTEGRITY.md)
+records actual029→030 upgrade/replay and schema030 encrypted PostgreSQL archive/restore
+of FIM receipts, reviewed snapshots and baseline pointers alongside existing software
+and certificate history. Recovery001 passes19 race events/zero skips and restored
+immutable fences. Complete ledger/checkpoint/SQL recovery guards advance together.
+Unusable SQL original/key references do not qualify actual endpoint/original/VM/VL
+restore. The prior029 proof retains its original schema and scope.
+
+Schema029 historical evidence: The [software inventory report](reports/SENTINEL-SOFTWARE-INVENTORY.md)
+records actual 028→029 upgrade/replay and schema029 encrypted PostgreSQL archive/restore
+of typed receipts, reviewed snapshots and publication pointers. Complete ordered
+migration admission and current SQL recovery guards advance together. Native SQL fixture
+references are explicitly unusable; this does not qualify actual endpoint/original-key
+or VictoriaMetrics/VictoriaLogs restoration. All older schema proofs retain their
+original scope.
+
+Current-source reconciliation: 14 November 2026. The earlier schema-020/021 blocker below is historical. At the start of the recovery implementation check, embedded migrations and `dbschema.Current` declared schema024. Discovery advanced it to025; migration026 adds previously rejected log admission scopes; native enrollment027 and certificate history028 advance the current source to028. Each step retains its declared additive checkpoint compatibility and advances SQL quarantine/evidence-import complete-ledger guards together. Read the common declaration and applied migration set before using a recovery artifact. The executed schema025 evidence below retains its original boundary; [the schema028 certificate-history report](reports/RECOVERY-CERTIFICATE-HISTORY-028.md) provides independent current-schema database archive/restore evidence.
+
+Schema028 verification passed actual encrypted PostgreSQL archive/restore with active/retired/pending native certificate history and exact old-fingerprint sample receipt metadata, complete migration-ledger readiness and PGX recovery fences. Its final installed race run passed22 test/subtest events with0 skips; full schema/recovery races passed129 events with0 skips; three actual standalone SQL upgrade/fingerprint/guard checks and scoped vet passed. This proves the report's declared database boundary and preserves earlier evidence. Endpoint identity/outbox/original keys and actual metric/log store restoration remain unverified here; native and full multi-store recovery remain UNQUALIFIED.
 
 The [log receipt verification](reports/SENTINEL-LOG-RECEIPTS.md) runs actual non-owner PostgreSQL27 receipt/restart/RLS behavior and separately tests a true025→026 quota upgrade, unchanged metric balances and idempotent026 recovery-guard bridging. Source006 schema/recovery race tests pass with live backup and GnuPG cases explicitly skipped. It does not establish schema027 multi-store backup/restore or production recovery acceptance.
 

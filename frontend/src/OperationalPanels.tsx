@@ -8,6 +8,7 @@ import {
   type WorkspaceLifecycle,
 } from "./api";
 import { Icon } from "./icons";
+import { ClosureMetrics, validClosureReport } from "./IncidentClosureSummary";
 
 export function LifecyclePanel({
   base,
@@ -263,10 +264,13 @@ export function ReportsPanel({
         params.set("to", new Date(`${to}:00Z`).toISOString());
       }
       const path = `${base}/reports/${kind}?${params}`;
-      if (format === "json")
-        setReport(
-          await request<OperationalReport>(path, { signal: abort.signal }),
-        );
+      if (format === "json") {
+        setReport(null);
+        const result = await request<OperationalReport>(path, { signal: abort.signal });
+        if (abort.signal.aborted || activeRequest.current !== abort) return;
+        if (kind === "incidents" && !validClosureReport(result, { workspace: base.split("/").at(-1)!, site, from: params.get("from")!, to: params.get("to")! })) throw new Error("Incomplete, malformed or mismatched closure evidence. Generate a fresh report.");
+        setReport(result);
+      }
       else {
         const response = await fetch(path, {
           credentials: "same-origin",
@@ -405,8 +409,9 @@ export function ReportsPanel({
             </span>
           </div>
           <p className="measurement-copy">{report.measurement_note}</p>
+          {report.kind === "incidents" && <ClosureMetrics report={report} />}
           <div className="report-metrics">
-            {Object.entries(report.summary).map(([key, value]) =>
+            {Object.entries(report.summary).filter(([key]) => key !== "closure").map(([key, value]) =>
               key === "mean_recorded_acknowledgement_seconds" && value !== null ? (
                 <div className="report-metric" key={key}>
                   <span>Mean recorded acknowledgement seconds</span>
@@ -454,6 +459,7 @@ export function ReportsPanel({
                   <th>
                     {kind !== "coverage" ? "Recorded seconds" : "Binding"}
                   </th>
+                  {kind === "incidents" && <><th>Closure measurement</th><th>Recorded closure seconds</th></>}
                 </tr>
               </thead>
               <tbody>
@@ -496,6 +502,7 @@ export function ReportsPanel({
                         : value(row, "binding_status").replaceAll("_", " ") ||
                           "—"}
                     </td>
+                    {kind === "incidents" && <><td>{value(row, "closure_measurement_status").replaceAll("_", " ")}</td><td>{row.recorded_closure_seconds == null ? "—" : String(row.recorded_closure_seconds)}</td></>}
                   </tr>
                 ))}
               </tbody>

@@ -97,6 +97,32 @@ func TestLoadConfigRejectsUnsafeFiles(t *testing.T) {
 	}
 }
 
+func TestExampleConfigLoads(t *testing.T) {
+	examplePath := filepath.Join("..", "..", "..", "docs", "sentinel", "example.yaml")
+	raw, err := os.ReadFile(examplePath)
+	if err != nil {
+		t.Fatalf("read example configuration: %v", err)
+	}
+	_, expectedHash, err := ParseConfig(raw)
+	if err != nil {
+		t.Fatalf("parse example configuration: %v", err)
+	}
+	protectedPath := filepath.Join(t.TempDir(), "example.yaml")
+	if err := os.WriteFile(protectedPath, raw, 0600); err != nil {
+		t.Fatal(err)
+	}
+	cfg, hash, err := LoadConfig(protectedPath)
+	if err != nil {
+		t.Fatalf("load protected example configuration: %v", err)
+	}
+	if hash != expectedHash {
+		t.Fatalf("loaded example hash changed: %s != %s", hash, expectedHash)
+	}
+	if cfg.SchemaVersion != 1 || cfg.Revision != 1 || !cfg.System.Enabled {
+		t.Fatalf("unexpected example configuration: %+v", cfg)
+	}
+}
+
 func TestOptionalCollectorsPreserveLegacyHashAndRequireExplicitScope(t *testing.T) {
 	cfg, hash, err := ParseConfig([]byte(minimalConfig))
 	// Frozen from the pre-process/service binary recorded in transport phase.

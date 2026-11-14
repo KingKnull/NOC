@@ -1,6 +1,6 @@
 # Native Sentinel control plane
 
-This is the existing Go platform's certificate-bound native endpoint boundary, adopted by [ADR-014](../ARCHITECTURE_DECISIONS.md#adr-014--enrolled-native-sentinel-control-plane). It preserves existing Telegraf/device collection and the React console. Read [deployment](DEPLOYMENT.md), [native protocol](PROTOCOL.md), and the current source before commissioning an installation. The product remains AI-free.
+This is the existing Go platform's certificate-bound native endpoint boundary, adopted by [ADR-014](../ARCHITECTURE_DECISIONS.md#adr-014--enrolled-native-endpoint-transport-and-durable-receipts). It preserves existing Telegraf/device collection and the React console. Read [deployment](DEPLOYMENT.md), [native transport/protocol](TRANSPORT.md), and the current source before commissioning an installation. The product remains AI-free.
 
 ## Trust and enrollment
 
@@ -25,6 +25,7 @@ All operator routes below require the existing session. Mutations also require C
 | `POST /sentinel/enrollments/{id}/approve` | `{}` | Enrollment plus once-only `enrollment_token` and expiry; distinct lead/admin |
 | `GET /sentinel/agents/{id}` | — | Agent plus immutable configuration history; scoped read |
 | `POST /sentinel/agents/{id}/revoke` | `reason` | Revoked agent; lead/admin; no certificate resurrection |
+| `POST /sentinel/agents/{id}/certificates/{request}/recover-issuance` | `previous_sha256`, `csr_sha256`, `reason` | Current scoped lead/admin approves/audits exact existing valid pending issuance after prior expiry; no new certificate or authority; see [recovery runbook](RENEWAL.md#explicit-recovery-of-a-lost-pending-issuance) |
 | `POST /sentinel/agents/{id}/configurations` | `configuration_yaml` | Immutable proposed increasing revision; engineer; required `Idempotency-Key` |
 | `POST /sentinel/agents/{id}/configurations/{revision}/approve` | `{}` | Approved revision and desired agent configuration; distinct lead/admin |
 
@@ -58,6 +59,8 @@ Receipt state `accepted` means durable original plus committed metadata. A bound
 Projection offsets survive restart; leases expire after interrupted work. Revoked, re-scoped, mismatched or unavailable current authority prevents an indexed claim. If authority changes during an external write, that store may have received data before the fenced database commit fails. The receipt remains unconfirmed until subsequent review/retry; no rollback of the external metric store is claimed.
 
 ## Qualification and remaining work
+
+[Frozen schema027 native acceptance](../../artifacts/verification/sentinel-native-installed-027-005.json) passed15 test/subtest events without skips, including actual native client/TLS1.3, non-owner PostgreSQL17, SQL-failure orphan/restart/retry and actual VictoriaMetrics1.154.0 query/value verification. The [integration report](../reports/NATIVE-DISCOVERY-INTEGRATION.md) pins that scope and preserves failed attempts. Concurrent certificate history028 extends current source and requires separate validation; this evidence is not a schema028/full recovery proof.
 
 Source/component evidence must identify its exact source revision/hashes and actual commands/outcomes. Tests with fixture identities establish their local scope; they do not qualify a production IdP, endpoint estate, distribution package, certificate-renewal service, complete monitoring coverage or operational recovery targets. Installed verification separately uses real TLS, a non-owner PostgreSQL17 role and optional commissioned disposable VictoriaMetrics. Consult the source-bound verification artifacts before making claims.
 

@@ -12,22 +12,24 @@ import (
 	"io"
 	"math"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
 	"syscall"
 )
 
-const queueMetadataReserve = 4096
+const queueMetadataReserve = 16384
 const maxEncryptedRecord = MaxSampleBytes + 64
 
 type queueState struct {
-	Format            int    `json:"format"`
-	AgentID           string `json:"agent_id"`
-	CertificateSHA256 string `json:"certificate_sha256"`
-	ProducerID        string `json:"producer_id"`
-	NextSequence      uint64 `json:"next_sequence"`
-	Key               []byte `json:"key"`
+	Format              int      `json:"format"`
+	AgentID             string   `json:"agent_id"`
+	CertificateSHA256   string   `json:"certificate_sha256"`
+	ProducerID          string   `json:"producer_id"`
+	NextSequence        uint64   `json:"next_sequence"`
+	Key                 []byte   `json:"key"`
+	CaptureCertificates []string `json:"capture_certificates,omitempty"`
 }
 
 // Outbox is a single-writer private AES-GCM spool. A successful Enqueue means
@@ -44,6 +46,7 @@ type Outbox struct {
 	fault           error
 	closed          bool
 	capacity        bool
+	accounting      *capacityLedger
 }
 type PendingSample struct {
 	Request   SampleRequest
@@ -54,7 +57,13 @@ type PendingSample struct {
 }
 
 func OpenOutbox(cfg QueueConfig, agentID, certificateSHA256 string) (*Outbox, error) {
-	if !IsUUID(agentID) || !IsSHA256(certificateSHA256) || cfg.MaxEvents < 1 || cfg.MaxEvents > 100000 || cfg.MaxBytes < queueMetadataReserve || cfg.MaxBytes > 16<<30 || cfg.ReserveBytes < 0 || cfg.ReserveBytes > 1<<40 {
+	return OpenOutboxWithHistory(cfg, agentID, certificateSHA256, []string{certificateSHA256})
+}
+
+// Verified identity history permits a restartable metadata-only v1 upgrade.
+// Encrypted records and their captured certificate remain byte-identical.
+func OpenOutboxWithHistory(cfg QueueConfig, agentID, certificateSHA256 string, history []string) (*Outbox, error) {
+	if !IsUUID(agentID) || !validCertificateHistory(history, certificateSHA256) || cfg.MaxEvents < 1 || cfg.MaxEvents > 100000 || cfg.MaxBytes < queueMetadataReserve || cfg.MaxBytes > 16<<30 || cfg.ReserveBytes < 0 || cfg.ReserveBytes > 1<<40 {
 		return nil, ErrQueueIntegrity
 	}
 	dir, lock, err := lockedDirectory(cfg.Directory, "instance.lock")
@@ -64,6 +73,7 @@ func OpenOutbox(cfg QueueConfig, agentID, certificateSHA256 string) (*Outbox, er
 	q := &Outbox{directory: dir, lock: lock, config: cfg, bytes: queueMetadataReserve}
 	fail := func(err error) (*Outbox, error) { q.Close(); return nil, err }
 	raw, err := readPrivateAt(dir, "state.json", queueMetadataReserve)
+	existing := !errors.Is(err, syscall.ENOENT)
 	if errors.Is(err, syscall.ENOENT) {
 		if err = q.walk(func(name string) error {
 			if name != "instance.lock" {
@@ -82,6 +92,10 @@ func OpenOutbox(cfg QueueConfig, agentID, certificateSHA256 string) (*Outbox, er
 			return fail(err)
 		}
 		q.state = queueState{Format: 1, AgentID: agentID, CertificateSHA256: certificateSHA256, ProducerID: producer, NextSequence: 1, Key: key}
+		if len(history) > 1 {
+			q.state.Format = 2
+			q.state.CaptureCertificates = append([]string(nil), history...)
+		}
 		if err = q.persistState(false); err != nil {
 			return fail(err)
 		}
@@ -90,7 +104,7 @@ func OpenOutbox(cfg QueueConfig, agentID, certificateSHA256 string) (*Outbox, er
 			return fail(ErrQueueIntegrity)
 		}
 	}
-	if q.state.Format != 1 || q.state.AgentID != agentID || q.state.CertificateSHA256 != certificateSHA256 || !IsUUID(q.state.ProducerID) || q.state.NextSequence == 0 || len(q.state.Key) != 32 {
+	if q.state.Format != 1 && q.state.Format != 2 || q.state.AgentID != agentID || !validCertificateHistory(q.history(), q.state.CertificateSHA256) || !historyExtends(q.history(), history) || q.state.Format == 1 && len(q.state.CaptureCertificates) != 0 || !IsUUID(q.state.ProducerID) || q.state.NextSequence == 0 || len(q.state.Key) != 32 {
 		return fail(ErrQueueIntegrity)
 	}
 	block, err := aes.NewCipher(q.state.Key)
@@ -135,7 +149,42 @@ func OpenOutbox(cfg QueueConfig, agentID, certificateSHA256 string) (*Outbox, er
 			return fail(err)
 		}
 	}
+	if err = q.adoptHistory(agentID, certificateSHA256, history); err != nil {
+		return fail(err)
+	}
+	q.accounting, err = openCapacityLedger(lock, q.state.Key, agentID, q.state.ProducerID, existing)
+	if err != nil {
+		return fail(errors.Join(ErrQueueIntegrity, err))
+	}
 	return q, nil
+}
+
+func (q *Outbox) history() []string {
+	if q.state.Format == 1 {
+		return []string{q.state.CertificateSHA256}
+	}
+	return q.state.CaptureCertificates
+}
+func (q *Outbox) adoptHistory(agent, current string, history []string) error {
+	if q.state.AgentID != agent || !validCertificateHistory(history, current) || !historyExtends(q.history(), history) {
+		return ErrQueueIntegrity
+	}
+	if q.state.CertificateSHA256 == current {
+		return nil
+	}
+	q.state.Format, q.state.CertificateSHA256, q.state.CaptureCertificates = 2, current, append([]string(nil), history...)
+	if err := q.persistState(true); err != nil {
+		return q.poison(err)
+	}
+	return nil
+}
+func (q *Outbox) AdoptIdentity(i *Identity) error {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	if err := q.check(); err != nil {
+		return err
+	}
+	return q.adoptHistory(i.Enrollment.AgentID, i.CertificateSHA256, i.History())
 }
 
 // walk keeps at most 64 directory entries in memory regardless of backlog.
@@ -199,7 +248,7 @@ func (q *Outbox) load(name string) (*PendingSample, error) {
 		return nil, ErrQueueIntegrity
 	}
 	canonical, err := CanonicalSampleBytes(request)
-	if err != nil || !bytes.Equal(canonical, plain) || request.Sample.Sequence != strconv.FormatUint(seq, 10) || request.Sample.AgentID != q.state.AgentID || request.Sample.ProducerID != q.state.ProducerID || request.Sample.CertificateSHA256 != q.state.CertificateSHA256 {
+	if err != nil || !bytes.Equal(canonical, plain) || request.Sample.Sequence != strconv.FormatUint(seq, 10) || request.Sample.AgentID != q.state.AgentID || request.Sample.ProducerID != q.state.ProducerID || !slices.Contains(q.history(), request.Sample.CertificateSHA256) {
 		return nil, ErrQueueIntegrity
 	}
 	return &PendingSample{Request: request, Canonical: plain, SHA256: PayloadSHA256(plain), name: name, size: int64(len(raw))}, nil
@@ -212,7 +261,23 @@ func (q *Outbox) check() error {
 }
 func (q *Outbox) poison(err error) error {
 	q.fault = errors.Join(ErrQueueIntegrity, err)
+	if q.accounting != nil {
+		state := q.accounting.state
+		state.Uncertain = true
+		q.fault = errors.Join(q.fault, q.accounting.commit(state))
+		// Even a failed accounting write must disclose local uncertainty. The
+		// last synced active marker makes a subsequent restart disclose a gap.
+		q.accounting.state.Uncertain = true
+	}
 	return q.fault
+}
+
+func (q *Outbox) rejectCapacity(sample Sample) error {
+	q.capacity = true
+	if err := q.accounting.reject(len(sample.Measurements)); err != nil {
+		return q.poison(err)
+	}
+	return ErrQueueCapacity
 }
 
 func (q *Outbox) Enqueue(ctx context.Context, sample Sample) (SampleRequest, error) {
@@ -251,16 +316,14 @@ func (q *Outbox) Enqueue(ctx context.Context, sample Sample) (SampleRequest, err
 	encrypted = q.aead.Seal(encrypted, nonce, raw, []byte(name))
 	needed := int64(len(encrypted)) + queueMetadataReserve
 	if q.events >= q.config.MaxEvents || q.bytes+needed > q.config.MaxBytes {
-		q.capacity = true
-		return empty, ErrQueueCapacity
+		return empty, q.rejectCapacity(sample)
 	}
 	var fs syscall.Statfs_t
 	if err = syscall.Fstatfs(int(q.directory.Fd()), &fs); err != nil {
 		return empty, err
 	}
 	if fs.Bsize <= 0 || fs.Bavail > math.MaxInt64/uint64(fs.Bsize) || int64(fs.Bavail)*fs.Bsize < needed+q.config.ReserveBytes {
-		q.capacity = true
-		return empty, ErrQueueCapacity
+		return empty, q.rejectCapacity(sample)
 	}
 	if err = ctx.Err(); err != nil {
 		return empty, err
@@ -293,7 +356,12 @@ func (q *Outbox) Stats() QueueStats {
 	} else if q.capacity || q.events >= q.config.MaxEvents || q.bytes+queueMetadataReserve >= q.config.MaxBytes {
 		state = "capacity"
 	}
-	return QueueStats{Events: q.events, Bytes: q.bytes, MaxEvents: q.config.MaxEvents, MaxBytes: q.config.MaxBytes, State: state}
+	stats := QueueStats{Events: q.events, Bytes: q.bytes, MaxEvents: q.config.MaxEvents, MaxBytes: q.config.MaxBytes, State: state}
+	if q.accounting != nil {
+		accounting := q.accounting.state.report()
+		stats.CapacityAccounting = &accounting
+	}
+	return stats
 }
 func (q *Outbox) Next() (*PendingSample, error) {
 	q.mu.Lock()
@@ -367,5 +435,14 @@ func (q *Outbox) Close() error {
 		return nil
 	}
 	q.closed = true
-	return errors.Join(q.lock.Close(), q.directory.Close())
+	var accountingErr error
+	if q.accounting != nil && q.fault == nil {
+		state := q.accounting.state
+		state.Active = false
+		accountingErr = q.accounting.commit(state)
+		if accountingErr != nil {
+			accountingErr = q.poison(accountingErr)
+		}
+	}
+	return errors.Join(accountingErr, q.lock.Close(), q.directory.Close())
 }

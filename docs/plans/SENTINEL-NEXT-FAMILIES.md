@@ -38,7 +38,7 @@ The [log receipt report](../reports/SENTINEL-LOG-RECEIPTS.md) qualifies only its
 | 7 — P2/P3 | Hardware, network inventory and remaining application profiles | Add only justified supported sources; connect observations to existing reviewed CMDB/topology/IPAM/service dependencies without automatic infrastructure writes |
 | 8 — release gate | Signed least-privilege Linux installation/update/rollback and operating matrix | Packages preserve every supported queue/identity version, offline operation, source ownership, key/cert histories and measured storage/resource/failure behavior |
 
-Engineering urgency here follows the charter; catalogue/release priorities retain their existing meanings. No gate requires production deployment to test a disposable environment. A unavailable lab prerequisite is recorded explicitly, while unrelated safe work may continue under the full-build scope.
+Engineering urgency here follows the charter; catalogue/release priorities retain their existing meanings. No gate requires production deployment to test a disposable environment. An unavailable lab prerequisite is recorded explicitly, while unrelated safe work may continue under the full-build scope.
 
 ## Existing ownership and store routing
 
@@ -91,6 +91,8 @@ The proposed matching receipt binds event ID, agent/producer/stream/sequence, fo
 Operational consumers recheck current agent/site/asset/source/category authority and lease/generation fences at commit. Revocation preserves historical originals while preventing further operational projection. Historical approved configuration may explain queued capture but cannot override a current disabled input/source policy; define this policy consistently for samples, logs and typed events.
 
 ## Certificate renewal and outbox continuity
+
+The schema027 incompatibility and proposals below are historical planning context. [ADR-016](../decisions/SENTINEL_CERTIFICATE_CONTINUITY.md) and the [schema028 process/store report](../reports/SENTINEL-CERTIFICATE-CONTINUITY.md) supersede ordinary issuance/activation and queue continuity with implemented, source-bound manual/startup pilot evidence. Scheduled genuine expiry, CA/expired-unissued recovery and coordinated key/original/store restoration remain open.
 
 ### Present incompatibility
 
@@ -213,11 +215,11 @@ Its acceptance is the continuity matrix above, including non-owner SQL and actua
 
 For each slice retain source revision/file hashes, actual commands/outcomes, environment/toolchains, fixtures vs installed inputs, original/receipt/projection identities, negative authorization traces, migration/restore artifacts and limitations. Track implementation, verification and qualification separately. Package signing, successful compilation, fixture success or a numeric output does not close the Linux release gate.
 
-Documentation record: Implementation **IMPLEMENTED** for this plan; Verification **NOT_RUN** pending local link/policy/diff checks; Qualification **NOT_APPLICABLE** for documentation. Product work above remains unimplemented or subject to the linked scopes, with no new acceptance claim. Parent integration updates the existing registry/status; this delegated slice changes only this document.
+Documentation record: Implementation **IMPLEMENTED** for this plan; Verification **PASSED** for 18 local links/anchors, policy review and whitespace/diff checks; Qualification **NOT_APPLICABLE** for documentation. No application suites were run for this documentation slice. Product work above remains unimplemented or subject to the linked scopes, with no new acceptance claim. Parent integration updates the existing registry/status; this delegated slice changes only this document.
 
 ### Inspection identities
 
-Inspected on 14 November 2026 with HEAD `a197551` and concurrent uncommitted central changes. These hashes identify the inputs used for this plan, not the eventual installed build. Reinspect changed contracts before implementation.
+Inspected on 14 November 2026 with HEAD `a197551` and concurrent uncommitted central changes. These hashes identify the inputs used for this plan, not the eventual installed build. The final hash check found concurrent changes in migration027, `sentinel_native.go`, `client.go` and `logs_collector_contract.go`; their earlier inspection identities are retained rather than presented as current. Reinspect changed contracts before implementation.
 
 | Input | SHA256 at inspection |
 | --- | --- |
@@ -231,3 +233,26 @@ Inspected on 14 November 2026 with HEAD `a197551` and concurrent uncommitted cen
 | `backend/internal/sentinel/client.go` | `99adffc06ca626cdbff114693afec7930107ca569a69b6c74674116e09b15295` |
 | `backend/internal/platform/logs_collector_contract.go` | `e742921eb173d1069dd31285772e413fd44962322e7a93262366707950b423c9` |
 | `docs/decisions/SENTINEL_ENROLLED_LOGS.md` | `b9b8eb62c55c22851f654a45f3af81cadc6f9021119159832df90e83529c020f` |
+
+
+## Software inventory029 implementation update — 15 November 2026
+
+The initial software row above is a historical source baseline. [Typed software inventory](../sentinel/SOFTWARE-INVENTORY.md) now implements actual read-only dpkg captures, stable manager/name/architecture identities, exact versions, complete/partial/unavailable coverage, separate encrypted events/receipt storage, current mTLS/capture/configuration admission, independent reviewed publication and retained exact comparison basis. [Installed evidence](../reports/SENTINEL-SOFTWARE-INVENTORY.md) passes real native child/dpkg2039/non-owner PostgreSQL29 orphan/crash/replay and scope/RLS/atomic/order/partial/authority checks. This closes only that bounded Debian profile; held-package scope, other managers, broad-estate batching, dependency/patch/vulnerability integrations, long/fleet/storage/resource qualification and full Linux/platform release remain unfinished.
+
+The next native family is read-only FIM. Define a separate strictly bounded payload and approved path/policy/source-generation contract; reuse this existing canonical original/receipt/identity/queue architecture, retain independent baseline review and evidence, and verify actor/path/change/permission/missing/partial/host-loss semantics before claiming coverage. The full platform race001 timeout, supported storage/fleet and actual coordinated recovery gates remain separately recorded in task.md. Concurrent approved identity recovery retains its independent source/acceptance boundary.
+
+
+## Explicit-file integrity030 implementation update — 15 November 2026
+
+The earlier file-integrity row and next-family paragraph are historical baselines.
+[Explicit-file FIM](../sentinel/FILE-INTEGRITY.md) now implements approved exact IDs/
+paths plus independent endpoint authority, safe bounded hashes/metadata, truthful
+coverage, shared typed originals/receipts and reviewed complete baselines at030.
+[Installed evidence](../reports/SENTINEL-FILE-INTEGRITY.md) passes actual daemon/mTLS/
+non-owner PostgreSQL real changes, parent/budget failures, orphan/crash/replay and
+current-scope/category/RLS/atomic-pointer negatives. This is a bounded pilot, not
+recursive-watch, attributed-actor or full platform/recovery qualification.
+Next: independently active enrolled pressure and the deterministic native security/
+event plus reviewed FIM incident/evidence contract; retain the complete family matrix,
+recursive/rescan/overflow, FIFO fairness, fleet/resource, signed-release and actual
+coordinated key/original/store recovery gates.

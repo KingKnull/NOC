@@ -25,6 +25,7 @@ import (
 	"time"
 
 	"gopkg.in/yaml.v3"
+	"noc.local/platform/internal/dbschema"
 	"noc.local/platform/internal/logcollector"
 	"noc.local/platform/internal/logintel"
 	"noc.local/platform/internal/sentinel"
@@ -49,6 +50,15 @@ func sentinelLogsTLSHost(t *testing.T, handler http.Handler, trust sentinelTestT
 	return host
 }
 func TestSentinelEnrolledLogsPostgresVictoriaLogsCrashReplay(t *testing.T) {
+	runSentinelEnrolledLogsPilot(t, false)
+}
+func TestSentinelRenewalPostgresVictoriaStoresCrashReplay(t *testing.T) {
+	if os.Getenv("NOC_TEST_SENTINEL_RENEWAL") != "disposable-lab" {
+		t.Skip("explicit disposable PostgreSQL/native binary/VictoriaLogs/VictoriaMetrics renewal lab required")
+	}
+	runSentinelEnrolledLogsPilot(t, true)
+}
+func runSentinelEnrolledLogsPilot(t *testing.T, renewal bool) {
 	if os.Getenv("NOC_TEST_SENTINEL_LOGS") != "disposable-lab" {
 		t.Skip("explicit disposable PostgreSQL17/native binary/VictoriaLogs lab required")
 	}
@@ -122,7 +132,32 @@ func TestSentinelEnrolledLogsPostgresVictoriaLogsCrashReplay(t *testing.T) {
 	server.Logs = &LogRuntime{Journal: journal, Backend: backend}
 	var mode atomic.Int32
 	var outages, dropped atomic.Int64
+	var renewalLoss atomic.Int32
+	var renewalLostReplies atomic.Int64
 	host := sentinelLogsTLSHost(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if renewal && strings.Contains(r.URL.Path, "/certificates/") {
+			recorder := httptest.NewRecorder()
+			server.ServeHTTP(recorder, r)
+			step := renewalLoss.Load()
+			if recorder.Code == 200 && (step == 1 && strings.HasSuffix(r.URL.Path, "/renew") || step == 2 && strings.HasSuffix(r.URL.Path, "/activate")) {
+				renewalLostReplies.Add(1)
+				renewalLoss.Store(step + 1)
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(200)
+				w.Write([]byte("{"))
+				return
+			}
+			for k, v := range recorder.Header() {
+				w.Header()[k] = v
+			}
+			w.WriteHeader(recorder.Code)
+			w.Write(recorder.Body.Bytes())
+			return
+		}
+		if renewal && strings.HasSuffix(r.URL.Path, "/samples") && mode.Load() < 2 {
+			w.WriteHeader(503)
+			return
+		}
 		if strings.HasSuffix(r.URL.Path, "/logs") {
 			switch mode.Load() {
 			case 0:
@@ -163,6 +198,9 @@ func TestSentinelEnrolledLogsPostgresVictoriaLogsCrashReplay(t *testing.T) {
 	line := append([]byte("Failed password for root "), 0xff, '\r', '\n')
 	os.WriteFile(path, append(append([]byte{}, line...), line...), 0600)
 	managed := fmt.Sprintf("schema_version: 1\nrevision: 1\nsystem: {enabled: false}\nlogs:\n  enabled: true\n  poll_milliseconds: 100\n  files:\n    - id: auth\n      path: %s\n      max_lines: 1\n      assembly_timeout_seconds: 1\n      mode: live_recovery\n", path)
+	if renewal {
+		managed = strings.Replace(managed, "system: {enabled: false}", "system: {enabled: true, interval: 60s}", 1)
+	}
 	proposal := call(requester, "POST", base+"/sentinel/enrollments", Object{"site": asset["site"], "asset_id": asset["id"], "hostname": "native-log-lab", "configuration_yaml": managed}, "enrolled-log-lab", 201)
 	approved := call(reviewer, "POST", base+"/sentinel/enrollments/"+Str(proposal, "id")+"/approve", Object{}, "", 200)
 	cp := sentinelEndpointConfig(t, host, trust)
@@ -256,9 +294,22 @@ func TestSentinelEnrolledLogsPostgresVictoriaLogsCrashReplay(t *testing.T) {
 	if err = store.With(ctx, CoreWorkspace, func(tx *Tx) error { var e error; before, e = tx.logGet(ctx, "source", enrolled.SourceID); return e }); err != nil || Num(before, "received_events") != 2 {
 		t.Fatal("partial receipt batch not committed", err)
 	}
+	var renewalEvidence Object
+	var historicalSample sentinel.SampleRequest
+	var historicalCanonical []byte
+	var newFingerprint string
+	if renewal {
+		historicalSample, historicalCanonical, newFingerprint, renewalEvidence = sentinelRenewalLiveTransition(t, ctx, server, store, cfg, configPath, binary, fingerprint, &renewalLoss)
+	}
 	mode.Store(2)
 	third, done := start("replay")
 	waitFor("replay did not drain", func() bool { return queueCount() == 0 })
+	if renewal {
+		waitFor("historical metric queue did not drain", func() bool {
+			files, _ := filepath.Glob(filepath.Join(cfg.Queue.Directory, "*.sample"))
+			return len(files) == 0
+		})
+	}
 	third.Process.Signal(syscall.SIGTERM)
 	if err = <-done; err != nil {
 		t.Fatal("native graceful shutdown failed", err)
@@ -332,9 +383,19 @@ func TestSentinelEnrolledLogsPostgresVictoriaLogsCrashReplay(t *testing.T) {
 	if err = store.Pool.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM pg_class WHERE relname='sentinel_agents' AND relowner=(SELECT oid FROM pg_roles WHERE rolname=current_user))").Scan(&owner); err != nil || owner {
 		t.Fatal("runtime role owns native schema", err)
 	}
-	evidence := Object{"schema_version": 27, "native_binary_sha256": fileSHA256ForSentinel(t, binary), "victorialogs_binary_sha256": fileSHA256ForSentinel(t, vlBinary), "actual_native_process": true, "sigkill_restarts": 2, "offline_events": 2, "lost_receipt_replies": dropped.Load(), "exact_originals": 2, "actual_index_visible": 2, "workspace_site_isolation": true, "runtime_role_nonowner": true, "raw_base64_and_provenance_excluded_from_index": true, "production_ready": false}
+	if renewal {
+		finishSentinelRenewalLive(t, ctx, server, store, cfg, historicalSample, historicalCanonical, newFingerprint, renewalEvidence)
+		renewalEvidence["lost_renewal_replies"] = renewalLostReplies.Load()
+	}
+	evidence := Object{"schema_version": dbschema.Current, "native_binary_sha256": fileSHA256ForSentinel(t, binary), "victorialogs_binary_sha256": fileSHA256ForSentinel(t, vlBinary), "actual_native_process": true, "sigkill_restarts": 2, "offline_events": 2, "lost_receipt_replies": dropped.Load(), "exact_originals": 2, "actual_index_visible": 2, "workspace_site_isolation": true, "runtime_role_nonowner": true, "raw_base64_and_provenance_excluded_from_index": true, "production_ready": false}
 	raw, _ = json.Marshal(evidence)
-	t.Log("SENTINEL_ENROLLED_LOG_EVIDENCE " + string(raw))
+	if renewal {
+		evidence["renewal"] = renewalEvidence
+		raw, _ = json.Marshal(evidence)
+		t.Log("SENTINEL_RENEWAL_EVIDENCE " + string(raw))
+	} else {
+		t.Log("SENTINEL_ENROLLED_LOG_EVIDENCE " + string(raw))
+	}
 }
 func fileSHA256ForSentinel(t *testing.T, path string) string {
 	t.Helper()

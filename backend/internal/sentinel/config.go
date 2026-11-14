@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"gopkg.in/yaml.v3"
+	"noc.local/platform/internal/sentinelrecords"
 )
 
 const MaxConfigBytes = 64 << 10
@@ -42,16 +43,20 @@ func (d Duration) MarshalJSON() ([]byte, error) {
 func (d Duration) MarshalYAML() (any, error) { return time.Duration(d).String(), nil }
 
 type Config struct {
-	SchemaVersion int                 `yaml:"schema_version" json:"schema_version"`
-	Revision      uint64              `yaml:"revision" json:"revision"`
-	System        SystemConfig        `yaml:"system" json:"system"`
-	Processes     *ProcessConfig      `yaml:"processes,omitempty" json:"processes,omitempty"`
-	Services      *ServiceConfig      `yaml:"services,omitempty" json:"services,omitempty"`
-	Probes        *ProbeConfig        `yaml:"probes,omitempty" json:"probes,omitempty"`
-	Logs          *LogsConfig         `yaml:"logs,omitempty" json:"logs,omitempty"`
-	LogQueue      *QueueConfig        `yaml:"log_queue,omitempty" json:"-"`
-	ControlPlane  *ControlPlaneConfig `yaml:"control_plane,omitempty" json:"-"`
-	Queue         *QueueConfig        `yaml:"queue,omitempty" json:"-"`
+	SchemaVersion      int                      `yaml:"schema_version" json:"schema_version"`
+	Revision           uint64                   `yaml:"revision" json:"revision"`
+	System             SystemConfig             `yaml:"system" json:"system"`
+	Processes          *ProcessConfig           `yaml:"processes,omitempty" json:"processes,omitempty"`
+	Services           *ServiceConfig           `yaml:"services,omitempty" json:"services,omitempty"`
+	Probes             *ProbeConfig             `yaml:"probes,omitempty" json:"probes,omitempty"`
+	Logs               *LogsConfig              `yaml:"logs,omitempty" json:"logs,omitempty"`
+	SoftwareInventory  *SoftwareInventoryConfig `yaml:"software_inventory,omitempty" json:"software_inventory,omitempty"`
+	FileIntegrity      *FileIntegrityConfig     `yaml:"file_integrity,omitempty" json:"file_integrity,omitempty"`
+	FileIntegrityPaths []string                 `yaml:"file_integrity_paths,omitempty" json:"-"`
+	LogQueue           *QueueConfig             `yaml:"log_queue,omitempty" json:"-"`
+	RecordsQueue       *QueueConfig             `yaml:"records_queue,omitempty" json:"-"`
+	ControlPlane       *ControlPlaneConfig      `yaml:"control_plane,omitempty" json:"-"`
+	Queue              *QueueConfig             `yaml:"queue,omitempty" json:"-"`
 }
 
 // Trust and storage are endpoint-owned. Managed revisions/hash cover only
@@ -123,6 +128,12 @@ func ParseConfig(raw []byte) (Config, string, error) {
 	cfg := DefaultConfig()
 	for i := 0; i < len(document.Content[0].Content); i += 2 {
 		switch document.Content[0].Content[i].Value {
+		case "file_integrity":
+			v := DefaultFileIntegrityConfig()
+			cfg.FileIntegrity = &v
+		case "software_inventory":
+			v := DefaultSoftwareInventoryConfig()
+			cfg.SoftwareInventory = &v
 		case "logs":
 			v := DefaultLogsConfig()
 			cfg.Logs = &v
@@ -190,15 +201,15 @@ func validateConfigTypes(n *yaml.Node, prefix string) error {
 	for i := 0; i < len(n.Content); i += 2 {
 		key, value := prefix+n.Content[i].Value, n.Content[i+1]
 		switch key {
-		case "schema_version", "revision", "system.max_read_bytes", "system.max_cpus", "system.max_devices", "system.max_interfaces", "system.max_measurements", "queue.max_bytes", "queue.max_events", "queue.reserve_bytes", "log_queue.max_bytes", "log_queue.max_events", "log_queue.reserve_bytes", "control_plane.max_bytes_per_second", "processes.max_read_bytes", "processes.max_enumerated", "processes.max_processes", "processes.max_measurements", "services.max_read_bytes", "services.max_units", "services.max_measurements":
+		case "schema_version", "revision", "system.max_read_bytes", "system.max_cpus", "system.max_devices", "system.max_interfaces", "system.max_measurements", "queue.max_bytes", "queue.max_events", "queue.reserve_bytes", "log_queue.max_bytes", "log_queue.max_events", "log_queue.reserve_bytes", "records_queue.max_bytes", "records_queue.max_events", "records_queue.reserve_bytes", "control_plane.max_bytes_per_second", "processes.max_read_bytes", "processes.max_enumerated", "processes.max_processes", "processes.max_measurements", "services.max_read_bytes", "services.max_units", "services.max_measurements", "software_inventory.max_source_bytes", "software_inventory.max_packages", "file_integrity.max_file_bytes", "file_integrity.max_total_bytes":
 			if value.Kind != yaml.ScalarNode || value.Tag != "!!int" || !allDigits(value.Value) || len(value.Value) > 1 && value.Value[0] == '0' {
 				return errors.New("sentinel_config_integer_type_invalid")
 			}
-		case "system.enabled", "processes.enabled", "processes.all", "processes.include_command_line", "services.enabled":
+		case "system.enabled", "processes.enabled", "processes.all", "processes.include_command_line", "services.enabled", "software_inventory.enabled", "file_integrity.enabled":
 			if value.Kind != yaml.ScalarNode || value.Tag != "!!bool" || value.Value != "true" && value.Value != "false" {
 				return errors.New("sentinel_config_boolean_type_invalid")
 			}
-		case "system.interval", "system.timeout", "system.proc_root", "system.sys_root", "queue.directory", "log_queue.directory", "control_plane.origin", "control_plane.workspace_id", "control_plane.server_ca_file", "control_plane.identity_directory", "control_plane.request_timeout", "processes.interval", "processes.timeout", "processes.proc_root", "services.interval", "services.timeout":
+		case "system.interval", "system.timeout", "system.proc_root", "system.sys_root", "queue.directory", "log_queue.directory", "records_queue.directory", "control_plane.origin", "control_plane.workspace_id", "control_plane.server_ca_file", "control_plane.identity_directory", "control_plane.request_timeout", "processes.interval", "processes.timeout", "processes.proc_root", "services.interval", "services.timeout", "software_inventory.manager", "software_inventory.interval", "software_inventory.timeout", "file_integrity.hash_algorithm", "file_integrity.interval", "file_integrity.timeout", "file_integrity.files.id", "file_integrity.files.path":
 			if value.Kind != yaml.ScalarNode || value.Tag != "!!str" {
 				return errors.New("sentinel_config_string_type_invalid")
 			}
@@ -214,17 +225,26 @@ func validateConfigTypes(n *yaml.Node, prefix string) error {
 			if err := validateProbeYAML(value, false); err != nil {
 				return err
 			}
-		case "queue", "log_queue", "control_plane", "processes", "services":
+		case "queue", "log_queue", "records_queue", "control_plane", "processes", "services", "software_inventory", "file_integrity":
 			if err := validateConfigTypes(value, key+"."); err != nil {
 				return err
 			}
-		case "system.filesystems", "control_plane.allowed_hosts", "processes.names", "services.units":
+		case "system.filesystems", "control_plane.allowed_hosts", "processes.names", "services.units", "file_integrity_paths":
 			if value.Kind != yaml.SequenceNode {
 				return errors.New("sentinel_config_filesystem_sequence_required")
 			}
 			for _, path := range value.Content {
 				if path.Kind != yaml.ScalarNode || path.Tag != "!!str" {
 					return errors.New("sentinel_config_filesystem_path_invalid")
+				}
+			}
+		case "file_integrity.files":
+			if value.Kind != yaml.SequenceNode {
+				return errors.New("sentinel_config_file_integrity_files_required")
+			}
+			for _, file := range value.Content {
+				if err := validateConfigTypes(file, "file_integrity.files."); err != nil {
+					return err
 				}
 			}
 		case "processes.pids", "processes.uids":
@@ -290,10 +310,36 @@ func (c Config) Validate() error {
 			return err
 		}
 	}
+	if c.SoftwareInventory != nil {
+		if err := c.SoftwareInventory.Validate(); err != nil {
+			return err
+		}
+	}
+	if c.FileIntegrity != nil {
+		if err := c.FileIntegrity.Validate(); err != nil {
+			return err
+		}
+	}
+	if len(c.FileIntegrityPaths) > sentinelrecords.MaxFileIntegrityFiles {
+		return errors.New("sentinel_file_integrity_local_path_limit")
+	}
+	localPaths := map[string]bool{}
+	for _, path := range c.FileIntegrityPaths {
+		if !sentinelrecords.ValidFileIntegrityPath(path) || localPaths[path] {
+			return errors.New("sentinel_file_integrity_local_path_invalid")
+		}
+		localPaths[path] = true
+	}
 	if c.LogQueue != nil {
 		q := c.LogQueue
 		if c.ControlPlane == nil || !safeAbsolute(q.Directory) || pathsOverlap(q.Directory, c.ControlPlane.IdentityDirectory) || pathsOverlap(q.Directory, c.Queue.Directory) || q.MaxBytes < 8<<20 || q.MaxBytes > 16<<30 || q.MaxEvents < 1 || q.MaxEvents > 100000 || q.ReserveBytes < 1<<20 || q.ReserveBytes > 1<<40 {
 			return errors.New("sentinel_log_queue_configuration_invalid")
+		}
+	}
+	if c.RecordsQueue != nil {
+		q := c.RecordsQueue
+		if c.ControlPlane == nil || !safeAbsolute(q.Directory) || pathsOverlap(q.Directory, c.ControlPlane.IdentityDirectory) || pathsOverlap(q.Directory, c.Queue.Directory) || c.LogQueue != nil && pathsOverlap(q.Directory, c.LogQueue.Directory) || q.MaxBytes < 8<<20 || q.MaxBytes > 16<<30 || q.MaxEvents < 1 || q.MaxEvents > 100000 || q.ReserveBytes < 1<<20 || q.ReserveBytes > 1<<40 {
+			return errors.New("sentinel_records_queue_configuration_invalid")
 		}
 	}
 	if c.ControlPlane != nil {
@@ -314,7 +360,7 @@ func (c Config) Validate() error {
 // ParseManagedConfig rejects local security settings even when valid locally.
 func ParseManagedConfig(raw []byte) (Config, string, error) {
 	c, hash, err := ParseConfig(raw)
-	if err == nil && (c.ControlPlane != nil || c.Queue != nil || c.LogQueue != nil) {
+	if err == nil && (c.ControlPlane != nil || c.Queue != nil || c.LogQueue != nil || c.RecordsQueue != nil || c.FileIntegrityPaths != nil) {
 		err = errors.New("sentinel_managed_security_configuration_forbidden")
 	}
 	return c, hash, err

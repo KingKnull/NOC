@@ -2,14 +2,29 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { once } from "node:events";
 import test from "node:test";
-import { launchProcess, stopProcesses } from "./dev-processes.mjs";
+import { createServer } from "node:net";
+import { assertDevPortsAvailable, launchProcess, stopProcesses } from "./dev-processes.mjs";
+
+test("an occupied development port rejects startup and preserves the existing service", async () => {
+  const existing = createServer();
+  existing.listen({ host: "127.0.0.1", port: 0 });
+  await once(existing, "listening");
+  const port = existing.address().port;
+  try {
+    await assert.rejects(assertDevPortsAvailable([port]), /already in use.*make dev again/);
+    assert.equal(existing.listening, true);
+  } finally {
+    await new Promise((resolve) => existing.close(resolve));
+  }
+  await assertDevPortsAvailable([port]);
+});
 
 async function running(pid) {
   try {
     const stat = await readFile(`/proc/${pid}/stat`, "utf8");
     return stat.slice(stat.lastIndexOf(") ") + 2).split(" ")[0] !== "Z";
   } catch (error) {
-    if (error.code === "ENOENT") return false;
+    if (error.code === "ENOENT" || error.code === "ESRCH") return false;
     throw error;
   }
 }

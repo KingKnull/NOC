@@ -1430,7 +1430,7 @@
     "/api/v1/workspaces/{ws}/reports/{report}": {
       "get": {
         "operationId": "operationalReport",
-        "description": "Current authorized metadata report; every request/download is audited. incidents selects an opening cohort [from,to), at most 366 days, then measures creation to latest recorded restoration only for currently resolved/closed records with valid timestamps at as_of. Reopened/missing/invalid samples stay explicit; restoration may occur after to. acknowledgements selects retained detection evidence [from,to) and the earliest exact-site console/gateway human acknowledgement per occurrence, including escalation evidence. Acceptance/delivery are excluded. Unknown detection and open/invalid acknowledgement cohorts remain explicit. Exact nanosecond/decimal seconds strings and rational mean preserve precision; formula_version=detection-to-first-human-ack-v1. outcomes selects an incident opening cohort and measures original opening to independently approved current-episode restoration and resolution separately, with exact rational means and explicit open/unverified/changed/restricted/invalid cohorts. Closure never supplies resolution; formula_version=incident-opening-to-approved-outcomes-v1. coverage records current asset/connector freshness with never-observed, invalid, stale and skewed clocks. No historical service availability is calculated. Fixed field projection excludes narrative/credential bodies. Maximum 2,000 scoped records per collection; oversized scopes fail without partial totals. CSV neutralizes formula-leading cells and contains current records, not a replay of an earlier report. Retained evidence roles can read inactive workspaces. Unknown/repeated parameters are rejected.",
+        "description": "Current authorized metadata report; every request/download is audited. incidents selects an opening cohort [from,to), at most 366 days, then measures creation to latest recorded restoration only for currently resolved/closed records with valid timestamps at as_of. Reopened/missing/invalid samples stay explicit; restoration may occur after to. acknowledgements selects retained detection evidence [from,to) and the earliest exact-site console/gateway human acknowledgement per occurrence, including escalation evidence. Acceptance/delivery are excluded. Unknown detection and open/invalid acknowledgement cohorts remain explicit. Exact nanosecond/decimal seconds strings and rational mean preserve precision; formula_version=detection-to-first-human-ack-v1. outcomes selects an incident opening cohort and measures original opening to independently approved current-episode restoration and resolution separately, with exact rational means and explicit open/unverified/changed/restricted/invalid cohorts. Closure never supplies resolution; formula_version=incident-opening-to-approved-outcomes-v1. coverage records current asset/connector freshness with never-observed, invalid, stale and skewed clocks. No historical service availability is calculated. Fixed field projection excludes narrative/credential bodies. Maximum 2,000 scoped records per collection; oversized scopes fail without partial totals. CSV neutralizes formula-leading cells and contains current records, not a replay of an earlier report. Retained evidence roles can read inactive workspaces. Unknown/repeated parameters are rejected. Incident closure additionally uses formula_version=incident-opening-to-current-closure-v1, summary.closure and RecordedIncidentClosureRow fields. Current closed state, valid closure and latest reopening clocks are required. Closure may occur after to; it measures original opening to latest current closure, separately from restoration and approved outcomes. Exact nanoseconds/decimal seconds and a rational mean use valid closure samples only. Non-current, missing-closure, invalid-closure and invalid-reopening counts partition the cohort with samples. CSV appends reopened_at, closure_measurement_status, recorded_closure_seconds and recorded_closure_nanoseconds; select columns by header. Queue search/status/priority/owner filters do not apply to this report.",
         "parameters": [
           {
             "name": "ws",
@@ -1508,7 +1508,24 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "additionalProperties": true
+                  "additionalProperties": true,
+                  "allOf": [
+                    {
+                      "if": {
+                        "properties": {
+                          "kind": {
+                            "const": "incidents"
+                          }
+                        },
+                        "required": [
+                          "kind"
+                        ]
+                      },
+                      "then": {
+                        "$ref": "#/components/schemas/RecordedIncidentClosureReport"
+                      }
+                    }
+                  ]
                 }
               },
               "text/csv": {
@@ -3561,7 +3578,7 @@
     "/api/v1/workspaces/{ws}/{kind}": {
       "get": {
         "operationId": "collection",
-        "description": "Scoped keyset page. Search covers safe metadata, never restricted timeline contents. Explicit sort orders the complete current authorized collection before keyset pagination. Omitted/id retains UUID ordering; priority ranks pending response, recorded severity/priority, missing owner, original alert paging deadline and age. age is oldest first; owner puts unassigned names first with bounded 256-character byte ordering; updated is newest first with invalid clocks last. deadline applies only to alerts and prioritizes untrusted deadlines, then the earliest valid stage-zero deadline. Paging evidence must match alert workspace/site; later escalation stages and acknowledged notifications do not replace the original deadline. Items expose optional queue_order deadline_status (scheduled/overdue/untrusted/not_scheduled/not_applicable), clock, basis and as_of. Cursors bind workspace, caller identity/role/state/sites, kind, search/filters and sort. Changed queries/authority and malformed continuations return 400 invalid_cursor. Mutable records can move across a live ordered queue; no immutable snapshot, full paging history, discovered impact or enterprise-latency guarantee is implied. Monitoring templates include readable shared-workspace definitions for site-scoped callers, plus their authorized site definitions; usable and review_overdue are computed at read time. Shared service records are readable by site-scoped members. asset_service_links also supports optional exact asset_id/service_id UUID filters.",
+        "description": "Scoped keyset page. Search covers safe metadata, never restricted timeline contents. Explicit sort orders the complete current authorized collection before keyset pagination. Omitted/id retains UUID ordering; priority ranks pending response, recorded severity/priority, missing owner, original alert paging deadline and age. age is oldest first; owner puts unassigned names first with bounded 256-character byte ordering; updated is newest first with invalid clocks last. deadline applies only to alerts and prioritizes untrusted deadlines, then the earliest valid stage-zero deadline. Paging evidence must match alert workspace/site; later escalation stages and acknowledged notifications do not replace the original deadline. Items expose optional queue_order deadline_status (scheduled/overdue/untrusted/not_scheduled/not_applicable), clock, basis and as_of. Cursors bind workspace, caller identity/role/state/sites, kind, search/filters and sort. Changed queries/authority and malformed continuations return 400 invalid_cursor. Mutable records can move across a live ordered queue; no immutable snapshot, full paging history, discovered impact or enterprise-latency guarantee is implied. Monitoring templates include readable shared-workspace definitions for site-scoped callers, plus their authorized site definitions; usable and review_overdue are computed at read time. Shared service records are readable by site-scoped members. asset_service_links also supports optional exact asset_id/service_id UUID filters. Incidents additionally support exact owner_id (me, unassigned or UUID) and priority P1-P4. Alerts support rule_id and group (logs, metric_condition, metric_coverage). Other collection kinds reject these refinements. Filters are applied before SQL/memory keyset pagination and bind continuation cursors; URL/shared/personal view choices do not grant access.",
         "parameters": [
           {
             "name": "ws",
@@ -3710,6 +3727,65 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "name": "owner_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "oneOf": [
+                {
+                  "enum": [
+                    "me",
+                    "unassigned"
+                  ]
+                },
+                {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              ],
+              "description": "Incidents only: current caller, no assigned owner, or exact owner UUID."
+            }
+          },
+          {
+            "name": "priority",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "P1",
+                "P2",
+                "P3",
+                "P4"
+              ],
+              "description": "Incidents only: exact recorded priority."
+            }
+          },
+          {
+            "name": "rule_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256,
+              "description": "Alerts only: exact log-rule UUID or connector UUID followed by :noc:metric:<key> or :noc:metric-gap:<key>."
+            }
+          },
+          {
+            "name": "group",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "logs",
+                "metric_condition",
+                "metric_coverage"
+              ],
+              "description": "Alerts only: exact persisted origin."
+            }
           }
         ],
         "security": [
@@ -3782,7 +3858,7 @@
       },
       "post": {
         "operationId": "createResource",
-        "description": "Create asset/service/connector/incident/maintenance/runbook/handover/draft policy or request an on-call schedule/notification route. Coordinated routes and schedules require distinct approval and non-overlapping effective intervals. Route destinations are local gateway references, not user-supplied URLs. Alerts originate through ingress; notifications originate through routing. Role and per-kind fields are validated. Connector credentials appear only in the first successful response. oncall_schedules accepts OncallScheduleDraft: either absolute starts_at/ends_at or recurrence_json plus calendar_preview_sha256; the two modes cannot mix. Recurring definitions compile into frozen UTC occurrences in the existing schedule record. Both active distinct responders must serve the selected scope. A different lead/admin approves the exact compiled hash and checks actual occurrences against other approved same-site coverage; skipped dates can be replaced by separately approved absolute shifts. Cancellation/replacement changes policy version. Attempted notifications bind the exact occurrence as well as schedule ID/version, so later weeks cannot silently reuse an old delivery identity. monitoring_templates accepts MonitoringTemplateDraft fields: name/owner/site/connector_kind/device_type/slots_json/gap_alarm_json/review_due_at/qualification_evidence/reason and optional base_template_id. Shared definitions require whole-workspace authority. New immutable family revisions preserve site, connector kind and device type; revisions are retained with a 2000-record workspace budget. Review deadline must be future and within 366 days. Services create descriptive owner/criticality/site records; shared service creation requires whole-workspace authority. asset_service_links accepts asset_id/service_id/reason strings (engineer). Both records must be readable and the service must share the asset site or be shared. Maximum 32 live links per asset; one proposed/approved pair is enforced atomically. No automatic label-to-dependency conversion occurs. On-call replacement drafts additionally supply replaces_id/replaces_version/cutover_at together. Source must be approved, in the same site/workspace and not already committed to another replacement. Drafting never changes the source. The stored DutyReplacementReview binds both routing definitions and reports exact gained/lost source-policy periods after cutover; total seconds round each interval upward. It does not qualify alternate/global cover or paging delivery.",
+        "description": "Create asset/service/connector/incident/maintenance/runbook/handover/draft policy or request an on-call schedule/notification route. Coordinated routes and schedules require distinct approval and non-overlapping effective intervals. Route destinations are local gateway references, not user-supplied URLs. Alerts originate through ingress; notifications originate through routing. Role and per-kind fields are validated. Connector credentials appear only in the first successful response. oncall_schedules accepts OncallScheduleDraft: either absolute starts_at/ends_at or recurrence_json plus calendar_preview_sha256; the two modes cannot mix. Recurring definitions compile into frozen UTC occurrences in the existing schedule record. Both active distinct responders must serve the selected scope. A different lead/admin approves the exact compiled hash and checks actual occurrences against other approved same-site coverage; skipped dates can be replaced by separately approved absolute shifts. Cancellation/replacement changes policy version. Attempted notifications bind the exact occurrence as well as schedule ID/version, so later weeks cannot silently reuse an old delivery identity. monitoring_templates accepts MonitoringTemplateDraft fields: name/owner/site/connector_kind/device_type/slots_json/gap_alarm_json/review_due_at/qualification_evidence/reason and optional base_template_id. Shared definitions require whole-workspace authority. New immutable family revisions preserve site, connector kind and device type; revisions are retained with a 2000-record workspace budget. Review deadline must be future and within 366 days. Services create descriptive owner/criticality/site records; shared service creation requires whole-workspace authority. asset_service_links accepts asset_id/service_id/reason strings (engineer). Both records must be readable and the service must share the asset site or be shared. Maximum 32 live links per asset; one proposed/approved pair is enforced atomically. No automatic label-to-dependency conversion occurs. On-call replacement drafts additionally supply replaces_id/replaces_version/cutover_at together. Source must be approved, in the same site/workspace and not already committed to another replacement. Drafting never changes the source. The stored DutyReplacementReview binds both routing definitions and reports exact gained/lost source-policy periods after cutover; total seconds round each interval upward. It does not qualify alternate/global cover or paging delivery. Incident templates use runbooks with IncidentTemplateDraft fields and record_type=incident_template; new templates are draft. Incident creation optionally accepts IncidentTemplateApplication fields template_id and template_version (decimal text). The current approved version, same site, independent eligible reviewer and unexpired 90-day review are mandatory. Defaults may be customized for the incident; approved template provenance is retained in the ordinary incident. Draft, expired, retired, self-reviewed or cross-site templates cannot be applied.",
         "parameters": [
           {
             "name": "ws",
@@ -4041,7 +4117,7 @@
     "/api/v1/workspaces/{ws}/{kind}/{id}/{action}": {
       "post": {
         "operationId": "resourceAction",
-        "description": "Approved actions: alerts acknowledge; incidents transition/note; maintenance approve/cancel; oncall_schedules and notification_routes approve/cancel; policies preview/approve/activate/retire; handovers accept; notifications acknowledge; connectors rotate-credential/disable; development assets simulate. Policy preview is bounded to 200 matching current records with no operational side effects; complete unchanged evidence at most 30 minutes old is required for distinct approval and activation. Definitions are immutable across revisions; classification preserves source severity and never suppresses observed faults. If-Match checks the resource version. Idempotent retry returns the original safe result; credential plaintext is never replayed. Alerts and active open/investigating/monitoring incidents support assign-owner with ResponseOwnerAssignment fields. Leads/admins assign an eligible current workspace/site member; ordinary responders may claim an empty-owner record for themselves or transfer a record they currently own. Name-only/ineligible ownership requires lead reconciliation. Assignment requires reason and the current version; it does not acknowledge the signal, page a person, reset deadlines or close an incident. Structured ownership history and audit are recorded. Cached handoffs recheck current scope, active state, target eligibility and applicable authority before returning the original result. Alert acknowledgement preserves a separately assigned eligible owner and records the distinct acknowledger; otherwise it establishes caller ownership. Identity-concurrency qualification remains required. Assets additionally support monitoring-profile (engineer; profile_name/checks_json/reason strings plus optional gap_alarm_json string) and approve-monitoring-profile (different lead/admin; empty object). Profiles define 1\u201332 expected source keys with 60\u201386400-second freshness budgets and activate by revision; a pending candidate preserves existing active checks. Scheduled coverage alarms default to disabled; enable with explicit delay_seconds 60\u201386400, initial_grace_seconds 0\u201386400 and warning/major/critical severity. Fresh accepted evidence recovers the gap without inferring device health. Profile replacement retires former gap cycles with an explicit reason. Incident major actions: declare-major (criteria/impact/restoration_priorities, distinct commander and communications owner, local war_room, update_interval_seconds 300\u20137200); command (replace roles/room with reason without shifting next update); stakeholder-update (body/audience/channel/recipient_group/evidence, operator-recorded issuance, preserves lateness); decision (body/audience/reason); create-workstream (name/lead_id/kind technical|corrective/objective/due_at); workstream-transition (workstream_id/state/evidence); stand-down (restored incident, completed technical workstreams, evidence/review_owner_id/review_due_at); record-review (body/audience/cause_confidence/validation_evidence); resume-major (reason, reopened incident and current valid roles). Authorized current role/assignment and site membership are checked before mutation-cache replay. Formal review/corrective work remain tracked after closure; archival blocks unfinished command, workstreams and scheduled reviews. Major command must stand down before incident closure. workstream-owner (workstream_id/lead_id/reason) and review-owner (review_owner_id/reason) preserve existing due times. Every stood-down cycle creates a distinct owned review task; record-review accepts optional review_task_id, defaulting to the latest cycle. Prior-cycle reviews remain pending across renewed command and can be completed by their current task owner or lead/admin. Generic workstream-transition cannot complete a formal review. Restricted review evidence is filtered from task/handover projections as well as history. Handover snapshots freeze current in-scope workstreams/reviews with a 2,000-task budget. monitoring_templates supports approve (different lead/admin; empty object) and retire (configure; reason). Shared write authority is checked before cached replay. Assets support monitoring-template with MonitoringTemplateBinding fields: template_id/template_version/bindings_json/reason strings. Every logical slot maps exactly once to a distinct concrete check key. Approved current qualification, matching connector kind/device type/site and enabled source are required; ordinary independent approve-monitoring-profile revalidates them before activation. Template retirement/expiry block new application and pending approval while applied profiles retain their immutable definition hash, family/revision, owner and qualification deadline. No upstream monitoring configuration is changed. Services support catalog-propose (engineer; technical_owner_id/business_owner_id/support_hours/timezone/criticality/description/impact_definitions_json/urgency_definitions_json/priority_matrix_json/review_due_at/reason strings), catalog-approve (selected business-owner lead/admin, different proposer; empty object), catalog-retire (configure; reason). Definitions freeze the active eligible owner identities, IANA support timezone, critical|high|medium|low criticality, exactly high/medium/low impact and urgency descriptions and all nine impact\u00d7urgency P1\u2013P4 cells. Greater impact/urgency cannot reduce priority. Review deadlines must be future within 366 days; 5000 retained proposals per service. Each change appends evidence; pending replacement preserves the active catalogue. Shared governance requires whole-workspace writes, including cached retries. asset_service_links supports approve (different lead/admin; empty object) and retire (configure; reason), retaining immutable pair/proposal provenance. Incident assess-priority (write) accepts service_id/catalog_revision/catalog_definition_hash/impact/urgency/evidence strings. Current qualified catalogue and owners, matching incident site or shared service and, for alert-linked incidents, an approved current component relationship are required. Priority comes from the approved matrix, with its hash/revision and assessment evidence retained. Expired/retired/changed matrices, revoked ownership and resolved/closed incidents cannot receive new assessments. Source severity and service health remain unchanged; existing assessments survive later catalogue changes. Current record scopes apply before mutation-cache replay. Telegraf connectors support collector-propose (engineer: template, asset_id, settings_json, max_age_seconds, reason strings; optional buffer_mode=memory|disk and buffer_evidence string up to 4000 chars) and collector-approve (different lead/admin: empty object). Disk mode requires nonblank reviewed storage/monitoring/restart evidence and is bound to the immutable definition hash. Omitted buffer_mode inherits the current approved mode and, when omitted too, its evidence; first enrollments and legacy definitions retain memory compatibility. Fixed templates: host_linux, vsphere, snmp_v3, probe_http, probe_tcp, probe_service. Asset must bind to the same connector/site. Heartbeat freshness is 120\u201386400s; approval replaces the asset monitoring profile with telegraf:heartbeat and telegraf:samples, 60s warning delay and 600s initial grace. Config changes stay pending until independently approved, then old revision batches are rejected. Disk backlogs use fixed separate collector/revision directories; drain before approval/credential changes. Native disk WAL has no size/age cap; expired/wrong-revision batches remain retryable and require repair. One monitored asset per integration; another asset requires a separate enrollment. The supported production connector kind is telegraf; lab is development-only. inventory_candidates accepts import-inventory (engineer; reviewed name/ip/type/owner/service/reason strings), ignore-inventory and reopen-inventory (reason). Import starts asset health unknown and records configuration provenance; present, unbound, current-scope evidence is required. Existing asset/source identity races conflict. connectors accepts inventory-scope (configure; inventory_scope_hash/reason strings, explicit site) and abandon-inventory (configure; snapshot_id/reason). Candidate collections are populated through source snapshots, not generic create. incidents accepts link (IncidentRelationshipDraft) and retire-link (link_id/reason). Primary alerts cannot be linked twice; adding a firing alert to a restored incident requires reopening. Linking live incidents to closed problems requires problem reopening. Related incident pairs are unique in both directions. Retire/repropose to change immutable classification. Grouped restoration requires group_review_hash/group_validation, including cached retry scope checks. Restricted grouped relationships make restoration/closure evidence and timeline entries restricted, including handovers. problems accepts assign, reschedule, transition, note, analysis, confirm-cause, withdraw-cause, workaround, approve-workaround, retire-workaround, create-task, task-owner, task-transition, verify, request-close, close and reopen. Fields are strictly text; see docs/PROBLEM_MANAGEMENT.md. Current owner/role/site/audience checks precede cache replay. Independent lead/admin validates the current hypothesis/workaround/request hash. Corrected closure requires confirmed cause, a completed corrective task, no active tasks/open linked incidents, unchanged current cohort and elapsed 24\u20132160 hour verification window; reviewer differs from owner/requester/verification initiator. Accepted-risk closure retains explicit risk acceptance without inventing a cause. Reopen preserves history and requires new reason/deadline. On-call replacement approve requires DutyReplacementApproval: exact replacement_review_sha256 and explicit gap_acceptance reason for any lost source duty. Source version/scope/binding, compiled calendar, current target responders and remaining same-site overlaps are revalidated. Source active_until and incoming active_from commit atomically with audit/cursors/cache; future cutovers keep original routing binding/version stable until the boundary. Creation and action retries recheck CURRENT source scope and target responder authority before cached results. Cancelling an approved replacement before cutover atomically restores the unchanged approved source; an already cancelled source is never revived. After cutover cancellation stops incoming duty without restoring retired coverage. Same matched API/worker/console build required. Notifications support reconcile-propose (engineer; PagingReconciliationProposal), reconcile-approve (different lead/admin; PagingReconciliationApproval), and reconcile-withdraw (engineer; bounded reason). Only an unacknowledged attempted final fallback with exhausted retries or unavailable coverage is eligible, including an approved queued resend whose coverage later expired. Firing/active alert, current maintenance, original root deadlines, lease/dispatch state and complete retained history are checked. Proposals leave current delivery untouched, expire after 30 minutes, and freeze exact source/target hashes, current recipient/occurrence and gateway v2 commissioning evidence. Approval explicitly accepts possible duplicate delivery and atomically retires the old snapshot, creates a new delivery UUID, resets its attempt budget and retains original notification/root/alert identity and deadlines. The new binding is frozen before its first attempt. At most 64 retired revisions; overflow fails without truncating evidence. Current scope/role/recipient checks precede cached replay. New approved sends use PagingGatewayRequestV2 and Idempotency-Key=delivery_id; callbacks must echo delivery_id for that revision. Ordinary sends keep v1 and the original notification UUID key. Matched API/worker/console and a separately commissioned compatible gateway are required; live SQL/gateway/browser/upgrade/capacity remain unqualified. Numeric conditions: connectors condition-propose (engineer; MetricConditionProposal), condition-approve (different lead/admin; definition_hash), condition-retire (lead/admin; definition_hash/reason). Every policy binds exact current collector/asset/source/site and canonical immutable rule definition. Replacement/config approval/disable retires the prior detector and preserves its firing fault with condition_retired routing; new page claims/escalations are blocked and routing sweeps cancel undispatched intents. In-flight requests retain history. Alerts condition-reconcile (lead/admin; evidence) validates only a retired firing numeric condition or selected-value coverage record: recovered state is explicitly operator_validated, original observed_at unchanged, recovery_reason=operator_validation_after_detector_retirement. It does not invent numeric clear or bypass incident restoration/closure requirements. Cached approval/retirement replay rechecks current policy/scope/binding. Optional MetricConditionRule.gap_alarm explicitly enables a 60\u201386400s missing/untrusted selected-value delay, 0\u201386400s commissioning grace and warning/major/critical severity. Policy approval schedules the shared durable coverage due queue; regular stream-profile replacement cannot drop numeric coverage. The worker runs without incoming batches and pauses with the workspace. New fresh ordered source points recover metric_coverage alerts, independent of threshold state; legacy rules do not enable alarms. Numeric policy/config replacement or disable retires both detector kinds without observed recovery. New definitions require matching API/worker builds; live SQL/browser/rollout/scale remain unqualified. probe_service is an additional fixed template. settings_json requires HTTPS DNS-hostname url (at most 256 bytes, no credentials/query/fragment), literal unicast resolver IP, record_type=A|AAAA, expected_http_status=100..599, certificate_warning_days=1..365, tls_trust=system|local; numeric settings are canonical decimal strings. local uses /etc/telegraf/service-ca.pem with verification enabled. Approval adds telegraf:probe:dns/tcp/tls/http to the two agent checks. Probes run independently; only DNS uses the selected resolver. flow_ipfix is a bounded pilot template: settings_json requires literal unicast listen_ip/exporter_ip, port=1024..65535, observation_domain_id=0..4294967295, template_id=256..65535, sampling_status=unknown|unsampled; numeric settings are canonical decimal strings. Independent approval and existing heartbeat/sample coverage apply. flow_ipfix accepts optional observed_asset_ids: comma-separated up to 16 unique existing same-site asset UUIDs, validated at proposal, independent approval and network investigation. Mapping changes invalidate old attribution.",
+        "description": "Approved actions: alerts acknowledge; incidents transition/note; maintenance approve/cancel; oncall_schedules and notification_routes approve/cancel; policies preview/approve/activate/retire; handovers accept; notifications acknowledge; connectors rotate-credential/disable; development assets simulate. Policy preview is bounded to 200 matching current records with no operational side effects; complete unchanged evidence at most 30 minutes old is required for distinct approval and activation. Definitions are immutable across revisions; classification preserves source severity and never suppresses observed faults. If-Match checks the resource version. Idempotent retry returns the original safe result; credential plaintext is never replayed. Alerts and active open/investigating/monitoring incidents support assign-owner with ResponseOwnerAssignment fields. Leads/admins assign an eligible current workspace/site member; ordinary responders may claim an empty-owner record for themselves or transfer a record they currently own. Name-only/ineligible ownership requires lead reconciliation. Assignment requires reason and the current version; it does not acknowledge the signal, page a person, reset deadlines or close an incident. Structured ownership history and audit are recorded. Cached handoffs recheck current scope, active state, target eligibility and applicable authority before returning the original result. Alert acknowledgement preserves a separately assigned eligible owner and records the distinct acknowledger; otherwise it establishes caller ownership. Identity-concurrency qualification remains required. Assets additionally support monitoring-profile (engineer; profile_name/checks_json/reason strings plus optional gap_alarm_json string) and approve-monitoring-profile (different lead/admin; empty object). Profiles define 1\u201332 expected source keys with 60\u201386400-second freshness budgets and activate by revision; a pending candidate preserves existing active checks. Scheduled coverage alarms default to disabled; enable with explicit delay_seconds 60\u201386400, initial_grace_seconds 0\u201386400 and warning/major/critical severity. Fresh accepted evidence recovers the gap without inferring device health. Profile replacement retires former gap cycles with an explicit reason. Incident major actions: declare-major (criteria/impact/restoration_priorities, distinct commander and communications owner, local war_room, update_interval_seconds 300\u20137200); command (replace roles/room with reason without shifting next update); stakeholder-update (body/audience/channel/recipient_group/evidence, operator-recorded issuance, preserves lateness); decision (body/audience/reason); create-workstream (name/lead_id/kind technical|corrective/objective/due_at); workstream-transition (workstream_id/state/evidence); stand-down (restored incident, completed technical workstreams, evidence/review_owner_id/review_due_at); record-review (body/audience/cause_confidence/validation_evidence); resume-major (reason, reopened incident and current valid roles). Authorized current role/assignment and site membership are checked before mutation-cache replay. Formal review/corrective work remain tracked after closure; archival blocks unfinished command, workstreams and scheduled reviews. Major command must stand down before incident closure. workstream-owner (workstream_id/lead_id/reason) and review-owner (review_owner_id/reason) preserve existing due times. Every stood-down cycle creates a distinct owned review task; record-review accepts optional review_task_id, defaulting to the latest cycle. Prior-cycle reviews remain pending across renewed command and can be completed by their current task owner or lead/admin. Generic workstream-transition cannot complete a formal review. Restricted review evidence is filtered from task/handover projections as well as history. Handover snapshots freeze current in-scope workstreams/reviews with a 2,000-task budget. monitoring_templates supports approve (different lead/admin; empty object) and retire (configure; reason). Shared write authority is checked before cached replay. Assets support monitoring-template with MonitoringTemplateBinding fields: template_id/template_version/bindings_json/reason strings. Every logical slot maps exactly once to a distinct concrete check key. Approved current qualification, matching connector kind/device type/site and enabled source are required; ordinary independent approve-monitoring-profile revalidates them before activation. Template retirement/expiry block new application and pending approval while applied profiles retain their immutable definition hash, family/revision, owner and qualification deadline. No upstream monitoring configuration is changed. Services support catalog-propose (engineer; technical_owner_id/business_owner_id/support_hours/timezone/criticality/description/impact_definitions_json/urgency_definitions_json/priority_matrix_json/review_due_at/reason strings), catalog-approve (selected business-owner lead/admin, different proposer; empty object), catalog-retire (configure; reason). Definitions freeze the active eligible owner identities, IANA support timezone, critical|high|medium|low criticality, exactly high/medium/low impact and urgency descriptions and all nine impact\u00d7urgency P1\u2013P4 cells. Greater impact/urgency cannot reduce priority. Review deadlines must be future within 366 days; 5000 retained proposals per service. Each change appends evidence; pending replacement preserves the active catalogue. Shared governance requires whole-workspace writes, including cached retries. asset_service_links supports approve (different lead/admin; empty object) and retire (configure; reason), retaining immutable pair/proposal provenance. Incident assess-priority (write) accepts service_id/catalog_revision/catalog_definition_hash/impact/urgency/evidence strings. Current qualified catalogue and owners, matching incident site or shared service and, for alert-linked incidents, an approved current component relationship are required. Priority comes from the approved matrix, with its hash/revision and assessment evidence retained. Expired/retired/changed matrices, revoked ownership and resolved/closed incidents cannot receive new assessments. Source severity and service health remain unchanged; existing assessments survive later catalogue changes. Current record scopes apply before mutation-cache replay. Telegraf connectors support collector-propose (engineer: template, asset_id, settings_json, max_age_seconds, reason strings; optional buffer_mode=memory|disk and buffer_evidence string up to 4000 chars) and collector-approve (different lead/admin: empty object). Disk mode requires nonblank reviewed storage/monitoring/restart evidence and is bound to the immutable definition hash. Omitted buffer_mode inherits the current approved mode and, when omitted too, its evidence; first enrollments and legacy definitions retain memory compatibility. Fixed templates: host_linux, vsphere, snmp_v3, probe_http, probe_tcp, probe_service. Asset must bind to the same connector/site. Heartbeat freshness is 120\u201386400s; approval replaces the asset monitoring profile with telegraf:heartbeat and telegraf:samples, 60s warning delay and 600s initial grace. Config changes stay pending until independently approved, then old revision batches are rejected. Disk backlogs use fixed separate collector/revision directories; drain before approval/credential changes. Native disk WAL has no size/age cap; expired/wrong-revision batches remain retryable and require repair. One monitored asset per integration; another asset requires a separate enrollment. The supported production connector kind is telegraf; lab is development-only. inventory_candidates accepts import-inventory (engineer; reviewed name/ip/type/owner/service/reason strings), ignore-inventory and reopen-inventory (reason). Import starts asset health unknown and records configuration provenance; present, unbound, current-scope evidence is required. Existing asset/source identity races conflict. connectors accepts inventory-scope (configure; inventory_scope_hash/reason strings, explicit site) and abandon-inventory (configure; snapshot_id/reason). Candidate collections are populated through source snapshots, not generic create. incidents accepts link (IncidentRelationshipDraft) and retire-link (link_id/reason). Primary alerts cannot be linked twice; adding a firing alert to a restored incident requires reopening. Linking live incidents to closed problems requires problem reopening. Related incident pairs are unique in both directions. Retire/repropose to change immutable classification. Grouped restoration requires group_review_hash/group_validation, including cached retry scope checks. Restricted grouped relationships make restoration/closure evidence and timeline entries restricted, including handovers. problems accepts assign, reschedule, transition, note, analysis, confirm-cause, withdraw-cause, workaround, approve-workaround, retire-workaround, create-task, task-owner, task-transition, verify, request-close, close and reopen. Fields are strictly text; see docs/PROBLEM_MANAGEMENT.md. Current owner/role/site/audience checks precede cache replay. Independent lead/admin validates the current hypothesis/workaround/request hash. Corrected closure requires confirmed cause, a completed corrective task, no active tasks/open linked incidents, unchanged current cohort and elapsed 24\u20132160 hour verification window; reviewer differs from owner/requester/verification initiator. Accepted-risk closure retains explicit risk acceptance without inventing a cause. Reopen preserves history and requires new reason/deadline. On-call replacement approve requires DutyReplacementApproval: exact replacement_review_sha256 and explicit gap_acceptance reason for any lost source duty. Source version/scope/binding, compiled calendar, current target responders and remaining same-site overlaps are revalidated. Source active_until and incoming active_from commit atomically with audit/cursors/cache; future cutovers keep original routing binding/version stable until the boundary. Creation and action retries recheck CURRENT source scope and target responder authority before cached results. Cancelling an approved replacement before cutover atomically restores the unchanged approved source; an already cancelled source is never revived. After cutover cancellation stops incoming duty without restoring retired coverage. Same matched API/worker/console build required. Notifications support reconcile-propose (engineer; PagingReconciliationProposal), reconcile-approve (different lead/admin; PagingReconciliationApproval), and reconcile-withdraw (engineer; bounded reason). Only an unacknowledged attempted final fallback with exhausted retries or unavailable coverage is eligible, including an approved queued resend whose coverage later expired. Firing/active alert, current maintenance, original root deadlines, lease/dispatch state and complete retained history are checked. Proposals leave current delivery untouched, expire after 30 minutes, and freeze exact source/target hashes, current recipient/occurrence and gateway v2 commissioning evidence. Approval explicitly accepts possible duplicate delivery and atomically retires the old snapshot, creates a new delivery UUID, resets its attempt budget and retains original notification/root/alert identity and deadlines. The new binding is frozen before its first attempt. At most 64 retired revisions; overflow fails without truncating evidence. Current scope/role/recipient checks precede cached replay. New approved sends use PagingGatewayRequestV2 and Idempotency-Key=delivery_id; callbacks must echo delivery_id for that revision. Ordinary sends keep v1 and the original notification UUID key. Matched API/worker/console and a separately commissioned compatible gateway are required; live SQL/gateway/browser/upgrade/capacity remain unqualified. Numeric conditions: connectors condition-propose (engineer; MetricConditionProposal), condition-approve (different lead/admin; definition_hash), condition-retire (lead/admin; definition_hash/reason). Every policy binds exact current collector/asset/source/site and canonical immutable rule definition. Replacement/config approval/disable retires the prior detector and preserves its firing fault with condition_retired routing; new page claims/escalations are blocked and routing sweeps cancel undispatched intents. In-flight requests retain history. Alerts condition-reconcile (lead/admin; evidence) validates only a retired firing numeric condition or selected-value coverage record: recovered state is explicitly operator_validated, original observed_at unchanged, recovery_reason=operator_validation_after_detector_retirement. It does not invent numeric clear or bypass incident restoration/closure requirements. Cached approval/retirement replay rechecks current policy/scope/binding. Optional MetricConditionRule.gap_alarm explicitly enables a 60\u201386400s missing/untrusted selected-value delay, 0\u201386400s commissioning grace and warning/major/critical severity. Policy approval schedules the shared durable coverage due queue; regular stream-profile replacement cannot drop numeric coverage. The worker runs without incoming batches and pauses with the workspace. New fresh ordered source points recover metric_coverage alerts, independent of threshold state; legacy rules do not enable alarms. Numeric policy/config replacement or disable retires both detector kinds without observed recovery. New definitions require matching API/worker builds; live SQL/browser/rollout/scale remain unqualified. probe_service is an additional fixed template. settings_json requires HTTPS DNS-hostname url (at most 256 bytes, no credentials/query/fragment), literal unicast resolver IP, record_type=A|AAAA, expected_http_status=100..599, certificate_warning_days=1..365, tls_trust=system|local; numeric settings are canonical decimal strings. local uses /etc/telegraf/service-ca.pem with verification enabled. Approval adds telegraf:probe:dns/tcp/tls/http to the two agent checks. Probes run independently; only DNS uses the selected resolver. flow_ipfix is a bounded pilot template: settings_json requires literal unicast listen_ip/exporter_ip, port=1024..65535, observation_domain_id=0..4294967295, template_id=256..65535, sampling_status=unknown|unsampled; numeric settings are canonical decimal strings. Independent approval and existing heartbeat/sample coverage apply. flow_ipfix accepts optional observed_asset_ids: comma-separated up to 16 unique existing same-site asset UUIDs, validated at proposal, independent approval and network investigation. Mapping changes invalidate old attribution. Runbooks support template-approve (independent current lead/admin) and template-retire (configure). Both require IncidentTemplateReview reason and If-Match. Approved template contents are immutable; revisions are new drafts. Retirement preserves previously created incident provenance. Current scope, reviewer eligibility, expiry and version are rechecked before cached template replay.",
         "parameters": [
           {
             "name": "ws",
@@ -13668,7 +13744,15 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "additionalProperties": true
+                  "additionalProperties": true,
+                  "properties": {
+                    "query": {
+                      "$ref": "#/components/schemas/LogExplorerAnalyticsQuery"
+                    }
+                  },
+                  "required": [
+                    "query"
+                  ]
                 }
               }
             }
@@ -13743,7 +13827,8 @@
               }
             }
           }
-        }
+        },
+        "description": "Exact stored-event analytics include the executed q/from/to/as_of/case_sensitive and bucket_seconds metadata. The explorer histogram must match the search snapshot and reject incomplete counts or mismatched context. Returned-page field statistics describe that page only; they are not query-wide field aggregates."
       }
     },
     "/api/v1/workspaces/{ws}/logs/analytics/volume": {
@@ -22825,7 +22910,7 @@
     "/api/v1/workspaces/{ws}/sentinel/agents/{id}": {
       "get": {
         "operationId": "sentinelAgentDetail",
-        "description": "Current authorized native authority and up to32 configuration records. Applied revision is an endpoint report.",
+        "description": "Current authorized native authority, up to32 configurations and64 certificate history rows. No keys or hidden issuance; applied state is an endpoint report.",
         "parameters": [
           {
             "name": "ws",
@@ -22868,11 +22953,19 @@
                         "$ref": "#/components/schemas/SentinelConfiguration"
                       },
                       "maxItems": 32
+                    },
+                    "certificates": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/SentinelCertificate"
+                      },
+                      "maxItems": 64
                     }
                   },
                   "required": [
                     "agent",
-                    "configurations"
+                    "configurations",
+                    "certificates"
                   ],
                   "additionalProperties": false
                 }
@@ -23106,6 +23199,178 @@
                   }
                 },
                 "required": [
+                  "reason"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{ws}/sentinel/agents/{id}/certificates/{request}/recover-issuance": {
+      "post": {
+        "operationId": "sentinelRecoverIssuance",
+        "description": "Current site-scoped lead/admin explicitly approves export of an existing still-valid pending issuance after genuine prior expiry. Exact previous fingerprint and CSR digest required. Safe audit commits before public issuance is returned; export changes no authority. Endpoint validates retained key/history and performs ordinary new-key mTLS activation. Revoked/re-scoped/expired candidates denied; no new issuance or generic CA recovery.",
+        "parameters": [
+          {
+            "name": "ws",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "request",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 256
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Verified result for this scope only",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SentinelRenewalResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "previous_sha256": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  },
+                  "csr_sha256": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "maxLength": 4000,
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "previous_sha256",
+                  "csr_sha256",
                   "reason"
                 ],
                 "additionalProperties": false
@@ -23707,6 +23972,300 @@
         }
       }
     },
+    "/api/v1/sentinel/{ws}/agents/{id}/certificates/renew": {
+      "post": {
+        "operationId": "sentinelRenewCertificate",
+        "description": "Current unexpired mTLS certificate and signed new-key CSR. Request UUID binds prior fingerprint and CSR hash; matching pending retry returns the same durable issuance. One pending next generation,64 retained certificates, one renewal/hour after initial generation. Pending certificate has no telemetry authority.",
+        "parameters": [
+          {
+            "name": "ws",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sentinelMTLS": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Verified result for this scope only",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SentinelRenewalResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "servers": [
+          {
+            "url": "https://{sentinelHost}:{sentinelPort}",
+            "description": "Direct native TLS origin configured independently of the operator API",
+            "variables": {
+              "sentinelHost": {
+                "default": "localhost"
+              },
+              "sentinelPort": {
+                "default": "9443"
+              }
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SentinelRenewalRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sentinel/{ws}/agents/{id}/certificates/activate": {
+      "post": {
+        "operationId": "sentinelActivateCertificate",
+        "description": "Direct TLS with the exact pending new certificate proves new-key possession. Current workspace/source/asset/revoke checks precede atomic generation switch and retirement. Matching current activation retry reconciles lost replies. Scoped activation can finish with a valid pending certificate after prior expiry; no expired TLS or generic recovery.",
+        "parameters": [
+          {
+            "name": "ws",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sentinelMTLS": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Verified result for this scope only",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SentinelRenewalActivationResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "servers": [
+          {
+            "url": "https://{sentinelHost}:{sentinelPort}",
+            "description": "Direct native TLS origin configured independently of the operator API",
+            "variables": {
+              "sentinelHost": {
+                "default": "localhost"
+              },
+              "sentinelPort": {
+                "default": "9443"
+              }
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SentinelRenewalActivation"
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/sentinel/{ws}/agents/{id}/samples": {
       "post": {
         "operationId": "sentinelAcceptSample",
@@ -24292,6 +24851,1426 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/SentinelConfigurationAck"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{ws}/sentinel/agents/{id}/software": {
+      "get": {
+        "operationId": "sentinelSoftwareList",
+        "description": "Current session/site/asset-authorized latest16 snapshot summaries and independent current publication pointer. Retained metadata remains inspectable after collector disable; coverage and vulnerability status are not invented.",
+        "parameters": [
+          {
+            "name": "ws",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Verified result for this scope only",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SentinelSoftwareList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{ws}/sentinel/agents/{id}/software/{snapshot}": {
+      "get": {
+        "operationId": "sentinelSoftwareDetail",
+        "description": "Read and validate protected exact original for this scoped agent/snapshot. Initial complete snapshot lists added observations with empty basis. Partial/unavailable or changed scopes produce no absence comparison. Published detail retains its original reviewed basis.",
+        "parameters": [
+          {
+            "name": "ws",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "snapshot",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Verified result for this scope only",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SentinelSoftwareDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{ws}/sentinel/agents/{id}/software/{snapshot}/publish": {
+      "post": {
+        "operationId": "sentinelPublishSoftware",
+        "description": "Current site-authorized lead/admin distinct from both configuration proposer and approver independently reviews a complete newer snapshot. Current source/asset/capture/configuration eligibility and enabled scope remain mandatory. Snapshot, audit and current pointer commit atomically; matching actor/reason/version/current-pointer retry reconciles a lost reply. Partial/older snapshots never replace current; this writes no host packages, vulnerabilities or asset ownership.",
+        "parameters": [
+          {
+            "name": "ws",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "snapshot",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 256
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Verified result for this scope only",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SentinelSoftwareDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "expected_version": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "reason": {
+                    "type": "string",
+                    "maxLength": 4000,
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "expected_version",
+                  "reason"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sentinel/{ws}/agents/{id}/records": {
+      "post": {
+        "operationId": "sentinelAcceptRecord",
+        "description": "Current direct mTLS admits approved bounded software/FIM captures under current enabled same-policy authority. Exact encrypted original fsync precedes category-specific snapshot/receipt/audit COMMIT. Exact replay retains receipt; conflicts reject. SQL failure retains orphan. Accepted capture confers no independent baseline/publication or filesystem action.",
+        "parameters": [
+          {
+            "name": "ws",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sentinelMTLS": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Verified result for this scope only",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SentinelRecordReceipt"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "servers": [
+          {
+            "url": "https://{sentinelHost}:{sentinelPort}",
+            "description": "Direct native TLS origin configured independently of the operator API",
+            "variables": {
+              "sentinelHost": {
+                "default": "localhost"
+              },
+              "sentinelPort": {
+                "default": "9443"
+              }
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SentinelRecordRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{ws}/sentinel/agents/{id}/file-integrity": {
+      "get": {
+        "operationId": "sentinelFIMList",
+        "description": "Current session/site/asset-authorized latest16 summaries ordered by actual receive time, plus independent baseline pointer. Retained observations remain readable after collector disable.",
+        "parameters": [
+          {
+            "name": "ws",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Verified result for this scope only",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SentinelFIMList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{ws}/sentinel/agents/{id}/file-integrity/{snapshot}": {
+      "get": {
+        "operationId": "sentinelFIMDetail",
+        "description": "Validate exact protected original. Pending detail uses current reviewed baseline; approved detail retains its reviewed prior basis. No inferred absence for incomplete, changed policy/path set or changed parent identity. No actor or intermediate-history claim.",
+        "parameters": [
+          {
+            "name": "ws",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "snapshot",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Verified result for this scope only",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SentinelFIMDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{ws}/sentinel/agents/{id}/file-integrity/{snapshot}/baseline": {
+      "post": {
+        "operationId": "sentinelFIMBaseline",
+        "description": "Current authorized lead/admin distinct from both configuration actors reviews a complete newer snapshot. Snapshot, pointer and audit commit atomically. Exact current actor/reason/version retry reconciles lost reply. Collection never advances baseline. Enabled current same-policy authority required; no filesystem mutation or incident/remediation.",
+        "parameters": [
+          {
+            "name": "ws",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "snapshot",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 256
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Verified result for this scope only",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SentinelFIMDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "expected_version": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "reason": {
+                    "type": "string",
+                    "maxLength": 4000,
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "expected_version",
+                  "reason"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{ws}/sentinel/agents/{id}/file-integrity/{snapshot}/incidents": {
+      "post": {
+        "operationId": "sentinelFIMIncident",
+        "description": "Explicit current engineer/lead/admin reviews a complete nonempty stable-parent comparison to an independently reviewed retained baseline. Exact snapshot version/basis and key/body required. Revalidate current source/capture/policy, original/basis and configuration/reviewer eligibility before creation and retry. Existing incident ownership/lifecycle; server-generated IDs/hash references only, no file paths/contents, automatic alert/page, baseline advance or acquired evidence. Incident/reference/audit/change/idempotency commit together. Exact key retry fetches current authorized incident without duplicate even after baseline pointer advances; new requests with stale basis/version reject. Disable/revoke/site changes deny retries.",
+        "parameters": [
+          {
+            "name": "ws",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "snapshot",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 256
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 128,
+              "minLength": 1
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Verified result for this scope only",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SentinelFIMIncidentResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "expected_version": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "basis_snapshot_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "summary": {
+                    "type": "string",
+                    "maxLength": 256,
+                    "minLength": 1
+                  },
+                  "priority": {
+                    "enum": [
+                      "P1",
+                      "P2",
+                      "P3",
+                      "P4"
+                    ]
+                  },
+                  "reason": {
+                    "type": "string",
+                    "maxLength": 4000,
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "expected_version",
+                  "basis_snapshot_id",
+                  "summary",
+                  "priority",
+                  "reason"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{ws}/alerts/rule-health": {
+      "get": {
+        "operationId": "alertRuleHealth",
+        "summary": "Scoped alert rule configuration and evaluation health",
+        "description": "Bounded current workspace/site configuration/evaluation evidence for log rules and numeric/evidence-gap policies. No query parameters. At most 1000 log records and 1000 connectors scanned, at most 2000 items. complete=false denotes truncated/inaccessible binding lower bounds. Enabled configuration does not prove successful evaluation or monitoring coverage. Log complete evaluations older than 900 seconds are stale; numeric freshness uses rule MaxAgeSeconds. Disabled/inactive configuration, evaluation errors, stale/unobserved evidence and insufficient coverage remain distinct. Maintenance suppression affects alert routing; it is not an evaluation error or an inactive rule count. Current authority is rechecked before response.",
+        "parameters": [
+          {
+            "name": "ws",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Visible configuration/evaluation evidence; incomplete counts are lower bounds",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "maxItems": 2000,
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "site": {
+                            "type": "string"
+                          },
+                          "group": {
+                            "enum": [
+                              "logs",
+                              "metric_condition",
+                              "metric_coverage"
+                            ]
+                          },
+                          "configuration": {
+                            "type": "string"
+                          },
+                          "evaluation": {
+                            "type": "string"
+                          },
+                          "evaluated_at": {
+                            "type": "string",
+                            "description": "Retained RFC3339 clock, or empty if unobserved."
+                          },
+                          "coverage": {
+                            "type": "string"
+                          },
+                          "evaluation_freshness_seconds": {
+                            "const": 900
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "site",
+                          "group",
+                          "configuration",
+                          "evaluation",
+                          "evaluated_at"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "counts": {
+                      "type": "object",
+                      "properties": {
+                        "total": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 2000
+                        },
+                        "enabled": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 2000
+                        },
+                        "disabled": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 2000
+                        },
+                        "errors": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 2000
+                        },
+                        "unknown_or_stale": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 2000
+                        }
+                      },
+                      "required": [
+                        "total",
+                        "enabled",
+                        "disabled",
+                        "errors",
+                        "unknown_or_stale"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "complete": {
+                      "type": "boolean"
+                    },
+                    "as_of": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "scan_limit_per_family": {
+                      "const": 1000
+                    },
+                    "max_items": {
+                      "const": 2000
+                    },
+                    "measurement_note": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "counts",
+                    "complete",
+                    "as_of",
+                    "scan_limit_per_family",
+                    "max_items",
+                    "measurement_note"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bounded input, current authority, conflict or dependency failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bounded input, current authority, conflict or dependency failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Bounded input, current authority, conflict or dependency failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Bounded input, current authority, conflict or dependency failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Bounded input, current authority, conflict or dependency failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Bounded input, current authority, conflict or dependency failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Bounded input, current authority, conflict or dependency failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Bounded input, current authority, conflict or dependency failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
               }
             }
           }
@@ -28814,7 +30793,7 @@
             "format": "uuid"
           },
           "database_schema": {
-            "const": 27
+            "const": 30
           },
           "operation": {
             "enum": [
@@ -31808,6 +33787,26 @@
               "retry_pending",
               "quarantined"
             ]
+          },
+          "certificate_generation": {
+            "type": "string",
+            "pattern": "^([1-9]|[1-5][0-9]|6[0-4])$"
+          },
+          "certificate_renewed_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "reported_renewal": {
+            "$ref": "#/components/schemas/SentinelRenewalHealth"
+          },
+          "reported_queue": {
+            "$ref": "#/components/schemas/SentinelQueue"
+          },
+          "reported_software": {
+            "$ref": "#/components/schemas/SentinelSoftwareHealth"
+          },
+          "reported_file_integrity": {
+            "$ref": "#/components/schemas/SentinelFIMHealth"
           }
         },
         "required": [
@@ -31875,7 +33874,7 @@
             "type": "string",
             "maxLength": 65536,
             "minLength": 1,
-            "description": "One strict YAML document, at most64KiB UTF8 bytes. schema_version1, positive revision, approved collectors/bounds. No local control_plane/queue/log_queue keys, aliases, unknown/duplicate fields or implicit scalar coercion. Canonical effective configuration defines sha256."
+            "description": "Strict YAML, at most64KiB UTF8. Approved bounded collectors include optional dpkg software_inventory and explicit-file SHA256 file_integrity. Endpoint independently requires exact local file_integrity_paths authority. Managed YAML rejects local control_plane/queue/log_queue/records_queue/file_integrity_paths keys, aliases, unknown/duplicate fields and scalar coercion. Effective configuration defines SHA256."
           },
           "config_revision": {
             "type": "string",
@@ -31943,7 +33942,7 @@
             "type": "string",
             "maxLength": 65536,
             "minLength": 1,
-            "description": "One strict YAML document, at most64KiB UTF8 bytes. schema_version1, positive revision, approved collectors/bounds. No local control_plane/queue/log_queue keys, aliases, unknown/duplicate fields or implicit scalar coercion. Canonical effective configuration defines sha256."
+            "description": "Strict YAML, at most64KiB UTF8. Approved bounded collectors include optional dpkg software_inventory and explicit-file SHA256 file_integrity. Endpoint independently requires exact local file_integrity_paths authority. Managed YAML rejects local control_plane/queue/log_queue/records_queue/file_integrity_paths keys, aliases, unknown/duplicate fields and scalar coercion. Effective configuration defines SHA256."
           },
           "state": {
             "enum": [
@@ -32038,7 +34037,7 @@
             "type": "string",
             "maxLength": 65536,
             "minLength": 1,
-            "description": "One strict YAML document, at most64KiB UTF8 bytes. schema_version1, positive revision, approved collectors/bounds. No local control_plane/queue/log_queue keys, aliases, unknown/duplicate fields or implicit scalar coercion. Canonical effective configuration defines sha256."
+            "description": "Strict YAML, at most64KiB UTF8. Approved bounded collectors include optional dpkg software_inventory and explicit-file SHA256 file_integrity. Endpoint independently requires exact local file_integrity_paths authority. Managed YAML rejects local control_plane/queue/log_queue/records_queue/file_integrity_paths keys, aliases, unknown/duplicate fields and scalar coercion. Effective configuration defines SHA256."
           }
         },
         "required": [
@@ -32080,7 +34079,7 @@
             "type": "string",
             "maxLength": 65536,
             "minLength": 1,
-            "description": "One strict YAML document, at most64KiB UTF8 bytes. schema_version1, positive revision, approved collectors/bounds. No local control_plane/queue/log_queue keys, aliases, unknown/duplicate fields or implicit scalar coercion. Canonical effective configuration defines sha256."
+            "description": "Strict YAML, at most64KiB UTF8. Approved bounded collectors include optional dpkg software_inventory and explicit-file SHA256 file_integrity. Endpoint independently requires exact local file_integrity_paths authority. Managed YAML rejects local control_plane/queue/log_queue/records_queue/file_integrity_paths keys, aliases, unknown/duplicate fields and scalar coercion. Effective configuration defines SHA256."
           }
         },
         "required": [
@@ -32169,6 +34168,290 @@
         ],
         "additionalProperties": false
       },
+      "SentinelRenewalRequest": {
+        "type": "object",
+        "properties": {
+          "protocol_version": {
+            "const": 1
+          },
+          "request_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "previous_sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "csr_pem": {
+            "type": "string",
+            "maxLength": 16384
+          }
+        },
+        "required": [
+          "protocol_version",
+          "request_id",
+          "previous_sha256",
+          "csr_pem"
+        ],
+        "additionalProperties": false
+      },
+      "SentinelRenewalResponse": {
+        "type": "object",
+        "properties": {
+          "request_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "previous_sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "generation": {
+            "type": "string",
+            "pattern": "^([1-9]|[1-5][0-9]|6[0-4])$"
+          },
+          "state": {
+            "const": "pending"
+          },
+          "capture_certificates": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "maxItems": 64,
+            "minItems": 2,
+            "uniqueItems": true
+          },
+          "identity": {
+            "$ref": "#/components/schemas/SentinelEnrollmentResponse"
+          }
+        },
+        "required": [
+          "request_id",
+          "previous_sha256",
+          "generation",
+          "state",
+          "capture_certificates",
+          "identity"
+        ],
+        "additionalProperties": false
+      },
+      "SentinelRenewalActivation": {
+        "type": "object",
+        "properties": {
+          "protocol_version": {
+            "const": 1
+          },
+          "request_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "previous_sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          }
+        },
+        "required": [
+          "protocol_version",
+          "request_id",
+          "previous_sha256"
+        ],
+        "additionalProperties": false
+      },
+      "SentinelRenewalActivationResponse": {
+        "type": "object",
+        "properties": {
+          "request_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "agent_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "generation": {
+            "type": "string",
+            "pattern": "^([1-9]|[1-5][0-9]|6[0-4])$"
+          },
+          "certificate_sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "state": {
+            "const": "active"
+          }
+        },
+        "required": [
+          "request_id",
+          "agent_id",
+          "generation",
+          "certificate_sha256",
+          "state"
+        ],
+        "additionalProperties": false
+      },
+      "SentinelRenewalHealth": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "enum": [
+              "current",
+              "due",
+              "pending",
+              "failed",
+              "expired",
+              "ca_expiry",
+              "capacity"
+            ]
+          },
+          "generation": {
+            "type": "string",
+            "pattern": "^([1-9]|[1-5][0-9]|6[0-4])$"
+          },
+          "certificate_expires_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "state",
+          "generation",
+          "certificate_expires_at"
+        ],
+        "additionalProperties": false
+      },
+      "SentinelCertificate": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "workspace_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "agent_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "asset_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "source_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "site": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "generation": {
+            "type": "string",
+            "pattern": "^([1-9]|[1-5][0-9]|6[0-4])$"
+          },
+          "previous_sha256": {
+            "type": "string"
+          },
+          "certificate_sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "certificate_expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "certificate_not_before": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "state": {
+            "enum": [
+              "pending",
+              "active",
+              "retired"
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "activated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "retired_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "workspace_id",
+          "agent_id",
+          "asset_id",
+          "source_id",
+          "site",
+          "generation",
+          "previous_sha256",
+          "certificate_sha256",
+          "certificate_expires_at",
+          "certificate_not_before",
+          "state",
+          "created_at"
+        ],
+        "additionalProperties": true
+      },
+      "SentinelCapacityAccounting": {
+        "type": "object",
+        "properties": {
+          "format": {
+            "const": 1
+          },
+          "scope": {
+            "const": "metric_samples"
+          },
+          "since": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "rejected_samples_lower_bound": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,19})$",
+            "description": "Canonical uint64 decimal, at most18446744073709551615. Never float64."
+          },
+          "rejected_measurements_lower_bound": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,19})$",
+            "description": "Canonical uint64 decimal, at most18446744073709551615. Never float64."
+          },
+          "unclean_restarts": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,19})$",
+            "description": "Canonical uint64 decimal, at most18446744073709551615. Never float64."
+          },
+          "uncertain": {
+            "type": "boolean"
+          },
+          "last_rejection_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "format",
+          "scope",
+          "since",
+          "rejected_samples_lower_bound",
+          "rejected_measurements_lower_bound",
+          "unclean_restarts",
+          "uncertain"
+        ],
+        "additionalProperties": false,
+        "description": "Endpoint-reported durable metric admission-refusal lower bounds. Retries can count again. Unclean sessions, legacy baseline or recovered metadata disclose uncertainty. Does not measure total loss or log/typed/source downtime coverage. Same-baseline counters/gaps cannot decrease; new baseline requires uncertainty."
+      },
       "SentinelQueue": {
         "type": "object",
         "properties": {
@@ -32182,15 +34465,24 @@
           },
           "max_events": {
             "type": "integer",
-            "minimum": 1
+            "minimum": 1,
+            "maximum": 100000
           },
           "max_bytes": {
             "type": "integer",
-            "minimum": 1
+            "minimum": 8388608,
+            "maximum": 17179869184
           },
           "state": {
-            "type": "string",
-            "maxLength": 64
+            "enum": [
+              "ready",
+              "capacity",
+              "integrity_failure",
+              "closed"
+            ]
+          },
+          "capacity_accounting": {
+            "$ref": "#/components/schemas/SentinelCapacityAccounting"
           }
         },
         "required": [
@@ -32234,6 +34526,15 @@
           },
           "logs": {
             "$ref": "#/components/schemas/SentinelLogHealth"
+          },
+          "renewal": {
+            "$ref": "#/components/schemas/SentinelRenewalHealth"
+          },
+          "software": {
+            "$ref": "#/components/schemas/SentinelSoftwareHealth"
+          },
+          "file_integrity": {
+            "$ref": "#/components/schemas/SentinelFIMHealth"
           }
         },
         "required": [
@@ -32499,7 +34800,7 @@
             "type": "string",
             "maxLength": 65536,
             "minLength": 1,
-            "description": "One strict YAML document, at most64KiB UTF8 bytes. schema_version1, positive revision, approved collectors/bounds. No local control_plane/queue/log_queue keys, aliases, unknown/duplicate fields or implicit scalar coercion. Canonical effective configuration defines sha256."
+            "description": "Strict YAML, at most64KiB UTF8. Approved bounded collectors include optional dpkg software_inventory and explicit-file SHA256 file_integrity. Endpoint independently requires exact local file_integrity_paths authority. Managed YAML rejects local control_plane/queue/log_queue/records_queue/file_integrity_paths keys, aliases, unknown/duplicate fields and scalar coercion. Effective configuration defines SHA256."
           }
         },
         "required": [
@@ -32747,6 +35048,1717 @@
           "state",
           "receipt_id",
           "received_at"
+        ],
+        "additionalProperties": false
+      },
+      "SentinelSoftwarePackage": {
+        "type": "object",
+        "properties": {
+          "manager": {
+            "const": "dpkg"
+          },
+          "name": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9+.-]{0,255}$"
+          },
+          "architecture": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+          },
+          "version": {
+            "type": "string",
+            "pattern": "^[0-9][A-Za-z0-9.+:~_-]{0,255}$",
+            "description": "Exact source version, including epoch and release; no numeric conversion or vulnerability verdict."
+          },
+          "status": {
+            "const": "installed"
+          }
+        },
+        "required": [
+          "manager",
+          "name",
+          "architecture",
+          "version",
+          "status"
+        ],
+        "additionalProperties": false
+      },
+      "SentinelSoftwareCapture": {
+        "type": "object",
+        "properties": {
+          "manager": {
+            "const": "dpkg"
+          },
+          "source_id": {
+            "const": "dpkg-status"
+          },
+          "source_generation": {
+            "type": "string",
+            "pattern": "^([a-f0-9]{64})?$"
+          },
+          "state": {
+            "enum": [
+              "complete",
+              "partial",
+              "unavailable"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,127}$"
+          },
+          "packages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SentinelSoftwarePackage"
+            },
+            "maxItems": 16384
+          }
+        },
+        "required": [
+          "manager",
+          "source_id",
+          "source_generation",
+          "state",
+          "packages"
+        ],
+        "additionalProperties": false
+      },
+      "SentinelRecordRequest": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/SentinelSoftwareRecordRequest"
+          },
+          {
+            "$ref": "#/components/schemas/SentinelFIMRecordRequest"
+          }
+        ],
+        "description": "Exactly one category-specific payload; legacy software bytes are preserved."
+      },
+      "SentinelRecordReceipt": {
+        "type": "object",
+        "properties": {
+          "protocol_version": {
+            "const": 1
+          },
+          "format": {
+            "const": "aether/sentinel-record/v1"
+          },
+          "category": {
+            "enum": [
+              "software_inventory",
+              "file_integrity"
+            ]
+          },
+          "stream": {
+            "const": "events"
+          },
+          "event_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "agent_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "producer_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sequence": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,19}$",
+            "description": "Canonical uint64 decimal string, at most 18446744073709551615; never float64."
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "receipt_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "state": {
+            "const": "accepted"
+          }
+        },
+        "required": [
+          "protocol_version",
+          "format",
+          "category",
+          "stream",
+          "event_id",
+          "agent_id",
+          "producer_id",
+          "sequence",
+          "sha256",
+          "receipt_id",
+          "state"
+        ],
+        "additionalProperties": false
+      },
+      "SentinelSoftwareHealth": {
+        "type": "object",
+        "properties": {
+          "observed_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "state": {
+            "enum": [
+              "starting",
+              "captured",
+              "partial",
+              "unavailable",
+              "queue_blocked"
+            ]
+          },
+          "collection_state": {
+            "enum": [
+              "",
+              "complete",
+              "partial",
+              "unavailable"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "package_count": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 16384
+          },
+          "queue": {
+            "$ref": "#/components/schemas/SentinelQueue"
+          }
+        },
+        "required": [
+          "observed_at",
+          "state",
+          "collection_state",
+          "package_count",
+          "queue"
+        ],
+        "additionalProperties": false
+      },
+      "SentinelSoftwareSummary": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "workspace_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "agent_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "asset_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "site": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "observed_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "received_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "manager": {
+            "const": "dpkg"
+          },
+          "source_generation": {
+            "type": "string",
+            "pattern": "^([a-f0-9]{64})?$"
+          },
+          "collection_state": {
+            "enum": [
+              "complete",
+              "partial",
+              "unavailable"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "package_count": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 16384
+          },
+          "state": {
+            "enum": [
+              "pending",
+              "published",
+              "stale",
+              "quarantined"
+            ]
+          },
+          "config_revision": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,19}$",
+            "description": "Canonical uint64 decimal string, at most 18446744073709551615; never float64."
+          },
+          "config_sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "configuration_proposed_by": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "configuration_approved_by": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reviewed_by": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reviewed_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "workspace_id",
+          "agent_id",
+          "asset_id",
+          "site",
+          "version",
+          "observed_at",
+          "received_at",
+          "manager",
+          "source_generation",
+          "collection_state",
+          "sha256",
+          "package_count",
+          "state",
+          "config_revision",
+          "config_sha256",
+          "configuration_proposed_by",
+          "configuration_approved_by"
+        ],
+        "additionalProperties": true
+      },
+      "SentinelSoftwareSnapshot": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "workspace_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "agent_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "asset_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "site": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "observed_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "received_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "manager": {
+            "const": "dpkg"
+          },
+          "source_generation": {
+            "type": "string",
+            "pattern": "^([a-f0-9]{64})?$"
+          },
+          "collection_state": {
+            "enum": [
+              "complete",
+              "partial",
+              "unavailable"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "package_count": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 16384
+          },
+          "state": {
+            "enum": [
+              "pending",
+              "published",
+              "stale",
+              "quarantined"
+            ]
+          },
+          "config_revision": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,19}$",
+            "description": "Canonical uint64 decimal string, at most 18446744073709551615; never float64."
+          },
+          "config_sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "configuration_proposed_by": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "configuration_approved_by": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reviewed_by": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reviewed_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "packages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SentinelSoftwarePackage"
+            },
+            "maxItems": 16384
+          }
+        },
+        "required": [
+          "id",
+          "workspace_id",
+          "agent_id",
+          "asset_id",
+          "site",
+          "version",
+          "observed_at",
+          "received_at",
+          "manager",
+          "source_generation",
+          "collection_state",
+          "sha256",
+          "package_count",
+          "state",
+          "config_revision",
+          "config_sha256",
+          "configuration_proposed_by",
+          "configuration_approved_by",
+          "packages"
+        ],
+        "additionalProperties": true
+      },
+      "SentinelSoftwareDelta": {
+        "type": "object",
+        "properties": {
+          "basis_snapshot_id": {
+            "type": "string",
+            "description": "UUID of reviewed comparison basis, or empty for initial added observations."
+          },
+          "state": {
+            "enum": [
+              "available",
+              "not_available"
+            ]
+          },
+          "added": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SentinelSoftwarePackage"
+            },
+            "maxItems": 16384
+          },
+          "changed": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "before": {
+                  "$ref": "#/components/schemas/SentinelSoftwarePackage"
+                },
+                "after": {
+                  "$ref": "#/components/schemas/SentinelSoftwarePackage"
+                }
+              },
+              "required": [
+                "before",
+                "after"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 16384
+          },
+          "absent": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SentinelSoftwarePackage"
+            },
+            "maxItems": 16384
+          },
+          "reason": {
+            "enum": [
+              "incomplete_snapshot",
+              "scope_changed"
+            ]
+          }
+        },
+        "required": [
+          "basis_snapshot_id",
+          "state",
+          "added",
+          "changed",
+          "absent"
+        ],
+        "additionalProperties": false
+      },
+      "SentinelSoftwareList": {
+        "type": "object",
+        "properties": {
+          "workspace_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "agent_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "asset_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "site": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1
+          },
+          "snapshots": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SentinelSoftwareSummary"
+            },
+            "maxItems": 16
+          },
+          "published_snapshot_id": {
+            "type": "string",
+            "description": "Current reviewed UUID or empty; may be outside latest16 snapshots."
+          },
+          "limitations": {
+            "type": "string",
+            "maxLength": 4096
+          }
+        },
+        "required": [
+          "workspace_id",
+          "agent_id",
+          "asset_id",
+          "site",
+          "snapshots",
+          "published_snapshot_id",
+          "limitations"
+        ],
+        "additionalProperties": false
+      },
+      "SentinelSoftwareDetail": {
+        "type": "object",
+        "properties": {
+          "snapshot": {
+            "$ref": "#/components/schemas/SentinelSoftwareSnapshot"
+          },
+          "delta": {
+            "$ref": "#/components/schemas/SentinelSoftwareDelta"
+          },
+          "published_snapshot_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "snapshot",
+          "delta"
+        ],
+        "additionalProperties": false
+      },
+      "SentinelFIMEntry": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_.-]{0,63}$"
+          },
+          "path": {
+            "type": "string",
+            "maxLength": 1024,
+            "minLength": 2,
+            "description": "Clean absolute UTF8 path; root, /proc, /sys, /dev and control characters forbidden."
+          },
+          "state": {
+            "enum": [
+              "present",
+              "missing",
+              "unreadable",
+              "unstable",
+              "unsupported"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,127}$"
+          },
+          "parent_device": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "parent_inode": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "device": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "inode": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "size": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "uid": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "gid": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "link_count": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "mode": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "modified_at": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "changed_at": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "sha256": {
+            "type": "string",
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "id",
+          "path",
+          "state",
+          "parent_device",
+          "parent_inode",
+          "device",
+          "inode",
+          "size",
+          "uid",
+          "gid",
+          "link_count",
+          "mode",
+          "modified_at",
+          "changed_at",
+          "sha256"
+        ],
+        "additionalProperties": false,
+        "description": "No file contents. Present requires canonical decimal metadata, four octal mode digits, UTC RFC3339Nano timestamps and SHA256. Size<=int64; UID/GID<=uint32. Non-present entries have empty file metadata/hash. Missing requires stable parent identity and absent reason; unreadable/unstable/unsupported require reason. Parent identity pair is either present or empty."
+      },
+      "SentinelFIMCapture": {
+        "type": "object",
+        "properties": {
+          "hash_algorithm": {
+            "const": "sha256"
+          },
+          "policy_sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "source_generation": {
+            "type": "string",
+            "pattern": "^([a-f0-9]{64})?$"
+          },
+          "state": {
+            "enum": [
+              "complete",
+              "partial",
+              "unavailable"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SentinelFIMEntry"
+            },
+            "maxItems": 256
+          }
+        },
+        "required": [
+          "hash_algorithm",
+          "policy_sha256",
+          "source_generation",
+          "state",
+          "files"
+        ],
+        "additionalProperties": false,
+        "description": "Unique IDs and paths matching approved scope. Complete requires nonempty present/missing entries, recomputed canonical generation and no reason. Partial has usable and failed entries; unavailable has no usable entries. Failed captures require reason and preserve every configured path."
+      },
+      "SentinelSoftwareRecordRequest": {
+        "type": "object",
+        "properties": {
+          "protocol_version": {
+            "const": 1
+          },
+          "format": {
+            "const": "aether/sentinel-record/v1"
+          },
+          "category": {
+            "const": "software_inventory"
+          },
+          "stream": {
+            "const": "events"
+          },
+          "event_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "agent_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "producer_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sequence": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,19}$",
+            "description": "Canonical uint64 decimal string, at most 18446744073709551615; never float64."
+          },
+          "certificate_sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "config_revision": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,19}$",
+            "description": "Canonical uint64 decimal string, at most 18446744073709551615; never float64."
+          },
+          "config_sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "observed_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "software": {
+            "$ref": "#/components/schemas/SentinelSoftwareCapture"
+          }
+        },
+        "required": [
+          "protocol_version",
+          "format",
+          "category",
+          "stream",
+          "event_id",
+          "agent_id",
+          "producer_id",
+          "sequence",
+          "certificate_sha256",
+          "config_revision",
+          "config_sha256",
+          "observed_at",
+          "software"
+        ],
+        "additionalProperties": false,
+        "description": "Strict canonical original, at most4MiB. Separate persistent events sequence shares the immutable numeric producer. Sorted packages keyed by manager/name/architecture; complete capture requires a SHA256 generation and no reason, partial/unavailable require reason, unavailable requires empty packages. Explicit arrays, no duplicates. Capture time and retained certificate/configuration are checked against current enabled same-scope authority."
+      },
+      "SentinelFIMRecordRequest": {
+        "type": "object",
+        "properties": {
+          "protocol_version": {
+            "const": 1
+          },
+          "format": {
+            "const": "aether/sentinel-record/v1"
+          },
+          "category": {
+            "const": "file_integrity"
+          },
+          "stream": {
+            "const": "events"
+          },
+          "event_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "agent_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "producer_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sequence": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,19}$",
+            "description": "Canonical uint64 decimal string, at most 18446744073709551615; never float64."
+          },
+          "certificate_sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "config_revision": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,19}$",
+            "description": "Canonical uint64 decimal string, at most 18446744073709551615; never float64."
+          },
+          "config_sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "observed_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "file_integrity": {
+            "$ref": "#/components/schemas/SentinelFIMCapture"
+          }
+        },
+        "required": [
+          "protocol_version",
+          "format",
+          "category",
+          "stream",
+          "event_id",
+          "agent_id",
+          "producer_id",
+          "sequence",
+          "certificate_sha256",
+          "config_revision",
+          "config_sha256",
+          "observed_at",
+          "file_integrity"
+        ],
+        "additionalProperties": false,
+        "description": "Strict canonical FIM original with exactly the file_integrity payload; software is absent. Shared durable events sequence, at most4MiB. Current and retained approved same-policy authority and capture eligibility required."
+      },
+      "SentinelFIMHealth": {
+        "type": "object",
+        "properties": {
+          "observed_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "state": {
+            "enum": [
+              "starting",
+              "captured",
+              "partial",
+              "unavailable",
+              "queue_blocked"
+            ]
+          },
+          "collection_state": {
+            "enum": [
+              "",
+              "complete",
+              "partial",
+              "unavailable"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "file_count": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 256
+          },
+          "policy_sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "queue": {
+            "$ref": "#/components/schemas/SentinelQueue"
+          }
+        },
+        "required": [
+          "observed_at",
+          "state",
+          "collection_state",
+          "file_count",
+          "policy_sha256",
+          "queue"
+        ],
+        "additionalProperties": false
+      },
+      "SentinelFIMSummary": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "workspace_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "agent_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "asset_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "site": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "source_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "observed_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "received_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "hash_algorithm": {
+            "const": "sha256"
+          },
+          "source_generation": {
+            "type": "string",
+            "pattern": "^([a-f0-9]{64})?$"
+          },
+          "policy_sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "collection_state": {
+            "enum": [
+              "complete",
+              "partial",
+              "unavailable"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "file_count": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 256
+          },
+          "state": {
+            "enum": [
+              "pending",
+              "baselined"
+            ]
+          },
+          "config_revision": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,19}$"
+          },
+          "config_sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "configuration_proposed_by": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "configuration_approved_by": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reviewed_by": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reviewed_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "review_reason": {
+            "type": "string",
+            "maxLength": 4000
+          },
+          "basis_snapshot_id": {
+            "type": "string",
+            "maxLength": 36
+          }
+        },
+        "required": [
+          "id",
+          "workspace_id",
+          "agent_id",
+          "asset_id",
+          "site",
+          "source_id",
+          "version",
+          "observed_at",
+          "received_at",
+          "sha256",
+          "hash_algorithm",
+          "source_generation",
+          "policy_sha256",
+          "collection_state",
+          "file_count",
+          "state",
+          "config_revision",
+          "config_sha256",
+          "configuration_proposed_by",
+          "configuration_approved_by"
+        ],
+        "additionalProperties": true
+      },
+      "SentinelFIMSnapshot": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "workspace_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "agent_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "asset_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "site": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "source_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "observed_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "received_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "hash_algorithm": {
+            "const": "sha256"
+          },
+          "source_generation": {
+            "type": "string",
+            "pattern": "^([a-f0-9]{64})?$"
+          },
+          "policy_sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "collection_state": {
+            "enum": [
+              "complete",
+              "partial",
+              "unavailable"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "file_count": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 256
+          },
+          "state": {
+            "enum": [
+              "pending",
+              "baselined"
+            ]
+          },
+          "config_revision": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,19}$"
+          },
+          "config_sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "configuration_proposed_by": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "configuration_approved_by": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reviewed_by": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reviewed_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "review_reason": {
+            "type": "string",
+            "maxLength": 4000
+          },
+          "basis_snapshot_id": {
+            "type": "string",
+            "maxLength": 36
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SentinelFIMEntry"
+            },
+            "maxItems": 256
+          }
+        },
+        "required": [
+          "id",
+          "workspace_id",
+          "agent_id",
+          "asset_id",
+          "site",
+          "source_id",
+          "version",
+          "observed_at",
+          "received_at",
+          "sha256",
+          "hash_algorithm",
+          "source_generation",
+          "policy_sha256",
+          "collection_state",
+          "file_count",
+          "state",
+          "config_revision",
+          "config_sha256",
+          "configuration_proposed_by",
+          "configuration_approved_by",
+          "files"
+        ],
+        "additionalProperties": true
+      },
+      "SentinelFIMComparison": {
+        "type": "object",
+        "properties": {
+          "baseline_snapshot_id": {
+            "type": "string",
+            "maxLength": 36
+          },
+          "state": {
+            "enum": [
+              "available",
+              "not_available"
+            ]
+          },
+          "reason": {
+            "enum": [
+              "baseline_missing",
+              "incomplete_snapshot",
+              "scope_changed",
+              "parent_changed"
+            ]
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_.-]{0,63}$"
+                },
+                "path": {
+                  "type": "string",
+                  "maxLength": 1024,
+                  "minLength": 2,
+                  "description": "Clean absolute UTF8 path; root, /proc, /sys, /dev and control characters forbidden."
+                },
+                "kinds": {
+                  "type": "array",
+                  "items": {
+                    "enum": [
+                      "created",
+                      "missing",
+                      "replaced",
+                      "content_changed",
+                      "metadata_changed"
+                    ]
+                  },
+                  "maxItems": 5
+                },
+                "before": {
+                  "$ref": "#/components/schemas/SentinelFIMEntry"
+                },
+                "after": {
+                  "$ref": "#/components/schemas/SentinelFIMEntry"
+                }
+              },
+              "required": [
+                "id",
+                "path",
+                "kinds",
+                "before",
+                "after"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 256
+          }
+        },
+        "required": [
+          "baseline_snapshot_id",
+          "state",
+          "changes"
+        ],
+        "additionalProperties": false
+      },
+      "SentinelFIMList": {
+        "type": "object",
+        "properties": {
+          "workspace_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "agent_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "asset_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "site": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "snapshots": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SentinelFIMSummary"
+            },
+            "maxItems": 16
+          },
+          "baseline_snapshot_id": {
+            "type": "string",
+            "maxLength": 36
+          },
+          "limitations": {
+            "type": "string",
+            "maxLength": 4096
+          }
+        },
+        "required": [
+          "workspace_id",
+          "agent_id",
+          "asset_id",
+          "site",
+          "snapshots",
+          "baseline_snapshot_id",
+          "limitations"
+        ],
+        "additionalProperties": false
+      },
+      "SentinelFIMDetail": {
+        "type": "object",
+        "properties": {
+          "snapshot": {
+            "$ref": "#/components/schemas/SentinelFIMSnapshot"
+          },
+          "comparison": {
+            "$ref": "#/components/schemas/SentinelFIMComparison"
+          },
+          "baseline_snapshot_id": {
+            "type": "string",
+            "maxLength": 36
+          }
+        },
+        "required": [
+          "snapshot",
+          "comparison"
+        ],
+        "additionalProperties": false
+      },
+      "SentinelFIMIncidentReference": {
+        "type": "object",
+        "properties": {
+          "format": {
+            "const": "aether/sentinel-fim-incident/v1"
+          },
+          "workspace_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "agent_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "asset_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "site": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "snapshot_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "snapshot_version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "snapshot_sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "observed_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "basis_snapshot_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "basis_sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "basis_observed_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "baseline_reviewed_by": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "policy_sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "changed_path_count": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 256
+          },
+          "reviewed_by": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reviewed_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "request_sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "scope": {
+            "type": "string",
+            "maxLength": 512
+          }
+        },
+        "required": [
+          "format",
+          "workspace_id",
+          "agent_id",
+          "asset_id",
+          "site",
+          "snapshot_id",
+          "snapshot_version",
+          "snapshot_sha256",
+          "observed_at",
+          "basis_snapshot_id",
+          "basis_sha256",
+          "basis_observed_at",
+          "baseline_reviewed_by",
+          "policy_sha256",
+          "changed_path_count",
+          "reviewed_by",
+          "reviewed_at",
+          "request_sha256",
+          "scope"
+        ],
+        "additionalProperties": false
+      },
+      "SentinelFIMIncidentResult": {
+        "type": "object",
+        "properties": {
+          "incident": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "reference": {
+            "$ref": "#/components/schemas/SentinelFIMIncidentReference"
+          },
+          "replayed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "incident",
+          "reference",
+          "replayed"
+        ],
+        "additionalProperties": false
+      },
+      "RecordedIncidentClosureSummary": {
+        "type": "object",
+        "properties": {
+          "samples": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2000
+          },
+          "not_currently_closed": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2000
+          },
+          "missing_closure": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2000
+          },
+          "invalid_closure": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2000
+          },
+          "invalid_reopening": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2000
+          },
+          "total_nanoseconds": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,39})$"
+          },
+          "mean_recorded_seconds": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "numerator": {
+                    "type": "string",
+                    "pattern": "^(0|[1-9][0-9]{0,39})$"
+                  },
+                  "denominator": {
+                    "type": "string",
+                    "pattern": "^[1-9][0-9]{0,39}$"
+                  }
+                },
+                "required": [
+                  "numerator",
+                  "denominator"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "samples",
+          "not_currently_closed",
+          "missing_closure",
+          "invalid_closure",
+          "invalid_reopening",
+          "total_nanoseconds",
+          "mean_recorded_seconds"
+        ],
+        "additionalProperties": false
+      },
+      "RecordedIncidentClosureRow": {
+        "type": "object",
+        "properties": {
+          "closure_measurement_status": {
+            "enum": [
+              "sample",
+              "not_currently_closed",
+              "missing_closure",
+              "invalid_closure",
+              "invalid_reopening"
+            ]
+          },
+          "recorded_closure_seconds": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Exact decimal seconds for eligible current closure; null otherwise."
+          },
+          "recorded_closure_nanoseconds": {
+            "oneOf": [
+              {
+                "type": "string",
+                "pattern": "^(0|[1-9][0-9]{0,39})$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "closure_measurement_status",
+          "recorded_closure_seconds",
+          "recorded_closure_nanoseconds"
+        ],
+        "additionalProperties": true
+      },
+      "RecordedIncidentClosureReport": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "const": "incidents"
+          },
+          "formula_version": {
+            "const": "incident-opening-to-current-closure-v1"
+          },
+          "summary": {
+            "type": "object",
+            "properties": {
+              "closure": {
+                "$ref": "#/components/schemas/RecordedIncidentClosureSummary"
+              }
+            },
+            "required": [
+              "closure"
+            ],
+            "additionalProperties": true
+          },
+          "items": {
+            "type": "array",
+            "maxItems": 2000,
+            "items": {
+              "$ref": "#/components/schemas/RecordedIncidentClosureRow"
+            }
+          },
+          "truncated": {
+            "const": false
+          },
+          "row_limit_per_collection": {
+            "const": 2000
+          }
+        },
+        "required": [
+          "kind",
+          "formula_version",
+          "summary",
+          "items",
+          "truncated",
+          "row_limit_per_collection"
+        ],
+        "additionalProperties": true
+      },
+      "IncidentTemplateDraft": {
+        "type": "object",
+        "properties": {
+          "record_type": {
+            "const": "incident_template"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "summary": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "content": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8000
+          },
+          "priority": {
+            "enum": [
+              "P1",
+              "P2",
+              "P3",
+              "P4"
+            ]
+          },
+          "site": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "risk": {
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 256
+          }
+        },
+        "required": [
+          "record_type",
+          "name",
+          "summary",
+          "content",
+          "priority",
+          "site"
+        ],
+        "additionalProperties": false
+      },
+      "IncidentTemplateReview": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "additionalProperties": false
+      },
+      "IncidentTemplateApplication": {
+        "type": "object",
+        "properties": {
+          "template_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "template_version": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$",
+            "description": "Current approved resource version, supplied as decimal text."
+          }
+        },
+        "required": [
+          "template_id",
+          "template_version"
+        ],
+        "additionalProperties": true
+      },
+      "LogExplorerAnalyticsQuery": {
+        "type": "object",
+        "properties": {
+          "q": {
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 4096
+          },
+          "from": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "to": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "as_of": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "case_sensitive": {
+            "type": "boolean"
+          },
+          "bucket_seconds": {
+            "type": "integer",
+            "minimum": 60,
+            "maximum": 86400
+          }
+        },
+        "required": [
+          "q",
+          "from",
+          "to",
+          "as_of",
+          "case_sensitive",
+          "bucket_seconds"
         ],
         "additionalProperties": false
       }

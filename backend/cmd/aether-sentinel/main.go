@@ -18,11 +18,11 @@ import (
 
 func run(args []string, out, diagnostics io.Writer) int {
 	if len(args) == 0 {
-		fmt.Fprintln(diagnostics, "usage: aether-sentinel check-config|collect-once|observe|enroll|run --config PATH [--token-file PATH]")
+		fmt.Fprintln(diagnostics, "usage: aether-sentinel check-config|collect-once|observe|enroll|renew|recovery-request|recover-renewal|run --config PATH [--token-file PATH] [--issuance-file PATH]")
 		return 2
 	}
 	command := args[0]
-	if command != "check-config" && command != "collect-once" && command != "observe" && command != "enroll" && command != "run" {
+	if command != "check-config" && command != "collect-once" && command != "observe" && command != "enroll" && command != "renew" && command != "recovery-request" && command != "recover-renewal" && command != "run" {
 		fmt.Fprintln(diagnostics, "sentinel_command_invalid")
 		return 2
 	}
@@ -31,6 +31,7 @@ func run(args []string, out, diagnostics io.Writer) int {
 	path := flags.String("config", "", "Explicit versioned Sentinel YAML configuration")
 	tokenFile := flags.String("token-file", "", "Protected one-use enrollment token file (enroll only)")
 	hostname := flags.String("hostname", "", "Reported endpoint hostname (enroll only)")
+	issuanceFile := flags.String("issuance-file", "", "Protected approved existing issuance JSON (recover-renewal only)")
 	if flags.Parse(args[1:]) != nil || flags.NArg() != 0 || *path == "" {
 		fmt.Fprintln(diagnostics, "sentinel_requires_config")
 		return 2
@@ -39,9 +40,13 @@ func run(args []string, out, diagnostics io.Writer) int {
 		fmt.Fprintln(diagnostics, "sentinel_enrollment_flags_invalid")
 		return 2
 	}
+	if command != "recover-renewal" && *issuanceFile != "" || command == "recover-renewal" && *issuanceFile == "" {
+		fmt.Fprintln(diagnostics, "sentinel_recovery_issuance_file_required_only_for_recovery")
+		return 2
+	}
 	config, hash, err := sentinel.LoadConfig(*path)
 	if err != nil {
-		fmt.Fprintln(diagnostics, "sentinel_configuration_invalid")
+		fmt.Fprintf(diagnostics, "sentinel_configuration_invalid: %v\n", err)
 		return 1
 	}
 	if command == "check-config" {
@@ -54,13 +59,29 @@ func run(args []string, out, diagnostics io.Writer) int {
 		}
 		return 0
 	}
-	if command == "enroll" || command == "run" {
+	if command == "enroll" || command == "renew" || command == "run" || command == "recovery-request" || command == "recover-renewal" {
 		if config.ControlPlane == nil || config.Queue == nil {
 			fmt.Fprintln(diagnostics, "sentinel_enrolled_configuration_required")
 			return 1
 		}
 		ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 		defer cancel()
+		if command == "recovery-request" || command == "recover-renewal" {
+			var result any
+			if command == "recovery-request" {
+				result, err = sentinel.InspectRenewalRecovery(*config.ControlPlane)
+			} else {
+				result, err = sentinel.RecoverRenewal(ctx, *config.ControlPlane, *issuanceFile)
+			}
+			if err != nil {
+				fmt.Fprintln(diagnostics, "sentinel_recovery_unconfirmed_preserve_identity_and_pending_state")
+				return 1
+			}
+			if json.NewEncoder(out).Encode(result) != nil {
+				return 1
+			}
+			return 0
+		}
 		if command == "enroll" {
 			if *tokenFile == "" {
 				fmt.Fprintln(diagnostics, "sentinel_requires_token_file")
@@ -79,6 +100,29 @@ func run(args []string, out, diagnostics io.Writer) int {
 				return 1
 			}
 			if json.NewEncoder(out).Encode(map[string]any{"identity_state": "enrolled", "agent_id": response.AgentID, "workspace_id": response.WorkspaceID, "expires_at": response.ExpiresAt}) != nil {
+				return 1
+			}
+			return 0
+		}
+		if command == "renew" {
+			identity, err := sentinel.LoadIdentity(*config.ControlPlane)
+			if err != nil {
+				fmt.Fprintln(diagnostics, "sentinel_renewal_identity_unavailable")
+				return 1
+			}
+			defer identity.Close()
+			client, err := sentinel.NewClient(*config.ControlPlane, identity)
+			if err != nil {
+				fmt.Fprintln(diagnostics, "sentinel_renewal_transport_unavailable")
+				return 1
+			}
+			defer client.Close()
+			changed, err := client.Renew(ctx, true)
+			if err != nil {
+				fmt.Fprintln(diagnostics, "sentinel_renewal_unconfirmed_pending_state_retained")
+				return 1
+			}
+			if json.NewEncoder(out).Encode(map[string]any{"state": "active", "changed": changed, "agent_id": identity.Enrollment.AgentID, "certificate_generation": identity.Generation(), "certificate_sha256": identity.CertificateSHA256, "expires_at": identity.Enrollment.ExpiresAt}) != nil {
 				return 1
 			}
 			return 0

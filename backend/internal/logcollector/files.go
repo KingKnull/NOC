@@ -3,6 +3,8 @@ package logcollector
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -20,6 +22,8 @@ type FileInput struct {
 	MaxLines               int    `json:"max_lines" yaml:"max_lines"`
 	AssemblyTimeoutSeconds int    `json:"assembly_timeout_seconds" yaml:"assembly_timeout_seconds"`
 	Mode                   string `json:"mode" yaml:"mode"`
+	InitialOffset          int64  `json:"initial_offset,omitempty" yaml:"initial_offset,omitempty"`
+	InitialSHA256          string `json:"initial_sha256,omitempty" yaml:"initial_sha256,omitempty"`
 }
 type FileReader struct {
 	Input   FileInput
@@ -32,6 +36,9 @@ type FileReader struct {
 func NewFileReader(store *Store, input FileInput) (*FileReader, error) {
 	if input.ID == "" || len(input.ID) > 128 || !filepath.IsAbs(input.Path) || filepath.Clean(input.Path) != input.Path || input.MaxLines < 1 || input.MaxLines > 256 || input.AssemblyTimeoutSeconds < 1 || input.AssemblyTimeoutSeconds > 300 || input.Mode != "backfill" && input.Mode != "live_recovery" || len(input.StartPattern) > 1024 {
 		return nil, errors.New("invalid_file_input")
+	}
+	if input.InitialOffset < 0 || input.InitialOffset > 1<<30 || input.InitialOffset == 0 && input.InitialSHA256 != "" || input.InitialOffset > 0 && !regexp.MustCompile(`^[a-f0-9]{64}$`).MatchString(input.InitialSHA256) {
+		return nil, errors.New("invalid_file_initial_boundary")
 	}
 	var pattern *regexp.Regexp
 	var err error
@@ -176,6 +183,24 @@ func (r *FileReader) Poll(ctx context.Context, now time.Time, budget int) (int, 
 			return 0, err
 		}
 		p := Position{InputID: r.Input.ID, Generation: generation, Kind: "file", Path: r.Input.Path, Device: device, Inode: inode}
+		// A reviewed archived prefix may fence the first capture. Never apply
+		// this offset again to a rotated generation or an existing checkpoint.
+		if len(positions) == 0 && r.Input.InitialOffset > 0 {
+			if size < r.Input.InitialOffset {
+				current.Close()
+				return 0, ErrInputGap
+			}
+			hash := sha256.New()
+			if _, err := io.Copy(hash, io.NewSectionReader(current, 0, r.Input.InitialOffset)); err != nil || hex.EncodeToString(hash.Sum(nil)) != r.Input.InitialSHA256 {
+				current.Close()
+				return 0, ErrInputGap
+			}
+			p.Offset = r.Input.InitialOffset
+			if err := updateFingerprint(current, &p); err != nil {
+				current.Close()
+				return 0, err
+			}
+		}
 		p.PrefixSHA256, p.PrefixBytes, err = fingerprint(current, 0, int(min(64, size)))
 		if err != nil {
 			current.Close()

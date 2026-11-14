@@ -38,13 +38,17 @@ type sentinelTestTrust struct {
 }
 
 func sentinelTrust(t *testing.T) sentinelTestTrust {
+	now := time.Now().UTC()
+	return sentinelTrustValidity(t, now.Add(-time.Hour), now.Add(48*time.Hour))
+}
+
+func sentinelTrustValidity(t *testing.T, notBefore, notAfter time.Time) sentinelTestTrust {
 	t.Helper()
 	pub, key, err := ed25519.GenerateKey(rand.Reader)
 	if err != nil {
 		t.Fatal(err)
 	}
-	now := time.Now().UTC()
-	template := &x509.Certificate{SerialNumber: big.NewInt(1), Subject: pkix.Name{CommonName: "Explicit disposable native test CA"}, NotBefore: now.Add(-time.Hour), NotAfter: now.Add(48 * time.Hour), IsCA: true, BasicConstraintsValid: true, KeyUsage: x509.KeyUsageCertSign | x509.KeyUsageCRLSign}
+	template := &x509.Certificate{SerialNumber: big.NewInt(1), Subject: pkix.Name{CommonName: "Explicit disposable native test CA"}, NotBefore: notBefore, NotAfter: notAfter, IsCA: true, BasicConstraintsValid: true, KeyUsage: x509.KeyUsageCertSign | x509.KeyUsageCRLSign}
 	der, err := x509.CreateCertificate(rand.Reader, template, template, pub, key)
 	if err != nil {
 		t.Fatal(err)

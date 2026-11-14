@@ -1,5 +1,152 @@
 # AETHER ATLAS implementation and verification status
 
+15 November guided SEC503 entry: `python3 scripts/sec503-exercises.py --interactive`
+prompts for13 typed answers and a self-reported name, preserves unknown/exact
+decimal values and creates private new answers/score/pending-review files with
+hash binding. Existing files are preserved; interrupted entry writes no output.
+Seven actual CLI regressions pass/zero skips; retained native/blank-template
+compatibility scores0/13 as a fixture, with original packet hashes unchanged.
+[Guide](LOCAL_SEC503_PILOT.md#guided-operator-entry) and
+[source/verification evidence](../artifacts/verification/sec503-guided-entry.json)
+retain IMPLEMENTED/PASSED/NOT_APPLICABLE tooling scope. Human answers/review
+remain pending; no runtime, schema, dependency or production operation.
+
+15 November enrolled native metric storage pressure: final installed004 passes
+two actual separate-daemon/private-tmpfs byte/inode ENOSPC cases, retained
+identity/original backlog, reaped restart, real mTLS/non-owner PostgreSQL30
+receipts, lost-response retry and historical VictoriaMetrics queries. Three
+test pass events/zero skips, runner/test exit0, no timeout, frozen source unchanged
+and owned containers absent after cleanup. Component004 passes318 scoped race
+events/two explicit excluded tests plus vet/native build; kernel004 passes six
+cases/zero skips; evidence parser passes two tests/zero skips. Prior runner003
+failed despite passing Go cases and remains unqualified with a retained supplement.
+[Report](reports/SENTINEL-ENROLLED-STORAGE-PRESSURE.md) pins16 artifacts and
+[aggregate47 companions](../artifacts/verification/sentinel-pressure-enrolled-final-001.json).
+Implementation IMPLEMENTED, verification PASSED and bounded PILOT_VALIDATED;
+full Linux/platform IN_PROGRESS/UNQUALIFIED. No product API/migration/production
+change. Next: durable capacity/rejection/loss accounting with honest disk-full
+semantics; long/fleet/log/typed replay fairness/resources, standalone API/proxy,
+signed packages/updates/rollback and media/power/host/key/coordinated recovery
+remain open. Concurrent runtime/software changes inherit no archived qualification.
+
+[Enrolled pressure handoff check](../artifacts/verification/sentinel-pressure-enrolled-doc-check-002.json)
+retains documentation/anchor/hash/archive/source/formatting verification and
+itemized shared-tree drift. No additional application suite is claimed.
+
+15 November explicit-file integrity: native local-allowlist SHA256/metadata capture,
+shared encrypted typed originals/receipts, daemon/health and independent SQL/React
+baseline review are implemented. Additive030 advances forced RLS/category/atomic
+pointer and complete schema/recovery guards. Actual installed002 separate daemon,
+mTLS/non-owner PostgreSQL30 passes real file changes/parent/budget failure,
+orphan/SIGKILL/restart/exact replay and permission/SQL negatives; zero live skips.
+Native301/platform73 race events pass with one/nine excluded external tests;
+encrypted SQL archive/independent-key restore19 events/zero skips, three SQL checks,
+26 API checks,188 frontend tests/check/build,19 offline browser checks and full frozen
+backend vet/native/API build pass. Fixtures and failures remain explicitly scoped.
+[Report](reports/SENTINEL-FILE-INTEGRITY.md) and
+[49 artifact pins/four source archives](../artifacts/verification/sentinel-fim-final-030-001.json)
+retain evidence. Bounded PILOT_VALIDATED; complete platform/Linux UNQUALIFIED.
+No production operation. Next: enrolled pressure and deterministic security/FIM
+incident/evidence contracts; recursive/fleet/release/full recovery gates remain open.
+
+15 November operator API regeneration correction: the central generator now
+calls an isolated operator helper, preserving rule-health, queue refinements,
+incident-template contracts and log histogram query metadata. Initial23 API
+checks reproduced one missing-route error; final23 API plus three actual
+generator/idempotency/response-alias regressions pass/zero skips. Shared output
+matches the isolated expected operator delta; unrelated families are preserved.
+[Source/API/archive and command evidence](../artifacts/verification/operator-generator-final.json)
+retains this IMPLEMENTED/PASSED/NOT_APPLICABLE tooling increment. No runtime,
+migration, dependency, authorization or production change; prior pilot evidence
+and concurrent runtime qualification remain separate.
+
+15 November operator exploration: all four user-authorized Elastic-inspired
+refinements are implemented in the existing React/Go/store contracts. Logs have
+query/time/as-of histogram brushing and fields/columns/page statistics; Alerts
+has scoped rule-health and rule/group filters; Infrastructure has a bounded
+Linux Telegraf CPU/memory grid/table; Incidents has reviewed typed-runbook
+templates with retained provenance and persistent status/priority/ownership
+filters.177 frontend tests/zero skips, typing/build, six hydrated fixture checks,
+scoped vet and23 API checks pass. The actual isolated PostgreSQL17/VM1.154.0/
+VL1.54.0/API/built-console pilot passes CPU2%, memory42%, exact log queries,
+reload, independent-pool provenance and retirement; Go/runner exit0, zero live
+skips and cleanup complete. Initial broad platform race run remains FAILED at
+600.051s; two unchanged-source continuation batches pass and complete466 listed
+platform tests, with438 top-level passes/28 skips plus71 logintel top-level
+passes/one skip.1,053 unique passing test/subtest outcomes;29 external skips are
+explicitly excluded. Both1,121-file source/build archives and28 artifact hashes
+are pinned in [the aggregate](../artifacts/verification/operator-final-summary.json).
+[The report](reports/OPERATOR-EXPLORATION-REFINEMENTS.md) and OPS-UI-001 in
+[task.md](../task.md) retain exact commands, limits and the timeout. Implementation
+IMPLEMENTED/verification PASSED/qualification PILOT_VALIDATED apply only to this
+bounded labeled localhost query/display/template-persistence scope. No migration,
+collector, dependency, AI feature or production operation added. Existing9258
+API read-only checks pass without restart/seeding; broader native/fleet, closure
+cohort, general rebuild and human SEC503 acceptance remain separate.
+
+15 November local native API logs: the selected AETHER ATLAS API source now flows
+through a real enrolled Sentinel process, pinned loopback TLS1.3/mTLS, encrypted
+endpoint queue, protected originals/PostgreSQL receipts and VictoriaLogs. Existing
+Telegraf asset/metrics and log-store/login keys were preserved. The launcher
+captures actual API output in a private bounded append-only source and owns the
+native process across normal starts/stops.13 focused tests and10 final service
+checks passed, including two successful start/enrollment/restart runs, actual API
+startup events from both launches, two exact labeled marker originals with stable
+count1, zero queued events, key/identity/config preservation and TLS/workspace
+negatives. Initial binary-key verifier errors were corrected and excluded from
+passing evidence. Separate local test accounts exercise approval; no human
+production approval, OS service, host-auth log collection, new migration or broad
+release gate is claimed. [SENTINEL-LOCAL-001](../task.md#sentinel-local-001--enrolled-local-api-log-collection--15-november-2026),
+[the runbook](sentinel/LOCAL-API-LOGS.md) and
+[final evidence](../artifacts/verification/local-sentinel-api-logs-verification.json)
+retain identities, commands and limits. One development instance is already running.
+
+15 November duplicate-start correction: the developer's second `make dev` reached
+VictoriaLogs' exclusive storage lock while the previous local stack was running.
+Startup now checks occupied log/API/console ports before builds or new services
+and returns a clear stop-the-existing-launcher message. The original recorded
+background launcher had already exited; the replacement was preserved and its
+actual API/storage health and retained keys verified. Nine focused tests passed
+on the permitted host, with the initial sandbox socket `EPERM` retained as a
+failed prerequisite run. Actual duplicate startup exited1 before starting the
+store, and no storage/lock file was deleted. [The task follow-up](../task.md#log-local-001--local-log-store-and-protected-spool--14-november-2026)
+and [handoff evidence](../artifacts/verification/local-log-store-handoff.json)
+retain source/command identities and local scope. No migration or production change.
+
+14 November local Log Intelligence configuration: the development console now
+uses retained private credentials/storage key, an encrypted bounded spool and
+authenticated loopback VictoriaLogs1.54.0. Startup loads the persisted profile,
+checks an authenticated query and owns the store's process lifecycle. Eight
+configuration/security/process tests and seven real-service API/auth/permissions
+checks passed; health reports storage available and a 1 GiB/100,000-event spool,
+with exact complete zero-event search/analytics. No sources/test logs or migration
+were created. The first startup failed on a concurrently missing alert-rule-health
+handler; final ordinary API compilation/Vite/store startup passed after that
+separate handler appeared. Retained login credentials and storage secrets match
+across final activation. [LOG-LOCAL-001](../task.md#log-local-001--local-log-store-and-protected-spool--14-november-2026),
+[the guide](log-intelligence/DEPLOYMENT.md) and
+[actual evidence](../artifacts/verification/local-log-store-configuration.json)
+retain scope and limits. Local configuration is `PILOT_VALIDATED`; ingestion,
+multi-store recovery, host-loss/capacity and production gates remain open.
+
+14 November SEC503 real-store follow-up: the final actual VictoriaLogs1.54.0 /
+non-owner PostgreSQL17/schema28 / built React console pilot passed with33 original
+offline metadata records, two index SIGKILL/restarts, graceful API/pool/journal
+reopen, exact replay repair of33 deliberately unflushed copies, current workspace/
+site isolation and seven real-API browser checks. Integration found and fixed
+capture-clock normalization and missing-copy replay; counts/freshness/originals/
+findings remain intact and no notifications are created. No SEC503 migration,
+new API or product dependency. Runner/Go exit0, source/frontend/browser/index
+identities unchanged and owned cleanup complete.50 focused and242 library race
+test events passed with four and one explicit installed-path skips; both network
+installed scenarios pass independently. Scoped Go vet, two Python evidence tests
+and console build passed; existing large-chunk warning retained. The
+[report](reports/SEC503-REAL-STORE.md), [summary](../artifacts/verification/sec503-real-store-summary.json),
+source/native archives and blank operator packet retain the exact scope.
+Human answers/review remain pending. All four named Elastic PNGs were inspected
+and their existing assessment/backlog updated. No production/platform-wide
+qualification or UI-redesign implementation is implied.
+
 14 November SEC503 localhost/offline network increment: the shared incident
 asset/time window, reviewed IPFIX observation mappings, Zeek/Suricata metadata,
 owned point findings, coverage disclosures, exact advisory median/P95 baselines
@@ -212,3 +359,78 @@ Archived source006 race results:60 platform passes/one readiness skip;373 librar
 The independently approved finite discovery slice is integrated into inventory review and has schema025 installed non-owner PostgreSQL/HTTPS evidence, four SSR and13 hydrated browser checks. Native system/process/service/probe collectors now share scheduling, configuration hashes and encrypted outbox/mTLS transport. A dedicated TLS1.3 API listener, native operator console and typed generated discovery/SENTINEL contracts are integrated; the console uses existing React styling and paired desired/reported revisions, with one-time token memory only and current workspace/site/asset validation.
 
 Root typing/157 frontend tests/eight native hydrated browser checks passed; Python364 tests ran with122 skips, exit0. Central installed PG/actual VictoriaMetrics proof is underway after fixes for reserved native IDs, table-specific PostgreSQL trigger fields and probe admission. Earlier failing backend runs remain retained. Native/whole-platform production qualification stays open. See task.md, docs/sentinel/DEPLOYMENT.md and the source-bound subsystem ledgers.
+
+## Enrolled native log forwarding — 14 November 2026
+
+Optional approved file/journald configuration and a separate endpoint log queue now reuse the existing readers/encrypted checkpointed outbox with native mTLS forwarding. Captured agent/certificate/config provenance, per-item stable receipts, current-authority fences at staging/acceptance/indexing, native bearer rejection and bounded log heartbeat health are implemented. [The report](reports/SENTINEL-ENROLLED-LOGS.md) pins frozen source002 and a real separate native daemon → TLS1.3/mTLS API test server → non-owner PostgreSQL27/protected originals → VictoriaLogs1.54.0 pilot: two SIGKILLs, deliberately lost replies, correct replay/freshness, exact non-UTF-8 occurrences and workspace/site isolation, runner/Go exit0 and complete cleanup. Scoped races pass344 library/CLI and68 platform test/subtest events; four skipped external cases are excluded and the enrolled live case passes separately.26 Python/API tests, vet and native/log/API/worker builds pass. Final documentation checks pass58 local links,15 artifact pins,1,342 API references, managed-log YAML and affected whitespace. No log-slice migration or production change. Implementation `IMPLEMENTED`, verification `PASSED`, qualification `PILOT_VALIDATED` for the declared path; full native Linux release remains `UNQUALIFIED`. Next: certificate renewal/provenance replay, then native storage/fleet/resource/security-source and signed package/update acceptance.
+
+Final enrolled-log supplement corrects the outer HTTP wrapper's256-KiB cap to the documented1-MiB budget for native and legacy log ingest routes. Source003 passes actual large-body enrolled mTLS/native checks (eight race test events) and repeat separate-daemon/PostgreSQL27/VictoriaLogs crash/lost-reply/replay; exits0, no live skip/timeout, cleanup complete. A concurrent CLI diagnostic delta passes seven race test events. Sources and supplementary artifacts are pinned in the enrolled-log report; historical source002 broad results remain separate.
+
+
+### Native/discovery verified slice — 14 November 2026
+
+[Integration report](reports/NATIVE-DISCOVERY-INTEGRATION.md): frozen schema027 native TLS/client→encrypted original/PG receipt→actual VictoriaMetrics uncached query/value passed15 events/0 skips with stable source hashes. Full Go suite/vet/seven binaries/frontend build passed in recorded snapshots; frontend162 tests/0 skips, Python364 tests/122 skips. A later enrolled-log body budget/listener race check passed after1MiB limits were propagated through the outer API wrapper. Earlier failures remain retained. Disposable VM stopped; no production deployment.
+
+Concurrent certificate028 source and remaining native/enterprise/release scope require independent qualification; full product remains IN_PROGRESS/UNQUALIFIED. task.md and the next-family plan retain the next executable work.
+
+
+### Schema028 native database recovery coverage — 14 November 2026
+
+[Certificate-history recovery report](reports/RECOVERY-CERTIFICATE-HISTORY-028.md): actual PostgreSQL17 archive/encrypt/independent-key decrypt/isolated restore preserved active/retired/pending native history and exact old-fingerprint receipt metadata. Final frozen installed race run passed22 events/0 skips; full schema/recovery races passed129 events/0 skips;3 actual standalone upgrade/fingerprint/SQL guard tests and scoped vet passed. Immutable-history/receipt tamper was denied; valid later activation invalidated the original signed snapshot. No new migration or production operation by this increment. Endpoint keys/original journals and actual VM/VL restoration remain outside this evidence; full native/platform recovery remains UNQUALIFIED. Separate authenticated native renewal and full ENG-002 work continue.
+
+
+### Native certificate continuity pilot — 14 November 2026
+
+[Renewal report](reports/SENTINEL-CERTIFICATE-CONTINUITY.md): same-agent CSR issuance/new-key activation, retained capture history and protected pending/manifest/queue metadata pass the actual separate-daemon TLS1.3/mTLS → non-owner PostgreSQL28/protected originals → VictoriaMetrics1.154.0/VictoriaLogs1.54.0 manual/startup pilot. Lost renewal replies reconcile; retired transport is denied; metric/log ciphertext, log key and producer stay unchanged; exact historical originals and actual query values are verified. The cold-store query wait is bounded45 seconds (measured10,063ms), and the foreign-workspace test now reaches its real RLS query. Runner/Go exit0, one live pass/zero skips, no timeout, unchanged frozen source and complete cleanup.124 library and12 platform race events pass; four external component skips are individually excluded;26 SQL/API,7 frontend component checks, TypeScript and scoped vet/four-command builds pass. Archives and34 result/source/history hashes are pinned; failed attempts and the corrected missing example-YAML snapshot remain retained. Manual/startup slice is IMPLEMENTED/PASSED/PILOT_VALIDATED. Scheduled genuine expiry/automatic-outage, CA/expired-unissued recovery, native storage/fleet/resources, signed packages/updates and coordinated endpoint/original/VM/VL restore remain unqualified. Full Linux/platform release stays IN_PROGRESS/UNQUALIFIED; no production deployment or data operation.
+
+
+### Native genuine certificate-expiry pilot — 14 November 2026
+
+[Expiry report](reports/SENTINEL-CERTIFICATE-EXPIRY.md): actual signed-leaf expiry denies configuration and telemetry on the same retained HTTP2 connection and a fresh expired-key handshake; startup-due automatic renewal persists issuance through503 activation outage, commits generation2 after genuine prior expiry and replays the exact historical original into PostgreSQL29/actual VictoriaMetrics. Committed revocation denies retained-connection telemetry. Lost issuance followed by expiry preserves intent/ciphertext/history but restart exits1 without reaching the handler; approved recovery remains absent. Final source002 live runner/Go exit0, two tests pass/zero skips, no timeout, unchanged snapshot, cleanup complete. Source001 scoped races pass25 events with six explicitly excluded external skips; vet/native/API builds and two evidence-parser cases pass. Source archives392 files each;002 changes only stronger expiry assertions. Fourteen artifact hashes and archive identities are pinned. Concurrent shared tree is not qualified. This bounded harness increment is IMPLEMENTED/PASSED/PILOT_VALIDATED; full Linux/platform remains IN_PROGRESS/UNQUALIFIED. No production runtime or migration change. Next identity work: approved expired-unreceived recovery preserving authority fences/backlog. Native storage/fleet/resources, signed packages/update and coordinated actual key/original/store restoration remain open.
+
+
+### Native exact lost-issuance recovery — 15 November2026
+
+[Recovery report](reports/SENTINEL-LOST-ISSUANCE-RECOVERY.md): current scoped operator approval/export returns only existing valid pending issuance after prior expiry; protected native inspection/import uses retained key/intent and ordinary new-key activation. Actual daemon/PostgreSQL29/VM replay, deferred approval-COMMIT failure and revocation after export pass source003 live (runner/Go exit0, three required tests/zero skips, no timeout, unchanged source, cleanup complete). Source001 libraries220/platform16 passing race events exclude nine listed external skips; vet/two builds and25 API/parser tests pass.24 artifacts and three406-file archives are pinned; prior conflict-expectation and metric-store failures retained. Final live uses owned workspace TMPDIR and bounded failure diagnostics with unchanged settings. This bounded slice is IMPLEMENTED/PASSED/PILOT_VALIDATED; full Linux/platform IN_PROGRESS/UNQUALIFIED. Unissued/expired-pending/key-loss/CA recovery, native storage/fleet/resources, signed packages/update and coordinated actual key/original/store restore remain open. Next: native actual storage-pressure/restart qualification. No new migration or production action.
+
+
+### Typed native software inventory — 15 November 2026
+
+[Integration report](reports/SENTINEL-SOFTWARE-INVENTORY.md): optional actual dpkg collection and exact typed original/receipt transport integrate with enrolled scheduling, identity/configuration quiescence, software health and independent bounded retries. Migration029 adds immutable scoped receipts, snapshots/current reviewed publication and deferred atomic commit constraints; current complete-ledger/runtime/recovery guards advance together. Existing React console and generated software API support real scoped inspection/independent publication, exact versions and truthful incomplete/scope/order/authority states. Generator software contracts are isolated from concurrent certificate edits.
+
+Final installed005 passes actual child process/dpkg2039/TLS1.3/mTLS/non-owner PostgreSQL29, forced SQL-failure orphan/backoff while healthy numeric samples commit, SIGKILL/restart, exact receipt/original, independent review and RLS/site/sequence/capture-time/partial/older/disable/revoke/atomic-pointer negatives. One required test passes, zero live skips, Go/runner exit0, unchanged frozen source and cleanup complete. Native213/platform19/corrective25 race events pass; eight platform external skips are individually excluded. Schema029 actual encrypted PostgreSQL archive/independent-key restore19 events/zero skips preserves typed SQL metadata; four real standalone SQL checks and23 API checks pass. Frontend177 tests/zero skips, typing/build,17 intercepted hydrated checks and full frozen backend vet/build pass.
+
+Broad race001 is FAILED/incomplete:767 pass events, two fixture failures, eleven skips, default10m platform timeout and outer runner143. Corrective source-bound reruns fix missing external example files and seed a real foreign report workspace; no security requirement was weakened. All failed component/installed/upgrade attempts are retained. Database restore references and delta/browser data are explicit fixtures, not actual endpoint/store-key recovery or package changes. This bounded slice is IMPLEMENTED/PASSED/PILOT_VALIDATED; full Linux/platform remains IN_PROGRESS/UNQUALIFIED. [Aggregate](../artifacts/verification/sentinel-software-final-029-001.json) pins artifacts/source archives. No production operation occurred. Next native work: typed FIM policy/baseline integration and separately retained storage/fleet/full-regression/release/actual recovery gates.
+
+
+### Native queue storage-pressure and restart — 15 November2026
+
+[Source-bound storage report](reports/SENTINEL-NATIVE-STORAGE-PRESSURE.md): known write/fsync/close failure before link/rename now cleans only the current native writer's unpublished staging, syncs the directory and returns joined errors. Admitted originals/checkpoints and publication ambiguity remain preserved; instances still fail closed. Baseline old writer reproduces metric/software byte-ENOSPC staging failures, exit1. Final kernel003 passes six actual isolated32MiB/512-inode tmpfs metric/log/software pressure/SIGKILL/reaped/new-process recovery cases, zero skips, clean test/Docker/runner exit0 and confirmed cleanup. Final native003 passes312 scoped race events/two itemized skips, vet and native build. Concurrent FIM config-export failure in native002 was corrected by its owner; failed311-pass/one-failure snapshot remains retained. Final archives include793 frozen files and runner;14 Markdown pins and aggregate46 companions retain sources/results/failures. Implementation IMPLEMENTED, verification PASSED and bounded component PILOT_VALIDATED; full Linux/platform IN_PROGRESS/UNQUALIFIED. No API/format/migration/production change. Next: enrolled pressure/long-backlog replay with actual stores, live fairness and durable rejected/loss reporting; media/power/host/key/fleet/resources and signed release gates remain open.
+
+Final storage handoff check:45 local links,14 Markdown pins,46 companion hashes,task/ADR anchors,owned source/formatting/Python compilation and affected whitespace pass. Four concurrent test-file changes are retained separately from final frozen evidence; full current-tree verification is not claimed. [Check](../artifacts/verification/sentinel-pressure-doc-check-001.json).
+
+### Explicit file-comparison investigation — 15 November 2026
+
+[SEN-FIM-INCIDENT-030 report](reports/SENTINEL-FIM-INCIDENTS.md): current-authorized
+complete protected-original comparison creates an ordinary owned incident with
+bounded hashes/IDs, transactional audit/change and exact/fresh-key deduplication.
+Real React controls retain ambiguous request key/body, reject mismatched replies,
+discard late authority/selection responses and link to ordinary incident source
+detail. Software latest16 ordering now preserves nanoseconds/second rollover in
+memory and SQL. No migration, external service or production operation.
+Final actual native/private-file/mTLS/non-owner PostgreSQL30 installed005 passes
+one required test/zero skips, COMMIT rollback, retry after baseline advancement,
+reviewer/configuration actor withdrawal and disable/revoke fences; frozen source
+unchanged and owned lab cleanup complete. Platform00598 scoped race events pass
+with ten excluded external skips; frontend191/check/build, eight hydrated offline
+browser checks,26 API/regeneration checks and complete frozen backend vet/build
+pass. Three archives/58 hashes retain sources/failures. This bounded incident slice
+is IMPLEMENTED/PASSED/PILOT_VALIDATED; software precise-order checks are SQL fixtures.
+Full platform/Linux remains IN_PROGRESS/UNQUALIFIED; earlier broad races retain
+FAILED/incomplete status. Current shared changes require their own evidence.
+
+[FIM incident handoff](../artifacts/verification/sentinel-fim-incident-doc-check-003.json)
+passes31 links,58 artifact pins, both800-file archives,134 archived UI/contract
+identities, owned-source checks and scoped FIM API regeneration. Eight newer shared
+UI/API files and the independently active report contract drift remain excluded;
+failed whole-tree handoff attempts are retained. No full-current-tree qualification.

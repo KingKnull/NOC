@@ -1,3 +1,4 @@
+import { ExplorerHistogram, LogFieldBrowser, defaultLogColumns, logFieldValue, logCell, explorerAnalyticsMatches } from "./LogExplorerTools";
 import { NetworkInvestigation, type NetworkProfile } from "./NetworkInvestigation";
 import { NetworkProfileFields, emptyNetworkProfile } from "./NetworkProfileForm";
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
@@ -32,6 +33,15 @@ const number = (value: unknown) => typeof value === "number" && Number.isFinite(
 const pretty = (value: unknown) => JSON.stringify(value, null, 2);
 const localTime = (date: Date) => new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 
+export function rollingLogSearch(parameters: string, hours: number, now = new Date()): string {
+  if (!Number.isFinite(hours) || hours <= 0 || hours > 31 * 24) throw new Error("Invalid live search interval.");
+  const params = new URLSearchParams(parameters);
+  params.delete("cursor"); params.delete("as_of");
+  params.set("from", new Date(now.getTime() - hours * 3_600_000).toISOString());
+  params.set("to", now.toISOString());
+  return params.toString();
+}
+
 export function buildLogQuery(query: string, filters: Record<string, string>): string {
   const allowed = new Set(["hostname", "source_id", "severity", "event.category", "application", "user_name", "source_ip"]);
   const pieces = Object.entries(filters).filter(([key, value]) => allowed.has(key) && value.trim()).map(([key, value]) => `${key}:${JSON.stringify(value.trim())}`);
@@ -59,21 +69,24 @@ export function logResponseValid(path: string, data: unknown): boolean {
   return true;
 }
 
-function useLogResource<T>(path: string | null, refresh: number) {
-  const key = `${path}:${refresh}`;
-  const [state, setState] = useState<{ key: string; data?: T; error?: string }>({ key: "" });
+function useLogResource<T>(path: string | null, refresh: number, viewKey = path) {
+  const key = `${viewKey}`;
+  const requestKey = `${path}:${refresh}`;
+  const [state, setState] = useState<{ key: string; requestKey?: string; data?: T; error?: string; loading?: boolean }>({ key: "" });
   useEffect(() => {
     if (!path) return;
     const abort = new AbortController();
-    setState({ key });
+    // Preserve the same authorized view during background updates. A changed
+    // manual query/authority has a different view key and clears old evidence.
+    setState(previous => ({ key, requestKey, loading: true, data: previous.key === key ? previous.data : undefined }));
     request<T>(path, { signal: abort.signal }).then((data) => {
-      if (!abort.signal.aborted) setState(logResponseValid(path, data) ? { key, data } : { key, error: "The log API returned malformed evidence. Refresh or check storage health." });
+      if (!abort.signal.aborted) setState(logResponseValid(path, data) ? { key, requestKey, data } : { key, requestKey, error: "The log API returned malformed evidence. Refresh or check storage health." });
     }).catch((error: Error) => {
-      if (!abort.signal.aborted) setState({ key, error: error.message });
+      if (!abort.signal.aborted) setState({ key, requestKey, error: error.message });
     });
     return () => abort.abort();
-  }, [path, key]);
-  return state.key === key ? state : { key };
+  }, [path, key, requestKey]);
+  return state.key === key ? { ...state, loading: state.loading || state.requestKey !== requestKey } : { key, loading: !!path };
 }
 
 function LoadState({ error, children }: { error?: string; children?: ReactNode }) {
@@ -100,6 +113,14 @@ export function LogIntelligence({ base, user, membership, siteSuggestions = [], 
   const root = `${base}/logs`;
   const [tab, setTab] = useState<Tab>("dashboard");
   const [refresh, setRefresh] = useState(0);
+  const [autoRefresh, setAutoRefresh] = useState(true);
+  const [liveHours, setLiveHours] = useState<number | null>(null);
+  const [visible, setVisible] = useState(document.visibilityState !== "hidden");
+  useEffect(() => {
+    const changed = () => setVisible(document.visibilityState !== "hidden");
+    document.addEventListener("visibilitychange", changed);
+    return () => document.removeEventListener("visibilitychange", changed);
+  }, []);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -113,6 +134,8 @@ export function LogIntelligence({ base, user, membership, siteSuggestions = [], 
   const [ascending, setAscending] = useState(false);
   const [searchPath, setSearchPath] = useState<string | null>(null);
   const [searchParameters, setSearchParameters] = useState("");
+  const [searchGeneration, setSearchGeneration] = useState(0);
+  const [columns, setColumns] = useState<string[]>(defaultLogColumns);
   const [pageTrail, setPageTrail] = useState<string[]>([]);
   const [selected, setSelected] = useState<string[]>([]);
   const [eventID, setEventID] = useState("");
@@ -156,12 +179,40 @@ export function LogIntelligence({ base, user, membership, siteSuggestions = [], 
   const sources = records;
   const recentSearches = useLogResource<LogPage>(tab === "saved" ? `${root}/search-history${recentCursor ? `?cursor=${encodeURIComponent(recentCursor)}` : ""}` : null, refresh);
   const catalogue = useLogResource<{ items: Record<string, unknown>[] }>(tab === "rules" ? `${root}/catalogue` : null, refresh);
-  const results = useLogResource<SearchResult>(searchPath, refresh);
+  const results = useLogResource<SearchResult>(searchPath, refresh, liveHours !== null ? `${root}:live-search:${searchGeneration}` : searchPath);
+  const histogramParams = new URLSearchParams(searchParameters);
+  histogramParams.delete("cursor"); histogramParams.delete("saved_search_id");
+  if (results.data) histogramParams.set("as_of", results.data.as_of);
+  const histogram = useLogResource<LogAnalytics & { query: { q: string; from: string; to: string; as_of: string; case_sensitive: boolean; bucket_seconds: number } }>(tab === "explorer" && results.data ? `${root}/analytics/overview?${histogramParams}` : null, refresh);
+  function narrowInterval(start: string, end: string) {
+    setSearchGeneration(value => value + 1);
+    setLiveHours(null);
+    const params = new URLSearchParams(searchParameters); params.delete("cursor"); params.set("from", start); params.set("to", end);
+    if (results.data) params.set("as_of", results.data.as_of);
+    setRange("custom"); setFrom(localTime(new Date(start))); setTo(localTime(new Date(end)));
+    setSearchParameters(params.toString()); setSearchPath(`${root}/search?${params}`); setPageTrail([]); setSelected([]); setEventID("");
+  }
   const eventDetail = useLogResource<LogEvent>(eventID ? `${root}/events/${encodeURIComponent(eventID)}` : null, refresh);
   const history = useLogResource<{ items: LogRecord[] }>(historyPath, refresh);
   const investigation = useLogResource<Investigation>(investigationID ? `${root}/investigations/${encodeURIComponent(investigationID)}` : null, refresh);
   const incident = useLogResource<Entity>(investigationID ? `${base}/incidents/${encodeURIComponent(investigationID)}` : null, refresh);
   const evidence = useLogResource<LogPage>(tab === "investigation" ? `${root}/evidence` : null, refresh);
+
+  const liveEligible = autoRefresh && visible && membership.state === "active" && !busy && !eventID && !selected.length && !pageTrail.length &&
+    (tab === "dashboard" || tab === "explorer" && liveHours !== null && range !== "custom");
+  const liveSettled = tab === "dashboard" ? !analytics.loading && !health.loading && !!(analytics.data || analytics.error) && !!(health.data || health.error) :
+    !results.loading && !histogram.loading && !!(results.data || results.error) && (!results.data || !!(histogram.data || histogram.error));
+  useEffect(() => {
+    if (!liveEligible || !liveSettled) return;
+    const timer = setTimeout(() => {
+      if (tab === "explorer" && liveHours !== null) {
+        const params = rollingLogSearch(searchParameters, liveHours);
+        setSearchParameters(params); setSearchPath(`${root}/search?${params}`);
+      } else setRefresh((value) => value + 1);
+    }, 10_000);
+    return () => clearTimeout(timer);
+  }, [liveEligible, liveSettled, tab, liveHours, root, searchParameters, refresh]);
+  useEffect(() => { if (tab === "explorer" && !searchPath) runSearch(); }, [tab, searchPath]);
 
   async function mutate<T>(path: string, method: string, body?: unknown, version?: number): Promise<T | null> {
     if (busy || actionAbort.current?.signal.aborted) return null;
@@ -178,15 +229,18 @@ export function LogIntelligence({ base, user, membership, siteSuggestions = [], 
     } finally { if (!actionAbort.current?.signal.aborted) setBusy(false); }
   }
   function runSearch(event?: FormEvent, appliedQuery = query, appliedFilters = filters, appliedSavedID = savedSearchID) {
+    setSearchGeneration(value => value + 1);
     event?.preventDefault(); setError("");
     const until = range === "custom" ? new Date(to) : new Date();
     const since = range === "custom" ? new Date(from) : new Date(until.getTime() - Number(range) * 3_600_000);
     if (!Number.isFinite(since.getTime()) || !Number.isFinite(until.getTime()) || until <= since) { setError("Select a valid positive time interval."); return; }
     const params = new URLSearchParams({ q: buildLogQuery(appliedQuery, appliedFilters), from: since.toISOString(), to: until.toISOString(), limit: "100", case_sensitive: String(caseSensitive), ascending: String(ascending) });
+    setLiveHours(range === "custom" ? null : Number(range));
     if (appliedSavedID && params.get("q") === appliedQuery.trim()) params.set("saved_search_id", appliedSavedID);
     setSearchParameters(params.toString()); setSearchPath(`${root}/search?${params}`); setPageTrail([]); setSelected([]); setEventID(""); onQueryChanged?.(appliedQuery); setTab("explorer");
   }
   function pageSearch(cursor: string, previous = false) {
+    setLiveHours(null);
     if (!results.data) return;
     const params = new URLSearchParams(searchParameters); params.set("as_of", results.data.as_of);
     if (cursor) params.set("cursor", cursor); else params.delete("cursor");
@@ -222,6 +276,7 @@ export function LogIntelligence({ base, user, membership, siteSuggestions = [], 
     if (result) setTestResult(result);
   }
   function openInvestigationEvent(id: string) {
+    setLiveHours(null); setSearchGeneration(value => value + 1);
     const context = investigation.data;
     if (!context) return;
     const q = `event_id:${JSON.stringify(id)}`;
@@ -230,6 +285,8 @@ export function LogIntelligence({ base, user, membership, siteSuggestions = [], 
     setPageTrail([]); setSelected([]); setEventID(id); setTab("explorer");
   }
   function applyRecentSearch(row: LogRecord) {
+    setSearchGeneration(value => value + 1);
+    setLiveHours(null);
     const start = new Date(text(row.from)), end = new Date(text(row.to));
     if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime()) || end<=start) { setError("The retained search interval is invalid."); return; }
     const query = text(row.query);
@@ -240,14 +297,15 @@ export function LogIntelligence({ base, user, membership, siteSuggestions = [], 
   const siteOptions = [...new Set([...(membership.sites || []), ...siteSuggestions])].filter(Boolean);
   const selectedEvent = eventDetail.data;
   return <section className="log-intelligence" aria-label="Log Intelligence">
-    <div className="log-module-heading"><span className="eyebrow">LOG INTELLIGENCE / OPERATIONAL EVIDENCE</span><button className="button secondary" onClick={() => setRefresh((value) => value + 1)} disabled={busy}><Icon name="refresh" />Refresh</button></div>
+    <div className="log-module-heading"><span className="eyebrow">LOG INTELLIGENCE / OPERATIONAL EVIDENCE</span><label className="log-checkbox"><input type="checkbox" checked={autoRefresh} onChange={(event) => setAutoRefresh(event.target.checked)} />Auto refresh · 10 seconds</label><button className="button secondary" onClick={() => setRefresh((value) => value + 1)} disabled={busy}><Icon name="refresh" />Refresh</button></div>
+    {(tab === "dashboard" || tab === "explorer") && <p className="measurement-copy" role="status">{liveEligible ? "Automatic updates enabled" : "Automatic updates paused"}{(tab === "dashboard" ? analytics.loading : results.loading) && " · Updating in background"} · {tab === "dashboard" ? analytics.data?.as_of ? `Snapshot ${dateLabel(analytics.data.as_of, true)}` : "Reading storage" : results.data?.as_of ? `Snapshot ${dateLabel(results.data.as_of, true)}` : "Reading storage"}</p>}
     <nav className="log-tabs" aria-label="Log Intelligence sections">{tabs.map((item) => <button key={item.id} className={tab === item.id ? "active" : ""} aria-current={tab === item.id ? "page" : undefined} onClick={() => setTab(item.id)}>{item.label}{item.id === "investigation" && selected.length > 0 && <span>{selected.length}</span>}</button>)}</nav>
     {error && <p className="error-banner" role="alert">{error}</p>}{notice && <p className="log-notice" role="status">{notice}</p>}
     {membership.state !== "active" && <p className="log-notice">Retained workspace evidence. Configuration and investigation mutations are paused.</p>}
     {tab === "dashboard" && (analytics.data ? <><LogDashboard analytics={analytics.data} health={health.data} />{health.error && <LoadState error={health.error} />}</> : <LoadState error={analytics.error} />)}
     {tab === "explorer" && <>
       <form className="log-query-workbench" onSubmit={runSearch}><label className="log-query-label">AETHER query<input className="log-query-input" value={query} onChange={(event) => { setQuery(event.target.value); setSavedSearchID(""); }} maxLength={4096} placeholder='host:server01 AND severity:critical' spellCheck={false} /></label><div className="log-query-actions"><label>Time range<select value={range} onChange={(event) => setRange(event.target.value)}><option value="1">Last hour</option><option value="6">Last 6 hours</option><option value="24">Last 24 hours</option><option value="168">Last 7 days</option><option value="custom">Custom interval</option></select></label><label>Order<select value={String(ascending)} onChange={(event) => setAscending(event.target.value === "true")}><option value="false">Newest first</option><option value="true">Oldest first</option></select></label><label className="log-checkbox"><input type="checkbox" checked={caseSensitive} onChange={(event) => setCaseSensitive(event.target.checked)} />Case sensitive</label><button className="button primary" type="submit" disabled={busy}><Icon name="search" />Search stored logs</button></div>{range === "custom" && <div className="log-field-grid"><label>From · local time<input type="datetime-local" value={from} onChange={(event) => setFrom(event.target.value)} required /></label><label>To · local time<input type="datetime-local" value={to} onChange={(event) => setTo(event.target.value)} required /></label></div>}<div className="log-filter-grid">{[["hostname", "Host"], ["source_id", "Source ID"], ["severity", "Severity"], ["event.category", "Category"], ["application", "Application"], ["user_name", "User"], ["source_ip", "Source IP"]].map(([key, label]) => <label key={key}>{label}<input value={filters[key] || ""} onChange={(event) => { setFilters({ ...filters, [key]: event.target.value }); setSavedSearchID(""); }} list={key === "severity" ? "log-severities" : undefined} placeholder="Any" /></label>)}<datalist id="log-severities">{["emergency", "alert", "critical", "error", "warning", "notice", "info", "debug"].map((severity) => <option key={severity}>{severity}</option>)}</datalist></div><details><summary>Query assistance</summary><p>Use field:value, quoted phrases, AND, OR, NOT, and parentheses. Numeric fields support comparisons. Search windows are limited to 31 days. Example: <code>(event.category:authentication OR application:sshd) AND NOT severity:debug</code></p></details></form>
-      {!searchPath ? <LoadState>Choose a query and time interval, then search stored logs.</LoadState> : !results.data ? <LoadState error={results.error} /> : <><div className="log-result-heading"><p role="status">{logSearchSummary(results.data)}</p><div className="log-actions">{canExport && ["csv", "json"].map((format) => <button className="button secondary" key={format} disabled={busy || !results.data?.events.length} onClick={() => download(`${root}/export?${searchParameters}&format=${format}`, `aether-logs-page.${format}`)}>Export this page · {format.toUpperCase()}</button>)}{canWrite && <button className="button secondary" onClick={() => { setQuery(new URLSearchParams(searchParameters).get("q") || query); setFilters({}); setSavedDraft(null); setTab("saved"); }}>Save query</button>}</div></div><div className={`log-explorer-layout ${eventID ? "with-detail" : ""}`}><div className="log-table-container"><LogEventTable events={results.data.events} selected={selected} onSelect={(id) => setSelected(selected.includes(id) ? selected.filter((value) => value !== id) : [...selected, id].slice(0, 100))} onOpen={setEventID} /><div className="log-pagination"><button className="button secondary" disabled={!pageTrail.length} onClick={() => pageSearch(pageTrail[pageTrail.length - 1], true)}>Previous page</button><span>Page {pageTrail.length + 1}</span><button className="button secondary" disabled={!results.data.next_cursor} onClick={() => pageSearch(results.data!.next_cursor!)}>Next page</button></div></div>{eventID && <aside className="log-event-drawer" aria-label="Log event details" onKeyDown={(event) => { if (event.key === "Escape") setEventID(""); }}><header><h2>Event detail</h2><button ref={closeFocus} className="icon-button" aria-label="Close event detail" onClick={() => setEventID("")}><Icon name="close" /></button></header>{!selectedEvent ? <LoadState error={eventDetail.error} /> : <><Status value={selectedEvent.severity} /><pre className="log-event-message">{selectedEvent.message}</pre><dl className="log-event-facts">{[["Event ID", selectedEvent.event_id], ["Source", selectedEvent.source_name || selectedEvent.source_id], ["Host", selectedEvent.hostname], ["Event time", dateLabel(selectedEvent.timestamp, true)], ["Received", dateLabel(selectedEvent.received_timestamp, true)], ["Site", selectedEvent.site], ["Application", selectedEvent.application], ["Category / action", `${selectedEvent.event_category} / ${selectedEvent.event_action}`], ["Parser", `${selectedEvent.parser_name} v${selectedEvent.parser_version} · ${selectedEvent.parse_status}`]].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value || "Unknown"}</dd></div>)}</dl><details open><summary>Structured fields</summary><pre>{pretty(selectedEvent.structured_fields)}</pre></details><details><summary>Ingestion provenance</summary><pre>{pretty(selectedEvent.ingestion_metadata)}</pre></details><section><h3>Original event</h3><p className="measurement-copy">Original bytes have separate access controls. Viewing them records an audit event.</p>{canAudit ? <button className="button secondary" disabled={busy} onClick={loadOriginal}>Load authorized original</button> : <p>Original-event access requires administration, lead or audit permission.</p>}{originalError && <LoadState error={originalError} />}{original && <><pre>{new TextDecoder().decode(logOriginalBytes(original))}</pre><p className="log-hash">SHA-256 {original.raw_sha256}</p><button className="button secondary" onClick={() => saveBlob(new Blob([logOriginalBytes(original) as BlobPart]), `aether-event-${eventID}.bin`)}>Download exact original bytes</button></>}</section></>}</aside>}</div>{selected.length > 0 && <div className="log-selection-bar"><strong>{selected.length} event references selected</strong><button className="button secondary" onClick={() => setTab("investigation")}>Link or preserve evidence</button><button className="button secondary" onClick={() => setSelected([])}>Clear selection</button></div>}</>}
+      {!searchPath ? <LoadState>Choose a query and time interval, then search stored logs.</LoadState> : !results.data ? <LoadState error={results.error} /> : <><div className="log-result-heading"><p role="status">{logSearchSummary(results.data)}</p><div className="log-actions">{canExport && ["csv", "json"].map((format) => <button className="button secondary" key={format} disabled={busy || !results.data?.events.length} onClick={() => download(`${root}/export?${searchParameters}&format=${format}`, `aether-logs-page.${format}`)}>Export this page · {format.toUpperCase()}</button>)}{canWrite && <button className="button secondary" onClick={() => { setQuery(new URLSearchParams(searchParameters).get("q") || query); setFilters({}); setSavedDraft(null); setTab("saved"); }}>Save query</button>}</div></div>{histogram.data && explorerAnalyticsMatches(histogram.data, histogramParams) ? <ExplorerHistogram analytics={histogram.data} onInterval={narrowInterval} /> : <LoadState error={histogram.error || (histogram.data ? "Histogram evidence does not match this complete query snapshot." : undefined)}>Reading query-bound histogram…</LoadState>}<div className="log-field-workspace"><LogFieldBrowser events={results.data.events} columns={columns} onColumns={setColumns} /><div className={`log-explorer-layout ${eventID ? "with-detail" : ""}`}><div className="log-table-container"><LogEventTable columns={columns} events={results.data.events} selected={selected} onSelect={(id) => setSelected(selected.includes(id) ? selected.filter((value) => value !== id) : [...selected, id].slice(0, 100))} onOpen={setEventID} /><div className="log-pagination"><button className="button secondary" disabled={!pageTrail.length} onClick={() => pageSearch(pageTrail[pageTrail.length - 1], true)}>Previous page</button><span>Page {pageTrail.length + 1}</span><button className="button secondary" disabled={!results.data.next_cursor} onClick={() => pageSearch(results.data!.next_cursor!)}>Next page</button></div></div>{eventID && <aside className="log-event-drawer" aria-label="Log event details" onKeyDown={(event) => { if (event.key === "Escape") setEventID(""); }}><header><h2>Event detail</h2><button ref={closeFocus} className="icon-button" aria-label="Close event detail" onClick={() => setEventID("")}><Icon name="close" /></button></header>{!selectedEvent ? <LoadState error={eventDetail.error} /> : <><Status value={selectedEvent.severity} /><pre className="log-event-message">{selectedEvent.message}</pre><dl className="log-event-facts">{[["Event ID", selectedEvent.event_id], ["Source", selectedEvent.source_name || selectedEvent.source_id], ["Host", selectedEvent.hostname], ["Event time", dateLabel(selectedEvent.timestamp, true)], ["Received", dateLabel(selectedEvent.received_timestamp, true)], ["Site", selectedEvent.site], ["Application", selectedEvent.application], ["Category / action", `${selectedEvent.event_category} / ${selectedEvent.event_action}`], ["Parser", `${selectedEvent.parser_name} v${selectedEvent.parser_version} · ${selectedEvent.parse_status}`]].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value || "Unknown"}</dd></div>)}</dl><details open><summary>Structured fields</summary><pre>{pretty(selectedEvent.structured_fields)}</pre></details><details><summary>Ingestion provenance</summary><pre>{pretty(selectedEvent.ingestion_metadata)}</pre></details><section><h3>Original event</h3><p className="measurement-copy">Original bytes have separate access controls. Viewing them records an audit event.</p>{canAudit ? <button className="button secondary" disabled={busy} onClick={loadOriginal}>Load authorized original</button> : <p>Original-event access requires administration, lead or audit permission.</p>}{originalError && <LoadState error={originalError} />}{original && <><pre>{new TextDecoder().decode(logOriginalBytes(original))}</pre><p className="log-hash">SHA-256 {original.raw_sha256}</p><button className="button secondary" onClick={() => saveBlob(new Blob([logOriginalBytes(original) as BlobPart]), `aether-event-${eventID}.bin`)}>Download exact original bytes</button></>}</section></>}</aside>}</div></div>{selected.length > 0 && <div className="log-selection-bar"><strong>{selected.length} event references selected</strong><button className="button secondary" onClick={() => setTab("investigation")}>Link or preserve evidence</button><button className="button secondary" onClick={() => setSelected([])}>Clear selection</button></div>}</>}
     </>}
     {tab === "sources" && <><div className="log-section-heading"><div><h2>Registered sources</h2><p>Source configuration is approved independently before ingestion.</p></div>{canConfigure && <button className="button secondary" onClick={() => setSourceDraft(null)}>New source</button>}</div>{credential && <section className="log-secret"><h3>Provision this collector credential</h3><p>Source {credential.source}. Copy the token into the collector's protected secret configuration. This view is temporary.</p><textarea aria-label="New collector credential" readOnly value={credential.token} /><button className="button secondary" onClick={() => setCredential(null)}>Dismiss credential</button></section>}{!sources.data ? <LoadState error={sources.error} /> : <div className="log-record-list">{!sources.data.items.length && <LoadState>No sources registered. An authorized administrator or lead can create one.</LoadState>}{sources.data.items.map((row) => <article className="log-record" key={row.id}><header><h3>{row.name}</h3><Status value={row.state} /></header><p>{text(row.source_type)} · {row.site} · revision {row.version}</p><dl className="log-inline-facts"><div><dt>Last received event</dt><dd>{row.last_received_at ? dateLabel(text(row.last_received_at), true) : "Never received"}</dd></div><div><dt>Source ID</dt><dd><code>{row.id}</code></dd></div><div><dt>Collector version</dt><dd>{text(row.collector_version) || "Not reported"}</dd></div></dl><div className="log-actions"><button className="button secondary" onClick={() => setHistoryPath(`${root}/sources/${row.id}/history`)}>History</button>{canConfigure && row.state !== "archived" && <><button className="button secondary" disabled={row.state === "enabled" || busy} onClick={() => setSourceDraft(row)}>Edit configuration</button><button className="button secondary" disabled={busy || row.state !== "enabled" && row.created_by === user.id} onClick={() => lifecycle("sources", row, row.state === "enabled" ? "disable" : "enable")}>{row.state === "enabled" ? "Disable" : "Independently enable"}</button><button className="button secondary" disabled={busy} onClick={() => mutate(`${root}/sources/${row.id}`, "DELETE", undefined, row.version)}>Archive</button></>}</div>{["zeek", "suricata"].includes(text(row.source_type)) && row.state === "enabled" && <details><summary>Inspect network metadata and findings</summary><NetworkInvestigation base={base} authorityKey={JSON.stringify([user.id, membership])} id={row.id} version={row.version} kind="source" editable={canWrite} actorId={user.id} csrf={user.csrf_token} /></details>}{row.created_by === user.id && row.state !== "enabled" && <p className="measurement-copy">Another currently authorized administrator or lead must approve this source.</p>}</article>)}</div>}{canConfigure && <><ReviewReason value={reviewReason} onChange={setReviewReason} /><SourceForm key={sourceDraft?.id || "new-source"} draft={sourceDraft} sites={siteOptions} busy={busy} onSubmit={async (body) => { const result = await mutate<LogRecord>(`${root}/sources${sourceDraft ? `/${sourceDraft.id}` : ""}`, sourceDraft ? "PUT" : "POST", body, sourceDraft?.version); if (result) { setSourceDraft(null); if (result.credential_token) setCredential({ source: result.id, token: text(result.credential_token) }); } }} /></>}</>}
     {tab === "rules" && <><div className="log-section-heading"><div><h2>Deterministic detection rules</h2><p>Historical testing has no incident or notification side effects. Activation needs independent approval.</p></div>{canConfigure && <button className="button secondary" onClick={() => { setRuleDraft(null); setCatalogueID(""); setRuleJSON(pretty(defaultRule())); }}>New rule</button>}</div>{!records.data ? <LoadState error={records.error} /> : <div className="log-record-list">{!records.data.items.length && <LoadState>No detection rules configured. Start from a reviewed catalogue definition.</LoadState>}{records.data.items.map((row) => <article className="log-record" key={row.id}><header><h3>{row.name}</h3><Status value={row.state} /></header><p>{text(row.definition?.description)}</p><dl className="log-inline-facts"><div><dt>Severity</dt><dd>{text(row.definition?.severity)}</dd></div><div><dt>Last execution</dt><dd>{row.last_execution_at ? dateLabel(text(row.last_execution_at), true) : "Not executed"}</dd></div><div><dt>Last match count</dt><dd>{number(row.last_match_count)}</dd></div></dl><p className="measurement-copy">Required telemetry: {Array.isArray(row.definition?.data_requirements) ? row.definition.data_requirements.join(", ") : "Not specified"}</p><div className="log-actions"><button className="button secondary" onClick={() => setHistoryPath(`${root}/rules/${row.id}/history`)}>Rule history</button>{canConfigure && row.state !== "archived" && <><button className="button secondary" disabled={busy || row.state === "enabled"} onClick={() => { setRuleDraft(row); setRuleJSON(pretty(row.definition)); setRuleSite(row.site); setCatalogueID(text(row.catalogue_id)); }}>Edit</button><button className="button secondary" disabled={busy} onClick={() => testRule(row)}>Test historical logs</button><button className="button secondary" disabled={busy || row.state !== "enabled" && (row.created_by === user.id || row.state !== "testing" || row.last_test_state !== "complete")} onClick={() => lifecycle("rules", row, row.state === "enabled" ? "disable" : "enable")}>{row.state === "enabled" ? "Disable" : "Independently enable"}</button><button className="button secondary" disabled={busy} onClick={() => mutate(`${root}/rules/${row.id}`, "DELETE", undefined, row.version)}>Archive</button></>}</div></article>)}</div>}{canConfigure && <><ReviewReason value={reviewReason} onChange={setReviewReason} /><div className="log-field-grid"><label>Test from · local time<input type="datetime-local" value={testFrom} onChange={(event) => setTestFrom(event.target.value)} /></label><label>Test to · local time<input type="datetime-local" value={testTo} onChange={(event) => setTestTo(event.target.value)} /></label></div><form className="log-card log-form" onSubmit={async (event) => { event.preventDefault(); try { const definition = JSON.parse(ruleJSON); if (await mutate(`${root}/rules${ruleDraft ? `/${ruleDraft.id}` : ""}`, ruleDraft ? "PUT" : "POST", { definition, site: ruleSite, catalogue_id: catalogueID }, ruleDraft?.version)) { setRuleDraft(null); setRuleJSON(""); } } catch { setError("Supply a valid JSON rule definition."); } }}><h3>{ruleDraft ? "Edit rule definition" : "Create rule from catalogue"}</h3><label>Reference definition<select value={catalogueID} onChange={(event) => { setCatalogueID(event.target.value); setRuleDraft(null); setTestResult(null); const definition = catalogue.data?.items.find((item) => item.id === event.target.value); setRuleJSON(pretty(definition || defaultRule())); }}><option value="">Custom deterministic rule</option>{catalogue.data?.items.map((item) => <option key={text(item.id)} value={text(item.id)}>{text(item.name)}</option>)}</select></label>{catalogue.error && <LoadState error={catalogue.error} />}<SiteField value={ruleSite} onChange={setRuleSite} sites={siteOptions} optional /><label>Versioned rule definition<textarea className="log-code-editor" rows={16} value={ruleJSON} onChange={(event) => setRuleJSON(event.target.value)} placeholder={pretty(defaultRule())} required spellCheck={false} /></label><p className="measurement-copy">Edit conditions, thresholds, grouping, time window, required fields, exceptions, sequence steps and cooldown explicitly. Save produces a draft that needs testing before approval.</p><button className="button primary" disabled={busy || !ruleJSON.trim()}>Save draft rule</button></form></>}{testResult && <section className="log-card"><header><h3>Historical test result</h3><Status value={testResult.coverage.state} /></header><p>{testResult.coverage.explanation}</p><LogMetrics values={[["Examined", testResult.examined], ["Eligible", testResult.eligible], ["Detections", testResult.detections.length], ["Late events excluded", testResult.ignored_late], ["Skewed events excluded", testResult.ignored_skewed]]} /><p>{testResult.complete ? "Complete test; no incidents or pages generated." : "Incomplete test; activation is blocked."}</p>{testResult.coverage.missing.length > 0 && <p>Missing data: {testResult.coverage.missing.join(", ")}</p>}<details><summary>Matched conditions and event references</summary><pre>{pretty(testResult.detections)}</pre></details></section>}</>}
@@ -260,9 +318,9 @@ export function LogIntelligence({ base, user, membership, siteSuggestions = [], 
 }
 
 function saveBlob(blob: Blob, filename: string) { const url = URL.createObjectURL(blob); const link = document.createElement("a"); link.href = url; link.download = filename; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); }
-export function LogEventTable({ events, selected, onSelect, onOpen }: { events: LogEvent[]; selected?: string[]; onSelect?: (id: string) => void; onOpen: (id: string) => void }) {
+export function LogEventTable({ events, columns = defaultLogColumns, selected, onSelect, onOpen }: { events: LogEvent[]; columns?: string[]; selected?: string[]; onSelect?: (id: string) => void; onOpen: (id: string) => void }) {
   if (!events.length) return <LoadState>No stored events match this query and interval.</LoadState>;
-  return <div className="log-table-scroll"><table className="log-events-table"><thead><tr>{onSelect && <th scope="col">Select</th>}<th scope="col">Event time</th><th scope="col">Severity</th><th scope="col">Host / source</th><th scope="col">Message</th></tr></thead><tbody>{events.map((event) => <tr key={event.event_id}>{onSelect && <td><input type="checkbox" aria-label={`Select event ${event.event_id}`} checked={selected?.includes(event.event_id) || false} onChange={() => onSelect(event.event_id)} /></td>}<td><time>{dateLabel(event.timestamp, true)}</time></td><td><Status value={event.severity} /></td><td><strong>{event.hostname || "Unknown host"}</strong><small>{event.source_name || event.source_id}</small></td><td><button className="log-message-button" onClick={() => onOpen(event.event_id)}>{event.message || "Empty message"}</button><small>{event.application || "Unknown application"} · {event.event_category || "unknown"}</small></td></tr>)}</tbody></table></div>;
+  return <div className="log-table-scroll"><table className="log-events-table"><thead><tr>{onSelect && <th scope="col">Select</th>}{columns.map((field) => <th scope="col" data-field={field} key={field}>{field.replaceAll("_", " ")}</th>)}<th scope="col">Detail</th></tr></thead><tbody>{events.map((event) => <tr key={event.event_id}>{onSelect && <td><input type="checkbox" aria-label={`Select event ${event.event_id}`} checked={selected?.includes(event.event_id) || false} onChange={() => onSelect(event.event_id)} /></td>}{columns.map((field) => <td key={field} data-field={field}>{field === "severity" ? <Status value={event.severity} /> : field === "timestamp" || field === "received_timestamp" ? <time>{dateLabel(String(logFieldValue(event,field)),true)}</time> : field === "message" ? <button className="log-message-button" onClick={() => onOpen(event.event_id)}>{logCell(event.message)}</button> : <span title={logCell(logFieldValue(event,field))}>{logCell(logFieldValue(event,field))}{field === "hostname" && <small>{event.source_name || event.source_id}</small>}</span>}</td>)}<td><button type="button" className="button subtle" onClick={() => onOpen(event.event_id)} aria-label={`Open event ${event.event_id}`}>Open</button></td></tr>)}</tbody></table></div>;
 }
 function ReviewReason({ value, onChange }: { value: string; onChange: (value: string) => void }) { return <label className="log-review-reason">Configuration review reason<input value={value} maxLength={2048} onChange={(event) => onChange(event.target.value)} placeholder="Required for activation or disabling" /></label>; }
 function SiteField({ value, onChange, sites, optional = false }: { value: string; onChange: (value: string) => void; sites: string[]; optional?: boolean }) { const id = useId(); return <label>Site<input value={value} onChange={(event) => onChange(event.target.value)} list={id} maxLength={256} required={!optional} placeholder={optional ? "Workspace, if permitted" : "Required source site"} /><datalist id={id}>{sites.map((site) => <option key={site}>{site}</option>)}</datalist></label>; }

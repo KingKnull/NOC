@@ -8,7 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-var sentinelLimits = map[string]int{"sentinel_agents": 100, "sentinel_enrollments": 100, "sentinel_configurations": 3200, "sentinel_samples": 100000}
+var sentinelLimits = map[string]int{"sentinel_agents": 100, "sentinel_enrollments": 100, "sentinel_configurations": 3200, "sentinel_samples": 100000, "sentinel_certificates": 6400, "sentinel_records": 100000, "sentinel_software_snapshots": 100000, "sentinel_software_publications": 100, "sentinel_fim_snapshots": 100000, "sentinel_fim_baselines": 100}
 
 func sentinelTable(table string) bool { _, ok := sentinelLimits[table]; return ok }
 func (t *Tx) sentinelGet(ctx context.Context, table, id string) (Object, error) {

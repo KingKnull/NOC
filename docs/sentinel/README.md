@@ -8,9 +8,17 @@ This is the native collector/lifecycle implementation under [ADR-012](../ARCHITE
 
 Optional [process and read-only systemd service collectors](PROCESSES-SERVICES.md) require explicit approved scope and independent schedules. All enabled collectors participate in the same local/enrolled factory. Their absence preserves legacy configuration hashes; state/source gaps remain explicit, and process command lines are excluded by default.
 
+Optional [enrolled file/journald logs](LOGS.md) reuse the existing checkpointed encrypted log queue and central originals/receipts/VictoriaLogs. Per-event identity/config provenance, bounded partial acknowledgments and separate log health are integrated; the [real-store crash/replay report](../reports/SENTINEL-ENROLLED-LOGS.md) qualifies its explicit lab scope.
+
+Optional [native dpkg software inventory](SOFTWARE-INVENTORY.md) adds read-only exact package observations, an independently provisioned encrypted typed queue, committed receipts and reviewed complete-snapshot publication. [Installed evidence](../reports/SENTINEL-SOFTWARE-INVENTORY.md) separates actual native-process/mTLS/PostgreSQL behavior from synthetic delta/browser fixtures and full-release qualification. Local numeric `collect-once`/`observe` do not emit typed inventory.
+
+Optional [explicit-file integrity](FILE-INTEGRITY.md) reads bounded SHA256/metadata under central approval plus exact endpoint-owned path authority. It reuses typed originals/receipts and independently reviewed baselines at schema030. [Installed evidence](../reports/SENTINEL-FILE-INTEGRITY.md) verifies real file changes, failure/restart/replay and SQL authorization/atomicity; recursive watching, attributed actors and automatic incidents remain unfinished.
+
 Optional [TCP, selected DNS, verified certificate and HTTPS probes](NETWORK-PROBES.md) add exact host/IP/resolver allowlists, literal-address pinning, real status/latency and bounded failure states. Existing Telegraf/device probe ownership and qualification remain intact.
 
 Explicit `enroll` and `run` commands add persistent private Ed25519 identity, CA-pinned HTTPS/mTLS, durable encrypted samples, exact acceptance receipts, heartbeat and centrally managed configuration. See [enrollment, transport and queue operation](TRANSPORT.md) for trust settings, commands, storage/retry boundaries and remaining release gates. Component fixtures exercise real TLS sockets; they do not establish central installed authorization or production acceptance.
+
+Same-agent [certificate renewal](RENEWAL.md) retains immutable capture history through new-key activation and restartable metric/log queue metadata conversion. The [schema028 manual/startup pilot](../reports/SENTINEL-CERTIFICATE-CONTINUITY.md) passes separate-daemon mTLS, lost replies, exact historical originals, actual metric/log store visibility and restricted SQL checks. Automatic scheduled expiry and complete Linux production qualification remain open.
 
 The native system collector reads the actual configured proc/sysfs roots:
 
@@ -34,6 +42,7 @@ Each source reports available, explicitly disabled or unavailable with a bounded
 Create a YAML file owned by the service administrator without group/other write permissions:
 
 The checked-in [example configuration](example.yaml) contains the same defaults and explicitly enables system collection. It grants no enrollment or transport authority.
+When using it directly, remove any group/other write bits first (for example, `chmod go-w docs/sentinel/example.yaml`); the CLI reports the specific configuration rejection reason.
 
 ```yaml
 schema_version: 1
@@ -54,7 +63,7 @@ system:
 
 `schema_version` and a positive `revision` are required. System collection is disabled unless explicitly enabled. Omitted collection settings take the shown defaults. Intervals are 1 second to 1 hour; timeout is 100 milliseconds through the configured interval. Reads are 4096 bytes to 4 MiB, CPU/device/interface bounds are 1–1024, and measurements are 32–32768. Configure at most 32 distinct absolute filesystem mountpoints; `filesystems: []` explicitly disables capacity collection. The complete configuration is at most 64 KiB.
 
-The YAML parser rejects unknown/duplicate keys, aliases/anchors/merge keys, custom tags, implicit scalar coercion, unsupported versions, multiple documents, invalid roots and incompatible limits. Configuration hashes cover normalized `schema_version`, `revision`, `system` and present optional collectors, including defaults. Absent optional sections preserve existing hashes. Endpoint-owned `control_plane` and `queue` settings are excluded and refused in remotely delivered configuration. Equal effective collector configurations have equal hashes despite YAML comments/key ordering. A local hash is not an approved central configuration or proof against host-administrator tampering. Configuration files must be regular, readable, unchanged during loading and not symlinks; parent directories remain trusted.
+The YAML parser rejects unknown/duplicate keys, aliases/anchors/merge keys, custom tags, implicit scalar coercion, unsupported versions, multiple documents, invalid roots and incompatible limits. Configuration hashes cover normalized `schema_version`, `revision`, `system` and present optional collectors, including defaults. Absent optional sections preserve existing hashes. Endpoint-owned `control_plane`, `queue`, `log_queue` and `records_queue` settings are excluded and refused in remotely delivered configuration. Equal effective collector configurations have equal hashes despite YAML comments/key ordering. A local hash is not an approved central configuration or proof against host-administrator tampering. Configuration files must be regular, readable, unchanged during loading and not symlinks; parent directories remain trusted.
 
 From `backend/`, using the supported Go toolchain:
 
@@ -75,9 +84,17 @@ CLI output has at most one outstanding write. An unresponsive pipe causes a boun
 
 Process-local sequences from local output are not persistent event IDs and must not be used for central deduplication. The enrolled outbox replaces them with a persisted producer UUID/monotonic sequence and stable event UUID, adding immutable agent/certificate identity. Local observation commands still provide no persistence. Counter baselines reset after process restart; no persisted rate continuity is claimed.
 
-Remaining requirements include installed central enrollment/authorization/revocation/storage integration, certificate renewal/history, unified log/metric health, broader native inventory, all ten collector families, signed packages/update/rollback and installed distribution/resource/storage/recovery acceptance. Linux logs must reuse the current `logcollector` pipeline after its sender/receiver and reliability checks; a second log store/backend is not introduced. The full [SENTINEL audit](../AETHER_SENTINEL_AUDIT.md) remains the requirement/acceptance map.
+Remaining requirements include complete installed central/production-identity integration, scheduled certificate-expiry/outage and approved expired-unissued/CA recovery, broader native inventory, all ten collector families, signed packages/update/rollback and installed distribution/resource/storage/coordinated recovery acceptance. Separate metric/log heartbeat health and ordinary manual/startup renewal have bounded pilot evidence. Enrolled Linux logs reuse the current `logcollector` pipeline; extended native journal/distribution/storage/fleet qualification remains required. The full [SENTINEL audit](../AETHER_SENTINEL_AUDIT.md) remains the requirement/acceptance map.
 
 ## Verification scope
+
+[Native storage-pressure/restart evidence](../reports/SENTINEL-NATIVE-STORAGE-PRESSURE.md)
+now verifies the known failed-staging fix under real byte/inode ENOSPC for
+metric/log/software queues, SIGKILL/reaped writers and new-process recovery with
+unchanged admitted originals/keys/checkpoints. [The runbook](STORAGE-PRESSURE.md)
+states the local synthetic receipt and tmpfs boundaries; this does not qualify
+continuous collection, enrolled delivery under pressure, media durability or the
+full Linux release.
 
 Native fixture tests cover exact values above 2^53, real unit conversion, source failure/recovery, counter/boot/interface transitions, malformed/over-limit inputs, symlink/FIFO refusal and cancellation. Scheduler tests cover deadlines, bounded concurrency, publication failure and honest local provenance. CLI tests cover configuration validation, exact revision strings and failure exits. These are component tests; they do not qualify the complete enrolled endpoint, a production operating-system matrix or the target RSS/CPU envelope.
 

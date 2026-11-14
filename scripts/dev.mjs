@@ -1,5 +1,7 @@
 import { spawnSync } from "node:child_process";
-import { launchProcess, stopProcesses } from "./dev-processes.mjs";
+import { assertDevPortsAvailable, launchProcess, stopProcesses } from "./dev-processes.mjs";
+import { loadLocalLogs, localLogsArguments, waitLocalLogs } from "./local-logs.mjs";
+import { loadLocalSentinel, openPrivateAPILog, waitLocalAPI } from "./local-sentinel.mjs";
 import {
   mkdirSync,
   chmodSync,
@@ -57,9 +59,11 @@ function launch(cmd, args, options = {}) {
   return child;
 }
 let stopping = false;
+let sentinelEnrollmentTimer;
 async function shutdown(code = 0) {
   if (stopping) return;
   stopping = true;
+  clearInterval(sentinelEnrollmentTimer);
   try {
     await stopProcesses(children);
   } finally {
@@ -74,6 +78,16 @@ process.on("SIGINT", () => shutdown());
 process.on("SIGTERM", () => shutdown());
 
 try {
+  const logsPath = resolve(local, "logs-dev/runtime.json");
+  const sentinelPath = resolve(local, "sentinel-dev/runtime.json");
+  const sentinel = existsSync(sentinelPath) && !env.NOC_SENTINEL_ADDR ? loadLocalSentinel(local) : null;
+  if (sentinel) Object.assign(env, sentinel.environment);
+  await assertDevPortsAvailable([
+    ...(sentinel ? [9443] : []),
+    ...(existsSync(logsPath) && !env.NOC_LOGS_URL ? [9428] : []),
+    8728,
+    9258,
+  ]);
   if (!existsSync(resolve(root, "frontend/node_modules/react"))) {
     console.log(
       "Installing development dependencies; installed runtime assets remain local.",
@@ -198,7 +212,50 @@ try {
       cwd: resolve(root, "backend"),
     },
   );
-  launch(resolve(root, "bin/noc-api"), []);
+  if (sentinel) {
+    run(go, ["build", "-buildvcs=false", "-o", sentinel.binary, "./cmd/aether-sentinel"], { cwd: resolve(root, "backend") });
+    chmodSync(sentinel.binary, 0o700);
+  }
+  if (existsSync(logsPath) && !env.NOC_LOGS_URL) {
+    const logs = loadLocalLogs(local);
+    // Use the complete retained profile together; partial overrides could send
+    // a retained spool to a different credential or storage identity.
+    Object.assign(env, logs.environment);
+    delete env.NOC_LOGS_PASSWORD;
+    const backend = launch(logs.binary, localLogsArguments(logs));
+    await waitLocalLogs(logs, backend);
+    console.log("Local Log Intelligence: authenticated VictoriaLogs and protected spool configured.");
+  }
+  if (sentinel) {
+    const log = openPrivateAPILog(sentinel.apiLog);
+    const api = launch(resolve(root, "bin/noc-api"), [], { stdio: ["ignore", "pipe", "pipe"] });
+    for (const [stream, mirror] of [[api.stdout, process.stdout], [api.stderr, process.stderr]]) {
+      stream.on("data", (chunk) => {
+        try { log.write(chunk); mirror.write(chunk); }
+        catch (error) { console.error(error.message); shutdown(1); }
+      });
+    }
+    api.once("close", () => { try { log.close(); } catch (error) { console.error(error.message); shutdown(1); } });
+    let startingSentinel = false;
+    const startEnrolledSentinel = async () => {
+      if (startingSentinel || stopping || !existsSync(sentinel.identity)) return;
+      startingSentinel = true;
+      clearInterval(sentinelEnrollmentTimer);
+      try {
+        await waitLocalAPI();
+        if (!stopping) {
+          launch(sentinel.binary, ["run", "--config", sentinel.config], { stdio: ["ignore", "ignore", "inherit"] });
+          console.log("Local Sentinel process starting for enrolled log collection.");
+        }
+      } catch (error) { console.error(error.message); shutdown(1); }
+    };
+    sentinelEnrollmentTimer = setInterval(startEnrolledSentinel, 500);
+    await startEnrolledSentinel();
+    console.log("Local Sentinel TLS listener: https://127.0.0.1:9443.");
+    if (!existsSync(sentinel.identity)) console.log("API log collection awaits Sentinel enrollment.");
+  } else {
+    launch(resolve(root, "bin/noc-api"), []);
+  }
   launch("npm", ["run", "dev"], { cwd: resolve(root, "frontend") });
   console.log(`AETHER ATLAS console: ${env.NOC_PUBLIC_URL}`);
   console.log(

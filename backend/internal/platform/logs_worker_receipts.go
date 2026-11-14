@@ -142,6 +142,11 @@ func (s *Server) indexLogReceipts(ctx context.Context, ws string, snapshots []Ob
 		if err == nil && (e.EventID != Str(claim, "id") || e.WorkspaceID != ws || e.RawSHA256 != Str(claim, "payload_sha256") || e.SourceID != Str(claim, "source_id") || e.Site != Str(claim, "site") || logCollectorProvenance(e) != Str(claim, "collector_metadata_sha256")) {
 			err = logintel.ErrIdentityConflict
 		}
+		if err == nil && e.ParserName != "network_metadata" {
+			// Upgrade older pending metadata projections using retained searchable
+			// fields only; protected originals and redactions remain unchanged.
+			logintel.ProjectNetworkMetadata(&e)
+		}
 		var metadata *LogCollectorMetadata
 		if raw, ok := e.IngestionMetadata["collector_metadata"].(string); ok {
 			var m LogCollectorMetadata

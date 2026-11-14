@@ -178,6 +178,12 @@ func (s *Server) acceptLog(ctx context.Context, ws, sourceID, credentialHash, pe
 		if original.RawSHA256 != payloadHash || original.SourceID != sourceID || logCollectorProvenance(original) != metadataHash {
 			return nil, logintel.ErrIdentityConflict
 		}
+		if networkSource(source) && Str(receipt, "state") == "indexed" {
+			receipt, readErr = s.reconcileNetworkReplayIndex(ctx, ws, source, receipt, credentialHash)
+			if readErr != nil {
+				return nil, readErr
+			}
+		}
 		return Object{"event_id": id, "receipt_id": id, "state": Str(receipt, "state"), "duplicate": true}, nil
 	}
 	location := time.UTC

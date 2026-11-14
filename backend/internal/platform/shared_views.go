@@ -61,7 +61,7 @@ func (d SharedViewDefinition) validate() error {
 	if d.Sort == "deadline" && (d.View == "alerts" || d.View == "overview") {
 		sortOK = true
 	}
-	if !filterOK || !sortOK {
+	if !(filterOK || validOperatorFilter(d.View, d.Filter)) || !sortOK {
 		return errSharedViewInput
 	}
 	return nil

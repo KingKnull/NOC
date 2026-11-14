@@ -130,6 +130,7 @@ type PageOptions struct {
 	Cursor, Query, Status, Site, Severity, Acknowledged string
 	AllowedSites                                        []string
 	AssetID, ServiceID, KnownError                      string
+	OwnerID, Priority, RuleID, Group                    string
 	Sort, Authority                                     string
 }
 type Page struct {

@@ -57,6 +57,8 @@ async function installation(page: Page, role = "lead") {
 test("log explorer executes scoped queries, escapes events and handles original revocation", async ({ page }) => {
   const calls = await installation(page);
   await page.getByRole("button", { name: "Log explorer", exact: true }).click();
+  await expect(page.getByText("1 matching events · 5 ms · query complete")).toBeVisible();
+  calls.length = 0; // The default explorer query has already completed.
   await page.getByLabel("AETHER query", { exact: true }).fill("application:sshd");
   await page.getByLabel("Host", { exact: true }).fill("linux01");
   await page.getByRole("button", { name: "Search stored logs" }).click();
@@ -67,7 +69,7 @@ test("log explorer executes scoped queries, escapes events and handles original 
   await expect(page.getByRole("heading", { name: "Event detail" })).toBeVisible();
   expect(await page.evaluate(() => (window as unknown as { pwned?: boolean }).pwned)).toBeUndefined();
   await page.getByRole("button", { name: "Load authorized original" }).click();
-  await expect(page.getByRole("alert")).toHaveText("Original evidence access revoked.");
+  await expect(page.getByRole("alert").filter({ hasText: "Original evidence access revoked." })).toBeVisible();
   await page.getByRole("button", { name: "Close event detail" }).click();
   await page.getByRole("button", { name: "Saved searches", exact: true }).click();
   await page.getByRole("button", { name: "Apply query" }).click();
@@ -79,6 +81,47 @@ test("log explorer executes scoped queries, escapes events and handles original 
   await page.getByRole("button", { name: "Search stored logs" }).click();
   await expect.poll(() => calls.filter((call) => call.path.includes("/logs/search?")).length).toBe(3);
   expect(new URL(`https://fixture${calls.filter((call) => call.path.includes("/logs/search?")).at(-1)!.path}`).searchParams.has("saved_search_id")).toBe(false);
+});
+
+test("automatic explorer updates slide relative windows and pause for historical review", async ({ page }) => {
+  await page.clock.install();
+  const calls = await installation(page);
+  await page.getByRole("button", { name: "Log explorer", exact: true }).click();
+  await expect(page.getByText("1 matching events · 5 ms · query complete")).toBeVisible();
+  const before = calls.filter(c => c.path.includes('/logs/search?')).at(-1)!;
+  await page.clock.runFor(10_100);
+  await expect.poll(() => calls.filter(c => c.path.includes('/logs/search?')).length).toBe(2);
+  const after = calls.filter(c => c.path.includes('/logs/search?')).at(-1)!;
+  expect(new URL('https://fixture' + after.path).searchParams.get('to')).not.toBe(new URL('https://fixture' + before.path).searchParams.get('to'));
+  await page.clock.resume();
+  await page.getByRole('combobox', { name: 'Time range', exact: true }).selectOption('custom');
+  await expect(page.getByText(/Automatic updates paused/)).toBeVisible();
+  await page.clock.runFor(20_100);
+  expect(calls.filter(c => c.path.includes('/logs/search?')).length).toBe(2);
+});
+
+test("background updates keep log rows and edited controls mounted without page navigation", async ({ page }) => {
+  await page.clock.install();
+  await installation(page);
+  await page.getByRole('button', { name: 'Log explorer', exact: true }).click();
+  await expect(page.getByText('1 matching events · 5 ms · query complete')).toBeVisible();
+  await page.clock.resume();
+  await page.getByLabel('AETHER query', { exact: true }).fill('unsent draft');
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/logs/search?**', async route => {
+    await gate;
+    await route.fulfill({ json: { events: [event], count: 1, count_exact: true, complete: true, as_of: event.received_timestamp, duration_ms: 5 } });
+  });
+  let navigations = 0;
+  page.on('framenavigated', frame => { if (frame === page.mainFrame()) navigations++; });
+  await page.clock.runFor(10_100);
+  await expect(page.getByText(/Updating in background/)).toBeVisible();
+  await expect(page.getByRole('button', { name: event.message, exact: true })).toBeAttached();
+  await expect(page.getByLabel('AETHER query', { exact: true })).toHaveValue('unsent draft');
+  release();
+  await expect(page.getByText(/Updating in background/)).toHaveCount(0);
+  expect(navigations).toBe(0);
 });
 
 test("source credentials are transient and rule activation follows historical testing", async ({ page }) => {

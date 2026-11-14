@@ -75,6 +75,43 @@ func TestManagedLogsExplicitScopeTypesHashAndEvolution(t *testing.T) {
 	}
 }
 
+func TestWholeJournalRequiresExplicitApprovalAndNewInputIdentity(t *testing.T) {
+	whole := strings.Replace(validLogs, "units: [sshd.service]", "units: []\n      all_units: true", 1)
+	previous, _, err := ParseManagedConfig([]byte(minimalConfig + validLogs))
+	if err != nil {
+		t.Fatal(err)
+	}
+	next, hash, err := ParseManagedConfig([]byte(minimalConfig + whole))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ValidateLogScopeEvolution(previous, next) == nil {
+		t.Fatal("widened journal reused its checkpoint")
+	}
+	next.Logs.Journals[0].ID = "host-journal-v1"
+	if err := ValidateLogScopeEvolution(previous, next); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := ManagedYAML(next)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, roundtrip, err := ParseManagedConfig(raw)
+	// ID changed above, so compare the canonical hash after that change.
+	_, hash, _ = ParseManagedConfig([]byte(strings.Replace(whole, "ssh-journal", "host-journal-v1", 1) + minimalConfig))
+	if err != nil || hash != roundtrip {
+		t.Fatal("whole-journal canonical hash", err)
+	}
+	for _, unsafe := range []string{
+		strings.Replace(whole, "all_units: true", "all_units: 'true'", 1),
+		strings.Replace(validLogs, "units: [sshd.service]", "units: [sshd.service]\n      all_units: true", 1),
+	} {
+		if _, _, err := ParseManagedConfig([]byte(minimalConfig + unsafe)); err == nil {
+			t.Fatal("ambiguous journal scope accepted")
+		}
+	}
+}
+
 func TestEnrolledLogClientRejectsAmbiguousReceiptsAndAcknowledgesPartialBatch(t *testing.T) {
 	f := newTLSFixture(t)
 	f.setMode("good")

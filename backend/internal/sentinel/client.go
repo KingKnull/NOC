@@ -51,10 +51,12 @@ func (c ControlPlaneConfig) Validate() error {
 }
 
 type identityBundle struct {
-	Format        int                `json:"format"`
-	Origin        string             `json:"origin"`
-	PrivateKeyPEM string             `json:"private_key_pem"`
-	Enrollment    EnrollmentResponse `json:"enrollment"`
+	Format              int                `json:"format"`
+	Origin              string             `json:"origin"`
+	PrivateKeyPEM       string             `json:"private_key_pem"`
+	Enrollment          EnrollmentResponse `json:"enrollment"`
+	CaptureCertificates []string           `json:"capture_certificates,omitempty"`
+	RenewedAt           time.Time          `json:"renewed_at,omitempty"`
 }
 type pendingEnrollment struct {
 	Format        int               `json:"format"`
@@ -65,10 +67,12 @@ type pendingEnrollment struct {
 	Request       EnrollmentRequest `json:"request"`
 }
 type Identity struct {
-	Enrollment        EnrollmentResponse
-	Certificate       tls.Certificate
-	CertificateSHA256 string
-	directory, lock   *os.File
+	Enrollment          EnrollmentResponse
+	Certificate         tls.Certificate
+	CertificateSHA256   string
+	CaptureCertificates []string
+	RenewedAt           time.Time
+	directory, lock     *os.File
 }
 
 func (i *Identity) Close() error {
@@ -106,8 +110,11 @@ func parseCertificates(raw string) ([]*x509.Certificate, error) {
 	return certificates, nil
 }
 func validateIdentity(bundle identityBundle, workspace string) (*Identity, error) {
+	return validateIdentityAt(bundle, workspace, time.Now())
+}
+func validateIdentityAt(bundle identityBundle, workspace string, at time.Time) (*Identity, error) {
 	r := bundle.Enrollment
-	if bundle.Format != 1 || !IsUUID(r.AgentID) || r.WorkspaceID != workspace || !IsUUID(r.AssetID) || !IsUUID(r.SourceID) || r.SiteID == "" || len(r.SiteID) > 128 || strings.ContainsAny(r.SiteID, "\x00\r\n") || !positiveInteger(r.ConfigRevision) || !IsSHA256(r.ConfigSHA256) {
+	if bundle.Format != 1 && bundle.Format != 2 || !IsUUID(r.AgentID) || r.WorkspaceID != workspace || !IsUUID(r.AssetID) || !IsUUID(r.SourceID) || r.SiteID == "" || len(r.SiteID) > 128 || strings.ContainsAny(r.SiteID, "\x00\r\n") || !positiveInteger(r.ConfigRevision) || !IsSHA256(r.ConfigSHA256) {
 		return nil, errors.New("sentinel_enrollment_binding_invalid")
 	}
 	pair, err := tls.X509KeyPair([]byte(r.CertificatePEM), []byte(bundle.PrivateKeyPEM))
@@ -156,7 +163,7 @@ func validateIdentity(bundle identityBundle, workspace string) (*Identity, error
 		}
 		intermediates.AddCert(cert)
 	}
-	if _, err = leaf.Verify(x509.VerifyOptions{Roots: roots, Intermediates: intermediates, KeyUsages: []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth}, CurrentTime: time.Now()}); err != nil {
+	if _, err = leaf.Verify(x509.VerifyOptions{Roots: roots, Intermediates: intermediates, KeyUsages: []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth}, CurrentTime: at}); err != nil {
 		return nil, errors.New("sentinel_enrollment_chain_invalid")
 	}
 	clientEKU := false
@@ -169,7 +176,17 @@ func validateIdentity(bundle identityBundle, workspace string) (*Identity, error
 		return nil, errors.New("sentinel_enrollment_eku_invalid")
 	}
 	pair.Leaf = leaf
-	return &Identity{Enrollment: r, Certificate: pair, CertificateSHA256: PayloadSHA256(leaf.Raw)}, nil
+	fingerprint := PayloadSHA256(leaf.Raw)
+	history := bundle.CaptureCertificates
+	if bundle.Format == 1 {
+		if len(history) != 0 || !bundle.RenewedAt.IsZero() {
+			return nil, errors.New("sentinel_legacy_identity_history_invalid")
+		}
+		history = []string{fingerprint}
+	} else if !validCertificateHistory(history, fingerprint) || !utcTime(bundle.RenewedAt) {
+		return nil, errors.New("sentinel_identity_history_invalid")
+	}
+	return &Identity{Enrollment: r, Certificate: pair, CertificateSHA256: fingerprint, CaptureCertificates: append([]string(nil), history...), RenewedAt: bundle.RenewedAt}, nil
 }
 
 // LoadIdentity holds the identity lock until Close. An expired identity fails
@@ -193,6 +210,11 @@ func LoadIdentity(c ControlPlaneConfig) (*Identity, error) {
 	}
 	if err == nil {
 		identity, err = validateIdentity(bundle, c.WorkspaceID)
+		if err != nil {
+			// Historical validation grants no transport/capture authority. It is
+			// used only to finish a durable already-issued pending renewal.
+			identity, err = loadPendingRenewalIdentity(dir, bundle, c)
+		}
 	}
 	if err != nil {
 		lock.Close()
@@ -381,7 +403,7 @@ func (c *Client) agentPath() string {
 
 func (c *Client) Send(ctx context.Context, p *PendingSample) (SampleReceipt, error) {
 	var receipt SampleReceipt
-	if p == nil || p.Request.Sample.AgentID != c.identity.Enrollment.AgentID || p.Request.Sample.CertificateSHA256 != c.identity.CertificateSHA256 || p.SHA256 != PayloadSHA256(p.Canonical) {
+	if p == nil || p.Request.Sample.AgentID != c.identity.Enrollment.AgentID || !c.identity.AcceptsCapture(p.Request.Sample.CertificateSHA256) || p.SHA256 != PayloadSHA256(p.Canonical) {
 		return receipt, errors.New("sentinel_pending_sample_identity_invalid")
 	}
 	canonical, err := CanonicalSampleBytes(p.Request)
@@ -448,6 +470,11 @@ func (c *Client) Heartbeat(ctx context.Context, request HeartbeatRequest) (Heart
 	}
 	if request.Logs != nil {
 		if err := request.Logs.Validate(); err != nil {
+			return response, err
+		}
+	}
+	if request.Renewal != nil {
+		if err := request.Renewal.Validate(); err != nil {
 			return response, err
 		}
 	}

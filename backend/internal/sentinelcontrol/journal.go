@@ -154,7 +154,13 @@ func (j *Journal) Put(ctx context.Context, workspace, agent, event string, raw [
 	if err != nil || len(raw) < 1 || len(raw) > sentinel.MaxSampleBytes {
 		return "", errors.New("sentinel_journal_original_limit")
 	}
-	err = j.withLock(ctx, func() error {
+	return j.putOriginal(ctx, key, raw)
+}
+
+// putOriginal retains the existing sample publication/byte layout while typed
+// record callers supply a separately derived scope/event namespace.
+func (j *Journal) putOriginal(ctx context.Context, key string, raw []byte) (string, error) {
+	err := j.withLock(ctx, func() error {
 		existing, e := j.read(key)
 		if e == nil {
 			if !bytes.Equal(existing, raw) {

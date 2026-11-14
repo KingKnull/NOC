@@ -11,17 +11,18 @@ import (
 )
 
 type Config struct {
-	Format           string              `json:"format"`
-	SourceID         string              `json:"source_id"`
-	Directory        string              `json:"directory"`
-	MaxBytes         int64               `json:"max_bytes"`
-	MaxEvents        int                 `json:"max_events"`
-	ReserveBytes     uint64              `json:"reserve_bytes"`
-	PollMilliseconds int                 `json:"poll_milliseconds"`
-	Destination      Destination         `json:"destination"`
-	Files            []FileInput         `json:"files"`
-	Journals         []JournalInput      `json:"journals"`
-	Sentinel         *SentinelProvenance `json:"-"`
+	CaptureCertificates []string            `json:"-"`
+	Format              string              `json:"format"`
+	SourceID            string              `json:"source_id"`
+	Directory           string              `json:"directory"`
+	MaxBytes            int64               `json:"max_bytes"`
+	MaxEvents           int                 `json:"max_events"`
+	ReserveBytes        uint64              `json:"reserve_bytes"`
+	PollMilliseconds    int                 `json:"poll_milliseconds"`
+	Destination         Destination         `json:"destination"`
+	Files               []FileInput         `json:"files"`
+	Journals            []JournalInput      `json:"journals"`
+	Sentinel            *SentinelProvenance `json:"-"`
 }
 type Status struct {
 	At                      string            `json:"at"`
@@ -218,7 +219,7 @@ func Prepare(cfg Config) (*Prepared, error) {
 		}
 		ids[j.ID] = true
 	}
-	store, err := Open(Options{Directory: cfg.Directory, SourceID: cfg.SourceID, MaxBytes: cfg.MaxBytes, MaxEvents: cfg.MaxEvents, ReserveBytes: cfg.ReserveBytes, Sentinel: cfg.Sentinel})
+	store, err := Open(Options{Directory: cfg.Directory, SourceID: cfg.SourceID, MaxBytes: cfg.MaxBytes, MaxEvents: cfg.MaxEvents, ReserveBytes: cfg.ReserveBytes, Sentinel: cfg.Sentinel, CaptureCertificates: cfg.CaptureCertificates})
 	if err != nil {
 		return nil, err
 	}

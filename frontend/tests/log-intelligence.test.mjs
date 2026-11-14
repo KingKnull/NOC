@@ -2,7 +2,18 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { loadUI } from "./support/load-ui.mjs";
 
-const { buildLogQuery, logSearchSummary, logOriginalBytes, logResponseValid, LogDashboard, LogEventTable, createElement, renderToStaticMarkup } = await loadUI("export { buildLogQuery, logSearchSummary, logOriginalBytes, logResponseValid, LogDashboard, LogEventTable } from './src/LogIntelligence';");
+const { rollingLogSearch, buildLogQuery, logSearchSummary, logOriginalBytes, logResponseValid, LogDashboard, LogEventTable, createElement, renderToStaticMarkup } = await loadUI("export { rollingLogSearch, buildLogQuery, logSearchSummary, logOriginalBytes, logResponseValid, LogDashboard, LogEventTable } from './src/LogIntelligence';");
+
+test("automatic queries slide the applied interval and release snapshot cursors without changing the applied filter", () => {
+  const params = new URLSearchParams(rollingLogSearch('q=application%3Asshd&cursor=old&as_of=old&limit=100&case_sensitive=true', 1, new Date('2026-11-15T10:00:00Z')));
+  assert.equal(params.get('q'), 'application:sshd');
+  assert.equal(params.get('from'), '2026-11-15T09:00:00.000Z');
+  assert.equal(params.get('to'), '2026-11-15T10:00:00.000Z');
+  assert.equal(params.get('case_sensitive'), 'true');
+  assert.equal(params.has('cursor'), false);
+  assert.equal(params.has('as_of'), false);
+  for (const hours of [0, -1, NaN, 745]) assert.throws(() => rollingLogSearch('', hours));
+});
 
 test("log filters preserve quoted source values and exclude unsupported scope fields", () => {
   assert.equal(buildLogQuery('severity:error OR severity:critical', { hostname: 'server \"01\"', source_id: 'source-one', workspace_id: 'foreign', source_ip: '' }), '(severity:error OR severity:critical) AND hostname:"server \\"01\\"" AND source_id:"source-one"');

@@ -17,6 +17,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -37,12 +38,13 @@ const MaxEventBytes = 64 << 10
 const MaxPositions = 128
 
 type Options struct {
-	Directory    string
-	SourceID     string
-	MaxBytes     int64
-	MaxEvents    int
-	ReserveBytes uint64
-	Sentinel     *SentinelProvenance
+	Directory           string
+	SourceID            string
+	MaxBytes            int64
+	MaxEvents           int
+	ReserveBytes        uint64
+	Sentinel            *SentinelProvenance
+	CaptureCertificates []string
 }
 
 // SentinelProvenance is captured with the original, never rewritten on retry.
@@ -108,6 +110,7 @@ type diskState struct {
 	Namespace                 string              `json:"namespace"`
 	SentinelAgentID           string              `json:"sentinel_agent_id,omitempty"`
 	SentinelCertificateSHA256 string              `json:"sentinel_certificate_sha256,omitempty"`
+	CaptureCertificates       []string            `json:"capture_certificates,omitempty"`
 	Positions                 map[string]Position `json:"positions"`
 	Active                    map[string]string   `json:"active"`
 }
@@ -327,6 +330,36 @@ func (s *Store) save() error {
 	}
 	return publish(filepath.Join(s.opts.Directory, "state.json"), raw, false)
 }
+func validCaptureHistory(history []string, current string) bool {
+	if len(history) < 1 || len(history) > 64 || history[len(history)-1] != current {
+		return false
+	}
+	seen := map[string]bool{}
+	for _, hash := range history {
+		if len(hash) != 64 || strings.Trim(hash, "0123456789abcdef") != "" || seen[hash] {
+			return false
+		}
+		seen[hash] = true
+	}
+	return true
+}
+func (s *Store) captureHistory() []string {
+	if s.state.Format == "noc/log-collector-state/v1" {
+		return []string{s.state.SentinelCertificateSHA256}
+	}
+	return s.state.CaptureCertificates
+}
+func (s *Store) historyAllowed(opts Options) bool {
+	prior := s.captureHistory()
+	if s.state.Format == "noc/log-collector-state/v1" && len(s.state.CaptureCertificates) != 0 || !validCaptureHistory(prior, s.state.SentinelCertificateSHA256) {
+		return false
+	}
+	if len(opts.CaptureCertificates) == 0 {
+		return s.state.Format == "noc/log-collector-state/v1" && s.state.SentinelCertificateSHA256 == opts.Sentinel.CertificateSHA256
+	}
+	return len(prior) <= len(opts.CaptureCertificates) && slices.Equal(prior, opts.CaptureCertificates[:len(prior)])
+}
+
 func Open(opts Options) (*Store, error) {
 	if opts.Sentinel != nil {
 		if err := opts.Sentinel.Validate(); err != nil {
@@ -334,6 +367,12 @@ func Open(opts Options) (*Store, error) {
 		}
 		copy := *opts.Sentinel
 		opts.Sentinel = &copy
+	}
+	if len(opts.CaptureCertificates) > 0 {
+		if opts.Sentinel == nil || !validCaptureHistory(opts.CaptureCertificates, opts.Sentinel.CertificateSHA256) {
+			return nil, ErrIntegrity
+		}
+		opts.CaptureCertificates = append([]string(nil), opts.CaptureCertificates...)
 	}
 	if !uuidPattern.MatchString(opts.SourceID) || opts.MaxBytes < 1<<20 || opts.MaxBytes > 1<<40 || opts.MaxEvents < 1 || opts.MaxEvents > 1000000 {
 		return nil, errors.New("invalid_collector_storage_config")
@@ -394,14 +433,18 @@ func Open(opts Options) (*Store, error) {
 		if opts.Sentinel != nil {
 			s.state.SentinelAgentID = opts.Sentinel.AgentID
 			s.state.SentinelCertificateSHA256 = opts.Sentinel.CertificateSHA256
+			if len(opts.CaptureCertificates) > 1 {
+				s.state.Format = "noc/log-collector-state/v2"
+				s.state.CaptureCertificates = append([]string(nil), opts.CaptureCertificates...)
+			}
 		}
 		if err = s.save(); err != nil {
 			return nil, err
 		}
-	} else if err != nil || StrictJSON(raw, &s.state) != nil || s.state.Format != "noc/log-collector-state/v1" || s.state.SourceID != opts.SourceID || !uuidPattern.MatchString(s.state.Namespace) || len(s.state.Positions) > MaxPositions || s.state.Positions == nil || s.state.Active == nil {
+	} else if err != nil || StrictJSON(raw, &s.state) != nil || s.state.Format != "noc/log-collector-state/v1" && s.state.Format != "noc/log-collector-state/v2" || s.state.SourceID != opts.SourceID || !uuidPattern.MatchString(s.state.Namespace) || len(s.state.Positions) > MaxPositions || s.state.Positions == nil || s.state.Active == nil {
 		return nil, ErrIntegrity
 	}
-	if opts.Sentinel == nil && (s.state.SentinelAgentID != "" || s.state.SentinelCertificateSHA256 != "") || opts.Sentinel != nil && (s.state.SentinelAgentID != opts.Sentinel.AgentID || s.state.SentinelCertificateSHA256 != opts.Sentinel.CertificateSHA256) {
+	if opts.Sentinel == nil && (s.state.SentinelAgentID != "" || s.state.SentinelCertificateSHA256 != "" || len(s.state.CaptureCertificates) > 0 || s.state.Format != "noc/log-collector-state/v1") || opts.Sentinel != nil && (s.state.SentinelAgentID != opts.Sentinel.AgentID || !s.historyAllowed(opts)) {
 		return nil, ErrIntegrity
 	}
 	entries, err := os.ReadDir(opts.Directory)
@@ -443,6 +486,11 @@ func Open(opts Options) (*Store, error) {
 	if s.bytes > opts.MaxBytes || len(s.events) > opts.MaxEvents {
 		return nil, ErrCapacity
 	}
+	if opts.Sentinel != nil && s.state.SentinelCertificateSHA256 != opts.Sentinel.CertificateSHA256 {
+		s.state.Format = "noc/log-collector-state/v2"
+		s.state.SentinelCertificateSHA256 = opts.Sentinel.CertificateSHA256
+		s.state.CaptureCertificates = append([]string(nil), opts.CaptureCertificates...)
+	}
 	if err = s.save(); err != nil {
 		return nil, err
 	}
@@ -466,7 +514,7 @@ func (s *Store) validate(e Event) error {
 	if (e.Sentinel == nil) != (s.opts.Sentinel == nil) {
 		return ErrIntegrity
 	}
-	if e.Sentinel != nil && (e.Sentinel.Validate() != nil || e.Sentinel.AgentID != s.opts.Sentinel.AgentID || e.Sentinel.CertificateSHA256 != s.opts.Sentinel.CertificateSHA256) {
+	if e.Sentinel != nil && (e.Sentinel.Validate() != nil || e.Sentinel.AgentID != s.opts.Sentinel.AgentID || !slices.Contains(s.captureHistory(), e.Sentinel.CertificateSHA256)) {
 		return ErrIntegrity
 	}
 	raw, err := base64.StdEncoding.DecodeString(e.RawBase64)

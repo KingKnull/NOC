@@ -55,7 +55,7 @@ func (l LogsConfig) Validate() error {
 		if err := check(j.ID); err != nil {
 			return err
 		}
-		if j.JournalctlPath != "/usr/bin/journalctl" || len(j.Units) == 0 {
+		if j.JournalctlPath != "/usr/bin/journalctl" || (len(j.Units) == 0) != j.AllUnits {
 			return errors.New("sentinel_logs_journal_scope_invalid")
 		}
 		if _, err := logcollector.NewJournalReader(nil, j); err != nil {
@@ -90,7 +90,7 @@ func validateLogsYAML(n *yaml.Node) error {
 				for k := 0; k < len(input.Content); k += 2 {
 					field, value := input.Content[k].Value, input.Content[k+1]
 					switch field {
-					case "max_lines", "assembly_timeout_seconds":
+					case "max_lines", "assembly_timeout_seconds", "initial_offset":
 						if err := logIntegerYAML(value); err != nil {
 							return err
 						}
@@ -102,6 +102,10 @@ func validateLogsYAML(n *yaml.Node) error {
 							if u.Kind != yaml.ScalarNode || u.Tag != "!!str" {
 								return errors.New("sentinel_logs_unit_type_invalid")
 							}
+						}
+					case "all_units":
+						if value.Kind != yaml.ScalarNode || value.Tag != "!!bool" || value.Value != "true" && value.Value != "false" {
+							return errors.New("sentinel_logs_boolean_invalid")
 						}
 					default:
 						if value.Kind != yaml.ScalarNode || value.Tag != "!!str" {
@@ -127,7 +131,7 @@ func nativeLogConfig(cfg Config, q *QueueConfig, identity *Identity, hash string
 	if cfg.Logs == nil || !cfg.Logs.Enabled {
 		return logcollector.Config{}, errors.New("sentinel_logs_disabled")
 	}
-	return logcollector.Config{SourceID: identity.Enrollment.SourceID, Directory: q.Directory, MaxBytes: q.MaxBytes, MaxEvents: q.MaxEvents, ReserveBytes: uint64(q.ReserveBytes), PollMilliseconds: cfg.Logs.PollMilliseconds, Files: cfg.Logs.Files, Journals: cfg.Logs.Journals, Sentinel: &logcollector.SentinelProvenance{AgentID: identity.Enrollment.AgentID, CertificateSHA256: identity.CertificateSHA256, ConfigRevision: strconv.FormatUint(cfg.Revision, 10), ConfigSHA256: hash}}, nil
+	return logcollector.Config{SourceID: identity.Enrollment.SourceID, Directory: q.Directory, MaxBytes: q.MaxBytes, MaxEvents: q.MaxEvents, ReserveBytes: uint64(q.ReserveBytes), PollMilliseconds: cfg.Logs.PollMilliseconds, Files: cfg.Logs.Files, Journals: cfg.Logs.Journals, CaptureCertificates: identity.History(), Sentinel: &logcollector.SentinelProvenance{AgentID: identity.Enrollment.AgentID, CertificateSHA256: identity.CertificateSHA256, ConfigRevision: strconv.FormatUint(cfg.Revision, 10), ConfigSHA256: hash}}, nil
 }
 
 type logReply struct {
@@ -153,7 +157,7 @@ func (c *Client) SendLogs(ctx context.Context, events []logcollector.Event) ([]s
 	wire := []map[string]any{}
 	seenEvents := map[string]bool{}
 	for _, e := range events {
-		if !IsUUID(e.EventID) || seenEvents[e.EventID] || e.SourceID != c.identity.Enrollment.SourceID || e.Sentinel == nil || e.Sentinel.Validate() != nil || e.Sentinel.AgentID != c.identity.Enrollment.AgentID || e.Sentinel.CertificateSHA256 != c.identity.CertificateSHA256 {
+		if !IsUUID(e.EventID) || seenEvents[e.EventID] || e.SourceID != c.identity.Enrollment.SourceID || e.Sentinel == nil || e.Sentinel.Validate() != nil || e.Sentinel.AgentID != c.identity.Enrollment.AgentID || !c.identity.AcceptsCapture(e.Sentinel.CertificateSHA256) {
 			return nil, errors.New("sentinel_log_identity_invalid")
 		}
 		seenEvents[e.EventID] = true
@@ -248,7 +252,10 @@ func ValidateLogScopeEvolution(previous, next Config) error {
 			return result
 		}
 		for _, f := range cfg.Logs.Files {
-			raw, _ := json.Marshal([]string{"file", f.Path, f.Mode})
+			raw, _ := json.Marshal(struct {
+				Kind, Path, Mode, SHA256 string
+				Offset                   int64
+			}{"file", f.Path, f.Mode, f.InitialSHA256, f.InitialOffset})
 			result[f.ID] = string(raw)
 		}
 		for _, j := range cfg.Logs.Journals {
@@ -257,7 +264,8 @@ func ValidateLogScopeEvolution(previous, next Config) error {
 			raw, _ := json.Marshal(struct {
 				Kind, Since, Mode string
 				Units             []string
-			}{"journald", j.Since, j.Mode, units})
+				AllUnits          bool
+			}{"journald", j.Since, j.Mode, units, j.AllUnits})
 			result[j.ID] = string(raw)
 		}
 		return result

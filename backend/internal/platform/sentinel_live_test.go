@@ -13,6 +13,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -329,9 +330,9 @@ func TestSentinelInstalledNativeClientPostgresRLSExactRecoveryAndMetricProjectio
 		query := fmt.Sprintf(`sentinel_system_interrupts{tenant=%q,agent_id=%q}`, CoreWorkspace, issued.AgentID)
 		// Preserve fractional capture time: rounding down to Unix seconds asks
 		// VictoriaMetrics for a time before the sample was observed.
-		queryURL := vmOrigin + "/api/v1/query?" + url.Values{"query": {query}, "time": {sample.ObservedAt.Format(time.RFC3339Nano)}}.Encode()
+		queryURL := vmOrigin + "/api/v1/query?" + url.Values{"query": {query}, "time": {sample.ObservedAt.Format(time.RFC3339Nano)}, "nocache": {"1"}}.Encode()
 		var observed bool
-		for attempt := 0; attempt < 30; attempt++ {
+		for attempt := 0; attempt < 100; attempt++ {
 			req, _ := http.NewRequestWithContext(ctx, "GET", queryURL, nil)
 			resp, e := vm.Client.Do(req)
 			if e != nil {
@@ -348,6 +349,19 @@ func TestSentinelInstalledNativeClientPostgresRLSExactRecoveryAndMetricProjectio
 			decodeErr := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&result)
 			resp.Body.Close()
 			if decodeErr == nil && result.Status == "success" && len(result.Data.Result) == 1 {
+				value := result.Data.Result[0].Value
+				if len(value) != 2 {
+					t.Fatal("actual VM query omitted its value")
+				}
+				var number string
+				if err := json.Unmarshal(value[1], &number); err != nil {
+					t.Fatal(err)
+				}
+				projected, err := strconv.ParseFloat(number, 64)
+				expected, parseErr := strconv.ParseFloat(sample.Measurements[0].Value, 64)
+				if err != nil || parseErr != nil || projected != expected {
+					t.Fatal("actual VM projected value differs from admitted sample")
+				}
 				observed = true
 				break
 			}
