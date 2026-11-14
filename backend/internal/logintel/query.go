@@ -377,12 +377,7 @@ func (n *queryNode) match(event Event, cs bool) bool {
 	case "not":
 		return !n.left.match(event, cs)
 	case "text":
-		text, value := event.Message, n.value
-		if !cs {
-			text = strings.ToLower(text)
-			value = strings.ToLower(value)
-		}
-		return strings.Contains(text, value)
+		return queryContains(event.Message, n.value, cs)
 	}
 	value, ok := FieldValue(event, n.field)
 	if !ok {
@@ -416,18 +411,28 @@ func (n *queryNode) match(event Event, cs bool) bool {
 			return comparison <= 0
 		}
 	}
-	if !cs {
-		value = strings.ToLower(value)
-		wanted = strings.ToLower(wanted)
-	}
 	switch n.op {
 	case "contains":
-		return strings.Contains(value, wanted)
+		return queryContains(value, wanted, cs)
 	case "!=":
+		if !cs {
+			return !strings.EqualFold(value, wanted)
+		}
 		return value != wanted
 	default:
+		if !cs {
+			return strings.EqualFold(value, wanted)
+		}
 		return value == wanted
 	}
+}
+
+func queryContains(value, wanted string, cs bool) bool {
+	if cs {
+		return strings.Contains(value, wanted)
+	}
+	matched, _ := regexp.MatchString("(?i)"+regexp.QuoteMeta(wanted), value)
+	return matched
 }
 
 func backendField(field string) string {

@@ -16,7 +16,9 @@ import (
 var errHistoryCursor = errors.New("invalid history cursor")
 
 // Use an allowlist so this view cannot accidentally expose future receipt
-// bodies, credentials, qualification narratives or metric values.
+// bodies, credentials or qualification narratives. Service-probe receipts have
+// an explicit bounded numeric diagnostic allowlist; general metric values stay
+// outside this history API.
 func observationReceiptResponse(receipt Object) Object {
 	result := Object{"receipt_id": Str(receipt, "receipt_id"), "source_observation_id": Str(receipt, "source_observation_id"), "disposition": Str(receipt, "disposition")}
 	if code := Str(receipt, "code"); code != "" {

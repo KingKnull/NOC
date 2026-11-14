@@ -204,7 +204,7 @@ func (s *Server) searchLogs(w http.ResponseWriter, r *http.Request) {
 	writer := csv.NewWriter(w)
 	writer.Write([]string{"event_id", "timestamp", "hostname", "source_id", "severity", "message"})
 	for _, e := range result.Events {
-		writer.Write([]string{e.EventID, Stamp(e.Timestamp), csvSafe(e.Hostname), e.SourceID, e.Severity, csvSafe(e.Message)})
+		writer.Write([]string{e.EventID, Stamp(e.Timestamp), csvCell(e.Hostname), e.SourceID, e.Severity, csvCell(e.Message)})
 	}
 	writer.Flush()
 }
