@@ -19,9 +19,11 @@ var errReportLimit = errors.New("report exceeds synchronous metadata budget")
 
 // Reports never select narrative bodies, histories, source evidence or credentials.
 var reportFields = map[string][]string{
-	"incidents":  {"id", "number", "site", "state", "priority", "owner", "created_at", "restored_at", "closed_at"},
-	"assets":     {"id", "name", "site", "state", "connector_id", "source_id", "last_seen", "monitoring_profile"},
-	"connectors": {"id", "name", "site", "state", "last_seen", "source_time"},
+	"incidents":     {"id", "number", "site", "state", "priority", "owner", "created_at", "restored_at", "closed_at"},
+	"alerts":        {"id", "asset_name", "site", "state", "severity", "origin", "occurrence_id", "created_at", "detected_at", "detection_clock", "acknowledged", "acknowledged_by", "acknowledged_at"},
+	"notifications": {"id", "alert_id", "site", "stage", "ack_state", "acknowledged_by_id", "acknowledged_at", "ack_source"},
+	"assets":        {"id", "name", "site", "state", "connector_id", "source_id", "last_seen", "monitoring_profile"},
+	"connectors":    {"id", "name", "site", "state", "last_seen", "source_time"},
 }
 
 func (t *Tx) reportRows(ctx context.Context, table string, m Membership, site string) ([]Object, error) {
@@ -228,6 +230,9 @@ func reportCSV(report Object, items []Object) ([]byte, error) {
 	if Str(report, "kind") == "coverage" {
 		fields = []string{"kind", "id", "name", "site", "state", "observed_state", "freshness", "binding_status", "connector_id", "source_id", "last_seen", "source_time", "check_key", "coverage_state", "source_status", "profile_revision", "expected_checks", "current_checks", "max_age_seconds", "observed_at", "sampled_at", "received_at"}
 	}
+	if Str(report, "kind") == "acknowledgements" {
+		fields = []string{"id", "asset_name", "site", "state", "severity", "origin", "occurrence_id", "detected_at", "detection_clock", "in_detection_cohort", "measurement_status", "first_human_ack_at", "first_human_ack_by_id", "first_human_ack_source", "first_human_ack_notification_id", "first_human_ack_escalation_stage", "recorded_acknowledgement_seconds", "recorded_acknowledgement_nanoseconds", "human_ack_evidence_records", "invalid_human_ack_evidence_records"}
+	}
 	var out bytes.Buffer
 	writer := csv.NewWriter(&out)
 	header := append([]string{"report_id", "workspace_id", "as_of", "from", "to"}, fields...)
@@ -257,12 +262,12 @@ func (s *Server) report(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	kind, format, site := r.PathValue("report"), r.URL.Query().Get("format"), r.URL.Query().Get("site")
-	if kind != "incidents" && kind != "coverage" {
+	if kind != "incidents" && kind != "coverage" && kind != "acknowledgements" {
 		problem(w, 404, "not_found", "The report is unavailable.")
 		return
 	}
 	for key, values := range r.URL.Query() {
-		if len(values) != 1 || len(values[0]) > 256 || (key != "format" && key != "site" && !(kind == "incidents" && (key == "from" || key == "to"))) {
+		if len(values) != 1 || len(values[0]) > 256 || (key != "format" && key != "site" && !(kind != "coverage" && (key == "from" || key == "to"))) {
 			problem(w, 400, "invalid_request", "Supply one bounded value for each supported report parameter.")
 			return
 		}
@@ -279,12 +284,12 @@ func (s *Server) report(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var from, to time.Time
-	if kind == "incidents" {
+	if kind != "coverage" {
 		var err error
 		from, err = time.Parse(time.RFC3339Nano, r.URL.Query().Get("from"))
 		to, _ = time.Parse(time.RFC3339Nano, r.URL.Query().Get("to"))
 		if err != nil || to.IsZero() || !from.Before(to) || to.Sub(from) > 366*24*time.Hour {
-			problem(w, 400, "invalid_interval", "Supply explicit from/to timestamps with timezone, at most 366 days apart. The opening interval is [from, to).")
+			problem(w, 400, "invalid_interval", "Supply explicit from/to timestamps with timezone, at most 366 days apart. The cohort interval is [from, to).")
 			return
 		}
 	}
@@ -304,6 +309,19 @@ func (s *Server) report(w http.ResponseWriter, r *http.Request) {
 			stats, items = incidentReport(rows, from, to, t.now)
 			result["from"], result["to"] = Stamp(from), Stamp(to)
 			result["measurement_note"] = "Opening cohort [from,to), evaluated at as_of. Mean creation-to-latest-recorded-restoration duration uses only currently resolved/closed records with valid timestamps; restoration may occur after to. Reopened, missing and invalid records are reported separately. This measures recorded coordination time, not service availability or total outage duration."
+		} else if kind == "acknowledgements" {
+			alerts, err := t.reportRows(ctx, "alerts", m, site)
+			if err != nil {
+				return err
+			}
+			notices, err := t.reportRows(ctx, "notifications", m, site)
+			if err != nil {
+				return err
+			}
+			stats, items = acknowledgementReport(alerts, notices, from, to, t.now)
+			result["from"], result["to"] = Stamp(from), Stamp(to)
+			result["formula_version"] = "detection-to-first-human-ack-v1"
+			result["measurement_note"] = "Detection cohort [from,to), evaluated at as_of. One sample per alert occurrence uses its retained first-firing timestamp and earliest valid console or exact-site notification human acknowledgement, including escalations; acknowledgement may occur after to. Gateway acceptance and delivery do not count. Unknown detection rows cannot be assigned to the interval and are returned separately; unacknowledged firing and recovered records and invalid evidence remain explicit. Durations are exact decimal seconds/nanosecond strings; the mean is an exact rational number of seconds. Source clocks and local receipt clocks are declared per row. This measures recorded response time, not verified outage duration or availability."
 		} else {
 			assets, err := t.reportRows(ctx, "assets", m, site)
 			if err != nil {

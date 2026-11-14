@@ -576,6 +576,8 @@ function Workspace({
   useEffect(() => {
     let closed = false;
     let source: EventSource | undefined;
+    let connectionGeneration = 0;
+    let paused = false;
     setData(null);
     setQuarantined([]);
     setAudit([]);
@@ -586,8 +588,20 @@ function Workspace({
     setError("");
     setConnection("connecting");
     async function connect() {
+      const generation = ++connectionGeneration;
+      source?.close();
+      if (!navigator.onLine) {
+        setConnection(paused ? "paused" : "disconnected");
+        return;
+      }
+      setConnection("connecting");
       const snapshot = await loadRef.current();
-      if (closed || !snapshot) return;
+      if (closed || generation !== connectionGeneration) return;
+      if (!snapshot) {
+        setConnection("disconnected");
+        return;
+      }
+      paused = snapshot.workspace_state !== "active";
       if (snapshot.workspace_state !== "active") {
         setConnection("paused");
         return;
@@ -596,10 +610,10 @@ function Workspace({
         `${base}/stream?cursor=${encodeURIComponent(snapshot.cursor)}`,
       );
       source.addEventListener("ready", () => {
-        if (!closed) setConnection("live");
+        if (!closed && generation === connectionGeneration) setConnection("live");
       });
       source.addEventListener("change", () => {
-        if (closed) return;
+        if (closed || generation !== connectionGeneration) return;
         setConnection("live");
         if (timer.current) clearTimeout(timer.current);
         timer.current = setTimeout(() => {
@@ -607,6 +621,7 @@ function Workspace({
         }, 180);
       });
       source.addEventListener("resync", () => {
+        if (closed || generation !== connectionGeneration) return;
         source?.close();
         if (!closed) {
           setConnection("connecting");
@@ -614,16 +629,28 @@ function Workspace({
         }
       });
       source.onerror = () => {
-        if (!closed) {
+        if (!closed && generation === connectionGeneration) {
           setConnection("disconnected");
           void loadRef.current();
         }
       };
     }
+    const offline = () => {
+      ++connectionGeneration;
+      source?.close();
+      if (timer.current) clearTimeout(timer.current);
+      setConnection(paused ? "paused" : "disconnected");
+    };
+    const online = () => { if (!closed) void connect(); };
+    window.addEventListener("offline", offline);
+    window.addEventListener("online", online);
     void connect();
     return () => {
       closed = true;
+      ++connectionGeneration;
       source?.close();
+      window.removeEventListener("offline", offline);
+      window.removeEventListener("online", online);
       if (timer.current) clearTimeout(timer.current);
     };
   }, [workspace, base, authorityKey]);
