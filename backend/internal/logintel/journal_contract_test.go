@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -38,7 +37,7 @@ func openTestJournal(t *testing.T, opts JournalOptions) *Journal {
 
 func journalTestEvent(t *testing.T, id string, raw []byte) Event {
 	t.Helper()
-	e, err := Normalize(raw, NormalizeOptions{EventID: id, WorkspaceID: journalTestWorkspace, Site: "tripoli", SourceID: "collector-one", SourceName: "linux-one", ReceivedAt: time.Date(2026, 11, 14, 12, 0, 0, 0, time.UTC)})
+	e, err := Normalize(raw, NormalizeOptions{EventID: id, WorkspaceID: journalTestWorkspace, Site: "tripoli", SourceID: "30000000-0000-4000-8000-000000000001", SourceName: "linux-one", ReceivedAt: time.Date(2026, 11, 14, 12, 0, 0, 0, time.UTC)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -122,7 +121,7 @@ func TestJournalRetryAndSeparateIdenticalOccurrences(t *testing.T) {
 			case "content":
 				changed = journalTestEvent(t, journalTestEventID, []byte("changed content"))
 			case "source":
-				changed.SourceID = "different-collector"
+				changed.SourceID = "30000000-0000-4000-8000-000000000002"
 			case "site":
 				changed.Site = "benghazi"
 			}
@@ -166,8 +165,13 @@ func TestJournalScopeAndCiphertextBinding(t *testing.T) {
 		t.Fatal("ciphertext was accepted under a different event identity")
 	}
 	opts.Key = bytes.Repeat([]byte{0x43}, 32)
-	if _, err := openTestJournal(t, opts).Get(ctx, Scope{WorkspaceID: journalTestWorkspace}, journalTestEventID); err == nil {
-		t.Fatal("journal accepted a record under the wrong encryption key")
+	wrongKeyJournal, err := NewJournal(opts)
+	// Startup may validate an encrypted quota or recovery envelope before any
+	// event read. Both early failure and authenticated read rejection fail closed.
+	if err == nil {
+		if _, err := wrongKeyJournal.Get(ctx, Scope{WorkspaceID: journalTestWorkspace}, journalTestEventID); err == nil {
+			t.Fatal("journal accepted a record under the wrong encryption key")
+		}
 	}
 }
 
@@ -220,7 +224,9 @@ func TestJournalCapacityAndDiskReserveRejectBeforePublication(t *testing.T) {
 				if err := syscall.Statfs(opts.Directory, &fs); err != nil {
 					t.Fatal(err)
 				}
-				opts.ReserveBytes = fs.Bavail * uint64(fs.Bsize)
+				// Reserve the entire filesystem so unrelated concurrent disk
+				// activity cannot make this rejection fixture nondeterministic.
+				opts.ReserveBytes = fs.Blocks * uint64(fs.Bsize)
 				expectedEvents = 0
 			}
 			j := openTestJournal(t, opts)
@@ -307,7 +313,7 @@ func TestJournalLockContentionHonorsCancellation(t *testing.T) {
 	started := time.Now()
 	_, _, err = j.Put(ctx, journalTestEvent(t, journalTestEventID, []byte("lock contention")))
 	if !errors.Is(err, context.DeadlineExceeded) {
-		t.Fatal(fmt.Sprintf("canceled request reached acceptance: %v", err))
+		t.Fatalf("canceled request reached acceptance: %v", err)
 	}
 	if time.Since(started) > time.Second {
 		t.Fatal("lock contention ignored request deadline")

@@ -1,6 +1,6 @@
 import type { Collection, Membership } from "./api";
 
-export type View = "overview" | Collection | "audit" | "platform" | "quarantine" | "lifecycle" | "retention" | "reports" | "metrics";
+export type View = "overview" | Collection | "audit" | "platform" | "quarantine" | "lifecycle" | "retention" | "reports" | "metrics" | "logs";
 export const canReadWorkspace = (workspace: Membership) => workspace.state === "active" || (["suspended", "archived"].includes(workspace.state) && ["admin", "lead", "auditor"].includes(workspace.role));
 export type Destination = { id: View; label: string; icon: string };
 export type NavigationMode = { id: string; label: string; icon: string; destinations: Destination[] };
@@ -14,6 +14,7 @@ export const navigationModes: NavigationMode[] = [
   { id: "response", label: "Response", icon: "handover", destinations: [{ id: "handovers", label: "Shift handover", icon: "handover" }, { id: "notifications", label: "Paging outbox", icon: "pulse" }, { id: "oncall_schedules", label: "On-call coverage", icon: "calendar" }, { id: "maintenance", label: "Maintenance", icon: "calendar" }] },
   { id: "knowledge", label: "Knowledge", icon: "book", destinations: [{ id: "runbooks", label: "Runbooks", icon: "book" }, { id: "problems", label: "Problems & known errors", icon: "book" }] },
   { id: "administration", label: "Administration", icon: "settings", destinations: [
+    { id: "logs", label: "Log Intelligence", icon: "terminal" },
     { id: "connectors", label: "Collectors & integrations", icon: "link" },
     { id: "monitoring_templates", label: "Monitoring templates", icon: "shield" },
     { id: "notification_routes", label: "Paging routes", icon: "settings" },

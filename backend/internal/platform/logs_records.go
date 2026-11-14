@@ -31,6 +31,12 @@ func (t *Tx) logGet(ctx context.Context, kind, id string) (Object, error) {
 	return Clone(o), nil
 }
 func (t *Tx) logPut(ctx context.Context, kind string, o Object, expected int64) error {
+	return t.logWrite(ctx, kind, o, expected, true)
+}
+func (t *Tx) logRuntimePut(ctx context.Context, kind string, o Object, expected int64) error {
+	return t.logWrite(ctx, kind, o, expected, false)
+}
+func (t *Tx) logWrite(ctx context.Context, kind string, o Object, expected int64, history bool) error {
 	o["workspace_id"], o["version"], o["updated_at"] = t.WS, expected+1, Stamp(t.now)
 	if _, ok := o["site"]; !ok {
 		o["site"] = ""
@@ -49,7 +55,7 @@ func (t *Tx) logPut(ctx context.Context, kind string, o Object, expected int64) 
 		if err != nil {
 			return err
 		}
-		if kind == "source" || kind == "rule" || kind == "retention" || kind == "saved_search" {
+		if history && (kind == "source" || kind == "rule" || kind == "retention" || kind == "saved_search") {
 			_, err = t.sql.Exec(ctx, "INSERT INTO log_record_history(workspace_id,record_id,version,data) VALUES($1,$2,$3,$4)", t.WS, Str(o, "id"), expected+1, Marshal(o))
 		}
 		return err
@@ -66,7 +72,7 @@ func (t *Tx) logPut(ctx context.Context, kind string, o Object, expected int64) 
 		return ErrConflict
 	}
 	t.mem.Rows[t.WS][table][Str(o, "id")] = Clone(o)
-	if kind == "source" || kind == "rule" || kind == "retention" || kind == "saved_search" {
+	if history && (kind == "source" || kind == "rule" || kind == "retention" || kind == "saved_search") {
 		history := table + ":history"
 		if t.mem.Rows[t.WS][history] == nil {
 			t.mem.Rows[t.WS][history] = map[string]Object{}

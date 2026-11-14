@@ -26,6 +26,8 @@ import { LifecyclePanel, ReportsPanel } from "./OperationalPanels";
 import { AssetCoveragePanel } from "./AssetCoveragePanel";
 import { CollectorPanel } from "./CollectorPanel";
 import { MetricExplorer } from "./MetricExplorer";
+import { LogIntelligence } from "./LogIntelligence";
+import "./log-intelligence.css";
 import { RetiredConditionValidation } from "./MetricConditions";
 import { ServiceCataloguePanel, ServiceRelationshipPanel, IncidentPriorityPanel } from "./ServiceContextPanel";
 import {
@@ -55,6 +57,7 @@ function browserSetting(key: string): string | null {
   try { return localStorage.getItem(key); } catch { return null; }
 }
 const descriptions: Record<string, string> = {
+  logs: "Search operational logs, test deterministic detections, and preserve supporting investigation evidence.",
   metrics: "Explore scoped metric readings over time, with explicit units, resolution and missing evidence.",
   retention: "Legal holds, independently reviewed retention policies and recorded cleanup of expired inventory bodies.",
   problems: "Owned investigations, reviewed cause confidence, workarounds and corrective commitments.",
@@ -1094,7 +1097,12 @@ function Workspace({
               {view === "overview" && (
                 <CommandCenter key={workspace} base={base} authorityKey={authorityKey} refreshKey={`${data.cursor}:${data.workspace_version}`} onNavigate={setView} onOpen={consoleLocation.open} />
               )}
-              {view === "metrics" ? (
+              {view === "logs" && active ? (
+                <LogIntelligence key={authorityKey} base={base} user={principal} membership={active}
+                  siteSuggestions={[...new Set(data.assets.map((row) => row.site || "").filter(Boolean))]}
+                  incidents={data.incidents} initialQuery={search} onQueryChanged={setSearch}
+                  onOpenIncident={(id) => consoleLocation.open("incidents", id)} />
+              ) : view === "metrics" ? (
                 <MetricExplorer key={authorityKey} base={base} refreshKey={data.cursor} live={!!operational && connection === "live"} />
               ) : view === "monitoring_templates" ? (
                 <MonitoringTemplateLibrary

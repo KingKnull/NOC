@@ -4,7 +4,7 @@ Assessment date: 14 November 2026. Source: [SEC503 2021.pdf](<../SEC503 2021.pdf
 
 **Recommendation:** use SEC503 to improve network diagnosis, traffic visibility, and evidence-backed investigations. Extend ATLAS's existing collection, response cockpit, policy review, and incident workflows. Introduce security monitoring as an optional integration with its own finding lifecycle.
 
-This is a source-based product assessment and proposed backlog, not an implementation or release qualification. No application code or existing feature priorities were changed, and no tests or live exercises were run.
+The initial assessment below describes the source-based recommendations. After approval to proceed, the first increment was implemented: a fixed DNS/TCP/certificate/HTTPS profile, retained stage evidence in the existing response cockpit, reviewable numeric presets and optional external event signal kinds. See [Service diagnostics](SERVICE_DIAGNOSTICS.md) for setup, validation and limits. The remaining ranked improvements are still proposed work; no production release qualification is implied.
 
 ## What the course contributes
 
@@ -25,7 +25,7 @@ The [project gap audit](PROJECT_GAP_AUDIT.md), [feature register](ENTERPRISE_FEA
 
 Existing foundations worth reusing are approved Telegraf collection, numeric detection and separate evidence-gap alarms, retained check history, immutable policy revisions, source-event deduplication, workspace/site scopes, incident links, paging evidence, and the response cockpit. [Numeric backtesting](NUMERIC_POLICY_BACKTEST.md) already demonstrates a useful pattern: bounded simulation that cannot publish operational effects. [Counter-rate code](METRIC_COUNTER_RATES.md) now exists, although the broader register's DET-008 row still describes a missing qualified evaluator; real vendor wrap/reset behavior remains open.
 
-Dedicated syslog/log ingestion, flow analysis, Zeek/Suricata adapters, packet investigation, and multi-resource correlation were not found in the reviewed application/deployment sources. Their presence in planning documents does not establish implementation. Existing pilot, identity/isolation, paging, recovery, and capacity gates remain the first release priorities.
+At the initial review, dedicated syslog/log ingestion, flow analysis, Zeek/Suricata adapters, packet investigation, and multi-resource correlation were not found in the reviewed application/deployment sources. Concurrent log-intelligence work is outside this increment and needs its own verification. Presence in planning documents does not establish implementation. Existing pilot, identity/isolation, paging, recovery, and capacity gates remain the first release priorities.
 
 ## Ranked improvements
 

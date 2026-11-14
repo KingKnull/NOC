@@ -22,6 +22,10 @@ func main() {
 		os.Exit(1)
 	}
 	defer store.Pool.Close()
+	if err = store.LogWorkerFromEnv(ctx, func(err error) { slog.Error("log worker operation failed", "error", err) }); err != nil {
+		slog.Error("log worker configuration failed", "error", err)
+		os.Exit(1)
+	}
 	go store.CoverageWorker(ctx, func(err error) { slog.Error("coverage operation failed", "error", err) })
 	pager, err := platform.PagingFromEnv()
 	if err != nil {

@@ -12,7 +12,9 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strings"
 	"syscall"
+	"time"
 )
 
 var ErrCapacity = errors.New("log journal capacity exhausted")
@@ -26,6 +28,10 @@ type JournalOptions struct {
 	MaxBytes     int64
 	MaxEvents    int
 	ReserveBytes uint64
+	MaxWorkspaceBytes int64
+	MaxWorkspaceEvents int
+	MaxEvidenceBytes int64
+	MaxEvidenceEvents int
 }
 type Journal struct {
 	opts JournalOptions
@@ -36,6 +42,9 @@ type JournalUsage struct {
 	Events    int   `json:"events"`
 	MaxBytes  int64 `json:"max_bytes"`
 	MaxEvents int   `json:"max_events"`
+	EvidenceBytes int64 `json:"evidence_bytes"`
+	EvidenceEvents int `json:"evidence_events"`
+	UnconfirmedFiles int `json:"unconfirmed_files"`
 }
 
 // NewJournal opens a private, bounded Linux spool. All mutations use an
@@ -44,7 +53,11 @@ func NewJournal(opts JournalOptions) (*Journal, error) {
 	if !filepath.IsAbs(opts.Directory) || len(opts.Key) != 32 || opts.MaxBytes < 1048576 || opts.MaxEvents < 1 || opts.MaxEvents > 1000000 {
 		return nil, fmt.Errorf("invalid journal configuration")
 	}
-	if err := os.MkdirAll(opts.Directory, 0700); err != nil {
+	if opts.MaxWorkspaceBytes==0 {opts.MaxWorkspaceBytes=opts.MaxBytes};if opts.MaxWorkspaceEvents==0 {opts.MaxWorkspaceEvents=opts.MaxEvents}
+	if opts.MaxEvidenceBytes==0 {opts.MaxEvidenceBytes=opts.MaxBytes};if opts.MaxEvidenceEvents==0 {opts.MaxEvidenceEvents=10000}
+	if opts.MaxWorkspaceBytes<1||opts.MaxWorkspaceBytes>opts.MaxBytes||opts.MaxWorkspaceEvents<1||opts.MaxWorkspaceEvents>opts.MaxEvents||opts.MaxEvidenceBytes<1||opts.MaxEvidenceBytes>opts.MaxBytes||opts.MaxEvidenceEvents<1||opts.MaxEvidenceEvents>100000 {return nil,fmt.Errorf("invalid scoped journal quotas")}
+	opts.Directory=filepath.Clean(opts.Directory)
+	if err := ensurePrivateDirectory(opts.Directory); err != nil {
 		return nil, err
 	}
 	resolved, err := filepath.EvalSymlinks(opts.Directory)
@@ -66,14 +79,19 @@ func NewJournal(opts JournalOptions) (*Journal, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Journal{opts: opts, aead: aead}, nil
+	opts.Key=nil
+	j:=&Journal{opts:opts,aead:aead}
+	ctx,cancel:=context.WithTimeout(context.Background(),30*time.Second);defer cancel()
+	if err:=j.withLock(ctx,func()error{return j.initializeQuota(ctx)});err!=nil {return nil,err}
+	return j,nil
 }
 func (j *Journal) withLock(ctx context.Context, fn func() error) error {
-	f, err := os.OpenFile(filepath.Join(j.opts.Directory, ".lock"), os.O_CREATE|os.O_RDWR|syscall.O_NOFOLLOW, 0600)
+	f, err := openNoFollow(filepath.Join(j.opts.Directory, ".lock"), syscall.O_CREAT|syscall.O_RDWR, 0600)
 	if err != nil {
 		return err
 	}
 	defer f.Close()
+	info,err:=f.Stat();if err!=nil||!info.Mode().IsRegular()||info.Mode().Perm()&0077!=0{return fmt.Errorf("invalid private journal lock")}
 	// Nonblocking acquisition honors request cancellation under contention.
 	for {
 		if err = ctx.Err(); err != nil {
@@ -101,8 +119,9 @@ func (j *Journal) path(ws, id string) (string, error) {
 	}
 	return filepath.Join(j.opts.Directory, ws, id+".log"), nil
 }
-func privateRead(path string, max int64) ([]byte, error) {
-	f, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NOFOLLOW, 0)
+func privateRead(path string, max int64) ([]byte, error) {return privateReadContext(context.Background(),path,max)}
+func privateReadContext(ctx context.Context,path string, max int64) ([]byte, error) {
+	f, err := openNoFollow(path, syscall.O_RDONLY, 0)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, ErrEventNotFound
 	}
@@ -117,18 +136,19 @@ func privateRead(path string, max int64) ([]byte, error) {
 	if !info.Mode().IsRegular() || info.Mode().Perm()&0077 != 0 || info.Size() > max {
 		return nil, fmt.Errorf("invalid protected log file")
 	}
-	raw, err := io.ReadAll(io.LimitReader(f, max+1))
+	raw, err := io.ReadAll(io.LimitReader(contextReader{ctx:ctx,reader:f}, max+1))
 	if err != nil || int64(len(raw)) > max {
 		return nil, fmt.Errorf("invalid protected log length")
 	}
 	return raw, nil
 }
-func (j *Journal) get(ws, id string) (Event, error) {
+func (j *Journal) get(ws, id string) (Event, error) {return j.getContext(context.Background(),ws,id)}
+func (j *Journal) getContext(ctx context.Context,ws, id string) (Event, error) {
 	path, err := j.path(ws, id)
 	if err != nil {
 		return Event{}, err
 	}
-	raw, err := privateRead(path, 2<<20)
+	raw, err := privateReadContext(ctx,path, 2<<20)
 	if err != nil {
 		return Event{}, err
 	}
@@ -141,19 +161,20 @@ func (j *Journal) get(ws, id string) (Event, error) {
 		return Event{}, fmt.Errorf("log journal integrity failure")
 	}
 	var e Event
-	if err = json.Unmarshal(plain, &e); err != nil {
+	if err = protectedJSON(plain, &e); err != nil {
 		return e, err
 	}
 	if e.WorkspaceID != ws || e.EventID != id {
 		return Event{}, fmt.Errorf("journal event scope mismatch")
 	}
+	if err=validateJournalEvent(e);err!=nil{return Event{},err}
 	return e, nil
 }
 func (j *Journal) Get(ctx context.Context, scope Scope, id string) (Event, error) {
 	if err := ctx.Err(); err != nil {
 		return Event{}, err
 	}
-	e, err := j.get(scope.WorkspaceID, id)
+	e, err := j.getContext(ctx,scope.WorkspaceID, id)
 	if err != nil {
 		return e, err
 	}
@@ -171,29 +192,8 @@ func (j *Journal) Get(ctx context.Context, scope Scope, id string) (Event, error
 	return e, nil
 }
 func (j *Journal) usage() (JournalUsage, error) {
-	out := JournalUsage{MaxBytes: j.opts.MaxBytes, MaxEvents: j.opts.MaxEvents}
-	err := filepath.WalkDir(j.opts.Directory, func(path string, d os.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if d.Type()&os.ModeSymlink != 0 {
-			return fmt.Errorf("symlink in journal")
-		}
-		if d.IsDir() {
-			return nil
-		}
-		if filepath.Ext(path) != ".log" && filepath.Ext(path) != ".evidence" {
-			return nil
-		}
-		info, err := d.Info()
-		if err != nil {
-			return err
-		}
-		out.Bytes += info.Size()
-		out.Events++
-		return nil
-	})
-	return out, err
+	q,err:=j.readQuota(context.Background())
+	return quotaPresentation(q.Usage,j.opts.MaxBytes,j.opts.MaxEvents),err
 }
 func (j *Journal) Usage(ctx context.Context) (JournalUsage, error) {
 	var out JournalUsage
@@ -202,14 +202,15 @@ func (j *Journal) Usage(ctx context.Context) (JournalUsage, error) {
 }
 func syncPublish(path string, raw []byte) error {
 	dir := filepath.Dir(path)
-	if err := os.MkdirAll(dir, 0700); err != nil {
+	if err := ensurePrivateDirectory(dir); err != nil {
 		return err
 	}
 	info, err := os.Lstat(dir)
 	if err != nil || !info.IsDir() || info.Mode().Perm()&0077 != 0 {
 		return fmt.Errorf("invalid private journal directory")
 	}
-	f, err := os.CreateTemp(dir, ".publish-")
+	prefix:=".publish-";id:=strings.TrimSuffix(filepath.Base(path),filepath.Ext(path));if journalID.MatchString(id){prefix+=id+"-"}
+	f, err := os.CreateTemp(dir, prefix)
 	if err != nil {
 		return err
 	}
@@ -228,12 +229,9 @@ func syncPublish(path string, raw []byte) error {
 	if err = os.Link(name, path); err != nil {
 		return err
 	}
-	d, err := os.Open(dir)
-	if err != nil {
-		return err
-	}
-	defer d.Close()
-	return d.Sync()
+	if err=syncDirectory(dir);err!=nil{return err}
+	if err=os.Remove(name);err!=nil{return err}
+	return syncDirectory(dir)
 }
 
 // Put is idempotent by producer identity plus immutable payload hash. Equal
@@ -242,11 +240,12 @@ func (j *Journal) Put(ctx context.Context, e Event) (Event, bool, error) {
 	var stored Event
 	duplicate := false
 	err := j.withLock(ctx, func() error {
+		if err:=validateJournalEvent(e);err!=nil{return err}
 		path, err := j.path(e.WorkspaceID, e.EventID)
 		if err != nil {
 			return err
 		}
-		old, err := j.get(e.WorkspaceID, e.EventID)
+		old, err := j.getContext(ctx,e.WorkspaceID, e.EventID)
 		if err == nil {
 			if old.RawSHA256 != e.RawSHA256 || old.SourceID != e.SourceID || old.Site != e.Site {
 				return ErrIdentityConflict
@@ -270,21 +269,8 @@ func (j *Journal) Put(ctx context.Context, e Event) (Event, bool, error) {
 			return err
 		}
 		raw := j.aead.Seal(nonce, nonce, plain, []byte(e.WorkspaceID+"/"+e.EventID))
-		usage, err := j.usage()
-		if err != nil {
-			return err
-		}
-		if usage.Events >= j.opts.MaxEvents || int64(len(raw)) > j.opts.MaxBytes-usage.Bytes {
-			return ErrCapacity
-		}
-		var fs syscall.Statfs_t
-		if err = syscall.Statfs(j.opts.Directory, &fs); err != nil {
-			return err
-		}
-		available := fs.Bavail * uint64(fs.Bsize)
-		if available < j.opts.ReserveBytes+uint64(len(raw)) {
-			return ErrCapacity
-		}
+		if err=j.reserveQuota(ctx,e.WorkspaceID,int64(len(raw)),false);err!=nil{return err}
+		if err=ctx.Err();err!=nil{return err}
 		if err = syncPublish(path, raw); err != nil {
 			return err
 		}
@@ -302,14 +288,14 @@ func (j *Journal) Delete(ctx context.Context, ws, id string) error {
 		if err != nil {
 			return err
 		}
-		if err = os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
+		raw,err:=privateReadContext(ctx,path,2<<20);if errors.Is(err,ErrEventNotFound){return nil};if err!=nil{return err}
+		if _,err=j.getContext(ctx,ws,id);err!=nil{return err}
+		quota,err:=j.readQuota(ctx);if err!=nil{return err};scope:=quota.Workspaces[ws];cost:=int64(len(raw));if quota.Usage.Bytes<cost||quota.Usage.Events<1||scope.Bytes<cost||scope.Events<1{return fmt.Errorf("journal quota/file divergence")}
+		if err = os.Remove(path); err != nil {
 			return err
 		}
-		d, err := os.Open(filepath.Dir(path))
-		if err != nil {
-			return err
-		}
-		defer d.Close()
-		return d.Sync()
+		if err=syncDirectory(filepath.Dir(path));err!=nil{return err}
+		quota.Usage.Bytes-=cost;quota.Usage.Events--;scope.Bytes-=cost;scope.Events--;quota.Workspaces[ws]=scope
+		return j.writeQuota(quota)
 	})
 }

@@ -442,6 +442,8 @@ func decodeStoredEvent(row map[string]string, scope Scope) (Event, error) {
 	if raw == "" || decoder.Decode(&event) != nil || event.SchemaVersion != 1 || event.EventID != row["event_id"] || event.WorkspaceID != scope.WorkspaceID || event.Timestamp.IsZero() || event.ReceivedTimestamp.IsZero() || !logUUID.MatchString(event.EventID) {
 		return event, ErrBackendUnavailable
 	}
+	var trailing any
+	if decoder.Decode(&trailing)!=io.EOF { return Event{},ErrBackendUnavailable }
 	if len(scope.Sites) > 0 {
 		allowed := false
 		for _, site := range scope.Sites {

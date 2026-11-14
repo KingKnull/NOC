@@ -127,6 +127,13 @@ func (s *Server) acceptLog(ctx context.Context, ws, sourceID, credentialHash, pe
 		return nil, err
 	}
 	if Str(receipt, "state") == "indexed" || Str(receipt, "state") == "accepted" {
+		original, readErr := s.Logs.Journal.Get(ctx, logintel.Scope{WorkspaceID: ws}, id)
+		if readErr != nil {
+			return nil, readErr
+		}
+		if original.RawSHA256 != payloadHash || original.SourceID != sourceID {
+			return nil, logintel.ErrIdentityConflict
+		}
 		return Object{"event_id": id, "receipt_id": id, "state": Str(receipt, "state"), "duplicate": true}, nil
 	}
 	location := time.UTC
@@ -178,7 +185,7 @@ func (s *Server) acceptLog(ctx context.Context, ws, sourceID, credentialHash, pe
 		if stored.ParseStatus == "failed" {
 			current["parsing_failures"] = Num(current, "parsing_failures") + 1
 		}
-		if err = t.logPut(ctx, "source", current, Num(current, "version")); err != nil {
+		if err = t.logRuntimePut(ctx, "source", current, Num(current, "version")); err != nil {
 			return err
 		}
 		return t.Audit(ctx, "collector:"+sourceID, "logs.accepted", id, Object{"source_id": sourceID, "parse_status": stored.ParseStatus, "raw_sha256": stored.RawSHA256})

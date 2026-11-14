@@ -7,6 +7,12 @@ now has actual installed host, outage/restart/replay and controlled monitoring-l
 evidence under race. Native Sentinel and enterprise production qualification
 remain open; this does not change the original audit's stated scope.
 
+The later [real filesystem exhaustion experiment](ATLAS_SENTINEL_FILESYSTEM_FAILURE.md)
+confirmed a release blocker: Telegraf's WAL becomes corrupt after byte exhaustion
+and native restart cannot replay the original batch. Inode recovery passed for
+the fixture. Durable full-filesystem recovery remains incomplete; do not treat
+the earlier bounded outage results as production qualification.
+
 The supplied Sentinel specification describes a future native agent. The current
 repository implements a Telegraf integration and operational platform, not that
 agent. This report does not approve an architecture change or certify a release.

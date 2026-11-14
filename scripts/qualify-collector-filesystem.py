@@ -195,6 +195,34 @@ def wait_stable_output(path, process, timeout=25, quiet_seconds=3):
     raise AssertionError('accepted fixture output did not stabilize within budget')
 
 
+def native_framing(path, expected):
+    exporter = load('filesystem_wal_export', ROOT/'scripts/export-collector-wal.py')
+    result = []
+    for name, digest in sorted(expected.items()):
+        raw = (path/name).read_bytes()
+        if len(raw) > 32 << 20 or hashlib.sha256(raw).hexdigest() != digest:
+            raise AssertionError('native frame inspection differs from preserved inventory')
+        item = {'name': name, 'bytes': len(raw), 'sha256': digest, 'framing_valid': False}
+        try:
+            item.update(complete_frames=exporter.frames(raw), framing_valid=True)
+        except exporter.capacity.Unverified as error:
+            item['rejection'] = str(error)
+        result.append(item)
+    return result
+
+
+def case_summary(cases):
+    completed = (len(cases) == 2 and {c.get('case', {}).get('mode') for c in cases} == {'bytes', 'inodes'}
+                 and all(c.get('case', {}).get('kernel_exhaustion', {}).get('errno') == errno.ENOSPC for c in cases))
+    recovered = (completed and all(c.get('container_exit_code') == 0
+                                   and c['case'].get('unacknowledged_original_batch_recovered') is True for c in cases))
+    return {'kernel_exhaustion_cases_completed': completed,
+            'unacknowledged_original_batches_recovered': recovered,
+            'collector_loss_detected': any(c.get('case', {}).get('collector_loss_detected') is True for c in cases),
+            'native_corrupt_wal_rejected': any(c.get('case', {}).get('native_corrupt_wal_rejected') is True for c in cases),
+            'loss_free_recovery_qualified': False}
+
+
 def exercise(mode, work, binary, record):
     profile = private_tmpfs(Path('/wal'), work)
     record.update(mode=mode, filesystem=profile, completed_stage='private_tmpfs_verified',
@@ -345,6 +373,7 @@ sys.exit(75)
                     archive.add(spool/name, arcname=name, recursive=False)
             record.update(native_archive_sha256=sha(archive_path), blocked_restart=True,
                           low_capacity_resume_rejected=True, completed_stage='native_wal_preserved')
+            record['preserved_native_framing'] = native_framing(spool, after_failure_wal)
             for item in pressure:
                 item.unlink()
             pressure.clear()
@@ -414,7 +443,8 @@ def inside(args):
     code = 1
     try:
         result = exercise(args.case, work, Path('/usr/local/bin/telegraf-noc'), report['case'])
-        report['case'] = result
+        report['case'].update(result)
+        result = report['case']
         report['status'] = ('original_recovery_passed_with_reported_drops' if result['collector_loss_detected']
                             else 'recovery_passed_with_supplied_fixture_gap' if result['supplied_fixture_observation_gap']
                             else 'original_recovery_passed')
@@ -548,7 +578,8 @@ def outside(args):
         report['binary_unchanged'] = sha(binary) == binary_hash
         report['launcher_unchanged'] = sha(Path(__file__)) == launcher_hash
     report['cleanup_complete'] = not report['cleanup_errors']
-    success = (len(report['cases']) == 2 and all(c['container_exit_code'] == 0 for c in report['cases'])
+    report.update(case_summary(report['cases']))
+    success = (report['unacknowledged_original_batches_recovered']
                and report['snapshot_unchanged'] and report['binary_unchanged'] and report['launcher_unchanged'] and report['cleanup_complete'])
     if success:
         gap = any(c['case']['supplied_fixture_observation_gap'] for c in report['cases'])
@@ -561,6 +592,8 @@ def outside(args):
         report['unacknowledged_original_batches_recovered'] = True
         report['other_unacknowledged_history_preserved'] = 'unverified'
         code = 0
+    elif report['kernel_exhaustion_cases_completed']:
+        report['status'] = 'kernel_exhaustion_confirmed_recovery_failed'
     report['runner_exit_code'] = code
     with evidence.open('x') as stream:
         json.dump(report, stream, indent=2)

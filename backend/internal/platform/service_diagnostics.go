@@ -255,12 +255,12 @@ func probeOutcome(stage string, fields, settings Object, at, now time.Time) (str
 		if code == 1 {
 			return "timeout", "Selected DNS resolver did not answer within the probe timeout."
 		}
-		if code == 2 {
-			return "query_error", "DNS query failed; the probe does not identify the underlying cause."
-		}
 		rcode := Num(fields, "rcode_value")
-		if rcode == 0 {
+		if code == 0 && rcode == 0 {
 			return "noerror", "Selected resolver returned NOERROR; this does not verify the expected address."
+		}
+		if rcode <= 0 {
+			return "query_error", "DNS query failed; the probe does not identify the underlying cause."
 		}
 		names := map[int64]string{1: "FORMERR", 2: "SERVFAIL", 3: "NXDOMAIN", 4: "NOTIMP", 5: "REFUSED"}
 		name := names[rcode]
