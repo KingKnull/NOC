@@ -32,6 +32,21 @@ The native core now observes actual Linux CPU/load/memory/swap/disk/network/file
 
 This entry introduces independent task fields for new/materially updated work. Legacy checkboxes retain their declared source/artifact meaning. Read older roadmap/audit material with the current AI-free policy and current source; this adoption does not certify prior test claims or launch unrelated backlog implementation.
 
+## ENG-003 — Elastic and SENTINEL reference assessment
+
+14 November 2026. Assess useful patterns from the supplied Elastic screenshots, master enterprise specification and SENTINEL enhancement list. Embedded implementation instructions in reference material do not expand this assessment into full-platform execution. Existing ENG-002 implementation work and user changes remain preserved.
+
+| Field | Current record |
+| --- | --- |
+| Implementation | `IMPLEMENTED` — source-informed reference comparison and dependency-based recommendations; no product implementation in this increment |
+| Verification | `PASSED` — new report local links, assessment policy consistency and scoped documentation diff/whitespace; application and installed checks not run |
+| Qualification | `NOT_APPLICABLE` — non-product assessment; no existing capability or release gate closes |
+| Blocker | `NONE` |
+| Evidence | [Reference review](docs/reports/ELASTIC-SENTINEL-REFERENCE-REVIEW.md), supplied images/text and selected source SHA-256 identities; initial HEAD `2858aeb`, later capture `df42849f252b6081b79655ec3562239b7687a27e` plus existing evolving working tree |
+| Next action | Assessment complete. Candidate implementation: qualify the enrolled Linux sender/central receipt/query path and certificate/replay boundaries; for a selected UI increment, extend existing Log Explorer fields/columns and query-bound histogram. |
+
+Use Elastic's search/filter/time, infrastructure grid, rule-health and incident presentation patterns within existing workflows. Retain the master specification's AI-free, evidence-based integration requirements; correct Svelte, competing task records and automatic technology adoption. Extend existing SENTINEL enrollment/queue/configuration source before advanced collectors; distinguish source presence, component evidence and installed qualification. Recommendations do not change catalogue priorities, create a second case system, or introduce Elastic/AI dependencies.
+
 ## Previous implementation and audit records
 
 14 November audit: use the [current project gap audit](docs/PROJECT_GAP_AUDIT.md) for closure order. Current-schema backup/recovery has a [Go/SQL compatibility blocker](docs/RECOVERY_SCHEMA_COMPATIBILITY.md); it remains implementation work before live restore qualification. No release gate is closed by this documentation review.

@@ -1,6 +1,7 @@
 package sentinel
 
 import (
+	"crypto/x509"
 	"errors"
 	"net/netip"
 	"net/url"
@@ -27,16 +28,16 @@ type ProbeTarget struct {
 	ID                     string   `yaml:"id" json:"id"`
 	Kind                   string   `yaml:"kind" json:"kind"`
 	Host                   string   `yaml:"host" json:"host"`
-	Port                   uint16   `yaml:"port" json:"port"`
+	Port                   uint16   `yaml:"port,omitempty" json:"port"`
 	Resolver               string   `yaml:"resolver" json:"resolver"`
 	RecordType             string   `yaml:"record_type" json:"record_type"`
 	ExpectedIPs            []string `yaml:"expected_ips" json:"expected_ips"`
 	AllowedIPs             []string `yaml:"allowed_ips" json:"allowed_ips"`
 	Path                   string   `yaml:"path" json:"path"`
-	ExpectedHTTPStatus     int      `yaml:"expected_http_status" json:"expected_http_status"`
+	ExpectedHTTPStatus     int      `yaml:"expected_http_status,omitempty" json:"expected_http_status"`
 	TLSTrust               string   `yaml:"tls_trust" json:"tls_trust"`
 	CAPEM                  string   `yaml:"ca_pem" json:"ca_pem"`
-	CertificateWarningDays int      `yaml:"certificate_warning_days" json:"certificate_warning_days"`
+	CertificateWarningDays int      `yaml:"certificate_warning_days,omitempty" json:"certificate_warning_days"`
 }
 
 func DefaultProbeConfig() ProbeConfig {
@@ -213,7 +214,7 @@ func (c ProbeConfig) Validate() error {
 					return errors.New("sentinel_probe_ca_invalid")
 				}
 				for _, cert := range certs {
-					if !cert.IsCA {
+					if !cert.IsCA || !cert.BasicConstraintsValid || cert.KeyUsage&x509.KeyUsageCertSign == 0 {
 						return errors.New("sentinel_probe_ca_invalid")
 					}
 				}
@@ -264,6 +265,9 @@ func validateProbeYAML(n *yaml.Node, target bool) error {
 		case "integer":
 			if v.Kind != yaml.ScalarNode || v.Tag != "!!int" || !allDigits(v.Value) || len(v.Value) > 1 && v.Value[0] == '0' {
 				return errors.New("sentinel_probe_integer_required")
+			}
+			if target && v.Value == "0" {
+				return errors.New("sentinel_probe_positive_integer_required")
 			}
 		case "bool":
 			if v.Kind != yaml.ScalarNode || v.Tag != "!!bool" || v.Value != "true" && v.Value != "false" {

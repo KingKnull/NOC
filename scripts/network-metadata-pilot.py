@@ -160,7 +160,7 @@ def normalize(output, capture):
             row = json.loads(line, parse_float=Decimal)
             record = {"schema_version": 1, "profile_hash": "", "kind": kind, "observed_at": stamp(row["ts"]), "uid": row["uid"], "src": row["id.orig_h"], "dst": row["id.resp_h"], "src_port": exact(row["id.orig_p"]), "dst_port": exact(row["id.resp_p"]), "protocol": row.get("proto", "tcp"), "fields": {}}
             if kind == "conn":
-                record["fields"] = {key: exact(row.get(key, 0)) for key in ["orig_bytes", "resp_bytes", "orig_packets", "resp_packets"]}
+                record["fields"] = {key: exact(row[native]) for key, native in [("orig_bytes", "orig_bytes"), ("resp_bytes", "resp_bytes"), ("orig_packets", "orig_pkts"), ("resp_packets", "resp_pkts")]}
                 record["fields"].update(duration_ms=exact((row.get("duration", Decimal(0))*1000).to_integral_value()), conn_state=row["conn_state"])
             elif kind == "dns":
                 record["protocol"] = row.get("proto", "udp")

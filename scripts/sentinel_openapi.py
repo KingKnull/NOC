@@ -22,7 +22,7 @@ def add_sentinel_api(contract):
     schemas["SentinelConfiguration"] = obj({"agent_id": uuid, "revision": revision, "sha256": digest, "configuration_yaml": yaml, "state": {"enum": ["proposed", "approved"]}, "proposed_by": uuid, "approved_by": uuid, "created_at": clock, "approved_at": clock}, ["agent_id", "revision", "sha256", "configuration_yaml", "state", "proposed_by", "created_at"], True)
     schemas["SentinelSnapshot"] = obj({"enabled": {"type": "boolean"}, "agents": array(ref("SentinelAgent"), 100), "enrollments": array(ref("SentinelEnrollment"), 100), "configurations": array(ref("SentinelConfiguration"), 3200)}, extra=True)
     schemas["SentinelEnrollmentProposal"] = obj({"site": {**string(128), "minLength": 1}, "asset_id": uuid, "hostname": base["hostname"], "configuration_yaml": yaml})
-    schemas["SentinelEnrollmentApproval"] = obj({"enrollment": ref("SentinelEnrollment"), "enrollment_token": {**string(512), "minLength": 32, "writeOnly": True}, "expires_at": clock})
+    schemas["SentinelEnrollmentApproval"] = obj({"enrollment": ref("SentinelEnrollment"), "enrollment_token": {**string(512), "minLength": 32, "description": "Secret returned only in the original successful approval response; never list, log or persist in the browser."}, "expires_at": clock})
     schemas["SentinelConfigurationProposal"] = obj({"configuration_yaml": yaml})
     schemas["SentinelEnrollmentRequest"] = obj({"protocol_version": {"const": 1}, "csr_pem": string(16384), "hostname": base["hostname"]})
     schemas["SentinelEnrollmentResponse"] = obj({"agent_id": uuid, "workspace_id": uuid, "site_id": string(128), "asset_id": uuid, "source_id": uuid, "certificate_pem": string(65536), "issuing_ca_pem": string(65536), "expires_at": clock, "config_revision": revision, "config_sha256": digest})
@@ -43,6 +43,8 @@ def add_sentinel_api(contract):
 
     def operation(name, description, result, parameters, body=None, auth="session", status="200"):
         op = {"operationId": name, "description": description, "parameters": parameters, "security": [{auth: []}], "responses": {status: {"description": "Verified result for this scope only", "content": {"application/json": {"schema": result}}}}}
+        if auth.startswith("sentinel"):
+            op["servers"] = [{"url": "https://{sentinelHost}:{sentinelPort}", "description": "Direct native TLS origin configured independently of the operator API", "variables": {"sentinelHost": {"default": "localhost"}, "sentinelPort": {"default": "9443"}}}]
         if body is not None:
             op["requestBody"] = {"required": True, "content": {"application/json": {"schema": body}}}
         for code in ["400", "401", "403", "404", "409", "412", "422", "503"]:

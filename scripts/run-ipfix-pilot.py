@@ -66,11 +66,14 @@ def invoke(command, env=None, timeout=30, cwd=None):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--run", action="store_true")
-    parser.add_argument("--scenario", choices=("ipfix", "sentinel-logs"), default="ipfix")
+    parser.add_argument("--scenario", choices=("ipfix", "sentinel-logs", "network-metadata"), default="ipfix")
+    parser.add_argument("--records", type=Path)
     parser.add_argument("--race", action="store_true")
     parser.add_argument("--evidence", type=Path, required=True)
     args = parser.parse_args()
-    tests = LOG_TESTS if args.scenario == "sentinel-logs" else TESTS
+    if args.scenario == "network-metadata" and (args.records is None or not args.records.is_file()):
+        parser.error("--records with original native-data.json is required")
+    tests = ["TestNetworkMetadataInstalledPilot"] if args.scenario == "network-metadata" else LOG_TESTS if args.scenario == "sentinel-logs" else TESTS
     if not args.run or os.geteuid() == 0:
         parser.error("--run and an ordinary non-root user are required")
     output = args.evidence.resolve()
@@ -118,6 +121,10 @@ def main():
                        GOTOOLCHAIN="local", NOC_IPFIX_PILOT_TEST="disposable-lab",
                        NOC_SERVICE_PROBE_INSTALLED_TEST="1",
                        NOC_TEST_ADMIN_URL=f"postgres://noc_lab_admin@127.0.0.1:{port}/noc_acceptance_lab?sslmode=disable&connect_timeout=5")
+            if args.scenario == "network-metadata":
+                env["NOC_NETWORK_NATIVE_DATA"] = str(args.records.resolve())
+                record["native_dataset_sha256"] = hashlib.sha256(args.records.read_bytes()).hexdigest()
+                record["limitations"] = ["Original offline PCAP; no live network visibility or loss qualification", "Native metadata ingestion uses HTTPS, encrypted canonical originals and non-owner PostgreSQL", "Native originals are retained separately in the pilot manifest; no packet storage in the product", "Index backend is a test double; production identity/capacity/recovery remain unqualified"]
             with (temporary / "postgres.log").open("wb") as log:
                 process = subprocess.Popen([str(pg / "postgres"), "-D", str(data), "-h", "127.0.0.1",
                                             "-p", str(port), "-k", ""], stdout=log, stderr=log)
@@ -154,6 +161,8 @@ def main():
                             message = event.get("Output", "").strip()
                             if "IPFIX_PILOT_EVIDENCE " in message:
                                 details.append(json.loads(message.split("IPFIX_PILOT_EVIDENCE ", 1)[1]))
+                            elif "NETWORK_PILOT_EVIDENCE " in message:
+                                details.append(json.loads(message.split("NETWORK_PILOT_EVIDENCE ", 1)[1]))
                             elif "SENTINEL_LOG_RECEIPT_EVIDENCE " in message:
                                 details.append(json.loads(message.split("SENTINEL_LOG_RECEIPT_EVIDENCE ", 1)[1]))
                             elif message:

@@ -30,7 +30,7 @@ func enabledNetworkSource(t *testing.T, f *fixture, engine string, now time.Time
 	return decodeObject(t, w), token, p
 }
 func netRecord(p networkintel.Profile, kind string, now time.Time) networkintel.Record {
-	r := networkintel.Record{NativeSHA256: strings.Repeat("b",64), SchemaVersion: 1, ProfileHash: networkintel.Hash(p), Kind: kind, ObservedAt: Stamp(now.Add(-5 * time.Second)), UID: "C-local", Src: "192.0.2.5", Dst: "192.0.2.10", SrcPort: "50100", DstPort: "443", Protocol: "tcp"}
+	r := networkintel.Record{NativeSHA256: strings.Repeat("b", 64), SchemaVersion: 1, ProfileHash: networkintel.Hash(p), Kind: kind, ObservedAt: Stamp(now.Add(-5 * time.Second)), UID: "C-local", Src: "192.0.2.5", Dst: "192.0.2.10", SrcPort: "50100", DstPort: "443", Protocol: "tcp"}
 	switch kind {
 	case "conn":
 		r.Fields = map[string]string{"orig_bytes": "9007199254740993", "resp_bytes": "1", "orig_packets": "2", "resp_packets": "2", "duration_ms": "1000", "conn_state": "SF"}
@@ -115,9 +115,11 @@ func TestNetworkPointFindingOwnedLifecycleWithoutOperationalEffects(t *testing.T
 	for _, kind := range []string{"alerts", "notifications"} {
 		var rows []Object
 		_ = f.store.With(context.Background(), CoreWorkspace, func(tx *Tx) error { rows, _ = tx.All(context.Background(), kind); return nil })
-		for _,row := range rows { if Str(row,"origin")=="network_point" || Str(row,"log_detection_id")==id {
-			t.Fatal("automatic effects", kind, rows)
-		} }
+		for _, row := range rows {
+			if Str(row, "origin") == "network_point" || Str(row, "log_detection_id") == id {
+				t.Fatal("automatic effects", kind, rows)
+			}
+		}
 	}
 	path := "/api/v1/workspaces/" + CoreWorkspace + "/network/findings/" + id + "/"
 	if w := f.do("POST", path+"close", Object{"reason": "premature"}, Num(finding, "version"), true); w.Code != 412 {

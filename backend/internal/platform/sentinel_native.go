@@ -152,10 +152,12 @@ func (s *Server) sentinelEnroll(w http.ResponseWriter, r *http.Request) {
 			return err
 		}
 		source := NewObject(t.now, Object{"id": sourceID, "name": "SENTINEL · " + request.Hostname, "kind": "native_sentinel", "site": enrollment["site"], "asset_id": enrollment["asset_id"], "sentinel_agent_id": agentID, "state": "active", "description": "Native certificate-bound metrics source. No Telegraf credential or remote execution authority."})
+		source["id"] = sourceID
 		if err = t.Put(r.Context(), "connectors", source, 0); err != nil {
 			return err
 		}
 		agent := NewObject(t.now, Object{"id": agentID, "site": enrollment["site"], "asset_id": enrollment["asset_id"], "source_id": sourceID, "hostname": request.Hostname, "state": "active", "source_state": "active", "certificate_sha256": sentinel.PayloadSHA256(cert.Raw), "certificate_expires_at": Stamp(cert.NotAfter), "certificate_not_before": Stamp(cert.NotBefore), "desired_config_revision": enrollment["config_revision"], "desired_config_sha256": enrollment["config_sha256"], "applied_config_revision": "", "applied_config_sha256": "", "_certificate_pem": certPEM, "_csr_sha256": sentinel.PayloadSHA256(csr.Raw), "enrollment_id": enrollment["id"]})
+		agent["id"] = agentID
 		if err = t.sentinelRecord(r.Context(), agentID, "sentinel.enrolled", "sentinel_agents", agent, 0); err != nil {
 			return err
 		}
@@ -328,6 +330,7 @@ func (s *Server) sentinelSamples(w http.ResponseWriter, r *http.Request) {
 			return err
 		}
 		receipt := NewObject(t.now, Object{"id": request.EventID, "receipt_id": ID(), "agent_id": agent["id"], "asset_id": agent["asset_id"], "source_id": agent["source_id"], "site": agent["site"], "producer_id": request.Sample.ProducerID, "sequence": request.Sample.Sequence, "certificate_sha256": request.Sample.CertificateSHA256, "config_revision": request.Sample.ConfigRevision, "config_sha256": request.Sample.ConfigSHA256, "collector": request.Sample.Collector, "sha256": hash, "journal_key": key, "received_at": Stamp(t.now), "observed_at": Stamp(request.Sample.ObservedAt), "measurements": len(request.Sample.Measurements), "state": "accepted", "projection_offset": 0, "projection_attempts": 0, "generation": 0})
+		receipt["id"] = request.EventID
 		if err = t.sentinelRecord(r.Context(), Str(agent, "id"), "sentinel.sample.accepted", "sentinel_samples", receipt, 0); err != nil {
 			return err
 		}
