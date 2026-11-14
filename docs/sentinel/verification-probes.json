@@ -1,0 +1,122 @@
+{
+  "component": "AETHER SENTINEL optional native bounded TCP/DNS/TLS/HTTPS probes",
+  "recorded_at": "2026-11-14T19:18:15.494143+00:00",
+  "implementation": "IMPLEMENTED",
+  "verification": "PASSED",
+  "qualification": "UNQUALIFIED",
+  "blocker": "NONE within implemented probe component; installed site/central/resource qualification remains open",
+  "scope": "Exact approved probe destinations, selected resolver, literal IP pinning, real numeric status/latency/certificate fields, shared local/enrolled schedules and durable receipt path",
+  "source_head": "e7560c6964f07715a82c45b949500ebf7c3857d5",
+  "source_state": "Working tree; existing/concurrent unrelated work preserved",
+  "source_sha256": {
+    "backend/cmd/aether-sentinel/main.go": "7445e51e08c93ba72670438fd2e948366526ae8fdbd1405f8bfffe5c7e0d1145",
+    "backend/cmd/aether-sentinel/main_test.go": "2a70efaa5e98fbaedcd449bc8e1f0f358da16ca3c92f00290e62e5a5494b3ced",
+    "backend/internal/sentinel/client.go": "99adffc06ca626cdbff114693afec7930107ca569a69b6c74674116e09b15295",
+    "backend/internal/sentinel/client_test.go": "81ec54b4e13b8771932042a9d9cf7436844221e875f6e591d93fb04271a65f70",
+    "backend/internal/sentinel/collector_config.go": "a561d9a0e3327ca4796d773d371e9a2a17ed9a722336948d26a4e530ed0f52fd",
+    "backend/internal/sentinel/config.go": "2039740f4166118544af1282fa014f5da1ee7a73e1eaff3d8c1a9edd1cabd7f3",
+    "backend/internal/sentinel/config_test.go": "caf0f7054a94a1f2ec83b52819805b9a7f330ea0f3140d5099b5824ed40c1e5c",
+    "backend/internal/sentinel/daemon.go": "26180b7b79ac4e89f7cb636c2ca190273c8d4306bc3a406753b802cf99672867",
+    "backend/internal/sentinel/envelope.go": "9ec27ebda39bb2ee93d6087450b0825f35c4cb45260f089e2f1d5254816e8f09",
+    "backend/internal/sentinel/filesystem.go": "be7ecccd48ff277984a3ba27f4e44d2f45f65112eccad268ecbe1531d4e43e6b",
+    "backend/internal/sentinel/filesystem_test.go": "0bf4e0641d34ae3d08cf1f330ae5404e4004c3605032363052d9b05ee42f8fad",
+    "backend/internal/sentinel/outbox.go": "6ddb3f88eaed4c3660e44bb826689d19cc70c3fa884e4c0b26d6ae972496a0a3",
+    "backend/internal/sentinel/outbox_test.go": "d53640c6ca5448693b99cbc6036f88f874e5ed52309dd99deb424a489a911389",
+    "backend/internal/sentinel/private_io.go": "58cac1d1f63f079130acd7b25a9651cf3f26d710425e045bb41e37f26ac42628",
+    "backend/internal/sentinel/probe_config.go": "df7ecc94148c1805361d3770c2c23d54c4e99427218583baae1378b812715641",
+    "backend/internal/sentinel/probe_dns.go": "168b40c36f7a058f0147ec300a78a7d3ade9bc1c6080e84ffda5a0045d4a0822",
+    "backend/internal/sentinel/probes.go": "589ae54e1e6f7d64824f36bfed761a56925358c89b61bc2b49fa84749b8d3038",
+    "backend/internal/sentinel/probes_test.go": "0eb0ef3c3dd4754a86955865d29a266dedd3e4d6efd471880ea1817f71cc9b2d",
+    "backend/internal/sentinel/processes.go": "650f3cb8ccd18c7c7fc73c1371193d88df23e7e8e6880c0bd84fca6295ef3a1a",
+    "backend/internal/sentinel/processes_test.go": "897c47940b75e0fe38acd87d76f55b0e66287c070b79b31ef4e38dcd47cc5566",
+    "backend/internal/sentinel/protocol.go": "58b58db1994c1fe0416357fda94255192ab0097d107d9ae231335cfa749aeabe",
+    "backend/internal/sentinel/runner.go": "e727d958309a1c1bb19bcf9e52f1baad592470a28aace717bda98f0905299743",
+    "backend/internal/sentinel/runner_test.go": "f5cc6383a995edd301f4d79620d19c76a63678bbc3fda007c124bcd9dfd0c5c3",
+    "backend/internal/sentinel/schedules.go": "7d8254299fb4e1dd99169ee9e8539c466420c523446cbc8c4aa2969221909912",
+    "backend/internal/sentinel/services.go": "e7cfa0b703c81d44910953ad6d35d0e3a0926f3ef426dc84b4becffb2a4c5160",
+    "backend/internal/sentinel/services_test.go": "443e77673744ae2b9cc873b46b103500fa8af6fc412fdd63170d51a79ceba7a1",
+    "backend/internal/sentinel/system.go": "1395ced479ca333bd3b5dc3cab1b8edbc9b574384fbee9834adfc4efe4e90288",
+    "backend/internal/sentinel/system_test.go": "305ccc16598ed17fdff89b7102e107a9b3c568ca104ed086ff62c95fbed9b150",
+    "docs/sentinel/NETWORK-PROBES.md": "fc922d35c6db57bb88936f1c4b3ca20ac205b58de341ddec0dbff24b5d9fe9de",
+    "docs/sentinel/README.md": "0981b5c7af10f0b5bfebf82360a9ab5613d0cf3397c4382c437d6532902c294f",
+    "docs/sentinel/TRANSPORT.md": "277d07bb30dad0d21b1a061bcbfcf91b9f812aebfa1675aceada314de7b13ef8",
+    "docs/sentinel/example.yaml": "3d55496876f41aea4d10a1aa6e9ba2b6c05a28cdb1358ae54046a527638d2edc"
+  },
+  "binary_path": "/mnt/5fd8cca6-5445-4736-8ab8-89110437bce8/Docx/NOC/.local/atlas-build/aether-sentinel-probes-agent",
+  "binary_sha256": "d1f57b72e8cfb2d8895aa8747f69b8e14450f9bfe58b01ea4e28337138d06cec",
+  "compatibility": {
+    "schema_version": 1,
+    "legacy_absent_probe_sha256": "c90566f824537094364de25cd177a9bec8d613045d2b0806ef43d160e4e31fda",
+    "absent_section": "nil/omitempty, old canonical hash unchanged",
+    "present_section": "approved normalized scope enters managed hash with new revision",
+    "sample_wire": "unchanged",
+    "existing_telegraf_device_collectors": "preserved; native probes use their own producer/source identities"
+  },
+  "commands": [
+    {
+      "working_directory": "backend",
+      "command": "TMPDIR=/mnt/5fd8cca6-5445-4736-8ab8-89110437bce8/Docx/NOC/.local/atlas-build/tmp GOTMPDIR=/mnt/5fd8cca6-5445-4736-8ab8-89110437bce8/Docx/NOC/.local/atlas-build/tmp GOCACHE=/mnt/5fd8cca6-5445-4736-8ab8-89110437bce8/Docx/NOC/.local/atlas-build/go-cache /home/maverick/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.26.10.linux-amd64/bin/go test -race ./internal/sentinel ./cmd/aether-sentinel -count=1",
+      "exit_code": 0,
+      "result": "sentinel passed 5.463s; CLI passed 1.052s; real disposable localhost sockets approved"
+    },
+    {
+      "working_directory": "backend",
+      "command": "TMPDIR=/mnt/5fd8cca6-5445-4736-8ab8-89110437bce8/Docx/NOC/.local/atlas-build/tmp GOTMPDIR=/mnt/5fd8cca6-5445-4736-8ab8-89110437bce8/Docx/NOC/.local/atlas-build/tmp GOCACHE=/mnt/5fd8cca6-5445-4736-8ab8-89110437bce8/Docx/NOC/.local/atlas-build/go-cache /home/maverick/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.26.10.linux-amd64/bin/go vet ./internal/sentinel ./cmd/aether-sentinel",
+      "exit_code": 0
+    },
+    {
+      "working_directory": "backend",
+      "command": "TMPDIR=/mnt/5fd8cca6-5445-4736-8ab8-89110437bce8/Docx/NOC/.local/atlas-build/tmp GOTMPDIR=/mnt/5fd8cca6-5445-4736-8ab8-89110437bce8/Docx/NOC/.local/atlas-build/tmp GOCACHE=/mnt/5fd8cca6-5445-4736-8ab8-89110437bce8/Docx/NOC/.local/atlas-build/go-cache /home/maverick/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.26.10.linux-amd64/bin/go build -trimpath -o ../.local/atlas-build/aether-sentinel-probes-agent ./cmd/aether-sentinel",
+      "exit_code": 0
+    },
+    {
+      "working_directory": ".",
+      "command": "Verify affected local documentation/source links, protocol/CLI names, scope/policy consistency and git diff --check",
+      "exit_code": 0
+    }
+  ],
+  "covered_behavior": [
+    "Real disposable TCP listener: connection success, actual refusal and measured attempt duration",
+    "Real selected UDP resolver: response ID/question/code/address fields, NXDOMAIN, bounded same-resolver TCP fallback, no-response timeout",
+    "Bounded DNS codec: A/AAAA, contained aliases, compression/loop/length/identity/record-type/trailing/size negatives and malformed random inputs",
+    "Per-host rebinding fence refuses a returned IP even when globally approved for another scope, before target dial",
+    "Real pinned-CA TLS endpoint: normal chain/hostname verification, verified leaf validity/expiry/fingerprint, untrusted-system-root negative",
+    "Real HTTPS endpoint: fixed unauthenticated GET, status200/503, forbidden redirect target, body byte bound; body/headers not exported",
+    "Nil/omitted legacy hash, explicit target scopes/types/positive numeric limits, managed YAML roundtrip, unsafe metadata/addresses/paths/trust rejected",
+    "Real local CLI probe-only collection uses same BuildSchedules and truthful unenrolled sample",
+    "Enrolled daemon receives managed probe config, actual local TCP observation -> encrypted queue -> real localhost mTLS receiver -> matching durable receipt or preserved identical replay after cancellation"
+  ],
+  "failures_and_resolution": [
+    {
+      "kind": "sandbox",
+      "result": "A targeted regression filter also selected an existing TLS integration test; sandbox socket/listen was forbidden",
+      "resolution": "Reran required socket tests with approved escalation and passed"
+    },
+    {
+      "kind": "environment",
+      "result": "Host /tmp filled; sandbox startup itself panicked creating synthetic /tmp/.git mount target before gofmt execution",
+      "resolution": "Used workspace TMPDIR/GOTMPDIR/GOCACHE and approved formatting escalation; preserved PG/evidence/old binaries, wrote new binary to workspace"
+    },
+    {
+      "kind": "regression_found",
+      "result": "Explicit positive integer validation exposed irrelevant zero fields emitted in managed YAML for TCP/DNS targets",
+      "resolution": "Added YAML omitempty for inapplicable port/status/warning fields while retaining canonical JSON semantics; reran final full race suite successfully"
+    }
+  ],
+  "limitations": [
+    "Production/resource/installed probe qualification remains UNQUALIFIED; success endpoints are explicit disposable fixtures",
+    "No real customer site/DNS/TLS service installation, central projection/conditions/service diagnostics mapping or operational egress firewall qualification in this phase",
+    "DNS is selected-resolver/network evidence, not DNSSEC, raw packet preservation, expected-set completeness or source truth",
+    "One deterministically sorted approved address is dialed; no coverage/failover claim across all configured IPs",
+    "No ambient DNS/search/hosts/proxy fallback, unsafe TLS verification, redirects, auth/cookies/custom request payloads or arbitrary destinations",
+    "Certificate validity fields are exported only from a verified leaf; invalid/unavailable certificate/status fields remain omitted",
+    "Numeric stages are sequential observations, not a combined transaction/root cause/application availability/recovery proof",
+    "Interoperability/hostile long-lived TLS/header/body cases, installed resource/latency/suspend benchmarks, signing/renewal/log unification and multi-store recovery remain release gates"
+  ],
+  "historical_records": [
+    "verification.json",
+    "verification-transport.json",
+    "verification-processes-services.json"
+  ],
+  "next_action": "Integrate numeric probes with installed authorized central projection/conditions/UI without Telegraf evidence identity reuse; continue remaining native collector families using typed retained event contracts where appropriate; qualify site egress/interoperability/resource/recovery before release"
+}

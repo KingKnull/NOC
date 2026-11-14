@@ -14,6 +14,15 @@ export type FlowSnapshot = {
 const counter = (value: unknown): value is string => typeof value === "string" && /^(0|[1-9][0-9]{0,31})$/.test(value);
 const groups = { source: "Source address", destination: "Destination address", destination_port: "Destination port", conversation: "Conversation" };
 const clock = (value: unknown) => typeof value === "string" && Number.isFinite(Date.parse(value));
+export function baselineWellFormed(v: unknown): v is NonNullable<FlowSnapshot["baseline"]> {
+  if (!v || typeof v !== "object") return false;
+  const b = v as NonNullable<FlowSnapshot["baseline"]>, c = b.comparison;
+  return typeof b.cohort_protocol === "string" && typeof b.cohort_destination_port === "string" && !!c && ["insufficient_history", "sampling_unknown", "invalid_history", "observed_comparison"].includes(c.state) && Number.isInteger(c.history_records) && c.history_records >= 0 && c.history_records <= 5000 && typeof c.above_p95 === "boolean" && typeof c.measurement_note === "string" && (c.state !== "observed_comparison" || [c.median_bytes, c.p95_bytes, c.latest_bytes].every(counter));
+}
+export function BaselineEvidence({ baseline: b }: { baseline: NonNullable<FlowSnapshot["baseline"]> }) {
+  if (!baselineWellFormed(b)) return <p role="alert">Baseline evidence is malformed.</p>;
+  return <div className="network-sensor"><h4>Observed record-size baseline</h4><p>{b.cohort_protocol || "No cohort"} / destination port {b.cohort_destination_port || "unknown"} · {b.comparison.history_records} earlier records · {b.comparison.state.replaceAll("_", " ")}</p>{b.comparison.state === "observed_comparison" && <p>Median {b.comparison.median_bytes} bytes · P95 {b.comparison.p95_bytes} bytes · latest {b.comparison.latest_bytes} bytes{b.comparison.above_p95 && " · above the observed P95"}</p>}<p className="measurement-copy">{b.comparison.measurement_note}</p></div>;
+}
 export function flowSnapshotWellFormed(value: unknown): value is FlowSnapshot {
   if (!value || typeof value !== "object") return false;
   const s = value as FlowSnapshot;
@@ -21,7 +30,7 @@ export function flowSnapshotWellFormed(value: unknown): value is FlowSnapshot {
     [s.as_of, s.from, s.to].every(clock) && [s.bytes, s.packets].every(counter) &&
     [s.records, s.groups_total, s.retained_records, s.record_limit].every((v) => Number.isInteger(v) && v >= 0 && v <= 5000) &&
     s.record_limit === 5000 && s.records <= s.retained_records && s.groups_total <= s.records &&
-    typeof s.more_available === "boolean" && Object.hasOwn(groups, s.group) &&
+    typeof s.more_available === "boolean" && (s.baseline === undefined || baselineWellFormed(s.baseline)) && Object.hasOwn(groups, s.group) &&
     ["not_observed", "current_records", "stale_records"].includes(s.visibility) && ["unknown", "unsampled"].includes(s.sampling_status) &&
     !!s.filters && ["src", "dst", "dst_port", "protocol", "interface"].every((key) => typeof s.filters[key] === "string") &&
     Array.isArray(s.top_talkers) && s.top_talkers.length <= 50 && s.top_talkers.every((g) => !!g && typeof g.key === "string" && counter(g.bytes) && counter(g.packets) && Number.isInteger(g.records) && g.records > 0 && g.records <= s.records) &&
@@ -64,7 +73,7 @@ export function FlowEvidenceView({ snapshot }: { snapshot: FlowSnapshot }) {
     </>}
     {snapshot.more_available && <p role="status">Showing up to 50 ranked groups and 50 recent records. Totals include all {snapshot.records} matching records and {snapshot.groups_total} groups.</p>}
     <p className="measurement-copy">{snapshot.measurement_note}</p>
-    {snapshot.baseline && <div className="network-sensor"><h4>Observed record-size baseline</h4><p>{snapshot.baseline.cohort_protocol || "No cohort"} / destination port {snapshot.baseline.cohort_destination_port || "unknown"} · {snapshot.baseline.comparison.history_records} earlier records · {snapshot.baseline.comparison.state.replaceAll("_", " ")}</p>{snapshot.baseline.comparison.state === "observed_comparison" && <p>Median {snapshot.baseline.comparison.median_bytes} bytes · P95 {snapshot.baseline.comparison.p95_bytes} bytes · latest {snapshot.baseline.comparison.latest_bytes} bytes{snapshot.baseline.comparison.above_p95 && " · above the observed P95"}</p>}<p className="measurement-copy">{snapshot.baseline.comparison.measurement_note}</p></div>}
+    {snapshot.baseline && <BaselineEvidence baseline={snapshot.baseline} />}
     <p className="measurement-copy">{snapshot.retained_records} / {snapshot.record_limit} retained pilot records. Collection stops accepting new records when this budget is full. Snapshot {dateLabel(snapshot.as_of, true)}.</p>
   </div>;
 }

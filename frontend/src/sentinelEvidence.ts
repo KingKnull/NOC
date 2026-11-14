@@ -25,7 +25,7 @@ export type SentinelEnrollment = {
   config_revision: string; config_sha256: string; created_at: string; expires_at?: string; agent_id?: string;
 };
 export type SentinelConfiguration = {
-  agent_id: string; revision: string; sha256: string; configuration_yaml: string; state: string;
+  agent_id: string; workspace_id: string; site: string; asset_id: string; revision: string; sha256: string; configuration_yaml: string; state: string;
   proposed_by: string; approved_by?: string; created_at: string; approved_at?: string;
 };
 export type SentinelSnapshot = {
@@ -44,15 +44,15 @@ export function sentinelEnrollmentCurrent(v: unknown, workspace: string): v is S
   if (["approved", "enrolled"].includes(String(v.state)) && (!id(v.approved_by) || v.approved_by === v.proposed_by || !date(v.expires_at))) return false;
   return v.state !== "enrolled" || id(v.agent_id);
 }
-export function sentinelConfigurationCurrent(v: unknown, agentID?: string): v is SentinelConfiguration {
-  if (!record(v) || !id(v.agent_id) || agentID !== undefined && v.agent_id !== agentID || !rev(v.revision) || !hash(v.sha256) || !yaml(v.configuration_yaml) || !["proposed", "approved", "superseded"].includes(String(v.state)) || !id(v.proposed_by) || !date(v.created_at) || !optionalID(v.approved_by) || !optionalDate(v.approved_at)) return false;
+export function sentinelConfigurationCurrent(v: unknown, agent?: SentinelAgent | string): v is SentinelConfiguration {
+  if (!record(v) || !id(v.agent_id) || !id(v.workspace_id) || !id(v.asset_id) || !text(v.site, 128) || typeof agent === "string" && v.agent_id !== agent || typeof agent === "object" && (v.agent_id !== agent.id || v.workspace_id !== agent.workspace_id || v.site !== agent.site || v.asset_id !== agent.asset_id) || !rev(v.revision) || !hash(v.sha256) || !yaml(v.configuration_yaml) || !["proposed", "approved", "superseded"].includes(String(v.state)) || !id(v.proposed_by) || !date(v.created_at) || !optionalID(v.approved_by) || !optionalDate(v.approved_at)) return false;
   return v.state === "proposed" || id(v.approved_by) && v.approved_by !== v.proposed_by && date(v.approved_at);
 }
 export function sentinelSnapshotCurrent(v: unknown, workspace: string): v is SentinelSnapshot {
   if (!record(v) || typeof v.enabled !== "boolean" || !Array.isArray(v.agents) || v.agents.length > 100 || !v.agents.every(a => sentinelAgentCurrent(a, workspace)) || !Array.isArray(v.enrollments) || v.enrollments.length > 100 || !v.enrollments.every(e => sentinelEnrollmentCurrent(e, workspace)) || !Array.isArray(v.configurations) || v.configurations.length > 3200 || !v.configurations.every(c => sentinelConfigurationCurrent(c))) return false;
   const agents = v.agents as SentinelAgent[];
   const configurations = v.configurations as SentinelConfiguration[];
-  return new Set(agents.map(a => a.id)).size === agents.length && new Set((v.enrollments as SentinelEnrollment[]).map(e => e.id)).size === v.enrollments.length && new Set(configurations.map(c => `${c.agent_id}:${c.revision}`)).size === configurations.length && configurations.every(c => agents.some(a => a.id === c.agent_id)) && agents.every(a => configurations.filter(c => c.agent_id === a.id).length <= 32);
+  return new Set(agents.map(a => a.id)).size === agents.length && new Set((v.enrollments as SentinelEnrollment[]).map(e => e.id)).size === v.enrollments.length && new Set(configurations.map(c => `${c.agent_id}:${c.revision}`)).size === configurations.length && configurations.every(c => { const a = agents.find(a => a.id === c.agent_id); return a !== undefined && sentinelConfigurationCurrent(c, a); }) && agents.every(a => configurations.filter(c => c.agent_id === a.id).length <= 32);
 }
 
 export function sentinelConfigApplication(agent: SentinelAgent): string {

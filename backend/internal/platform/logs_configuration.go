@@ -184,7 +184,13 @@ func (s *Server) logConfigure(w http.ResponseWriter, r *http.Request) {
 				if e != nil {
 					return e
 				}
-				if expected == 0 && len(all) >= networkintel.SourceLimit {
+				existingNetwork := false
+				for _, item := range all {
+					if Str(item, "id") == Str(result, "id") {
+						existingNetwork = true
+					}
+				}
+				if !existingNetwork && len(all) >= networkintel.SourceLimit {
 					return fmt.Errorf("invalid network source budget: maximum 20")
 				}
 				result["network_profile"], result["network_profile_hash"] = profile, networkintel.Hash(profile)

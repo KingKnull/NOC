@@ -90,6 +90,9 @@ func TestNetworkMetadataInstalledPilot(t *testing.T) {
 		for _, entry := range data.Records[engine] {
 			r := entry.Record
 			r.ProfileHash = networkintel.Hash(p)
+			if _, e := networkintel.Parse(Marshal(r), p, engine, time.Now().UTC()); e != nil {
+				t.Fatal("native adapter validation", engine, r.Kind, e)
+			}
 			if r.NativeSHA256 != entry.NativeSHA {
 				t.Fatal("native original fingerprint differs")
 			}

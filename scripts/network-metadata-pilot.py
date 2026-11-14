@@ -173,13 +173,13 @@ def normalize(output, capture):
         row = json.loads(line)
         if row["event_type"] == "alert":
             alert = row["alert"]
-            r = {"schema_version": 1, "profile_hash": "", "kind": "alert", "observed_at": row["timestamp"], "uid": exact(row["flow_id"]), "src": row["src_ip"], "dst": row["dest_ip"], "src_port": exact(row["src_port"]), "dst_port": exact(row["dest_port"]), "protocol": row["proto"].lower(), "fields": {key: str(alert.get(key, "")) for key in ["signature", "signature_id", "rev", "severity", "category", "action"]}}
+            r = {"schema_version": 1, "profile_hash": "", "kind": "alert", "observed_at": stamp(datetime.fromisoformat(row["timestamp"]).timestamp()), "uid": exact(row["flow_id"]), "src": row["src_ip"], "dst": row["dest_ip"], "src_port": exact(row["src_port"]), "dst_port": exact(row["dest_port"]), "protocol": row["proto"].lower(), "fields": {key: str(alert.get(key, "")) for key in ["signature", "signature_id", "rev", "severity", "category", "action"]}}
         elif row["event_type"] == "stats":
             stats = row["stats"]; fields = {}
             for section, native_key, key in [("capture", "kernel_packets", "capture_packets"), ("capture", "kernel_drops", "capture_drops"), ("decoder", "pkts", "decoder_packets")]:
                 if native_key in stats.get(section, {}):
                     fields[key] = exact(stats[section][native_key])
-            r = {"schema_version": 1, "profile_hash": "", "kind": "stats", "observed_at": row["timestamp"], "fields": fields}
+            r = {"schema_version": 1, "profile_hash": "", "kind": "stats", "observed_at": stamp(datetime.fromisoformat(row["timestamp"]).timestamp()), "fields": fields}
         else:
             continue
         r["native_sha256"] = sha(line)

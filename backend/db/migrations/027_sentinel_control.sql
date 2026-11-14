@@ -61,10 +61,14 @@ CREATE TABLE IF NOT EXISTS sentinel_samples (
  workspace_id uuid NOT NULL REFERENCES workspaces(id), id uuid NOT NULL,
  data jsonb NOT NULL, version bigint NOT NULL CHECK(version>0),
  agent_id uuid GENERATED ALWAYS AS ((data->>'agent_id')::uuid) STORED NOT NULL,
+ asset_id uuid GENERATED ALWAYS AS ((data->>'asset_id')::uuid) STORED NOT NULL,
+ source_id uuid GENERATED ALWAYS AS ((data->>'source_id')::uuid) STORED NOT NULL,
  producer_id uuid GENERATED ALWAYS AS ((data->>'producer_id')::uuid) STORED NOT NULL,
  sequence text GENERATED ALWAYS AS (data->>'sequence') STORED NOT NULL,
  PRIMARY KEY(workspace_id,id), UNIQUE(workspace_id,agent_id,producer_id,sequence),
  FOREIGN KEY(workspace_id,agent_id) REFERENCES sentinel_agents(workspace_id,id),
+ FOREIGN KEY(workspace_id,asset_id) REFERENCES assets(workspace_id,id),
+ FOREIGN KEY(workspace_id,source_id) REFERENCES connectors(workspace_id,id),
  CHECK(jsonb_typeof(data)='object' AND data->>'id'=id::text AND data->>'workspace_id'=workspace_id::text AND (data->>'version')::bigint=version),
  CHECK(data ?& ARRAY['id','workspace_id','version','receipt_id','site','asset_id','source_id','agent_id','producer_id','sequence','certificate_sha256','config_revision','config_sha256','collector','sha256','journal_key','received_at','observed_at','measurements','state','projection_offset','projection_attempts','generation']),
  CHECK(data->>'state' IN ('accepted','indexed','retry_pending','quarantined')),
@@ -104,6 +108,12 @@ BEGIN
   END IF;
   IF TG_TABLE_NAME IN ('sentinel_agents','sentinel_enrollments') THEN
    IF NOT EXISTS(SELECT 1 FROM public.assets WHERE workspace_id=NEW.workspace_id AND id=NEW.asset_id AND data->>'site'=NEW.data->>'site') THEN RAISE EXCEPTION 'native asset scope differs' USING ERRCODE='42501'; END IF;
+  END IF;
+  IF TG_TABLE_NAME IN ('sentinel_samples','sentinel_configurations') THEN
+   IF NOT EXISTS(SELECT 1 FROM public.sentinel_agents WHERE workspace_id=NEW.workspace_id AND id=NEW.agent_id AND data->>'site'=NEW.data->>'site' AND data->>'asset_id'=NEW.data->>'asset_id') THEN RAISE EXCEPTION 'native agent scope differs' USING ERRCODE='42501'; END IF;
+  END IF;
+  IF TG_TABLE_NAME='sentinel_samples' THEN
+   IF NOT EXISTS(SELECT 1 FROM public.sentinel_agents WHERE workspace_id=NEW.workspace_id AND id=NEW.agent_id AND data->>'source_id'=NEW.data->>'source_id' AND data->>'certificate_sha256'=NEW.data->>'certificate_sha256' AND data->>'producer_id'=NEW.data->>'producer_id' AND data->>'state'='active') THEN RAISE EXCEPTION 'native sample enrolled provenance differs' USING ERRCODE='42501'; END IF;
   END IF;
  ELSE
   IF NEW.workspace_id<>OLD.workspace_id OR NEW.id<>OLD.id OR NEW.version<>OLD.version+1 THEN RAISE EXCEPTION 'native record identity/version changed' USING ERRCODE='42501'; END IF;
