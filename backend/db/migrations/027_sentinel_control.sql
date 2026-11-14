@@ -99,8 +99,12 @@ BEGIN
   budget:=CASE TG_TABLE_NAME WHEN 'sentinel_agents' THEN 100 WHEN 'sentinel_enrollments' THEN 100 WHEN 'sentinel_configurations' THEN 3200 ELSE 100000 END;
   EXECUTE format('SELECT count(*) FROM public.%I WHERE workspace_id=$1',TG_TABLE_NAME) INTO retained USING NEW.workspace_id;
   IF retained>=budget THEN RAISE EXCEPTION 'native retained capacity reached' USING ERRCODE='54000'; END IF;
-  IF TG_TABLE_NAME='sentinel_configurations' AND (SELECT count(*) FROM public.sentinel_configurations WHERE workspace_id=NEW.workspace_id AND agent_id=NEW.agent_id)>=32 THEN RAISE EXCEPTION 'native revision capacity reached' USING ERRCODE='54000'; END IF;
-  IF TG_TABLE_NAME IN ('sentinel_agents','sentinel_enrollments') AND NOT EXISTS(SELECT 1 FROM public.assets WHERE workspace_id=NEW.workspace_id AND id=NEW.asset_id AND data->>'site'=NEW.data->>'site') THEN RAISE EXCEPTION 'native asset scope differs' USING ERRCODE='42501'; END IF;
+  IF TG_TABLE_NAME='sentinel_configurations' THEN
+   IF (SELECT count(*) FROM public.sentinel_configurations WHERE workspace_id=NEW.workspace_id AND agent_id=NEW.agent_id)>=32 THEN RAISE EXCEPTION 'native revision capacity reached' USING ERRCODE='54000'; END IF;
+  END IF;
+  IF TG_TABLE_NAME IN ('sentinel_agents','sentinel_enrollments') THEN
+   IF NOT EXISTS(SELECT 1 FROM public.assets WHERE workspace_id=NEW.workspace_id AND id=NEW.asset_id AND data->>'site'=NEW.data->>'site') THEN RAISE EXCEPTION 'native asset scope differs' USING ERRCODE='42501'; END IF;
+  END IF;
  ELSE
   IF NEW.workspace_id<>OLD.workspace_id OR NEW.id<>OLD.id OR NEW.version<>OLD.version+1 THEN RAISE EXCEPTION 'native record identity/version changed' USING ERRCODE='42501'; END IF;
   IF TG_TABLE_NAME='sentinel_enrollments' THEN

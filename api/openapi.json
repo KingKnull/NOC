@@ -4041,7 +4041,7 @@
     "/api/v1/workspaces/{ws}/{kind}/{id}/{action}": {
       "post": {
         "operationId": "resourceAction",
-        "description": "Approved actions: alerts acknowledge; incidents transition/note; maintenance approve/cancel; oncall_schedules and notification_routes approve/cancel; policies preview/approve/activate/retire; handovers accept; notifications acknowledge; connectors rotate-credential/disable; development assets simulate. Policy preview is bounded to 200 matching current records with no operational side effects; complete unchanged evidence at most 30 minutes old is required for distinct approval and activation. Definitions are immutable across revisions; classification preserves source severity and never suppresses observed faults. If-Match checks the resource version. Idempotent retry returns the original safe result; credential plaintext is never replayed. Alerts and active open/investigating/monitoring incidents support assign-owner with ResponseOwnerAssignment fields. Leads/admins assign an eligible current workspace/site member; ordinary responders may claim an empty-owner record for themselves or transfer a record they currently own. Name-only/ineligible ownership requires lead reconciliation. Assignment requires reason and the current version; it does not acknowledge the signal, page a person, reset deadlines or close an incident. Structured ownership history and audit are recorded. Cached handoffs recheck current scope, active state, target eligibility and applicable authority before returning the original result. Alert acknowledgement preserves a separately assigned eligible owner and records the distinct acknowledger; otherwise it establishes caller ownership. Identity-concurrency qualification remains required. Assets additionally support monitoring-profile (engineer; profile_name/checks_json/reason strings plus optional gap_alarm_json string) and approve-monitoring-profile (different lead/admin; empty object). Profiles define 1\u201332 expected source keys with 60\u201386400-second freshness budgets and activate by revision; a pending candidate preserves existing active checks. Scheduled coverage alarms default to disabled; enable with explicit delay_seconds 60\u201386400, initial_grace_seconds 0\u201386400 and warning/major/critical severity. Fresh accepted evidence recovers the gap without inferring device health. Profile replacement retires former gap cycles with an explicit reason. Incident major actions: declare-major (criteria/impact/restoration_priorities, distinct commander and communications owner, local war_room, update_interval_seconds 300\u20137200); command (replace roles/room with reason without shifting next update); stakeholder-update (body/audience/channel/recipient_group/evidence, operator-recorded issuance, preserves lateness); decision (body/audience/reason); create-workstream (name/lead_id/kind technical|corrective/objective/due_at); workstream-transition (workstream_id/state/evidence); stand-down (restored incident, completed technical workstreams, evidence/review_owner_id/review_due_at); record-review (body/audience/cause_confidence/validation_evidence); resume-major (reason, reopened incident and current valid roles). Authorized current role/assignment and site membership are checked before mutation-cache replay. Formal review/corrective work remain tracked after closure; archival blocks unfinished command, workstreams and scheduled reviews. Major command must stand down before incident closure. workstream-owner (workstream_id/lead_id/reason) and review-owner (review_owner_id/reason) preserve existing due times. Every stood-down cycle creates a distinct owned review task; record-review accepts optional review_task_id, defaulting to the latest cycle. Prior-cycle reviews remain pending across renewed command and can be completed by their current task owner or lead/admin. Generic workstream-transition cannot complete a formal review. Restricted review evidence is filtered from task/handover projections as well as history. Handover snapshots freeze current in-scope workstreams/reviews with a 2,000-task budget. monitoring_templates supports approve (different lead/admin; empty object) and retire (configure; reason). Shared write authority is checked before cached replay. Assets support monitoring-template with MonitoringTemplateBinding fields: template_id/template_version/bindings_json/reason strings. Every logical slot maps exactly once to a distinct concrete check key. Approved current qualification, matching connector kind/device type/site and enabled source are required; ordinary independent approve-monitoring-profile revalidates them before activation. Template retirement/expiry block new application and pending approval while applied profiles retain their immutable definition hash, family/revision, owner and qualification deadline. No upstream monitoring configuration is changed. Services support catalog-propose (engineer; technical_owner_id/business_owner_id/support_hours/timezone/criticality/description/impact_definitions_json/urgency_definitions_json/priority_matrix_json/review_due_at/reason strings), catalog-approve (selected business-owner lead/admin, different proposer; empty object), catalog-retire (configure; reason). Definitions freeze the active eligible owner identities, IANA support timezone, critical|high|medium|low criticality, exactly high/medium/low impact and urgency descriptions and all nine impact\u00d7urgency P1\u2013P4 cells. Greater impact/urgency cannot reduce priority. Review deadlines must be future within 366 days; 5000 retained proposals per service. Each change appends evidence; pending replacement preserves the active catalogue. Shared governance requires whole-workspace writes, including cached retries. asset_service_links supports approve (different lead/admin; empty object) and retire (configure; reason), retaining immutable pair/proposal provenance. Incident assess-priority (write) accepts service_id/catalog_revision/catalog_definition_hash/impact/urgency/evidence strings. Current qualified catalogue and owners, matching incident site or shared service and, for alert-linked incidents, an approved current component relationship are required. Priority comes from the approved matrix, with its hash/revision and assessment evidence retained. Expired/retired/changed matrices, revoked ownership and resolved/closed incidents cannot receive new assessments. Source severity and service health remain unchanged; existing assessments survive later catalogue changes. Current record scopes apply before mutation-cache replay. Telegraf connectors support collector-propose (engineer: template, asset_id, settings_json, max_age_seconds, reason strings; optional buffer_mode=memory|disk and buffer_evidence string up to 4000 chars) and collector-approve (different lead/admin: empty object). Disk mode requires nonblank reviewed storage/monitoring/restart evidence and is bound to the immutable definition hash. Omitted buffer_mode inherits the current approved mode and, when omitted too, its evidence; first enrollments and legacy definitions retain memory compatibility. Fixed templates: host_linux, vsphere, snmp_v3, probe_http, probe_tcp, probe_service. Asset must bind to the same connector/site. Heartbeat freshness is 120\u201386400s; approval replaces the asset monitoring profile with telegraf:heartbeat and telegraf:samples, 60s warning delay and 600s initial grace. Config changes stay pending until independently approved, then old revision batches are rejected. Disk backlogs use fixed separate collector/revision directories; drain before approval/credential changes. Native disk WAL has no size/age cap; expired/wrong-revision batches remain retryable and require repair. One monitored asset per integration; another asset requires a separate enrollment. The supported production connector kind is telegraf; lab is development-only. inventory_candidates accepts import-inventory (engineer; reviewed name/ip/type/owner/service/reason strings), ignore-inventory and reopen-inventory (reason). Import starts asset health unknown and records configuration provenance; present, unbound, current-scope evidence is required. Existing asset/source identity races conflict. connectors accepts inventory-scope (configure; inventory_scope_hash/reason strings, explicit site) and abandon-inventory (configure; snapshot_id/reason). Candidate collections are populated through source snapshots, not generic create. incidents accepts link (IncidentRelationshipDraft) and retire-link (link_id/reason). Primary alerts cannot be linked twice; adding a firing alert to a restored incident requires reopening. Linking live incidents to closed problems requires problem reopening. Related incident pairs are unique in both directions. Retire/repropose to change immutable classification. Grouped restoration requires group_review_hash/group_validation, including cached retry scope checks. Restricted grouped relationships make restoration/closure evidence and timeline entries restricted, including handovers. problems accepts assign, reschedule, transition, note, analysis, confirm-cause, withdraw-cause, workaround, approve-workaround, retire-workaround, create-task, task-owner, task-transition, verify, request-close, close and reopen. Fields are strictly text; see docs/PROBLEM_MANAGEMENT.md. Current owner/role/site/audience checks precede cache replay. Independent lead/admin validates the current hypothesis/workaround/request hash. Corrected closure requires confirmed cause, a completed corrective task, no active tasks/open linked incidents, unchanged current cohort and elapsed 24\u20132160 hour verification window; reviewer differs from owner/requester/verification initiator. Accepted-risk closure retains explicit risk acceptance without inventing a cause. Reopen preserves history and requires new reason/deadline. On-call replacement approve requires DutyReplacementApproval: exact replacement_review_sha256 and explicit gap_acceptance reason for any lost source duty. Source version/scope/binding, compiled calendar, current target responders and remaining same-site overlaps are revalidated. Source active_until and incoming active_from commit atomically with audit/cursors/cache; future cutovers keep original routing binding/version stable until the boundary. Creation and action retries recheck CURRENT source scope and target responder authority before cached results. Cancelling an approved replacement before cutover atomically restores the unchanged approved source; an already cancelled source is never revived. After cutover cancellation stops incoming duty without restoring retired coverage. Same matched API/worker/console build required. Notifications support reconcile-propose (engineer; PagingReconciliationProposal), reconcile-approve (different lead/admin; PagingReconciliationApproval), and reconcile-withdraw (engineer; bounded reason). Only an unacknowledged attempted final fallback with exhausted retries or unavailable coverage is eligible, including an approved queued resend whose coverage later expired. Firing/active alert, current maintenance, original root deadlines, lease/dispatch state and complete retained history are checked. Proposals leave current delivery untouched, expire after 30 minutes, and freeze exact source/target hashes, current recipient/occurrence and gateway v2 commissioning evidence. Approval explicitly accepts possible duplicate delivery and atomically retires the old snapshot, creates a new delivery UUID, resets its attempt budget and retains original notification/root/alert identity and deadlines. The new binding is frozen before its first attempt. At most 64 retired revisions; overflow fails without truncating evidence. Current scope/role/recipient checks precede cached replay. New approved sends use PagingGatewayRequestV2 and Idempotency-Key=delivery_id; callbacks must echo delivery_id for that revision. Ordinary sends keep v1 and the original notification UUID key. Matched API/worker/console and a separately commissioned compatible gateway are required; live SQL/gateway/browser/upgrade/capacity remain unqualified. Numeric conditions: connectors condition-propose (engineer; MetricConditionProposal), condition-approve (different lead/admin; definition_hash), condition-retire (lead/admin; definition_hash/reason). Every policy binds exact current collector/asset/source/site and canonical immutable rule definition. Replacement/config approval/disable retires the prior detector and preserves its firing fault with condition_retired routing; new page claims/escalations are blocked and routing sweeps cancel undispatched intents. In-flight requests retain history. Alerts condition-reconcile (lead/admin; evidence) validates only a retired firing numeric condition or selected-value coverage record: recovered state is explicitly operator_validated, original observed_at unchanged, recovery_reason=operator_validation_after_detector_retirement. It does not invent numeric clear or bypass incident restoration/closure requirements. Cached approval/retirement replay rechecks current policy/scope/binding. Optional MetricConditionRule.gap_alarm explicitly enables a 60\u201386400s missing/untrusted selected-value delay, 0\u201386400s commissioning grace and warning/major/critical severity. Policy approval schedules the shared durable coverage due queue; regular stream-profile replacement cannot drop numeric coverage. The worker runs without incoming batches and pauses with the workspace. New fresh ordered source points recover metric_coverage alerts, independent of threshold state; legacy rules do not enable alarms. Numeric policy/config replacement or disable retires both detector kinds without observed recovery. New definitions require matching API/worker builds; live SQL/browser/rollout/scale remain unqualified. probe_service is an additional fixed template. settings_json requires HTTPS DNS-hostname url (at most 256 bytes, no credentials/query/fragment), literal unicast resolver IP, record_type=A|AAAA, expected_http_status=100..599, certificate_warning_days=1..365, tls_trust=system|local; numeric settings are canonical decimal strings. local uses /etc/telegraf/service-ca.pem with verification enabled. Approval adds telegraf:probe:dns/tcp/tls/http to the two agent checks. Probes run independently; only DNS uses the selected resolver. flow_ipfix is a bounded pilot template: settings_json requires literal unicast listen_ip/exporter_ip, port=1024..65535, observation_domain_id=0..4294967295, template_id=256..65535, sampling_status=unknown|unsampled; numeric settings are canonical decimal strings. Independent approval and existing heartbeat/sample coverage apply.",
+        "description": "Approved actions: alerts acknowledge; incidents transition/note; maintenance approve/cancel; oncall_schedules and notification_routes approve/cancel; policies preview/approve/activate/retire; handovers accept; notifications acknowledge; connectors rotate-credential/disable; development assets simulate. Policy preview is bounded to 200 matching current records with no operational side effects; complete unchanged evidence at most 30 minutes old is required for distinct approval and activation. Definitions are immutable across revisions; classification preserves source severity and never suppresses observed faults. If-Match checks the resource version. Idempotent retry returns the original safe result; credential plaintext is never replayed. Alerts and active open/investigating/monitoring incidents support assign-owner with ResponseOwnerAssignment fields. Leads/admins assign an eligible current workspace/site member; ordinary responders may claim an empty-owner record for themselves or transfer a record they currently own. Name-only/ineligible ownership requires lead reconciliation. Assignment requires reason and the current version; it does not acknowledge the signal, page a person, reset deadlines or close an incident. Structured ownership history and audit are recorded. Cached handoffs recheck current scope, active state, target eligibility and applicable authority before returning the original result. Alert acknowledgement preserves a separately assigned eligible owner and records the distinct acknowledger; otherwise it establishes caller ownership. Identity-concurrency qualification remains required. Assets additionally support monitoring-profile (engineer; profile_name/checks_json/reason strings plus optional gap_alarm_json string) and approve-monitoring-profile (different lead/admin; empty object). Profiles define 1\u201332 expected source keys with 60\u201386400-second freshness budgets and activate by revision; a pending candidate preserves existing active checks. Scheduled coverage alarms default to disabled; enable with explicit delay_seconds 60\u201386400, initial_grace_seconds 0\u201386400 and warning/major/critical severity. Fresh accepted evidence recovers the gap without inferring device health. Profile replacement retires former gap cycles with an explicit reason. Incident major actions: declare-major (criteria/impact/restoration_priorities, distinct commander and communications owner, local war_room, update_interval_seconds 300\u20137200); command (replace roles/room with reason without shifting next update); stakeholder-update (body/audience/channel/recipient_group/evidence, operator-recorded issuance, preserves lateness); decision (body/audience/reason); create-workstream (name/lead_id/kind technical|corrective/objective/due_at); workstream-transition (workstream_id/state/evidence); stand-down (restored incident, completed technical workstreams, evidence/review_owner_id/review_due_at); record-review (body/audience/cause_confidence/validation_evidence); resume-major (reason, reopened incident and current valid roles). Authorized current role/assignment and site membership are checked before mutation-cache replay. Formal review/corrective work remain tracked after closure; archival blocks unfinished command, workstreams and scheduled reviews. Major command must stand down before incident closure. workstream-owner (workstream_id/lead_id/reason) and review-owner (review_owner_id/reason) preserve existing due times. Every stood-down cycle creates a distinct owned review task; record-review accepts optional review_task_id, defaulting to the latest cycle. Prior-cycle reviews remain pending across renewed command and can be completed by their current task owner or lead/admin. Generic workstream-transition cannot complete a formal review. Restricted review evidence is filtered from task/handover projections as well as history. Handover snapshots freeze current in-scope workstreams/reviews with a 2,000-task budget. monitoring_templates supports approve (different lead/admin; empty object) and retire (configure; reason). Shared write authority is checked before cached replay. Assets support monitoring-template with MonitoringTemplateBinding fields: template_id/template_version/bindings_json/reason strings. Every logical slot maps exactly once to a distinct concrete check key. Approved current qualification, matching connector kind/device type/site and enabled source are required; ordinary independent approve-monitoring-profile revalidates them before activation. Template retirement/expiry block new application and pending approval while applied profiles retain their immutable definition hash, family/revision, owner and qualification deadline. No upstream monitoring configuration is changed. Services support catalog-propose (engineer; technical_owner_id/business_owner_id/support_hours/timezone/criticality/description/impact_definitions_json/urgency_definitions_json/priority_matrix_json/review_due_at/reason strings), catalog-approve (selected business-owner lead/admin, different proposer; empty object), catalog-retire (configure; reason). Definitions freeze the active eligible owner identities, IANA support timezone, critical|high|medium|low criticality, exactly high/medium/low impact and urgency descriptions and all nine impact\u00d7urgency P1\u2013P4 cells. Greater impact/urgency cannot reduce priority. Review deadlines must be future within 366 days; 5000 retained proposals per service. Each change appends evidence; pending replacement preserves the active catalogue. Shared governance requires whole-workspace writes, including cached retries. asset_service_links supports approve (different lead/admin; empty object) and retire (configure; reason), retaining immutable pair/proposal provenance. Incident assess-priority (write) accepts service_id/catalog_revision/catalog_definition_hash/impact/urgency/evidence strings. Current qualified catalogue and owners, matching incident site or shared service and, for alert-linked incidents, an approved current component relationship are required. Priority comes from the approved matrix, with its hash/revision and assessment evidence retained. Expired/retired/changed matrices, revoked ownership and resolved/closed incidents cannot receive new assessments. Source severity and service health remain unchanged; existing assessments survive later catalogue changes. Current record scopes apply before mutation-cache replay. Telegraf connectors support collector-propose (engineer: template, asset_id, settings_json, max_age_seconds, reason strings; optional buffer_mode=memory|disk and buffer_evidence string up to 4000 chars) and collector-approve (different lead/admin: empty object). Disk mode requires nonblank reviewed storage/monitoring/restart evidence and is bound to the immutable definition hash. Omitted buffer_mode inherits the current approved mode and, when omitted too, its evidence; first enrollments and legacy definitions retain memory compatibility. Fixed templates: host_linux, vsphere, snmp_v3, probe_http, probe_tcp, probe_service. Asset must bind to the same connector/site. Heartbeat freshness is 120\u201386400s; approval replaces the asset monitoring profile with telegraf:heartbeat and telegraf:samples, 60s warning delay and 600s initial grace. Config changes stay pending until independently approved, then old revision batches are rejected. Disk backlogs use fixed separate collector/revision directories; drain before approval/credential changes. Native disk WAL has no size/age cap; expired/wrong-revision batches remain retryable and require repair. One monitored asset per integration; another asset requires a separate enrollment. The supported production connector kind is telegraf; lab is development-only. inventory_candidates accepts import-inventory (engineer; reviewed name/ip/type/owner/service/reason strings), ignore-inventory and reopen-inventory (reason). Import starts asset health unknown and records configuration provenance; present, unbound, current-scope evidence is required. Existing asset/source identity races conflict. connectors accepts inventory-scope (configure; inventory_scope_hash/reason strings, explicit site) and abandon-inventory (configure; snapshot_id/reason). Candidate collections are populated through source snapshots, not generic create. incidents accepts link (IncidentRelationshipDraft) and retire-link (link_id/reason). Primary alerts cannot be linked twice; adding a firing alert to a restored incident requires reopening. Linking live incidents to closed problems requires problem reopening. Related incident pairs are unique in both directions. Retire/repropose to change immutable classification. Grouped restoration requires group_review_hash/group_validation, including cached retry scope checks. Restricted grouped relationships make restoration/closure evidence and timeline entries restricted, including handovers. problems accepts assign, reschedule, transition, note, analysis, confirm-cause, withdraw-cause, workaround, approve-workaround, retire-workaround, create-task, task-owner, task-transition, verify, request-close, close and reopen. Fields are strictly text; see docs/PROBLEM_MANAGEMENT.md. Current owner/role/site/audience checks precede cache replay. Independent lead/admin validates the current hypothesis/workaround/request hash. Corrected closure requires confirmed cause, a completed corrective task, no active tasks/open linked incidents, unchanged current cohort and elapsed 24\u20132160 hour verification window; reviewer differs from owner/requester/verification initiator. Accepted-risk closure retains explicit risk acceptance without inventing a cause. Reopen preserves history and requires new reason/deadline. On-call replacement approve requires DutyReplacementApproval: exact replacement_review_sha256 and explicit gap_acceptance reason for any lost source duty. Source version/scope/binding, compiled calendar, current target responders and remaining same-site overlaps are revalidated. Source active_until and incoming active_from commit atomically with audit/cursors/cache; future cutovers keep original routing binding/version stable until the boundary. Creation and action retries recheck CURRENT source scope and target responder authority before cached results. Cancelling an approved replacement before cutover atomically restores the unchanged approved source; an already cancelled source is never revived. After cutover cancellation stops incoming duty without restoring retired coverage. Same matched API/worker/console build required. Notifications support reconcile-propose (engineer; PagingReconciliationProposal), reconcile-approve (different lead/admin; PagingReconciliationApproval), and reconcile-withdraw (engineer; bounded reason). Only an unacknowledged attempted final fallback with exhausted retries or unavailable coverage is eligible, including an approved queued resend whose coverage later expired. Firing/active alert, current maintenance, original root deadlines, lease/dispatch state and complete retained history are checked. Proposals leave current delivery untouched, expire after 30 minutes, and freeze exact source/target hashes, current recipient/occurrence and gateway v2 commissioning evidence. Approval explicitly accepts possible duplicate delivery and atomically retires the old snapshot, creates a new delivery UUID, resets its attempt budget and retains original notification/root/alert identity and deadlines. The new binding is frozen before its first attempt. At most 64 retired revisions; overflow fails without truncating evidence. Current scope/role/recipient checks precede cached replay. New approved sends use PagingGatewayRequestV2 and Idempotency-Key=delivery_id; callbacks must echo delivery_id for that revision. Ordinary sends keep v1 and the original notification UUID key. Matched API/worker/console and a separately commissioned compatible gateway are required; live SQL/gateway/browser/upgrade/capacity remain unqualified. Numeric conditions: connectors condition-propose (engineer; MetricConditionProposal), condition-approve (different lead/admin; definition_hash), condition-retire (lead/admin; definition_hash/reason). Every policy binds exact current collector/asset/source/site and canonical immutable rule definition. Replacement/config approval/disable retires the prior detector and preserves its firing fault with condition_retired routing; new page claims/escalations are blocked and routing sweeps cancel undispatched intents. In-flight requests retain history. Alerts condition-reconcile (lead/admin; evidence) validates only a retired firing numeric condition or selected-value coverage record: recovered state is explicitly operator_validated, original observed_at unchanged, recovery_reason=operator_validation_after_detector_retirement. It does not invent numeric clear or bypass incident restoration/closure requirements. Cached approval/retirement replay rechecks current policy/scope/binding. Optional MetricConditionRule.gap_alarm explicitly enables a 60\u201386400s missing/untrusted selected-value delay, 0\u201386400s commissioning grace and warning/major/critical severity. Policy approval schedules the shared durable coverage due queue; regular stream-profile replacement cannot drop numeric coverage. The worker runs without incoming batches and pauses with the workspace. New fresh ordered source points recover metric_coverage alerts, independent of threshold state; legacy rules do not enable alarms. Numeric policy/config replacement or disable retires both detector kinds without observed recovery. New definitions require matching API/worker builds; live SQL/browser/rollout/scale remain unqualified. probe_service is an additional fixed template. settings_json requires HTTPS DNS-hostname url (at most 256 bytes, no credentials/query/fragment), literal unicast resolver IP, record_type=A|AAAA, expected_http_status=100..599, certificate_warning_days=1..365, tls_trust=system|local; numeric settings are canonical decimal strings. local uses /etc/telegraf/service-ca.pem with verification enabled. Approval adds telegraf:probe:dns/tcp/tls/http to the two agent checks. Probes run independently; only DNS uses the selected resolver. flow_ipfix is a bounded pilot template: settings_json requires literal unicast listen_ip/exporter_ip, port=1024..65535, observation_domain_id=0..4294967295, template_id=256..65535, sampling_status=unknown|unsampled; numeric settings are canonical decimal strings. Independent approval and existing heartbeat/sample coverage apply. flow_ipfix accepts optional observed_asset_ids: comma-separated up to 16 unique existing same-site asset UUIDs, validated at proposal, independent approval and network investigation. Mapping changes invalidate old attribution.",
         "parameters": [
           {
             "name": "ws",
@@ -14354,7 +14354,16 @@
                     "type": "string"
                   },
                   "source_type": {
-                    "type": "string"
+                    "enum": [
+                      "syslog",
+                      "linux",
+                      "application",
+                      "firewall",
+                      "network",
+                      "journald",
+                      "zeek",
+                      "suricata"
+                    ]
                   },
                   "site": {
                     "type": "string"
@@ -14380,6 +14389,9 @@
                     "items": {
                       "type": "string"
                     }
+                  },
+                  "network_profile": {
+                    "$ref": "#/components/schemas/NetworkProfile"
                   }
                 }
               }
@@ -14645,7 +14657,16 @@
                     "type": "string"
                   },
                   "source_type": {
-                    "type": "string"
+                    "enum": [
+                      "syslog",
+                      "linux",
+                      "application",
+                      "firewall",
+                      "network",
+                      "journald",
+                      "zeek",
+                      "suricata"
+                    ]
                   },
                   "site": {
                     "type": "string"
@@ -14671,6 +14692,9 @@
                     "items": {
                       "type": "string"
                     }
+                  },
+                  "network_profile": {
+                    "$ref": "#/components/schemas/NetworkProfile"
                   }
                 }
               }
@@ -20347,6 +20371,601 @@
         }
       }
     },
+    "/api/v1/workspaces/{ws}/alerts/{id}/network": {
+      "get": {
+        "operationId": "alertsNetworkEvidence",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "ws",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "window",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "15m",
+                "1h",
+                "6h",
+                "24h"
+              ],
+              "default": "1h"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        ],
+        "description": "Read currently permitted related assets and reviewed observation mappings in one source-clock interval. Maximum 5 assets, 20 flow collectors, 20 metadata sources, 50 returned records/source and 100 retained service-stage receipts/asset. Rechecks source/profile/author/reviewer and linked-alert audience. Missing or truncated evidence is explicit; associations do not establish causality. No query field may be repeated; end timestamp cannot exceed now.",
+        "responses": {
+          "200": {
+            "description": "Current scoped evidence",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NetworkInvestigation"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Current scoped evidence",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Current scoped evidence",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Current scoped evidence",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Current scoped evidence",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Current scoped evidence",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Current scoped evidence",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Current scoped evidence",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{ws}/incidents/{id}/network": {
+      "get": {
+        "operationId": "incidentsNetworkEvidence",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "ws",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "window",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "15m",
+                "1h",
+                "6h",
+                "24h"
+              ],
+              "default": "1h"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        ],
+        "description": "Read currently permitted related assets and reviewed observation mappings in one source-clock interval. Maximum 5 assets, 20 flow collectors, 20 metadata sources, 50 returned records/source and 100 retained service-stage receipts/asset. Rechecks source/profile/author/reviewer and linked-alert audience. Missing or truncated evidence is explicit; associations do not establish causality. No query field may be repeated; end timestamp cannot exceed now.",
+        "responses": {
+          "200": {
+            "description": "Current scoped evidence",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NetworkInvestigation"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Current scoped evidence",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Current scoped evidence",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Current scoped evidence",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Current scoped evidence",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Current scoped evidence",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Current scoped evidence",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Current scoped evidence",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{ws}/network/sources/{id}": {
+      "get": {
+        "operationId": "sourceNetworkEvidence",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "ws",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "window",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "15m",
+                "1h",
+                "6h",
+                "24h"
+              ],
+              "default": "1h"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        ],
+        "description": "Current reviewed sensor/run/asset authority; at most 5000 retained metadata receipts/source across revisions and 20 sources/workspace. 50 returned records, joins and findings. Stale/offline coverage and unknown loss remain explicit. Canonical originals retain the existing encrypted log journal/recovery boundary.",
+        "responses": {
+          "200": {
+            "description": "Current scoped evidence",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SensorSnapshot"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Current scoped evidence",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Current scoped evidence",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Current scoped evidence",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Current scoped evidence",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Current scoped evidence",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Current scoped evidence",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Current scoped evidence",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{ws}/network/findings/{id}/{action}": {
+      "post": {
+        "operationId": "networkFindingAction",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "ws",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "action",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "acknowledge",
+                "assign",
+                "investigate",
+                "disposition",
+                "close",
+                "link-incident"
+              ]
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "reason"
+                ],
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1024
+                  },
+                  "owner_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "incident_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "audience": {
+                    "enum": [
+                      "operational",
+                      "restricted"
+                    ]
+                  },
+                  "disposition": {
+                    "enum": [
+                      "benign",
+                      "false_positive",
+                      "confirmed",
+                      "inconclusive"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "description": "Version-fenced audited operator point lifecycle. Acknowledge accepts ownership; owner/current configure authority can assign/investigate/dispose/close or explicitly link an authorized same-site incident. Restricted links require configure authority. No timer recovery, auto notifications, device-state change or blocking. Closed findings are terminal; 100 actions and 20 links maximum. Current source/profile/asset and reviewer authority required.",
+        "responses": {
+          "200": {
+            "description": "Current scoped evidence",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NetworkFinding"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Current scoped evidence",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Current scoped evidence",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Current scoped evidence",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Current scoped evidence",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Current scoped evidence",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Current scoped evidence",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Current scoped evidence",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/workspaces/{ws}/connectors/{id}/flows": {
       "get": {
         "operationId": "flowInvestigation",
@@ -22915,6 +23534,20 @@
             }
           }
         },
+        "servers": [
+          {
+            "url": "https://{sentinelHost}:{sentinelPort}",
+            "description": "Direct native TLS origin configured independently of the operator API",
+            "variables": {
+              "sentinelHost": {
+                "default": "localhost"
+              },
+              "sentinelPort": {
+                "default": "9443"
+              }
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -23048,6 +23681,20 @@
             }
           }
         },
+        "servers": [
+          {
+            "url": "https://{sentinelHost}:{sentinelPort}",
+            "description": "Direct native TLS origin configured independently of the operator API",
+            "variables": {
+              "sentinelHost": {
+                "default": "localhost"
+              },
+              "sentinelPort": {
+                "default": "9443"
+              }
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -23181,6 +23828,20 @@
             }
           }
         },
+        "servers": [
+          {
+            "url": "https://{sentinelHost}:{sentinelPort}",
+            "description": "Direct native TLS origin configured independently of the operator API",
+            "variables": {
+              "sentinelHost": {
+                "default": "localhost"
+              },
+              "sentinelPort": {
+                "default": "9443"
+              }
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -23313,7 +23974,21 @@
               }
             }
           }
-        }
+        },
+        "servers": [
+          {
+            "url": "https://{sentinelHost}:{sentinelPort}",
+            "description": "Direct native TLS origin configured independently of the operator API",
+            "variables": {
+              "sentinelHost": {
+                "default": "localhost"
+              },
+              "sentinelPort": {
+                "default": "9443"
+              }
+            }
+          }
+        ]
       }
     },
     "/api/v1/sentinel/{ws}/agents/{id}/configuration/ack": {
@@ -23437,6 +24112,20 @@
             }
           }
         },
+        "servers": [
+          {
+            "url": "https://{sentinelHost}:{sentinelPort}",
+            "description": "Direct native TLS origin configured independently of the operator API",
+            "variables": {
+              "sentinelHost": {
+                "default": "localhost"
+              },
+              "sentinelPort": {
+                "default": "9443"
+              }
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -29761,6 +30450,20 @@
                 }
               }
             }
+          },
+          "baseline": {
+            "type": "object",
+            "properties": {
+              "cohort_protocol": {
+                "type": "string"
+              },
+              "cohort_destination_port": {
+                "type": "string"
+              },
+              "comparison": {
+                "$ref": "#/components/schemas/NetworkBaseline"
+              }
+            }
           }
         }
       },
@@ -30410,6 +31113,458 @@
           }
         }
       },
+      "NetworkProfile": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "sensor_id",
+          "run_id",
+          "engine_version",
+          "policy_sha256",
+          "mode",
+          "observed_asset_ids",
+          "declared_paths",
+          "capture_from",
+          "capture_to",
+          "freshness_seconds"
+        ],
+        "properties": {
+          "sensor_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_.:-]{1,120}$"
+          },
+          "run_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_.:-]{1,120}$"
+          },
+          "engine_version": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_.:-]{1,120}$"
+          },
+          "policy_sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "sampling_status": {
+            "enum": [
+              "",
+              "unknown",
+              "unsampled"
+            ]
+          },
+          "mode": {
+            "enum": [
+              "offline",
+              "passive"
+            ]
+          },
+          "observed_asset_ids": {
+            "type": "array",
+            "maxItems": 16,
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "minItems": 1,
+            "uniqueItems": true
+          },
+          "declared_paths": {
+            "type": "array",
+            "maxItems": 16,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            },
+            "minItems": 1,
+            "uniqueItems": true
+          },
+          "capture_from": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "capture_to": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "freshness_seconds": {
+            "type": "integer",
+            "minimum": 60,
+            "maximum": 86400
+          }
+        },
+        "description": "Independently reviewed sensor/run/version/policy and existing same-site asset/path declaration; capture interval is positive and at most 24 hours. Empty sampling means unknown. Profile hashing includes the canonical typed profile, including empty sampling_status."
+      },
+      "NetworkMetadata": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "schema_version",
+          "native_sha256",
+          "profile_hash",
+          "kind",
+          "observed_at",
+          "fields"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": 1
+          },
+          "native_sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "profile_hash": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "kind": {
+            "enum": [
+              "conn",
+              "dns",
+              "tls",
+              "alert",
+              "stats"
+            ]
+          },
+          "observed_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "uid": {
+            "type": "string"
+          },
+          "src": {
+            "type": "string"
+          },
+          "dst": {
+            "type": "string"
+          },
+          "src_port": {
+            "type": "string"
+          },
+          "dst_port": {
+            "type": "string"
+          },
+          "protocol": {
+            "type": "string"
+          },
+          "fields": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "maxLength": 1024
+            },
+            "maxProperties": 6
+          }
+        },
+        "description": "Allowlisted metadata only. Kind-specific fields: conn orig_bytes/resp_bytes/orig_packets/resp_packets/duration_ms/conn_state; dns query/qtype/rcode/answers; tls server_name/version/cipher/established; alert signature/signature_id/rev/severity/category/action; stats capture_packets/capture_drops/decoder_packets. Counters are canonical uint64 decimal strings. Non-stats require literal IPs, ports, protocol and bounded UID. Unknown/duplicate fields reject; clocks must fall in the approved capture interval and at most two minutes ahead. Native metadata hash identifies separately retained native output; journal stores the exact canonical envelope."
+      },
+      "NetworkBaseline": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string"
+          },
+          "history_records": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5000
+          },
+          "median_bytes": {
+            "type": "string"
+          },
+          "p95_bytes": {
+            "type": "string"
+          },
+          "latest_bytes": {
+            "type": "string"
+          },
+          "above_p95": {
+            "type": "boolean"
+          },
+          "measurement_note": {
+            "type": "string"
+          }
+        },
+        "description": "Previous comparable observed record sizes, at least 20 earlier records; nearest-rank median/P95. Sampling, missing intervals, loss and insufficient history remain explicit. No automatic operational effects."
+      },
+      "SensorSnapshot": {
+        "type": "object",
+        "properties": {
+          "source_id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "site": {
+            "type": "string"
+          },
+          "engine": {
+            "type": "string"
+          },
+          "measurement_note": {
+            "type": "string"
+          },
+          "profile": {
+            "$ref": "#/components/schemas/NetworkProfile"
+          },
+          "profile_hash": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "from": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "to": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "coverage": {
+            "type": "object",
+            "properties": {
+              "state": {
+                "type": "string"
+              },
+              "mode": {
+                "type": "string"
+              },
+              "loss_state": {
+                "type": "string"
+              },
+              "reported_capture_drops": {
+                "type": "string"
+              },
+              "latest_record_at": {
+                "type": "string"
+              },
+              "health_record_at": {
+                "type": "string"
+              },
+              "measurement_note": {
+                "type": "string"
+              },
+              "declared_paths": {
+                "type": "array",
+                "maxItems": 16,
+                "items": {
+                  "type": "string"
+                }
+              },
+              "observed_asset_ids": {
+                "type": "array",
+                "maxItems": 16,
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "items": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "type": "object",
+              "properties": {
+                "receipt_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "network_sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                },
+                "record": {
+                  "$ref": "#/components/schemas/NetworkMetadata"
+                }
+              }
+            }
+          },
+          "joins": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "type": "object",
+              "properties": {
+                "connection_receipt": {
+                  "type": "string"
+                },
+                "metadata_receipt": {
+                  "type": "string"
+                },
+                "uid": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "findings": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "$ref": "#/components/schemas/NetworkFinding"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5000
+          },
+          "retained_records": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5000
+          },
+          "record_limit": {
+            "const": 5000
+          },
+          "more_available": {
+            "type": "boolean"
+          },
+          "baseline": {
+            "type": "object",
+            "properties": {
+              "cohort_protocol": {
+                "type": "string"
+              },
+              "cohort_destination_port": {
+                "type": "string"
+              },
+              "comparison": {
+                "$ref": "#/components/schemas/NetworkBaseline"
+              }
+            }
+          }
+        }
+      },
+      "NetworkFinding": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "source_id": {
+            "type": "string"
+          },
+          "receipt_id": {
+            "type": "string"
+          },
+          "owner_id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "disposition": {
+            "type": "string"
+          },
+          "network_sha256": {
+            "type": "string"
+          },
+          "network_profile_hash": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "state": {
+            "enum": [
+              "new",
+              "acknowledged",
+              "investigating",
+              "disposed",
+              "closed"
+            ]
+          },
+          "incident_links": {
+            "type": "array",
+            "maxItems": 20,
+            "items": {
+              "type": "object"
+            }
+          },
+          "timeline": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "type": "object"
+            }
+          },
+          "network_record": {
+            "$ref": "#/components/schemas/NetworkMetadata"
+          }
+        }
+      },
+      "NetworkInvestigation": {
+        "type": "object",
+        "properties": {
+          "workspace_id": {
+            "type": "string"
+          },
+          "record_id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "measurement_note": {
+            "type": "string"
+          },
+          "record_version": {
+            "type": "integer"
+          },
+          "as_of": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "from": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "to": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "assets": {
+            "type": "array",
+            "maxItems": 5,
+            "items": {
+              "type": "object"
+            }
+          },
+          "flows": {
+            "type": "array",
+            "maxItems": 20,
+            "items": {
+              "$ref": "#/components/schemas/FlowSnapshot"
+            }
+          },
+          "sensors": {
+            "type": "array",
+            "maxItems": 20,
+            "items": {
+              "$ref": "#/components/schemas/SensorSnapshot"
+            }
+          },
+          "service_history": {
+            "type": "array",
+            "maxItems": 5,
+            "items": {
+              "type": "object"
+            }
+          },
+          "more_available": {
+            "type": "boolean"
+          }
+        }
+      },
       "SentinelAgent": {
         "type": "object",
         "properties": {
@@ -30725,7 +31880,7 @@
             "type": "string",
             "maxLength": 512,
             "minLength": 32,
-            "writeOnly": true
+            "description": "Secret returned only in the original successful approval response; never list, log or persist in the browser."
           },
           "expires_at": {
             "type": "string",

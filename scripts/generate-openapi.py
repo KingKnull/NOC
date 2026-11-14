@@ -628,6 +628,8 @@ from flow_openapi import add_flow_api
 add_flow_api(contract)
 from discovery_openapi import add_discovery_api
 add_discovery_api(contract)
+from network_openapi import add_network_api
+add_network_api(contract)
 from sentinel_openapi import add_sentinel_api
 add_sentinel_api(contract)
 output.write_text(json.dumps(contract, indent=2) + "\n")

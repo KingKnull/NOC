@@ -12,7 +12,7 @@ func testProfile() Profile {
 }
 func encoded(v any) []byte { b, _ := json.Marshal(v); return b }
 func connection(p Profile) Record {
-	return Record{NativeSHA256: strings.Repeat("b",64), SchemaVersion: 1, ProfileHash: Hash(p), Kind: "conn", ObservedAt: "2026-11-14T10:30:00Z", UID: "C-original", Src: "2001:db8::1", Dst: "2001:db8::2", SrcPort: "1234", DstPort: "443", Protocol: "tcp", Fields: map[string]string{"orig_bytes": "9007199254740993", "resp_bytes": "1", "orig_packets": "2", "resp_packets": "2", "duration_ms": "1000", "conn_state": "SF"}}
+	return Record{NativeSHA256: strings.Repeat("b", 64), SchemaVersion: 1, ProfileHash: Hash(p), Kind: "conn", ObservedAt: "2026-11-14T10:30:00Z", UID: "C-original", Src: "2001:db8::1", Dst: "2001:db8::2", SrcPort: "1234", DstPort: "443", Protocol: "tcp", Fields: map[string]string{"orig_bytes": "9007199254740993", "resp_bytes": "1", "orig_packets": "2", "resp_packets": "2", "duration_ms": "1000", "conn_state": "SF"}}
 }
 func TestMetadataRejectsAmbiguityFieldsClockAndCounter(t *testing.T) {
 	p := testProfile()

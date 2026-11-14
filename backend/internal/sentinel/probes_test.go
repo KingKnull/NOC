@@ -378,7 +378,7 @@ func TestProbeConfigurationCompatibilityAndBoundaryNegatives(t *testing.T) {
 			t.Fatal("unsafe scope accepted")
 		}
 	}
-	for _, section := range []string{"probes: null\n", "probes: {enabled: yes}\n", "probes: {shell: whoami}\n", "probes: {targets: [{id: a, port: '443'}]}\n"} {
+	for _, section := range []string{"probes: null\n", "probes: {enabled: yes}\n", "probes: {shell: whoami}\n", "probes: {targets: [{id: a, port: '443'}]}\n", "probes: {targets: [{id: a, port: 0}]}\n", "probes: {targets: [{id: a, expected_http_status: 0}]}\n"} {
 		if _, _, err := ParseConfig([]byte(minimalConfig + section)); err == nil {
 			t.Fatal("invalid probe YAML accepted")
 		}

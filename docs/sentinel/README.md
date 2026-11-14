@@ -8,6 +8,8 @@ This is the native collector/lifecycle implementation under [ADR-012](../ARCHITE
 
 Optional [process and read-only systemd service collectors](PROCESSES-SERVICES.md) require explicit approved scope and independent schedules. All enabled collectors participate in the same local/enrolled factory. Their absence preserves legacy configuration hashes; state/source gaps remain explicit, and process command lines are excluded by default.
 
+Optional [TCP, selected DNS, verified certificate and HTTPS probes](NETWORK-PROBES.md) add exact host/IP/resolver allowlists, literal-address pinning, real status/latency and bounded failure states. Existing Telegraf/device probe ownership and qualification remain intact.
+
 Explicit `enroll` and `run` commands add persistent private Ed25519 identity, CA-pinned HTTPS/mTLS, durable encrypted samples, exact acceptance receipts, heartbeat and centrally managed configuration. See [enrollment, transport and queue operation](TRANSPORT.md) for trust settings, commands, storage/retry boundaries and remaining release gates. Component fixtures exercise real TLS sockets; they do not establish central installed authorization or production acceptance.
 
 The native system collector reads the actual configured proc/sysfs roots:

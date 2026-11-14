@@ -97,3 +97,18 @@ def add_log_api(contract):
     paths[base + "/evidence/{id}/download"] = {"get": operation("exportLogEvidence", "Current audit authority; verifies against recorded manifest, exports exact sensitive evidence and records audit. Independent verification requires a separately trusted digest.", workspace + [parameter("id", schema=uuid)])}
     paths[base + "/investigations/{id}"] = {"get": operation("logInvestigation", "Current incident/site authority; bounded linked logs and operator timeline with explicit completeness.", workspace + [parameter("id", schema=uuid)])}
     paths[base + "/investigations/{id}/link"] = {"post": operation("linkIncidentLogs", "Current incident revision and write authority; every log must match incident site.", versioned, request={"type": "object", "additionalProperties": False, "required": ["event_ids", "reason"], "properties": {"event_ids": {"type": "array", "minItems": 1, "maxItems": 100, "items": uuid}, "reason": string}})}
+
+    # Registered network point-evidence routes reuse the log authority/receipts.
+    network_window = [parameter("window", "query", {"enum": ["15m", "1h", "6h", "24h"], "default": "1h"}, False),
+                      parameter("to", "query", date, False)]
+    for kind in ["alerts", "incidents"]:
+        paths[f"/api/v1/workspaces/{{ws}}/{kind}/{{id}}/network"] = {"get": operation(
+            "inspect" + kind.title() + "NetworkEvidence", "Read-only scoped network point evidence associated with current response assets. Current workspace/site/audience/source authority applies. Associations are not causality or restoration proof.", workspace + [parameter("id", schema=uuid)] + network_window)}
+    paths["/api/v1/workspaces/{ws}/network/sources/{id}"] = {"get": operation(
+        "inspectNetworkSourceEvidence", "Current approved source/profile/asset authority required; bounded retained point evidence, newest items and declared source/run coverage. No probe or operational mutation.", workspace + [parameter("id", schema=uuid)] + network_window)}
+    finding_body = {"type": "object", "additionalProperties": False, "required": ["reason"], "properties": {
+        "reason": {"type": "string", "minLength": 1, "maxLength": 1024}, "owner_id": uuid, "incident_id": uuid,
+        "disposition": {"enum": ["benign", "false_positive", "confirmed", "inconclusive"]}, "audience": {"enum": ["operational", "restricted"]}}}
+    paths["/api/v1/workspaces/{ws}/network/findings/{id}/{action}"] = {"post": operation(
+        "reviewNetworkFinding", "Version-fenced audited operator point-finding assessment. Current write permission, CSRF, source/profile/site authority and state/owner checks required. At most 8 KiB request, 100 history entries and 20 incident links. No automatic paging, blocking, source-clear or restoration effects.",
+        versioned + [parameter("action", schema={"enum": ["acknowledge", "assign", "investigate", "disposition", "close", "link-incident"]})], request=finding_body)}

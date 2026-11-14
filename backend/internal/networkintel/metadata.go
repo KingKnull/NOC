@@ -22,7 +22,7 @@ const RecordLimit = 5000
 const SourceLimit = 20
 
 type Profile struct {
-	SamplingStatus string `json:"sampling_status"`
+	SamplingStatus   string   `json:"sampling_status"`
 	SensorID         string   `json:"sensor_id"`
 	RunID            string   `json:"run_id"`
 	EngineVersion    string   `json:"engine_version"`
@@ -68,14 +68,16 @@ func ValidateProfile(raw []byte) (Profile, error) {
 		}
 		seen[path] = true
 	}
-	if p.SamplingStatus!="" && p.SamplingStatus!="unknown" && p.SamplingStatus!="unsampled" {return p,fmt.Errorf("invalid sampling declaration")}
+	if p.SamplingStatus != "" && p.SamplingStatus != "unknown" && p.SamplingStatus != "unsampled" {
+		return p, fmt.Errorf("invalid sampling declaration")
+	}
 	return p, nil
 }
 
 // Counters and protocol identifiers are strings, preserving uint64 precision
 // through JSON, PostgreSQL and browsers. Only allowlisted metadata is admitted.
 type Record struct {
-	NativeSHA256 string `json:"native_sha256"`
+	NativeSHA256  string            `json:"native_sha256"`
 	SchemaVersion int               `json:"schema_version"`
 	ProfileHash   string            `json:"profile_hash"`
 	Kind          string            `json:"kind"`
@@ -98,7 +100,9 @@ func Parse(raw []byte, p Profile, engine string, now time.Time) (Record, error) 
 	if len(raw) > 65536 || evidence.Strict(raw, &r) != nil || r.SchemaVersion != 1 || r.ProfileHash != Hash(p) || r.Fields == nil {
 		return r, fmt.Errorf("invalid network metadata identity or schema")
 	}
-	if !digest.MatchString(r.NativeSHA256) {return r,fmt.Errorf("invalid native metadata fingerprint")}
+	if !digest.MatchString(r.NativeSHA256) {
+		return r, fmt.Errorf("invalid native metadata fingerprint")
+	}
 	at, err := time.Parse(time.RFC3339Nano, r.ObservedAt)
 	f, _ := time.Parse(time.RFC3339Nano, p.From)
 	to, _ := time.Parse(time.RFC3339Nano, p.To)
