@@ -243,7 +243,12 @@ func syncPublish(path string, raw []byte) error {
 		return err
 	}
 	name := f.Name()
-	defer os.Remove(name)
+	cleanup := true
+	defer func() {
+		if cleanup {
+			_ = os.Remove(name)
+		}
+	}()
 	if _, err = f.Write(raw); err == nil {
 		err = f.Sync()
 	}
@@ -254,6 +259,9 @@ func syncPublish(path string, raw []byte) error {
 	if closeErr != nil {
 		return closeErr
 	}
+	// Once the complete temporary original is synchronized, a failed/ambiguous
+	// publication leaves it for authenticated startup reconciliation.
+	cleanup = false
 	if err = os.Link(name, path); err != nil {
 		return err
 	}
@@ -263,6 +271,7 @@ func syncPublish(path string, raw []byte) error {
 	if err = os.Remove(name); err != nil {
 		return err
 	}
+	cleanup = true
 	return syncDirectory(dir)
 }
 

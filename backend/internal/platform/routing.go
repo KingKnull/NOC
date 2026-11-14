@@ -43,7 +43,7 @@ func (s *Store) ReevaluateRouting(ctx context.Context, ws string) error {
 			routing := "active"
 			windowID := ""
 			for _, window := range windows {
-				if Str(window, "asset_id") == Str(alert, "asset_id") && maintenanceActive(window, t.now) {
+				if eventSignalKind(Str(alert, "signal_kind")) != "security" && Str(window, "asset_id") == Str(alert, "asset_id") && maintenanceActive(window, t.now) {
 					routing = "maintenance_suppressed"
 					windowID = Str(window, "id")
 					break

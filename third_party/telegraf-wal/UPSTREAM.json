@@ -1,0 +1,19 @@
+{
+  "component": "github.com/tidwall/wal",
+  "upstream_version": "v1.2.1",
+  "source": {
+    "wal.go": {
+      "url": "https://raw.githubusercontent.com/tidwall/wal/v1.2.1/wal.go",
+      "sha256": "a6543f31432be383a47493edd31f13b56284905c588b9f5a94af86c4159d355c"
+    },
+    "go.mod": {
+      "url": "https://raw.githubusercontent.com/tidwall/wal/v1.2.1/go.mod",
+      "sha256": "67651ad4c45f2c339bb55f207b12290e25a2df1c95cdf91ea3aa9f254abdd1f4"
+    },
+    "LICENSE": {
+      "url": "https://raw.githubusercontent.com/tidwall/wal/v1.2.1/LICENSE",
+      "sha256": "cdcfb9e2c81da49a9f9edd6bb7e6caf60db3c3c4befe6f645a267b028557aa17"
+    }
+  },
+  "purpose": "Candidate existing Telegraf WAL partial-write fix; not a production release"
+}

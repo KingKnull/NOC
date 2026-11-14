@@ -90,7 +90,7 @@ func logBackendFailure(w http.ResponseWriter, err error) {
 }
 func logSearchParameters(r *http.Request, m Membership) (logintel.SearchRequest, error) {
 	q := r.URL.Query()
-	allowed := map[string]bool{"q": true, "from": true, "to": true, "as_of": true, "limit": true, "cursor": true, "case_sensitive": true, "ascending": true, "format": true}
+	allowed := map[string]bool{"q": true, "from": true, "to": true, "as_of": true, "limit": true, "cursor": true, "case_sensitive": true, "ascending": true, "format": true, "saved_search_id": true}
 	for key, values := range q {
 		if !allowed[key] || len(values) != 1 {
 			return logintel.SearchRequest{}, fmt.Errorf("unknown or repeated search parameter")
@@ -156,6 +156,23 @@ func (s *Server) searchLogs(w http.ResponseWriter, r *http.Request) {
 		problem(w, 400, "invalid_query", err.Error())
 		return
 	}
+	savedID := r.URL.Query().Get("saved_search_id")
+	if savedID != "" {
+		err = s.Store.With(r.Context(), m.ID, func(t *Tx) error {
+			saved, err := t.logGet(r.Context(), "saved_search", savedID)
+			if err != nil || !logRecordVisible(p, m, "saved_search", saved) || Str(saved, "state") != "active" {
+				return ErrNotFound
+			}
+			if req.Query != Str(saved, "query") {
+				return ErrConflict
+			}
+			return nil
+		})
+		if err != nil {
+			failure(w, err)
+			return
+		}
+	}
 	ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
 	defer cancel()
 	result, err := s.Logs.Backend.Search(ctx, req)
@@ -177,6 +194,27 @@ func (s *Server) searchLogs(w http.ResponseWriter, r *http.Request) {
 			return err
 		}
 		if !export {
+			if m.State != "active" {
+				return nil
+			}
+			site := ""
+			if len(m.Sites) == 1 {
+				site = m.Sites[0]
+			}
+			history := NewObject(t.now, Object{"site": site, "owner_id": p.ID, "sharing": "private", "query": req.Query, "query_sha256": HashToken(req.Query), "from": Stamp(req.From), "to": Stamp(req.To), "scope_sites": m.Sites, "state": "active", "result_count": result.Count, "count_exact": result.CountExact, "duration_ms": result.DurationMS})
+			if err = t.logPut(ctx, "search_history", history, 0); err != nil {
+				return err
+			}
+			if savedID != "" {
+				saved, err := t.logGet(ctx, "saved_search", savedID)
+				if err != nil || !logRecordVisible(p, m, "saved_search", saved) {
+					return ErrNotFound
+				}
+				saved["last_execution_at"] = Stamp(t.now)
+				if err = t.logRuntimePut(ctx, "saved_search", saved, Num(saved, "version")); err != nil {
+					return err
+				}
+			}
 			return nil
 		}
 		return t.Audit(ctx, p.ID, "logs.export", "", Object{"returned": len(result.Events), "format": r.URL.Query().Get("format"), "complete": result.Complete})

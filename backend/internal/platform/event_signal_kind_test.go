@@ -99,6 +99,37 @@ func TestEventSecurityBypassesAssetMaintenanceAndKindCannotChange(t *testing.T) 
 			t.Fatal(err)
 		}
 	}
+	if err := f.store.ReevaluateRouting(context.Background(), CoreWorkspace); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.store.With(context.Background(), CoreWorkspace, func(tx *Tx) error {
+		security, err := tx.Find(context.Background(), "alerts", Object{"occurrence_id": "security"})
+		if err != nil {
+			return err
+		}
+		if Str(security, "routing") != "active" || Str(security, "maintenance_id") != "" {
+			t.Fatal("routing sweep suppressed a security finding", security)
+		}
+		notices, err := tx.All(context.Background(), "notifications")
+		if err != nil {
+			return err
+		}
+		found := false
+		for _, notice := range notices {
+			if Str(notice, "alert_id") == Str(security, "id") {
+				found = true
+				if Str(notice, "state") == "suppressed" {
+					t.Fatal("routing sweep suppressed security paging", notice)
+				}
+			}
+		}
+		if !found {
+			t.Fatal("security finding has no paging intent")
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
 	changed := f.event("security", "recovered", 2)
 	changed.SignalKind = "availability"
 	receipt := f.apply(t, changed)

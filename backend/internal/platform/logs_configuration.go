@@ -4,11 +4,49 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"noc.local/platform/internal/evidence"
 	"noc.local/platform/internal/logintel"
 	"strconv"
 	"strings"
 	"time"
 )
+
+func logFields(body Object, keys ...string) (Object, error) {
+	known := map[string]bool{}
+	for _, key := range keys {
+		known[key] = true
+	}
+	for key, value := range body {
+		if !known[key] {
+			return nil, fmt.Errorf("unsupported field: %s", key)
+		}
+		switch key {
+		case "definition":
+			if _, ok := value.(map[string]any); !ok {
+				return nil, fmt.Errorf("invalid rule definition")
+			}
+		case "redactions", "data_capabilities":
+			if _, ok := value.([]any); !ok {
+				return nil, fmt.Errorf("invalid array field: %s", key)
+			}
+		case "favorite":
+			if _, ok := value.(bool); !ok {
+				return nil, fmt.Errorf("invalid favorite flag")
+			}
+		case "days":
+			n, ok := value.(float64)
+			if !ok || n != float64(int64(n)) {
+				return nil, fmt.Errorf("invalid integer retention days")
+			}
+		default:
+			text, ok := value.(string)
+			if !ok || len(text) > 16384 {
+				return nil, fmt.Errorf("invalid field: %s", key)
+			}
+		}
+	}
+	return body, nil
+}
 
 func logVersion(r *http.Request) (int64, error) {
 	n, err := strconv.ParseInt(strings.Trim(r.Header.Get("If-Match"), "\""), 10, 64)
@@ -107,7 +145,7 @@ func (s *Server) logConfigure(w http.ResponseWriter, r *http.Request) {
 		result["site"] = site
 		switch kind {
 		case "source":
-			if _, err = cleanFields(body, "name", "source_type", "site", "asset_id", "timezone", "redactions", "data_capabilities", "description"); err != nil {
+			if _, err = logFields(body, "name", "source_type", "site", "asset_id", "timezone", "redactions", "data_capabilities", "description"); err != nil {
 				return err
 			}
 			if len(Str(body, "name")) < 1 || len(Str(body, "name")) > 120 || site == "" {
@@ -155,11 +193,11 @@ func (s *Server) logConfigure(w http.ResponseWriter, r *http.Request) {
 				}
 			}
 		case "rule":
-			if _, err = cleanFields(body, "definition", "site", "catalogue_id"); err != nil {
+			if _, err = logFields(body, "definition", "site", "catalogue_id"); err != nil {
 				return err
 			}
 			var rule logintel.Rule
-			if err = json.Unmarshal(Marshal(body["definition"]), &rule); err != nil {
+			if err = evidence.Strict(Marshal(body["definition"]), &rule); err != nil {
 				return fmt.Errorf("invalid rule definition")
 			}
 			rule.ID, rule.WorkspaceID, rule.Site, rule.Version, rule.Status = Str(result, "id"), m.ID, site, int(expected+1), "draft"
@@ -168,7 +206,7 @@ func (s *Server) logConfigure(w http.ResponseWriter, r *http.Request) {
 			}
 			result["definition"], result["name"], result["state"], result["catalogue_id"], result["definition_sha256"] = rule, rule.Name, "draft", Str(body, "catalogue_id"), logintel.RuleHash(rule)
 		case "saved_search":
-			if _, err = cleanFields(body, "name", "description", "query", "site", "sharing", "favorite"); err != nil {
+			if _, err = logFields(body, "name", "description", "query", "site", "sharing", "favorite"); err != nil {
 				return err
 			}
 			if Str(body, "name") == "" || len(Str(body, "name")) > 120 || len(Str(body, "description")) > 2048 {
@@ -186,7 +224,7 @@ func (s *Server) logConfigure(w http.ResponseWriter, r *http.Request) {
 			}
 			result["state"] = "active"
 		case "retention":
-			if _, err = cleanFields(body, "name", "site", "days", "source_type", "severity", "reason"); err != nil {
+			if _, err = logFields(body, "name", "site", "days", "source_type", "severity", "reason"); err != nil {
 				return err
 			}
 			days := Num(body, "days")

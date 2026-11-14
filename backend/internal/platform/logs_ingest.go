@@ -204,7 +204,7 @@ func (t *Tx) reserveLogAdmission(ctx context.Context, source string, bytes int) 
 		if err != nil {
 			return err
 		}
-		b, limited, err := prepareTelemetryBucket(old, "logs-admission-v1", limits[i], t.now, 1, int64(bytes))
+		b, limited, err := prepareTelemetryBucket(old, HashToken("logs-admission-v1"), limits[i], t.now, 1, int64(bytes))
 		if err != nil {
 			return err
 		}

@@ -57,6 +57,10 @@ The generic source-event contract now accepts optional `signal_kind`: `availabil
 
 Backend regression tests exercise approval/configuration, fixed field and target validation, read-only access, original receipts/replay, stale/corrupt evidence, same-clock conflict rollback, store failure, missing stages, scope/config replacement, numeric-alert/incident integration and event semantics. Frontend component tests exercise distinct outcomes, stale/context changes, malformed data, escaping, exact preset identities and cockpit freshness.
 
+The focused backend regressions and 31 related frontend component tests pass, as do the frontend type check/build and two service API-contract checks. [Offline Chromium verification](../artifacts/verification/service-diagnostics-browser.json) passes 900/420/320px layouts, native Enter/Space evidence disclosures and distinct observed/missing/stale/context states. It uses the real TSX, application typography and bundled fonts; it does not test hydrated application requests or permissions.
+
+During verification, independent edits were also being made in the shared workspace. The full backend suite reached one failing concurrent log-ingestion test (`TestLogAuthenticationScopeAndQueryAbuse`). The wider frontend suite encountered the new log CSS import in its existing static renderer, and the general API route inventory encountered a concurrent shared-view route/contract mismatch. These failures are outside the service increment; a fully green repository/release is not claimed. Early service and native contract checks used a temporary Go overlay excluding incomplete concurrent log integration; final focused backend checks ran directly against the workspace.
+
 An opt-in native test runs installed **Telegraf 1.40.3** against temporary local DNS and HTTPS fixtures. It passes successful probes, SERVFAIL plus HTTPS 503, and an untrusted certificate; actual JSON field/tag output passes backend admission validation. The lab substitutes an ephemeral DNS port, temporary CA path and file output for operational ingress, and changes no installed collector configuration or service.
 
 ```bash

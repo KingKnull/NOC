@@ -112,13 +112,16 @@ func ensurePrivateDirectory(dir string) error {
 }
 
 func protectedJSON(raw []byte, value any) error {
+	return protectedJSONLimit(raw,value,200000)
+}
+func protectedJSONLimit(raw []byte, value any,tokenLimit int) error {
 	d := json.NewDecoder(bytes.NewReader(raw))
 	d.UseNumber()
 	count := 0
 	var visit func(int) error
 	visit = func(depth int) error {
 		count++
-		if depth > 20 || count > 200000 {
+		if depth > 20 || count > tokenLimit {
 			return fmt.Errorf("protected JSON structure exceeds bound")
 		}
 		token, err := d.Token()

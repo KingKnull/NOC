@@ -110,6 +110,15 @@ test("selected event evidence links to the current incident version and preserve
   await page.getByRole("button", { name: "Read timeline" }).click();
   await expect(page.getByText("Complete authorized timeline")).toBeVisible();
   await page.getByLabel("Investigation reason").fill("Preserve authentication evidence for review.");
+  await page.getByRole("button", { name: "Link to current incident" }).click();
+  await expect.poll(() => calls.some((call) => call.path.endsWith(`/investigations/${incidentID}/link`))).toBe(true);
+  const link = calls.find((call) => call.path.endsWith(`/investigations/${incidentID}/link`))!;
+  expect(link.headers["if-match"]).toBe("5");
+  expect(link.body).toEqual({ event_ids: [eventID], reason: "Preserve authentication evidence for review." });
+  await page.getByRole("button", { name: "Log explorer", exact: true }).click();
+  await page.getByLabel(`Select event ${eventID}`).check();
+  await page.getByRole("button", { name: "Link or preserve evidence" }).click();
+  await page.getByLabel("Investigation reason").fill("Preserve authentication evidence for review.");
   await page.getByLabel("Custody reference").fill("CASE-2026-001");
   await page.getByRole("button", { name: "Preserve original evidence" }).click();
   await expect(page.getByText(/Evidence preserved: evidence-one/)).toBeVisible();
@@ -120,6 +129,7 @@ test("selected event evidence links to the current incident version and preserve
 test("viewer permissions and responsive dashboard preserve accessible controls", async ({ page }) => {
   await installation(page, "viewer");
   await expect(page.getByText("fixture-victorialogs · asynchronous")).toBeVisible();
+  await page.screenshot({ path: "../artifacts/log-intelligence-dashboard-fixture.png", fullPage: true });
   const result = await new AxeBuilder({ page }).include(".log-intelligence").analyze();
   expect(result.violations).toEqual([]);
   for (const width of [1440, 768, 390]) {
@@ -133,4 +143,16 @@ test("viewer permissions and responsive dashboard preserve accessible controls",
   await expect(page.getByRole("button", { name: /Export this page/ })).toHaveCount(0);
   await page.getByRole("button", { name: event.message, exact: true }).click();
   await expect(page.getByRole("button", { name: "Load authorized original" })).toHaveCount(0);
+});
+
+test("storage errors remain visible and failed searches cannot expose retained results", async ({ page }) => {
+  await installation(page);
+  await page.getByRole("button", { name: "Log explorer", exact: true }).click();
+  await page.getByRole("button", { name: "Search stored logs" }).click();
+  await expect(page.getByRole("button", { name: event.message, exact: true })).toBeVisible();
+  await page.route("**/logs/search?**", (route) => route.fulfill({ status: 503, json: { message: "Log store is unavailable." } }));
+  await page.getByLabel("AETHER query", { exact: true }).fill("severity:critical");
+  await page.getByRole("button", { name: "Search stored logs" }).click();
+  await expect(page.getByRole("alert")).toHaveText("Log store is unavailable.");
+  await expect(page.getByRole("button", { name: event.message, exact: true })).toHaveCount(0);
 });

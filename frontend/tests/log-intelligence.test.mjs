@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { loadUI } from "./support/load-ui.mjs";
 
-const { buildLogQuery, logSearchSummary, logOriginalBytes, LogDashboard, LogEventTable, createElement, renderToStaticMarkup } = await loadUI("export { buildLogQuery, logSearchSummary, logOriginalBytes, LogDashboard, LogEventTable } from './src/LogIntelligence';");
+const { buildLogQuery, logSearchSummary, logOriginalBytes, logResponseValid, LogDashboard, LogEventTable, createElement, renderToStaticMarkup } = await loadUI("export { buildLogQuery, logSearchSummary, logOriginalBytes, logResponseValid, LogDashboard, LogEventTable } from './src/LogIntelligence';");
 
 test("log filters preserve quoted source values and exclude unsupported scope fields", () => {
   assert.equal(buildLogQuery('severity:error OR severity:critical', { hostname: 'server \"01\"', source_id: 'source-one', workspace_id: 'foreign', source_ip: '' }), '(severity:error OR severity:critical) AND hostname:"server \\"01\\"" AND source_id:"source-one"');
@@ -16,6 +16,14 @@ test("search summaries distinguish measured totals, page counts and completeness
 
 test("original-byte decoding preserves binary evidence", () => {
   assert.deepEqual([...logOriginalBytes({ raw_base64: '/wAK' })], [255, 0, 10]);
+});
+
+test("malformed backend replies cannot become valid event, health or query evidence", () => {
+  for (const path of ['/logs/search?q=*', '/logs/analytics/overview', '/logs/health', '/logs/events/event-one', '/logs/investigations/incident-one']) {
+    assert.equal(logResponseValid(path, null), false);
+    assert.equal(logResponseValid(path, { items: [] }), false);
+  }
+  assert.equal(logResponseValid('/logs/search?q=*', { events: [], count: 0, complete: true, as_of: '2026-11-14T10:00:00Z' }), true);
 });
 
 test("event messages and source names render as escaped untrusted content", () => {

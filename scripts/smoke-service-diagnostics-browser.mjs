@@ -65,6 +65,7 @@ try {
     await new Promise((resolve) => setTimeout(resolve, 50));
   }
   assert.equal(await evaluate("document.querySelectorAll('.service-diagnostics').length"), 3);
+  await evaluate("document.fonts.ready");
   const checks = [];
   for (const width of [900, 420, 320]) {
     await call("Emulation.setDeviceMetricsOverride", { width, height: 1600, deviceScaleFactor: 1, mobile: width < 640 }, session);

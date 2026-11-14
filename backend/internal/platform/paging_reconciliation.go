@@ -152,7 +152,7 @@ func (t *Tx) eligibleFinalDelivery(ctx context.Context, o Object, m Membership) 
 		return err
 	}
 	for _, window := range windows {
-		if Str(window, "asset_id") == Str(alert, "asset_id") && maintenanceActive(window, t.now) {
+		if eventSignalKind(Str(alert, "signal_kind")) != "security" && Str(window, "asset_id") == Str(alert, "asset_id") && maintenanceActive(window, t.now) {
 			return ErrConflict
 		}
 	}
