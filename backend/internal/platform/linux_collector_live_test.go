@@ -308,6 +308,7 @@ func TestLinuxCollectorReliabilityLiveInstalledComponents(t *testing.T) {
 		return true
 	})
 	verified := []string{}
+	units := Object{}
 	for _, measurement := range linuxCollectorRequired {
 		metric := "telegraf_" + measurement.name + "_" + measurement.field
 		result := call(operator, "GET", connectorPath+"/telemetry?metric="+metric, nil, 0, 200)
@@ -315,8 +316,9 @@ func TestLinuxCollectorReliabilityLiveInstalledComponents(t *testing.T) {
 			t.Fatal("scoped Linux host query unavailable")
 		}
 		verified = append(verified, metric)
+		units[metric] = measurement.unit
 	}
-	monitoringLoopEvidence(t, "store_query", Object{"verified_metrics": verified, "exact_source_samples_present": true, "value_relative_tolerance": 1e-12, "value_absolute_tolerance": 1e-12, "export_sha256": HashToken(string(exportRaw)), "export_samples": len(exportedSamples)})
+	monitoringLoopEvidence(t, "store_query", Object{"verified_metrics": verified, "verified_units": units, "exact_source_samples_present": true, "value_relative_tolerance": 1e-12, "value_absolute_tolerance": 1e-12, "export_sha256": HashToken(string(exportRaw)), "export_samples": len(exportedSamples)})
 	monitoringLoopCall(t, ctx, client, api.URL, monitoringLoopActor{}, "POST", ingress, json.RawMessage(originals[0]), 0, "incorrect-lab-token", 401)
 	var poisoned TelegrafBatch
 	if json.Unmarshal(originals[0], &poisoned) != nil {
@@ -404,7 +406,7 @@ func linuxCollectorFields(frames []Object) bool {
 				if metric.Name != field.name {
 					continue
 				}
-				if _, numeric, err := numericTelegrafValue(metric.Fields[field.field]); numeric && err == nil && metric.Timestamp > 0 {
+				if value, numeric, err := numericTelegrafValue(metric.Fields[field.field]); numeric && err == nil && metric.Timestamp > 0 && value >= 0 && (field.unit != "percent" || value <= 100) {
 					seen[field.name] = true
 				}
 			}

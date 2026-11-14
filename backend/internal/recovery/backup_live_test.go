@@ -5,7 +5,6 @@ import (
 	"crypto/ed25519"
 	"crypto/rand"
 	"encoding/hex"
-	"fmt"
 	"io"
 	"net/url"
 	"os"
@@ -206,26 +205,12 @@ func TestBackupLivePGXExportedSnapshotRestoreAndTamper(t *testing.T) {
 		}
 		restoreArchive = filepath.Join(recovered.Directory, "database.dump")
 	})
-	cfg, err := pgx.ParseConfig(dsns[targetName])
+	toolEnvironment, err := PostgresToolEnv(dsns[targetName])
 	if err != nil {
 		t.Fatal(err)
 	}
-	quote := func(v string) string {
-		return "'" + strings.ReplaceAll(strings.ReplaceAll(v, "\\", "\\\\"), "'", "\\'") + "'"
-	}
-	service := "[noc_test_restore]\nhost=" + quote(cfg.Host) + "\nport=" + fmt.Sprint(cfg.Port) + "\nuser=" + quote(cfg.User) + "\npassword=" + quote(cfg.Password) + "\ndbname=" + quote(targetName) + "\n"
-	q := u.Query()
-	for _, k := range []string{"sslmode", "sslrootcert", "sslcert", "sslkey"} {
-		if v := q.Get(k); v != "" {
-			service += k + "=" + quote(v) + "\n"
-		}
-	}
-	servicePath := filepath.Join(t.TempDir(), "pg_service.conf")
-	if err = os.WriteFile(servicePath, []byte(service), 0600); err != nil {
-		t.Fatal(err)
-	}
-	restore := exec.CommandContext(ctx, pgTool(bin, "pg_restore"), "--dbname=service=noc_test_restore", "--single-transaction", "--exit-on-error", "--no-owner", "--no-privileges", restoreArchive)
-	restore.Env = append(os.Environ(), "PGSERVICEFILE="+servicePath)
+	restore := exec.CommandContext(ctx, pgTool(bin, "pg_restore"), "--dbname="+targetName, "--single-transaction", "--exit-on-error", "--no-owner", "--no-privileges", restoreArchive)
+	restore.Env = toolEnvironment
 	restore.Stdout = io.Discard
 	restore.Stderr = io.Discard
 	if err = restore.Run(); err != nil {

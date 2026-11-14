@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/url"
+	"noc.local/platform/internal/dbschema"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -106,7 +107,7 @@ func TestPreservationLivePGXCurrentHoldsSharedSnapshotRawRestoreAndTamper(t *tes
 		execSource("INSERT INTO workspaces(id,name) VALUES($1,$2)", ws, name)
 		execSource("INSERT INTO memberships(user_id,workspace_id,role) VALUES($1,$2,'admin')", owner, ws)
 		execSource("INSERT INTO audit_records(workspace_id,id,actor,action,resource_id,data) VALUES($1,$2,'fixture','preservation.original','original','{\"original_evidence\":\"retained raw content\"}')", ws, ID())
-		at := Stamp(time.Now())
+		at := Stamp(time.Now().UTC().Truncate(time.Microsecond))
 		hold := evidence.Record{"id": ID(), "version": 1, "state": "active", "target_kind": "workspace", "target_id": ws, "case_ref": "LOCAL-PRESERVE-20", "reason": "Preserve complete evidence", "placed_by": owner, "placed_at": at, "created_at": at, "updated_at": at}
 		if n == 1 {
 			hold["target_kind"] = "incident"
@@ -115,7 +116,7 @@ func TestPreservationLivePGXCurrentHoldsSharedSnapshotRawRestoreAndTamper(t *tes
 			execSource("INSERT INTO incident_updates(workspace_id,id,incident_id,author,audience,body) VALUES($1,$2,$3,'Content owner','restricted','Original held private note')", ws, note, incident)
 		}
 		execSource("INSERT INTO retention_holds(workspace_id,id,data,version) VALUES($1,$2,$3,1)", ws, evidence.Text(hold, "id"), Marshal(hold))
-		p := evidence.Payload{SchemaVersion: 1, DatabaseSchema: 20, InstallationID: iid, CaptureID: ID(), CapturedAt: at, CapturedBy: owner, Reason: "Full current preservation checkpoint", SourceCursor: 0, Workspace: evidence.Workspace{ID: ws, Name: name, State: "active", Version: 1}, Members: []evidence.Member{{UserID: owner, IdentityHash: evidence.IdentityHash("local", "content-owner"), Active: true, Role: "admin", Sites: []string{}}}, Credentials: []evidence.Credential{}, Policies: []evidence.Record{}, Holds: []evidence.Record{hold}, Runs: []evidence.Record{}, History: []evidence.Record{}, Ledger: []evidence.Record{}}
+		p := evidence.Payload{SchemaVersion: 1, DatabaseSchema: dbschema.Current, InstallationID: iid, CaptureID: ID(), CapturedAt: at, CapturedBy: owner, Reason: "Full current preservation checkpoint", SourceCursor: 0, Workspace: evidence.Workspace{ID: ws, Name: name, State: "active", Version: 1}, Members: []evidence.Member{{UserID: owner, IdentityHash: evidence.IdentityHash("local", "content-owner"), Active: true, Role: "admin", Sites: []string{}}}, Credentials: []evidence.Credential{}, Policies: []evidence.Record{}, Holds: []evidence.Record{hold}, Runs: []evidence.Record{}, History: []evidence.Record{}, Ledger: []evidence.Record{}}
 		captured, err := evidence.NewSource(p)
 		if err != nil {
 			t.Fatal(err)
@@ -199,35 +200,15 @@ func TestPreservationLivePGXCurrentHoldsSharedSnapshotRawRestoreAndTamper(t *tes
 		t.Fatal("failed current source left complete/partial archive")
 	}
 	execSource("UPDATE memberships SET role='admin' WHERE workspace_id=$1 AND user_id=$2", firstWorkspace, owner)
-	config, err := pgx.ParseConfig(dsns[names[1]])
-	if err != nil {
-		t.Fatal(err)
-	}
-	quote := func(s string) string {
-		return "'" + strings.ReplaceAll(strings.ReplaceAll(s, "\\", "\\\\"), "'", "\\'") + "'"
-	}
-	service := "[noc_preservation_restore]\nhost=" + quote(config.Host) + "\nport=" + fmt.Sprint(config.Port) + "\nuser=" + quote(config.User) + "\npassword=" + quote(config.Password) + "\ndbname=" + quote(names[1]) + "\n"
-	for _, field := range []string{"sslmode", "sslrootcert", "sslcert", "sslkey"} {
-		if value := u.Query().Get(field); value != "" {
-			service += field + "=" + quote(value) + "\n"
+	for _, name := range names[1:] {
+		toolEnvironment, err := recovery.PostgresToolEnv(dsns[name])
+		if err != nil {
+			t.Fatal(err)
 		}
-	}
-	service += "[noc_preservation_reference]\n" + strings.ReplaceAll(strings.SplitN(service, "\n", 2)[1], quote(names[1]), quote(names[2]))
-	servicePath := filepath.Join(t.TempDir(), "pg_service.conf")
-	if err = os.WriteFile(servicePath, []byte(service), 0600); err != nil {
-		t.Fatal(err)
-	}
-	for _, serviceName := range []string{"noc_preservation_restore", "noc_preservation_reference"} {
-		restore := exec.CommandContext(ctx, filepath.Join(bin, "pg_restore"), "--dbname=service="+serviceName, "--single-transaction", "--exit-on-error", "--no-owner", "--no-privileges", filepath.Join(directory, "database.dump"))
-		for _, value := range os.Environ() {
-			if !strings.HasPrefix(value, "PG") {
-				restore.Env = append(restore.Env, value)
-			}
-		}
-		restore.Env = append(restore.Env, "PGSERVICEFILE="+servicePath)
-		restore.Stdout = io.Discard
-		restore.Stderr = io.Discard
-		if err = restore.Run(); err != nil {
+		restore := exec.CommandContext(ctx, filepath.Join(bin, "pg_restore"), "--dbname="+name, "--single-transaction", "--exit-on-error", "--no-owner", "--no-privileges", filepath.Join(directory, "database.dump"))
+		restore.Env = toolEnvironment
+		restore.Stdout, restore.Stderr = io.Discard, io.Discard
+		if err := restore.Run(); err != nil {
 			t.Fatal("disposable full preservation pg_restore failed")
 		}
 	}
@@ -273,7 +254,7 @@ func TestPreservationLivePGXCurrentHoldsSharedSnapshotRawRestoreAndTamper(t *tes
 		// The actual raw backup/restores are exercised. Storage identity is a
 		// separately labeled signed fixture: no encryption/custody is executed.
 		storagePub, storagePriv, _ := ed25519.GenerateKey(rand.Reader)
-		storageSource := recovery.StorageSource{SchemaVersion: 1, Kind: "noc.encrypted-backup-source", ID: ID(), InstallationID: captured.Backup.InstallationID, DatabaseSchema: 20, BackupID: captured.Backup.ID, BackupManifestSHA256: b.SHA256, ArchiveSHA256: captured.Backup.ArchiveSHA256, ArchiveSize: captured.Backup.ArchiveSize, CiphertextSHA256: evidence.Hash([]byte("metadata fixture; no encryption")), CiphertextSize: 100, Encryption: recovery.StorageEncryption, StorageKeyID: evidence.Hash([]byte("metadata fixture key identity")), ProtectedAt: Stamp(time.Now()), ProtectedBy: "live_raw_reference_fixture", Reason: "Storage assertion fixture only"}
+		storageSource := recovery.StorageSource{SchemaVersion: 1, Kind: "noc.encrypted-backup-source", ID: ID(), InstallationID: captured.Backup.InstallationID, DatabaseSchema: dbschema.Current, BackupID: captured.Backup.ID, BackupManifestSHA256: b.SHA256, ArchiveSHA256: captured.Backup.ArchiveSHA256, ArchiveSize: captured.Backup.ArchiveSize, CiphertextSHA256: evidence.Hash([]byte("metadata fixture; no encryption")), CiphertextSize: 100, Encryption: recovery.StorageEncryption, StorageKeyID: evidence.Hash([]byte("metadata fixture key identity")), ProtectedAt: Stamp(time.Now()), ProtectedBy: "live_raw_reference_fixture", Reason: "Storage assertion fixture only"}
 		storageRaw, err := recovery.SealStorage(storageSource, storagePriv, time.Now())
 		if err != nil {
 			t.Fatal(err)

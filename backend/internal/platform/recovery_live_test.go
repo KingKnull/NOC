@@ -111,7 +111,7 @@ func TestRecoveryLivePGXQuarantineAccessRollbackAndRetry(t *testing.T) {
 	}
 	snapshot := snapshots[0]
 	exec("INSERT INTO inventory_snapshots(workspace_id,id,connector_id,scope_hash,observed_at,expected_count,state,completed_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8)", p.Workspace.ID, oldBatch.SnapshotID, f.connector, oldBatch.ScopeHash, Stamp(oldBatch.ObservedAt), oldBatch.ExpectedCount, Str(snapshot, "state"), Str(snapshot, "completed_at"))
-	exec("INSERT INTO inventory_batches(workspace_id,snapshot_id,connector_id,batch_index,payload_hash,items) VALUES($1,$2,$3,0,$4,$5)", p.Workspace.ID, oldBatch.SnapshotID, f.connector, HashToken(string(Marshal(oldBatch))), Marshal(oldBatch.Items))
+	exec("INSERT INTO inventory_batches(workspace_id,snapshot_id,connector_id,batch_index,payload_hash,items) VALUES($1,$2,$3,0,$4,$5)", p.Workspace.ID, oldBatch.SnapshotID, f.connector, Str(objectRows(snapshot, "batches")[0], "payload_hash"), Marshal(oldBatch.Items))
 	for _, m := range p.Members {
 		f.auth.mu.Lock()
 		user := f.auth.Users[m.UserID]
