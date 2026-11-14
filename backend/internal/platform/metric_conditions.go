@@ -36,7 +36,7 @@ type MetricConditionRule struct {
 }
 
 func conditionIdentityTag(key string) bool {
-	return telemetryTagAllow[key] && key != "result" && key != "status_code"
+	return telemetryTagAllow[key] && key != "result" && key != "status_code" && key != "rcode" && key != "verification"
 }
 func parseMetricConditions(text, template string) ([]MetricConditionRule, error) {
 	if len(text) > 16000 {

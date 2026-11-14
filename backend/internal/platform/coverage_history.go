@@ -27,13 +27,17 @@ func observationReceiptResponse(receipt Object) Object {
 
 func coverageHistoryItem(receipt Object) Object {
 	observation := monitoringProfile(receipt, "observation")
-	return Object{"receipt_id": Str(receipt, "receipt_id"), "source_observation_id": Str(receipt, "source_observation_id"),
+	result := Object{"receipt_id": Str(receipt, "receipt_id"), "source_observation_id": Str(receipt, "source_observation_id"),
 		"check_key": Str(observation, "check_key"), "source_status": Str(observation, "status"), "disposition": Str(receipt, "disposition"), "code": Str(receipt, "code"),
 		"sampled_at": Str(observation, "sampled_at"), "observed_at": Str(observation, "observed_at"), "received_at": Str(receipt, "received_at"),
 		"profile_revision": Num(receipt, "profile_revision"), "profile_definition_hash": Str(receipt, "profile_definition_hash"),
 		"collector_definition_hash": Str(receipt, "collector_definition_hash"),
 		"expected_check":            receipt["expected_check"], "max_age_seconds": Num(receipt, "max_age_seconds"),
 		"template_id": Str(receipt, "template_id"), "template_revision": Num(receipt, "template_revision")}
+	if probe := monitoringProfile(receipt, "diagnostic"); probe != nil {
+		result["diagnostic"] = publicProbeEvidence(probe)
+	}
+	return result
 }
 
 func (t *Tx) coverageHistoryPage(ctx context.Context, asset string, m Membership, cursor, check string, limit int) (Object, error) {

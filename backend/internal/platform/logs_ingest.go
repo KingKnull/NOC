@@ -1,0 +1,286 @@
+package platform
+
+import (
+	"context"
+	"crypto/sha256"
+	"crypto/subtle"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net"
+	"net/http"
+	"noc.local/platform/internal/logintel"
+	"strings"
+	"time"
+)
+
+type LogInput struct {
+	EventID    string          `json:"event_id"`
+	RawMessage string          `json:"raw_message"`
+	Event      json.RawMessage `json:"event,omitempty"`
+}
+type logBatch struct {
+	SourceID   string          `json:"source_id"`
+	Events     []LogInput      `json:"events,omitempty"`
+	EventID    string          `json:"event_id,omitempty"`
+	RawMessage string          `json:"raw_message,omitempty"`
+	Event      json.RawMessage `json:"event,omitempty"`
+}
+
+func logEventID(ws, source, id string) string {
+	sum := sha256.Sum256([]byte(ws + "\x00" + source + "\x00" + id))
+	b := sum[:16]
+	b[6] = (b[6] & 15) | 0x50
+	b[8] = (b[8] & 63) | 0x80
+	x := hex.EncodeToString(b)
+	return fmt.Sprintf("%s-%s-%s-%s-%s", x[:8], x[8:12], x[12:16], x[16:20], x[20:])
+}
+func (s *Server) logCredential(ctx context.Context, source, token string) (string, string, error) {
+	if !validID.MatchString(source) || token == "" || len(token) > 128 {
+		return "", "", ErrNotFound
+	}
+	hash := HashToken(token)
+	var ws, stored string
+	var active bool
+	if s.Store.Pool != nil {
+		err := s.Store.Pool.QueryRow(ctx, "SELECT workspace_id,token_hash,active FROM connector_credentials WHERE connector_id=$1", source).Scan(&ws, &stored, &active)
+		if err != nil {
+			return "", "", ErrNotFound
+		}
+	} else {
+		s.mu.Lock()
+		c, ok := s.credential[source]
+		s.mu.Unlock()
+		ws, stored, active = c.WS, c.Hash, ok
+	}
+	if !active || subtle.ConstantTimeCompare([]byte(stored), []byte(hash)) != 1 {
+		return "", "", ErrNotFound
+	}
+	return ws, hash, nil
+}
+func logRedactions(source Object) ([]logintel.RedactionRule, error) {
+	// Default masking affects search records; byte-exact originals remain encrypted.
+	rules := []logintel.RedactionRule{{Name: "credential assignments", Pattern: `(?i)(password|passwd|secret|token|authorization|api[_-]?key)\s*[:=]\s*[^\s,;]+`, Replacement: "[REDACTED]"}, {Name: "bearer", Pattern: `(?i)Bearer\s+[a-z0-9._~+/-]+=*`, Replacement: "Bearer [REDACTED]"}}
+	if value, ok := source["redactions"]; ok {
+		var extra []logintel.RedactionRule
+		if err := json.Unmarshal(Marshal(value), &extra); err != nil || len(extra) > 32 {
+			return nil, fmt.Errorf("invalid masking configuration")
+		}
+		rules = append(rules, extra...)
+	}
+	return rules, nil
+}
+func (s *Server) acceptLog(ctx context.Context, ws, sourceID, credentialHash, peer string, input LogInput) (Object, error) {
+	if len(input.EventID) > 256 || input.EventID == "" || strings.ContainsAny(input.EventID, "\r\n\x00") {
+		return nil, fmt.Errorf("event_id must be a bounded stable producer identity")
+	}
+	raw := []byte(input.RawMessage)
+	if len(input.Event) > 0 {
+		if len(raw) > 0 {
+			return nil, fmt.Errorf("supply raw_message or event")
+		}
+		raw = input.Event
+	}
+	if len(raw) < 1 || len(raw) > 65536 {
+		return nil, fmt.Errorf("log event must contain 1 to 65536 bytes")
+	}
+	id := logEventID(ws, sourceID, input.EventID)
+	payloadHash := HashToken(string(raw))
+	var source, receipt Object
+	err := s.Store.With(ctx, ws, func(t *Tx) error {
+		if err := t.RequireActive(ctx); err != nil {
+			return err
+		}
+		var err error
+		source, err = t.logGet(ctx, "source", sourceID)
+		if err != nil {
+			return err
+		}
+		if Str(source, "state") != "enabled" {
+			return ErrNotFound
+		}
+		if credentialHash != "" {
+			if err = s.collectorCredentialCurrent(ctx, t, sourceID, credentialHash); err != nil {
+				return err
+			}
+		}
+		old, err := t.logGet(ctx, "receipt", id)
+		if err == nil {
+			if Str(old, "payload_sha256") != payloadHash || Str(old, "source_id") != sourceID {
+				return ErrIdempotency
+			}
+			receipt = old
+			return nil
+		}
+		if err != ErrNotFound {
+			return err
+		}
+		if err = t.reserveLogAdmission(ctx, sourceID, len(raw)); err != nil {
+			return err
+		}
+		receipt = NewObject(t.now, Object{"id": id, "site": Str(source, "site"), "source_id": sourceID, "producer_event_id_sha256": HashToken(input.EventID), "payload_sha256": payloadHash, "state": "staged", "source_version": Num(source, "version"), "due_at": Stamp(t.now), "attempts": 0})
+		receipt["id"] = id
+		return t.logPut(ctx, "receipt", receipt, 0)
+	})
+	if err != nil {
+		return nil, err
+	}
+	if Str(receipt, "state") == "indexed" || Str(receipt, "state") == "accepted" {
+		return Object{"event_id": id, "receipt_id": id, "state": Str(receipt, "state"), "duplicate": true}, nil
+	}
+	location := time.UTC
+	if name := Str(source, "timezone"); name != "" {
+		location, err = time.LoadLocation(name)
+		if err != nil {
+			return nil, fmt.Errorf("invalid source timezone")
+		}
+	}
+	rules, err := logRedactions(source)
+	if err != nil {
+		return nil, err
+	}
+	at, _ := time.Parse(time.RFC3339Nano, Str(receipt, "created_at"))
+	e, err := logintel.Normalize(raw, logintel.NormalizeOptions{EventID: id, WorkspaceID: ws, Site: Str(source, "site"), SourceID: sourceID, SourceName: Str(source, "name"), SourceType: Str(source, "source_type"), AssetID: Str(source, "asset_id"), PeerIP: peer, ReceivedAt: at, Location: location, MaxClockSkew: 2 * time.Minute, Redactions: rules})
+	if err != nil {
+		return nil, err
+	}
+	stored, duplicate, err := s.Logs.Journal.Put(ctx, e)
+	if err != nil {
+		return nil, err
+	}
+	err = s.Store.With(ctx, ws, func(t *Tx) error {
+		current, err := t.logGet(ctx, "source", sourceID)
+		if err != nil {
+			return err
+		}
+		if Str(current, "state") != "enabled" || Num(current, "version") != Num(source, "version") {
+			return ErrConflict
+		}
+		if credentialHash != "" {
+			if err = s.collectorCredentialCurrent(ctx, t, sourceID, credentialHash); err != nil {
+				return err
+			}
+		}
+		receipt, err = t.logGet(ctx, "receipt", id)
+		if err != nil {
+			return err
+		}
+		if Str(receipt, "state") != "staged" {
+			return nil
+		}
+		receipt["state"], receipt["parse_status"], receipt["raw_sha256"] = "accepted", stored.ParseStatus, stored.RawSHA256
+		if err = t.logPut(ctx, "receipt", receipt, Num(receipt, "version")); err != nil {
+			return err
+		}
+		current["last_received_at"] = Stamp(t.now)
+		current["received_events"] = Num(current, "received_events") + 1
+		if stored.ParseStatus == "failed" {
+			current["parsing_failures"] = Num(current, "parsing_failures") + 1
+		}
+		if err = t.logPut(ctx, "source", current, Num(current, "version")); err != nil {
+			return err
+		}
+		return t.Audit(ctx, "collector:"+sourceID, "logs.accepted", id, Object{"source_id": sourceID, "parse_status": stored.ParseStatus, "raw_sha256": stored.RawSHA256})
+	})
+	if err != nil {
+		return nil, err
+	}
+	return Object{"event_id": id, "receipt_id": id, "state": "accepted", "duplicate": duplicate, "parse_status": stored.ParseStatus}, nil
+}
+func (t *Tx) reserveLogAdmission(ctx context.Context, source string, bytes int) error {
+	limits := []TelemetryCapacityLimits{{SamplesPerSecond: 5000, SampleBurst: 10000, BytesPerSecond: 8 << 20, ByteBurst: 16 << 20}, {SamplesPerSecond: 1000, SampleBurst: 2000, BytesPerSecond: 2 << 20, ByteBurst: 4 << 20}}
+	keys := []string{"logs:workspace", "logs:source:" + source}
+	buckets := make([]telemetryBucket, 2)
+	for i, key := range keys {
+		old, err := t.telemetryBucket(ctx, key)
+		if err != nil {
+			return err
+		}
+		b, limited, err := prepareTelemetryBucket(old, "logs-admission-v1", limits[i], t.now, 1, int64(bytes))
+		if err != nil {
+			return err
+		}
+		if limited != nil {
+			return limited
+		}
+		buckets[i] = b
+	}
+	for i, key := range keys {
+		if err := t.putTelemetryBucket(ctx, key, buckets[i]); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+func (s *Server) ingestLogs(w http.ResponseWriter, r *http.Request) {
+	if s.Logs == nil {
+		problem(w, 503, "logs_unconfigured", "Configure the local log store and protected spool first.")
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
+	defer cancel()
+	r = r.WithContext(ctx)
+	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
+	var body logBatch
+	if err := decode(r, &body); err != nil {
+		problem(w, 400, "invalid_log_batch", err.Error())
+		return
+	}
+	header := r.Header.Get("Authorization")
+	if !strings.HasPrefix(header, "Bearer ") {
+		problem(w, 401, "invalid_source", "Log source authentication failed.")
+		return
+	}
+	ws, hash, err := s.logCredential(ctx, body.SourceID, strings.TrimPrefix(header, "Bearer "))
+	if err != nil {
+		problem(w, 401, "invalid_source", "Log source authentication failed.")
+		return
+	}
+	inputs := body.Events
+	if len(inputs) == 0 {
+		inputs = []LogInput{{EventID: body.EventID, RawMessage: body.RawMessage, Event: body.Event}}
+	} else if body.EventID != "" || body.RawMessage != "" || len(body.Event) > 0 {
+		problem(w, 400, "invalid_log_batch", "Do not mix single-event and batch fields.")
+		return
+	}
+	if len(inputs) > 256 {
+		problem(w, 400, "invalid_log_batch", "At most 256 events are accepted per batch.")
+		return
+	}
+	peer, _, _ := net.SplitHostPort(r.RemoteAddr)
+	items := []Object{}
+	accepted := 0
+	for i, input := range inputs {
+		receipt, err := s.acceptLog(ctx, ws, body.SourceID, hash, peer, input)
+		if err != nil {
+			code := "invalid_event"
+			retry := false
+			if errors.Is(err, logintel.ErrIdentityConflict) || errors.Is(err, ErrIdempotency) {
+				code = "identity_conflict"
+			} else if errors.Is(err, logintel.ErrCapacity) {
+				code = "capacity_exhausted"
+				retry = true
+			} else {
+				var limited *telemetryCapacityError
+				if errors.As(err, &limited) {
+					code = "rate_limited"
+					retry = true
+				} else if err == ErrConflict || err == ErrNotFound || errors.Is(err, ErrWorkspaceInactive) {
+					code = "source_unavailable"
+					retry = true
+				}
+			}
+			items = append(items, Object{"index": i, "state": "rejected", "code": code, "retryable": retry})
+			continue
+		}
+		receipt["index"] = i
+		items = append(items, receipt)
+		accepted++
+	}
+	status := 202
+	if accepted != len(inputs) {
+		status = 207
+	}
+	respond(w, status, Object{"items": items, "accepted": accepted, "rejected": len(inputs) - accepted, "acceptance": "encrypted durable journal and committed receipt; search indexing is asynchronous"})
+}

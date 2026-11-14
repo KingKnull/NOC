@@ -22,6 +22,7 @@ const sharedViewVersionLimit = 200
 var errSharedViewInput = errors.New("invalid shared view definition")
 var errSharedViewName = errors.New("shared view name already exists")
 var errSharedViewBudget = errors.New("shared view budget exceeded")
+var errSharedViewOwner = errors.New("owner cannot manage sharing scope")
 
 type SharedViewDefinition struct {
 	SchemaVersion int    `json:"schema_version"`
@@ -35,7 +36,7 @@ type SharedViewDefinition struct {
 
 func (d SharedViewDefinition) validate() error {
 	known := tableOK(d.View) || d.View == "overview"
-	for _, view := range []string{"audit", "platform", "quarantine", "lifecycle", "retention", "reports"} {
+	for _, view := range []string{"audit", "platform", "quarantine", "lifecycle", "retention", "reports", "metrics"} {
 		known = known || d.View == view
 	}
 	if d.SchemaVersion != 1 || !known || len(d.Search) > 256 || !utf8.ValidString(d.Search) || strings.ContainsRune(d.Search, 0) ||
@@ -73,6 +74,10 @@ func sharedViewEditable(m Membership, p Principal, row Object) bool {
 	return m.State == "active" && allowed(m, "write") && sharedViewVisible(m, row) &&
 		(Str(row, "site") != "" || len(m.Sites) == 0) && (Str(row, "owner_id") == p.ID || allowed(m, "configure"))
 }
+func sharedViewOwnerEligible(m Membership, site string) bool {
+	return m.State == "active" && allowed(m, "write") &&
+		((site == "" && len(m.Sites) == 0) || (site != "" && visible(m, Object{"site": site})))
+}
 func sharedViewDestination(m Membership, d SharedViewDefinition) bool {
 	switch d.View {
 	case "retention":
@@ -87,12 +92,19 @@ func sharedViewDestination(m Membership, d SharedViewDefinition) bool {
 		return true
 	}
 }
-func sharedViewDefinition(row Object) (SharedViewDefinition, error) {
+func parseSharedViewDefinition(raw []byte) (SharedViewDefinition, error) {
 	var d SharedViewDefinition
-	if evidence.Strict(Marshal(row["definition"]), &d) != nil || d.validate() != nil {
+	var fields Object
+	if evidence.Strict(raw, &d) != nil || evidence.Strict(raw, &fields) != nil || len(fields) != 7 || d.validate() != nil {
+		return d, errSharedViewInput
+	}
+	if _, ok := fields["search"].(string); !ok {
 		return d, errSharedViewInput
 	}
 	return d, nil
+}
+func sharedViewDefinition(row Object) (SharedViewDefinition, error) {
+	return parseSharedViewDefinition(Marshal(row["definition"]))
 }
 func (t *Tx) sharedViewMembership(ctx context.Context, p Principal, retained bool) (Membership, error) {
 	m := Membership{ID: t.WS}
@@ -240,6 +252,10 @@ func sharedViewProjection(row Object, m Membership, p Principal) Object {
 }
 func sharedViewProblem(w http.ResponseWriter, err error) {
 	var sqlError *pgconn.PgError
+	if errors.Is(err, errSharedViewOwner) {
+		problem(w, 400, "view_owner_scope", "The current owner cannot manage the new sharing scope. Transfer ownership first.")
+		return
+	}
 	if errors.Is(err, errSharedViewInput) {
 		problem(w, 400, "invalid_shared_view", "Supply a version-1 view with supported exact query/layout fields and bounded text.")
 		return
@@ -311,6 +327,19 @@ func (s *Server) sharedViews(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
+	// Reading a mutation body may outlive the original session. Reload session
+	// authority before the transaction locks current user and membership rows.
+	if r.Method != "GET" {
+		current, _, permitted := s.scope(w, r, permission)
+		if !permitted {
+			return
+		}
+		if current.ID != p.ID {
+			problem(w, 401, "unauthenticated", "The view session changed. Sign in again.")
+			return
+		}
+		p = current
+	}
 	var result Object
 	err := s.Store.With(r.Context(), r.PathValue("ws"), func(t *Tx) error {
 		m, err := t.sharedViewMembership(r.Context(), p, r.Method == "GET")
@@ -337,7 +366,10 @@ func (s *Server) sharedViews(w http.ResponseWriter, r *http.Request) {
 		var row Object
 		if id != "" {
 			row, err = t.sharedViewGet(r.Context(), id)
-			if err != nil || !sharedViewVisible(m, row) {
+			if err != nil {
+				return err
+			}
+			if !sharedViewVisible(m, row) {
 				return ErrNotFound
 			}
 			if r.Method == "GET" {
@@ -375,6 +407,13 @@ func (s *Server) sharedViews(w http.ResponseWriter, r *http.Request) {
 			if !allowed(m, "configure") {
 				return ErrNotFound
 			}
+			targetMembership, memberErr := t.sharedViewMembership(r.Context(), Principal{ID: Str(body, "owner_id")}, false)
+			if memberErr != nil {
+				return memberErr
+			}
+			if !sharedViewOwnerEligible(targetMembership, Str(row, "site")) {
+				return ErrNotFound
+			}
 			owner, err := t.PagingMember(r.Context(), Str(body, "owner_id"), Str(row, "site"))
 			if err != nil {
 				return err
@@ -394,9 +433,18 @@ func (s *Server) sharedViews(w http.ResponseWriter, r *http.Request) {
 			if site != "" && !visible(m, Object{"site": site}) {
 				return ErrNotFound
 			}
-			var d SharedViewDefinition
-			if evidence.Strict([]byte(Str(body, "definition_json")), &d) != nil || d.validate() != nil {
-				return errSharedViewInput
+			if row != nil && site != Str(row, "site") {
+				ownerMembership, ownerErr := t.sharedViewMembership(r.Context(), Principal{ID: Str(row, "owner_id")}, false)
+				if ownerErr != nil {
+					return ownerErr
+				}
+				if !sharedViewOwnerEligible(ownerMembership, site) {
+					return errSharedViewOwner
+				}
+			}
+			d, definitionErr := parseSharedViewDefinition([]byte(Str(body, "definition_json")))
+			if definitionErr != nil {
+				return definitionErr
 			}
 			if !sharedViewDestination(m, d) {
 				return ErrNotFound
@@ -476,7 +524,10 @@ func (s *Server) sharedViewHistory(w http.ResponseWriter, r *http.Request) {
 			return err
 		}
 		current, err := t.sharedViewGet(r.Context(), r.PathValue("id"))
-		if err != nil || !sharedViewVisible(m, current) {
+		if err != nil {
+			return err
+		}
+		if !sharedViewVisible(m, current) {
 			return ErrNotFound
 		}
 		items := []Object{}

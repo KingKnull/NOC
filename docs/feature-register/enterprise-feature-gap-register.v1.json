@@ -46,7 +46,8 @@
     "Watchdog readiness now requires challenge-v1 freshness. Gateway/separate-host commissioning remains open and TLS/nonce evidence cannot establish service recovery or collector truth.",
     "TanStack, Radix/Tailwind/ECharts, chi/sqlc/goose, Redis HA and other architecture-table choices must not be mistaken for current application dependencies or deployed services.",
     "The 14 November decision audit confirms migrations through 021, but Go backup/census/proof/reconciliation checks still require schema 020 while updated SQL recovery gates require 021. Recovery rows remain partial pending compatibility implementation and genuine current-schema restore evidence.",
-    "14 November source increment: REP-006 acknowledgement cohorts and REP-007 separately reviewed restoration/resolution outcomes are now partial implementations with scoped API/console/exports. Full installed qualification remains open; later verification is deferred by user instruction."
+    "14 November source increment: REP-006 acknowledgement cohorts and REP-007 separately reviewed restoration/resolution outcomes are now partial implementations with scoped API/console/exports. Full installed qualification remains open; later verification is deferred by user instruction.",
+    "14 November shared-view increment: UI-007 now has governed workspace/site definitions and a retained version lifecycle. Current source schema is 022; matching migration/grants/rollout and verification remain deferred."
   ],
   "lab_candidate": {
     "status": "Unqualified local authoring/lab candidate",
@@ -24002,7 +24003,10 @@
         "frontend/src/collectorEvidence.ts",
         "frontend/tests/collector-evidence.test.mjs",
         "frontend/tests/support/browser-collector.tsx",
-        "scripts/smoke-collector-evidence.mjs"
+        "scripts/smoke-collector-evidence.mjs",
+        "backend/internal/platform/shared_views.go",
+        "frontend/src/SharedQueueViews.tsx",
+        "docs/SHARED_VIEWS.md"
       ],
       "implementation_evidence_note": "Source and test references establish the named foundation only; installed acceptance is unproven.",
       "evidence_required_to_complete": [
@@ -24083,7 +24087,10 @@
         "frontend/src/collectorEvidence.ts",
         "frontend/tests/collector-evidence.test.mjs",
         "frontend/tests/support/browser-collector.tsx",
-        "scripts/smoke-collector-evidence.mjs"
+        "scripts/smoke-collector-evidence.mjs",
+        "backend/internal/platform/shared_views.go",
+        "frontend/src/SharedQueueViews.tsx",
+        "docs/SHARED_VIEWS.md"
       ],
       "implementation_evidence_note": "Source and test references establish the named foundation only; installed acceptance is unproven.",
       "evidence_required_to_complete": [
@@ -24159,7 +24166,10 @@
         "frontend/src/collectorEvidence.ts",
         "frontend/tests/collector-evidence.test.mjs",
         "frontend/tests/support/browser-collector.tsx",
-        "scripts/smoke-collector-evidence.mjs"
+        "scripts/smoke-collector-evidence.mjs",
+        "backend/internal/platform/shared_views.go",
+        "frontend/src/SharedQueueViews.tsx",
+        "docs/SHARED_VIEWS.md"
       ],
       "implementation_evidence_note": "Source and test references establish the named foundation only; installed acceptance is unproven.",
       "evidence_required_to_complete": [
@@ -24235,7 +24245,10 @@
         "frontend/src/collectorEvidence.ts",
         "frontend/tests/collector-evidence.test.mjs",
         "frontend/tests/support/browser-collector.tsx",
-        "scripts/smoke-collector-evidence.mjs"
+        "scripts/smoke-collector-evidence.mjs",
+        "backend/internal/platform/shared_views.go",
+        "frontend/src/SharedQueueViews.tsx",
+        "docs/SHARED_VIEWS.md"
       ],
       "implementation_evidence_note": "Source and test references establish the named foundation only; installed acceptance is unproven.",
       "evidence_required_to_complete": [
@@ -24311,7 +24324,10 @@
         "frontend/src/collectorEvidence.ts",
         "frontend/tests/collector-evidence.test.mjs",
         "frontend/tests/support/browser-collector.tsx",
-        "scripts/smoke-collector-evidence.mjs"
+        "scripts/smoke-collector-evidence.mjs",
+        "backend/internal/platform/shared_views.go",
+        "frontend/src/SharedQueueViews.tsx",
+        "docs/SHARED_VIEWS.md"
       ],
       "implementation_evidence_note": "Source and test references establish the named foundation only; installed acceptance is unproven.",
       "evidence_required_to_complete": [
@@ -24388,7 +24404,10 @@
         "frontend/src/collectorEvidence.ts",
         "frontend/tests/collector-evidence.test.mjs",
         "frontend/tests/support/browser-collector.tsx",
-        "scripts/smoke-collector-evidence.mjs"
+        "scripts/smoke-collector-evidence.mjs",
+        "backend/internal/platform/shared_views.go",
+        "frontend/src/SharedQueueViews.tsx",
+        "docs/SHARED_VIEWS.md"
       ],
       "implementation_evidence_note": "Source and test references establish the named foundation only; installed acceptance is unproven.",
       "evidence_required_to_complete": [
@@ -24403,20 +24422,21 @@
     {
       "id": "UI-007",
       "feature": "Shared saved views",
-      "implementation": "missing",
+      "implementation": "partial",
       "priority": "P1",
       "milestone": "v1",
       "complexity": "M",
-      "missing_functionality": "No governed workspace view sharing and version lifecycle.",
+      "missing_functionality": "Versioned workspace/site definitions, owner/lead lifecycle and ownership transfers, authorized exact restoration and scoped history are implemented. Tests, accessibility and installed qualification are deferred.",
       "acceptance_criteria": "Share exact view definitions with current authority and handle stale/conflicting edits.",
       "data_requirement": "Workspace view/version/owner/access records and reauthorized read/write APIs.",
       "functional_domain": "J. Operator console and portals",
       "engine": "Operations",
       "qualification": "unqualified",
       "architectural_gap": false,
-      "gap_kind": "missing_feature",
+      "gap_kind": "partial_implementation",
       "gap_kinds": [
-        "missing_feature"
+        "partial_implementation",
+        "unqualified_feature"
       ],
       "technical_dependencies": [
         "Current scoped APIs and stable query/record identities",
@@ -24467,9 +24487,12 @@
         "frontend/src/collectorEvidence.ts",
         "frontend/tests/collector-evidence.test.mjs",
         "frontend/tests/support/browser-collector.tsx",
-        "scripts/smoke-collector-evidence.mjs"
+        "scripts/smoke-collector-evidence.mjs",
+        "backend/internal/platform/shared_views.go",
+        "frontend/src/SharedQueueViews.tsx",
+        "docs/SHARED_VIEWS.md"
       ],
-      "implementation_evidence_note": "No implementation is claimed for this feature; references describe requirements and related foundations.",
+      "implementation_evidence_note": "Source and test references establish the named foundation only; installed acceptance is unproven.",
       "evidence_required_to_complete": [
         "Exact supported installation/device/protocol versions, configuration and named executor/reviewer.",
         "A reproducible trace proving this feature's acceptance criterion: Share exact view definitions with current authority and handle stale/conflicting edits.",
@@ -24546,7 +24569,10 @@
         "frontend/src/collectorEvidence.ts",
         "frontend/tests/collector-evidence.test.mjs",
         "frontend/tests/support/browser-collector.tsx",
-        "scripts/smoke-collector-evidence.mjs"
+        "scripts/smoke-collector-evidence.mjs",
+        "backend/internal/platform/shared_views.go",
+        "frontend/src/SharedQueueViews.tsx",
+        "docs/SHARED_VIEWS.md"
       ],
       "implementation_evidence_note": "No implementation is claimed for this feature; references describe requirements and related foundations.",
       "evidence_required_to_complete": [
@@ -24624,7 +24650,10 @@
         "frontend/src/collectorEvidence.ts",
         "frontend/tests/collector-evidence.test.mjs",
         "frontend/tests/support/browser-collector.tsx",
-        "scripts/smoke-collector-evidence.mjs"
+        "scripts/smoke-collector-evidence.mjs",
+        "backend/internal/platform/shared_views.go",
+        "frontend/src/SharedQueueViews.tsx",
+        "docs/SHARED_VIEWS.md"
       ],
       "implementation_evidence_note": "No implementation is claimed for this feature; references describe requirements and related foundations.",
       "evidence_required_to_complete": [
@@ -24703,7 +24732,10 @@
         "frontend/src/collectorEvidence.ts",
         "frontend/tests/collector-evidence.test.mjs",
         "frontend/tests/support/browser-collector.tsx",
-        "scripts/smoke-collector-evidence.mjs"
+        "scripts/smoke-collector-evidence.mjs",
+        "backend/internal/platform/shared_views.go",
+        "frontend/src/SharedQueueViews.tsx",
+        "docs/SHARED_VIEWS.md"
       ],
       "implementation_evidence_note": "No implementation is claimed for this feature; references describe requirements and related foundations.",
       "evidence_required_to_complete": [
@@ -24783,7 +24815,10 @@
         "frontend/src/collectorEvidence.ts",
         "frontend/tests/collector-evidence.test.mjs",
         "frontend/tests/support/browser-collector.tsx",
-        "scripts/smoke-collector-evidence.mjs"
+        "scripts/smoke-collector-evidence.mjs",
+        "backend/internal/platform/shared_views.go",
+        "frontend/src/SharedQueueViews.tsx",
+        "docs/SHARED_VIEWS.md"
       ],
       "implementation_evidence_note": "Source and test references establish the named foundation only; installed acceptance is unproven.",
       "evidence_required_to_complete": [
@@ -24862,7 +24897,10 @@
         "frontend/src/collectorEvidence.ts",
         "frontend/tests/collector-evidence.test.mjs",
         "frontend/tests/support/browser-collector.tsx",
-        "scripts/smoke-collector-evidence.mjs"
+        "scripts/smoke-collector-evidence.mjs",
+        "backend/internal/platform/shared_views.go",
+        "frontend/src/SharedQueueViews.tsx",
+        "docs/SHARED_VIEWS.md"
       ],
       "implementation_evidence_note": "Source and test references establish the named foundation only; installed acceptance is unproven.",
       "evidence_required_to_complete": [
@@ -24940,7 +24978,10 @@
         "frontend/src/collectorEvidence.ts",
         "frontend/tests/collector-evidence.test.mjs",
         "frontend/tests/support/browser-collector.tsx",
-        "scripts/smoke-collector-evidence.mjs"
+        "scripts/smoke-collector-evidence.mjs",
+        "backend/internal/platform/shared_views.go",
+        "frontend/src/SharedQueueViews.tsx",
+        "docs/SHARED_VIEWS.md"
       ],
       "implementation_evidence_note": "No implementation is claimed for this feature; references describe requirements and related foundations.",
       "evidence_required_to_complete": [
@@ -25020,7 +25061,10 @@
         "frontend/src/collectorEvidence.ts",
         "frontend/tests/collector-evidence.test.mjs",
         "frontend/tests/support/browser-collector.tsx",
-        "scripts/smoke-collector-evidence.mjs"
+        "scripts/smoke-collector-evidence.mjs",
+        "backend/internal/platform/shared_views.go",
+        "frontend/src/SharedQueueViews.tsx",
+        "docs/SHARED_VIEWS.md"
       ],
       "implementation_evidence_note": "Source and test references establish the named foundation only; installed acceptance is unproven.",
       "evidence_required_to_complete": [
@@ -25098,7 +25142,10 @@
         "frontend/src/collectorEvidence.ts",
         "frontend/tests/collector-evidence.test.mjs",
         "frontend/tests/support/browser-collector.tsx",
-        "scripts/smoke-collector-evidence.mjs"
+        "scripts/smoke-collector-evidence.mjs",
+        "backend/internal/platform/shared_views.go",
+        "frontend/src/SharedQueueViews.tsx",
+        "docs/SHARED_VIEWS.md"
       ],
       "implementation_evidence_note": "No implementation is claimed for this feature; references describe requirements and related foundations.",
       "evidence_required_to_complete": [
@@ -25175,7 +25222,10 @@
         "frontend/src/collectorEvidence.ts",
         "frontend/tests/collector-evidence.test.mjs",
         "frontend/tests/support/browser-collector.tsx",
-        "scripts/smoke-collector-evidence.mjs"
+        "scripts/smoke-collector-evidence.mjs",
+        "backend/internal/platform/shared_views.go",
+        "frontend/src/SharedQueueViews.tsx",
+        "docs/SHARED_VIEWS.md"
       ],
       "implementation_evidence_note": "Source and test references establish the named foundation only; installed acceptance is unproven.",
       "evidence_required_to_complete": [
@@ -25251,7 +25301,10 @@
         "frontend/src/collectorEvidence.ts",
         "frontend/tests/collector-evidence.test.mjs",
         "frontend/tests/support/browser-collector.tsx",
-        "scripts/smoke-collector-evidence.mjs"
+        "scripts/smoke-collector-evidence.mjs",
+        "backend/internal/platform/shared_views.go",
+        "frontend/src/SharedQueueViews.tsx",
+        "docs/SHARED_VIEWS.md"
       ],
       "implementation_evidence_note": "Source and test references establish the named foundation only; installed acceptance is unproven.",
       "evidence_required_to_complete": [
@@ -25329,7 +25382,10 @@
         "frontend/src/collectorEvidence.ts",
         "frontend/tests/collector-evidence.test.mjs",
         "frontend/tests/support/browser-collector.tsx",
-        "scripts/smoke-collector-evidence.mjs"
+        "scripts/smoke-collector-evidence.mjs",
+        "backend/internal/platform/shared_views.go",
+        "frontend/src/SharedQueueViews.tsx",
+        "docs/SHARED_VIEWS.md"
       ],
       "implementation_evidence_note": "Source and test references establish the named foundation only; installed acceptance is unproven.",
       "evidence_required_to_complete": [
@@ -25408,7 +25464,10 @@
         "frontend/src/collectorEvidence.ts",
         "frontend/tests/collector-evidence.test.mjs",
         "frontend/tests/support/browser-collector.tsx",
-        "scripts/smoke-collector-evidence.mjs"
+        "scripts/smoke-collector-evidence.mjs",
+        "backend/internal/platform/shared_views.go",
+        "frontend/src/SharedQueueViews.tsx",
+        "docs/SHARED_VIEWS.md"
       ],
       "implementation_evidence_note": "No implementation is claimed for this feature; references describe requirements and related foundations.",
       "evidence_required_to_complete": [
@@ -25487,7 +25546,10 @@
         "frontend/src/collectorEvidence.ts",
         "frontend/tests/collector-evidence.test.mjs",
         "frontend/tests/support/browser-collector.tsx",
-        "scripts/smoke-collector-evidence.mjs"
+        "scripts/smoke-collector-evidence.mjs",
+        "backend/internal/platform/shared_views.go",
+        "frontend/src/SharedQueueViews.tsx",
+        "docs/SHARED_VIEWS.md"
       ],
       "implementation_evidence_note": "No implementation is claimed for this feature; references describe requirements and related foundations.",
       "evidence_required_to_complete": [
@@ -25563,7 +25625,10 @@
         "frontend/src/collectorEvidence.ts",
         "frontend/tests/collector-evidence.test.mjs",
         "frontend/tests/support/browser-collector.tsx",
-        "scripts/smoke-collector-evidence.mjs"
+        "scripts/smoke-collector-evidence.mjs",
+        "backend/internal/platform/shared_views.go",
+        "frontend/src/SharedQueueViews.tsx",
+        "docs/SHARED_VIEWS.md"
       ],
       "implementation_evidence_note": "Source and test references establish the named foundation only; installed acceptance is unproven.",
       "evidence_required_to_complete": [
@@ -25642,7 +25707,10 @@
         "frontend/src/collectorEvidence.ts",
         "frontend/tests/collector-evidence.test.mjs",
         "frontend/tests/support/browser-collector.tsx",
-        "scripts/smoke-collector-evidence.mjs"
+        "scripts/smoke-collector-evidence.mjs",
+        "backend/internal/platform/shared_views.go",
+        "frontend/src/SharedQueueViews.tsx",
+        "docs/SHARED_VIEWS.md"
       ],
       "implementation_evidence_note": "Source and test references establish the named foundation only; installed acceptance is unproven.",
       "evidence_required_to_complete": [

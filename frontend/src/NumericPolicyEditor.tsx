@@ -4,6 +4,7 @@ import { CollectorRequestGate, type CollectorTicket } from "./collectorEvidence"
 import { compileNumericDrafts, emptyNumericDraft, identityTagNames, measurementHints, numericDraftHash, numericRuleDraft, numericValidationCurrent, parseNumericRuleJSON, type NumericDraft, type NumericValidation } from "./numericPolicyDraft";
 import type { NumericRule } from "./MetricConditions";
 import { NumericBacktestPanel } from "./NumericBacktestPanel";
+import { serviceDiagnosticRules } from "./ServiceDiagnostics";
 
 export function NumericRuleReview({ rules }: { rules: NumericRule[] }) {
   return <div className="numeric-policy-review">{rules.map((rule) => <article key={rule.key}>
@@ -16,7 +17,7 @@ export function NumericRuleReview({ rules }: { rules: NumericRule[] }) {
   </article>)}</div>;
 }
 
-type Definition = { definition_hash: string; asset_id: string; source_asset_id: string; template: string };
+type Definition = { definition_hash: string; asset_id: string; source_asset_id: string; template: string; settings?: Record<string, string>; max_age_seconds?: number };
 type Props = { connector: Entity; base: string; actorId: string; authorityKey: string; csrf: string; busy: boolean; current: boolean; approvedRules: NumericRule[]; onAction: (entity: Entity, action: string, body?: unknown) => Promise<boolean> };
 export function NumericPolicyEditor(props: Props) {
   return <NumericPolicyEditorContent key={JSON.stringify([props.base, props.connector.id, props.actorId, props.authorityKey])} {...props} />;
@@ -99,7 +100,8 @@ function NumericPolicyEditorContent({ connector, base, csrf, busy, current, appr
         {draft.gap === "enabled" && <div className="numeric-fields">{numberField(draft, "gap_delay", "Missing-value delay · seconds", 60, 86400)}{numberField(draft, "gap_grace", "Commissioning grace · seconds", 0, 86400)}<label>Evidence-gap severity<select value={draft.gap_severity} disabled={held} onChange={(event) => change(draft.id, { gap_severity: event.target.value })}>{["warning", "major", "critical"].map((value) => <option key={value} value={value}>{value}</option>)}</select></label></div>}
         <button type="button" className="button" disabled={held || drafts.length <= 1} onClick={() => setDrafts((items) => items.filter((item) => item.id !== draft.id))}>Remove rule {index + 1}</button>
       </fieldset>)}
-      <div className="numeric-editor-actions"><button type="button" className="button" disabled={held || drafts.length >= 30} onClick={() => setDrafts((items) => [...items, emptyNumericDraft(`rule-${++ids.current}`)])}>Add rule</button>{approvedRules.length > 0 && <button type="button" className="button" disabled={held} onClick={() => importRules(JSON.stringify(approvedRules))}>Replace draft with approved rules</button>}</div>
+      <div className="numeric-editor-actions"><button type="button" className="button" disabled={held || drafts.length >= 30} onClick={() => setDrafts((items) => [...items, emptyNumericDraft(`rule-${++ids.current}`)])}>Add rule</button>{approvedRules.length > 0 && <button type="button" className="button" disabled={held} onClick={() => importRules(JSON.stringify(approvedRules))}>Replace draft with approved rules</button>}{definition.template === "probe_service" && <button type="button" className="button" disabled={held || !current || !bound} onClick={() => importRules(JSON.stringify(serviceDiagnosticRules(definition)))}>Replace draft with service diagnostic rules</button>}</div>
+      {definition.template === "probe_service" && <p className="measurement-copy">Service diagnostic starting rules use exact approved targets, 60-second sampled firing/clear delays and separate missing-value alarms. Review thresholds, actual series and failure/recovery evidence before validation and independent approval.</p>}
       <details className="numeric-json-import"><summary>Import existing rule definitions</summary><label>Complete rules JSON<textarea data-technical dir="ltr" rows={6} value={importText} maxLength={16000} disabled={held} onChange={(event) => setImportText(event.target.value)} /></label><button type="button" className="button" disabled={held || !importText} onClick={() => importRules(importText)}>Replace draft from JSON</button></details>
       {!bound && <div className="context-note"><p role="status">Collector configuration or version changed. Review the current definition before rebinding this retained draft.</p><button type="button" className="button" disabled={held || !current} onClick={() => { gate.invalidate("numeric_validation"); setChecked(false); setDraftBinding({ hash: definition.definition_hash, version: connector.version }); }}>Bind draft to reviewed current collector</button></div>}
       {!compiled && <p role="status">Complete every rule with exact tags, finite thresholds, strict hysteresis and explicit whole-second delays before validation.</p>}

@@ -1,8 +1,10 @@
 """Generate the implemented API contract; planned endpoints belong in design docs."""
 import json
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+CURRENT_SCHEMA = int(re.search(r"const Current = (\d+)", (ROOT / "backend/internal/dbschema/schema.go").read_text()).group(1))
 COLLECTIONS = ["assets", "services", "alerts", "incidents", "maintenance", "runbooks", "handovers", "connectors", "notifications", "policies", "oncall_schedules", "notification_routes", "inventory_candidates", "monitoring_templates", "asset_service_links", "problems"]
 STRING = {"type": "string"}
 UUID = {"type": "string", "format": "uuid"}
@@ -470,7 +472,7 @@ for suffix, fields in repair_actions.items():
  paths["/api/v1/workspaces/{ws}/connectors/{id}/collector-repair-" + suffix] = {"post":op}
 authority_binding={"workspace_id":UUID,"collector_id":UUID,"site":{"type":"string","minLength":1,"maxLength":256},"asset_id":UUID,"source_asset_id":{"type":"string","minLength":1,"maxLength":512},"collector_definition_hash":sha256,"credential_generation":{"type":"integer","minimum":0,"maximum":1000000000},"credential_fingerprint":sha256,"monitoring_profile_sha256":sha256}
 schemas["CollectorHostAuthorityBinding"]={"type":"object","required":list(authority_binding),"properties":authority_binding,"additionalProperties":False}
-authority_properties={"kind":{"const":"noc.collector-repair-authority-source-v1"},"id":UUID,"installation_id":UUID,"database_schema":{"const":21},"operation":{"enum":["quarantine","release"]},"repair_id":UUID,"source_version":{"type":"integer","minimum":1,"maximum":1000000000},"repair_generation":{"type":"integer","minimum":1,"maximum":1000000000},"binding":ref("CollectorHostAuthorityBinding"),"binding_sha256":sha256,"plan_json":{"type":"string","maxLength":16000},"plan_sha256":sha256,"challenge_json":{"type":"string","maxLength":8192},"challenge_sha256":sha256,"requested_by":UUID,"proposer_id":UUID,"approver_id":UUID,"approved_at":{"type":"string","format":"date-time"},"approval_expires_at":{"type":"string","format":"date-time"},"execution_sha256":{"type":"string"},"executor_id":{"type":"string"},"released_by":{"type":"string"},"released_at":{"type":"string"},"captured_at":{"type":"string","format":"date-time"},"expires_at":{"type":"string","format":"date-time"}}
+authority_properties={"kind":{"const":"noc.collector-repair-authority-source-v1"},"id":UUID,"installation_id":UUID,"database_schema":{"const":CURRENT_SCHEMA},"operation":{"enum":["quarantine","release"]},"repair_id":UUID,"source_version":{"type":"integer","minimum":1,"maximum":1000000000},"repair_generation":{"type":"integer","minimum":1,"maximum":1000000000},"binding":ref("CollectorHostAuthorityBinding"),"binding_sha256":sha256,"plan_json":{"type":"string","maxLength":16000},"plan_sha256":sha256,"challenge_json":{"type":"string","maxLength":8192},"challenge_sha256":sha256,"requested_by":UUID,"proposer_id":UUID,"approver_id":UUID,"approved_at":{"type":"string","format":"date-time"},"approval_expires_at":{"type":"string","format":"date-time"},"execution_sha256":{"type":"string"},"executor_id":{"type":"string"},"released_by":{"type":"string"},"released_at":{"type":"string"},"captured_at":{"type":"string","format":"date-time"},"expires_at":{"type":"string","format":"date-time"}}
 schemas["CollectorHostAuthoritySource"]={"type":"object","required":list(authority_properties),"properties":authority_properties,"additionalProperties":False,"description":"Exact current metadata snapshot and host challenge for separate Ed25519 signing. Lifetime at most five minutes and bounded by challenge/approval deadlines. Quarantine challenges bind the original plan fence observation; release challenges may bind a fresh current observation while preserving the exact executed plan and execution-report hash. Unsigned source grants no local execution or release; the signed artifact still requires a fresh one-use API claim."}
 claim_properties={"format":{"const":"collector-host-claim-v1"},"authority_id":UUID,"repair_id":UUID,"operation":{"enum":["quarantine","release"]},"challenge_sha256":sha256,"signed_sha256":sha256,"claim_nonce":UUID,"claimed_by":UUID,"claimed_at":{"type":"string","format":"date-time"},"valid_until":{"type":"string","format":"date-time"},"source_version":{"type":"integer","minimum":1},"connector_version":{"type":"integer","minimum":2},"host_execution_status":{"const":"not_observed"},"local_fence_release_status":{"const":"not_performed"}}
 schemas["CollectorHostAuthorityClaim"]={"type":"object","required":list(claim_properties),"properties":claim_properties,"additionalProperties":False,"description":"One-use current-authority decision retained atomically with collector/audit state. Validity at most 30 seconds; retry never renews it. This response does not execute a host operation or release a local fence."}
@@ -540,6 +542,62 @@ telegraf_ingest["responses"]["429"]=response("Temporary durable capacity exhaust
 telegraf_ingest["responses"]["429"]["headers"]={"Retry-After":{"description":"Integer seconds to advisory earliest recheck; no whole-batch guarantee","schema":{"type":"string","pattern":"^[1-9][0-9]*$"}}}
 telegraf_ingest["responses"]["422"]=response("Whole batch permanently exceeds configured burst/series capacity; preserve and review sizing/policy",ref("Problem"))
 telegraf_ingest["responses"]["503"]=response("Store/coverage unavailable or durable admission policy mismatch/corruption/dependency/recovery failure. No refunds after an attempted external write.",ref("Problem"))
+# Governed workspace preferences are separate from operational row collections.
+view_destinations = COLLECTIONS + ["overview", "audit", "platform", "quarantine", "lifecycle", "retention", "reports", "metrics"]
+schemas["SharedViewDefinition"] = {"type":"object", "additionalProperties":False,
+    "required":["schema_version","view","search","filter","sort","panel_width","density"], "properties":{
+    "schema_version":{"const":1}, "view":{"enum":view_destinations},
+    "search":{"type":"string","maxLength":256,"description":"At most 256 UTF-8 bytes; no NUL."},
+    "filter":{"enum":["all","unacknowledged","critical","recovered","investigating","verification","known-error","closed"],"description":"Alert filters apply only to alerts/overview; problem filters only to problems; all elsewhere."},
+    "sort":{"enum":["priority","age","owner","updated","id","deadline"],"description":"Deadline only on alerts/overview."},
+    "panel_width":{"type":"integer","minimum":300,"maximum":760,"multipleOf":20},
+    "density":{"enum":["compact","comfortable"]}}}
+schemas["SharedView"] = {"type":"object", "required":["id","workspace_id","version","name","site","state","owner_id","definition"], "properties":{
+    "id":UUID,"workspace_id":UUID,"version":{"type":"integer","minimum":1,"maximum":200},
+    "name":{"type":"string","minLength":1,"maxLength":80},"site":{"type":"string","maxLength":256},
+    "state":{"enum":["active","retired"]},"owner_id":UUID,"owner_name":STRING,
+    "definition":ref("SharedViewDefinition"),"changed_by":UUID,"changed_by_name":STRING,"change_reason":STRING,
+    "created_at":{"type":"string","format":"date-time"},"updated_at":{"type":"string","format":"date-time"},
+    **{key:{"type":"boolean"} for key in ["can_edit","can_apply","can_transfer_owner"]}}}
+schemas["SharedViewWrite"] = {"type":"object","additionalProperties":False,"required":["name","site","definition_json","reason"],"properties":{
+    "name":{"type":"string","minLength":1,"maxLength":80},"site":{"type":"string","maxLength":256},
+    "definition_json":{"type":"string","description":"Exact JSON serialization of SharedViewDefinition; duplicate/case-aliased/unknown/omitted fields rejected."},
+    "reason":{"type":"string","minLength":1,"maxLength":2000}}}
+view_base = "/api/v1/workspaces/{ws}/shared-views"
+view_controls = [param("X-CSRF-Token","header")]
+view_revision = [param("If-Match","header",{"type":"string","description":"Current positive decimal view revision, optionally quoted."})]
+view_id = workspace + [param("id",schema=UUID)]
+view_description = "Exact workspace preferences with no cached records, selection or cursor. Current session and locked active membership/site authority are required. Scope controls definition visibility; restored data still uses the reader's current operational access. Owner or current lead/admin can edit; workspace-wide edits require workspace-wide access. Audience changes require current owner eligibility. Strict UTF-8/duplicate-key/exact string body at most 64 KiB; no query fields. Mutations are audited and versioned; stale If-Match returns 412, missing version 428. At most 100 retained views and 200 revisions per view; retirement does not reclaim history budget. No cached mutation replay."
+paths[view_base] = {
+    "get":operation("sharedViews", "List complete current-scope view metadata. Retained workspaces allow admin/lead/auditor reads. " + view_description, workspace+[param("state","query",{"enum":["active","retired","all"],"default":"active"},False)],schema={"type":"object","properties":{"items":{"type":"array","maxItems":100,"items":ref("SharedView")},"limit":{"const":100},"complete":{"const":True},"as_of":{"type":"string","format":"date-time"}}}),
+    "post":operation("createSharedView",view_description,workspace+view_controls,ref("SharedViewWrite"),schema=ref("SharedView"))}
+paths[view_base+"/{id}"] = {
+    "get":operation("sharedView", "Read current-scope definition and available controls. " + view_description,view_id,schema=ref("SharedView")),
+    "patch":operation("updateSharedView",view_description,view_id+view_controls+view_revision,ref("SharedViewWrite"),schema=ref("SharedView"))}
+for action in ["retire","restore","transfer-owner","apply"]:
+    props = {} if action == "apply" else {"reason":{"type":"string","minLength":1,"maxLength":2000}}
+    if action == "transfer-owner": props["owner_id"] = UUID
+    description = view_description
+    if action == "apply": description += " Apply rereads and audits the exact current active revision and destination authority; returns definition, revision, workspace and snapshot time for restoration. Read permission and CSRF required."
+    if action == "transfer-owner": description += " Current lead/admin only; new owner must be a current active writer with scope covering the view."
+    result_schema = ref("SharedView") if action != "apply" else {"type":"object","additionalProperties":False,"required":["id","version","workspace_id","definition","as_of"],"properties":{"id":UUID,"workspace_id":UUID,"version":{"type":"integer","minimum":1,"maximum":200},"definition":ref("SharedViewDefinition"),"as_of":{"type":"string","format":"date-time"}}}
+    paths[view_base+"/{id}/"+action] = {"post":operation("sharedView"+action.title().replace("-",""),description,view_id+view_controls+view_revision,{"type":"object","additionalProperties":False,"required":list(props),"properties":props},schema=result_schema)}
+paths[view_base+"/{id}/history"] = {"get":operation("sharedViewHistory","Current view and each retained original revision independently require site visibility. Newest-first history pages contain at most 20 records; use next_before_version for older records, zero means end. Retained definitions never restore historical operational data.",view_id+[param("before_version","query",{"type":"integer","minimum":1,"maximum":201},False)],schema={"type":"object","properties":{"items":{"type":"array","maxItems":20,"items":ref("SharedView")},"current_version":{"type":"integer"},"next_before_version":{"type":"integer","minimum":0,"maximum":200},"as_of":{"type":"string","format":"date-time"}}})}
+for path, methods in paths.items():
+    if not path.startswith(view_base): continue
+    for method, op in methods.items():
+        if method not in ["post","patch"]: continue
+        op["responses"]["409"] = response("Name or lifecycle conflict",ref("Problem"))
+        op["responses"]["412"] = response("Current revision changed; preserve draft and explicitly reload",ref("Problem"))
+        op["responses"]["413"] = response("Request or retained-view/revision budget exceeded",ref("Problem"))
+        if path != view_base: op["responses"]["428"] = response("Current view version required",ref("Problem"))
+
+# Operator metric windows retain the exact-selector and finite matrix fences.
+telemetry_query["parameters"] += [param("window","query",{"enum":["15m","1h","6h","24h"],"default":"1h"},False),param("start","query",{"type":"string","format":"date-time"},False),param("end","query",{"type":"string","format":"date-time"},False)]
+telemetry_query["description"] += " Metric queries support one window (15m/1h/6h/24h), or explicit start/end timezone timestamps for a 5-minute to 24-hour interval within the last 30 days. Window and start/end cannot combine. Empty/unknown/duplicate query fields are rejected. No range fields without metric. The server chooses ceil(duration_seconds/60) evaluation step, bounding each series to 61 points; return metadata includes exact window, step and known template-field units or unit_status=unverified. Values remain raw and missing series/slots do not become zero or availability."
+telemetry_properties = telemetry_query["responses"]["200"]["content"]["application/json"]["schema"]["properties"]
+telemetry_properties.update({"unit":STRING,"unit_status":{"enum":["template_field_contract","unverified"]},"query":{"type":"object","additionalProperties":False,"required":["metric","start","end","step_seconds","max_points_per_series","max_series"],"properties":{"metric":STRING,"start":{"type":"string","format":"date-time"},"end":{"type":"string","format":"date-time"},"step_seconds":{"type":"integer","minimum":5,"maximum":1440},"max_points_per_series":{"const":61},"max_series":{"const":256}}}})
+
 output.write_text(json.dumps(contract, indent=2) + "\n")
 print("Updated api/openapi.json from implemented endpoints")
 

@@ -5136,7 +5136,7 @@
     "/api/v1/workspaces/{ws}/connectors/{id}/telemetry": {
       "get": {
         "operationId": "collectorTelemetry",
-        "description": "Current-scope heartbeat status, last source heartbeat/sample clocks, count, config revision and store configuration. Optional exact metric name triggers a server-generated workspace/connector/asset/site selector over the last hour at 60-second steps, maximum 2 MiB store response. No arbitrary MetricsQL, store credential or unrestricted endpoint is exposed. Resource tags within one integration share its asset access scope. Returned evidence must be a complete successful matrix with exact metric/workspace/connector/asset/site labels, approved string resource labels, at most 256 unique series and 61 finite ordered points per series within the requested millisecond-resolution interval. Any foreign scope, null/malformed/nonfinite point, duplicate series/timestamp/JSON key, case-aliased field, warning, partial flag or unsupported field rejects the entire result with HTTP 503 telemetry_unavailable. Store statistics/info are omitted. A valid empty matrix stays empty and genuine zero values stay zero; query success does not change connector health or prove service recovery. Matching labels cannot establish truthful or complete source observations. Installed store compatibility and concurrent authority-change qualification remain open. Before export, the API reauthenticates the session, reloads current site scope and rechecks the approved configuration/asset/source/site binding. Completed revocation, scope withdrawal, disablement or replaced binding during the query prevents export; pending proposals and ordinary heartbeat updates preserve the valid binding. The response retains its original query snapshot time; this does not retract already-sent bytes or establish atomic revocation with a later network write. Includes definition_hash and sample_freshness bound to the query snapshot. Newest accepted source age is distinct from local queued-sample age, which remains unverified. Missing/future/invalid clocks do not become zero age. Sample provenance binds to the accepting approved definition; prior definitions and legacy unbound metadata cannot establish current collection. New-configuration clocks are ordered within their own definition; identical retries preserve the record version. The console verifies returned identity and clears superseded results when collector/configuration/access context changes or refresh fails. Matching API/console builds are required for this new evidence contract. heartbeat_status=repair_fenced explicitly identifies paused operational admission even while prior source clocks are within their historical freshness budget.",
+        "description": "Current-scope heartbeat status, last source heartbeat/sample clocks, count, config revision and store configuration. Optional exact metric name triggers a server-generated workspace/connector/asset/site selector over the last hour at 60-second steps, maximum 2 MiB store response. No arbitrary MetricsQL, store credential or unrestricted endpoint is exposed. Resource tags within one integration share its asset access scope. Returned evidence must be a complete successful matrix with exact metric/workspace/connector/asset/site labels, approved string resource labels, at most 256 unique series and 61 finite ordered points per series within the requested millisecond-resolution interval. Any foreign scope, null/malformed/nonfinite point, duplicate series/timestamp/JSON key, case-aliased field, warning, partial flag or unsupported field rejects the entire result with HTTP 503 telemetry_unavailable. Store statistics/info are omitted. A valid empty matrix stays empty and genuine zero values stay zero; query success does not change connector health or prove service recovery. Matching labels cannot establish truthful or complete source observations. Installed store compatibility and concurrent authority-change qualification remain open. Before export, the API reauthenticates the session, reloads current site scope and rechecks the approved configuration/asset/source/site binding. Completed revocation, scope withdrawal, disablement or replaced binding during the query prevents export; pending proposals and ordinary heartbeat updates preserve the valid binding. The response retains its original query snapshot time; this does not retract already-sent bytes or establish atomic revocation with a later network write. Includes definition_hash and sample_freshness bound to the query snapshot. Newest accepted source age is distinct from local queued-sample age, which remains unverified. Missing/future/invalid clocks do not become zero age. Sample provenance binds to the accepting approved definition; prior definitions and legacy unbound metadata cannot establish current collection. New-configuration clocks are ordered within their own definition; identical retries preserve the record version. The console verifies returned identity and clears superseded results when collector/configuration/access context changes or refresh fails. Matching API/console builds are required for this new evidence contract. heartbeat_status=repair_fenced explicitly identifies paused operational admission even while prior source clocks are within their historical freshness budget. Metric queries support one window (15m/1h/6h/24h), or explicit start/end timezone timestamps for a 5-minute to 24-hour interval within the last 30 days. Window and start/end cannot combine. Empty/unknown/duplicate query fields are rejected. No range fields without metric. The server chooses ceil(duration_seconds/60) evaluation step, bounding each series to 61 points; return metadata includes exact window, step and known template-field units or unit_status=unverified. Values remain raw and missing series/slots do not become zero or availability.",
         "parameters": [
           {
             "name": "ws",
@@ -5164,6 +5164,38 @@
               "type": "string",
               "pattern": "^telegraf_[A-Za-z0-9_]+$",
               "maxLength": 140
+            }
+          },
+          {
+            "name": "window",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "15m",
+                "1h",
+                "6h",
+                "24h"
+              ],
+              "default": "1h"
+            }
+          },
+          {
+            "name": "start",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
             }
           }
         ],
@@ -5248,6 +5280,51 @@
                     "series": {
                       "type": "object",
                       "additionalProperties": true
+                    },
+                    "unit": {
+                      "type": "string"
+                    },
+                    "unit_status": {
+                      "enum": [
+                        "template_field_contract",
+                        "unverified"
+                      ]
+                    },
+                    "query": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "metric",
+                        "start",
+                        "end",
+                        "step_seconds",
+                        "max_points_per_series",
+                        "max_series"
+                      ],
+                      "properties": {
+                        "metric": {
+                          "type": "string"
+                        },
+                        "start": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "end": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "step_seconds": {
+                          "type": "integer",
+                          "minimum": 5,
+                          "maximum": 1440
+                        },
+                        "max_points_per_series": {
+                          "const": 61
+                        },
+                        "max_series": {
+                          "const": 256
+                        }
+                      }
                     }
                   }
                 }
@@ -10575,6 +10652,1338 @@
           }
         }
       }
+    },
+    "/api/v1/workspaces/{ws}/shared-views": {
+      "get": {
+        "operationId": "sharedViews",
+        "description": "List complete current-scope view metadata. Retained workspaces allow admin/lead/auditor reads. Exact workspace preferences with no cached records, selection or cursor. Current session and locked active membership/site authority are required. Scope controls definition visibility; restored data still uses the reader's current operational access. Owner or current lead/admin can edit; workspace-wide edits require workspace-wide access. Audience changes require current owner eligibility. Strict UTF-8/duplicate-key/exact string body at most 64 KiB; no query fields. Mutations are audited and versioned; stale If-Match returns 412, missing version 428. At most 100 retained views and 200 revisions per view; retirement does not reclaim history budget. No cached mutation replay.",
+        "parameters": [
+          {
+            "name": "ws",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "active",
+                "retired",
+                "all"
+              ],
+              "default": "active"
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "maxItems": 100,
+                      "items": {
+                        "$ref": "#/components/schemas/SharedView"
+                      }
+                    },
+                    "limit": {
+                      "const": 100
+                    },
+                    "complete": {
+                      "const": true
+                    },
+                    "as_of": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Current role/scope/origin denies operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource unavailable in current scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Application/dependency failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "createSharedView",
+        "description": "Exact workspace preferences with no cached records, selection or cursor. Current session and locked active membership/site authority are required. Scope controls definition visibility; restored data still uses the reader's current operational access. Owner or current lead/admin can edit; workspace-wide edits require workspace-wide access. Audience changes require current owner eligibility. Strict UTF-8/duplicate-key/exact string body at most 64 KiB; no query fields. Mutations are audited and versioned; stale If-Match returns 412, missing version 428. At most 100 retained views and 200 revisions per view; retirement does not reclaim history budget. No cached mutation replay.",
+        "parameters": [
+          {
+            "name": "ws",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SharedView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Current role/scope/origin denies operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource unavailable in current scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Application/dependency failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Name or lifecycle conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Current revision changed; preserve draft and explicitly reload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request or retained-view/revision budget exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SharedViewWrite"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{ws}/shared-views/{id}": {
+      "get": {
+        "operationId": "sharedView",
+        "description": "Read current-scope definition and available controls. Exact workspace preferences with no cached records, selection or cursor. Current session and locked active membership/site authority are required. Scope controls definition visibility; restored data still uses the reader's current operational access. Owner or current lead/admin can edit; workspace-wide edits require workspace-wide access. Audience changes require current owner eligibility. Strict UTF-8/duplicate-key/exact string body at most 64 KiB; no query fields. Mutations are audited and versioned; stale If-Match returns 412, missing version 428. At most 100 retained views and 200 revisions per view; retirement does not reclaim history budget. No cached mutation replay.",
+        "parameters": [
+          {
+            "name": "ws",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SharedView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Current role/scope/origin denies operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource unavailable in current scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Application/dependency failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "updateSharedView",
+        "description": "Exact workspace preferences with no cached records, selection or cursor. Current session and locked active membership/site authority are required. Scope controls definition visibility; restored data still uses the reader's current operational access. Owner or current lead/admin can edit; workspace-wide edits require workspace-wide access. Audience changes require current owner eligibility. Strict UTF-8/duplicate-key/exact string body at most 64 KiB; no query fields. Mutations are audited and versioned; stale If-Match returns 412, missing version 428. At most 100 retained views and 200 revisions per view; retirement does not reclaim history budget. No cached mutation replay.",
+        "parameters": [
+          {
+            "name": "ws",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Current positive decimal view revision, optionally quoted."
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SharedView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Current role/scope/origin denies operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource unavailable in current scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Application/dependency failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Name or lifecycle conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Current revision changed; preserve draft and explicitly reload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request or retained-view/revision budget exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Current view version required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SharedViewWrite"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{ws}/shared-views/{id}/retire": {
+      "post": {
+        "operationId": "sharedViewRetire",
+        "description": "Exact workspace preferences with no cached records, selection or cursor. Current session and locked active membership/site authority are required. Scope controls definition visibility; restored data still uses the reader's current operational access. Owner or current lead/admin can edit; workspace-wide edits require workspace-wide access. Audience changes require current owner eligibility. Strict UTF-8/duplicate-key/exact string body at most 64 KiB; no query fields. Mutations are audited and versioned; stale If-Match returns 412, missing version 428. At most 100 retained views and 200 revisions per view; retirement does not reclaim history budget. No cached mutation replay.",
+        "parameters": [
+          {
+            "name": "ws",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Current positive decimal view revision, optionally quoted."
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SharedView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Current role/scope/origin denies operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource unavailable in current scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Application/dependency failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Name or lifecycle conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Current revision changed; preserve draft and explicitly reload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request or retained-view/revision budget exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Current view version required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "reason"
+                ],
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2000
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{ws}/shared-views/{id}/restore": {
+      "post": {
+        "operationId": "sharedViewRestore",
+        "description": "Exact workspace preferences with no cached records, selection or cursor. Current session and locked active membership/site authority are required. Scope controls definition visibility; restored data still uses the reader's current operational access. Owner or current lead/admin can edit; workspace-wide edits require workspace-wide access. Audience changes require current owner eligibility. Strict UTF-8/duplicate-key/exact string body at most 64 KiB; no query fields. Mutations are audited and versioned; stale If-Match returns 412, missing version 428. At most 100 retained views and 200 revisions per view; retirement does not reclaim history budget. No cached mutation replay.",
+        "parameters": [
+          {
+            "name": "ws",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Current positive decimal view revision, optionally quoted."
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SharedView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Current role/scope/origin denies operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource unavailable in current scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Application/dependency failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Name or lifecycle conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Current revision changed; preserve draft and explicitly reload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request or retained-view/revision budget exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Current view version required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "reason"
+                ],
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2000
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{ws}/shared-views/{id}/transfer-owner": {
+      "post": {
+        "operationId": "sharedViewTransferOwner",
+        "description": "Exact workspace preferences with no cached records, selection or cursor. Current session and locked active membership/site authority are required. Scope controls definition visibility; restored data still uses the reader's current operational access. Owner or current lead/admin can edit; workspace-wide edits require workspace-wide access. Audience changes require current owner eligibility. Strict UTF-8/duplicate-key/exact string body at most 64 KiB; no query fields. Mutations are audited and versioned; stale If-Match returns 412, missing version 428. At most 100 retained views and 200 revisions per view; retirement does not reclaim history budget. No cached mutation replay. Current lead/admin only; new owner must be a current active writer with scope covering the view.",
+        "parameters": [
+          {
+            "name": "ws",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Current positive decimal view revision, optionally quoted."
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SharedView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Current role/scope/origin denies operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource unavailable in current scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Application/dependency failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Name or lifecycle conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Current revision changed; preserve draft and explicitly reload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request or retained-view/revision budget exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Current view version required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "reason",
+                  "owner_id"
+                ],
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2000
+                  },
+                  "owner_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{ws}/shared-views/{id}/apply": {
+      "post": {
+        "operationId": "sharedViewApply",
+        "description": "Exact workspace preferences with no cached records, selection or cursor. Current session and locked active membership/site authority are required. Scope controls definition visibility; restored data still uses the reader's current operational access. Owner or current lead/admin can edit; workspace-wide edits require workspace-wide access. Audience changes require current owner eligibility. Strict UTF-8/duplicate-key/exact string body at most 64 KiB; no query fields. Mutations are audited and versioned; stale If-Match returns 412, missing version 428. At most 100 retained views and 200 revisions per view; retirement does not reclaim history budget. No cached mutation replay. Apply rereads and audits the exact current active revision and destination authority; returns definition, revision, workspace and snapshot time for restoration. Read permission and CSRF required.",
+        "parameters": [
+          {
+            "name": "ws",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Current positive decimal view revision, optionally quoted."
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "id",
+                    "version",
+                    "workspace_id",
+                    "definition",
+                    "as_of"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "workspace_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "version": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 200
+                    },
+                    "definition": {
+                      "$ref": "#/components/schemas/SharedViewDefinition"
+                    },
+                    "as_of": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Current role/scope/origin denies operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource unavailable in current scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Application/dependency failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Name or lifecycle conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Current revision changed; preserve draft and explicitly reload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request or retained-view/revision budget exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Current view version required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [],
+                "properties": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{ws}/shared-views/{id}/history": {
+      "get": {
+        "operationId": "sharedViewHistory",
+        "description": "Current view and each retained original revision independently require site visibility. Newest-first history pages contain at most 20 records; use next_before_version for older records, zero means end. Retained definitions never restore historical operational data.",
+        "parameters": [
+          {
+            "name": "ws",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "before_version",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 201
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "maxItems": 20,
+                      "items": {
+                        "$ref": "#/components/schemas/SharedView"
+                      }
+                    },
+                    "current_version": {
+                      "type": "integer"
+                    },
+                    "next_before_version": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 200
+                    },
+                    "as_of": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Current role/scope/origin denies operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource unavailable in current scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Application/dependency failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -15063,7 +16472,7 @@
             "format": "uuid"
           },
           "database_schema": {
-            "const": 21
+            "const": 23
           },
           "operation": {
             "enum": [
@@ -15873,6 +17282,203 @@
             }
           }
         ]
+      },
+      "SharedViewDefinition": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "schema_version",
+          "view",
+          "search",
+          "filter",
+          "sort",
+          "panel_width",
+          "density"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": 1
+          },
+          "view": {
+            "enum": [
+              "assets",
+              "services",
+              "alerts",
+              "incidents",
+              "maintenance",
+              "runbooks",
+              "handovers",
+              "connectors",
+              "notifications",
+              "policies",
+              "oncall_schedules",
+              "notification_routes",
+              "inventory_candidates",
+              "monitoring_templates",
+              "asset_service_links",
+              "problems",
+              "overview",
+              "audit",
+              "platform",
+              "quarantine",
+              "lifecycle",
+              "retention",
+              "reports",
+              "metrics"
+            ]
+          },
+          "search": {
+            "type": "string",
+            "maxLength": 256,
+            "description": "At most 256 UTF-8 bytes; no NUL."
+          },
+          "filter": {
+            "enum": [
+              "all",
+              "unacknowledged",
+              "critical",
+              "recovered",
+              "investigating",
+              "verification",
+              "known-error",
+              "closed"
+            ],
+            "description": "Alert filters apply only to alerts/overview; problem filters only to problems; all elsewhere."
+          },
+          "sort": {
+            "enum": [
+              "priority",
+              "age",
+              "owner",
+              "updated",
+              "id",
+              "deadline"
+            ],
+            "description": "Deadline only on alerts/overview."
+          },
+          "panel_width": {
+            "type": "integer",
+            "minimum": 300,
+            "maximum": 760,
+            "multipleOf": 20
+          },
+          "density": {
+            "enum": [
+              "compact",
+              "comfortable"
+            ]
+          }
+        }
+      },
+      "SharedView": {
+        "type": "object",
+        "required": [
+          "id",
+          "workspace_id",
+          "version",
+          "name",
+          "site",
+          "state",
+          "owner_id",
+          "definition"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "workspace_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "site": {
+            "type": "string",
+            "maxLength": 256
+          },
+          "state": {
+            "enum": [
+              "active",
+              "retired"
+            ]
+          },
+          "owner_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "owner_name": {
+            "type": "string"
+          },
+          "definition": {
+            "$ref": "#/components/schemas/SharedViewDefinition"
+          },
+          "changed_by": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "changed_by_name": {
+            "type": "string"
+          },
+          "change_reason": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "can_edit": {
+            "type": "boolean"
+          },
+          "can_apply": {
+            "type": "boolean"
+          },
+          "can_transfer_owner": {
+            "type": "boolean"
+          }
+        }
+      },
+      "SharedViewWrite": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "site",
+          "definition_json",
+          "reason"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "site": {
+            "type": "string",
+            "maxLength": 256
+          },
+          "definition_json": {
+            "type": "string",
+            "description": "Exact JSON serialization of SharedViewDefinition; duplicate/case-aliased/unknown/omitted fields rejected."
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          }
+        }
       }
     }
   }

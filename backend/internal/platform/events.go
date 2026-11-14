@@ -50,6 +50,12 @@ func scrubArray(values []any) []any {
 func reservedNativeCondition(key string) bool {
 	return strings.HasPrefix(key, "noc:coverage:") || strings.HasPrefix(key, "noc:metric:") || strings.HasPrefix(key, "noc:metric-gap:")
 }
+func eventSignalKind(kind string) string {
+	if kind == "" {
+		return "availability" // Preserve the existing external-event contract.
+	}
+	return kind
+}
 func ValidateEvent(e Event, now time.Time) error {
 	if e.SchemaVersion != 1 {
 		return fmt.Errorf("unsupported schema_version")
@@ -70,6 +76,9 @@ func ValidateEvent(e Event, now time.Time) error {
 	}
 	if e.Severity != "info" && e.Severity != "warning" && e.Severity != "major" && e.Severity != "critical" {
 		return fmt.Errorf("invalid severity")
+	}
+	if kind := eventSignalKind(e.SignalKind); kind != "availability" && kind != "performance" && kind != "security" {
+		return fmt.Errorf("invalid signal_kind; choose availability, performance or security")
 	}
 	if e.OccurredAt.IsZero() {
 		return fmt.Errorf("occurred_at is required")
@@ -318,6 +327,7 @@ func (s *Store) Process(ctx context.Context, job Job) error {
 }
 func (t *Tx) apply(ctx context.Context, r Receipt) (string, string, error) {
 	e := r.Event
+	signalKind := eventSignalKind(e.SignalKind)
 	if reservedNativeCondition(e.ConditionKey) {
 		return "quarantined", "reserved native detector identity", nil
 	}
@@ -340,6 +350,9 @@ func (t *Tx) apply(ctx context.Context, r Receipt) (string, string, error) {
 		if Str(alert, "asset_id") != Str(asset, "id") {
 			return "quarantined", "occurrence asset identity mismatch", nil
 		}
+		if eventSignalKind(Str(alert, "signal_kind")) != signalKind {
+			return "quarantined", "occurrence signal kind changed", nil
+		}
 		expected = Num(alert, "version")
 		if Num(alert, "state_version") >= *e.StateVersion {
 			return "processed", "older transition preserved without state regression", t.Audit(ctx, "worker", "event.ignored_stale", Str(alert, "id"), Object{"receipt_id": r.ID})
@@ -358,6 +371,7 @@ func (t *Tx) apply(ctx context.Context, r Receipt) (string, string, error) {
 	alert["state_version"] = *e.StateVersion
 	alert["severity"] = e.Severity
 	alert["source_severity"] = e.Severity
+	alert["signal_kind"] = signalKind
 	alert["summary"] = e.Summary
 	alert["observed_at"] = Stamp(e.OccurredAt)
 	alert["received_at"] = Stamp(t.now)
@@ -374,7 +388,7 @@ func (t *Tx) apply(ctx context.Context, r Receipt) (string, string, error) {
 		return "", "", err
 	}
 	for _, window := range windows {
-		if maintenanceActive(window, t.now) && Str(window, "asset_id") == Str(asset, "id") {
+		if signalKind != "security" && maintenanceActive(window, t.now) && Str(window, "asset_id") == Str(asset, "id") {
 			alert["routing"] = "maintenance_suppressed"
 			alert["maintenance_id"] = Str(window, "id")
 		}
@@ -382,23 +396,26 @@ func (t *Tx) apply(ctx context.Context, r Receipt) (string, string, error) {
 	if err = t.Put(ctx, "alerts", alert, expected); err != nil {
 		return "", "", err
 	}
-	// Asset health is last observed component state, not a service availability claim.
-	asset["state"] = map[string]string{"firing": "down", "recovered": "healthy"}[e.State]
-	previousObservation, parseErr := time.Parse(time.RFC3339Nano, Str(asset, "last_seen"))
-	if parseErr != nil || e.OccurredAt.After(previousObservation) {
-		asset["last_seen"] = Stamp(e.OccurredAt)
-	}
-	existing, err := t.All(ctx, "alerts")
-	if err != nil {
-		return "", "", err
-	}
-	for _, other := range existing {
-		if Str(other, "asset_id") == Str(asset, "id") && Str(other, "state") == "firing" && Str(other, "origin") != "coverage" && !metricOrigin(other) {
-			asset["state"] = "down"
+	// Only availability observations affect component state. Security/performance
+	// findings and their clears cannot establish device or service restoration.
+	if signalKind == "availability" {
+		asset["state"] = map[string]string{"firing": "down", "recovered": "healthy"}[e.State]
+		previousObservation, parseErr := time.Parse(time.RFC3339Nano, Str(asset, "last_seen"))
+		if parseErr != nil || e.OccurredAt.After(previousObservation) {
+			asset["last_seen"] = Stamp(e.OccurredAt)
 		}
-	}
-	if err = t.Put(ctx, "assets", asset, Num(asset, "version")); err != nil {
-		return "", "", err
+		existing, err := t.All(ctx, "alerts")
+		if err != nil {
+			return "", "", err
+		}
+		for _, other := range existing {
+			if Str(other, "asset_id") == Str(asset, "id") && Str(other, "state") == "firing" && Str(other, "origin") != "coverage" && !metricOrigin(other) && eventSignalKind(Str(other, "signal_kind")) == "availability" {
+				asset["state"] = "down"
+			}
+		}
+		if err = t.Put(ctx, "assets", asset, Num(asset, "version")); err != nil {
+			return "", "", err
+		}
 	}
 	if e.State == "firing" && alert["routing"] == "active" && expected == 0 {
 		notice := notificationIntent(t.now, alert)

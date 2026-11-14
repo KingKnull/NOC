@@ -1143,7 +1143,7 @@ func (s *Server) simulate(w http.ResponseWriter, r *http.Request, p Principal, m
 		if state == "recovered" && version == 1 {
 			return ErrConflict
 		}
-		event = Event{1, "lab:" + ID(), Str(asset, "source_id"), "lab:availability", occurrence, state, &version, t.now, "major", Str(asset, "name") + map[string]string{"firing": " is unreachable", "recovered": " recovered"}[state], nil, Object{"check": "lab availability"}}
+		event = Event{SchemaVersion: 1, SourceEventID: "lab:" + ID(), SourceAssetID: Str(asset, "source_id"), ConditionKey: "lab:availability", OccurrenceID: occurrence, State: state, StateVersion: &version, OccurredAt: t.now, Severity: "major", Summary: Str(asset, "name") + map[string]string{"firing": " is unreachable", "recovered": " recovered"}[state], Evidence: Object{"check": "lab availability"}}
 		return t.Audit(r.Context(), p.Name, "training.event_requested", id, Object{"state": state})
 	})
 	if err != nil {

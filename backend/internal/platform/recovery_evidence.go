@@ -79,7 +79,7 @@ func ReconcileRecoveryEvidence(ctx context.Context, dsn string, v evidence.Verif
 			return nil, err
 		}
 		if target.DatabaseSchema != dbschema.Current {
-			return nil, fmt.Errorf("recovery evidence application requires schema 021")
+			return nil, fmt.Errorf("recovery evidence application requires schema %03d", dbschema.Current)
 		}
 		plan, err := evidence.BuildPlan(v, target)
 		if err != nil {

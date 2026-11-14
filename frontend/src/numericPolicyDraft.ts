@@ -6,8 +6,8 @@ const bytes = (v: string) => new TextEncoder().encode(v).length;
 const text = (v: unknown, max: number): v is string => typeof v === "string" && !!v.trim() && [...v].length <= max && !/[\0\uD800-\uDFFF]/u.test(v);
 const integer = (v: unknown, min: number, max: number) => typeof v === "number" && Number.isSafeInteger(v) && v >= min && v <= max;
 const severity = (v: unknown) => ["warning", "major", "critical"].includes(String(v));
-export const identityTagNames = ["host", "input", "output", "type", "cpu", "disk", "device", "name", "fstype", "mode", "interface", "if_index", "agent_host", "vmname", "moid", "uuid", "instance", "source", "vcenter", "esxhostname", "dcname", "clustername", "datastore", "path", "server", "url", "port", "protocol", "method"];
-export const measurementHints: Record<string, string[]> = { host_linux: ["cpu", "mem", "disk", "diskio", "net", "system"], vsphere: ["vsphere_vm_cpu", "vsphere_host_cpu"], snmp_v3: ["snmp", "snmp_interface"], probe_http: ["http_response"], probe_tcp: ["net_response"] };
+export const identityTagNames = ["host", "input", "output", "type", "cpu", "disk", "device", "name", "fstype", "mode", "interface", "if_index", "agent_host", "vmname", "moid", "uuid", "instance", "source", "vcenter", "esxhostname", "dcname", "clustername", "datastore", "path", "server", "url", "port", "protocol", "method", "domain", "record_type"];
+export const measurementHints: Record<string, string[]> = { host_linux: ["cpu", "mem", "disk", "diskio", "net", "system"], vsphere: ["vsphere_vm_cpu", "vsphere_host_cpu"], snmp_v3: ["snmp", "snmp_interface"], probe_http: ["http_response"], probe_tcp: ["net_response"], probe_service: ["dns_query", "net_response", "x509_cert", "http_response"] };
 const measurement = (value: string, template: string) => !value.startsWith("internal_") && (template === "vsphere" ? value.startsWith("vsphere_") : !!measurementHints[template]?.includes(value));
 const fields = ["key", "name", "measurement", "field", "identity_tags", "unit", "direction", "fire_threshold", "clear_threshold", "fire_seconds", "recovery_seconds", "max_age_seconds", "severity"];
 

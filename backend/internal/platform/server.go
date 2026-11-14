@@ -30,6 +30,7 @@ type Server struct {
 	Provider                 *oidc.Provider
 	OAuth                    *oauth2.Config
 	Telemetry                TelemetryStore
+	Logs                     *LogRuntime
 	TelemetryCapacity        TelemetryCapacityPolicy
 	CollectorRepairPublicKey ed25519.PublicKey
 	instrumentation          *processMetrics
@@ -77,6 +78,8 @@ func NewServer(ctx context.Context, cfg Config, store *Store, auth *Auth) (*Serv
 	if err != nil {
 		return nil, err
 	}
+	s.Logs, err = LogsFromEnv()
+	if err != nil { return nil, err }
 	if path := cfg.CollectorRepairPublicKeyFile; path != "" {
 		s.CollectorRepairPublicKey, err = evidence.PublicKey(path)
 		if err != nil {
@@ -90,6 +93,7 @@ func NewServer(ctx context.Context, cfg Config, store *Store, auth *Auth) (*Serv
 		return nil, fmt.Errorf("native password login is a development profile; configure local OIDC for production")
 	}
 	s.mux = http.NewServeMux()
+	s.registerLogRoutes()
 	s.mux.HandleFunc("GET /health/live", func(w http.ResponseWriter, r *http.Request) {
 		respond(w, 200, Object{"status": "ok", "version": "0.1.0"})
 	})
@@ -197,6 +201,7 @@ func NewServer(ctx context.Context, cfg Config, store *Store, auth *Auth) (*Serv
 	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/problems/{id}/investigation", s.problemInvestigation)
 	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/assets/{id}/coverage", s.assetCoverage)
 	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/assets/{id}/coverage-history", s.assetCoverageHistory)
+	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/connectors/{id}/diagnostics", s.collectorServiceDiagnostics)
 	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/assets/{id}/monitoring-timeline", s.assetMonitoringTimeline)
 	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/assets/{id}/services", s.serviceRelationships)
 	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/services/{id}/components", s.serviceRelationships)

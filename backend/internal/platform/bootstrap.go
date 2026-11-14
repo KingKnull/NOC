@@ -164,7 +164,7 @@ func Seed(ctx context.Context, s *Server) error {
 					if i == 0 {
 						severity = "critical"
 					}
-					seeds = append(seeds, Event{1, "lab:seed:" + fmt.Sprint(i), Str(asset, "source_id"), "lab:availability", "lab:initial:" + fmt.Sprint(i), "firing", &version, t.now.Add(-time.Duration(i+3) * time.Minute), severity, map[int]string{0: "Core uplink is unreachable", 2: "Branch gateway is unreachable", 5: "DNS availability check failed"}[i], nil, Object{"check": "Synthetic availability check", "source": "training fixture"}})
+					seeds = append(seeds, Event{SchemaVersion: 1, SourceEventID: "lab:seed:" + fmt.Sprint(i), SourceAssetID: Str(asset, "source_id"), ConditionKey: "lab:availability", OccurrenceID: "lab:initial:" + fmt.Sprint(i), State: "firing", StateVersion: &version, OccurredAt: t.now.Add(-time.Duration(i+3) * time.Minute), Severity: severity, Summary: map[int]string{0: "Core uplink is unreachable", 2: "Branch gateway is unreachable", 5: "DNS availability check failed"}[i], Evidence: Object{"check": "Synthetic availability check", "source": "training fixture"}})
 				}
 			}
 			for _, name := range []string{"WAN connectivity", "Branch connectivity", "Campus network", "Internet edge", "Name resolution", "Storage services"} {

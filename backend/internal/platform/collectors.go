@@ -23,6 +23,7 @@ var telemetryQueryName = regexp.MustCompile(`^telegraf_[A-Za-z0-9_]{1,131}$`)
 var telegrafTemplates = map[string][]string{
 	"host_linux": {}, "vsphere": {"endpoint"}, "snmp_v3": {"address", "username"},
 	"probe_http": {"url"}, "probe_tcp": {"address", "port"},
+	"probe_service": {"url", "resolver", "record_type", "expected_http_status", "certificate_warning_days", "tls_trust"},
 }
 
 func collectorDefinitionHash(definition Object) string {
@@ -99,6 +100,11 @@ func collectorSettings(template, text string) (Object, error) {
 			return nil, fmt.Errorf("invalid probe port")
 		}
 	}
+	if template == "probe_service" {
+		if err := validateServiceProbeSettings(settings); err != nil {
+			return nil, err
+		}
+	}
 	return settings, nil
 }
 
@@ -172,6 +178,14 @@ func (t *Tx) configureCollector(ctx context.Context, connector Object, p Princip
 		return err
 	}
 	asset["monitoring_profile_candidate"] = Object{"name": "Telegraf heartbeat and sample coverage", "collector_definition_hash": Str(candidate, "definition_hash"), "checks": []ExpectedCheck{{"telegraf:heartbeat", int(Num(candidate, "max_age_seconds"))}, {"telegraf:samples", int(Num(candidate, "max_age_seconds"))}}, "gap_alarm": CoverageAlarmPolicy{true, 60, 600, "warning"}, "requested_by": Str(candidate, "requested_by"), "requested_at": Str(candidate, "requested_at"), "reason": Str(candidate, "reason")}
+	if Str(candidate, "template") == "probe_service" {
+		profile := monitoringProfile(asset, "monitoring_profile_candidate")
+		checks := profileChecks(profile)
+		for _, stage := range serviceProbeStages {
+			checks = append(checks, ExpectedCheck{serviceProbeCheck(stage), int(Num(candidate, "max_age_seconds"))})
+		}
+		profile["name"], profile["checks"] = "Service probe stage coverage", checks
+	}
 	if err := t.configureMonitoring(ctx, asset, p, "approve-monitoring-profile", Object{}); err != nil {
 		return err
 	}
@@ -211,13 +225,19 @@ func renderTelegraf(origin string, connector, config Object, dev bool) string {
 		fmt.Fprintf(&body, "[[inputs.http_response]]\n  urls = [%s]\n  response_timeout = \"5s\"\n  follow_redirects = false\n", strconv.Quote(Str(settings, "url")))
 	case "probe_tcp":
 		fmt.Fprintf(&body, "[[inputs.net_response]]\n  protocol = \"tcp\"\n  address = %s\n  timeout = \"5s\"\n", strconv.Quote(net.JoinHostPort(Str(settings, "address"), Str(settings, "port"))))
+	case "probe_service":
+		body.WriteString(renderServiceProbe(settings))
 	}
 	fmt.Fprintf(&body, "\n[[outputs.http]]\n  url = %s\n  method = \"POST\"\n  timeout = \"10s\"\n  data_format = \"json\"\n  json_timestamp_units = \"1ns\"\n  use_batch_format = true\n", strconv.Quote(strings.TrimSuffix(origin, "/")+"/api/v1/ingest/"+Str(connector, "id")+"/telegraf"))
 	if !dev {
 		body.WriteString("  tls_ca = \"/etc/telegraf/noc-ca.pem\"\n  insecure_skip_verify = false\n")
 	}
 	body.WriteString("  [outputs.http.headers]\n    Content-Type = \"application/json\"\n    Authorization = \"Bearer ${NOC_INGRESS_TOKEN}\"\n")
-	return body.String()
+	configText := body.String()
+	if Str(config, "template") == "probe_service" {
+		configText = strings.Replace(configText, "omit_hostname = false", "omit_hostname = true", 1)
+	}
+	return configText
 }
 
 func (s *Server) collectorConfig(w http.ResponseWriter, r *http.Request) {
@@ -284,7 +304,7 @@ type TelegrafBatch struct {
 // Internal statistics use input/output/type to distinguish plugin series at the
 // same timestamp. Dropping these tags would reject a real heartbeat batch as a
 // duplicate (for example, internal_gather errors for cpu and mem).
-var telemetryTagAllow = map[string]bool{"host": true, "input": true, "output": true, "type": true, "cpu": true, "disk": true, "device": true, "name": true, "fstype": true, "mode": true, "interface": true, "if_index": true, "agent_host": true, "vmname": true, "moid": true, "uuid": true, "instance": true, "source": true, "vcenter": true, "esxhostname": true, "dcname": true, "clustername": true, "datastore": true, "path": true, "server": true, "url": true, "port": true, "protocol": true, "method": true, "result": true, "status_code": true}
+var telemetryTagAllow = map[string]bool{"host": true, "input": true, "output": true, "type": true, "cpu": true, "disk": true, "device": true, "name": true, "fstype": true, "mode": true, "interface": true, "if_index": true, "agent_host": true, "vmname": true, "moid": true, "uuid": true, "instance": true, "source": true, "vcenter": true, "esxhostname": true, "dcname": true, "clustername": true, "datastore": true, "path": true, "server": true, "url": true, "port": true, "protocol": true, "method": true, "result": true, "status_code": true, "domain": true, "record_type": true, "rcode": true, "verification": true}
 
 func metricForTemplate(template, name string) bool {
 	if strings.HasPrefix(name, "internal_") {
@@ -301,6 +321,8 @@ func metricForTemplate(template, name string) bool {
 		return name == "http_response"
 	case "probe_tcp":
 		return name == "net_response"
+	case "probe_service":
+		return name == "dns_query" || name == "net_response" || name == "x509_cert" || name == "http_response"
 	}
 	return false
 }
@@ -347,6 +369,11 @@ func normalizeTelegraf(batch TelegrafBatch, ws string, source, config Object, no
 		}
 		if metric.Tags["noc_config_revision"] != Str(config, "definition_hash") {
 			return nil, heartbeat, latest, invalidTelegraf("configuration_mismatch", "invalid Telegraf config revision; deploy the currently approved configuration")
+		}
+		if Str(config, "template") == "probe_service" && !strings.HasPrefix(metric.Name, "internal_") {
+			if _, err := serviceProbeMetric(metric, config); err != nil {
+				return nil, heartbeat, latest, invalidTelegraf("invalid_probe_evidence", err.Error())
+			}
 		}
 		labels := map[string]string{"workspace_id": ws, "connector_id": Str(source, "id"), "asset_id": Str(config, "asset_id"), "site": Str(source, "site")}
 		for key, value := range metric.Tags {
@@ -560,6 +587,9 @@ func (s *Server) ingestTelegraf(w http.ResponseWriter, r *http.Request, ws strin
 		}
 		// Receipt/projection, both detector transitions, audit/cursors, numeric
 		// conditions and connector metadata commit or roll back together.
+		if err := t.observeServiceProbe(r.Context(), current, currentDefinition, batch); err != nil {
+			return err
+		}
 		for _, item := range []struct {
 			key string
 			at  time.Time
@@ -663,6 +693,11 @@ func (s *Server) collectorTelemetry(w http.ResponseWriter, r *http.Request) {
 		failure(w, err)
 		return
 	}
+	window, err := collectorExplorerWindow(r.URL.Query(), now)
+	if err != nil {
+		problem(w, 400, "invalid_query", "Choose an exact metric and one window (15m, 1h, 6h, 24h), or a start/end timezone interval of 5 minutes to 24 hours within the last 30 days.")
+		return
+	}
 	last, _ := time.Parse(time.RFC3339Nano, Str(source, "last_seen"))
 	state := "current"
 	if Str(source, "state") == "disabled" {
@@ -683,10 +718,10 @@ func (s *Server) collectorTelemetry(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		selector := metric + "{workspace_id=" + strconv.Quote(m.ID) + ",connector_id=" + strconv.Quote(Str(source, "id")) + ",asset_id=" + strconv.Quote(Str(definition, "asset_id")) + ",site=" + strconv.Quote(Str(source, "site")) + "}"
-		start := now.Add(-time.Hour)
-		data, err := s.Telemetry.Query(r.Context(), selector, start, now, 60)
+		start, end, step := window.Start, window.End, window.Step
+		data, err := s.Telemetry.Query(r.Context(), selector, start, end, step)
 		if err == nil {
-			data, err = collectorQueryEvidence(data, metric, map[string]string{"workspace_id": m.ID, "connector_id": Str(source, "id"), "asset_id": Str(definition, "asset_id"), "site": Str(source, "site")}, start, now, 60)
+			data, err = collectorQueryEvidence(data, metric, map[string]string{"workspace_id": m.ID, "connector_id": Str(source, "id"), "asset_id": Str(definition, "asset_id"), "site": Str(source, "site")}, start, end, step)
 		}
 		if err != nil {
 			problem(w, 503, "telemetry_unavailable", "The bounded time-series query is unavailable.")
@@ -728,6 +763,10 @@ func (s *Server) collectorTelemetry(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		result["series"] = data
+		result["query"] = Object{"metric": metric, "start": Stamp(start), "end": Stamp(end), "step_seconds": step, "max_points_per_series": 61, "max_series": maxTelemetryQuerySeries}
+		for key, value := range collectorMetricUnit(Str(definition, "template"), metric) {
+			result[key] = value
+		}
 	}
 	respond(w, 200, result)
 }

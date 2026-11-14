@@ -107,6 +107,7 @@ type Event struct {
 	StateVersion  *int64            `json:"state_version,omitempty"`
 	OccurredAt    time.Time         `json:"occurred_at"`
 	Severity      string            `json:"severity"`
+	SignalKind    string            `json:"signal_kind,omitempty"`
 	Summary       string            `json:"summary"`
 	Labels        map[string]string `json:"labels,omitempty"`
 	Evidence      Object            `json:"evidence,omitempty"`
