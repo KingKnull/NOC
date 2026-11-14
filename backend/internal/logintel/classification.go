@@ -15,6 +15,7 @@ var logKeyValue = regexp.MustCompile(`(?:^|\s)([A-Za-z_][A-Za-z0-9_.-]{0,63})=("
 var sudoUser = regexp.MustCompile(`^\s*([^ :]+)\s*:`)
 var userCreation = regexp.MustCompile(`(?i)new user: name=([^, ]+)`)
 var httpAccessStatus = regexp.MustCompile(`"(?:GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS|CONNECT|TRACE) [^"]* HTTP/[0-9.]+" ([1-5][0-9]{2}) `)
+var serviceUnitName = regexp.MustCompile(`^([A-Za-z0-9@_.:-]+\.service):`)
 
 func classifyLog(e *Event) {
 	text := e.Message
@@ -57,8 +58,13 @@ func classifyLog(e *Event) {
 		e.ParserName += "+linux-ssh"
 	}
 	if app == "sudo" || strings.Contains(lower, "sudo:") {
+		parseLogKeyValues(e)
 		if parts := sudoUser.FindStringSubmatch(text); parts != nil && e.UserName == "" {
 			e.UserName = parts[1]
+		}
+		if e.UserName == "" {
+			fields, _ := e.StructuredFields["parsed_fields"].(map[string]any)
+			e.UserName = logField(fields, "user", "acct")
 		}
 		switch {
 		case strings.Contains(lower, "not in the sudoers"), strings.Contains(lower, "not in sudoers"), strings.Contains(lower, "not allowed to execute"), strings.Contains(lower, "command not allowed"):
@@ -111,6 +117,11 @@ func classifyLog(e *Event) {
 		assign("configuration", "cron_change", "success")
 	}
 	if strings.Contains(lower, "main process exited") || strings.Contains(lower, "failed with result") || strings.Contains(lower, "segfault") || strings.Contains(lower, "core dumped") {
+		if e.Service == "" {
+			if match := serviceUnitName.FindStringSubmatch(text); match != nil {
+				e.Service = match[1]
+			}
+		}
 		assign("system", "service_crash", "failure")
 	}
 	if strings.Contains(lower, "no space left on device") || strings.Contains(lower, "disk full") {
@@ -235,7 +246,7 @@ func classifyAudit(e *Event, assign func(string, string, string)) {
 		assign("configuration", "cron_change", outcome)
 	case mutated && (strings.Contains(key, "systemd") || strings.Contains(name, "/systemd/")):
 		assign("configuration", "systemd_change", outcome)
-	case strings.Contains(key, "kernel_module"):
+	case outcome == "success" && (operation == "init_module" || operation == "finit_module" || logField(f, "arch") == "c000003e" && (logField(f, "syscall") == "175" || logField(f, "syscall") == "313") || logField(f, "arch") == "c00000b7" && (logField(f, "syscall") == "105" || logField(f, "syscall") == "273")):
 		assign("system", "kernel_module_load", outcome)
 	case mutated && (strings.Contains(key, "permission") || strings.Contains(key, "chmod")):
 		assign("file", "permission_change", outcome)

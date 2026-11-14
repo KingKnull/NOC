@@ -15,6 +15,7 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import re
 import select
 import signal
 import subprocess
@@ -194,8 +195,10 @@ def wait_stable_output(path, process, timeout=25, quiet_seconds=3):
     raise AssertionError('accepted fixture output did not stabilize within budget')
 
 
-def exercise(mode, work, binary):
+def exercise(mode, work, binary, record):
     profile = private_tmpfs(Path('/wal'), work)
+    record.update(mode=mode, filesystem=profile, completed_stage='private_tmpfs_verified',
+                  unacknowledged_original_batch_recovered=False, loss_free_recovery_qualified=False)
     host = load('filesystem_host', ROOT / 'scripts/collector-host.py')
     collector, revision = str(uuid.uuid4()), 'a' * 64
     spool = Path('/wal/buffer') / collector / revision
@@ -260,6 +263,7 @@ sys.exit(75)
     configuration_hash, binary_hash = sha(config), sha(binary)
     binding = {'collector': collector, 'revision': revision, 'digest': configuration_hash}
     enrolled = host.storage_operation(config, binding, control, policy_path=policy_path)
+    record.update(enrollment=enrolled, completed_stage='guard_enrolled')
     command = [sys.executable, str(ROOT / 'scripts/collector-host.py'), 'run', '--config', str(config),
                '--collector', collector, '--revision', revision, '--configuration-sha256', configuration_hash,
                '--control-root', str(control), '--binary', str(binary), '--binary-sha256', binary_hash]
@@ -278,7 +282,10 @@ sys.exit(75)
             running = wait(lambda: json.loads(running_path.read_text()) if running_path.exists() else None, process=process)
             child_fd = os.pidfd_open(running['child_pid'])
             baseline_wal = inventory(spool)
+            record.update(original_batch=original_batch, baseline_wal_sha256=baseline_wal,
+                          completed_stage='original_unacknowledged_batch_observed')
             pressure, exhausted = fill(Path('/wal'), mode)
+            record.update(kernel_exhaustion=exhausted, completed_stage='kernel_enospc_observed')
             native_error = False
             cold_start = None
             supplied_pressure = []
@@ -294,8 +301,10 @@ sys.exit(75)
                     lines.append(f'cpu,host=filesystem-fixture,cpu=pressure-{index} {fields} {at}')
                     supplied_pressure.append({'cpu': 'pressure-'+str(index), 'timestamp': at})
                 fixture.write_text('\n'.join(lines)+'\n')
-                wait(lambda: b'no space left on device' in log_path.read_bytes(), timeout=8)
-                native_error = True
+                wait(lambda: re.search(rb'Metric buffer overflow; [1-9][0-9]* metrics have been dropped',
+                                       log_path.read_bytes()), timeout=8, process=process)
+                # The kernel returns ENOSPC to our owned filesystem writer.
+                # Telegraf only reports metric drops here, not a native errno.
             else:
                 cold_config = work / 'cold.conf'
                 cold_config.write_text(config.read_text().replace(str(spool), str(cold_spool)))
@@ -304,6 +313,8 @@ sys.exit(75)
                 cold_start = {'exit_code': cold.returncode, 'native_enospc': native_error}
                 if not native_error or cold.returncode == 0:
                     raise AssertionError('native WAL creation must fail at zero available inodes')
+            record.update(native_enospc_log_observed=native_error, cold_start=cold_start,
+                          supplied_pressure_points=supplied_pressure)
             process.wait(timeout=16)
             if process.returncode != 2 or not select.select([child_fd], [], [], 5)[0]:
                 raise AssertionError('managed stop and terminated collector required')
@@ -314,6 +325,8 @@ sys.exit(75)
             if observed['status'] != 'capacity_attention':
                 raise AssertionError('current exhausted capacity must report attention')
             after_failure_wal = inventory(spool)
+            record.update(stopped=stopped, capacity_attention=observed, failed_wal_sha256=after_failure_wal,
+                          completed_stage='managed_stop_observed')
             blocked = subprocess.run(command, capture_output=True, timeout=12)
             if blocked.returncode != 2 or b'restart_fenced' not in blocked.stderr:
                 raise AssertionError('managed restart must remain blocked')
@@ -330,6 +343,8 @@ sys.exit(75)
             with tarfile.open(archive_path, mode='x') as archive:
                 for name in sorted(after_failure_wal):
                     archive.add(spool/name, arcname=name, recursive=False)
+            record.update(native_archive_sha256=sha(archive_path), blocked_restart=True,
+                          low_capacity_resume_rejected=True, completed_stage='native_wal_preserved')
             for item in pressure:
                 item.unlink()
             pressure.clear()
@@ -339,9 +354,12 @@ sys.exit(75)
             resumed = host.storage_operation(config, binding, control, resume_event=event_id)
             if inventory(spool) != after_failure_wal:
                 raise AssertionError('managed resume altered original WAL')
+            record.update(restored_capacity=restored, resume=resumed, guard_preserved_native_files=True,
+                          completed_stage='capacity_restored_and_guard_resumed')
             fixture.write_text('')  # Restart can recover only from WAL, not regather.
             online.write_text('accepted fixture output only\n')
             process = subprocess.Popen(command, stdout=output, stderr=output, start_new_session=True)
+            record['completed_stage'] = 'native_recovery_attempted'
             recovered_running = wait(lambda: json.loads(running_path.read_text()) if running_path.exists()
                                      and json.loads(running_path.read_text()).get('broker_pid') == process.pid else None,
                                      process=process)
@@ -359,8 +377,13 @@ sys.exit(75)
                 os.close(recovered_fd)
             recovered = recovered_metrics(accepted)
             recovery = recovery_observation(original_batch['metrics'], recovered, supplied_pressure)
+            dropped = [int(count) for count in re.findall(rb'Metric buffer overflow; ([0-9]+) metrics have been dropped',
+                                                          log_path.read_bytes())]
+            record.update(completed_stage='original_batch_recovered')
             return {'mode': mode, 'filesystem': profile, 'kernel_exhaustion': exhausted,
-                    'native_enospc_observed': native_error, 'cold_start': cold_start,
+                    'native_enospc_log_observed': native_error, 'cold_start': cold_start,
+                    'native_metric_drop_warnings': dropped, 'native_reported_metrics_dropped': sum(dropped),
+                    'collector_loss_detected': bool(sum(dropped)), 'loss_free_recovery_qualified': False,
                     'original_batch': original_batch, 'baseline_wal_sha256': baseline_wal,
                     'failed_wal_sha256': after_failure_wal, 'native_archive': str(archive_path),
                     'native_archive_sha256': sha(archive_path), 'enrollment': enrolled, 'stopped': stopped,
@@ -387,15 +410,23 @@ def inside(args):
     os.umask(0o077)
     work = Path('/work')
     report = {'format': 'collector-kernel-filesystem-case-v1', 'recorded_at': stamp(),
-              'status': 'failed', 'production_ready': False, 'full_g1_accepted': False}
+              'status': 'failed', 'production_ready': False, 'full_g1_accepted': False, 'case': {}}
     code = 1
     try:
-        result = exercise(args.case, work, Path('/usr/local/bin/telegraf-noc'))
+        result = exercise(args.case, work, Path('/usr/local/bin/telegraf-noc'), report['case'])
         report['case'] = result
-        report['status'] = 'recovery_passed_with_supplied_fixture_gap' if result['supplied_fixture_observation_gap'] else 'recovery_passed'
+        report['status'] = ('original_recovery_passed_with_reported_drops' if result['collector_loss_detected']
+                            else 'recovery_passed_with_supplied_fixture_gap' if result['supplied_fixture_observation_gap']
+                            else 'original_recovery_passed')
         code = 0
     except Exception as error:
         report['failure'] = str(error)
+        log = work/'collector.log'
+        raw = log.read_bytes() if log.exists() else b''
+        dropped = [int(count) for count in re.findall(rb'Metric buffer overflow; ([0-9]+) metrics have been dropped', raw)]
+        report['case'].update(native_metric_drop_warnings=dropped, native_reported_metrics_dropped=sum(dropped),
+                              collector_loss_detected=bool(sum(dropped)),
+                              native_corrupt_wal_rejected=b'wal file is corrupt' in raw)
         try:
             native = subprocess.run(['/usr/local/bin/telegraf-noc', 'version'], capture_output=True, timeout=5,
                                     env={'LANG': 'C', 'PATH': '/usr/bin:/bin'})
@@ -497,8 +528,6 @@ def outside(args):
                             while chunk := inp.read(1 << 20):
                                 out.write(chunk)
                         report['companion_sha256'][target.name] = sha(target)
-                if exit_code != 0:
-                    break
             except (OSError, ValueError, RuntimeError, subprocess.TimeoutExpired) as error:
                 report['failure'] = 'controlled case or container did not complete; no qualification: '+str(error)
                 break
@@ -523,7 +552,12 @@ def outside(args):
                and report['snapshot_unchanged'] and report['binary_unchanged'] and report['launcher_unchanged'] and report['cleanup_complete'])
     if success:
         gap = any(c['case']['supplied_fixture_observation_gap'] for c in report['cases'])
-        report['status'] = 'controlled_recovery_passed_with_supplied_fixture_gap' if gap else 'controlled_kernel_recovery_passed'
+        loss = any(c['case']['collector_loss_detected'] for c in report['cases'])
+        report['status'] = ('original_recovery_passed_with_reported_drops' if loss
+                            else 'controlled_recovery_passed_with_supplied_fixture_gap' if gap
+                            else 'controlled_original_kernel_recovery_passed')
+        report['collector_loss_detected'] = loss
+        report['loss_free_recovery_qualified'] = False
         report['unacknowledged_original_batches_recovered'] = True
         report['other_unacknowledged_history_preserved'] = 'unverified'
         code = 0

@@ -363,11 +363,7 @@ func (v *VictoriaLogs) Search(ctx context.Context, request SearchRequest) (Searc
 	if err != nil {
 		return SearchResult{}, err
 	}
-	// Count before applying the cursor, so total means the full selected window.
-	count, err := v.exactCount(ctx, filter, searchParameters(request))
-	if err != nil {
-		return SearchResult{}, err
-	}
+	pageFilter := filter
 	if request.Cursor != "" {
 		cursor, err := decodeSearchCursor(request)
 		if err != nil {
@@ -378,13 +374,18 @@ func (v *VictoriaLogs) Search(ctx context.Context, request SearchRequest) (Searc
 			comparison = ">"
 		}
 		stamp := strconv.Quote(cursor.Timestamp.UTC().Format(orderedTimestampLayout))
-		filter += " AND (timestamp:" + comparison + stamp + " OR (timestamp:=" + stamp + " AND event_order:" + comparison + strconv.Quote(eventOrder(cursor.EventID)) + "))"
+		pageFilter += " AND (timestamp:" + comparison + stamp + " OR (timestamp:=" + stamp + " AND event_order:" + comparison + strconv.Quote(eventOrder(cursor.EventID)) + "))"
+	}
+	// Validate the cursor before I/O; total means the complete selected window.
+	count, err := v.exactCount(ctx, filter, searchParameters(request))
+	if err != nil {
+		return SearchResult{}, err
 	}
 	direction := " desc"
 	if request.Ascending {
 		direction = ""
 	}
-	query := filter + " | uniq by (timestamp,event_order,event_id,_aether_event) | sort by (timestamp,event_order)" + direction + " limit " + strconv.Itoa(request.Limit+1)
+	query := pageFilter + " | uniq by (timestamp,event_order,event_id,_aether_event) | sort by (timestamp,event_order)" + direction + " limit " + strconv.Itoa(request.Limit+1)
 	rows, err := v.queryRows(ctx, query, request.Limit+1, searchParameters(request))
 	if err != nil {
 		return SearchResult{}, err
@@ -435,7 +436,10 @@ func mustMatchQuery(input string, event Event, cs bool) bool {
 func decodeStoredEvent(row map[string]string, scope Scope) (Event, error) {
 	var event Event
 	raw := row["_aether_event"]
-	if raw == "" || json.Unmarshal([]byte(raw), &event) != nil || event.SchemaVersion != 1 || event.EventID != row["event_id"] || event.WorkspaceID != scope.WorkspaceID || event.Timestamp.IsZero() || event.ReceivedTimestamp.IsZero() || !logUUID.MatchString(event.EventID) {
+	decoder := json.NewDecoder(strings.NewReader(raw))
+	decoder.UseNumber()
+	decoder.DisallowUnknownFields()
+	if raw == "" || decoder.Decode(&event) != nil || event.SchemaVersion != 1 || event.EventID != row["event_id"] || event.WorkspaceID != scope.WorkspaceID || event.Timestamp.IsZero() || event.ReceivedTimestamp.IsZero() || !logUUID.MatchString(event.EventID) {
 		return event, ErrBackendUnavailable
 	}
 	if len(scope.Sites) > 0 {

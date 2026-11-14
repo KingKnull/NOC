@@ -50,11 +50,11 @@ func (s *Server) logConfigure(w http.ResponseWriter, r *http.Request) {
 		}
 		m = current
 		if key != "" {
-			cached, err := t.CachedMutation(r.Context(), p.ID, r.URL.Path, key, hash)
+			cached, found, err := t.CachedMutation(r.Context(), p.ID, r.URL.Path, key, hash)
 			if err != nil {
 				return err
 			}
-			if cached != nil {
+			if found {
 				result = cached
 				return nil
 			}

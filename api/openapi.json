@@ -1017,7 +1017,7 @@
     "/api/v1/workspaces/{ws}/alerts/{id}/response": {
       "get": {
         "operationId": "alertResponseContext",
-        "description": "Current authorized response context: owner eligibility, role-dependent assignment/self-claim controls and bounded eligible responder metadata. Alerts include complete scoped paging and related-incident totals, with at most 20 metadata records per group. Incidents include primary and active grouped alert relationships. Both endpoint and link site scopes and restricted-link audiences are enforced; a guessed relationship grants no target access. Historical records remain visible without active assignment controls in retained workspaces. No narratives, collector credentials, arbitrary transport bodies, mutation versions from URLs or discovered blast radius are implied. Request accepts no query parameters. Paging counters/acceptance/delivery/engagement metadata are distinct; this is not a complete transport attempt ledger.",
+        "description": "Current authorized response context: owner eligibility, role-dependent assignment/self-claim controls and bounded eligible responder metadata. Alerts include complete scoped paging and related-incident totals, with at most 20 metadata records per group. Incidents include primary and active grouped alert relationships. Both endpoint and link site scopes and restricted-link audiences are enforced; a guessed relationship grants no target access. Historical records remain visible without active assignment controls in retained workspaces. No narratives, collector credentials, arbitrary transport bodies, mutation versions from URLs or discovered blast radius are implied. Request accepts no query parameters. Paging counters/acceptance/delivery/engagement metadata are distinct; this is not a complete transport attempt ledger. Includes at most five approved visible service diagnostic assets from this alert or the bounded existing incident alert group; original scopes and restricted-link audiences apply. diagnostics_more_available discloses truncated diagnosis, not discovered blast radius.",
         "parameters": [
           {
             "name": "ws",
@@ -1110,7 +1110,7 @@
     "/api/v1/workspaces/{ws}/incidents/{id}/response": {
       "get": {
         "operationId": "incidentResponseContext",
-        "description": "Current authorized response context: owner eligibility, role-dependent assignment/self-claim controls and bounded eligible responder metadata. Alerts include complete scoped paging and related-incident totals, with at most 20 metadata records per group. Incidents include primary and active grouped alert relationships. Both endpoint and link site scopes and restricted-link audiences are enforced; a guessed relationship grants no target access. Historical records remain visible without active assignment controls in retained workspaces. No narratives, collector credentials, arbitrary transport bodies, mutation versions from URLs or discovered blast radius are implied. Request accepts no query parameters. Paging counters/acceptance/delivery/engagement metadata are distinct; this is not a complete transport attempt ledger. Paging groups now include intents for the primary and all currently authorized active grouped alerts, with both alert/notification sites matching. Totals cover the full permitted set even when the displayed alert group is truncated. Restricted links never authorize paging evidence. Incident readiness includes complete permitted open communication/technical/corrective/prior-cycle-review totals, at most 20 deadline-ranked commitments and the earliest known valid deadline. Missing/invalid deadlines and currently missing/ineligible owners require review; retained owners remain historical. Original site scopes are enforced. Recovery/closure metadata records presence, restriction and historical cycles without exporting narratives. Full signal review includes primary/current grouped audience and site access; an unavailable review exports no fingerprint, grouped flag or hidden identities. Requirements describe existing transition/command-stand-down rules; they neither validate an operator's evidence nor authorize a mutation. Current time, record version and incomplete task scope remain explicit.",
+        "description": "Current authorized response context: owner eligibility, role-dependent assignment/self-claim controls and bounded eligible responder metadata. Alerts include complete scoped paging and related-incident totals, with at most 20 metadata records per group. Incidents include primary and active grouped alert relationships. Both endpoint and link site scopes and restricted-link audiences are enforced; a guessed relationship grants no target access. Historical records remain visible without active assignment controls in retained workspaces. No narratives, collector credentials, arbitrary transport bodies, mutation versions from URLs or discovered blast radius are implied. Request accepts no query parameters. Paging counters/acceptance/delivery/engagement metadata are distinct; this is not a complete transport attempt ledger. Paging groups now include intents for the primary and all currently authorized active grouped alerts, with both alert/notification sites matching. Totals cover the full permitted set even when the displayed alert group is truncated. Restricted links never authorize paging evidence. Incident readiness includes complete permitted open communication/technical/corrective/prior-cycle-review totals, at most 20 deadline-ranked commitments and the earliest known valid deadline. Missing/invalid deadlines and currently missing/ineligible owners require review; retained owners remain historical. Original site scopes are enforced. Recovery/closure metadata records presence, restriction and historical cycles without exporting narratives. Full signal review includes primary/current grouped audience and site access; an unavailable review exports no fingerprint, grouped flag or hidden identities. Requirements describe existing transition/command-stand-down rules; they neither validate an operator's evidence nor authorize a mutation. Current time, record version and incomplete task scope remain explicit. Includes at most five approved visible service diagnostic assets from this alert or the bounded existing incident alert group; original scopes and restricted-link audiences apply. diagnostics_more_available discloses truncated diagnosis, not discovered blast radius.",
         "parameters": [
           {
             "name": "ws",
@@ -4041,7 +4041,7 @@
     "/api/v1/workspaces/{ws}/{kind}/{id}/{action}": {
       "post": {
         "operationId": "resourceAction",
-        "description": "Approved actions: alerts acknowledge; incidents transition/note; maintenance approve/cancel; oncall_schedules and notification_routes approve/cancel; policies preview/approve/activate/retire; handovers accept; notifications acknowledge; connectors rotate-credential/disable; development assets simulate. Policy preview is bounded to 200 matching current records with no operational side effects; complete unchanged evidence at most 30 minutes old is required for distinct approval and activation. Definitions are immutable across revisions; classification preserves source severity and never suppresses observed faults. If-Match checks the resource version. Idempotent retry returns the original safe result; credential plaintext is never replayed. Alerts and active open/investigating/monitoring incidents support assign-owner with ResponseOwnerAssignment fields. Leads/admins assign an eligible current workspace/site member; ordinary responders may claim an empty-owner record for themselves or transfer a record they currently own. Name-only/ineligible ownership requires lead reconciliation. Assignment requires reason and the current version; it does not acknowledge the signal, page a person, reset deadlines or close an incident. Structured ownership history and audit are recorded. Cached handoffs recheck current scope, active state, target eligibility and applicable authority before returning the original result. Alert acknowledgement preserves a separately assigned eligible owner and records the distinct acknowledger; otherwise it establishes caller ownership. Identity-concurrency qualification remains required. Assets additionally support monitoring-profile (engineer; profile_name/checks_json/reason strings plus optional gap_alarm_json string) and approve-monitoring-profile (different lead/admin; empty object). Profiles define 1\u201332 expected source keys with 60\u201386400-second freshness budgets and activate by revision; a pending candidate preserves existing active checks. Scheduled coverage alarms default to disabled; enable with explicit delay_seconds 60\u201386400, initial_grace_seconds 0\u201386400 and warning/major/critical severity. Fresh accepted evidence recovers the gap without inferring device health. Profile replacement retires former gap cycles with an explicit reason. Incident major actions: declare-major (criteria/impact/restoration_priorities, distinct commander and communications owner, local war_room, update_interval_seconds 300\u20137200); command (replace roles/room with reason without shifting next update); stakeholder-update (body/audience/channel/recipient_group/evidence, operator-recorded issuance, preserves lateness); decision (body/audience/reason); create-workstream (name/lead_id/kind technical|corrective/objective/due_at); workstream-transition (workstream_id/state/evidence); stand-down (restored incident, completed technical workstreams, evidence/review_owner_id/review_due_at); record-review (body/audience/cause_confidence/validation_evidence); resume-major (reason, reopened incident and current valid roles). Authorized current role/assignment and site membership are checked before mutation-cache replay. Formal review/corrective work remain tracked after closure; archival blocks unfinished command, workstreams and scheduled reviews. Major command must stand down before incident closure. workstream-owner (workstream_id/lead_id/reason) and review-owner (review_owner_id/reason) preserve existing due times. Every stood-down cycle creates a distinct owned review task; record-review accepts optional review_task_id, defaulting to the latest cycle. Prior-cycle reviews remain pending across renewed command and can be completed by their current task owner or lead/admin. Generic workstream-transition cannot complete a formal review. Restricted review evidence is filtered from task/handover projections as well as history. Handover snapshots freeze current in-scope workstreams/reviews with a 2,000-task budget. monitoring_templates supports approve (different lead/admin; empty object) and retire (configure; reason). Shared write authority is checked before cached replay. Assets support monitoring-template with MonitoringTemplateBinding fields: template_id/template_version/bindings_json/reason strings. Every logical slot maps exactly once to a distinct concrete check key. Approved current qualification, matching connector kind/device type/site and enabled source are required; ordinary independent approve-monitoring-profile revalidates them before activation. Template retirement/expiry block new application and pending approval while applied profiles retain their immutable definition hash, family/revision, owner and qualification deadline. No upstream monitoring configuration is changed. Services support catalog-propose (engineer; technical_owner_id/business_owner_id/support_hours/timezone/criticality/description/impact_definitions_json/urgency_definitions_json/priority_matrix_json/review_due_at/reason strings), catalog-approve (selected business-owner lead/admin, different proposer; empty object), catalog-retire (configure; reason). Definitions freeze the active eligible owner identities, IANA support timezone, critical|high|medium|low criticality, exactly high/medium/low impact and urgency descriptions and all nine impact\u00d7urgency P1\u2013P4 cells. Greater impact/urgency cannot reduce priority. Review deadlines must be future within 366 days; 5000 retained proposals per service. Each change appends evidence; pending replacement preserves the active catalogue. Shared governance requires whole-workspace writes, including cached retries. asset_service_links supports approve (different lead/admin; empty object) and retire (configure; reason), retaining immutable pair/proposal provenance. Incident assess-priority (write) accepts service_id/catalog_revision/catalog_definition_hash/impact/urgency/evidence strings. Current qualified catalogue and owners, matching incident site or shared service and, for alert-linked incidents, an approved current component relationship are required. Priority comes from the approved matrix, with its hash/revision and assessment evidence retained. Expired/retired/changed matrices, revoked ownership and resolved/closed incidents cannot receive new assessments. Source severity and service health remain unchanged; existing assessments survive later catalogue changes. Current record scopes apply before mutation-cache replay. Telegraf connectors support collector-propose (engineer: template, asset_id, settings_json, max_age_seconds, reason strings; optional buffer_mode=memory|disk and buffer_evidence string up to 4000 chars) and collector-approve (different lead/admin: empty object). Disk mode requires nonblank reviewed storage/monitoring/restart evidence and is bound to the immutable definition hash. Omitted buffer_mode inherits the current approved mode and, when omitted too, its evidence; first enrollments and legacy definitions retain memory compatibility. Fixed templates: host_linux, vsphere, snmp_v3, probe_http, probe_tcp. Asset must bind to the same connector/site. Heartbeat freshness is 120\u201386400s; approval replaces the asset monitoring profile with telegraf:heartbeat and telegraf:samples, 60s warning delay and 600s initial grace. Config changes stay pending until independently approved, then old revision batches are rejected. Disk backlogs use fixed separate collector/revision directories; drain before approval/credential changes. Native disk WAL has no size/age cap; expired/wrong-revision batches remain retryable and require repair. One monitored asset per integration; another asset requires a separate enrollment. The supported production connector kind is telegraf; lab is development-only. inventory_candidates accepts import-inventory (engineer; reviewed name/ip/type/owner/service/reason strings), ignore-inventory and reopen-inventory (reason). Import starts asset health unknown and records configuration provenance; present, unbound, current-scope evidence is required. Existing asset/source identity races conflict. connectors accepts inventory-scope (configure; inventory_scope_hash/reason strings, explicit site) and abandon-inventory (configure; snapshot_id/reason). Candidate collections are populated through source snapshots, not generic create. incidents accepts link (IncidentRelationshipDraft) and retire-link (link_id/reason). Primary alerts cannot be linked twice; adding a firing alert to a restored incident requires reopening. Linking live incidents to closed problems requires problem reopening. Related incident pairs are unique in both directions. Retire/repropose to change immutable classification. Grouped restoration requires group_review_hash/group_validation, including cached retry scope checks. Restricted grouped relationships make restoration/closure evidence and timeline entries restricted, including handovers. problems accepts assign, reschedule, transition, note, analysis, confirm-cause, withdraw-cause, workaround, approve-workaround, retire-workaround, create-task, task-owner, task-transition, verify, request-close, close and reopen. Fields are strictly text; see docs/PROBLEM_MANAGEMENT.md. Current owner/role/site/audience checks precede cache replay. Independent lead/admin validates the current hypothesis/workaround/request hash. Corrected closure requires confirmed cause, a completed corrective task, no active tasks/open linked incidents, unchanged current cohort and elapsed 24\u20132160 hour verification window; reviewer differs from owner/requester/verification initiator. Accepted-risk closure retains explicit risk acceptance without inventing a cause. Reopen preserves history and requires new reason/deadline. On-call replacement approve requires DutyReplacementApproval: exact replacement_review_sha256 and explicit gap_acceptance reason for any lost source duty. Source version/scope/binding, compiled calendar, current target responders and remaining same-site overlaps are revalidated. Source active_until and incoming active_from commit atomically with audit/cursors/cache; future cutovers keep original routing binding/version stable until the boundary. Creation and action retries recheck CURRENT source scope and target responder authority before cached results. Cancelling an approved replacement before cutover atomically restores the unchanged approved source; an already cancelled source is never revived. After cutover cancellation stops incoming duty without restoring retired coverage. Same matched API/worker/console build required. Notifications support reconcile-propose (engineer; PagingReconciliationProposal), reconcile-approve (different lead/admin; PagingReconciliationApproval), and reconcile-withdraw (engineer; bounded reason). Only an unacknowledged attempted final fallback with exhausted retries or unavailable coverage is eligible, including an approved queued resend whose coverage later expired. Firing/active alert, current maintenance, original root deadlines, lease/dispatch state and complete retained history are checked. Proposals leave current delivery untouched, expire after 30 minutes, and freeze exact source/target hashes, current recipient/occurrence and gateway v2 commissioning evidence. Approval explicitly accepts possible duplicate delivery and atomically retires the old snapshot, creates a new delivery UUID, resets its attempt budget and retains original notification/root/alert identity and deadlines. The new binding is frozen before its first attempt. At most 64 retired revisions; overflow fails without truncating evidence. Current scope/role/recipient checks precede cached replay. New approved sends use PagingGatewayRequestV2 and Idempotency-Key=delivery_id; callbacks must echo delivery_id for that revision. Ordinary sends keep v1 and the original notification UUID key. Matched API/worker/console and a separately commissioned compatible gateway are required; live SQL/gateway/browser/upgrade/capacity remain unqualified. Numeric conditions: connectors condition-propose (engineer; MetricConditionProposal), condition-approve (different lead/admin; definition_hash), condition-retire (lead/admin; definition_hash/reason). Every policy binds exact current collector/asset/source/site and canonical immutable rule definition. Replacement/config approval/disable retires the prior detector and preserves its firing fault with condition_retired routing; new page claims/escalations are blocked and routing sweeps cancel undispatched intents. In-flight requests retain history. Alerts condition-reconcile (lead/admin; evidence) validates only a retired firing numeric condition or selected-value coverage record: recovered state is explicitly operator_validated, original observed_at unchanged, recovery_reason=operator_validation_after_detector_retirement. It does not invent numeric clear or bypass incident restoration/closure requirements. Cached approval/retirement replay rechecks current policy/scope/binding. Optional MetricConditionRule.gap_alarm explicitly enables a 60\u201386400s missing/untrusted selected-value delay, 0\u201386400s commissioning grace and warning/major/critical severity. Policy approval schedules the shared durable coverage due queue; regular stream-profile replacement cannot drop numeric coverage. The worker runs without incoming batches and pauses with the workspace. New fresh ordered source points recover metric_coverage alerts, independent of threshold state; legacy rules do not enable alarms. Numeric policy/config replacement or disable retires both detector kinds without observed recovery. New definitions require matching API/worker builds; live SQL/browser/rollout/scale remain unqualified.",
+        "description": "Approved actions: alerts acknowledge; incidents transition/note; maintenance approve/cancel; oncall_schedules and notification_routes approve/cancel; policies preview/approve/activate/retire; handovers accept; notifications acknowledge; connectors rotate-credential/disable; development assets simulate. Policy preview is bounded to 200 matching current records with no operational side effects; complete unchanged evidence at most 30 minutes old is required for distinct approval and activation. Definitions are immutable across revisions; classification preserves source severity and never suppresses observed faults. If-Match checks the resource version. Idempotent retry returns the original safe result; credential plaintext is never replayed. Alerts and active open/investigating/monitoring incidents support assign-owner with ResponseOwnerAssignment fields. Leads/admins assign an eligible current workspace/site member; ordinary responders may claim an empty-owner record for themselves or transfer a record they currently own. Name-only/ineligible ownership requires lead reconciliation. Assignment requires reason and the current version; it does not acknowledge the signal, page a person, reset deadlines or close an incident. Structured ownership history and audit are recorded. Cached handoffs recheck current scope, active state, target eligibility and applicable authority before returning the original result. Alert acknowledgement preserves a separately assigned eligible owner and records the distinct acknowledger; otherwise it establishes caller ownership. Identity-concurrency qualification remains required. Assets additionally support monitoring-profile (engineer; profile_name/checks_json/reason strings plus optional gap_alarm_json string) and approve-monitoring-profile (different lead/admin; empty object). Profiles define 1\u201332 expected source keys with 60\u201386400-second freshness budgets and activate by revision; a pending candidate preserves existing active checks. Scheduled coverage alarms default to disabled; enable with explicit delay_seconds 60\u201386400, initial_grace_seconds 0\u201386400 and warning/major/critical severity. Fresh accepted evidence recovers the gap without inferring device health. Profile replacement retires former gap cycles with an explicit reason. Incident major actions: declare-major (criteria/impact/restoration_priorities, distinct commander and communications owner, local war_room, update_interval_seconds 300\u20137200); command (replace roles/room with reason without shifting next update); stakeholder-update (body/audience/channel/recipient_group/evidence, operator-recorded issuance, preserves lateness); decision (body/audience/reason); create-workstream (name/lead_id/kind technical|corrective/objective/due_at); workstream-transition (workstream_id/state/evidence); stand-down (restored incident, completed technical workstreams, evidence/review_owner_id/review_due_at); record-review (body/audience/cause_confidence/validation_evidence); resume-major (reason, reopened incident and current valid roles). Authorized current role/assignment and site membership are checked before mutation-cache replay. Formal review/corrective work remain tracked after closure; archival blocks unfinished command, workstreams and scheduled reviews. Major command must stand down before incident closure. workstream-owner (workstream_id/lead_id/reason) and review-owner (review_owner_id/reason) preserve existing due times. Every stood-down cycle creates a distinct owned review task; record-review accepts optional review_task_id, defaulting to the latest cycle. Prior-cycle reviews remain pending across renewed command and can be completed by their current task owner or lead/admin. Generic workstream-transition cannot complete a formal review. Restricted review evidence is filtered from task/handover projections as well as history. Handover snapshots freeze current in-scope workstreams/reviews with a 2,000-task budget. monitoring_templates supports approve (different lead/admin; empty object) and retire (configure; reason). Shared write authority is checked before cached replay. Assets support monitoring-template with MonitoringTemplateBinding fields: template_id/template_version/bindings_json/reason strings. Every logical slot maps exactly once to a distinct concrete check key. Approved current qualification, matching connector kind/device type/site and enabled source are required; ordinary independent approve-monitoring-profile revalidates them before activation. Template retirement/expiry block new application and pending approval while applied profiles retain their immutable definition hash, family/revision, owner and qualification deadline. No upstream monitoring configuration is changed. Services support catalog-propose (engineer; technical_owner_id/business_owner_id/support_hours/timezone/criticality/description/impact_definitions_json/urgency_definitions_json/priority_matrix_json/review_due_at/reason strings), catalog-approve (selected business-owner lead/admin, different proposer; empty object), catalog-retire (configure; reason). Definitions freeze the active eligible owner identities, IANA support timezone, critical|high|medium|low criticality, exactly high/medium/low impact and urgency descriptions and all nine impact\u00d7urgency P1\u2013P4 cells. Greater impact/urgency cannot reduce priority. Review deadlines must be future within 366 days; 5000 retained proposals per service. Each change appends evidence; pending replacement preserves the active catalogue. Shared governance requires whole-workspace writes, including cached retries. asset_service_links supports approve (different lead/admin; empty object) and retire (configure; reason), retaining immutable pair/proposal provenance. Incident assess-priority (write) accepts service_id/catalog_revision/catalog_definition_hash/impact/urgency/evidence strings. Current qualified catalogue and owners, matching incident site or shared service and, for alert-linked incidents, an approved current component relationship are required. Priority comes from the approved matrix, with its hash/revision and assessment evidence retained. Expired/retired/changed matrices, revoked ownership and resolved/closed incidents cannot receive new assessments. Source severity and service health remain unchanged; existing assessments survive later catalogue changes. Current record scopes apply before mutation-cache replay. Telegraf connectors support collector-propose (engineer: template, asset_id, settings_json, max_age_seconds, reason strings; optional buffer_mode=memory|disk and buffer_evidence string up to 4000 chars) and collector-approve (different lead/admin: empty object). Disk mode requires nonblank reviewed storage/monitoring/restart evidence and is bound to the immutable definition hash. Omitted buffer_mode inherits the current approved mode and, when omitted too, its evidence; first enrollments and legacy definitions retain memory compatibility. Fixed templates: host_linux, vsphere, snmp_v3, probe_http, probe_tcp, probe_service. Asset must bind to the same connector/site. Heartbeat freshness is 120\u201386400s; approval replaces the asset monitoring profile with telegraf:heartbeat and telegraf:samples, 60s warning delay and 600s initial grace. Config changes stay pending until independently approved, then old revision batches are rejected. Disk backlogs use fixed separate collector/revision directories; drain before approval/credential changes. Native disk WAL has no size/age cap; expired/wrong-revision batches remain retryable and require repair. One monitored asset per integration; another asset requires a separate enrollment. The supported production connector kind is telegraf; lab is development-only. inventory_candidates accepts import-inventory (engineer; reviewed name/ip/type/owner/service/reason strings), ignore-inventory and reopen-inventory (reason). Import starts asset health unknown and records configuration provenance; present, unbound, current-scope evidence is required. Existing asset/source identity races conflict. connectors accepts inventory-scope (configure; inventory_scope_hash/reason strings, explicit site) and abandon-inventory (configure; snapshot_id/reason). Candidate collections are populated through source snapshots, not generic create. incidents accepts link (IncidentRelationshipDraft) and retire-link (link_id/reason). Primary alerts cannot be linked twice; adding a firing alert to a restored incident requires reopening. Linking live incidents to closed problems requires problem reopening. Related incident pairs are unique in both directions. Retire/repropose to change immutable classification. Grouped restoration requires group_review_hash/group_validation, including cached retry scope checks. Restricted grouped relationships make restoration/closure evidence and timeline entries restricted, including handovers. problems accepts assign, reschedule, transition, note, analysis, confirm-cause, withdraw-cause, workaround, approve-workaround, retire-workaround, create-task, task-owner, task-transition, verify, request-close, close and reopen. Fields are strictly text; see docs/PROBLEM_MANAGEMENT.md. Current owner/role/site/audience checks precede cache replay. Independent lead/admin validates the current hypothesis/workaround/request hash. Corrected closure requires confirmed cause, a completed corrective task, no active tasks/open linked incidents, unchanged current cohort and elapsed 24\u20132160 hour verification window; reviewer differs from owner/requester/verification initiator. Accepted-risk closure retains explicit risk acceptance without inventing a cause. Reopen preserves history and requires new reason/deadline. On-call replacement approve requires DutyReplacementApproval: exact replacement_review_sha256 and explicit gap_acceptance reason for any lost source duty. Source version/scope/binding, compiled calendar, current target responders and remaining same-site overlaps are revalidated. Source active_until and incoming active_from commit atomically with audit/cursors/cache; future cutovers keep original routing binding/version stable until the boundary. Creation and action retries recheck CURRENT source scope and target responder authority before cached results. Cancelling an approved replacement before cutover atomically restores the unchanged approved source; an already cancelled source is never revived. After cutover cancellation stops incoming duty without restoring retired coverage. Same matched API/worker/console build required. Notifications support reconcile-propose (engineer; PagingReconciliationProposal), reconcile-approve (different lead/admin; PagingReconciliationApproval), and reconcile-withdraw (engineer; bounded reason). Only an unacknowledged attempted final fallback with exhausted retries or unavailable coverage is eligible, including an approved queued resend whose coverage later expired. Firing/active alert, current maintenance, original root deadlines, lease/dispatch state and complete retained history are checked. Proposals leave current delivery untouched, expire after 30 minutes, and freeze exact source/target hashes, current recipient/occurrence and gateway v2 commissioning evidence. Approval explicitly accepts possible duplicate delivery and atomically retires the old snapshot, creates a new delivery UUID, resets its attempt budget and retains original notification/root/alert identity and deadlines. The new binding is frozen before its first attempt. At most 64 retired revisions; overflow fails without truncating evidence. Current scope/role/recipient checks precede cached replay. New approved sends use PagingGatewayRequestV2 and Idempotency-Key=delivery_id; callbacks must echo delivery_id for that revision. Ordinary sends keep v1 and the original notification UUID key. Matched API/worker/console and a separately commissioned compatible gateway are required; live SQL/gateway/browser/upgrade/capacity remain unqualified. Numeric conditions: connectors condition-propose (engineer; MetricConditionProposal), condition-approve (different lead/admin; definition_hash), condition-retire (lead/admin; definition_hash/reason). Every policy binds exact current collector/asset/source/site and canonical immutable rule definition. Replacement/config approval/disable retires the prior detector and preserves its firing fault with condition_retired routing; new page claims/escalations are blocked and routing sweeps cancel undispatched intents. In-flight requests retain history. Alerts condition-reconcile (lead/admin; evidence) validates only a retired firing numeric condition or selected-value coverage record: recovered state is explicitly operator_validated, original observed_at unchanged, recovery_reason=operator_validation_after_detector_retirement. It does not invent numeric clear or bypass incident restoration/closure requirements. Cached approval/retirement replay rechecks current policy/scope/binding. Optional MetricConditionRule.gap_alarm explicitly enables a 60\u201386400s missing/untrusted selected-value delay, 0\u201386400s commissioning grace and warning/major/critical severity. Policy approval schedules the shared durable coverage due queue; regular stream-profile replacement cannot drop numeric coverage. The worker runs without incoming batches and pauses with the workspace. New fresh ordered source points recover metric_coverage alerts, independent of threshold state; legacy rules do not enable alarms. Numeric policy/config replacement or disable retires both detector kinds without observed recovery. New definitions require matching API/worker builds; live SQL/browser/rollout/scale remain unqualified. probe_service is an additional fixed template. settings_json requires HTTPS DNS-hostname url (at most 256 bytes, no credentials/query/fragment), literal unicast resolver IP, record_type=A|AAAA, expected_http_status=100..599, certificate_warning_days=1..365, tls_trust=system|local; numeric settings are canonical decimal strings. local uses /etc/telegraf/service-ca.pem with verification enabled. Approval adds telegraf:probe:dns/tcp/tls/http to the two agent checks. Probes run independently; only DNS uses the selected resolver.",
         "parameters": [
           {
             "name": "ws",
@@ -4475,7 +4475,7 @@
     "/api/v1/ingest/{connector}/events": {
       "post": {
         "operationId": "ingest",
-        "description": "Connector credential determines workspace; caller cannot choose it. Returns per-item durable dispositions. Changed content under the same source ID conflicts. Uncertain mapping/order/time is quarantined. Hashes cover normalized events after sensitive evidence keys are removed.",
+        "description": "Connector credential determines workspace; caller cannot choose it. Returns per-item durable dispositions. Changed content under the same source ID conflicts. Uncertain mapping/order/time is quarantined. Hashes cover normalized events after sensitive evidence keys are removed. Optional signal_kind distinguishes availability/performance/security; omission means availability. Occurrence kinds cannot change. Security is not suppressed by ordinary asset maintenance, and only availability changes component state or last_seen.",
         "parameters": [
           {
             "name": "connector",
@@ -4843,7 +4843,7 @@
     "/api/v1/ingest/{connector}/telegraf": {
       "post": {
         "operationId": "telegrafSamples",
-        "description": "Approved Telegraf connector only. Requires active workspace, current asset/site/profile binding and exact noc_config_revision tag. Backend assigns reserved workspace/connector/asset/site labels, filters numeric fields and allowed tags, and forwards at most 2000 samples in a 256 KiB request to local VictoriaMetrics. HTTP 204 follows store acceptance and coverage commit. Transient store or coverage failure is retryable; store writes and PostgreSQL coverage are at-least-once, not a distributed atomic transaction. Only numeric internal_* input evidence advances agent heartbeat; other configured plugin evidence advances sample coverage. Replayed old source clocks never move last-seen to retry time. Generic event/heartbeat/observation routes are forbidden for Telegraf credentials. After store acceptance, one workspace domain transaction reloads the approved collector/asset/site and exact monitoring-profile snapshot, rechecks the active credential hash and credential generation, and then commits both coverage receipts/projections/recovery transitions together with numeric state, audit/cursors, paging intents and connector metadata. A binding change or later coverage/numeric failure rolls back all operational changes; raw store writes may remain and must not be treated as committed coverage. Pending proposals do not replace the approved binding. Collector provenance is internal metadata: clients cannot supply it through generic observation fields. New profile approvals bind collector_definition_hash; old/unbound retained coverage remains before_collector_configuration or collector_configuration_unverified, even if a prior source clock crosses the new approval time. First coverage clocks under a new definition are ordered independently of the old definition; duplicate receipts preserve original admission and provenance. Existing profiles/receipts are not rewritten; use matching API/worker builds and independently approve a new collector revision to establish the bound profile contract. Installed concurrent PostgreSQL/credential/transport acceptance remains open. Approved numeric rules evaluate only after successful store acceptance and current configuration revalidation. Final operational transaction commits detector state, alerts, audit and paging intents atomically. Exact replay/older/preapproval/stale samples cannot refresh rule trust or complete a sampled delay. Future/ambiguous/conflicting/unsupported identities remain uncertain. Inclusive thresholds, strict hysteresis and continuous freshness-bounded sampled windows govern breach/clear; no device/service state is inferred. Batch decoding now rejects recursive duplicate JSON keys, invalid UTF-8, unknown fields and case-aliased envelope/metric fields before any store write. Shared replay-review normalization produces stable validation codes without exposing raw source labels/values. Collector repair fences block admission before store writes and are rechecked after external acceptance; changed collector_repair_generation rejects pre-fence in-flight commits even after release. No prior raw store writes are retracted. Schema-021 durable whole-batch attempted-write reservation precedes external store I/O and rechecks active credential/configuration/profile/repair generation. Workspace and collector integer sample/byte buckets plus normalized stored-label series registry commit atomically under the workspace lock. The 2000-sample/256 KiB protocol remains accepted when its cost fits configured policy. Replay and failed/ambiguous external store attempts consume again; no refund. Expiry cleanup commits only on successful reservation. Retained mismatch/corruption/missing required bucket fails closed with no reset. Temporary 429 Retry-After is an advisory earliest limiting-scope recheck, not a whole-batch acceptance guarantee. A permanently impossible burst/series cost returns 422 telemetry_batch_capacity: preserve original bytes and review batch sizing/deployment policy; waiting alone cannot resolve it. Do not configure Telegraf to discard these errors. Configured budgets do not qualify measured storage capacity, disk reserve, WAL quotas, replay delivery or outage/drain recovery.",
+        "description": "Approved Telegraf connector only. Requires active workspace, current asset/site/profile binding and exact noc_config_revision tag. Backend assigns reserved workspace/connector/asset/site labels, filters numeric fields and allowed tags, and forwards at most 2000 samples in a 256 KiB request to local VictoriaMetrics. HTTP 204 follows store acceptance and coverage commit. Transient store or coverage failure is retryable; store writes and PostgreSQL coverage are at-least-once, not a distributed atomic transaction. Only numeric internal_* input evidence advances agent heartbeat; other configured plugin evidence advances sample coverage. Replayed old source clocks never move last-seen to retry time. Generic event/heartbeat/observation routes are forbidden for Telegraf credentials. After store acceptance, one workspace domain transaction reloads the approved collector/asset/site and exact monitoring-profile snapshot, rechecks the active credential hash and credential generation, and then commits both coverage receipts/projections/recovery transitions together with numeric state, audit/cursors, paging intents and connector metadata. A binding change or later coverage/numeric failure rolls back all operational changes; raw store writes may remain and must not be treated as committed coverage. Pending proposals do not replace the approved binding. Collector provenance is internal metadata: clients cannot supply it through generic observation fields. New profile approvals bind collector_definition_hash; old/unbound retained coverage remains before_collector_configuration or collector_configuration_unverified, even if a prior source clock crosses the new approval time. First coverage clocks under a new definition are ordered independently of the old definition; duplicate receipts preserve original admission and provenance. Existing profiles/receipts are not rewritten; use matching API/worker builds and independently approve a new collector revision to establish the bound profile contract. Installed concurrent PostgreSQL/credential/transport acceptance remains open. Approved numeric rules evaluate only after successful store acceptance and current configuration revalidation. Final operational transaction commits detector state, alerts, audit and paging intents atomically. Exact replay/older/preapproval/stale samples cannot refresh rule trust or complete a sampled delay. Future/ambiguous/conflicting/unsupported identities remain uncertain. Inclusive thresholds, strict hysteresis and continuous freshness-bounded sampled windows govern breach/clear; no device/service state is inferred. Batch decoding now rejects recursive duplicate JSON keys, invalid UTF-8, unknown fields and case-aliased envelope/metric fields before any store write. Shared replay-review normalization produces stable validation codes without exposing raw source labels/values. Collector repair fences block admission before store writes and are rechecked after external acceptance; changed collector_repair_generation rejects pre-fence in-flight commits even after release. No prior raw store writes are retracted. Schema-021 durable whole-batch attempted-write reservation precedes external store I/O and rechecks active credential/configuration/profile/repair generation. Workspace and collector integer sample/byte buckets plus normalized stored-label series registry commit atomically under the workspace lock. The 2000-sample/256 KiB protocol remains accepted when its cost fits configured policy. Replay and failed/ambiguous external store attempts consume again; no refund. Expiry cleanup commits only on successful reservation. Retained mismatch/corruption/missing required bucket fails closed with no reset. Temporary 429 Retry-After is an advisory earliest limiting-scope recheck, not a whole-batch acceptance guarantee. A permanently impossible burst/series cost returns 422 telemetry_batch_capacity: preserve original bytes and review batch sizing/deployment policy; waiting alone cannot resolve it. Do not configure Telegraf to discard these errors. Configured budgets do not qualify measured storage capacity, disk reserve, WAL quotas, replay delivery or outage/drain recovery. probe_service rejects undeclared fields/tags and targets before store write. After store acceptance, original stage evidence, fingerprints and receipts commit alongside coverage and numeric state. Equal-clock changed evidence conflicts; retries cannot refresh clocks. No bodies, DNS answers or certificate error strings are exported.",
         "parameters": [
           {
             "name": "connector",
@@ -5501,7 +5501,7 @@
     "/api/v1/workspaces/{ws}/assets/{id}/coverage-history": {
       "get": {
         "operationId": "assetCoverageHistory",
-        "description": "Newest retained device-attributed check receipts, ordered by original local admission time and UUID tie-break. Requires current asset access and the original recorded site scope; cursors must belong to this workspace/device/check/current scope. Optional exact check_key, 1\u2013100 limit (default 25), UUID cursor and next_cursor. Accepted/stale/rejected dispositions preserve sample/query clocks, microsecond admission clock, original profile revision/hash/expected-check budget and template provenance. Duplicate retry produces no new entry or shifted admission. Positive metadata allowlist excludes source host identities, metric values and qualification/narrative bodies. Earlier unattributed receipts remain immutable and are excluded; gaps between receipts are not availability or detector-transition history. No retention/deletion policy is implemented. collector_definition_hash records the internally validated accepting Telegraf definition, empty for legacy/source-neutral receipts. Retained receipts are not rewritten by retries or configuration replacement.",
+        "description": "Newest retained device-attributed check receipts, ordered by original local admission time and UUID tie-break. Requires current asset access and the original recorded site scope; cursors must belong to this workspace/device/check/current scope. Optional exact check_key, 1\u2013100 limit (default 25), UUID cursor and next_cursor. Accepted/stale/rejected dispositions preserve sample/query clocks, microsecond admission clock, original profile revision/hash/expected-check budget and template provenance. Duplicate retry produces no new entry or shifted admission. Positive metadata allowlist excludes source host identities, metric values and qualification/narrative bodies. Earlier unattributed receipts remain immutable and are excluded; gaps between receipts are not availability or detector-transition history. No retention/deletion policy is implemented. collector_definition_hash records the internally validated accepting Telegraf definition, empty for legacy/source-neutral receipts. Retained receipts are not rewritten by retries or configuration replacement. Service-probe receipts additionally expose diagnostic: an allowlist of numeric probe codes/durations/certificate dates, approved target identity and sample fingerprint. The general metric-value exclusion has this explicit bounded exception.",
         "parameters": [
           {
             "name": "ws",
@@ -11984,6 +11984,99 @@
           }
         }
       }
+    },
+    "/api/v1/workspaces/{ws}/connectors/{id}/diagnostics": {
+      "get": {
+        "operationId": "serviceDiagnostics",
+        "description": "Read-only current approved probe_service snapshot, retaining original per-stage receipt/sample/admission clocks. Current connector/asset/site access and verified approved binding required. No query fields, arbitrary targets, network requests or operational mutations. Missing, stale, corrupt or earlier-revision evidence remains unavailable. Certificate inspection alone does not prove authenticated HTTPS; HTTP independently verifies TLS. Does not establish root cause, device availability or service restoration.",
+        "parameters": [
+          {
+            "name": "ws",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceDiagnostics"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Current role/scope/origin denies operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource unavailable in current scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Application/dependency failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -12624,6 +12717,16 @@
           },
           "incident_response": {
             "$ref": "#/components/schemas/IncidentResponseReadiness"
+          },
+          "service_diagnostics": {
+            "type": "array",
+            "maxItems": 5,
+            "items": {
+              "$ref": "#/components/schemas/ServiceDiagnostics"
+            }
+          },
+          "diagnostics_more_available": {
+            "type": "boolean"
           }
         },
         "allOf": [
@@ -14081,6 +14184,14 @@
               "null"
             ],
             "additionalProperties": true
+          },
+          "signal_kind": {
+            "enum": [
+              "availability",
+              "performance",
+              "security"
+            ],
+            "description": "Optional; omission preserves legacy availability. Immutable within an occurrence. Only availability changes asset state/last_seen; security bypasses ordinary asset maintenance suppression. These are source transitions, not a native IDS lifecycle."
           }
         },
         "additionalProperties": false
@@ -15368,7 +15479,8 @@
               "vsphere",
               "snmp_v3",
               "probe_http",
-              "probe_tcp"
+              "probe_tcp",
+              "probe_service"
             ]
           },
           "as_of": {
@@ -15806,7 +15918,8 @@
               "vsphere",
               "snmp_v3",
               "probe_http",
-              "probe_tcp"
+              "probe_tcp",
+              "probe_service"
             ]
           },
           "as_of": {
@@ -17477,6 +17590,252 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 2000
+          }
+        }
+      },
+      "ServiceProbeEvidence": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "stage",
+          "measurement",
+          "fields",
+          "identity_tags",
+          "sample_sha256"
+        ],
+        "properties": {
+          "stage": {
+            "enum": [
+              "dns",
+              "tcp",
+              "tls",
+              "http"
+            ]
+          },
+          "measurement": {
+            "enum": [
+              "dns_query",
+              "net_response",
+              "x509_cert",
+              "http_response"
+            ]
+          },
+          "fields": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "result_code": {
+                "type": "number"
+              },
+              "rcode_value": {
+                "type": "number"
+              },
+              "query_time_ms": {
+                "type": "number"
+              },
+              "response_time": {
+                "type": "number"
+              },
+              "verification_code": {
+                "type": "number"
+              },
+              "expiry": {
+                "type": "number"
+              },
+              "startdate": {
+                "type": "number"
+              },
+              "enddate": {
+                "type": "number"
+              },
+              "http_response_code": {
+                "type": "number"
+              },
+              "response_status_code_match": {
+                "type": "number"
+              }
+            }
+          },
+          "identity_tags": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "server": {
+                "type": "string",
+                "maxLength": 256
+              },
+              "domain": {
+                "type": "string",
+                "maxLength": 256
+              },
+              "record_type": {
+                "type": "string",
+                "maxLength": 256
+              },
+              "port": {
+                "type": "string",
+                "maxLength": 256
+              },
+              "protocol": {
+                "type": "string",
+                "maxLength": 256
+              },
+              "source": {
+                "type": "string",
+                "maxLength": 256
+              },
+              "method": {
+                "type": "string",
+                "maxLength": 256
+              }
+            }
+          },
+          "sample_sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          }
+        }
+      },
+      "ServiceProbeStage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "stage",
+          "check_key",
+          "coverage_state",
+          "outcome",
+          "summary",
+          "observed_at",
+          "received_at",
+          "receipt_id"
+        ],
+        "properties": {
+          "stage": {
+            "enum": [
+              "dns",
+              "tcp",
+              "tls",
+              "http"
+            ]
+          },
+          "check_key": {
+            "type": "string"
+          },
+          "coverage_state": {
+            "type": "string"
+          },
+          "outcome": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "observed_at": {
+            "type": "string"
+          },
+          "received_at": {
+            "type": "string"
+          },
+          "receipt_id": {
+            "type": "string"
+          },
+          "evidence": {
+            "$ref": "#/components/schemas/ServiceProbeEvidence"
+          }
+        }
+      },
+      "ServiceDiagnostics": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "schema_version",
+          "workspace_id",
+          "asset_id",
+          "connector_id",
+          "asset_name",
+          "site",
+          "definition_hash",
+          "measurement_note",
+          "revision",
+          "as_of",
+          "settings",
+          "stages"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": 1
+          },
+          "workspace_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "asset_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "connector_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "asset_name": {
+            "type": "string"
+          },
+          "site": {
+            "type": "string"
+          },
+          "definition_hash": {
+            "type": "string"
+          },
+          "measurement_note": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "as_of": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "settings": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "url",
+              "resolver",
+              "record_type",
+              "expected_http_status",
+              "certificate_warning_days",
+              "tls_trust"
+            ],
+            "properties": {
+              "url": {
+                "type": "string"
+              },
+              "resolver": {
+                "type": "string"
+              },
+              "record_type": {
+                "type": "string"
+              },
+              "expected_http_status": {
+                "type": "string"
+              },
+              "certificate_warning_days": {
+                "type": "string"
+              },
+              "tls_trust": {
+                "type": "string"
+              }
+            }
+          },
+          "stages": {
+            "type": "array",
+            "minItems": 4,
+            "maxItems": 4,
+            "items": {
+              "$ref": "#/components/schemas/ServiceProbeStage"
+            }
           }
         }
       }
