@@ -154,6 +154,12 @@ func NewServer(ctx context.Context, cfg Config, store *Store, auth *Auth) (*Serv
 		}
 	})
 	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/snapshot", s.snapshot)
+	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/shared-views", s.sharedViews)
+	s.mux.HandleFunc("POST /api/v1/workspaces/{ws}/shared-views", s.sharedViews)
+	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/shared-views/{id}", s.sharedViews)
+	s.mux.HandleFunc("PATCH /api/v1/workspaces/{ws}/shared-views/{id}", s.sharedViews)
+	s.mux.HandleFunc("POST /api/v1/workspaces/{ws}/shared-views/{id}/{action}", s.sharedViews)
+	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/shared-views/{id}/history", s.sharedViewHistory)
 	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/command-center", s.commandCenter)
 	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/alerts/{id}/response", s.alertResponseContext)
 	s.mux.HandleFunc("POST /api/v1/workspaces/{ws}/alerts/bulk-triage", s.bulkAlertTriage)
