@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
 import { dateLabel, request, type Collection, type Entity } from "./api";
 
+import { CollectorMetricExplorer } from "./MetricExplorer";
 import { MetricConditions } from "./MetricConditions";
 import { CollectorReplayPanel } from "./CollectorReplayPanel";
 import { AdmissionCapacityPanel } from "./AdmissionCapacityPanel";
 import { CollectorRepairPanel } from "./CollectorRepairPanel";
+import { ServiceDiagnosticsPanel } from "./ServiceDiagnostics";
 import { CollectorRequestGate, collectorResponseCurrent, type CollectorTicket, type SampleFreshness } from "./collectorEvidence";
 
 type Definition = { template: string; asset_id: string; source_asset_id: string; definition_hash: string; revision: number; max_age_seconds: number; buffer_mode?: "memory" | "disk"; buffer_evidence?: string; settings: Record<string, string> };
@@ -17,15 +19,8 @@ const templates = {
   snmp_v3: { label: "Firewall / device over SNMPv3", fields: ["address", "username"] },
   probe_http: { label: "HTTP probe", fields: ["url"] },
   probe_tcp: { label: "TCP probe", fields: ["address", "port"] },
+  probe_service: { label: "Service diagnosis · DNS / TCP / TLS / HTTPS", fields: ["url", "resolver", "record_type", "expected_http_status", "certificate_warning_days", "tls_trust"] },
 };
-
-function Trend({ values }: { values: [number, string][] }) {
-  const samples = values.slice(-60).map(([, value]) => Number(value)).filter(Number.isFinite);
-  if (samples.length < 2) return <span>Waiting for more samples</span>;
-  const min = Math.min(...samples), max = Math.max(...samples);
-  const points = samples.map((value, index) => `${index * 200 / (samples.length - 1)},${40 - (value - min) * 36 / (max - min || 1)}`).join(" ");
-  return <svg viewBox="0 0 200 44" width="200" height="44" role="img" aria-label={`Recent readings from ${samples[0]} to ${samples.at(-1)}`}><polyline points={points} fill="none" stroke="currentColor" strokeWidth="2" /></svg>;
-}
 
 export function CollectorSampleEvidence({ freshness, asOf }: { freshness: SampleFreshness; asOf: string }) {
   const label = { not_observed: "No accepted source sample", current: "Newest accepted source sample is within its freshness budget", stale: "Newest accepted source sample is stale", before_configuration: "Latest sample is outside the current approved collection context", configuration_unverified: "Accepted sample configuration is unverified", clock_unverified: "Source sample clock is unverified" }[freshness.status];
@@ -64,22 +59,15 @@ function CollectorPanelContent({ connector, assets, base, canEngineer, canApprov
   const [telemetryResult, setTelemetry] = useState<Bound<Telemetry> | null>(null);
   const [errorResult, setError] = useState<Bound<string> | null>(null);
   const [configResult, setConfig] = useState<Bound<string> | null>(null);
-  const [metric, setMetric] = useState("telegraf_cpu_usage_idle");
-  const [sampleResult, setSampleView] = useState<Bound<Telemetry> | null>(null);
   const [refresh, setRefresh] = useState(0);
   const endpoint = `${base}/connectors/${connector.id}`;
   const telemetry = telemetryResult && gate.current(telemetryResult.ticket) ? telemetryResult.value : null;
   const error = errorResult && gate.current(errorResult.ticket) ? errorResult.value : "";
   const config = configResult && gate.current(configResult.ticket) ? configResult.value : "";
-  const samples = sampleResult && gate.current(sampleResult.ticket) ? sampleResult.value : null;
-  const sampleView = samples?.series;
   useEffect(() => { gate.setContext(contextKey); return () => { gate.setContext(""); }; }, [gate, contextKey]);
   useEffect(() => {
-    setConfig(null); setSampleView(null);
+    setConfig(null);
   }, [active?.definition_hash]);
-  useEffect(() => {
-    setMetric(({ host_linux: "telegraf_cpu_usage_idle", vsphere: "telegraf_vsphere_vm_cpu_usage_average", snmp_v3: "telegraf_snmp_uptime_ticks", probe_http: "telegraf_http_response_response_time", probe_tcp: "telegraf_net_response_response_time" } as Record<string, string>)[active?.template || "host_linux"] || "telegraf_cpu_usage_idle");
-  }, [active?.template]);
   useEffect(() => {
     if (!active) return;
     const abort = new AbortController();
@@ -114,8 +102,9 @@ function CollectorPanelContent({ connector, assets, base, canEngineer, canApprov
         if (await onAction(connector, "collector-propose", { template, asset_id: assetId || active?.asset_id || "", settings_json: JSON.stringify(settings), max_age_seconds: String(age), buffer_mode: bufferMode, buffer_evidence: bufferMode === "disk" ? bufferEvidence : "", reason })) { setReason(""); setConfig(null); }
       }}>
         <label>Monitored asset<select required disabled={!!active} value={active?.asset_id || assetId} onChange={(event) => setAssetId(event.target.value)}><option value="">Choose an asset</option>{available.map((asset) => <option key={asset.id} value={asset.id}>{asset.name}</option>)}</select></label>
-        <label>Collection template<select value={template} onChange={(event) => { setTemplate(event.target.value as keyof typeof templates); setSettings({}); }}>{Object.entries(templates).map(([id, entry]) => <option value={id} key={id}>{entry.label}</option>)}</select></label>
-        {templates[template].fields.map((field) => <label key={field}>{({ endpoint: "vCenter HTTPS SDK endpoint", address: "Target IP address", username: "SNMPv3 user", url: "Probe URL", port: "TCP port" } as Record<string, string>)[field]}<input data-technical dir="ltr" required value={settings[field] || ""} onChange={(event) => setSettings((old) => ({ ...old, [field]: event.target.value }))} maxLength={512} /></label>)}
+        <label>Collection template<select value={template} onChange={(event) => { setTemplate(event.target.value as keyof typeof templates); setSettings(event.target.value === "probe_service" ? { record_type: "A", expected_http_status: "200", certificate_warning_days: "30", tls_trust: "system" } : {}); }}>{Object.entries(templates).map(([id, entry]) => <option value={id} key={id}>{entry.label}</option>)}</select></label>
+        {templates[template].fields.map((field) => <label key={field}>{({ endpoint: "vCenter HTTPS SDK endpoint", address: "Target IP address", username: "SNMPv3 user", url: template === "probe_service" ? "Service HTTPS URL" : "Probe URL", port: "TCP port", resolver: "Selected DNS resolver · IP address", record_type: "DNS record type", expected_http_status: "Expected HTTP status", certificate_warning_days: "Certificate expiry warning · days", tls_trust: "Certificate trust" } as Record<string, string>)[field]}{field === "record_type" || field === "tls_trust" ? <select required value={settings[field] || ""} onChange={(event) => setSettings((old) => ({ ...old, [field]: event.target.value }))}><option value="">Choose a value</option>{(field === "record_type" ? [["A", "A · IPv4"], ["AAAA", "AAAA · IPv6"]] : [["system", "Collector system trust"], ["local", "Managed service CA bundle"]]).map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select> : <input data-technical dir="ltr" required value={settings[field] || ""} onChange={(event) => setSettings((old) => ({ ...old, [field]: event.target.value }))} maxLength={field === "url" && template === "probe_service" ? 256 : 512} />}</label>)}
+        {template === "probe_service" && <p className="measurement-copy">These independent probes inspect one HTTPS service and its selected DNS resolver. NOERROR does not verify the returned address. Approve numeric rules separately to alert on failures and expiry. {settings.tls_trust === "local" && "Install the managed CA bundle on the collector before starting collection."}</p>}
         <label>Heartbeat freshness · seconds<input type="number" required min={120} max={86400} value={age} onChange={(event) => setAge(Number(event.target.value))} /></label>
         <label>Unsent sample storage<select value={bufferMode} onChange={(event) => setBufferMode(event.target.value as "memory" | "disk")}><option value="memory">Memory · pending samples lost on restart</option><option value="disk">Disk · experimental restart recovery</option></select></label>
         {bufferMode === "disk" && <><p className="measurement-copy">Qualify Telegraf 1.40.3 with reserved disk space, storage alarms and a crash/restart exercise. Disk buffering has no built-in size limit. Drain the backlog before changing the approved configuration or credentials; samples older than 24 hours require repair.</p><label>Storage and restart qualification evidence<textarea required maxLength={4000} value={bufferEvidence} onChange={(event) => setBufferEvidence(event.target.value)} /></label></>}
@@ -135,17 +124,7 @@ function CollectorPanelContent({ connector, assets, base, canEngineer, canApprov
     {active && canEngineer && <AdmissionCapacityPanel connector={connector} base={base} context={contextKey} wholeWorkspace={wholeWorkspace} />}
     {active && canEngineer && <CollectorReplayPanel base={base} workspace={base.split("/").at(-1) || ""} connector={connector.id} definition={active} csrf={csrf} context={contextKey} />}
     {active && <MetricConditions key={connector.id} connector={connector} base={base} actorId={actorId} authorityKey={authorityKey} csrf={csrf} canEngineer={canEngineer} canApprove={canApprove} busy={busy} onAction={onAction} onOpen={onOpen} />}
-    {active && <details><summary>Inspect time-series samples</summary><form className="coverage-form" onSubmit={async (event) => {
-      event.preventDefault(); const ticket = gate.begin("samples"); setError(null); setSampleView(null);
-      try { const value = await request<Telemetry>(`${endpoint}/telemetry?metric=${encodeURIComponent(metric)}`);
-        if (!gate.current(ticket)) return;
-        if (!collectorResponseCurrent(value, connector, active) || !Array.isArray(value.series?.data?.result)) throw new Error("Sample response could not be verified. Refresh the current collector.");
-        setSampleView({ ticket, value });
-      } catch (cause) { if (gate.current(ticket)) setError({ ticket, value: (cause as Error).message }); }
-    }}><label>Metric name<input data-technical dir="ltr" required value={metric} onChange={(event) => { gate.invalidate("samples"); setSampleView(null); setMetric(event.target.value); }} pattern="telegraf_[A-Za-z0-9_]+" maxLength={140} /></label><button className="button">Load last hour</button></form>
-      {samples && <p className="measurement-copy">Sample query snapshot: <bdi className="technical-value" dir="ltr">{dateLabel(samples.as_of, true)}</bdi>.</p>}
-      {sampleView?.data.result.map((series, index) => <div className="coverage-check" key={index}><code>{series.metric.__name__}</code><span className="technical-value" dir="ltr">{Object.entries(series.metric).filter(([key]) => !["__name__", "workspace_id", "connector_id", "asset_id", "config_revision"].includes(key)).map(([key, value]) => `${key}: ${value}`).join(" · ")}</span><strong>Latest: <bdi className="technical-value" dir="ltr">{series.values.at(-1)?.[1] || "No data"}</bdi></strong><Trend values={series.values} /></div>)}
-      {sampleView && !sampleView.data.result.length && <p role="status">No samples for this metric in the last hour.</p>}
-    </details>}
+    {active?.template === "probe_service" && <ServiceDiagnosticsPanel connector={connector} base={base} authorityKey={authorityKey} />}
+    {active && <details><summary>Inspect metric readings</summary><CollectorMetricExplorer key={contextKey} connector={connector} base={base} live={connector.state !== "disabled"} /></details>}
   </section>;
 }

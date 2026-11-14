@@ -243,6 +243,12 @@ func (s *Store) Observe(ctx context.Context, ws, connector string, o CheckObserv
 // its approved binding, so both coverage clocks and detector changes roll back
 // together with connector metadata when any later admission step fails.
 func (t *Tx) observe(ctx context.Context, connector string, o CheckObservation, collectorHash string) (Object, error) {
+	return t.observeWithProbe(ctx, connector, o, collectorHash, nil)
+}
+
+// Probe evidence is constructed only from current-bound Telegraf inputs. The
+// public observation schema deliberately cannot supply this internal metadata.
+func (t *Tx) observeWithProbe(ctx context.Context, connector string, o CheckObservation, collectorHash string, probe Object) (Object, error) {
 	ws := t.WS
 	if err := validateObservation(o); err != nil {
 		return nil, err
@@ -253,6 +259,9 @@ func (t *Tx) observe(ctx context.Context, connector string, o CheckObservation, 
 		o.SampledAt = &stamp
 	}
 	hash := HashToken(string(Marshal(o)))
+	if probe != nil {
+		hash = HashToken(string(Marshal(Object{"observation": o, "diagnostic": probe})))
+	}
 	var result Object
 	err := func() error {
 		if err := t.RequireActive(ctx); err != nil {
@@ -334,6 +343,10 @@ func (t *Tx) observe(ctx context.Context, connector string, o CheckObservation, 
 				_ = json.Unmarshal(Marshal(o), &incoming)
 				incoming["received_at"] = Stamp(t.now)
 				incoming["connector_id"] = connector
+				if probe != nil {
+					incoming["diagnostic"] = Clone(probe)
+					incoming["receipt_id"] = Str(result, "receipt_id")
+				}
 				if collectorHash != "" {
 					incoming["collector_definition_hash"] = collectorHash
 				}
@@ -342,7 +355,7 @@ func (t *Tx) observe(ctx context.Context, connector string, o CheckObservation, 
 				sameDefinition := collectorHash == "" || Str(latest, "collector_definition_hash") == collectorHash
 				if latest != nil && sameDefinition && !o.ObservedAt.After(latestAt) {
 					result["disposition"] = "stale"
-					if o.ObservedAt.Equal(latestAt) && (Str(latest, "status") != o.Status || Str(latest, "sampled_at") != Str(incoming, "sampled_at")) {
+					if o.ObservedAt.Equal(latestAt) && (Str(latest, "status") != o.Status || Str(latest, "sampled_at") != Str(incoming, "sampled_at") || string(Marshal(latest["diagnostic"])) != string(Marshal(incoming["diagnostic"]))) {
 						reject("ordering_conflict")
 					}
 				} else {
@@ -371,6 +384,9 @@ func (t *Tx) observe(ctx context.Context, connector string, o CheckObservation, 
 			}
 		}
 		result["observation"] = o
+		if probe != nil {
+			result["diagnostic"] = Clone(probe)
+		}
 		if collectorHash != "" {
 			result["collector_definition_hash"] = collectorHash
 		}

@@ -4,7 +4,7 @@ Initial catalogue source review: 2026-11-05; latest catalogue update: 2026-11-14
 
 Consolidated inventory of the supplied enterprise gap audit, current source implementations, original F-001–F-045 requirements and AC-01–AC-44 release gates. Optional expansions remain explicit; no production capability or vendor compatibility is certified.
 
-This register contains **309 features**: 59 implemented foundations, 75 partial implementations and 175 missing features. All remain unqualified for their full declared release scope. Architectural gaps are an additional classification, not a fourth mutually exclusive implementation state.
+This register contains **309 features**: 59 implemented foundations, 76 partial implementations and 174 missing features. All remain unqualified for their full declared release scope. Architectural gaps are an additional classification, not a fourth mutually exclusive implementation state.
 
 The [complete JSON](feature-register/enterprise-feature-gap-register.v1.json) and [CSV](feature-register/enterprise-feature-gap-register.v1.csv) contain every requested field for every row: dependencies, security, API/database work, acceptance, milestone, complexity, competitive reference and completion evidence. The [catalogue](feature-register/catalogue.json) is the editable source; regenerate with `python3 scripts/generate-feature-register.py` and verify with `python3 scripts/generate-feature-register.py --check`. The [current validation record](../artifacts/verification/telemetry-workload-021.json) records artifact identities and the limits of these checks. The [initial 5 November validation](../artifacts/verification/enterprise-feature-register-020.json) remains historical evidence for that catalogue snapshot.
 
@@ -42,6 +42,7 @@ The JSON/CSV `gap_kinds` array preserves overlapping classifications: a partial 
 - TanStack, Radix/Tailwind/ECharts, chi/sqlc/goose, Redis HA and other architecture-table choices must not be mistaken for current application dependencies or deployed services.
 - The 14 November decision audit confirms migrations through 021, but Go backup/census/proof/reconciliation checks still require schema 020 while updated SQL recovery gates require 021. Recovery rows remain partial pending compatibility implementation and genuine current-schema restore evidence.
 - 14 November source increment: REP-006 acknowledgement cohorts and REP-007 separately reviewed restoration/resolution outcomes are now partial implementations with scoped API/console/exports. Full installed qualification remains open; later verification is deferred by user instruction.
+- 14 November shared-view increment: UI-007 now has governed workspace/site definitions and a retained version lifecycle. Current source schema is 022; matching migration/grants/rollout and verification remain deferred.
 
 ## Engine boundaries
 
@@ -64,7 +65,7 @@ Counts include the operating-assurance and qualification activities retained in 
 | Discovery | 3 | 2 | 17 | 22 | 4 |
 | Monitoring | 14 | 16 | 54 | 84 | 3 |
 | Intelligence | 2 | 8 | 30 | 40 | 5 |
-| Operations | 30 | 18 | 52 | 100 | 4 |
+| Operations | 30 | 19 | 51 | 100 | 4 |
 | Trust | 10 | 31 | 22 | 63 | 0 |
 
 Priorities: P0: 121; P1: 129; P2: 52; P3: 7. All full-scope qualification remains open.
@@ -314,7 +315,7 @@ The [current project gap audit](../docs/PROJECT_GAP_AUDIT.md) is the decision vi
 | UI-004 | URL state and deep-link restoration | implemented | Full browser reconnect/authorization and link restoration remain unqualified. | P0 / Pilot | M |
 | UI-005 | Server-side whole-query queue sorting | implemented | Live pagination/concurrency and operator acceptance remain unqualified. | P0 / Pilot | M |
 | UI-006 | Personal browser-local saved views | partial | Local views exist; governed account-side synchronization is absent. | P1 / v1 | M |
-| UI-007 | Shared saved views | missing | No governed workspace view sharing and version lifecycle. | P1 / v1 | M |
+| UI-007 | Shared saved views | partial | Versioned workspace/site definitions, owner/lead lifecycle and ownership transfers, authorized exact restoration and scoped history are implemented. Tests, accessibility and installed qualification are deferred. | P1 / v1 | M |
 | UI-008 | Custom dashboards | missing | No approved dashboard definitions or bounded cross-panel queries. | P1 / v1 | L |
 | UI-009 | Dashboard widget framework | missing | No supported custom widget schema/capability lifecycle. | P1 / v1 | L |
 | UI-010 | Wallboard mode | missing | No dedicated wall display with stale/session-expiry behavior. | P1 / v1 | M |

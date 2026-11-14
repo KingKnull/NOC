@@ -73,7 +73,7 @@ func CaptureInstallation(ctx context.Context, dsn, directory string, index recov
 		return out, err
 	}
 	if out.DatabaseSchema != dbschema.Current || count != dbschema.Current {
-		return out, fmt.Errorf("schema 021 installation required")
+		return out, fmt.Errorf("schema %03d installation required", dbschema.Current)
 	}
 	census, err := recovery.Census(ctx, tx)
 	if err != nil {

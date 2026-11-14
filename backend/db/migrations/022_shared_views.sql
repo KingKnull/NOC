@@ -1,20 +1,25 @@
 -- Workspace view definitions are preferences, never cached operational data.
 CREATE TABLE IF NOT EXISTS shared_views (
  workspace_id uuid NOT NULL REFERENCES workspaces(id), id uuid NOT NULL,
- data jsonb NOT NULL, version bigint NOT NULL CHECK(version>0),
- owner_id uuid GENERATED ALWAYS AS ((data->>'owner_id')::uuid) STORED,
+ data jsonb NOT NULL, version bigint NOT NULL CHECK(version BETWEEN 1 AND 200),
+ owner_id uuid GENERATED ALWAYS AS ((data->>'owner_id')::uuid) STORED NOT NULL,
  PRIMARY KEY(workspace_id,id), FOREIGN KEY(workspace_id,owner_id) REFERENCES memberships(workspace_id,user_id),
  CHECK(jsonb_typeof(data)='object' AND data->>'id'=id::text AND (data->>'version')::bigint=version),
  CHECK(data->>'state' IN ('active','retired') AND data->>'schema_version'='1'),
+ CHECK(data ?& ARRAY['id','version','workspace_id','owner_id','name','site','state','schema_version','definition']),
+ CHECK(data->>'workspace_id'=workspace_id::text AND jsonb_typeof(data->'name')='string' AND length(btrim(data->>'name')) BETWEEN 1 AND 80),
+ CHECK(jsonb_typeof(data->'site')='string' AND octet_length(data->>'site')<=256 AND jsonb_typeof(data->'definition')='object'),
  CHECK(octet_length(data::text)<=16384)
 );
 CREATE INDEX IF NOT EXISTS shared_views_scope ON shared_views(workspace_id,(data->>'site'),(data->>'state'),id);
 CREATE UNIQUE INDEX IF NOT EXISTS shared_views_name ON shared_views(workspace_id,(data->>'site'),(lower(data->>'name')));
 CREATE TABLE IF NOT EXISTS shared_view_versions (
- workspace_id uuid NOT NULL, view_id uuid NOT NULL, version bigint NOT NULL CHECK(version>0),
+ workspace_id uuid NOT NULL, view_id uuid NOT NULL, version bigint NOT NULL CHECK(version BETWEEN 1 AND 200),
  data jsonb NOT NULL, recorded_at timestamptz NOT NULL,
  PRIMARY KEY(workspace_id,view_id,version), FOREIGN KEY(workspace_id,view_id) REFERENCES shared_views(workspace_id,id),
  CHECK(jsonb_typeof(data)='object' AND (data->>'version')::bigint=version AND data->>'id'=view_id::text),
+ CHECK(data ?& ARRAY['id','version','workspace_id','owner_id','name','site','state','schema_version','definition']),
+ CHECK(data->>'workspace_id'=workspace_id::text AND jsonb_typeof(data->'site')='string' AND jsonb_typeof(data->'definition')='object'),
  CHECK(octet_length(data::text)<=16384)
 );
 ALTER TABLE shared_views ENABLE ROW LEVEL SECURITY;

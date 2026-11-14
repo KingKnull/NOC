@@ -2,8 +2,10 @@ package recovery
 
 import (
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"golang.org/x/crypto/hkdf"
 	"io"
 	"os"
 	"regexp"
@@ -20,6 +22,24 @@ type StorageKey struct {
 }
 
 func (k StorageKey) ID() string { return k.id }
+
+// DeriveKey reuses the protected storage-key provisioning workflow with explicit
+// purpose separation. The base key never enters application logs or exports.
+func (k StorageKey) DeriveKey(purpose string) ([]byte, error) {
+	if err := k.authenticated(); err != nil {
+		return nil, err
+	}
+	if purpose != "noc/log-journal/v1" {
+		return nil, fmt.Errorf("unsupported storage-key purpose")
+	}
+	raw, err := hex.DecodeString(string(k.passphrase[:64]))
+	if err != nil {
+		return nil, err
+	}
+	key := make([]byte, 32)
+	_, err = io.ReadFull(hkdf.New(sha256.New, raw, nil, []byte(purpose)), key)
+	return key, err
+}
 func keyID(passphrase []byte) (string, error) {
 	if !storagePassphrase.Match(passphrase) {
 		return "", fmt.Errorf("storage key must contain 64 lowercase hex characters from 256 random bits")

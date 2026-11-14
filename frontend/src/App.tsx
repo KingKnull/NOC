@@ -25,6 +25,7 @@ import { RetentionPanel } from "./RetentionPanel";
 import { LifecyclePanel, ReportsPanel } from "./OperationalPanels";
 import { AssetCoveragePanel } from "./AssetCoveragePanel";
 import { CollectorPanel } from "./CollectorPanel";
+import { MetricExplorer } from "./MetricExplorer";
 import { RetiredConditionValidation } from "./MetricConditions";
 import { ServiceCataloguePanel, ServiceRelationshipPanel, IncidentPriorityPanel } from "./ServiceContextPanel";
 import {
@@ -45,6 +46,7 @@ import { IncidentOutcomePanel } from "./IncidentOutcomePanel";
 import { navigation, navigationModes, modeFor, visibleDestinations, canReadWorkspace, type View } from "./navigation";
 import { useConsoleLocation, recordCollection, consoleAuthorityKey, consolePageScope, type SortKey } from "./consoleLocation";
 import { SavedQueueViews } from "./SavedQueueViews";
+import { SharedQueueViews } from "./SharedQueueViews";
 import { BulkAlertTriage, selectTriagePage, toggleTriageSelection } from "./BulkAlertTriage";
 import { TriageJournal } from "./triageJournal";
 
@@ -53,6 +55,7 @@ function browserSetting(key: string): string | null {
   try { return localStorage.getItem(key); } catch { return null; }
 }
 const descriptions: Record<string, string> = {
+  metrics: "Explore scoped metric readings over time, with explicit units, resolution and missing evidence.",
   retention: "Legal holds, independently reviewed retention policies and recorded cleanup of expired inventory bodies.",
   problems: "Owned investigations, reviewed cause confidence, workarounds and corrective commitments.",
   monitoring_templates: "Qualified check definitions, immutable revisions and explicit per-device bindings.",
@@ -387,6 +390,7 @@ function Workspace({
   const canConfigure =
     operational && !!active && ["admin", "lead"].includes(active.role);
   const canCreate =
+    view !== "metrics" &&
     view !== "monitoring_templates" &&
     canWrite &&
     (!["assets", "services", "runbooks", "policies", "problems"].includes(view) ||
@@ -489,6 +493,7 @@ function Workspace({
   const pageScope = consolePageScope(authorityKey, collection, pageCursor, search, filter, sortKey);
   const pageScopeRef = useRef(pageScope); pageScopeRef.current = pageScope;
   const hasCollection = ![
+    "metrics",
     "audit",
     "platform",
     "quarantine",
@@ -805,7 +810,7 @@ function Workspace({
           ? audit
           : view === "quarantine"
             ? quarantined
-            : ["platform", "lifecycle", "retention", "reports"].includes(view)
+            : ["platform", "lifecycle", "retention", "reports", "metrics"].includes(view)
               ? []
               : currentPage?.items || [])) ||
     [];
@@ -1089,7 +1094,9 @@ function Workspace({
               {view === "overview" && (
                 <CommandCenter key={workspace} base={base} authorityKey={authorityKey} refreshKey={`${data.cursor}:${data.workspace_version}`} onNavigate={setView} onOpen={consoleLocation.open} />
               )}
-              {view === "monitoring_templates" ? (
+              {view === "metrics" ? (
+                <MetricExplorer key={authorityKey} base={base} refreshKey={data.cursor} live={!!operational && connection === "live"} />
+              ) : view === "monitoring_templates" ? (
                 <MonitoringTemplateLibrary
                   key={workspace} base={base} csrf={user.csrf_token} userId={user.id}
                   sites={active?.sites || []} canEngineer={canEngineer} canApprove={canConfigure}
@@ -1227,6 +1234,7 @@ function Workspace({
                     </div>
                     <div className="queue-tools">
                       <SavedQueueViews actorId={principal.id} member={active} state={consoleLocation.state} onRestore={(query) => { const restored = consoleLocation.restoreQuery(query); if (restored) setTriageSelection(new Map()); return restored; }} onMessage={setToast} />
+                      <SharedQueueViews key={authorityKey} base={base} csrf={principal.csrf_token} member={active} state={consoleLocation.state} density={density} sites={[...new Set([...(active?.sites || []), ...data.assets.map((item) => item.site || "")].filter(Boolean))]} refreshKey={data.cursor} onRestore={(query, nextDensity) => { const restored = consoleLocation.restoreSharedQuery(query); if (restored) { setTriageSelection(new Map()); setDensity(nextDensity); } return restored; }} onMessage={setToast} />
                       <label className="sort-control">Sort by
                         <select value={sortKey} onChange={(event) => setSortKey(event.target.value as SortKey)} aria-label="Sort records">
                           <option value="priority">Response priority</option>

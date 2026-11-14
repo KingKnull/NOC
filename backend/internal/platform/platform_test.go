@@ -81,7 +81,7 @@ func decodeObject(t *testing.T, w *httptest.ResponseRecorder) Object {
 	return o
 }
 func (f *fixture) event(occurrence, state string, version int64) Event {
-	return Event{1, ID(), "lab:host:1", "test:link", occurrence, state, &version, time.Now(), "critical", "Test link condition", nil, Object{"check": "test"}}
+	return Event{SchemaVersion: 1, SourceEventID: ID(), SourceAssetID: "lab:host:1", ConditionKey: "test:link", OccurrenceID: occurrence, State: state, StateVersion: &version, OccurredAt: time.Now(), Severity: "critical", Summary: "Test link condition", Evidence: Object{"check": "test"}}
 }
 func (f *fixture) apply(t *testing.T, e Event) Receipt {
 	t.Helper()

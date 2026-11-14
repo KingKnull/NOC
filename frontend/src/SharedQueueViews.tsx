@@ -32,6 +32,7 @@ export function SharedQueueViews({ base, csrf, member, state, density, sites, re
   const [site, setSite] = useState(member?.sites?.[0] || "");
   const [reason, setReason] = useState("");
   const [owner, setOwner] = useState("");
+  const [owners, setOwners] = useState<{ id: string; name: string; role: string }[]>([]);
   const [replaceQuery, setReplaceQuery] = useState(false);
   const [history, setHistory] = useState<History | null>(null);
   const [before, setBefore] = useState(0);
@@ -63,6 +64,15 @@ export function SharedQueueViews({ base, csrf, member, state, density, sites, re
       .catch((cause: Error) => { if (!abort.signal.aborted) setError(cause.message); });
     return () => abort.abort();
   }, [base, selected?.id, selected?.version, expanded, before, reload]);
+  useEffect(() => {
+    setOwners([]);
+    if (!selected?.can_transfer_owner || !expanded) return;
+    const abort = new AbortController();
+    request<{ items: { id: string; name: string; role: string }[] }>(`${base}/oncall-members?site=${encodeURIComponent(selected.site)}`, { signal: abort.signal })
+      .then((reply) => { if (!abort.signal.aborted) setOwners(reply.items); })
+      .catch((cause: Error) => { if (!abort.signal.aborted) setError(cause.message); });
+    return () => abort.abort();
+  }, [base, selected?.id, selected?.site, selected?.can_transfer_owner, expanded]);
 
   const canCreate = member?.state === "active" && ["admin", "lead", "engineer", "operator"].includes(member.role);
   const latest = views?.find((item) => item.id === selected?.id);
@@ -136,7 +146,7 @@ export function SharedQueueViews({ base, csrf, member, state, density, sites, re
             {(!selected || selected.state === "active") && <button className="button" disabled={!name.trim() || !reason.trim()}>{selected ? "Save new revision" : "Create shared view"}</button>}
             {selected && <button type="button" className="button subtle" disabled={!reason.trim()} onClick={(event) => void save(event, selected.state === "active" ? "retire" : "restore")}>{selected.state === "active" ? "Retire view" : "Restore view"}</button>}
           </div>
-          {selected?.can_transfer_owner && <div><label>New owner member ID<input maxLength={36} value={owner} onChange={(event) => setOwner(event.target.value)} /></label><button type="button" className="button subtle" disabled={!reason.trim() || owner === selected.owner_id || !/^[a-f0-9-]{36}$/.test(owner)} onClick={(event) => void save(event, "transfer-owner")}>Transfer ownership</button></div>}
+          {selected?.can_transfer_owner && <div><label>New owner<select value={owner} onChange={(event) => setOwner(event.target.value)}><option value={selected.owner_id}>{selected.owner_name} · current owner</option>{owners.filter((item) => item.id !== selected.owner_id).map((item) => <option key={item.id} value={item.id}>{item.name} · {item.role}</option>)}</select></label><button type="button" className="button subtle" disabled={!reason.trim() || owner === selected.owner_id || !owners.some((item) => item.id === owner)} onClick={(event) => void save(event, "transfer-owner")}>Transfer ownership</button></div>}
         </fieldset>
       </form>}
       {selected && !selected.can_edit && <p className="form-note">The owner or an authorized lead can edit this view. Your current access permits reading its definition and history.</p>}

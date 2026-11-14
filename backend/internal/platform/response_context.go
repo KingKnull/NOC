@@ -254,6 +254,10 @@ func (s *Server) responseContext(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		out = Object{"workspace_id": m.ID, "workspace_state": Str(workspace, "state"), "record_id": id, "kind": kind, "record_version": Num(row, "version"), "as_of": Stamp(t.now), "owner": owner, "can_assign": canAssign, "can_claim_self": canClaim, "eligible_members": members, "groups": groups, "measurement_note": "Current permitted related records. Paging intents retain acceptance, delivery and engagement separately; attempt counters are not a complete gateway history. Recorded service context is not discovered blast radius."}
+		out["service_diagnostics"], out["diagnostics_more_available"], err = t.responseServiceDiagnostics(ctx, row, kind, groups, m)
+		if err != nil {
+			return err
+		}
 		if kind == "incidents" {
 			out["incident_response"], err = t.incidentResponseReadiness(ctx, row, m, active)
 			if err != nil {

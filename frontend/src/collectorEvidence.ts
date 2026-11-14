@@ -33,7 +33,7 @@ export function collectorResponseCurrent(value: unknown, connector: { id: string
   const freshness = data.sample_freshness as SampleFreshness | undefined;
   return data.connector_id === connector.id && data.asset_id === definition.asset_id && data.definition_hash === definition.definition_hash && data.revision === definition.revision &&
     typeof data.as_of === "string" && Number.isFinite(Date.parse(data.as_of)) &&
-    typeof data.heartbeat_status === "string" && ["current", "silent", "disabled", "never_seen"].includes(data.heartbeat_status) &&
+    typeof data.heartbeat_status === "string" && ["current", "silent", "disabled", "never_seen", "repair_fenced"].includes(data.heartbeat_status) &&
     typeof data.last_seen === "string" && typeof data.last_sample_at === "string" && typeof data.last_sample_count === "number" && Number.isInteger(data.last_sample_count) && data.last_sample_count >= 0 &&
     typeof data.max_age_seconds === "number" && Number.isInteger(data.max_age_seconds) && data.max_age_seconds >= 120 && data.max_age_seconds <= 86400 && typeof data.store_configured === "boolean" &&
     !!freshness && ["not_observed", "current", "stale", "before_configuration", "configuration_unverified", "clock_unverified"].includes(freshness.status) &&

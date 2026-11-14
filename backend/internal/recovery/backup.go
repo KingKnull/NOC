@@ -201,7 +201,7 @@ func captureBackup(ctx context.Context, dsn string, o BackupOptions, run dumpRun
 		return out, err
 	}
 	if !primary || out.DatabaseSchema != dbschema.Current || schemaCount != dbschema.Current || out.PostgreSQLVersion < 170000 || out.PostgreSQLVersion >= 180000 {
-		return out, fmt.Errorf("supported normal PostgreSQL 17/schema 021 primary required")
+		return out, fmt.Errorf("supported normal PostgreSQL 17/schema %03d primary required", dbschema.Current)
 	}
 	if err = tx.QueryRow(ctx, `SELECT system_identifier::text FROM pg_control_system()`).Scan(&out.ClusterID); err != nil {
 		return out, err
