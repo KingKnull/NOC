@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"noc.local/platform/internal/dbschema"
 	"noc.local/platform/internal/evidence"
 	"noc.local/platform/internal/recovery"
 )
@@ -37,7 +38,7 @@ func TestPreservationCurrentCheckpointAuthenticationBeforeConnectionAndArchive(t
 }
 func TestPreservationPendingReleaseHoldAndCurrentTargetCompleteness(t *testing.T) {
 	p := evidence.Payload{InstallationID: ID(), Workspace: evidence.Workspace{ID: CoreWorkspace}, Holds: []evidence.Record{{"state": "release_requested", "target_kind": "incident", "target_id": ID()}}}
-	target := evidence.Target{InstallationID: p.InstallationID, DatabaseSchema: 20, WorkspaceID: CoreWorkspace, Targets: map[string][]string{}}
+	target := evidence.Target{InstallationID: p.InstallationID, DatabaseSchema: dbschema.Current, WorkspaceID: CoreWorkspace, Targets: map[string][]string{}}
 	if currentPreservationTargets(p, target) == nil {
 		t.Fatal("pending-release protected content absent")
 	}
@@ -50,6 +51,11 @@ func TestPreservationPendingReleaseHoldAndCurrentTargetCompleteness(t *testing.T
 	if err := currentPreservationTargets(p, target); err != nil {
 		t.Fatal("released historic target required", err)
 	}
+	target.DatabaseSchema--
+	if currentPreservationTargets(p, target) == nil {
+		t.Fatal("obsolete schema accepted for current-content preservation")
+	}
+	target.DatabaseSchema = dbschema.Current
 	target.InstallationID = ID()
 	if currentPreservationTargets(p, target) == nil {
 		t.Fatal("wrong protected source domain")

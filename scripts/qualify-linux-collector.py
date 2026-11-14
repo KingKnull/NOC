@@ -78,13 +78,15 @@ def validate_stages(stages, run_id, manifest, started_at, finished_at, telegraf_
     LOOP.require(pre.get('telegraf_sha256') == telegraf_hash and LOOP.digest(telegraf_hash)
         and pre.get('telegraf', '').startswith('Telegraf 1.40.3 ')
         and LOOP.digest(pre.get('store_metrics_sha256'))
-        and pre.get('host_profile', {}).get('os') == 'linux', 'actual host/component identity required')
+        and isinstance(pre.get('host_profile'), dict)
+        and pre['host_profile'].get('os') == 'linux', 'actual host/component identity required')
     LOOP.require(db.get('non_owner') is True and db.get('superuser') is False
         and db.get('bypass_rls') is False and db.get('schema_version') == 21
         and LOOP.integer(db.get('server_version_num'), 170000, 179999)
         and LOOP.identifier(db.get('requester_id')) and LOOP.identifier(db.get('reviewer_id'))
         and db['requester_id'] != db['reviewer_id'], 'non-owner SQL and separate reviewers required')
     collector = enrollment.get('collector', {})
+    LOOP.require(isinstance(collector, dict), 'collector definition required')
     definition = collector.get('definition_hash')
     LOOP.require(LOOP.identifier(enrollment.get('connector_id')) and LOOP.identifier(enrollment.get('asset_id'))
         and collector.get('asset_id') == enrollment['asset_id']
@@ -104,12 +106,13 @@ def validate_stages(stages, run_id, manifest, started_at, finished_at, telegraf_
     LOOP.require(isinstance(trace, list) and 1 <= len(trace) <= 512, 'complete bounded ingress trace required')
     frames, metrics = {}, {}
     for index, frame in enumerate(trace, 1):
-        LOOP.require(type(frame.get('frame')) is int and frame['frame'] == index, 'ingress trace sequence differs')
+        LOOP.require(isinstance(frame, dict) and type(frame.get('frame')) is int and frame['frame'] == index, 'ingress trace sequence differs')
         frames[index] = frame
         metrics[index] = frame_metrics(frame, definition, LOOP.clock(stages[-1]['recorded_at']))
     replay = details['replay']
     cycles = replay.get('cycles')
-    LOOP.require(isinstance(cycles, list) and [c.get('name') for c in cycles] == ['api_outage', 'store_outage'],
+    LOOP.require(isinstance(cycles, list) and all(isinstance(c, dict) for c in cycles)
+        and [c.get('name') for c in cycles] == ['api_outage', 'store_outage'],
                  'API and real store-transport outage cycles required')
     for cycle in cycles:
         rejected = cycle.get('rejected_frame')
@@ -121,10 +124,12 @@ def validate_stages(stages, run_id, manifest, started_at, finished_at, telegraf_
         LOOP.require(LOOP.clock(frames[rejected]['received_at']) <= crash <= reconnect,
                      'outage/crash/reconnect clocks differ')
         wal = cycle.get('wal', {})
-        LOOP.require(LOOP.integer(wal.get('files'), 1, 10000) and LOOP.integer(wal.get('bytes'), 1, 32 << 20)
+        LOOP.require(isinstance(wal, dict) and LOOP.integer(wal.get('files'), 1, 10000) and LOOP.integer(wal.get('bytes'), 1, 32 << 20)
             and LOOP.digest(wal.get('sha256')), 'nonempty bounded native WAL evidence required')
         replay_frames = cycle.get('replay_frames')
-        LOOP.require(isinstance(replay_frames, list) and replay_frames and len(set(replay_frames)) == len(replay_frames),
+        LOOP.require(isinstance(replay_frames, list) and replay_frames
+            and all(type(index) is int for index in replay_frames)
+            and len(set(replay_frames)) == len(replay_frames),
                      'actual acknowledged replay frames required')
         recovered = Counter()
         for index in replay_frames:
@@ -140,7 +145,11 @@ def validate_stages(stages, run_id, manifest, started_at, finished_at, telegraf_
     LOOP.require(replay.get('duplicate_statuses') == [204, 204, 204], 'three acknowledged exact retries required')
     query = details['store_query']
     expected = {f'telegraf_{name}_{field}' for name, (field, _) in FIELDS.items()}
-    LOOP.require(set(query.get('verified_metrics', [])) == expected
+    expected_units = {f'telegraf_{name}_{field}': unit for name, (field, unit) in FIELDS.items()}
+    LOOP.require(isinstance(query.get('verified_metrics'), list)
+        and all(isinstance(name, str) for name in query['verified_metrics'])
+        and set(query['verified_metrics']) == expected
+        and query.get('verified_units') == expected_units
         and query.get('exact_source_samples_present') is True
         and query.get('value_relative_tolerance') == 1e-12
         and query.get('value_absolute_tolerance') == 1e-12

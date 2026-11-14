@@ -7,7 +7,7 @@ import os
 from pathlib import Path
 import subprocess
 import unittest
-from urllib.parse import urlsplit, urlunsplit
+from urllib.parse import urlsplit, urlunsplit, unquote, parse_qs
 import uuid
 
 import test_postgres_schema as schema
@@ -21,7 +21,15 @@ class LivePostgreSQL(schema.PostgreSQLSchema):
     @classmethod
     def invoke(cls, dsn, statement):
         # Put the DSN in an environment variable, not process arguments/logs.
-        env = {**os.environ, "PGDATABASE": dsn}
+        parsed = urlsplit(dsn)
+        env = {k: v for k, v in os.environ.items() if k not in {"PGDATABASE", "PGHOST", "PGHOSTADDR", "PGPORT", "PGUSER", "PGSERVICE", "PGSERVICEFILE"}}
+        env.update(PGDATABASE=unquote(parsed.path.lstrip('/')), PGHOST=parsed.hostname,
+                   PGPORT=str(parsed.port or 5432), PGUSER=unquote(parsed.username or ''))
+        if parsed.password is not None:
+            env['PGPASSWORD'] = unquote(parsed.password)
+        for key, variable in {'sslmode':'PGSSLMODE', 'sslrootcert':'PGSSLROOTCERT', 'sslcert':'PGSSLCERT', 'sslkey':'PGSSLKEY', 'connect_timeout':'PGCONNECT_TIMEOUT'}.items():
+            if key in parse_qs(parsed.query):
+                env[variable] = parse_qs(parsed.query)[key][0]
         result = subprocess.run([str(PG_BIN / "psql"), "-X", "-v", "ON_ERROR_STOP=1"],
                                 input=statement, env=env, text=True,
                                 capture_output=True, timeout=30)

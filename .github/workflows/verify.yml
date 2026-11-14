@@ -1,0 +1,92 @@
+name: Verify
+
+on:
+  pull_request:
+  push:
+    branches: [master, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          # This credential exists only in the disposable CI service.
+          POSTGRES_PASSWORD: noc-ci-disposable
+        ports:
+          - 55432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      CI: 'true'
+      NOC_GO: go
+      NOC_PG_BIN: /usr/lib/postgresql/17/bin
+      NOC_TEST_ADMIN_URL: postgres://postgres@127.0.0.1:55432/postgres?sslmode=disable
+      PGPASSWORD: noc-ci-disposable
+      NOC_TEST_GPG: '1'
+      NOC_TEST_CONSOLE_LIVE: disposable-lab
+      NOC_TEST_TELEMETRY_WORKLOAD_CLI: ${{ github.workspace }}/bin/nocctl
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
+      - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5
+        with:
+          go-version: '1.26.10'
+          cache-dependency-path: backend/go.sum
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install PostgreSQL 17 tools and GnuPG
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-common gnupg
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get update
+          sudo apt-get install -y postgresql-17 postgresql-client-17
+      - name: Install console dependencies and browser
+        run: |
+          npm ci --prefix frontend --no-audit --no-fund
+          cd frontend
+          npx playwright install --with-deps chromium
+          echo "NOC_NODE=$(command -v node)" >> "$GITHUB_ENV"
+          node --input-type=module -e 'import { chromium } from "@playwright/test"; console.log(`NOC_CHROME_BIN=${chromium.executablePath()}`)' >> "$GITHUB_ENV"
+      - name: Check source and generated assets
+        run: |
+          npm run check
+          npm run check:ui-assets
+          python3 scripts/generate-feature-register.py --check
+          cd backend
+          go vet ./...
+      - name: Build application and console
+        run: make build
+      - name: Test console components
+        run: npm --prefix frontend run test
+      - name: Test backend with race detection and live PostgreSQL
+        working-directory: backend
+        run: go test -race ./... -count=1 -timeout=10m
+      - name: Test integration, schema, RLS and workload CLI
+        run: python3 -m unittest discover -s tests/integration -v
+      - name: Test browser workflows
+        run: npm run test:ui
+      - name: Retain browser failure evidence
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: browser-failure-evidence
+          path: artifacts/playwright
+          if-no-files-found: ignore
+          retention-days: 7

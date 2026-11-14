@@ -51,6 +51,7 @@ def wait_ready(check, process=None):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--run', action='store_true')
+    parser.add_argument('--race', action='store_true')
     parser.add_argument('--scenario', choices=('monitoring-loop', 'linux-reliability'), default='monitoring-loop')
     parser.add_argument('--evidence', type=Path, required=True)
     parser.add_argument('--vm-image', default='victoriametrics/victoria-metrics:v1.154.0')
@@ -67,7 +68,10 @@ def main(argv=None):
     if shutil.which('docker') is None:
         parser.error('Docker unavailable')
     # Resolve once to the cached immutable image ID; never fetch another image.
-    image = checked(['docker', 'image', 'inspect', args.vm_image, '--format', '{{.Id}}'])
+    try:
+        image = checked(['docker', 'image', 'inspect', args.vm_image, '--format', '{{.Id}}'])
+    except (RuntimeError, OSError, subprocess.TimeoutExpired):
+        parser.error('cached image inspection unavailable; Docker access is required')
     if not image.startswith('sha256:') or len(image) != 71:
         parser.error('cached image identity unavailable')
     evidence = args.evidence.resolve()
@@ -138,8 +142,10 @@ def main(argv=None):
                     NOC_LAB_POSTGRES_PASSWORD_FILE=str(pg_secret),
                     NOC_LAB_TELEMETRY_PASSWORD_FILE=str(vm_secret))
                 script = 'qualify-monitoring-loop.py' if args.scenario == 'monitoring-loop' else 'qualify-linux-collector.py'
-                result = subprocess.run([sys.executable, str(ROOT / 'scripts' / script),
-                                         '--run', '--evidence', str(evidence)], env=environment)
+                command = [sys.executable, str(ROOT / 'scripts' / script), '--run', '--evidence', str(evidence)]
+                if args.race:
+                    command.append('--race')
+                result = subprocess.run(command, env=environment)
                 code = result.returncode
             finally:
                 if launched_container:
@@ -156,7 +162,7 @@ def main(argv=None):
                             cleanup_errors.append('temporary PostgreSQL required forced termination')
                     postgres.wait(timeout=10)
                 log.close()
-    except (OSError, RuntimeError, subprocess.TimeoutExpired) as error:
+    except (OSError, RuntimeError, subprocess.TimeoutExpired, KeyboardInterrupt) as error:
         print('Disposable lab failed: ' + str(error), file=sys.stderr)
         code = 1
     finally:
@@ -169,7 +175,7 @@ def main(argv=None):
         cleanup_errors.append('lab launcher source changed during execution')
     profile_path = evidence.with_name(evidence.name + '.lab.json')
     profile_path.parent.mkdir(parents=True, exist_ok=True)
-    with profile_path.open('x') as stream:
+    with open(profile_path, 'x', opener=lambda path, flags: os.open(path, flags, 0o600)) as stream:
         json.dump(profile, stream, indent=2)
         stream.write('\n')
     return 1 if cleanup_errors else code

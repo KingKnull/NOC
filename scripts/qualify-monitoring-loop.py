@@ -712,6 +712,7 @@ def main(argv=None, *, test=TEST, scope=SCOPE, validator=None,
          format_name='monitoring-loop-run-v2', extra_sources=(), limitations=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--run", action="store_true", help="execute against explicitly opted-in disposable services")
+    parser.add_argument("--race", action="store_true", help="run the actual Go scenario under the race detector")
     parser.add_argument("--evidence", type=Path, required=True, help="new JSON evidence path; existing records are preserved")
     args = parser.parse_args(argv)
     if args.evidence.exists():
@@ -739,6 +740,7 @@ def main(argv=None, *, test=TEST, scope=SCOPE, validator=None,
         "status": "not_executed",
         "live_test_executed": False,
         "command_attempted": False,
+        "race_detector_enabled": args.race,
         "component_path_passed": False,
         "full_g1_accepted": False,
         "production_ready": False,
@@ -759,6 +761,8 @@ def main(argv=None, *, test=TEST, scope=SCOPE, validator=None,
     if args.run and not record["blocking_conditions"]:
         command = [go_executable(environment), "test", "./internal/platform",
                    "-run", "^" + test + "$", "-count=1", "-timeout=5m", "-json"]
+        if args.race:
+            command.insert(2, '-race')
         record["command_attempted"] = True
         started_at=time.time_ns()
         record["command_started_at_ns"]=started_at

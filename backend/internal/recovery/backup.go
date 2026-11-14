@@ -32,7 +32,11 @@ func pgTool(bin, name string) string {
 }
 func dump(ctx context.Context, bin, dsn, snapshot string, out *os.File) error {
 	cmd := exec.CommandContext(ctx, pgTool(bin, "pg_dump"), "--format=custom", "--no-owner", "--no-privileges", "--snapshot="+snapshot)
-	cmd.Env = append(os.Environ(), "PGDATABASE="+dsn)
+	environment, err := PostgresToolEnv(dsn)
+	if err != nil {
+		return err
+	}
+	cmd.Env = environment
 	cmd.Stdout = out
 	cmd.Stderr = io.Discard
 	if err := cmd.Run(); err != nil {

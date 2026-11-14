@@ -50,6 +50,7 @@ def fixture():
          'exported_configuration_sha256': LOOP.sha('SYNTHETIC exported config')},
         {'cycles': cycles, 'duplicate_before': freshness(9), 'duplicate_after': freshness(9), 'duplicate_statuses': [204, 204, 204]},
         {'verified_metrics': [f'telegraf_{name}_{field}' for name, (field, _) in RUNNER.FIELDS.items()],
+         'verified_units': {f'telegraf_{name}_{field}': unit for name, (field, unit) in RUNNER.FIELDS.items()},
          'exact_source_samples_present': True, 'value_relative_tolerance': 1e-12, 'value_absolute_tolerance': 1e-12,
          'export_sha256': LOOP.sha('SYNTHETIC export'), 'export_samples': 7},
         {'production_ready': False, 'full_g1_accepted': False, 'ingress_trace': frames,
@@ -121,6 +122,7 @@ class LinuxCollectorEvidence(unittest.TestCase):
         self.reject(lambda r: r[4]['detail']['verified_metrics'].pop())
         self.reject(lambda r: r[4]['detail'].update(exact_source_samples_present=False))
         self.reject(lambda r: r[4]['detail'].update(value_relative_tolerance=1e-3))
+        self.reject(lambda r: r[4]['detail']['verified_units'].update(telegraf_net_bytes_recv='kilobytes'))
 
     def test_malformed_nested_values_never_escape_as_a_passing_trace(self):
         for edit in (lambda r: r[3]['detail'].update(cycles=None),
