@@ -158,6 +158,8 @@ func NewServer(ctx context.Context, cfg Config, store *Store, auth *Auth) (*Serv
 	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/alerts/{id}/response", s.alertResponseContext)
 	s.mux.HandleFunc("POST /api/v1/workspaces/{ws}/alerts/bulk-triage", s.bulkAlertTriage)
 	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/incidents/{id}/response", s.incidentResponseContext)
+	s.mux.HandleFunc("POST /api/v1/workspaces/{ws}/incidents/{id}/outcome-propose", s.incidentOutcome)
+	s.mux.HandleFunc("POST /api/v1/workspaces/{ws}/incidents/{id}/outcome-approve", s.incidentOutcome)
 	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/notifications/{id}/paging-evidence", s.pagingEvidence)
 	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/lifecycle", s.workspaceLifecycle)
 	s.mux.HandleFunc("POST /api/v1/workspaces/{ws}/lifecycle", s.workspaceTransition)

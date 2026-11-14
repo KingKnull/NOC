@@ -52,7 +52,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--run', action='store_true')
     parser.add_argument('--race', action='store_true')
-    parser.add_argument('--scenario', choices=('monitoring-loop', 'linux-reliability'), default='monitoring-loop')
+    parser.add_argument('--scenario', choices=('monitoring-loop', 'linux-reliability', 'commit-recovery'), default='monitoring-loop')
     parser.add_argument('--evidence', type=Path, required=True)
     parser.add_argument('--vm-image', default='victoriametrics/victoria-metrics:v1.154.0')
     args = parser.parse_args(argv)
@@ -141,7 +141,9 @@ def main(argv=None):
                     NOC_TEST_MONITORING_TELEMETRY_URL=vm_url,
                     NOC_LAB_POSTGRES_PASSWORD_FILE=str(pg_secret),
                     NOC_LAB_TELEMETRY_PASSWORD_FILE=str(vm_secret))
-                script = 'qualify-monitoring-loop.py' if args.scenario == 'monitoring-loop' else 'qualify-linux-collector.py'
+                script = {'monitoring-loop': 'qualify-monitoring-loop.py',
+                          'linux-reliability': 'qualify-linux-collector.py',
+                          'commit-recovery': 'qualify-collector-commit.py'}[args.scenario]
                 command = [sys.executable, str(ROOT / 'scripts' / script), '--run', '--evidence', str(evidence)]
                 if args.race:
                     command.append('--race')

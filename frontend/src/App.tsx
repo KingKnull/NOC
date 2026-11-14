@@ -40,6 +40,7 @@ import { PagingReconciliationPanel } from "./PagingReconciliationPanel";
 import { PRODUCT_NAME, PRODUCT_DESCRIPTOR, PRODUCT_TAGLINE } from "./brand";
 import { CommandCenter } from "./CommandCenter";
 import { ResponseCockpit } from "./ResponseCockpit";
+import { IncidentOutcomePanel } from "./IncidentOutcomePanel";
 
 import { navigation, navigationModes, modeFor, visibleDestinations, canReadWorkspace, type View } from "./navigation";
 import { useConsoleLocation, recordCollection, consoleAuthorityKey, consolePageScope, type SortKey } from "./consoleLocation";
@@ -1858,6 +1859,7 @@ function Detail({
       {kind === "problems" && <ProblemManagementPanel problem={entity} base={`/api/v1/workspaces/${data.workspace_id}`} actorId={actorId} canWrite={canWrite} canEngineer={canEngineer} canConfigure={canConfigure} busy={busy} refreshKey={data.cursor} onAction={onAction} />}
       {kind === "incidents" && <IncidentLinksPanel record={entity} base={`/api/v1/workspaces/${data.workspace_id}`} canWrite={canWrite} canConfigure={canConfigure} busy={busy} refreshKey={data.cursor} onAction={onAction} onReview={setGroupReview} />}
       {kind === "incidents" && <IncidentPriorityPanel incident={entity} base={`/api/v1/workspaces/${data.workspace_id}`} canWrite={canWrite} refreshKey={data.cursor} busy={busy} onAction={onAction} />}
+      {kind === "incidents" && <IncidentOutcomePanel key={entity.id} incident={entity} actorId={actorId} canWrite={canWrite} canApprove={canConfigure} busy={busy} scopeHash={groupReview?.group_review_hash} onAction={onAction} />}
       {kind === "incidents" && (
         <MajorIncidentPanel
           key={entity.id}

@@ -24,10 +24,14 @@ func TestAcknowledgementReportLivePGXScopedProjectionAndBudget(t *testing.T) {
 	now := time.Now().UTC()
 	store.Clock = func() time.Time { return now }
 	alert := NewObject(now, Object{"site": "Tripoli", "state": "recovered", "detected_at": Stamp(now.Add(-time.Hour)), "detection_clock": "source_event", "evidence": "private-report-body", "timeline": []any{Object{"body": "private-report-body"}}})
-	notice := NewObject(now, Object{"site": "Tripoli", "alert_id": Str(alert, "id"), "ack_state": "acknowledged", "acknowledged_at": Stamp(now), "acknowledged_by_id": BootstrapUser, "ack_source": "gateway.primary", "stage": 0, "history": []any{Object{"body": "private-report-body"}}, "last_error": "private-report-body"})
-	notice["root_id"] = Str(notice, "id")
+	root := notificationIntent(now, alert)
+	notice := NewObject(now, Object{"site": "Tripoli", "alert_id": Str(alert, "id"), "ack_state": "acknowledged", "acknowledged_at": Stamp(now), "acknowledged_by_id": BootstrapUser, "ack_source": "gateway.primary", "stage": 1, "history": []any{Object{"body": "private-report-body"}}, "last_error": "private-report-body"})
+	notice["root_id"] = Str(root, "id")
 	if err := store.With(ctx, CoreWorkspace, func(tx *Tx) error {
 		if err := tx.Put(ctx, "alerts", alert, 0); err != nil {
+			return err
+		}
+		if err := tx.Put(ctx, "notifications", root, 0); err != nil {
 			return err
 		}
 		if err := tx.Put(ctx, "notifications", notice, 0); err != nil {
@@ -42,11 +46,11 @@ func TestAcknowledgementReportLivePGXScopedProjectionAndBudget(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if len(alerts) != 1 || len(notices) != 1 || strings.Contains(string(Marshal(alerts)), "private-report-body") || strings.Contains(string(Marshal(notices)), "private-report-body") {
+		if len(alerts) != 1 || len(notices) != 2 || strings.Contains(string(Marshal(alerts)), "private-report-body") || strings.Contains(string(Marshal(notices)), "private-report-body") {
 			t.Fatal("SQL metadata projection leaked or failed", alerts, notices)
 		}
 		stats, items := acknowledgementReport(alerts, notices, now.Add(-2*time.Hour), now, now)
-		if Num(stats, "acknowledgement_samples") != 1 || Str(items[0], "recorded_acknowledgement_seconds") != "3600" || Num(items[0], "first_human_ack_escalation_stage") != 0 {
+		if Num(stats, "acknowledgement_samples") != 1 || Str(items[0], "recorded_acknowledgement_seconds") != "3600" || Num(items[0], "first_human_ack_escalation_stage") != 1 {
 			t.Fatal("SQL and memory measurements diverged", stats, items)
 		}
 		m.Sites = []string{"Benghazi"}
@@ -78,7 +82,7 @@ func TestAcknowledgementReportLivePGXScopedProjectionAndBudget(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := store.With(ctx, CoreWorkspace, func(tx *Tx) error {
-		for i := 0; i < reportRowLimit; i++ {
+		for i := 0; i < reportRowLimit-1; i++ {
 			row := notificationIntent(now, alert)
 			if err := tx.Put(ctx, "notifications", row, 0); err != nil {
 				return err

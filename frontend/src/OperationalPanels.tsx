@@ -324,6 +324,7 @@ export function ReportsPanel({
             >
               <option value="incidents">Incident opening cohort</option>
               <option value="acknowledgements">Human acknowledgement cohort</option>
+              <option value="outcomes">Approved restoration and resolution</option>
               <option value="coverage">Current observation coverage</option>
             </select>
           </label>
@@ -421,7 +422,7 @@ export function ReportsPanel({
                     {Object.entries(value).map(([category, count]) => (
                       <div key={category}>
                         <dt>{category.replaceAll("_", " ")}</dt>
-                        <dd>{String(count)}</dd>
+                        <dd>{count === null ? "No valid samples" : typeof count === "object" && count !== null && "numerator" in count && "denominator" in count ? `${String(count.numerator)} / ${String(count.denominator)}` : String(count)}</dd>
                       </div>
                     ))}
                   </dl>
@@ -458,10 +459,11 @@ export function ReportsPanel({
               <tbody>
                 {report.items.slice(0, 200).map((row) => (
                   <tr
-                    key={`${value(row, "kind")}:${row.id}:${value(row, "check_key")}`}
+                    key={`${value(row, "kind")}:${row.id}:${value(row, "check_key")}:${value(row, "outcome")}`}
                   >
                     <td>
                       {row.number || row.name || row.asset_name || row.id}
+                      {report.kind === "outcomes" && <small> · {value(row, "outcome")}</small>}
                       {value(row, "check_key") && (
                         <small> · {value(row, "check_key")}</small>
                       )}
@@ -488,9 +490,9 @@ export function ReportsPanel({
                     </td>
                     <td>
                       {kind !== "coverage"
-                        ? (report.kind === "acknowledgements" ? row.recorded_acknowledgement_seconds : row.recorded_restoration_seconds) == null
+                        ? (report.kind === "outcomes" ? row.approved_outcome_seconds : report.kind === "acknowledgements" ? row.recorded_acknowledgement_seconds : row.recorded_restoration_seconds) == null
                           ? "—"
-                          : String(report.kind === "acknowledgements" ? row.recorded_acknowledgement_seconds : row.recorded_restoration_seconds)
+                          : String(report.kind === "outcomes" ? row.approved_outcome_seconds : report.kind === "acknowledgements" ? row.recorded_acknowledgement_seconds : row.recorded_restoration_seconds)
                         : value(row, "binding_status").replaceAll("_", " ") ||
                           "—"}
                     </td>
