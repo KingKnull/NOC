@@ -16,7 +16,6 @@ import (
 	"net/http"
 	"net/url"
 	"os"
-	"strconv"
 	"strings"
 	"sync"
 	"syscall"
@@ -214,13 +213,18 @@ func LoadIdentity(c ControlPlaneConfig) (*Identity, error) {
 		err = errors.New("sentinel_identity_origin_conflict")
 	}
 	if err == nil {
-		entries, e := inspectIdentityDirectory(dir,lock)
-		err=e
-		if err==nil && hasConfigurationCandidate(entries) {
-		 var owner *Identity
-		 owner,err=validateIdentity(bundle,c.WorkspaceID)
-		 if err==nil {owner.directory,owner.lock=dir,lock;_,err=inspectConfigurationCache(c,owner)}
-		} else if err==nil {err = recoverRenewalPublication(dir, lock, c, bundle, raw)}
+		entries, e := inspectIdentityDirectory(dir, lock)
+		err = e
+		if err == nil && hasConfigurationCandidate(entries) {
+			var owner *Identity
+			owner, err = validateIdentity(bundle, c.WorkspaceID)
+			if err == nil {
+				owner.directory, owner.lock = dir, lock
+				_, err = inspectConfigurationCache(c, owner)
+			}
+		} else if err == nil {
+			err = recoverRenewalPublication(dir, lock, c, bundle, raw)
+		}
 		if err == nil {
 			raw, err = readPrivateAt(dir, "identity.json", 64<<10)
 			if err == nil {
@@ -577,19 +581,25 @@ func (c *Client) Heartbeat(ctx context.Context, request HeartbeatRequest) (Heart
 	return response, err
 }
 func (c *Client) Configuration(ctx context.Context) (ConfigurationResponse, Config, error) {
- return c.configuration(ctx, "", "")
+	return c.configuration(ctx, "", "")
 }
 func (c *Client) configuration(ctx context.Context, revision, hash string) (ConfigurationResponse, Config, error) {
- var response ConfigurationResponse
- path := c.agentPath()+"/configuration?format=approved-v1"
- if revision!="" || hash!="" {
-  if !positiveInteger(revision) || !IsSHA256(hash) {return response,Config{},ErrQueueIntegrity}
-  path+="&revision="+revision+"&sha256="+hash
- }
- if err:=c.request(ctx,"GET",path,"",nil,&response,MaxApprovedConfigurationBytes);err!=nil {return response,Config{},err}
- cfg,err:=VerifyApprovedConfiguration(response,c.identity,time.Now())
- if err==nil && revision!="" && (response.Revision!=revision || response.SHA256!=hash) {err=ErrQueueIntegrity}
- return response,cfg,err
+	var response ConfigurationResponse
+	path := c.agentPath() + "/configuration?format=approved-v1"
+	if revision != "" || hash != "" {
+		if !positiveInteger(revision) || !IsSHA256(hash) {
+			return response, Config{}, ErrQueueIntegrity
+		}
+		path += "&revision=" + revision + "&sha256=" + hash
+	}
+	if err := c.request(ctx, "GET", path, "", nil, &response, MaxApprovedConfigurationBytes); err != nil {
+		return response, Config{}, err
+	}
+	cfg, err := VerifyApprovedConfiguration(response, c.identity, time.Now())
+	if err == nil && revision != "" && (response.Revision != revision || response.SHA256 != hash) {
+		err = ErrQueueIntegrity
+	}
+	return response, cfg, err
 }
 func (c *Client) AcknowledgeConfiguration(ctx context.Context, ack ConfigurationAck) error {
 	if ack.State != "applied" || !positiveInteger(ack.Revision) || !IsSHA256(ack.SHA256) {

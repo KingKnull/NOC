@@ -209,11 +209,14 @@ func (f *tlsFixture) handle(w http.ResponseWriter, r *http.Request) {
 		}
 		json.NewEncoder(w).Encode(ack)
 	case strings.HasSuffix(r.URL.Path, "/configuration"):
-		response:=ConfigurationResponse{AgentID:testAgent,Revision:"1",SHA256:f.managedHash,ConfigurationYAML:f.managed}
-		if r.URL.Query().Get("format")=="approved-v1" && f.mode!="unsigned-configuration" {
-		 var err error
-		 response,err=SignApprovedConfiguration(response,f.issued,f.ca,f.key,time.Now())
-		 if err!=nil {f.t.Error(err);http.Error(w,"fixture signing failed",500);return}
+		response := ConfigurationResponse{AgentID: testAgent, Revision: "1", SHA256: f.managedHash, ConfigurationYAML: f.managed}
+		if r.URL.Query().Get("format") == "approved-v1" && f.mode != "unsigned-configuration" {
+			var err error
+			response, err = SignApprovedConfiguration(response, f.issued, f.ca, f.key, time.Now())
+			if err != nil {
+				http.Error(w, "fixture refuses invalid managed configuration", 422)
+				return
+			}
 		}
 		json.NewEncoder(w).Encode(response)
 	default:

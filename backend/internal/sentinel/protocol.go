@@ -115,11 +115,11 @@ type HeartbeatResponse struct {
 	DesiredConfigSHA256   string    `json:"desired_config_sha256"`
 }
 type ConfigurationResponse struct {
-	AgentID           string `json:"agent_id"`
-	Revision          string `json:"revision"`
-	SHA256            string `json:"sha256"`
-	ConfigurationYAML string `json:"configuration_yaml"`
-	Approval *ConfigurationApproval `json:"approval,omitempty"`
+	AgentID           string                 `json:"agent_id"`
+	Revision          string                 `json:"revision"`
+	SHA256            string                 `json:"sha256"`
+	ConfigurationYAML string                 `json:"configuration_yaml"`
+	Approval          *ConfigurationApproval `json:"approval,omitempty"`
 }
 type ConfigurationAck struct {
 	Revision string `json:"revision"`

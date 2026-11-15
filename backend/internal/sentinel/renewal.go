@@ -190,12 +190,16 @@ func (c *Client) Renew(ctx context.Context, force bool) (bool, error) {
 	if i == nil || i.directory == nil {
 		return false, errors.New("sentinel_locked_identity_required")
 	}
-	entries, err := inspectIdentityDirectory(i.directory,i.lock)
-	if err!=nil {return false,err}
+	entries, err := inspectIdentityDirectory(i.directory, i.lock)
+	if err != nil {
+		return false, err
+	}
 	if hasConfigurationCandidate(entries) {
-	 if force || entries["renewal.json"] {return false,ErrQueueIntegrity}
-	 _,err:=inspectConfigurationCache(c.config,i)
-	 return false,err
+		if force || entries["renewal.json"] {
+			return false, ErrQueueIntegrity
+		}
+		_, err := inspectConfigurationCache(c.config, i)
+		return false, err
 	}
 	if _, err := renewalWriterBasis(i.directory, i.lock, c.config, i); err != nil {
 		return false, err
