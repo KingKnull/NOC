@@ -2,7 +2,7 @@
   "review_date": "2026-11-05",
   "decision_audit_date": "2026-11-14",
   "decision_audit_report": "docs/PROJECT_GAP_AUDIT.md",
-  "scope": "Consolidated inventory of the supplied enterprise gap audit, current source implementations, original F-001–F-045 requirements and AC-01–AC-44 release gates. Optional expansions remain explicit; no production capability or vendor compatibility is certified.",
+  "scope": "Consolidated inventory of the supplied enterprise gap audit, current source implementations, original F-001\u2013F-045 requirements and AC-01\u2013AC-44 release gates. Optional expansions remain explicit; no production capability or vendor compatibility is certified.",
   "columns": [
     "id",
     "feature",
@@ -3067,7 +3067,7 @@
         ],
         [
           "UI-003",
-          "Navigation palette and eight-mode navigation",
+          "Navigation palette and dashboard navigation",
           "implemented",
           "P1",
           "v1",
@@ -3145,11 +3145,11 @@
         [
           "UI-010",
           "Wallboard mode",
-          "missing",
+          "partial",
           "P1",
           "v1",
           "M",
-          "No dedicated wall display with stale/session-expiry behavior.",
+          "Fixed scoped operations wallboard implements freshness, access/session failures, fullscreen and focus restoration. Governed dashboard definitions and dedicated scoped display-session controls remain missing; installed wall-display acceptance remains unqualified.",
           "Show approved service/queue state on a wall display and visibly signal stale or revoked sessions.",
           "Wallboard definition, refresh policy and scoped display session controls."
         ],
@@ -3812,7 +3812,7 @@
           "P0",
           "Production",
           "XL",
-          "Current-schema recovery is blocked by schema-020 Go capture/proof/reconciliation checks and schema-021 SQL gates. Inventory/access import foundations exist; complete held-content and release qualification remain open.",
+          "Current-schema Go/SQL recovery uses common exact migration-set admission; inventory/access reconciliation and quarantine foundations exist with scoped PostgreSQL restore evidence. Complete held/deleted-content reconciliation across all stores and independently reviewed operational release remain unqualified.",
           "Restore isolated data, revoke obsolete access, reconcile held/deleted content and retain fence until review.",
           "Existing recovery receipts/plans plus all-data-class release evidence."
         ],
@@ -4104,7 +4104,7 @@
           "P0",
           "Production",
           "L",
-          "Current-schema recovery is blocked by schema-020 Go capture/proof/reconciliation checks and schema-021 SQL gates. Crypto storage plumbing exists; real tool/key custody and recovery remain unqualified.",
+          "Genuine PostgreSQL archive/GnuPG encryption and recovery with an independently retained test-key copy have scoped installed evidence. Production key custody/rotation, endpoint/original keys and coordinated external-store recovery remain unqualified.",
           "Encrypt, independently recover keys and restore on isolated infrastructure with exact integrity verification.",
           "Encrypted artifact/key identities, custody/recovery receipts and restore proof."
         ],
@@ -4115,7 +4115,7 @@
           "P0",
           "Production",
           "L",
-          "Current-schema recovery is blocked by schema-020 Go capture/proof/reconciliation checks and schema-021 SQL gates. Signed review/reference tooling exists; genuine independent full restoration remains unqualified.",
+          "Current-schema logical archive/restore, complete table/schema fingerprints and declared tamper rejection have scoped PostgreSQL evidence. Independently operated complete restoration/reference review across every declared data class remains unqualified.",
           "Verify a separately restored complete backup against trusted original and detect declared corruption/omission.",
           "Independent restore/reference manifests, verifier identity and authenticated review."
         ],
@@ -4137,7 +4137,7 @@
           "P0",
           "Production",
           "XL",
-          "Current-schema recovery is blocked by schema-020 Go capture/proof/reconciliation checks and schema-021 SQL gates. NOC database/control-plane tooling lacks qualified complete external data/config/key restoration.",
+          "Common current-schema Go/SQL admission and scoped PostgreSQL logical archive/restore are implemented. Coordinated restoration of metric/log stores, protected originals, evidence, configuration and independently held keys with verified service recovery remains incomplete and unqualified.",
           "Restore all declared stores/config/keys in quarantine and verify service and evidence before release.",
           "Full dependency/backup manifest, isolated restore plan and independent service proof."
         ],
@@ -4148,7 +4148,7 @@
           "P0",
           "Production",
           "XL",
-          "Current-schema recovery is blocked by schema-020 Go capture/proof/reconciliation checks and schema-021 SQL gates. Durable fencing exists; all-workspace independent operational release remains unqualified.",
+          "Current-schema exact migration-set admission, durable quarantine, access/data reconciliation and recovery-review tooling exist with scoped PostgreSQL fence evidence. All-workspace complete data/service reconciliation and independent operational release remain unqualified.",
           "Reject readiness/pages/actions until access/data/service reconciliation and independent review succeed.",
           "Existing quarantine/review receipts plus complete release requirements and signed decisions."
         ],
@@ -4225,7 +4225,7 @@
           "P0",
           "Production",
           "L",
-          "Current-schema recovery is blocked by schema-020 Go capture/proof/reconciliation checks and schema-021 SQL gates. Sophisticated preservation code exists; declared guarantees and full live qualification remain incomplete.",
+          "Common exact schema admission, protected recovery readers and original-row preservation have bounded regression and PostgreSQL archive/restore evidence. Complete integrity, retention/holds, audit, custody and recovery guarantees across all declared stores remain unqualified.",
           "Retain integrity, key recovery, quarantine, retention and audit guarantees through simplified restore design.",
           "Threat/guarantee mapping, retained artifacts and design-review/recovery evidence."
         ]
@@ -5723,7 +5723,7 @@
       "MON-044"
     ]
   },
-  "last_updated": "2026-11-14",
+  "last_updated": "2026-11-15",
   "validation_record": "artifacts/verification/telemetry-workload-021.json",
   "audit_report": "docs/ENTERPRISE_NOC_SOURCE_AUDIT.md"
 }

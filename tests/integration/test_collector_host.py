@@ -106,10 +106,26 @@ int main(int argc, char **argv) {
         while time.monotonic() < deadline:
             if process.poll() is not None:self.fail('Fixture supervisor exited before launch')
             if record_file.exists() and copied.exists():
-                value = json.loads(record_file.read_text())
-                if value['broker_pid'] == process.pid:
-                    record = value
-                    break
+                # File visibility precedes unlink/fsync of the publication's
+                # hardlinked staging name. These tests stop a settled launcher,
+                # so inspect the private record after its coordination lock is
+                # released; a SIGKILL during publication is a separate boundary.
+                directory = host.capacity.open_directory(self.control / self.collector)
+                coordination = None
+                try:
+                    coordination = os.open('coordination.lock', os.O_RDWR | os.O_NOFOLLOW, dir_fd=directory)
+                    try:fcntl.flock(coordination, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    except BlockingIOError:pass
+                    else:
+                        with host.Control(self.control, self.collector, create=False) as control:
+                            host.exclusive_held(coordination, control.registry['locks']['coordination.lock'])
+                            value = host.read_json(control.directory, 'running.json')
+                            if value['broker_pid'] == process.pid:
+                                record = value
+                                break
+                finally:
+                    if coordination is not None:os.close(coordination)
+                    os.close(directory)
             time.sleep(0.02)
         if record is None:
             process.kill();process.wait()
@@ -297,6 +313,9 @@ int main(int argc, char **argv) {
         self.assertIsNone(process.poll())
 
     def test_timeout_retains_durable_fence_and_original_spool(self):
+        self.disk()
+        original = self.segment.read_bytes()
+        configuration = self.config.read_bytes()
         process, record, copied = self.launch(ignore_term=True)
         process.kill();process.wait(timeout=5)
         with self.assertRaisesRegex(host.Error, 'still_held_preserve_fence'):self.fence(timeout=0.15)
@@ -304,6 +323,9 @@ int main(int argc, char **argv) {
         self.assertTrue(fence['restart_fenced'])
         result = subprocess.run(self.command(), capture_output=True, timeout=8)
         self.assertIn(b'collector_restart_fenced', result.stderr)
+        self.assertEqual(self.segment.read_bytes(), original)
+        self.assertEqual(self.config.read_bytes(), configuration)
+        self.assertEqual(copied.read_bytes(), configuration)
 
     def test_sealed_configuration_survives_source_change_and_rejects_writes(self):
         raw = self.config.read_bytes()

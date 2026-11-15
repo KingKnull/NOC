@@ -15,6 +15,7 @@ import secrets
 import shutil
 import socket
 import subprocess
+import sys
 import tempfile
 import time
 
@@ -55,10 +56,22 @@ def invoke(command, env=None, timeout=30):
     return result.stdout
 
 
+def retain_private(output, suffix, raw):
+    path = output.with_name(output.name + suffix)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open('xb') as stream:
+        path.chmod(0o600)
+        stream.write(raw)
+    return {'path': str(path), 'sha256': hashlib.sha256(raw).hexdigest(), 'bytes': len(raw)}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--run', action='store_true')
-    parser.add_argument('--suite', choices=['recovery', 'operations', 'all'], default='all')
+    parser.add_argument('--suite', choices=['recovery', 'recovery-database', 'operations', 'all'], default='all')
+    parser.add_argument('--race', action='store_true', help='Run Go race checks for the selected boundary')
+    parser.add_argument('--exclude-native', action='store_true',
+                        help='Exclude dedicated native-agent SQL scenarios and record their IDs')
     parser.add_argument('--evidence', type=Path, required=True)
     args = parser.parse_args()
     if not args.run or os.geteuid() == 0:
@@ -70,12 +83,19 @@ def main():
     go = os.environ.get('NOC_GO', '/home/maverick/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.26.10.linux-amd64/bin/go')
     if not (pg / 'initdb').is_file() or not Path(go).is_file():
         parser.error('PostgreSQL 17 and a supported Go executable are required')
-    if args.suite != 'recovery' and not (ROOT / 'frontend/dist/index.html').is_file():
+    database_only = args.suite == 'recovery-database'
+    exclude_native = database_only or args.exclude_native
+    if args.suite in ('operations', 'all') and not (ROOT / 'frontend/dist/index.html').is_file():
         parser.error('build frontend assets before operator qualification')
-    tests = (RECOVERY if args.suite != 'operations' else []) + (OPERATIONS if args.suite != 'recovery' else [])
+    tests = ([RECOVERY[0]] if database_only else
+             (RECOVERY if args.suite != 'operations' else []) +
+             (OPERATIONS if args.suite != 'recovery' else []))
+    scope = ('Disposable PostgreSQL17 archive/encryption/restore, recovery/dbschema checks and non-native SQL isolation/recovery only'
+             if database_only else 'Disposable PostgreSQL/pgx, genuine backup/encryption/restore and selected real-API browser operations')
     record = {'format': 'pilot-component-qualification-v1', 'started_at': datetime.now(timezone.utc).isoformat(),
-              'scope': 'Disposable PostgreSQL/pgx, genuine backup/encryption/restore and selected real-API browser operations',
+              'scope': scope, 'race': args.race, 'native_sql_excluded': exclude_native,
               'suite': args.suite, 'full_g1_accepted': False, 'production_ready': False,
+              'excluded_go_tests': RECOVERY[1:] + OPERATIONS if database_only else [],
               'source_sha256': manifest(), 'required_tests': tests, 'cleanup_complete': False,
               'limitations': ['No independent human recipient/operator/reviewer acceptance',
                   'Local password identities are development accounts; production OIDC/MFA remains open',
@@ -88,8 +108,7 @@ def main():
     try:
         with tempfile.TemporaryDirectory(prefix='noc-pilot-components-') as directory:
             temporary = Path(directory)
-            data, sock, password = temporary / 'pg', temporary / 'socket', temporary / 'password'
-            sock.mkdir(mode=0o700)
+            data, password = temporary / 'pg', temporary / 'password'
             password.write_text(secrets.token_hex(32) + '\n')
             password.chmod(0o600)
             with socket.socket() as listener:
@@ -98,7 +117,7 @@ def main():
             invoke([str(pg / 'initdb'), '-D', str(data), '-U', 'noc_lab_admin',
                     '--auth=scram-sha-256', '--pwfile=' + str(password), '--no-locale', '--encoding=UTF8'])
             environment = {**os.environ, 'PGPASSWORD': password.read_text().strip(),
-                'GOCACHE': '/tmp/noc-pilot-component-go-cache', 'GOTOOLCHAIN': 'local',
+                'GOCACHE': os.environ.get('GOCACHE') or str(temporary / 'go-cache'), 'GOTOOLCHAIN': 'local',
                 'NOC_PG_BIN': str(pg), 'NOC_TEST_GPG': '1', 'NOC_TEST_CONSOLE_LIVE': 'disposable-lab',
                 'NOC_TEST_ADMIN_URL': f'postgres://noc_lab_admin@127.0.0.1:{port}/noc_acceptance_lab?sslmode=disable&connect_timeout=5'}
             # Explicitly clear ambient connection routing; the lab owns every DB.
@@ -107,20 +126,29 @@ def main():
             environment['PATH'] = '/home/maverick/.nvm/versions/node/v24.16.0/bin:' + environment.get('PATH', '')
             with (temporary / 'postgres.log').open('wb') as log:
                 process = subprocess.Popen([str(pg / 'postgres'), '-D', str(data), '-h', '127.0.0.1',
-                    '-p', str(port), '-k', str(sock)], stdout=log, stderr=log)
+                    '-p', str(port), '-k', ''], stdout=log, stderr=log)
                 try:
                     deadline = time.monotonic() + 20
                     while subprocess.run([str(pg / 'pg_isready'), '-h', '127.0.0.1', '-p', str(port)],
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=3).returncode:
                         if process.poll() is not None or time.monotonic() >= deadline:
+                            log.flush()
+                            record['postgres_startup_output'] = retain_private(output, '.postgres.private.log',
+                                                                               (temporary / 'postgres.log').read_bytes())
                             raise RuntimeError('temporary PostgreSQL readiness failed')
                         time.sleep(0.2)
                     invoke([str(pg / 'createdb'), '-h', '127.0.0.1', '-p', str(port), '-U',
                             'noc_lab_admin', 'noc_acceptance_lab'], env=environment)
-                    result = subprocess.run([go, 'test', '-json', './internal/recovery', './internal/platform',
-                        '-run', '^(' + '|'.join(tests) + ')$', '-count=1', '-timeout=8m'],
+                    go_command = [go, 'test', '-json'] + (['-race'] if args.race else [])
+                    go_command += (['./internal/recovery', './internal/dbschema'] if database_only else
+                                   ['./internal/recovery', './internal/platform', '-run', '^(' + '|'.join(tests) + ')$'])
+                    go_command += ['-count=1', '-timeout=8m']
+                    record['go_command'] = go_command
+                    result = subprocess.run(go_command,
                         cwd=ROOT / 'backend', env=environment, capture_output=True, timeout=510)
                     record['go_exit_code'] = result.returncode
+                    record['go_stdout'] = retain_private(output, '.go.private.jsonl', result.stdout)
+                    record['go_stderr'] = retain_private(output, '.go.stderr.private.log', result.stderr)
                     record['stderr_sha256'] = hashlib.sha256(result.stderr).hexdigest()
                     outcomes, skipped, details = {}, [], []
                     for line in result.stdout.splitlines():
@@ -139,10 +167,33 @@ def main():
                                 details.append(json.loads(text.removeprefix('CONSOLE_LIVE_EVIDENCE ')))
                     record.update(test_outcomes=outcomes, skipped_tests=skipped, operator_evidence=details)
                     exit_code = 0 if result.returncode == 0 and not skipped and all(outcomes.get(n) == 'pass' for n in tests) else 1
-                    sql = subprocess.run(['python3', '-m', 'unittest', 'test_postgres_live', '-v'],
+                    sql_command = [sys.executable, '-m', 'unittest', 'test_postgres_live', '-v']
+                    if exclude_native:
+                        # This scope deliberately excludes native-agent acceptance;
+                        # full suites retain their original complete test selection.
+                        program = '''import json, unittest
+def cases(suite):
+    for item in suite:
+        if isinstance(item, unittest.TestSuite):
+            yield from cases(item)
+        else:
+            yield item
+tests = list(cases(unittest.defaultTestLoader.loadTestsFromName('test_postgres_live')))
+excluded = [test.id() for test in tests if 'sentinel' in test.id().lower()]
+print('NOC_PILOT_SQL_EXCLUSIONS ' + json.dumps(excluded), flush=True)
+selected = unittest.TestSuite(test for test in tests if test.id() not in excluded)
+result = unittest.TextTestRunner(verbosity=2).run(selected)
+raise SystemExit(not result.wasSuccessful())
+'''
+                        sql_command = [sys.executable, '-c', program]
+                    record['sql_command'] = sql_command
+                    sql = subprocess.run(sql_command,
                         cwd=ROOT / 'tests/integration', env=environment, capture_output=True, timeout=180)
                     sql_output = sql.stdout + sql.stderr
+                    record['sql_output'] = retain_private(output, '.sql.private.log', sql_output)
                     sql_lines = sql_output.decode('utf8', errors='replace').splitlines()
+                    record['excluded_sql_tests'] = [name for line in sql_lines if line.startswith('NOC_PILOT_SQL_EXCLUSIONS ')
+                                                    for name in json.loads(line.removeprefix('NOC_PILOT_SQL_EXCLUSIONS '))]
                     sql_cases = [line for line in sql_lines if line.startswith('test_')]
                     sql_passed = sql.returncode == 0 and bool(sql_cases) and all(line.endswith(' ... ok') for line in sql_cases)
                     record['postgres_live'] = {'exit_code': sql.returncode, 'passed': sql_passed,

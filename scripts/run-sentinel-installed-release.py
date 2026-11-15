@@ -23,6 +23,10 @@ def main():
     parser.add_argument('--name', required=True)
     parser.add_argument('--go', required=True)
     parser.add_argument('--disposable-lab', action='store_true')
+    parser.add_argument('--authentication', choices=['mtls', 'token', 'both'], default='mtls',
+                        help='native transport scope; default preserves the original mTLS lab')
+    parser.add_argument('--systemd', action='store_true',
+                        help='run native children in test-owned hardened transient user services')
     args = parser.parse_args()
     if not args.disposable_lab or os.geteuid() == 0 or not args.name or len(args.name) > 64 or any(c not in 'abcdefghijklmnopqrstuvwxyz0123456789-' for c in args.name):
         parser.error('explicit non-root disposable lab and unique safe name required')
@@ -34,7 +38,7 @@ def main():
     lab.mkdir(mode=0o700)
     snapshot = lab / 'source'
     shutil.copytree(ROOT/'backend', snapshot/'backend', ignore=shutil.ignore_patterns('.local','.cache','__pycache__'))
-    for relative in ['scripts/run-sentinel-installed-release.py', 'docs/plans/SENTINEL-INSTALLED-RELEASE.md']:
+    for relative in ['scripts/run-sentinel-installed-release.py', 'docs/plans/SENTINEL-INSTALLED-RELEASE.md', 'deployment/aether-sentinel.service']:
         target = snapshot / relative
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(ROOT / relative, target)
@@ -53,7 +57,9 @@ def main():
     report = {'format':'aether/sentinel-installed-configuration/v1','status':'running','commands':[],
               'source_manifest':str(manifest.relative_to(ROOT)),'source_manifest_sha256':digest(manifest),
               'source_archive':str(archive.relative_to(ROOT)),'source_archive_sha256':digest(archive),
-              'scope':'actual native subprocess/mTLS/non-owner PostgreSQL17/schema30; test-owned identities/cluster, embedded API; not estate/production qualification',
+              'scope':'actual native subprocess/'+args.authentication+'/non-owner PostgreSQL17/schema30; test-owned identities/cluster, embedded API; not estate/production qualification',
+              'authentication':args.authentication,
+              'systemd_user_units':args.systemd,
               'cases':[],'errors':[]}
     def save():
         record.write_text(json.dumps(report,indent=2)+'\n')
@@ -98,10 +104,14 @@ def main():
         started=True
         run([str(pg/'createdb'),'-h','127.0.0.1','-p',str(port),'-U','sentinel_lab_admin','noc_acceptance_lab'],'createdb')
         env.update(NOC_TEST_ADMIN_URL='postgres://sentinel_lab_admin@127.0.0.1:'+str(port)+'/noc_acceptance_lab?sslmode=disable',
-                   NOC_TEST_SENTINEL_LOG_BINARY=str(binary),NOC_TEST_SENTINEL_CONFIGURATION='disposable-lab')
-        log=run([args.go,'test','-race','./internal/platform','-run','^TestSentinelApprovedConfigurationInstalled$','-count=1','-timeout=4m','-v'],'installed',timeout=260)
+                   NOC_TEST_SENTINEL_LOG_BINARY=str(binary),NOC_TEST_SENTINEL_CONFIGURATION='disposable-lab',
+                   NOC_TEST_SENTINEL_CONFIGURATION_AUTHENTICATION=args.authentication)
+        if args.systemd:
+            env['NOC_TEST_SENTINEL_CONFIGURATION_SYSTEMD']='disposable-user-unit'
+        log=run([args.go,'test','-race','./internal/platform','-run','^TestSentinelApprovedConfigurationInstalled$','-count=1','-timeout=7m','-v'],'installed',timeout=440)
         report['cases']=[json.loads(line.split('SENTINEL_CONFIGURATION_INSTALLED ',1)[1]) for line in log.read_text().splitlines() if line.startswith('SENTINEL_CONFIGURATION_INSTALLED ')]
-        if len(report['cases']) != 2 or {case['legacy'] for case in report['cases']} != {True,False} or '--- SKIP:' in log.read_text():
+        modes = ['mtls', 'token'] if args.authentication == 'both' else [args.authentication]
+        if len(report['cases']) != 2*len(modes) or {(case['authentication'], case['legacy']) for case in report['cases']} != {(mode, legacy) for mode in modes for legacy in [True,False]} or '--- SKIP:' in log.read_text():
             raise RuntimeError('all declared installed cases must execute')
         run([args.go,'vet','./internal/platform'],'vet')
         cleanup=run([str(pg/'psql'),'-X','-A','-t','-h','127.0.0.1','-p',str(port),'-U','sentinel_lab_admin','-d','noc_acceptance_lab','-c',

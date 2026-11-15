@@ -267,7 +267,14 @@ func (c *Client) Renew(ctx context.Context, force bool) (bool, error) {
 		return false, err
 	}
 	defer activation.Close()
-	raw, err := json.Marshal(RenewalActivation{ProtocolVersion: ProtocolVersion, RequestID: p.Request.RequestID, PreviousSHA256: p.Request.PreviousSHA256})
+	activationRequest := RenewalActivation{ProtocolVersion: ProtocolVersion, RequestID: p.Request.RequestID, PreviousSHA256: p.Request.PreviousSHA256}
+	if c.config.AuthenticationMode() == "token" {
+		activationRequest, err = SignTokenActivation(activationRequest, next)
+		if err != nil {
+			return false, err
+		}
+	}
+	raw, err := json.Marshal(activationRequest)
 	if err != nil {
 		return false, err
 	}

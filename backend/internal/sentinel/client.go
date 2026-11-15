@@ -18,11 +18,15 @@ import (
 	"os"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 )
 
 func (c ControlPlaneConfig) Validate() error {
+	if c.AuthenticationMode() != "mtls" && c.AuthenticationMode() != "token" || c.AuthenticationMode() == "token" && (!safeAbsolute(c.TokenFile) || pathsOverlap(c.TokenFile, c.IdentityDirectory) || c.TokenFile == c.ServerCAFile) || c.AuthenticationMode() == "mtls" && c.TokenFile != "" {
+		return errors.New("sentinel_transport_authentication_configuration_invalid")
+	}
 	u, err := url.Parse(c.Origin)
 	if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil || u.Path != "" || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" || u.Opaque != "" || u.Hostname() == "" || len(c.Origin) > 2048 || strings.ContainsAny(c.Origin, "\x00\r\n") || !IsUUID(c.WorkspaceID) || !safeAbsolute(c.ServerCAFile) || !safeAbsolute(c.IdentityDirectory) || time.Duration(c.RequestTimeout) < time.Second || time.Duration(c.RequestTimeout) > time.Minute || c.MaxBytesPerSecond < 1024 || c.MaxBytesPerSecond > 64<<20 || len(c.AllowedHosts) < 1 || len(c.AllowedHosts) > 16 {
 		return errors.New("sentinel_control_plane_configuration_invalid")
@@ -367,14 +371,15 @@ func Enroll(ctx context.Context, c ControlPlaneConfig, tokenFile, hostname strin
 }
 
 type Client struct {
-	config      ControlPlaneConfig
-	identity    *Identity
-	http        *http.Client
-	transport   *http.Transport
-	bandwidthMu sync.Mutex
-	nextSend    time.Time
-	payloadSlot chan struct{}
-	controlSlot chan struct{}
+	config         ControlPlaneConfig
+	identity       *Identity
+	http           *http.Client
+	transport      *http.Transport
+	bandwidthMu    sync.Mutex
+	nextSend       time.Time
+	payloadSlot    chan struct{}
+	controlSlot    chan struct{}
+	logInputStatus atomic.Bool
 }
 
 func NewClient(c ControlPlaneConfig, identity *Identity) (*Client, error) {
@@ -403,8 +408,13 @@ func newClient(c ControlPlaneConfig, identity *Identity) (*Client, error) {
 		roots.AddCert(cert)
 	}
 	tlsConfig := &tls.Config{MinVersion: tls.VersionTLS13, RootCAs: roots}
-	if identity != nil {
+	if identity != nil && c.AuthenticationMode() == "mtls" {
 		tlsConfig.Certificates = []tls.Certificate{identity.Certificate}
+	}
+	if identity != nil && c.AuthenticationMode() == "token" {
+		if _, err := readTransportToken(c.TokenFile); err != nil {
+			return nil, err
+		}
 	}
 	t := &http.Transport{Proxy: nil, TLSClientConfig: tlsConfig, DialContext: (&net.Dialer{Timeout: time.Duration(c.RequestTimeout), KeepAlive: 30 * time.Second}).DialContext, TLSHandshakeTimeout: time.Duration(c.RequestTimeout), ResponseHeaderTimeout: time.Duration(c.RequestTimeout), MaxResponseHeaderBytes: 16 << 10, MaxIdleConns: 2, MaxConnsPerHost: 2, IdleConnTimeout: 30 * time.Second, DisableCompression: true}
 	return &Client{config: c, identity: identity, transport: t,
@@ -460,6 +470,12 @@ func (c *Client) boundedRequest(ctx context.Context, telemetry bool, method, pat
 	req.Header.Set("Accept", "application/json")
 	if token != "" {
 		req.Header.Set("Authorization", "Bearer "+token)
+	} else if c.identity != nil && c.config.AuthenticationMode() == "token" {
+		secret, err := readTransportToken(c.config.TokenFile)
+		if err != nil {
+			return err
+		}
+		req.Header.Set("Authorization", "Bearer "+secret)
 	}
 	response, err := c.http.Do(req)
 	budget.finishUpload()
@@ -565,6 +581,11 @@ func (c *Client) Heartbeat(ctx context.Context, request HeartbeatRequest) (Heart
 		if err := request.Logs.Validate(); err != nil {
 			return response, err
 		}
+		if !c.logInputStatus.Load() {
+			copy := *request.Logs
+			copy.InputStatus = nil
+			request.Logs = &copy
+		}
 	}
 	if request.Renewal != nil {
 		if err := request.Renewal.Validate(); err != nil {
@@ -572,12 +593,20 @@ func (c *Client) Heartbeat(ctx context.Context, request HeartbeatRequest) (Heart
 		}
 	}
 	raw, err := json.Marshal(request)
-	if err == nil {
-		err = c.request(ctx, "POST", c.agentPath()+"/heartbeat", "", raw, &response, 16<<10)
+	limit := 16 << 10
+	if request.Logs != nil && request.Logs.InputStatus != nil {
+		limit = 32 << 10
 	}
-	if err == nil && (response.AgentID != c.identity.Enrollment.AgentID || response.State != "active" || !utcTime(response.ReceivedAt) || !positiveInteger(response.DesiredConfigRevision) || !IsSHA256(response.DesiredConfigSHA256)) {
+	if err == nil && len(raw) > limit {
+		err = errors.New("sentinel_heartbeat_payload_limit")
+	}
+	if err == nil {
+		err = c.request(ctx, "POST", c.agentPath()+"/heartbeat?log_input_status=1", "", raw, &response, 16<<10)
+	}
+	if err == nil && (response.AgentID != c.identity.Enrollment.AgentID || response.State != "active" || !utcTime(response.ReceivedAt) || !positiveInteger(response.DesiredConfigRevision) || !IsSHA256(response.DesiredConfigSHA256) || response.LogInputStatusFormat != 0 && response.LogInputStatusFormat != 1) {
 		err = errors.New("sentinel_heartbeat_response_invalid")
 	}
+	c.logInputStatus.Store(err == nil && response.LogInputStatusFormat == 1)
 	return response, err
 }
 func (c *Client) Configuration(ctx context.Context) (ConfigurationResponse, Config, error) {

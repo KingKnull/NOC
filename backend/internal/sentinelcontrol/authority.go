@@ -162,6 +162,28 @@ func (a *Authority) Verify(state *tls.ConnectionState, agent, workspace string, 
 	for _, cert := range state.PeerCertificates[1:] {
 		intermediates.AddCert(cert)
 	}
+	return a.verifyCertificate(leaf, intermediates, agent, workspace, now)
+}
+
+// VerifyRetainedCertificate grants no key-possession proof by itself. Token
+// activation separately verifies a signature made by this certificate's key.
+func (a *Authority) VerifyRetainedCertificate(raw, agent, workspace string, now time.Time) (*x509.Certificate, string, error) {
+	if len(raw) > 32<<10 {
+		return nil, "", errors.New("sentinel_certificate_byte_limit")
+	}
+	block, rest := pem.Decode([]byte(raw))
+	if block == nil || block.Type != "CERTIFICATE" || len(bytes.TrimSpace(rest)) != 0 {
+		return nil, "", errors.New("sentinel_certificate_pem_invalid")
+	}
+	leaf, err := x509.ParseCertificate(block.Bytes)
+	if err != nil {
+		return nil, "", err
+	}
+	fingerprint, err := a.verifyCertificate(leaf, x509.NewCertPool(), agent, workspace, now)
+	return leaf, fingerprint, err
+}
+
+func (a *Authority) verifyCertificate(leaf *x509.Certificate, intermediates *x509.CertPool, agent, workspace string, now time.Time) (string, error) {
 	if _, err := leaf.Verify(x509.VerifyOptions{Roots: a.roots, Intermediates: intermediates, CurrentTime: now, KeyUsages: []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth}}); err != nil {
 		return "", errors.New("sentinel_client_chain_invalid")
 	}

@@ -25,21 +25,28 @@ var errSharedViewBudget = errors.New("shared view budget exceeded")
 var errSharedViewOwner = errors.New("owner cannot manage sharing scope")
 
 type SharedViewDefinition struct {
-	SchemaVersion int    `json:"schema_version"`
-	View          string `json:"view"`
-	Search        string `json:"search"`
-	Filter        string `json:"filter"`
-	Sort          string `json:"sort"`
-	PanelWidth    int    `json:"panel_width"`
-	Density       string `json:"density"`
+	SchemaVersion int              `json:"schema_version"`
+	View          string           `json:"view"`
+	Search        string           `json:"search"`
+	Filter        string           `json:"filter"`
+	Sort          string           `json:"sort"`
+	PanelWidth    int              `json:"panel_width"`
+	Density       string           `json:"density"`
+	Dashboard     *DashboardLayout `json:"dashboard,omitempty"`
 }
 
 func (d SharedViewDefinition) validate() error {
+	if d.SchemaVersion == 2 {
+		if d.View != "dashboards" || d.Search != "" || d.Filter != "all" || d.Sort != "priority" || d.PanelWidth != 420 || d.Density != "comfortable" || d.Dashboard == nil {
+			return errSharedViewInput
+		}
+		return d.Dashboard.validate()
+	}
 	known := tableOK(d.View) || d.View == "overview"
 	for _, view := range []string{"audit", "platform", "quarantine", "lifecycle", "retention", "reports", "metrics"} {
 		known = known || d.View == view
 	}
-	if d.SchemaVersion != 1 || !known || len(d.Search) > 256 || !utf8.ValidString(d.Search) || strings.ContainsRune(d.Search, 0) ||
+	if d.SchemaVersion != 1 || d.Dashboard != nil || !known || len(d.Search) > 256 || !utf8.ValidString(d.Search) || strings.ContainsRune(d.Search, 0) ||
 		d.PanelWidth < 300 || d.PanelWidth > 760 || d.PanelWidth%20 != 0 || (d.Density != "compact" && d.Density != "comfortable") {
 		return errSharedViewInput
 	}
@@ -95,7 +102,7 @@ func sharedViewDestination(m Membership, d SharedViewDefinition) bool {
 func parseSharedViewDefinition(raw []byte) (SharedViewDefinition, error) {
 	var d SharedViewDefinition
 	var fields Object
-	if evidence.Strict(raw, &d) != nil || evidence.Strict(raw, &fields) != nil || len(fields) != 7 || d.validate() != nil {
+	if evidence.Strict(raw, &d) != nil || evidence.Strict(raw, &fields) != nil || (len(fields) != 7 && len(fields) != 8) || d.validate() != nil || (d.SchemaVersion == 1 && len(fields) != 7) || (d.SchemaVersion == 2 && len(fields) != 8) {
 		return d, errSharedViewInput
 	}
 	if _, ok := fields["search"].(string); !ok {
@@ -356,7 +363,7 @@ func (s *Server) sharedViews(w http.ResponseWriter, r *http.Request) {
 			}
 			items := []Object{}
 			for _, row := range rows {
-				if sharedViewVisible(m, row) && (state == "all" || Str(row, "state") == state) {
+				if sharedViewMatchesRoute(r, row) && sharedViewVisible(m, row) && (state == "all" || Str(row, "state") == state) {
 					items = append(items, sharedViewProjection(row, m, p))
 				}
 			}
@@ -369,7 +376,7 @@ func (s *Server) sharedViews(w http.ResponseWriter, r *http.Request) {
 			if err != nil {
 				return err
 			}
-			if !sharedViewVisible(m, row) {
+			if !sharedViewMatchesRoute(r, row) || !sharedViewVisible(m, row) {
 				return ErrNotFound
 			}
 			if r.Method == "GET" {
@@ -445,6 +452,9 @@ func (s *Server) sharedViews(w http.ResponseWriter, r *http.Request) {
 			d, definitionErr := parseSharedViewDefinition([]byte(Str(body, "definition_json")))
 			if definitionErr != nil {
 				return definitionErr
+			}
+			if (d.SchemaVersion == 2) != (r.PathValue("dashboard_definition") == "true") {
+				return errSharedViewInput
 			}
 			if !sharedViewDestination(m, d) {
 				return ErrNotFound
@@ -527,7 +537,7 @@ func (s *Server) sharedViewHistory(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return err
 		}
-		if !sharedViewVisible(m, current) {
+		if !sharedViewMatchesRoute(r, current) || !sharedViewVisible(m, current) {
 			return ErrNotFound
 		}
 		items := []Object{}

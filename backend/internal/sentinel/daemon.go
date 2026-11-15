@@ -141,6 +141,7 @@ func RunEnrolled(ctx context.Context, local Config, report func(RuntimeHealth)) 
 		for id, state := range logHealth.InputStates {
 			copy.InputStates[id] = state
 		}
+		copy.InputStatus = logHealth.InputStatus.Clone()
 		return &copy
 	}
 	prepareLogs := func(cfg Config, sha string) (*logcollector.Prepared, error) {
@@ -236,32 +237,9 @@ func RunEnrolled(ctx context.Context, local Config, report func(RuntimeHealth)) 
 					}
 					return count, err
 				}, func(status logcollector.Status) {
-					at, _ := time.Parse(time.RFC3339Nano, status.At)
-					queueState := "ready"
-					if status.Buffer.State != "" {
-						queueState = status.Buffer.State
-					}
-					if queueState == "ready" && (status.Buffer.QueuedEvents >= status.Buffer.MaxEvents || status.Buffer.QueuedBytes >= status.Buffer.MaxBytes) {
-						queueState = "capacity"
-					}
-					states := map[string]string{}
-					for _, f := range active.Logs.Files {
-						states[f.ID] = "available"
-					}
-					for _, j := range active.Logs.Journals {
-						states[j.ID] = "available"
-					}
-					for id, code := range status.InputErrors {
-						if queueState == "ready" && code == logcollector.ErrCapacity.Error() {
-							queueState = "capacity"
-						}
-						states[id] = "input_unavailable"
-					}
+					h := LogHealthFromStatus(status, *active.Logs)
 					logMu.Lock()
-					logHealth = &LogHealth{ObservedAt: at, State: status.DeliveryState, Queue: QueueStats{Events: status.Buffer.QueuedEvents, Bytes: status.Buffer.QueuedBytes, MaxEvents: status.Buffer.MaxEvents, MaxBytes: status.Buffer.MaxBytes, State: queueState}, Captured: status.CapturedThisProcess, Acknowledged: status.AcknowledgedThisProcess, InputStates: states, Accounting: status.Buffer.Accounting}
-					if logHealth.State == "unknown" {
-						logHealth.State = "starting"
-					}
+					logHealth = &h
 					logMu.Unlock()
 				})
 				err = errors.Join(err, logs.Close())
@@ -275,6 +253,7 @@ func RunEnrolled(ctx context.Context, local Config, report func(RuntimeHealth)) 
 				logHealth.State = "disabled"
 				logHealth.ObservedAt = time.Now().UTC()
 				logHealth.InputStates = map[string]string{}
+				logHealth.InputStatus = &LogInputStatus{Format: 1, Inputs: map[string]logcollector.InputObservation{}}
 			}
 			logMu.Unlock()
 		}

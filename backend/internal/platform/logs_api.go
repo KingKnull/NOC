@@ -73,7 +73,27 @@ func (s *Server) logScope(w http.ResponseWriter, r *http.Request, action string)
 	}
 	return p, m, true
 }
-func (s *Server) logCurrent(ctx context.Context, p Principal, old Membership) (Membership, error) {
+
+// Slow store reads must retain the originating session, even when the same user
+// has another valid session. Membership alone does not preserve authentication.
+func (s *Server) logSessionCurrent(ctx context.Context, r *http.Request, p Principal) error {
+	cookie, err := r.Cookie("noc_session")
+	if err != nil {
+		return ErrNotFound
+	}
+	current, err := s.Auth.Principal(ctx, cookie.Value)
+	if err != nil {
+		return err
+	}
+	if current.ID != p.ID {
+		return ErrNotFound
+	}
+	return nil
+}
+func (s *Server) logCurrent(ctx context.Context, r *http.Request, p Principal, old Membership) (Membership, error) {
+	if err := s.logSessionCurrent(ctx, r, p); err != nil {
+		return Membership{}, err
+	}
 	var current Membership
 	err := s.Store.With(ctx, old.ID, func(t *Tx) error { var err error; current, err = t.sharedViewMembership(ctx, p, true); return err })
 	if err != nil {
@@ -191,7 +211,7 @@ func (s *Server) searchLogs(w http.ResponseWriter, r *http.Request) {
 		result.Events[i].RawBase64 = ""
 		result.Events[i].RawMessage = ""
 	}
-	if _, err = s.logCurrent(ctx, p, m); err != nil {
+	if _, err = s.logCurrent(ctx, r, p, m); err != nil {
 		failure(w, err)
 		return
 	}
@@ -230,12 +250,20 @@ func (s *Server) searchLogs(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !export {
+		if _, err = s.logCurrent(ctx, r, p, m); err != nil {
+			failure(w, err)
+			return
+		}
 		respond(w, 200, result)
 		return
 	}
 	format := r.URL.Query().Get("format")
 	if format != "csv" && format != "json" {
 		problem(w, 400, "invalid_export", "Select csv or json.")
+		return
+	}
+	if _, err = s.logCurrent(ctx, r, p, m); err != nil {
+		failure(w, err)
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
@@ -264,7 +292,7 @@ func (s *Server) logEventDetail(w http.ResponseWriter, r *http.Request) {
 		logBackendFailure(w, err)
 		return
 	}
-	if _, err = s.logCurrent(ctx, p, m); err != nil {
+	if _, err = s.logCurrent(ctx, r, p, m); err != nil {
 		failure(w, err)
 		return
 	}
@@ -282,7 +310,7 @@ func (s *Server) logOriginal(w http.ResponseWriter, r *http.Request) {
 		logBackendFailure(w, err)
 		return
 	}
-	if _, err = s.logCurrent(r.Context(), p, m); err != nil {
+	if _, err = s.logCurrent(r.Context(), r, p, m); err != nil {
 		failure(w, err)
 		return
 	}
@@ -294,6 +322,10 @@ func (s *Server) logOriginal(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
+	if _, err = s.logCurrent(r.Context(), r, p, m); err != nil {
+		failure(w, err)
+		return
+	}
 	respond(w, 200, Object{"event_id": e.EventID, "raw_base64": e.RawBase64, "raw_sha256": e.RawSHA256, "encoding": "base64; exact original bytes", "sensitive": true})
 }
 func logRecordVisible(p Principal, m Membership, kind string, o Object) bool {
@@ -417,7 +449,7 @@ func (s *Server) logHistory(w http.ResponseWriter, r *http.Request) {
 	respond(w, 200, Object{"items": items})
 }
 func (s *Server) logHealth(w http.ResponseWriter, r *http.Request) {
-	_, m, ok := s.logScope(w, r, "read")
+	p, m, ok := s.logScope(w, r, "read")
 	if !ok {
 		return
 	}
@@ -434,6 +466,10 @@ func (s *Server) logHealth(w http.ResponseWriter, r *http.Request) {
 		}
 		out["process_indexed"] = s.Logs.Indexed.Load()
 		out["process_failures"] = s.Logs.Failed.Load()
+	}
+	if _, err := s.logCurrent(ctx, r, p, m); err != nil {
+		failure(w, err)
+		return
 	}
 	respond(w, 200, out)
 }

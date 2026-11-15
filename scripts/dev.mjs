@@ -223,6 +223,9 @@ try {
     // Use the complete retained profile together; partial overrides could send
     // a retained spool to a different credential or storage identity.
     Object.assign(env, logs.environment);
+    // Validate retained originals before readiness, allowing a bounded larger
+    // census for the local host-history spool without changing its data or keys.
+    env.NOC_LOGS_STARTUP_TIMEOUT_SECONDS ||= "300";
     delete env.NOC_LOGS_PASSWORD;
     const backend = launch(logs.binary, localLogsArguments(logs));
     await waitLocalLogs(logs, backend);
@@ -244,7 +247,7 @@ try {
       startingSentinel = true;
       clearInterval(sentinelEnrollmentTimer);
       try {
-        await waitLocalAPI();
+        await waitLocalAPI(env.NOC_LOGS_STARTUP_TIMEOUT_SECONDS ? Number(env.NOC_LOGS_STARTUP_TIMEOUT_SECONDS) * 1000 + 30000 : 30000);
         if (!stopping) {
           const nativeLog = openPrivateAPILog(resolve(sentinel.directory, "native.log"));
           const native = launch(sentinel.binary, ["run", "--config", sentinel.config], { stdio: ["ignore", "pipe", "pipe"] });
@@ -257,7 +260,7 @@ try {
           native.once("close", () => { try { nativeLog.close(); } catch (error) { console.error(error.message); shutdown(1); } });
           console.log("Local Sentinel process starting for enrolled log collection.");
         }
-      } catch (error) { console.error(error.message); shutdown(1); }
+      } catch (error) { console.error(error.message); await shutdown(1); }
     };
     sentinelEnrollmentTimer = setInterval(startEnrolledSentinel, 500);
     await startEnrolledSentinel();

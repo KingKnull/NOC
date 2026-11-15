@@ -840,6 +840,9 @@ func (s *Server) downloadLogExport(w http.ResponseWriter, r *http.Request) {
 	var row Object
 	var m Membership
 	check := func(audit bool) error {
+		if err := s.logSessionCurrent(r.Context(), r, p); err != nil {
+			return err
+		}
 		return s.Store.With(r.Context(), ws, func(t *Tx) error {
 			current, err := t.logGet(r.Context(), "export", id)
 			if err != nil {

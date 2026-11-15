@@ -122,7 +122,8 @@ func (s *Server) sentinelRenew(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return err
 		}
-		if request.PreviousSHA256 != Str(agent, "certificate_sha256") || bytes.Equal(csr.RawSubjectPublicKeyInfo, r.TLS.PeerCertificates[0].RawSubjectPublicKeyInfo) {
+		current, currentFingerprint, e := s.Sentinel.Authority.VerifyRetainedCertificate(Str(agent, "_certificate_pem"), Str(agent, "id"), t.WS, t.now)
+		if e != nil || currentFingerprint != Str(agent, "certificate_sha256") || request.PreviousSHA256 != currentFingerprint || bytes.Equal(csr.RawSubjectPublicKeyInfo, current.RawSubjectPublicKeyInfo) {
 			return errSentinelIdentity
 		}
 		existing, err := t.sentinelGet(r.Context(), "sentinel_certificates", request.RequestID)
@@ -188,10 +189,6 @@ func (s *Server) sentinelActivateCertificate(w http.ResponseWriter, r *http.Requ
 		if err := s.sentinelAvailable(); err != nil {
 			return err
 		}
-		fingerprint, err := s.Sentinel.Authority.Verify(r.TLS, r.PathValue("id"), t.WS, t.now)
-		if err != nil {
-			return errSentinelIdentity
-		}
 		agent, err := t.sentinelGet(r.Context(), "sentinel_agents", r.PathValue("id"))
 		if err != nil {
 			return errSentinelIdentity
@@ -200,7 +197,29 @@ func (s *Server) sentinelActivateCertificate(w http.ResponseWriter, r *http.Requ
 			return err
 		}
 		row, err := t.sentinelGet(r.Context(), "sentinel_certificates", request.RequestID)
-		if err != nil || Str(row, "agent_id") != Str(agent, "id") || Str(row, "certificate_sha256") != fingerprint || Str(row, "previous_sha256") != request.PreviousSHA256 {
+		if err != nil || Str(row, "agent_id") != Str(agent, "id") || Str(row, "previous_sha256") != request.PreviousSHA256 {
+			return errSentinelIdentity
+		}
+		var fingerprint string
+		switch sentinelTransportMode(agent) {
+		case "mtls":
+			if len(r.Header.Values("Authorization")) != 0 || request.KeyProof != "" {
+				return errSentinelIdentity
+			}
+			fingerprint, err = s.Sentinel.Authority.Verify(r.TLS, r.PathValue("id"), t.WS, t.now)
+		case "token":
+			if err = sentinelTransportToken(r, agent); err != nil {
+				return err
+			}
+			cert, fp, e := s.Sentinel.Authority.VerifyRetainedCertificate(Str(row, "_certificate_pem"), Str(agent, "id"), t.WS, t.now)
+			if e != nil || sentinel.VerifyTokenActivation(request, t.WS, Str(agent, "id"), fp, cert.PublicKey) != nil {
+				return errSentinelIdentity
+			}
+			fingerprint = fp
+		default:
+			return errSentinelIdentity
+		}
+		if err != nil || fingerprint != Str(row, "certificate_sha256") {
 			return errSentinelIdentity
 		}
 		response = sentinel.RenewalActivationResponse{RequestID: request.RequestID, AgentID: Str(agent, "id"), Generation: Str(row, "generation"), CertificateSHA256: fingerprint, State: "active"}

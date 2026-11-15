@@ -112,6 +112,14 @@
   flex-wrap: wrap;
 }
 
+.app-shell .template-library { min-inline-size: 0; }
+.app-shell .template-library .coverage-heading { flex-wrap: wrap; }
+.app-shell .template-library .coverage-heading label { min-inline-size: 0; max-inline-size: 100%; flex: 1 1 14rem; }
+.app-shell .template-library .coverage-heading input { inline-size: 100%; box-sizing: border-box; }
+
+.app-shell .training-banner { background: var(--surface); border-color: var(--border); color: var(--subtle); }
+.app-shell .training-banner strong, .app-shell .training-banner > svg { color: var(--accent); }
+
 @media (max-width: 960px) {
   .app-shell .topbar-actions {
     flex: 1 1 100%;

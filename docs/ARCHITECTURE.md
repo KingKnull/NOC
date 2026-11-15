@@ -99,6 +99,6 @@ Authenticate replay, cursor and visibility on every connection, cap streams, rec
 
 ## Scale and installation
 
-The proposed enterprise profile requires local redundant API/workers, qualified PostgreSQL HA/PITR and isolated evidence/backups. Redis failover is required only if the declared release includes an implemented Redis role. No enterprise profile is qualified yet. Current-schema backup/recovery also has a [Go/SQL compatibility blocker](RECOVERY_SCHEMA_COMPATIBILITY.md). Site monitoring follows approved connectivity/proxy profiles. Hardware and network failure domains are explicit in the deployment document.
+The proposed enterprise profile requires local redundant API/workers, qualified PostgreSQL HA/PITR and isolated evidence/backups. Redis failover is required only if the declared release includes an implemented Redis role. No enterprise profile is qualified yet. Current-schema database admission and bounded archive/restore evidence are recorded in [recovery compatibility](RECOVERY_SCHEMA_COMPATIBILITY.md); coordinated external-store/key recovery remains unqualified. Site monitoring follows approved connectivity/proxy profiles. Hardware and network failure domains are explicit in the deployment document.
 
 Larger installations can add site/management-zone collectors or separate operational cells only after measurement. Cells need stable workspace routing, ownership, backup and a fenced migration plan; merely multiplying instances is insufficient. Offline installation/update and node diagnostics are first-class platform deliverables.

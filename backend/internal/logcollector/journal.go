@@ -19,6 +19,7 @@ import (
 type JournalInput struct {
 	ID             string   `json:"id" yaml:"id"`
 	Units          []string `json:"units" yaml:"units"`
+	UserUnits      []string `json:"user_units,omitempty" yaml:"user_units,omitempty"`
 	AllUnits       bool     `json:"all_units,omitempty" yaml:"all_units,omitempty"`
 	Since          string   `json:"since" yaml:"since"`
 	Mode           string   `json:"mode" yaml:"mode"`
@@ -33,13 +34,13 @@ type JournalReader struct {
 var unitPattern = regexp.MustCompile(`^[A-Za-z0-9_.@:-]{1,256}$`)
 
 func NewJournalReader(store *Store, input JournalInput) (*JournalReader, error) {
-	if input.ID == "" || len(input.ID) > 128 || len(input.Units) > 32 || input.Mode != "backfill" && input.Mode != "live_recovery" || !filepath.IsAbs(input.JournalctlPath) || filepath.Clean(input.JournalctlPath) != input.JournalctlPath {
+	if input.ID == "" || len(input.ID) > 128 || len(input.Units)+len(input.UserUnits) > 32 || input.Mode != "backfill" && input.Mode != "live_recovery" || !filepath.IsAbs(input.JournalctlPath) || filepath.Clean(input.JournalctlPath) != input.JournalctlPath || input.AllUnits && len(input.Units)+len(input.UserUnits) > 0 {
 		return nil, errors.New("invalid_journal_input")
 	}
 	if _, err := time.Parse(time.RFC3339Nano, input.Since); err != nil {
 		return nil, errors.New("journal_requires_fixed_initial_since")
 	}
-	for _, unit := range input.Units {
+	for _, unit := range append(append([]string(nil), input.Units...), input.UserUnits...) {
 		if !unitPattern.MatchString(unit) {
 			return nil, errors.New("journal_unit_invalid")
 		}
@@ -66,6 +67,9 @@ func (r *JournalReader) Poll(ctx context.Context, budget int) (count int, pollEr
 		return 0, err
 	}
 	defer func() {
+		if pollErr != nil && ctx.Err() != nil && !errors.Is(pollErr, ErrIntegrity) && !errors.Is(pollErr, ErrCapacity) {
+			pollErr = ctx.Err()
+		}
 		if pollErr == nil || ctx.Err() != nil || errors.Is(pollErr, ErrCapacity) || errors.Is(pollErr, ErrIntegrity) {
 			return
 		}
@@ -96,6 +100,9 @@ func (r *JournalReader) Poll(ctx context.Context, budget int) (count int, pollEr
 	for _, unit := range r.Input.Units {
 		args = append(args, "--unit="+unit)
 	}
+	for _, unit := range r.Input.UserUnits {
+		args = append(args, "--user-unit="+unit)
+	}
 	if p.Cursor != "" {
 		args = append(args, "--after-cursor="+p.Cursor)
 	} else {
@@ -105,7 +112,7 @@ func (r *JournalReader) Poll(ctx context.Context, budget int) (count int, pollEr
 	defer cancel()
 	command, helper, err := r.command(processCtx, args)
 	if err != nil {
-		return 0, errors.New("journal_helper_untrusted_or_unavailable")
+		return 0, journalSourceFailure("journal_helper_untrusted_or_unavailable")
 	}
 	defer helper.Close()
 	command.Env = []string{"PATH=/usr/bin:/bin", "LANG=C", "LC_ALL=C", "SYSTEMD_PAGER=", "SYSTEMD_COLORS=0"}
@@ -123,18 +130,20 @@ func (r *JournalReader) Poll(ctx context.Context, budget int) (count int, pollEr
 	command.WaitDelay = 200 * time.Millisecond
 	stdout, err := command.StdoutPipe()
 	if err != nil {
-		return 0, errors.New("journal_process_unavailable")
+		return 0, journalSourceFailure("journal_process_unavailable")
 	}
 	command.Stderr = io.Discard
 	if err = command.Start(); err != nil {
-		return 0, errors.New("journal_process_unavailable")
+		return 0, journalSourceFailure("journal_process_unavailable")
 	}
 	defer func() {
 		if command.ProcessState == nil {
 			stopJournal(command)
 		}
 	}()
-	scanner := bufio.NewScanner(stdout)
+	// Bound even blank-line output independently of the number of events.
+	stream := &io.LimitedReader{R: stdout, N: int64((MaxEventBytes + 1) * (budget + 1))}
+	scanner := bufio.NewScanner(stream)
 	scanner.Buffer(make([]byte, 4096), MaxEventBytes+1)
 	for count < budget && scanner.Scan() {
 		line := scanner.Bytes()
@@ -148,16 +157,16 @@ func (r *JournalReader) Poll(ctx context.Context, budget int) (count int, pollEr
 		var record map[string]json.RawMessage
 		if err = StrictJSON(line, &record); err != nil {
 			stopJournal(command)
-			return count, errors.New("journal_record_invalid")
+			return count, journalSourceFailure("journal_record_invalid")
 		}
 		var cursor, boot string
 		if json.Unmarshal(record["__CURSOR"], &cursor) != nil || cursor == "" || len(cursor) > 2048 || json.Unmarshal(record["_BOOT_ID"], &boot) != nil || len(boot) > 128 {
 			stopJournal(command)
-			return count, errors.New("journal_cursor_or_boot_unavailable")
+			return count, journalSourceFailure("journal_cursor_or_boot_unavailable")
 		}
 		if cursor == p.Cursor {
 			stopJournal(command)
-			return count, errors.New("journal_cursor_not_advancing")
+			return count, journalSourceFailure("journal_cursor_not_advancing")
 		}
 		next := p
 		next.Cursor = cursor
@@ -180,10 +189,14 @@ func (r *JournalReader) Poll(ctx context.Context, budget int) (count int, pollEr
 		if errors.Is(err, bufio.ErrTooLong) {
 			return count, ErrOversized
 		}
-		return count, errors.New("journal_stream_incomplete")
+		return count, journalSourceFailure("journal_stream_incomplete")
+	}
+	if stream.N == 0 {
+		stopJournal(command)
+		return count, journalSourceFailure("journal_stream_byte_limit")
 	}
 	if err = command.Wait(); err != nil {
-		return count, errors.New("journal_cursor_unavailable_or_collection_denied")
+		return count, journalSourceFailure("journal_cursor_unavailable_or_collection_denied")
 	}
 	return count, nil
 }

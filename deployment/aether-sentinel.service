@@ -1,0 +1,40 @@
+[Unit]
+Description=AETHER ATLAS native endpoint collector
+Wants=network-online.target
+After=network-online.target
+ConditionPathExists=/etc/aether-sentinel/sentinel.yaml
+
+[Service]
+Type=simple
+User=aether-sentinel
+Group=aether-sentinel
+StateDirectory=aether-sentinel
+StateDirectoryMode=0700
+WorkingDirectory=/var/lib/aether-sentinel
+ExecStart=/usr/lib/aether-sentinel/aether-sentinel run --config /etc/aether-sentinel/sentinel.yaml
+Environment=GOMEMLIMIT=128MiB GOMAXPROCS=2
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=30
+KillMode=control-group
+UMask=0077
+LimitCORE=0
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+
+[Install]
+WantedBy=multi-user.target

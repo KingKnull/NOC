@@ -25,13 +25,14 @@ type Config struct {
 	Sentinel            *SentinelProvenance `json:"-"`
 }
 type Status struct {
-	At                      string            `json:"at"`
-	Buffer                  Stats             `json:"buffer"`
-	CapturedThisProcess     uint64            `json:"captured_this_process"`
-	AcknowledgedThisProcess uint64            `json:"acknowledged_this_process"`
-	InputErrors             map[string]string `json:"input_errors"`
-	DeliveryState           string            `json:"delivery_state"`
-	SourceRetentionRisk     string            `json:"source_retention_risk"`
+	At                      string                      `json:"at"`
+	Buffer                  Stats                       `json:"buffer"`
+	CapturedThisProcess     uint64                      `json:"captured_this_process"`
+	AcknowledgedThisProcess uint64                      `json:"acknowledged_this_process"`
+	InputErrors             map[string]string           `json:"input_errors"`
+	InputObservations       map[string]InputObservation `json:"input_observations"`
+	DeliveryState           string                      `json:"delivery_state"`
+	SourceRetentionRisk     string                      `json:"source_retention_risk"`
 }
 
 func LoadConfig(path string) (Config, error) {
@@ -119,6 +120,13 @@ func (p *Prepared) Run(ctx context.Context, deliver func(context.Context, *Store
 	var workers sync.WaitGroup
 	var mu sync.Mutex
 	inputErrors := map[string]string{}
+	inputObservations := map[string]InputObservation{}
+	for _, input := range cfg.Files {
+		inputObservations[input.ID] = InputObservation{State: "pending"}
+	}
+	for _, input := range cfg.Journals {
+		inputObservations[input.ID] = InputObservation{State: "pending"}
+	}
 	delivery := "unknown"
 	var captured, acknowledged atomic.Uint64
 	capture := func(id string, poll func() (int, error)) {
@@ -127,6 +135,7 @@ func (p *Prepared) Run(ctx context.Context, deliver func(context.Context, *Store
 			count, err := poll()
 			captured.Add(uint64(count))
 			mu.Lock()
+			inputObservations[id] = CompletedInputPoll(time.Now(), err)
 			if err != nil {
 				inputErrors[id] = err.Error()
 			} else {
@@ -189,13 +198,17 @@ func (p *Prepared) Run(ctx context.Context, deliver func(context.Context, *Store
 	publishStatus := func() {
 		mu.Lock()
 		errorsCopy := map[string]string{}
+		observationsCopy := map[string]InputObservation{}
 		for id, err := range inputErrors {
 			errorsCopy[id] = err
+		}
+		for id, observation := range inputObservations {
+			observationsCopy[id] = observation.Clone()
 		}
 		state := delivery
 		mu.Unlock()
 		if report != nil {
-			report(Status{At: time.Now().UTC().Format(time.RFC3339Nano), Buffer: store.Stats(), CapturedThisProcess: captured.Load(), AcknowledgedThisProcess: acknowledged.Load(), InputErrors: errorsCopy, DeliveryState: state, SourceRetentionRisk: "source rotation or journal vacuum can exceed local buffering; no end-to-end loss guarantee"})
+			report(Status{At: time.Now().UTC().Format(time.RFC3339Nano), Buffer: store.Stats(), CapturedThisProcess: captured.Load(), AcknowledgedThisProcess: acknowledged.Load(), InputErrors: errorsCopy, InputObservations: observationsCopy, DeliveryState: state, SourceRetentionRisk: "source rotation or journal vacuum can exceed local buffering; no end-to-end loss guarantee"})
 		}
 	}
 	publishStatus()

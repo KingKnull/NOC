@@ -6,6 +6,15 @@ contracts. A partial phase is not a completed phase.
 
 ## Evidence available during this implementation
 
+15 November application-format/visibility follow-up: [report](../reports/LOG-NORMALIZATION-FORMATS.md)
+and LOG-PARSE-001 add ClickHouse, default Go slog and exact VMware USB header
+normalization plus applied-window/page counts, Last31days and separate field
+availability explanations. Parser68 and broader frozen-library277 race pass events,
+18 frontend components/16 browser fixtures, typing/build/vet and139 unique masked
+indexed compatibility inputs pass their declared scopes. No historical normalization
+or original/index/native/service state was changed. New installed ingestion awaits
+an owner-controlled API load; full phase acceptance and production remain open.
+
 - Parser/framing tests exercised real loopback UDP, TCP and mutual TLS.
 - All 33 initial catalogue rules have deterministic positive/negative fixtures,
   scope, timing, sequence, deduplication, numeric and coverage tests.

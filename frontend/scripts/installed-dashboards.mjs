@@ -1,0 +1,51 @@
+import assert from 'node:assert/strict';
+import {readFile,writeFile} from 'node:fs/promises';
+import {chromium,expect} from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
+const session=JSON.parse(await readFile(process.env.NOC_DASHBOARD_BROWSER_SESSION_FILE,'utf8'));
+const origin=new URL(session.origin);assert.equal(origin.hostname,'127.0.0.1');assert.equal(origin.protocol,'https:');
+const browser=await chromium.launch({executablePath:process.env.NOC_CHROME_BIN || '/usr/bin/google-chrome',env:{...process.env,TMPDIR:'/tmp'}});
+const checks=[];
+try{
+ const context=await browser.newContext({ignoreHTTPSErrors:true,viewport:{width:1440,height:1000}});
+ await context.addCookies([{name:'noc_session',value:session.cookie,url:session.origin,httpOnly:true,secure:true,sameSite:'Strict'}]);
+ const page=await context.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.goto(`${session.origin}/?workspace=${session.workspace}&view=custom_dashboards&dashboard=${session.dashboard}`);
+ await expect(page.getByRole('region',{name:'Registered assets',exact:true})).toContainText('230');
+ await expect(page.getByRole('region',{name:'Active faults',exact:true})).toContainText('Showing 4 of 230');
+ await page.getByRole('button',{name:'Edit dashboard',exact:true}).click();
+ await page.getByLabel('Dashboard name',{exact:true}).fill('Lab revised workspace');
+ await page.getByRole('button',{name:'Add widget',exact:true}).click();
+ await page.getByLabel('Widget 3 title',{exact:true}).fill('Service inventory');
+ await page.getByLabel('Widget 3 source',{exact:true}).selectOption('services');
+ await page.getByLabel('Dashboard change reason',{exact:true}).fill('Disposable installed editor verification');
+ await page.getByRole('button',{name:'Save dashboard revision',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Lab revised workspace',exact:true})).toBeVisible();
+ await expect(page.getByRole('region',{name:'Service inventory',exact:true})).toBeVisible();
+ await page.reload();await expect(page.getByRole('region',{name:'Service inventory',exact:true})).toBeVisible();
+ checks.push('edit_add_widget_save_reload_real_postgresql');
+ await page.screenshot({path:`${session.artifact}/saved-dashboard.png`,fullPage:true});
+ for(const width of [390,320]){
+  await page.setViewportSize({width,height:900});
+  await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+ }
+ await page.getByRole('button',{name:/Switch theme/}).click();await page.getByRole('button',{name:/Switch layout direction/}).click();
+ const axe=await new AxeBuilder({page}).analyze();assert.deepEqual(axe.violations.map(v=>({id:v.id,impact:v.impact})),[]);
+ await page.screenshot({path:`${session.artifact}/saved-dashboard-light-rtl-mobile.png`,fullPage:true});checks.push('320px_light_rtl_axe');
+ await page.setViewportSize({width:1440,height:1000});
+ await page.getByRole('button',{name:'Create dashboard',exact:true}).click();
+ await expect(page.getByRole('form',{name:'Dashboard editor'})).toBeVisible();
+ await page.getByLabel('Dashboard name',{exact:true}).fill('Lab new dashboard');
+ await page.getByLabel('Share with',{exact:true}).selectOption('Tripoli DC');
+ await page.getByLabel('Widget 1 title',{exact:true}).fill('Response watch');
+ await page.getByLabel('Widget 1 source',{exact:true}).selectOption('unowned');
+ await page.getByLabel('Dashboard change reason',{exact:true}).fill('Disposable create and history acceptance');
+ const save=page.getByRole('button',{name:'Save dashboard',exact:true});await save.focus();await page.keyboard.press('Enter');
+ await expect(page.getByRole('heading',{name:'Lab new dashboard',exact:true})).toBeVisible();
+ await expect(page).toHaveURL(/dashboard=[0-9a-f-]+/);checks.push('keyboard_create_persisted_dashboard_url');
+ await page.getByText('Dashboard revision history',{exact:true}).click();
+ await expect(page.getByText(/Revision 1 ·/)).toBeVisible();checks.push('retained_revision_history');
+ assert.deepEqual(errors,[]);
+ await writeFile(`${session.artifact}/browser.json`,JSON.stringify({status:'PASSED',checks,browser:browser.version(),api_mocks:false,profile:'compiled console over HTTPS, non-owner PostgreSQL, labelled disposable records',limits:['No OIDC or production qualification']},null,2)+'\n');
+ console.log(JSON.stringify({status:'PASSED',checks}));
+}catch(e){console.error(e);throw e;}finally{await browser.close();}

@@ -247,6 +247,9 @@ func parseBSD(e *Event, text string, opts NormalizeOptions) error {
 }
 
 func parseISOLogFile(e *Event, text string, opts NormalizeOptions) error {
+	if matched, err := parseVMwareUSBArbitrator(e, strings.TrimSpace(text), opts); matched {
+		return err
+	}
 	parts := strings.SplitN(text, " ", 3)
 	if len(parts) != 3 {
 		return errors.New("incomplete rsyslog RFC3339 file header")

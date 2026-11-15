@@ -1,8 +1,10 @@
 # Log and metric operator workspace
 
 15 November 2026. User-authorized implementation; one engineer, existing React19/
-TypeScript/Vite framework. Implementation IN_PROGRESS; verification NOT_RUN;
-qualification UNQUALIFIED. This extends the authorized Sentinel task, including
+TypeScript/Vite framework. Workspace implementation IMPLEMENTED; scoped verification
+PASSED; read-only local API/store/default-browser path PILOT_VALIDATED. Full installed
+stream/custody/capacity qualification remains UNQUALIFIED. [Completion evidence](../reports/LOG-OPERATOR-WORKSPACE.md)
+records actual results and limits. This extends the authorized Sentinel task, including
 optional HTTPS per-agent token authentication and truthful real-log visibility.
 
 Design: compact dark operator workspace; one heading and navigation/refresh row,
@@ -47,3 +49,15 @@ Acceptance:
 
 Existing Sentinel installed configuration/systemd/journald/signed offline Linux
 release scope remains active under [its plan](SENTINEL-INSTALLED-RELEASE.md).
+
+Startup follow-up: a retained near-1-GiB journal exceeded its 30-second census
+deadline. Add a bounded configurable initialization allowance, retain complete
+original/quota validation and verify timeout preservation/retry. Local startup uses
+300 seconds and waits for readiness before Sentinel/console continuation. Derive
+stacked volume/total/severity from one external-store aggregate so asynchronous
+indexing cannot make those measurements contradict each other. Separate reads do
+not establish an immutable external index snapshot. No migration or key change.
+
+Blocker NONE for this increment. Native HTTPS per-agent token / optional mTLS is
+still unfinished; existing native certificate authorization remains mandatory.
+Next executable action and independent qualification gates are in the completion report.

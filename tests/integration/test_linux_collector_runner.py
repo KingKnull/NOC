@@ -13,7 +13,7 @@ LOOP = RUNNER.LOOP
 
 
 def fixture():
-    source = json.loads((ROOT / 'tests/integration/fixtures/monitoring-loop-stage-v2.json').read_text())
+    source = json.loads((ROOT / 'tests/integration/fixtures/monitoring-loop-stage-current-v2.json').read_text())
     db = copy.deepcopy(source['stages'][1]['detail'])
     stamp = lambda second: f'2026-11-13T10:00:{second:02}Z'
     collector = {'template': 'host_linux', 'settings': {}, 'asset_id': '40000000-0000-4000-8000-000000000091',
@@ -68,6 +68,15 @@ def fixture():
 
 
 class LinuxCollectorEvidence(unittest.TestCase):
+    def test_old_or_incomplete_database_ledger_never_qualifies(self):
+        current = LOOP.required_database_schema()
+        for version, ledger in ((21, list(range(1, 22))),
+                                (current, list(range(2, current + 1))),
+                                (current, [True] + list(range(2, current + 1))),
+                                (current + 1, list(range(1, current + 2))),
+                                (current, None)):
+            self.reject(lambda s: s[1]['detail'].update(schema_version=version, schema_versions=ledger))
+
     def interpret(self, records=None, skip=False):
         expected, options = fixture()
         records = expected if records is None else records

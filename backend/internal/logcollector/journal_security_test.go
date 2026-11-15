@@ -38,6 +38,26 @@ func TestJournalRejectsUntrustedHelper(t *testing.T) {
 	}
 }
 
+func TestJournalBlankOutputHasIndependentByteBudget(t *testing.T) {
+	s := testStore(t, testOptions(t))
+	script := filepath.Join(t.TempDir(), "blank-helper")
+	write(t, script, []byte("#!/usr/bin/python3\nimport sys,time\nsys.stdout.write('\\n'*300000)\nsys.stdout.flush()\ntime.sleep(10)\n"))
+	if err := os.Chmod(script, 0700); err != nil {
+		t.Fatal(err)
+	}
+	r, err := NewJournalReader(s, JournalInput{ID: "j", Since: "2026-11-15T00:00:00Z", Mode: "backfill", JournalctlPath: script})
+	if err != nil {
+		t.Fatal(err)
+	}
+	fixtureJournalCommand(r)
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	started := time.Now()
+	if n, err := r.Poll(ctx, 1); n != 0 || err == nil || err.Error() != "journal_stream_byte_limit" || time.Since(started) >= 2*time.Second || len(pending(t, s)) != 0 {
+		t.Fatal("blank output was unbounded or became an original", n, err)
+	}
+}
+
 func TestJournalEnvironmentAndDescendantCancellation(t *testing.T) {
 	s := testStore(t, testOptions(t))
 	dir := t.TempDir()

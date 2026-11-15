@@ -1,6 +1,7 @@
 import { useId, useRef, useState } from "react";
 import { dateLabel } from "./api";
 import type { LogAnalytics, LogEvent } from "./LogIntelligence";
+import { pivotField } from "./LogOperatorViews";
 
 export const defaultLogColumns = ["timestamp", "severity", "hostname", "message"];
 export const normalizedLogFields = ["timestamp", "received_timestamp", "severity", "hostname", "source_name", "source_id", "source_ip", "destination_ip", "message", "application", "process_id", "process_name", "service", "site", "asset_id", "parser_name", "parse_status", "event_category", "event_action", "event_outcome", "user_name"];
@@ -11,6 +12,28 @@ export function logCell(value: unknown): string {
   if (value === undefined || value === null || value === "") return "—";
   const text = typeof value === "object" ? JSON.stringify(value) : String(value);
   return text.length > 512 ? `${text.slice(0, 512)}…` : text;
+}
+export function logPageQuality(events: LogEvent[]) {
+  return {
+    unknownSeverity: events.filter(event => !event.severity || event.severity.toLowerCase() === "unknown").length,
+    unparsed: events.filter(event => event.parse_status === "unparsed").length,
+    failed: events.filter(event => event.parse_status === "failed").length,
+  };
+}
+export function logSeverityExplanation(event: LogEvent): string {
+  if (event.severity && event.severity.toLowerCase() !== "unknown") return `Observed severity: ${event.severity}. Severity and parse status are separate fields.`;
+  if (event.parse_status === "parsed") return "Severity unavailable: parsing succeeded, but this record supplied no supported severity.";
+  if (event.parse_status === "unparsed") return "Severity unavailable: this record is retained as plain text; no supported severity was extracted.";
+  if (event.parse_status === "failed") return "Severity unavailable: parsing failed; the retained message remains searchable.";
+  return "Severity unavailable: no supported severity was supplied. Parse status is also unavailable.";
+}
+export function LogFieldAvailability({ events, live = false, onFilter }: { events: LogEvent[]; live?: boolean; onFilter: (field: string, value: string) => void }) {
+  const quality = logPageQuality(events);
+  return <section className="log-card" aria-label="Displayed log field availability"><h3>Field availability</h3>
+    <p className="measurement-copy">Among {events.length.toLocaleString()} events displayed in {live ? "this live view" : "this page"}: {quality.unknownSeverity.toLocaleString()} with Unknown severity · {quality.unparsed.toLocaleString()} unparsed · {quality.failed.toLocaleString()} failed parses. These counts describe displayed events, not installation totals.</p>
+    {(quality.unknownSeverity > 0 || quality.unparsed > 0 || quality.failed > 0) && <p className="measurement-copy">Unknown severity means no supported severity was extracted. It does not mean parsing failed or the event is harmless. Plain-text/unparsed records keep their messages; host and application fields may be unavailable. A parsed event may also omit severity.</p>}
+    <div className="log-actions"><button type="button" className="button secondary" onClick={() => onFilter("severity", "unknown")}>Filter Unknown severity</button><button type="button" className="button secondary" onClick={() => onFilter("parse_status", "unparsed")}>Filter unparsed events</button><button type="button" className="button secondary" onClick={() => onFilter("parse_status", "failed")}>Filter failed parses</button></div>
+  </section>;
 }
 export function observedLogFields(events: LogEvent[]): string[] {
   return [...normalizedLogFields, ...Array.from(new Set(events.flatMap((event) => Object.keys(event.structured_fields || {}).slice(0, 256)))).sort().slice(0, 256).map((field) => `structured.${field}`)];
@@ -24,11 +47,18 @@ export function pageFieldStats(events: LogEvent[], field: string) {
   }
   return { present, values: [...values].sort((a,b) => b[1]-a[1] || a[0].localeCompare(b[0])).slice(0, 8) };
 }
+export function logFieldKind(events: LogEvent[], field: string) {
+  const value = events.map(e => logFieldValue(e,field)).find(v => v !== null && v !== undefined && v !== "");
+  if (typeof value === "number") return { icon: "#", label: "Number" };
+  if (field === "timestamp" || field === "received_timestamp") return { icon: "◷", label: "Timestamp" };
+  if (field.includes("ip")) return { icon: "@", label: "IP address" };
+  return { icon: "t", label: typeof value === "object" ? "Structured value" : "Text" };
+}
 export function LogFieldBrowser({ events, columns, onColumns, onFilter }: { events: LogEvent[]; columns: string[]; onColumns: (columns: string[]) => void; onFilter?: (field: string, value: string) => void }) {
   const [search, setSearch] = useState(""), [focused, setFocused] = useState("message");
   const fields = Array.from(new Set([...observedLogFields(events), ...columns]));
   const stats = pageFieldStats(events, focused);
-  return <aside className="log-field-browser" aria-label="Log fields"><header><h3>Fields</h3><span>{fields.length}</span></header><label>Search field names<input type="search" value={search} maxLength={256} onChange={(e) => setSearch(e.target.value)} /></label><div className="log-field-list">{fields.filter((field) => field.toLowerCase().includes(search.toLowerCase())).map((field) => <div key={field}><input type="checkbox" aria-label={`Column ${field}`} checked={columns.includes(field)} disabled={!columns.includes(field) && columns.length >= 10 || columns.includes(field) && columns.length === 1} onChange={() => onColumns(columns.includes(field) ? columns.filter((item) => item !== field) : [...columns, field])} /><span className="field-type" title={field.includes("ip") ? "IP address" : field.includes("time") ? "Timestamp" : /(?:id|count|port)$/.test(field) ? "Identifier / number" : "Text"}>{field.includes("ip") ? "@" : field.includes("time") ? "◷" : /(?:id|count|port)$/.test(field) ? "#" : "t"}</span><button type="button" aria-pressed={focused === field} onClick={() => setFocused(field)} onMouseEnter={() => setFocused(field)} onFocus={() => setFocused(field)} title={field}>{field}</button></div>)}</div><button type="button" className="button subtle" onClick={() => onColumns(defaultLogColumns)}>Reset columns</button><details open className="log-field-stats"><summary>Value distribution</summary><strong>{focused}</strong><p>{stats.present} of {events.length} page events contain a value.</p><ol>{stats.values.map(([value,count]) => <li key={value}><button type="button" className="field-value-pivot" disabled={!onFilter || value.length > 1024} onClick={() => onFilter?.(focused, value)} title={`Filter ${focused}: ${value}`}><span className="field-value-bar" style={{width:`${stats.present ? count / stats.present * 100 : 0}%`}} /><code>{logCell(value)}</code><span>{stats.present ? Math.round(count / stats.present * 100) : 0}%</span></button></li>)}</ol><p className="measurement-copy">Returned page only · choose a value to filter. Up to 10 columns.</p></details></aside>;
+  return <aside className="log-field-browser" aria-label="Log fields"><header><h3>Fields</h3><span>{fields.length}</span></header><label>Search field names<input type="search" value={search} maxLength={256} onChange={(e) => setSearch(e.target.value)} /></label><div className="log-field-list">{fields.filter((field) => field.toLowerCase().includes(search.toLowerCase())).map((field) => <div key={field}><input type="checkbox" aria-label={`Column ${field}`} checked={columns.includes(field)} disabled={!columns.includes(field) && columns.length >= 10 || columns.includes(field) && columns.length === 1} onChange={() => onColumns(columns.includes(field) ? columns.filter((item) => item !== field) : [...columns, field])} /><span className="field-type" title={logFieldKind(events,field).label}>{logFieldKind(events,field).icon}</span><button type="button" aria-pressed={focused === field} onClick={() => setFocused(field)} onMouseEnter={() => setFocused(field)} onFocus={() => setFocused(field)} title={field}>{field}</button></div>)}</div><button type="button" className="button subtle" onClick={() => onColumns(defaultLogColumns)}>Reset columns</button><details open className="log-field-stats"><summary>Value distribution</summary><strong>{focused}</strong><p>{stats.present} of {events.length} page events contain a value.</p><ol>{stats.values.map(([value,count]) => <li key={value}><button type="button" className="field-value-pivot" disabled={!onFilter || !pivotField(focused) || value.length > 1024 || logFieldKind(events,focused).label === "Structured value"} onClick={() => onFilter?.(focused, value)} title={`Filter ${focused}: ${value}`}><span className="field-value-bar" style={{width:`${stats.present ? count / stats.present * 100 : 0}%`}} /><code>{logCell(value)}</code><span>{stats.present ? Math.round(count / stats.present * 100) : 0}%</span></button></li>)}</ol><p className="measurement-copy">Returned page only · choose a value to filter. Up to 10 columns.</p></details></aside>;
 }
 
 type AnalyticsQuery = { q: string; from: string; to: string; as_of: string; case_sensitive: boolean; bucket_seconds: number };

@@ -18,6 +18,31 @@ import (
 
 type failWriter struct{}
 
+func TestGenerateTransportTokenCommandPrintsOnlyFingerprintAndNeverOverwrites(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "private", "token")
+	var out, diagnostics bytes.Buffer
+	if code := run([]string{"generate-transport-token", "--transport-token-file", path}, &out, &diagnostics); code != 0 {
+		t.Fatal(code, diagnostics.String())
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var result map[string]string
+	if json.Unmarshal(out.Bytes(), &result) != nil || len(result) != 1 || result["token_sha256"] != sentinel.PayloadSHA256(bytes.TrimSuffix(raw, []byte("\n"))) || bytes.Contains(out.Bytes(), bytes.TrimSpace(raw)) {
+		t.Fatal("token disclosed or wrong fingerprint")
+	}
+	out.Reset()
+	diagnostics.Reset()
+	if code := run([]string{"generate-transport-token", "--transport-token-file", path}, &out, &diagnostics); code != 1 || out.Len() != 0 {
+		t.Fatal("overwrite success", code)
+	}
+	after, _ := os.ReadFile(path)
+	if !bytes.Equal(raw, after) {
+		t.Fatal("token file overwritten")
+	}
+}
+
 func (failWriter) Write([]byte) (int, error) { return 0, errors.New("test output unavailable") }
 
 type cancellingHealthWriter struct {

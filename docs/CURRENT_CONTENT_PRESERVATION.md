@@ -1,6 +1,13 @@
 # Complete current-content recovery snapshots
 
-14 November compatibility check: the current migration set ends at 021, while Go backup/recovery checks still require 020 and updated SQL gates require 021. The workflow below describes its original schema-020 scope and cannot qualify current-schema recovery. See the [compatibility blocker](RECOVERY_SCHEMA_COMPATIBILITY.md) before using these procedures.
+15 November current capture/restore admission requires every migration001–030.
+[Installed SQL acceptance](reports/ROADMAP-INSTALLED-LOOP.md) and
+[coordinated platform recovery](reports/ROADMAP-MULTISTORE-RECOVERY.md) pass
+real encrypted SQL restoration, complete pre-quarantine fingerprint comparison,
+changed-content denial and newer trusted access/hold reconciliation. Their
+bounded same-host scopes do not establish operational release. Historical14
+November schema021 versus020 incompatibility remains in
+[schema compatibility](RECOVERY_SCHEMA_COMPATIBILITY.md).
 
 Schema 020 adds a complete logical archive whose exact exported PostgreSQL snapshot is checked against independently signed current installation/workspace checkpoints. The archive contains all raw supported public-table data, including incident bodies and restricted notes. Checkpoint metadata and held target IDs alone cannot recover that content. Recovery review format 3 now requires this archive provenance and its independently signed full restored-data inspection.
 
@@ -10,7 +17,7 @@ This is recovery at the captured snapshot, not recovery of later unarchived comm
 
 First capture and independently seal every current [workspace checkpoint](PROTECTED_EVIDENCE.md) and the complete [installation census](BACKUP_AND_RESTORE_PROOFS.md). Include suspended and archived domains. Checkpoints must contain the current control/access/hold state and their original stored source must exist in the normal installation. A changed control or authority requires fresh capture/signing. Preserve expected digests and public keys separately from the installation and its backups.
 
-Use private credential-file configuration, a complete trusted backup identity with explicit superuser/BYPASSRLS authority and trusted PostgreSQL 17 tools. The capture requires a normal schema 020 primary. A workspace-limited runtime identity cannot capture the installation.
+Use private credential-file configuration, a complete trusted backup identity with explicit superuser/BYPASSRLS authority and trusted PostgreSQL17 tools. Capture requires a normal schema030 primary with all migrations001–030. A workspace-limited runtime identity cannot capture the installation.
 
 These Bash arrays contain paths and independently recorded digests, never connection secrets:
 

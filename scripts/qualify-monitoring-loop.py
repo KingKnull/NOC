@@ -86,6 +86,36 @@ def integer(value, minimum=0, maximum=2**63-1):
     return type(value) is int and minimum <= value <= maximum
 
 
+def required_database_schema():
+    """Use the backend contract, never a highest-migration approximation."""
+    try:
+        source = (ROOT / 'backend/internal/dbschema/schema.go').read_text()
+    except OSError:
+        raise EvidenceError('current database schema contract unavailable') from None
+    declarations = re.findall(r'^const Current = ([1-9][0-9]*)$', source, re.MULTILINE)
+    require(len(declarations) == 1, 'current database schema contract unavailable')
+    current = int(declarations[0])
+    require(integer(current, 1, 10000), 'invalid current database schema')
+    versions = []
+    for path in (ROOT / 'backend/db/migrations').glob('*.sql'):
+        match = re.fullmatch(r'([0-9]+)_[A-Za-z0-9_]+\.sql', path.name)
+        require(match is not None, 'invalid migration filename')
+        versions.append(int(match[1]))
+    require(sorted(versions) == list(range(1, current + 1)),
+            'current database migration set incomplete or unsupported')
+    return current
+
+
+def current_database_profile(database):
+    current = required_database_schema()
+    versions = database.get('schema_versions')
+    return (type(database.get('schema_version')) is int
+            and database['schema_version'] == current
+            and isinstance(versions, list)
+            and all(type(version) is int for version in versions)
+            and versions == list(range(1, current + 1)))
+
+
 def digest(value):
     return isinstance(value, str) and re.fullmatch(r'[a-f0-9]{64}', value) is not None
 
@@ -296,7 +326,7 @@ def validate_stages(stages, run_id, manifest, started_at, finished_at, telegraf_
         and pre['profile']=='disposable controlled-component lab','installed prerequisite evidence absent')
     if telegraf_hash is not None: require(pre['telegraf_sha256']==telegraf_hash,'agent binary differs from preflight identity')
     db=details['database']
-    require(exact(db, ('database','runtime_role','non_owner','superuser','bypass_rls','identity_scope','server_version_num','schema_version','requester_id','reviewer_id'))
+    require(exact(db, ('database','runtime_role','non_owner','superuser','bypass_rls','identity_scope','server_version_num','schema_version','schema_versions','requester_id','reviewer_id'))
         and isinstance(db['database'],str)
         and re.fullmatch(r'noc_loop_[A-Za-z0-9_-]{12}',db['database']) is not None
         and isinstance(db['runtime_role'],str)
@@ -305,8 +335,7 @@ def validate_stages(stages, run_id, manifest, started_at, finished_at, telegraf_
         and db['superuser'] is False
         and db['bypass_rls'] is False
         and integer(db['server_version_num'],170000,179999)
-        and type(db['schema_version']) is int
-        and db['schema_version']==21
+        and current_database_profile(db)
         and identifier(db['requester_id'])
         and identifier(db['reviewer_id'])
         and db['requester_id']!=db['reviewer_id']
@@ -718,7 +747,7 @@ def main(argv=None, *, test=TEST, scope=SCOPE, validator=None,
     if args.evidence.exists():
         parser.error("evidence path already exists; choose a new record")
     environment, secret_errors = lab_environment(os.environ)
-    source_errors=[]; sources={}; binaries={}
+    source_errors=[]; sources={}; binaries={}; required_schema=None
     def selected_sources():
         hashes = source_hashes()
         for path in extra_sources:
@@ -726,6 +755,8 @@ def main(argv=None, *, test=TEST, scope=SCOPE, validator=None,
         return hashes
     try: sources=selected_sources();binaries=binary_hashes(environment)
     except (OSError,ValueError): source_errors.append('source/executable identity unavailable')
+    try: required_schema=required_database_schema()
+    except (OSError,ValueError): source_errors.append('current database schema/migration contract unavailable')
     run_id=secrets.token_hex(32)
     manifest=sha(go_json(sources))
     environment['NOC_MONITORING_LOOP_RUN_ID']=run_id
@@ -752,8 +783,10 @@ def main(argv=None, *, test=TEST, scope=SCOPE, validator=None,
             "VictoriaMetrics data volume must be disposable; uniquely scoped samples are retained there",
         ],
         "source_sha256": sources,
-        "required_database_schema":21,
-        "database_migrations_present_through":max(int(path.name.split('_',1)[0]) for path in (ROOT/'backend/db/migrations').glob('*.sql')),
+        "required_database_schema":required_schema,
+        "database_migrations_present_through":max((int(match[1])
+            for path in (ROOT/'backend/db/migrations').glob('*.sql')
+            if (match := re.fullmatch(r'([0-9]+)_[A-Za-z0-9_]+\.sql', path.name))), default=0),
         "stages": [],
         "blocking_conditions": source_errors + secret_errors + prerequisites(environment),
     }

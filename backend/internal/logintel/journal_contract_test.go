@@ -296,6 +296,56 @@ func TestJournalConcurrentHandlesPublishOneIdentity(t *testing.T) {
 	}
 }
 
+func TestJournalStartupDeadlinePreservesOriginalAndCanRetry(t *testing.T) {
+	opts := journalTestOptions(t)
+	j := openTestJournal(t, opts)
+	e := journalTestEvent(t, journalTestEventID, []byte("retained original across startup timeout"))
+	if _, _, err := j.Put(context.Background(), e); err != nil {
+		t.Fatal(err)
+	}
+	quotaPath := filepath.Join(opts.Directory, ".quota")
+	before, err := os.ReadFile(quotaPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lock, err := os.OpenFile(filepath.Join(opts.Directory, ".lock"), os.O_RDWR, 0600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer lock.Close()
+	if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX); err != nil {
+		t.Fatal(err)
+	}
+	defer syscall.Flock(int(lock.Fd()), syscall.LOCK_UN)
+	opts.StartupTimeout = 30 * time.Millisecond
+	started := time.Now()
+	if _, err := NewJournal(opts); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("startup ignored its deadline: %v", err)
+	}
+	if time.Since(started) > time.Second {
+		t.Fatal("startup lock ignored configured deadline")
+	}
+	after, err := os.ReadFile(quotaPath)
+	if err != nil || !bytes.Equal(before, after) {
+		t.Fatal("failed startup changed retained quota")
+	}
+	if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_UN); err != nil {
+		t.Fatal(err)
+	}
+	opts.StartupTimeout = time.Second
+	reopened := openTestJournal(t, opts)
+	got, err := reopened.Get(context.Background(), Scope{WorkspaceID: e.WorkspaceID}, e.EventID)
+	if err != nil || got.RawSHA256 != e.RawSHA256 || got.RawBase64 != e.RawBase64 {
+		t.Fatal("startup retry lost retained original", err)
+	}
+	for _, timeout := range []time.Duration{-time.Second, 11 * time.Minute} {
+		opts.StartupTimeout = timeout
+		if _, err := NewJournal(opts); err == nil {
+			t.Fatal("unbounded startup timeout accepted")
+		}
+	}
+}
+
 func TestJournalLockContentionHonorsCancellation(t *testing.T) {
 	opts := journalTestOptions(t)
 	j := openTestJournal(t, opts)

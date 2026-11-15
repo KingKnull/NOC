@@ -1,8 +1,28 @@
 # Implementation roadmap
 
+15 November [physical backup/WAL qualification](reports/ROADMAP-PITR-RECOVERY.md)
+passes the controlled PostgreSQL17.11/schema030 target drill: four complete
+time/name targets, three unavailable-target negatives, timeline2 restart/RLS
+and SQL quarantine. Actual encrypted base/WAL and recovered key-copy evidence,
+race/compile/vet/source/artifact/cleanup checks pass. No product recovery
+authority changes. Full DEP-012/G4/production remains UNQUALIFIED. Next:
+physical artifact/isolation/current-authority/review ADR and integration
+qualification, then HA/fencing/disconnected lifecycle and remaining gates.
+Earlier physical-drill next steps below retain their historical ordering.
+
+15 November [coordinated recovery qualification](reports/ROADMAP-MULTISTORE-RECOVERY.md)
+now restores actual SQL/VM/VL/encrypted originals/evidence and recovered key
+copies in a bounded two-workspace/site lab. Current authorization/holds and
+quarantine verify with exact data comparisons; no product migration or recovery
+authority changed. Full platform/native/independent custody/HA/PITR/offline
+release/G0–G6 stays open. Next: physical PostgreSQL17 base-backup/WAL recovery,
+then remaining release and deterministic capability requirements.
+
+15 November dashboard/code reconciliation: [DASH-UI-001 crosswalk](reports/DASHBOARD-UI-UX-AUDIT.md#roadmap-and-code-recheck--15-november-2026) records fixed views supporting B-09/B-25, eight primary modes, existing UI-007 shared-view lifecycle and partial UI-010 wallboard. UI-008/UI-009 custom definitions/widgets, INT-009–INT-013 service measurements and REP-019/REP-020 utilization/trends remain incomplete. This note supersedes older statements of absent shared-view code only; B-25/AC-34 and installed/release qualification remain open.
+
 Current product policy: [ADR-011](ARCHITECTURE_DECISIONS.md#adr-011--ai-free-product-and-principal-engineering-guidance) retires all optional AI scope. F-030/B-39/AUT-011/AUT-012 retain historical IDs and are excluded from implementation. Approved automation stays deterministic. Reconcile older audit/schema/count snapshots through [PROJECT-STATUS.md](PROJECT-STATUS.md) and current source before choosing work within the user-authorized task.
 
-14 November source audit: the [current decision view](PROJECT_GAP_AUDIT.md) confirms 309 catalogue rows (59 implemented foundations, 73 partial, 177 missing); full-scope qualification remains open for every row. Migration 021 is present, but [schema-020 Go backup/recovery checks conflict with schema-021 SQL gates](RECOVERY_SCHEMA_COMPATIBILITY.md). This documentation review ran no test suite or live qualification.
+14 November historical source audit: the [decision snapshot](PROJECT_GAP_AUDIT.md) recorded 309 catalogue rows (59 implemented foundations, 73 partial, 177 missing) and a schema-020 Go/schema-021 SQL recovery conflict. Subsequent [recovery compatibility work](RECOVERY_SCHEMA_COMPATIBILITY.md) supersedes that implementation blocker; current Go/SQL admission requires the complete schema030 migration set. The 15 November catalogue recheck counts 59 implemented, 78 partial and 172 missing; complete multi-store recovery and full-scope qualification remain open. The original audit ran no test suite or live qualification.
 
 14 November telemetry workload increment: the offline `nocctl telemetry-workload` command now computes exact declared live/retry costs, retained series, synchronized first bursts, conservative outage WAL growth, shared-filesystem headroom and conditional recovery after ongoing arrivals. [Model and acceptance](TELEMETRY_WORKLOAD_MODEL.md), [verification](../artifacts/verification/telemetry-workload-021.json). Go race/admission interoperability and actual CLI denial/export/exit checks pass. This is a planning model, not measured capacity or quota enforcement; TEL-005/TEL-020 remain partial, DEP-019 remains missing, and G1/G4/release approval remain open. No dependency, migration or architecture change is introduced.
 

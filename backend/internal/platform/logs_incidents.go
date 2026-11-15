@@ -292,7 +292,7 @@ func (s *Server) logInvestigation(w http.ResponseWriter, r *http.Request) {
 		b, _ := time.Parse(time.RFC3339Nano, Str(items[j], "at"))
 		return a.Before(b)
 	})
-	if _, err = s.logCurrent(r.Context(), p, m); err != nil {
+	if _, err = s.logCurrent(r.Context(), r, p, m); err != nil {
 		failure(w, err)
 		return
 	}

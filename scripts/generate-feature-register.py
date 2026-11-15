@@ -128,7 +128,7 @@ def markdown(register):
     if register["audit_report"]:
         text += ["The [source audit](../" + register["audit_report"] + ") explains the five critical gap families, corrections to the supplied assessment and concrete qualification exits.", ""]
     if register["decision_audit_report"]:
-        text += ["The [current project gap audit](../" + register["decision_audit_report"] + ") is the decision view checked on " + register["decision_audit_date"] + ". It verifies catalogue counts and selected source claims, records the current recovery schema incompatibility and fixes documentation drift. It does not rerun the test suite or qualify any release gate.", ""]
+        text += ["The [current project gap audit](../" + register["decision_audit_report"] + ") is the decision view checked on " + register["decision_audit_date"] + ". It verifies catalogue counts and selected source claims, records historical source findings and subsequent corrections and fixes documentation drift. It does not rerun the test suite or qualify any release gate.", ""]
     text += ["## Feature inventory", ""]
     domains = list(dict.fromkeys(feature["functional_domain"] for feature in features))
     def cell(value): return str(value).replace("|", "\\|").replace("\n", " ")

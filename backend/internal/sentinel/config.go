@@ -63,6 +63,8 @@ type Config struct {
 // SchemaVersion, Revision, System and present optional collectors, never
 // endpoints, CAs, keys or directories. Absent collectors retain legacy hashes.
 type ControlPlaneConfig struct {
+	Authentication    string   `yaml:"authentication,omitempty"`
+	TokenFile         string   `yaml:"token_file,omitempty"`
 	Origin            string   `yaml:"origin"`
 	AllowedHosts      []string `yaml:"allowed_hosts"`
 	WorkspaceID       string   `yaml:"workspace_id"`
@@ -156,6 +158,16 @@ func ParseConfig(raw []byte) (Config, string, error) {
 	if cfg.Probes != nil {
 		cfg.Probes.normalize()
 	}
+	if cfg.Logs != nil {
+		for index := range cfg.Logs.Journals {
+			input := &cfg.Logs.Journals[index]
+			// New user-only profiles must retain the same effective JSON hash
+			// when YAML emits an empty system-unit list. Preserve old profiles.
+			if len(input.UserUnits) > 0 && input.Units == nil {
+				input.Units = []string{}
+			}
+		}
+	}
 	if err := cfg.Validate(); err != nil {
 		return empty, "", err
 	}
@@ -201,6 +213,10 @@ func validateConfigTypes(n *yaml.Node, prefix string) error {
 	for i := 0; i < len(n.Content); i += 2 {
 		key, value := prefix+n.Content[i].Value, n.Content[i+1]
 		switch key {
+		case "control_plane.authentication", "control_plane.token_file":
+			if value.Kind != yaml.ScalarNode || value.Tag != "!!str" {
+				return errors.New("sentinel_config_string_type_invalid")
+			}
 		case "schema_version", "revision", "system.max_read_bytes", "system.max_cpus", "system.max_devices", "system.max_interfaces", "system.max_measurements", "queue.max_bytes", "queue.max_events", "queue.reserve_bytes", "log_queue.max_bytes", "log_queue.max_events", "log_queue.reserve_bytes", "records_queue.max_bytes", "records_queue.max_events", "records_queue.reserve_bytes", "control_plane.max_bytes_per_second", "processes.max_read_bytes", "processes.max_enumerated", "processes.max_processes", "processes.max_measurements", "services.max_read_bytes", "services.max_units", "services.max_measurements", "software_inventory.max_source_bytes", "software_inventory.max_packages", "file_integrity.max_file_bytes", "file_integrity.max_total_bytes":
 			if value.Kind != yaml.ScalarNode || value.Tag != "!!int" || !allDigits(value.Value) || len(value.Value) > 1 && value.Value[0] == '0' {
 				return errors.New("sentinel_config_integer_type_invalid")

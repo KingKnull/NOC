@@ -8,6 +8,21 @@ See [QUERY-LANGUAGE.md](QUERY-LANGUAGE.md) for expression semantics and field al
 
 ## Pagination and total counts
 
+The console starts with the newest100 matching events in the last24 hours. This
+is a page within an event-time window, not all retained logs. The result heading
+shows returned rows/page separately from the matching total and applied UTC
+boundaries; Previous/Next sit above the table. Select Last31 days or a custom
+interval (maximum31 days per query) to inspect older history, and use Oldest first
+or a filter such as `parser_name:journald` to find older structured records.
+For records older than31 days, choose an earlier bounded custom interval.
+
+Field availability counts describe only displayed events. Unknown severity means
+no supported level was extracted; it does not imply harmlessness or a parse
+failure. `parse_status:unparsed` means retained plain text, while
+`parse_status:failed` identifies a parser failure. Parsed journal/application
+records can still omit severity or hostname. These filters preserve the current
+query and authority; they do not invent metadata or reparse historical records.
+
 Events are sorted by normalized timestamp and a stable event-ID ordering key. Timestamp ties therefore have a deterministic order. Pages use a cursor bound to workspace, allowed sites, query, time boundaries, case setting, direction, limit, and the original `as_of`. Changing these values requires a fresh search. The cursor is untrusted input; all scope and event boundaries are validated independently.
 
 Responses contain:

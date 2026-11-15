@@ -20,6 +20,8 @@ import uuid
 from unittest.mock import patch
 from collections import Counter
 
+from smoke_support import current_database_schema
+
 ROOT = Path(__file__).resolve().parents[1]
 def module(name, filename):
     spec = importlib.util.spec_from_file_location(name, ROOT / 'scripts' / filename)
@@ -65,7 +67,7 @@ def exercise(args, temporary):
                       'source_asset_id': 'isolated-file-input', 'collector_definition_hash': revision,
                       'credential_generation': 0, 'credential_fingerprint': 'a' * 64, 'monitoring_profile_sha256': 'b' * 64}
     source = {'kind': 'noc.collector-repair-authority-source-v1', 'id': str(uuid.uuid4()), 'installation_id': installation,
-              'database_schema': 21, 'operation': 'quarantine', 'repair_id': original['fence']['repair_id'],
+              'database_schema': current_database_schema(), 'operation': 'quarantine', 'repair_id': original['fence']['repair_id'],
               'source_version': 5, 'repair_generation': 1, 'binding': source_binding,
               'binding_sha256': q.hashed(json.dumps(source_binding, separators=(',', ':')).encode()), 'plan_json': q.encoded(plan).decode(),
               'plan_sha256': q.hashed(q.encoded(plan)), 'challenge_json': challenge['challenge_json'],

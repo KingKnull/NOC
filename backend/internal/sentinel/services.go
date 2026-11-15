@@ -1,7 +1,6 @@
 package sentinel
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"math"
@@ -12,6 +11,8 @@ import (
 	"sync"
 	"syscall"
 	"time"
+
+	"noc.local/platform/internal/localexec"
 )
 
 const systemctlPath = "/usr/bin/systemctl"
@@ -32,42 +33,7 @@ type ServiceCollector struct {
 }
 
 func trustedSystemctl() (*os.File, error) {
-	// Descriptor execution pins the verified binary across rename/replacement.
-	for _, path := range []string{"/usr", "/usr/bin"} {
-		f, err := openPath(path, syscall.O_RDONLY|syscall.O_DIRECTORY, 0)
-		if err != nil {
-			return nil, err
-		}
-		info, err := f.Stat()
-		f.Close()
-		if err != nil {
-			return nil, err
-		}
-		stat, ok := info.Sys().(*syscall.Stat_t)
-		if !ok || stat.Uid != 0 || info.Mode().Perm()&0022 != 0 {
-			return nil, errors.New("systemctl_path_untrusted")
-		}
-	}
-	f, err := openPath(systemctlPath, syscall.O_RDONLY, 0)
-	if err != nil {
-		return nil, err
-	}
-	info, err := f.Stat()
-	if err != nil {
-		f.Close()
-		return nil, err
-	}
-	stat, ok := info.Sys().(*syscall.Stat_t)
-	if !ok || !info.Mode().IsRegular() || stat.Uid != 0 || info.Mode().Perm()&0022 != 0 || info.Mode().Perm()&0111 == 0 {
-		f.Close()
-		return nil, errors.New("systemctl_binary_untrusted")
-	}
-	var magic [4]byte
-	if _, err = f.ReadAt(magic[:], 0); err != nil || !bytes.Equal(magic[:], []byte{127, 'E', 'L', 'F'}) {
-		f.Close()
-		return nil, errors.New("systemctl_binary_not_elf")
-	}
-	return f, nil
+	return localexec.OpenTrustedELF(systemctlPath)
 }
 func NewServiceCollector(cfg ServiceConfig) (*ServiceCollector, error) {
 	if err := cfg.Validate(); err != nil {

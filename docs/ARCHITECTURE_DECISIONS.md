@@ -389,6 +389,22 @@ No remote updater/API, new database or broker. Development signing keys and
 disposable package tests provide only their stated lab evidence. Production
 publisher provisioning, deployment and estate acceptance remain separate actions.
 
+The installed systemd scope uses the shared root-owned descriptor-pinned helper
+validator for `systemctl` and `journalctl`. Approved journal inputs may name
+`user_units` as well as system `units`, with a combined 32-selector bound and
+explicit whole-journal permission. User selectors use journalctl's current-user
+matching. Selector changes require a new input identity and cursor; absent user
+selectors preserve existing canonical hashes. Older strict native readers reject
+new user-selector configurations; downgrade needs a compatible approved profile.
+The service has no capabilities, a private state directory and read-only host
+filesystem. Journal-group membership remains explicit local provisioning.
+
+[Signed Debian lifecycle details](decisions/SENTINEL_SIGNED_RELEASES.md) reuse
+the existing offline bundle signatures with a strict two-payload release profile,
+state compatibility, stopped-service/retained-lock fences, signed release caching
+and explicit failed-operation resume. No automatic package activation or mutable
+state installation/deletion; dpkg owns executable/service artifacts only.
+
 ## ADR-030 — bounded log operator analysis and live snapshots
 
 Accepted for the user-authorized [operator workspace](plans/LOG-OPERATOR-WORKSPACE.md).
@@ -404,3 +420,47 @@ Freeze retains IDs; the existing audited original acquisition and SHA-256 manife
 provides the preservation boundary. Existing routes/clients remain compatible;
 rollback removes the added views/routes without mutating retained data. Component,
 browser and installed evidence are recorded independently in the plan/task entry.
+
+## ADR-031 — governed dashboards on retained shared-view definitions
+
+Accepted for the user-authorized UI-009/UI-008 increment. The
+[decision](decisions/GOVERNED_DASHBOARDS.md) and [plan](plans/GOVERNED-DASHBOARDS.md)
+reuse existing current/history storage and ownership/site authority with a separate
+version-2 dashboard definition and additive authenticated capability/dashboard
+routes. Fixed source-approved count/attention widgets have bounded query/list/
+refresh/layout budgets and explicit uncertainty. No new database, migration,
+collector, identity or dependency. Existing queue definitions stay version1;
+rollback preserves unsupported dashboard definitions/history. Verification and
+installed/production qualification remain independent.
+
+## ADR-032 — optional per-agent HTTPS token transport
+
+Accepted for the user-authorized [Sentinel transport plan](plans/SENTINEL-TOKEN-TRANSPORT.md).
+Reuse existing enrolled identity and agent JSON state, with exclusive mTLS as the
+default and independently approved HTTPS token mode per agent. Endpoint generates
+a private 256-bit token and transfers only its SHA-256 fingerprint to governance;
+central state, idempotency and audit never contain the secret. Latest proposal ID,
+transport revision and current independent scope fence rotation/reversion. TLS 1.3,
+exact Bearer syntax, constant-time digest checks and current receipt commit fences
+remain mandatory. No fallback between modes. The certificate remains the capture,
+configuration and renewal identity; token clients omit it from TLS. New-certificate
+activation in token mode proves key possession with a bounded domain-separated
+Ed25519 signature over workspace/agent/request/prior/next fingerprints. This avoids
+a new identity system or request-signing protocol for ordinary telemetry. No SQL
+migration, broker, store or dependency. Token theft permits agent impersonation;
+protected files, per-agent rotation and revocation bound that risk. Rotation may
+pause delivery until endpoint settings match, retaining queues. Before rollback
+to old binaries, independently approve mTLS and reconfigure affected endpoints.
+Verification and installed/production qualification remain separate.
+
+
+## ADR-033 — negotiated per-input log observations
+
+[Decision](decisions/SENTINEL_LOG_INPUT_HEALTH.md) and
+[plan](plans/SENTINEL-LOG-HEALTH-DRAIN.md) distinguish completed source polls and
+explicit bounded admission/source/cursor/integrity/unknown issues from historical
+accounting. Pending inputs are not called available. Optional authenticated
+heartbeat negotiation preserves strict old-client/server bodies and explicit
+downgrade/recontact; transactional current-scope/clock/key validation and bounded
+UI evidence retain uncertainty. No database/native-state migration or alteration
+to original/checkpoint/receipt durability, enrollment or offline publisher trust.

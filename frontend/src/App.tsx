@@ -48,6 +48,8 @@ import { OncallReplacementPanel, replacementDraftValues } from "./OncallReplacem
 import { PagingReconciliationPanel } from "./PagingReconciliationPanel";
 import { PRODUCT_NAME, PRODUCT_DESCRIPTOR, PRODUCT_TAGLINE } from "./brand";
 import { CommandCenter } from "./CommandCenter";
+import { DashboardWorkspace, type DashboardView } from "./DashboardWorkspace";
+import { CustomDashboards } from "./CustomDashboards";
 import { CommandPalette } from "./CommandPalette";
 import { OperationsWallboard } from "./OperationsWallboard";
 import { ResponseCockpit } from "./ResponseCockpit";
@@ -65,6 +67,12 @@ function browserSetting(key: string): string | null {
   try { return localStorage.getItem(key); } catch { return null; }
 }
 const descriptions: Record<string, string> = {
+  dashboards: "Choose a focused operational view and follow the evidence to its underlying records.",
+  custom_dashboards: "Save a focused operational workspace using scoped, source-approved widgets.",
+  service_dashboard: "Recorded service state, ownership and faults requiring impact assessment.",
+  collection_dashboard: "Source heartbeat gaps and registered infrastructure, with explicit collection limits.",
+  response_dashboard: "Response ownership, original paging deadlines and active major incident command.",
+  infrastructure: "Verified Linux Telegraf CPU and memory readings across your permitted collector page.",
   logs: "Search operational logs, test deterministic detections, and preserve supporting investigation evidence.",
   metrics: "Explore scoped metric readings over time, with explicit units, resolution and missing evidence.",
   retention: "Legal holds, independently reviewed retention policies and recorded cleanup of expired inventory bodies.",
@@ -349,6 +357,7 @@ function Workspace({
     "connecting" | "live" | "disconnected" | "paused"
   >("connecting");
   const [refreshing, setRefreshing] = useState(false);
+  const [viewRefresh, setViewRefresh] = useState(0);
   const [selection, setSelection] = useState<{ key: string; entity: Entity } | null>(null);
   const selectionRef = useRef(selection); selectionRef.current = selection;
   const locationRef = useRef(consoleLocation.state); locationRef.current = consoleLocation.state;
@@ -513,6 +522,12 @@ function Workspace({
   const pageScope = consolePageScope(authorityKey, collection, pageCursor, search, filter, sortKey);
   const pageScopeRef = useRef(pageScope); pageScopeRef.current = pageScope;
   const hasCollection = ![
+    "dashboards",
+    "custom_dashboards",
+    "service_dashboard",
+    "collection_dashboard",
+    "response_dashboard",
+    "infrastructure",
     "logs",
     "metrics",
     "audit",
@@ -715,7 +730,7 @@ function Workspace({
     return () => {
       closed = true;
     };
-  }, [view, workspace, base]);
+  }, [view, workspace, base, viewRefresh]);
   useEffect(() => {
     if (!toast) return;
     const timeout = setTimeout(() => setToast(""), 5000);
@@ -1025,7 +1040,7 @@ function Workspace({
             </button>
             <button
               className="command-trigger"
-              aria-label="Go to operations view"
+              title="Go to operations view"
               onClick={() => setPalette(true)}
             >
               <Icon name="search" />
@@ -1051,7 +1066,7 @@ function Workspace({
             <div className="heading-actions">
               {view !== "logs" && <button
                 className={`button subtle ${refreshing ? "refreshing" : ""}`}
-                onClick={() => void loadRef.current()}
+                onClick={() => { setViewRefresh(value => value + 1); void loadRef.current(); }}
                 disabled={refreshing}
               >
                 <Icon name="refresh" />
@@ -1131,9 +1146,15 @@ function Workspace({
               {view === "incidents" && <IncidentTemplateLibrary key={authorityKey} base={base} user={principal} membership={active!} refreshKey={data.cursor} onChanged={load} />}
               {view === "assets" && <InfrastructureMetrics key={authorityKey} base={base} refreshKey={data.cursor} onOpen={(id)=>consoleLocation.open("assets",id)} />}
               {view === "overview" && (
-                <CommandCenter key={workspace} base={base} authorityKey={authorityKey} refreshKey={`${data.cursor}:${data.workspace_version}`} onNavigate={setView} onOpen={consoleLocation.open} />
+                <CommandCenter key={authorityKey} base={base} authorityKey={authorityKey} siteScope={active?.sites || []} connection={connection} refreshKey={`${data.cursor}:${data.workspace_version}:${viewRefresh}`} onNavigate={setView} onOpen={consoleLocation.open} />
               )}
-              {view === "logs" && active ? (
+              {["dashboards", "service_dashboard", "collection_dashboard", "response_dashboard"].includes(view) ? (
+                <DashboardWorkspace key={authorityKey} view={view as DashboardView} snapshot={data} base={base} authorityKey={authorityKey} refreshKey={`${data.cursor}:${data.workspace_version}:${viewRefresh}`} sites={active?.sites || []} connection={connection} onNavigate={setView} onOpen={consoleLocation.open} onWallboard={() => setWallboardOpen(true)} />
+              ) : view === "custom_dashboards" && active ? (
+                <CustomDashboards key={authorityKey} base={base} member={active} csrf={principal.csrf_token} authorityKey={authorityKey} refreshKey={`${data.cursor}:${viewRefresh}`} dashboardId={consoleLocation.state.dashboard || ""} sites={[...new Set([...(active.sites || []), ...data.assets.map(row=>row.site || "")].filter(Boolean))]} onSelect={consoleLocation.selectDashboard} onNavigate={setView} onOpen={consoleLocation.open} />
+              ) : view === "infrastructure" ? (
+                <InfrastructureMetrics key={authorityKey} base={base} refreshKey={`${data.cursor}:${viewRefresh}`} onOpen={(id) => consoleLocation.open("assets", id)} />
+              ) : view === "logs" && active ? (
                 <LogIntelligence key={authorityKey} base={base} user={principal} membership={active}
                   siteSuggestions={[...new Set(data.assets.map((row) => row.site || "").filter(Boolean))]}
                   incidents={data.incidents} initialQuery={search} onQueryChanged={setSearch}
@@ -2506,7 +2527,7 @@ function PlatformPanel({ state }: { state: Record<string, unknown> | null }) {
           />
           <h2>{name}</h2>
           <Badge
-            text={String(state[key]).replaceAll("_", " ")}
+            text={state[key] == null ? "Unknown" : String(state[key]).replaceAll("_", " ")}
             tone={
               state[key] === "ready" || state[key] === true
                 ? "healthy"

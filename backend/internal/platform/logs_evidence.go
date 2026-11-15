@@ -135,7 +135,7 @@ func (s *Server) downloadLogEvidence(w http.ResponseWriter, r *http.Request) {
 		problem(w, 409, "evidence_integrity_failed", "Preserved evidence differs from its recorded integrity reference.")
 		return
 	}
-	if _, err = s.logCurrent(r.Context(), p, m); err != nil {
+	if _, err = s.logCurrent(r.Context(), r, p, m); err != nil {
 		failure(w, err)
 		return
 	}
@@ -147,6 +147,11 @@ func (s *Server) downloadLogEvidence(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=aether-log-evidence-%s.json", r.PathValue("id")))
+	if _, err = s.logCurrent(r.Context(), r, p, m); err != nil {
+		w.Header().Del("Content-Disposition")
+		failure(w, err)
+		return
+	}
 	w.Header().Set("Cache-Control", "no-store")
 	respond(w, 200, bundle)
 }

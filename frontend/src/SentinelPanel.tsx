@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import { dateLabel, request, type Entity } from "./api";
 import { SentinelSoftwarePanel } from "./SentinelSoftwarePanel";
 import { SentinelFIMPanel } from "./SentinelFIMPanel";
+import { SentinelTransportPanel } from "./SentinelTransportPanel";
+import { SentinelLogInputs } from "./SentinelLogInputs";
 import { SentinelRequestGate, sentinelAgentCurrent, sentinelCertificateHistoryCurrent, sentinelConfigApplication, sentinelConfigurationCurrent, sentinelEnrollmentCurrent, sentinelSnapshotCurrent, type SentinelAgent, type SentinelCertificate, type SentinelConfiguration, type SentinelSnapshot } from "./sentinelEvidence";
 
 // Direction: operations console, restrained and factual; existing typography,
@@ -33,6 +35,7 @@ export function SentinelAgentEvidence({ agent }: { agent: SentinelAgent }) {
       <p>These endpoint-reported counts cover refused snapshot attempts. They do not count distinct source changes, lost packages or files, unread logs, or collection during downtime.</p>
     </div> : <p>Typed snapshot refusal accounting not reported.</p>}
     {agent.reported_logs && <p>Log queue: {agent.reported_logs.queue.events} events · {agent.reported_logs.queue.bytes} bytes · {agent.reported_logs.queue.state}. Log report: {agent.reported_logs.state} · {dateLabel(agent.reported_logs.observed_at, true)}.</p>}
+    {agent.reported_logs && <SentinelLogInputs health={agent.reported_logs} />}
     {agent.reported_logs?.accounting ? <div aria-label="Log pressure and source gaps">
       <p>Log admission blocks (minimum): {agent.reported_logs.accounting.admission_blocks_lower_bound} attempts, {agent.reported_logs.accounting.admission_bytes_lower_bound} attempted bytes. Source-gap observations: {agent.reported_logs.accounting.source_gap_observations_lower_bound}. Oversized-read observations: {agent.reported_logs.accounting.oversized_observations_lower_bound}.</p>
       {agent.reported_logs.accounting.last_block && <p>Last blocked input: {agent.reported_logs.accounting.last_block.input_id} · offsets {agent.reported_logs.accounting.last_block.start_offset}–{agent.reported_logs.accounting.last_block.end_offset} · {dateLabel(agent.reported_logs.accounting.last_block.at, true)}.</p>}
@@ -135,6 +138,7 @@ function SentinelPanelContent({ base, authorityKey, actorId, csrf, canEngineer, 
     {token?.key === identity && <aside className="sentinel-token" aria-label="One-time enrollment token"><strong>One-time provisioning token</strong><p>Expires {dateLabel(token.expires, true)}. This page retains it only in memory. Refreshing the browser or changing workspace removes it.</p>{tokenVisible && <code data-technical dir="ltr">{token.value}</code>}<div className="sentinel-actions"><button className="button" onClick={() => setTokenVisible(v => !v)}>{tokenVisible ? "Hide token" : "Reveal token"}</button><button className="button" onClick={() => { setToken(null); setTokenVisible(false); }}>Dismiss token</button></div></aside>}
     {snapshot && selected && (fleetTab === "agents" || fleetTab === "configurations") && <div className="sentinel-fleet-drawer" role="region" aria-label="Agent detail" onKeyDown={e => { if (e.key === "Escape") setSelected(""); }}><button ref={detailFocus} className="button subtle fleet-detail-close" onClick={() => setSelected("")} aria-label="Close agent detail">Close ×</button>
       <div className="sentinel-agent-detail">{agent ? <><div className="sentinel-heading"><div><h4>{agent.hostname}</h4><p>{agent.site} · {agent.state}</p></div></div><SentinelAgentEvidence agent={agent} />
+        <SentinelTransportPanel base={base} agent={agent} actorId={actorId} csrf={csrf} canEngineer={canEngineer} canApprove={canApprove} disabled={disabled || !detail} onRefresh={() => setRefresh(n => n + 1)} />
         <SentinelSoftwarePanel base={base} agent={agent} authorityKey={authorityKey} actorId={actorId} csrf={csrf} canEngineer={canEngineer} canApprove={canApprove} />
         <SentinelFIMPanel base={base} agent={agent} authorityKey={authorityKey} actorId={actorId} csrf={csrf} canEngineer={canEngineer} canApprove={canApprove} />
         {!detail && <p role="status">Loading configuration history…</p>}

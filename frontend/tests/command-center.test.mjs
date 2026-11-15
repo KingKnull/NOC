@@ -14,7 +14,7 @@ const row = (extra = {}) => ({
   next_update_at: "", commander_name: "", evidence_status: "not_observed", ...extra,
 });
 const group = (items = [], total = items.length) => ({ items, total, limit: 8, more_available: total > items.length });
-const summary = (groups = {}) => ({ workspace_id: "workspace-1", workspace_state: "active", site_scope: ["Tripoli DC"], as_of: now, groups, recent_window_seconds: 900, impact_model: "recorded_service_context_only", measurement_note: "Scoped current records" });
+const summary = (groups = {}) => ({ workspace_id: "workspace-1", workspace_state: "active", site_scope: ["Tripoli DC"], as_of: now, groups: { ...Object.fromEntries(["priority_alerts", "unacknowledged", "unowned", "overdue_acknowledgements", "failed_pages", "stale_collectors", "major_incidents", "service_health", "recent_changes"].map(key => [key, group()])), ...groups }, recent_window_seconds: 900, impact_model: "recorded_service_context_only", measurement_note: "Scoped current records" });
 const markup = (data) => renderToStaticMarkup(createElement(CommandCenterView, { summary: data, onOpen() {}, onNavigate() {} }));
 
 test("attention uses full totals and bounded priorities, with ownership and uncertain impact", () => {
@@ -68,8 +68,8 @@ test("record buttons delegate canonical kind and ID; counters navigate to their 
     visit(node.props?.children);
   }
   visit(tree);
-  buttons.find((button) => button.props["aria-label"] === "Investigate alert: Critical circuit failure").props.onClick();
-  buttons.find((button) => button.props["aria-label"] === "Paging delivery: Primary page").props.onClick();
+  buttons.find((button) => button.props["aria-description"] === "Investigate alert: Critical circuit failure").props.onClick();
+  buttons.find((button) => button.props["aria-description"] === "Paging delivery: Primary page").props.onClick();
   buttons.find((button) => button.props.title === "Open alerts").props.onClick();
   assert.deepEqual(opened, [["alerts", row().id], ["notifications", "page-1"]]);
   assert.deepEqual(navigated, ["alerts"]);

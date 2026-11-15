@@ -1,7 +1,8 @@
 # Sentinel installed configuration, systemd/journald and signed Linux release
 
 15 November 2026. User authorized all three follow-ups. Work as one agent.
-Implementation IN_PROGRESS; verification NOT_RUN; qualification UNQUALIFIED;
+Implementation IN_PROGRESS; verification PARTIAL; qualification UNQUALIFIED
+for the full release (bounded installed/user-manager pilot evidence below);
 blocker NONE for safe development. Scope is installed configuration acceptance,
 Linux systemd/journald integration, and signed offline installation/update/rollback
 with preserved identity/configuration/queues. Production deployment is separate.
@@ -40,3 +41,41 @@ Live development inspection found a full10000-event native log queue with zero
 acknowledgements; pinned TLS1.3 succeeds. Investigate and resolve delivery without
 clearing queues, changing retained credentials, or overwriting approved host scopes
 before continuing release work. This reliability issue is inside the native scope.
+
+15 November follow-up: [installed transport/systemd report](../reports/SENTINEL-INSTALLED-TRANSPORT-SYSTEMD.md)
+and SEN-INSTALLED-001 close item1 in four fresh/legacy mTLS/token cases, first
+as direct subprocesses and then hardened transient user services. Item2 is
+implemented and verified in component/actual user-journal scopes; item3 has a
+prepared least-privilege system unit and actual user-manager/native/SQL tests,
+but system-account/package provisioning remains unqualified. At that follow-up,
+items4–5 remained NOT_STARTED beyond accepted ADR-029 trust/compatibility design. Item6 retains
+frozen installed sources, scoped races/vet/build/browser checks and owned cleanup;
+the unrelated dashboard OpenAPI error and static missing-package diagnostic remain.
+
+The existing local agent was preserved. Two read-only heartbeats30s apart now
+show388 ACKs and390 captures, with queue9997→9999/10000, two unavailable inputs,
+approved revision5 and existing mTLS. Delivery progresses; full drain/source-gap/
+capacity acceptance remains required before claiming the original reliability
+issue closed. Next: measure those bounds without clearing or changing queues,
+then build/verify signed Debian artifacts and safe compatible lifecycle tests.
+
+15 November signed-lifecycle follow-up: [SEN-RELEASE-001](../reports/SENTINEL-SIGNED-RELEASES.md)
+implements items4–5 with two actual signed development versions and15 final
+frozen native/dpkg/validation tests, zero skips. Complete pending operations,
+signed old/new bytes/database/locks/version high-water fences and explicit resume
+preserve labelled opaque mutable data across update/rollback/uninstall and seven
+SIGKILL boundaries. Actual dpkg frontend-lock failure/resume, malformed/tampered/
+foreign-signed/directive/script/unsafe-path/state/database denials pass.570 native/
+CLI/bundle races/nine explicit exclusions and scoped vet pass; source/failures/
+signed artifacts are retained. Package/native inputs are frozen independently
+of concurrent shared work; commissioned root/account/system-manager/estate/
+publisher/fleet/media interruption and real enrollment after package update stay
+unqualified. No database/native-state migration or production operation.
+
+The read-only live process retains the same PID/executable/revision5;740 ACKs
+and736 captures in60s change queued events by−4 without draining near10000.
+`input_unavailable` maps admission capacity as well as source errors. The named
+ClickHouse file is readable; historical journal gaps remain separate. Next:
+bounded health reason distinction and measured original-preserving drain/fairness,
+then remaining full-Sentinel families/estate/resource/SBOM/provenance/actual
+coordinated recovery gates. Full objective remains IN_PROGRESS/PARTIAL/UNQUALIFIED.

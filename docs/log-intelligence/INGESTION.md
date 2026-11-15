@@ -15,7 +15,7 @@ The log module normalizes authenticated HTTP input and RFC3164/RFC5424 Syslog. I
 }
 ```
 
-The application limits a batch to 256 items and 1 MiB, and individual raw events to 64 KiB. Preserve each collector event identifier across retries. Two separate occurrences with identical text must have different identifiers. A changed message under the same identity is a conflict. Consult API.md for current response fields and single-event routes.
+The application limits a batch to 256 items and 1 MiB, and the normalization library limits individual raw events to256 KiB. The HTTP body limit also bounds JSON/base64 overhead. Preserve each collector event identifier across retries. Two separate occurrences with identical text must have different identifiers. A changed message under the same identity is a conflict. Consult [OpenAPI](../../api/openapi.json) for current response fields and single-event routes.
 
 Acceptance means encrypted durable journal publication plus a committed PostgreSQL receipt. It does not mean the event is already indexed. Partial batches report item outcomes. A timeout after acceptance is ambiguous; retry the same identity or inspect its receipt. PostgreSQL or durable-journal failure cannot produce a successful durable acceptance response. Backend indexing failure leaves recoverable pending work; resource exhaustion must reject additional intake rather than buffer without bounds.
 
@@ -88,6 +88,28 @@ Configure application-specific multiline boundaries in the collector and send th
 ## Parsing and normalization
 
 Supported inputs are RFC3164, RFC5424 with escaped structured data, rsyslog RFC3339 file headers, JSON objects, journald JSON, and plain text. RFC3164 year/timezone inference is recorded explicitly. Invalid timestamps fall back to received time while retaining the original timestamp. Future clock skew and late arrival are visible metadata; receive time never independently proves causal order.
+
+Application text also supports these complete bounded headers:
+
+| Parser | Header | Metadata and limits |
+| --- | --- | --- |
+| `clickhouse-text` | `YYYY.MM.DD HH:MM:SS.ffffff [ thread ] {context} <Level> Logger: message` | Six fractional digits; thread up to20 digits, context128 characters, logger255 characters. Thread is not PID. Original Poco level stays in `structured_fields["log.level"]`; `Information` maps to info, `Trace` to debug and `Fatal` to critical, with named mapping metadata. |
+| `go-default-slog` | `YYYY/MM/DD HH:MM:SS[.ffffff] LEVEL message` | Only canonical DEBUG/INFO/WARN/ERROR. Optional fraction has1–6 digits; WARN maps to warning. |
+| `vmware-usbarbitrator` | `RFC3339 -LEVEL vmware-usbarbitrator pid [header] message` | Exact known program, decimal PID up to20 digits, opaque bracket header up to1000 characters and supported uppercase severity. `-INFO` is a level only in this complete application grammar. |
+
+ClickHouse/Go wall clocks use the reviewed source timezone (UTC when absent) and
+record `timezone_inferred`. VMware supplies its offset. These formats do not
+supply hostname, Syslog facility or PRI; those values remain unavailable. Logger,
+query context, thread and opaque header values are source content, never
+authenticated scope. Searchable application/logger context participates in
+redaction alongside message and structured values. Unknown severity is independent
+of parse status: a successfully parsed record may omit a supported level.
+
+These parsers apply to new normalized admissions after the backend is loaded.
+Accepted/indexed receipt retries return the retained original normalization before
+parsing; index replay does not reinterpret historical records. Original bytes and
+existing normalized records are preserved. [Verification and rollout limits](../reports/LOG-NORMALIZATION-FORMATS.md)
+distinguish library/fixture checks from installed new-ingestion acceptance.
 
 Malformed JSON, duplicate JSON keys, unknown formats, unsupported Syslog versions and parse errors remain searchable with explicit parse status and preserved original bytes. JSON is bounded to eight nested levels and 512 values; keys are bounded to 256 bytes. Oversized input or invalid authenticated scope is rejected before normalization. Invalid UTF-8 is replaced in searchable text while exact bytes remain in `raw_base64` protected originals.
 
