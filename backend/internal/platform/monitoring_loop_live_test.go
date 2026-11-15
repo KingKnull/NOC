@@ -543,16 +543,28 @@ func disposableMonitoringDatabase(t *testing.T, ctx context.Context, dsn string,
 		t.Fatal("non-owner monitoring runtime unavailable")
 	}
 	t.Cleanup(store.Pool.Close)
+	profile, err := store.Pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
+	if err != nil {
+		t.Fatal("runtime profile snapshot unavailable")
+	}
+	defer profile.Rollback(context.Background())
 	var versionNumber, schemaVersion int
-	if err := store.Pool.QueryRow(ctx, monitoringLoopRuntimeProfileSQL).Scan(&versionNumber, &schemaVersion); err != nil || versionNumber < 170000 || versionNumber >= 180000 || schemaVersion != dbschema.Current {
+	if err := profile.QueryRow(ctx, monitoringLoopRuntimeProfileSQL).Scan(&versionNumber, &schemaVersion); err != nil || versionNumber < 170000 || versionNumber >= 180000 || schemaVersion != dbschema.Current {
 		t.Fatal("declared PostgreSQL 17/current schema profile does not match installed components")
 	}
+	var schemaVersions []int
+	if err := profile.QueryRow(ctx, dbschema.CurrentVersionsSQL).Scan(&schemaVersions); err != nil {
+		t.Fatal("runtime migration ledger unavailable")
+	}
+	if err := dbschema.ValidateCurrentVersions(schemaVersions); err != nil {
+		t.Fatal("runtime migration ledger incomplete or unsupported")
+	}
 	var super, bypass, owns bool
-	if err := store.Pool.QueryRow(ctx, `SELECT r.rolsuper,r.rolbypassrls,d.datdba=r.oid FROM pg_roles r JOIN pg_database d ON d.datname=current_database() WHERE r.rolname=current_user`).Scan(&super, &bypass, &owns); err != nil || super || bypass || owns {
+	if err := profile.QueryRow(ctx, `SELECT r.rolsuper,r.rolbypassrls,d.datdba=r.oid FROM pg_roles r JOIN pg_database d ON d.datname=current_database() WHERE r.rolname=current_user`).Scan(&super, &bypass, &owns); err != nil || super || bypass || owns {
 		t.Fatal("runtime must be non-owner, non-superuser and subject to RLS")
 	}
 	if emitEvidence {
-		monitoringLoopEvidence(t, "database", Object{"database": name, "runtime_role": role, "non_owner": true, "superuser": false, "bypass_rls": false, "identity_scope": "separate fixture identities; no IdP qualification", "server_version_num": versionNumber, "schema_version": schemaVersion, "requester_id": BootstrapUser, "reviewer_id": secondary})
+		monitoringLoopEvidence(t, "database", Object{"database": name, "runtime_role": role, "non_owner": true, "superuser": false, "bypass_rls": false, "identity_scope": "separate fixture identities; no IdP qualification", "server_version_num": versionNumber, "schema_version": schemaVersion, "schema_versions": schemaVersions, "requester_id": BootstrapUser, "reviewer_id": secondary})
 	}
 	return store, secondary
 }

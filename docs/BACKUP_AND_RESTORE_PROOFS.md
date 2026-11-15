@@ -1,14 +1,34 @@
 # Signed logical backups and complete installation manifests
 
-14 November compatibility check: the current migration set ends at 021, while Go backup/recovery checks still require 020 and updated SQL gates require 021. The workflow below describes its original schema-020 scope and cannot qualify current-schema recovery. See the [compatibility blocker](RECOVERY_SCHEMA_COMPATIBILITY.md) before using these procedures.
+15 November [physical PostgreSQL/WAL acceptance](reports/ROADMAP-PITR-RECOVERY.md)
+executes actual checksummed17.11 basebackup/encrypted WAL recovery into isolated
+clones after source shutdown: four exact targets/full fingerprints, three
+unreached-target refusals and timeline2 restart/RLS/SQL quarantine pass. The
+unsigned physical lab bundle is separate from this signed logical workflow.
+Physical database/cluster identities remain unchanged; the distinct-target
+verifier below is not invoked or bypassed. Production physical artifact,
+current-authority/review integration and accepted RPO/RTO remain open.
+
+15 November compatibility check: current runtime, backup, restore and recovery
+admission require the complete ordered migration set **001–030** through
+`internal/dbschema`. [Current CLI/database qualification](reports/ROADMAP-RECOVERY-CLI.md)
+and [installed recovery acceptance](reports/ROADMAP-INSTALLED-LOOP.md) execute
+genuine encrypted PostgreSQL17 restore and current-schema checks. Their bounded
+SQL evidence does not qualify external stores or operational release. Coordinated
+SQL/metrics/log-store/journal/key recovery is tracked separately in
+[ROADMAP-MULTISTORE-005](plans/ROADMAP-MULTISTORE-RECOVERY.md).
+
+Historical 14 November compatibility check: migrations then ended at021 while
+Go checks still required020. That mismatch was a blocker at the time; retain its
+original evidence in [schema compatibility](RECOVERY_SCHEMA_COMPATIBILITY.md).
 
 The schema 020 implementation adds snapshot-consistent logical backup capture, independently signed manifests, archive verification, read-only restored-data inspection and a complete current installation checkpoint census. These provide review artifacts for recovery. They do not authorize operational release. The existing [quarantine](RECOVERY_QUARANTINE.md) and [evidence reconciliation](RECOVERY_EVIDENCE.md) fences remain in force.
 
-[Complete current-content preservation](CURRENT_CONTENT_PRESERVATION.md) adds current checkpoint validation inside the actual exported backup snapshot and separate full restored-data inspection. [Recovery review format 3](RECOVERY_REVIEW.md) requires that content provenance, exact independently signed original inspection and all-workspace reconciliation. Original full inspection must happen before quarantine. Live recovery, original mutable-history preservation and release remain unfinished.
+[Complete current-content preservation](CURRENT_CONTENT_PRESERVATION.md) adds current checkpoint validation inside the actual exported backup snapshot and separate full restored-data inspection. [Recovery review format3](RECOVERY_REVIEW.md) requires that content provenance, exact independently signed original inspection and all-workspace reconciliation. Original full inspection must happen before quarantine. The linked controlled labs establish their declared restoration scope; independent custody, complete production recovery and release remain unfinished.
 
 ## Capture a logical snapshot
 
-Use trusted PostgreSQL 17 tools and a complete local backup identity. Set `NOC_BACKUP_URL_FILE` to a protected local credential file. Capture requires a normal schema 020 primary, table access and superuser or explicit `BYPASSRLS`, plus access to installation admission and cluster metadata. A runtime identity with workspace RLS is insufficient.
+Use trusted PostgreSQL 17 tools and a complete local backup identity. Set `NOC_BACKUP_URL_FILE` to a protected local credential file. Capture requires a normal schema030 primary with every migration001–030, table access and superuser or explicit `BYPASSRLS`, plus access to installation admission and cluster metadata. A runtime identity with workspace RLS is insufficient.
 
 ```bash
 ./bin/nocctl backup-capture --directory /protected/backups/new-capture \
@@ -109,13 +129,13 @@ Capture rejects unsupported objects rather than sampling: additional application
 
 Current hard limits: 1,000 workspaces, 256 ordinary tables, 10 million rows and 256 GiB of aggregate canonical row text; 16 MiB per row/schema/artifact; 1 TiB archive; 64 MiB of aggregate installation checkpoint files. A limit breach fails the complete capture, never returns partial success. These are safety bounds, not measured capacity. Full-table sorting/fingerprinting consumes database I/O and temporary storage; schedule and measure backup impact on the intended host.
 
-The capture archive is private **plaintext**, including sensitive database records. The [encrypted storage layer](ENCRYPTED_BACKUP_STORAGE.md) now implements standard-tool encryption, separately signed ciphertext/key binding and private recovery; its genuine GnuPG round trip still requires qualification on a permitted host. Protected custody and independently recoverable keys remain deployment requirements. Separate-host restore, PITR, protected immutable custody, held-content recovery across missing snapshots, external identity/secrets backup, actual RPO/RTO and independent portfolio review/release remain incomplete.
+The capture archive is private **plaintext**, including sensitive database records. The [encrypted storage layer](ENCRYPTED_BACKUP_STORAGE.md) implements standard-tool encryption, separately signed ciphertext/key binding and private recovery; its genuine GnuPG round trip and SQL restore pass in the15 November controlled lab linked above. Protected custody and independently recoverable keys remain deployment requirements. Separate-host restore, PITR, protected immutable custody, held-content recovery across missing snapshots, external identity/secrets backup, actual RPO/RTO and independent portfolio review/release remain incomplete.
 
 ## Verification
 
 The recovery proof/row hash/archive tests exercise signature trust/domain/clock binding, provenance mutation, count/order/budget failures, descriptor handling, archive hash/size/header denial, cancellation and exclusive publication. PostgreSQL standalone tests execute the actual schema/unsupported/normalization SQL and verify sensitivity to policy roles, trigger state, collation, index, RLS, view and type changes. Standalone mode does not prove pgx/RLS runtime behavior.
 
-`TestBackupLivePGXExportedSnapshotRestoreAndTamper` implements a real exported-snapshot capture with a concurrent later source commit, custom archive restore into an empty disposable target, signed full-fingerprint comparison and altered-target denial. `TestInstallationLivePGXCensusStoredCaptureAndCurrentAccess` implements complete census/stored capture checks and missing-domain/current-access rejection. Both are explicitly skipped without `NOC_TEST_ADMIN_URL`; no live success is claimed in the authoring environment. See [verification records](../artifacts/verification/summary.json) and [acceptance gates](TESTING_AND_ACCEPTANCE.md).
+`TestBackupLivePGXExportedSnapshotRestoreAndTamper` implements a real exported-snapshot capture with a concurrent later source commit, custom archive restore into an empty disposable target, signed full-fingerprint comparison and altered-target denial. `TestInstallationLivePGXCensusStoredCaptureAndCurrentAccess` implements complete census/stored capture checks and missing-domain/current-access rejection. Both are explicitly skipped without `NOC_TEST_ADMIN_URL`; the linked15 November reports retain their actual executed controlled-lab results separately from the original authoring environment. See [verification records](../artifacts/verification/summary.json) and [acceptance gates](TESTING_AND_ACCEPTANCE.md).
 
 ```bash
 python3 scripts/smoke-recovery-artifacts.py
@@ -126,4 +146,10 @@ go test -race ./internal/recovery ./internal/platform \
 
 The CLI smoke uses a labeled synthetic installation source for offline signing/denial paths. It executes no database capture or restore. Disposable live tests require a dedicated authorized test server and trusted local PostgreSQL 17 tools, create their own databases, validate resolved targets before writes and clean them up afterward.
 
-[Original row preservation](ORIGINAL_ROW_PRESERVATION.md) is now mandatory in recovery review format 3. Capture/fresh check require `NOC_REFERENCE_URL_FILE` for a second isolated complete reference restore, verify its full signed snapshot in the same read-only transaction, compare exact original rows with permitted recovery transformations and retain raw audit/lifecycle/receipt prefixes. Standalone SQL and bounded metadata/CLI checks pass; actual pgx/restore/encryption/custody/PITR/external dependencies, release and measured recovery objectives remain unqualified. Earlier format-1/2 review artifacts require genuine recapture through this procedure. This increment introduced no migration; the current migration set ends at 021 and the [Go/SQL recovery compatibility blocker](RECOVERY_SCHEMA_COMPATIBILITY.md) remains open.
+[Original row preservation](ORIGINAL_ROW_PRESERVATION.md) is mandatory in recovery review format3. Capture/fresh check require `NOC_REFERENCE_URL_FILE` for a second isolated complete reference restore, verify its full signed snapshot in the same read-only transaction, compare exact original rows with permitted recovery transformations and retain raw audit/lifecycle/receipt prefixes. Earlier format1/2 review artifacts require genuine recapture through this procedure.
+
+Historical authoring evidence for that increment covered standalone SQL and
+bounded metadata/CLI checks; schema021 versus020 was then unresolved. The current
+schema030 and actual encrypted SQL/pgx qualification are the separate15 November
+records linked at the top. They do not certify PITR, external dependency/key
+custody, measured recovery objectives or operational release.

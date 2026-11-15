@@ -55,7 +55,7 @@ func (l LogsConfig) Validate() error {
 		if err := check(j.ID); err != nil {
 			return err
 		}
-		if j.JournalctlPath != "/usr/bin/journalctl" || (len(j.Units) == 0) != j.AllUnits {
+		if j.JournalctlPath != "/usr/bin/journalctl" || (len(j.Units)+len(j.UserUnits) == 0) != j.AllUnits {
 			return errors.New("sentinel_logs_journal_scope_invalid")
 		}
 		if _, err := logcollector.NewJournalReader(nil, j); err != nil {
@@ -94,7 +94,7 @@ func validateLogsYAML(n *yaml.Node) error {
 						if err := logIntegerYAML(value); err != nil {
 							return err
 						}
-					case "units":
+					case "units", "user_units":
 						if value.Kind != yaml.SequenceNode {
 							return errors.New("sentinel_logs_units_invalid")
 						}
@@ -221,6 +221,7 @@ type LogHealth struct {
 	Captured     uint64                   `json:"captured"`
 	Acknowledged uint64                   `json:"acknowledged"`
 	InputStates  map[string]string        `json:"input_states"`
+	InputStatus  *LogInputStatus          `json:"input_status,omitempty"`
 	Accounting   *logcollector.Accounting `json:"accounting,omitempty"`
 }
 
@@ -244,7 +245,95 @@ func (h LogHealth) Validate() error {
 			return errors.New("sentinel_log_health_input_invalid")
 		}
 	}
+	if h.InputStatus != nil {
+		if h.InputStatus.Format != 1 || h.InputStatus.Inputs == nil || len(h.InputStatus.Inputs) != len(h.InputStates) {
+			return errors.New("sentinel_log_input_status_invalid")
+		}
+		for id, observation := range h.InputStatus.Inputs {
+			state, exists := h.InputStates[id]
+			expected := "input_unavailable"
+			if observation.State == "available" {
+				expected = "available"
+			}
+			if !exists || state != expected || observation.Validate() != nil || observation.ObservedAt != nil && observation.ObservedAt.After(h.ObservedAt) {
+				return errors.New("sentinel_log_input_status_invalid")
+			}
+			for _, code := range observation.Issues {
+				if code == "admission_backpressure" && h.Queue.State == "ready" {
+					return errors.New("sentinel_log_input_status_invalid")
+				}
+			}
+		}
+	}
 	return nil
+}
+
+type LogInputStatus struct {
+	Format int                                      `json:"format"`
+	Inputs map[string]logcollector.InputObservation `json:"inputs"`
+}
+
+func (s *LogInputStatus) Clone() *LogInputStatus {
+	if s == nil {
+		return nil
+	}
+	copy := &LogInputStatus{Format: s.Format, Inputs: map[string]logcollector.InputObservation{}}
+	for id, observation := range s.Inputs {
+		copy.Inputs[id] = observation.Clone()
+	}
+	return copy
+}
+
+// LogHealthFromStatus contains observation facts, not inferred source access.
+// No error text/paths are copied. Older collector statuses remain ambiguous.
+func LogHealthFromStatus(status logcollector.Status, cfg LogsConfig) LogHealth {
+	at, _ := time.Parse(time.RFC3339Nano, status.At)
+	h := LogHealth{ObservedAt: at, State: status.DeliveryState, Queue: QueueStats{Events: status.Buffer.QueuedEvents, Bytes: status.Buffer.QueuedBytes, MaxEvents: status.Buffer.MaxEvents, MaxBytes: status.Buffer.MaxBytes, State: status.Buffer.State}, Captured: status.CapturedThisProcess, Acknowledged: status.AcknowledgedThisProcess, InputStates: map[string]string{}, Accounting: status.Buffer.Accounting}
+	if h.State == "unknown" {
+		h.State = "starting"
+	}
+	if h.Queue.State == "" {
+		h.Queue.State = "ready"
+	}
+	if h.Queue.State == "ready" && (h.Queue.Events >= h.Queue.MaxEvents || h.Queue.Bytes >= h.Queue.MaxBytes) {
+		h.Queue.State = "capacity"
+	}
+	if status.InputObservations != nil {
+		h.InputStatus = &LogInputStatus{Format: 1, Inputs: map[string]logcollector.InputObservation{}}
+	}
+	input := func(id string) {
+		observation, exists := status.InputObservations[id]
+		if h.InputStatus != nil {
+			if !exists {
+				observation = logcollector.InputObservation{State: "pending"}
+			}
+			h.InputStatus.Inputs[id] = observation.Clone()
+			h.InputStates[id] = "input_unavailable"
+			if observation.State == "available" {
+				h.InputStates[id] = "available"
+			}
+			for _, code := range observation.Issues {
+				if code == "admission_backpressure" && h.Queue.State == "ready" {
+					h.Queue.State = "capacity"
+				}
+			}
+			return
+		}
+		h.InputStates[id] = "available"
+		if status.InputErrors[id] != "" {
+			h.InputStates[id] = "input_unavailable"
+			if status.InputErrors[id] == logcollector.ErrCapacity.Error() && h.Queue.State == "ready" {
+				h.Queue.State = "capacity"
+			}
+		}
+	}
+	for _, f := range cfg.Files {
+		input(f.ID)
+	}
+	for _, j := range cfg.Journals {
+		input(j.ID)
+	}
+	return h
 }
 
 // Reusing an input ID for a different source would mix old checkpoints with a
@@ -265,11 +354,14 @@ func ValidateLogScopeEvolution(previous, next Config) error {
 		for _, j := range cfg.Logs.Journals {
 			units := append([]string(nil), j.Units...)
 			sort.Strings(units)
+			userUnits := append([]string(nil), j.UserUnits...)
+			sort.Strings(userUnits)
 			raw, _ := json.Marshal(struct {
 				Kind, Since, Mode string
 				Units             []string
 				AllUnits          bool
-			}{"journald", j.Since, j.Mode, units, j.AllUnits})
+				UserUnits         []string `json:",omitempty"`
+			}{"journald", j.Since, j.Mode, units, j.AllUnits, userUnits})
 			result[j.ID] = string(raw)
 		}
 		return result

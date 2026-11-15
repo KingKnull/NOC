@@ -1,5 +1,14 @@
 # Recovery schema compatibility and integrity
 
+15 November [physical PostgreSQL/WAL drill](reports/ROADMAP-PITR-RECOVERY.md)
+passes actual checksummed17.11/schema001–030 basebackup/encrypted archive and
+four exact time/name target fingerprints over77 tables. Timeline2 restart,
+non-owner RLS and existing SQL quarantine/session/credential fences pass; three
+unavailable targets fail without promotion. This SQL-fixture lab does not
+change schema/proof admission or bypass the logical distinct-target check.
+Production physical artifact/current-authority/review integration, commissioned
+archive/custody and full DEP-012/G4 remain UNQUALIFIED.
+
 Current source declares schema **030**. The [FIM integration report](reports/SENTINEL-FILE-INTEGRITY.md)
 records actual029→030 upgrade/replay and schema030 encrypted PostgreSQL archive/restore
 of FIM receipts, reviewed snapshots and baseline pointers alongside existing software
@@ -23,6 +32,25 @@ Schema028 verification passed actual encrypted PostgreSQL archive/restore with a
 The [log receipt verification](reports/SENTINEL-LOG-RECEIPTS.md) runs actual non-owner PostgreSQL27 receipt/restart/RLS behavior and separately tests a true025→026 quota upgrade, unchanged metric balances and idempotent026 recovery-guard bridging. Source006 schema/recovery race tests pass with live backup and GnuPG cases explicitly skipped. It does not establish schema027 multi-store backup/restore or production recovery acceptance.
 
 ## Current admission contract
+
+Later15 November [installed platform qualification](reports/ROADMAP-INSTALLED-LOOP.md)
+executes the full selected backup/quarantine/installation/current-content tests
+with real PostgreSQL17/schema030 and race detection:4 required tests/13 pass
+events plus47 actual non-native SQL cases, zero skips/failures. The prior shared
+compile obstruction is historical; original failed evidence remains failed.
+Real-API console/paging/ownership and collector/store/COMMIT component scenarios
+also pass their declared scopes. Coordinated actual collector originals/keys/
+VictoriaMetrics/VictoriaLogs restore, PITR/HA/custody and production identity or
+independent release acceptance remain unqualified.
+
+15 November [current CLI/database qualification](reports/ROADMAP-RECOVERY-CLI.md)
+independently verifies the source-bound schema030 CLI fixtures and genuine
+encrypted PostgreSQL archive/restore. The explicit `recovery-database --race`
+pilot scope passes129 Go test/subtest events and47 non-native SQL isolation/
+recovery cases, zero skips/failures;65 exercised source identities match current
+source. The full platform attempt remains failed on a concurrent compile error.
+This database-only scope does not qualify platform reconciliation, native
+identity/originals, coordinated VM/VL/key restore, installed OIDC or release gates.
 
 - [The declared schema](../backend/internal/dbschema/schema.go) is authoritative for new backup/installation/recovery proofs. Artifact format versions are independent. Read-only checkpoint compatibility is explicitly enumerated and does not authorize restoring a complete backup from a different database schema.
 - [Runtime readiness and migration preflight](../backend/internal/platform/database.go) require the complete embedded migration set to match the declared version. Runtime readiness reads the complete ordered applied-version ledger. Matching only maximum/count is insufficient: replacing migration 1 with version 0 preserves both aggregates while concealing the required migration.

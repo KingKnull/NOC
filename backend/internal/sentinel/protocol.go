@@ -63,6 +63,7 @@ type RenewalActivation struct {
 	ProtocolVersion int    `json:"protocol_version"`
 	RequestID       string `json:"request_id"`
 	PreviousSHA256  string `json:"previous_sha256"`
+	KeyProof        string `json:"key_proof,omitempty"`
 }
 type RenewalActivationResponse struct {
 	RequestID         string `json:"request_id"`
@@ -113,6 +114,7 @@ type HeartbeatResponse struct {
 	ReceivedAt            time.Time `json:"received_at"`
 	DesiredConfigRevision string    `json:"desired_config_revision"`
 	DesiredConfigSHA256   string    `json:"desired_config_sha256"`
+	LogInputStatusFormat  int       `json:"log_input_status_format,omitempty"`
 }
 type ConfigurationResponse struct {
 	AgentID           string                 `json:"agent_id"`

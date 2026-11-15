@@ -29,14 +29,14 @@ test("fleet opens by default, filters contact states and preserves table positio
   await expect(page.getByRole("region", { name: "Sentinel fleet", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "fleet-host-1", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "fleet-host-2", exact: true })).toBeVisible();
-  await page.getByLabel("Status", { exact: true }).selectOption("offline");
+  await page.getByRole("combobox", { name: "Status", exact: true }).selectOption("offline");
   await expect(page.getByRole("button", { name: "fleet-host-1", exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Inspect agent fleet-host-2" }).click();
   await expect(page.getByRole("region", { name: "Agent detail", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Close agent detail" }).press("Escape");
   await expect(page.getByRole("region", { name: "Agent detail", exact: true })).toHaveCount(0);
-  await expect(page.getByLabel("Status", { exact: true })).toHaveValue("offline");
-  await page.getByLabel("Status", { exact: true }).selectOption("");
+  await expect(page.getByRole("combobox", { name: "Status", exact: true })).toHaveValue("offline");
+  await page.getByRole("combobox", { name: "Status", exact: true }).selectOption("");
   await page.screenshot({ path: "../artifacts/verification/sentinel-fleet-desktop.png", fullPage: true });
   const axe = await new AxeBuilder({ page }).include(".sentinel-fleet").analyze();
   expect(axe.violations.filter(v => ["critical","serious"].includes(v.impact || ""))).toEqual([]);

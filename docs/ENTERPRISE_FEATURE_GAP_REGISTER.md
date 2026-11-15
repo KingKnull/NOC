@@ -1,10 +1,10 @@
 # AETHER ATLAS — Enterprise Feature Gap Register v1.0
 
-Initial catalogue source review: 2026-11-05; latest catalogue update: 2026-11-14. Production readiness is not established.
+Initial catalogue source review: 2026-11-05; latest catalogue update: 2026-11-15. Production readiness is not established.
 
 Consolidated inventory of the supplied enterprise gap audit, current source implementations, original F-001–F-045 requirements and AC-01–AC-44 release gates. Optional expansions remain explicit; no production capability or vendor compatibility is certified.
 
-This register contains **309 features**: 59 implemented foundations, 77 partial implementations and 173 missing features. All remain unqualified for their full declared release scope. Architectural gaps are an additional classification, not a fourth mutually exclusive implementation state.
+This register contains **309 features**: 59 implemented foundations, 78 partial implementations and 172 missing features. All remain unqualified for their full declared release scope. Architectural gaps are an additional classification, not a fourth mutually exclusive implementation state.
 
 The [complete JSON](feature-register/enterprise-feature-gap-register.v1.json) and [CSV](feature-register/enterprise-feature-gap-register.v1.csv) contain every requested field for every row: dependencies, security, API/database work, acceptance, milestone, complexity, competitive reference and completion evidence. The [catalogue](feature-register/catalogue.json) is the editable source; regenerate with `python3 scripts/generate-feature-register.py` and verify with `python3 scripts/generate-feature-register.py --check`. The [current validation record](../artifacts/verification/telemetry-workload-021.json) records artifact identities and the limits of these checks. The [initial 5 November validation](../artifacts/verification/enterprise-feature-register-020.json) remains historical evidence for that catalogue snapshot.
 
@@ -65,14 +65,14 @@ Counts include the operating-assurance and qualification activities retained in 
 | Discovery | 3 | 3 | 16 | 22 | 4 |
 | Monitoring | 14 | 16 | 54 | 84 | 3 |
 | Intelligence | 2 | 8 | 30 | 40 | 5 |
-| Operations | 30 | 19 | 51 | 100 | 4 |
+| Operations | 30 | 20 | 50 | 100 | 4 |
 | Trust | 10 | 31 | 22 | 63 | 0 |
 
 Priorities: P0: 121; P1: 129; P2: 52; P3: 7. All full-scope qualification remains open.
 
 The [source audit](../docs/ENTERPRISE_NOC_SOURCE_AUDIT.md) explains the five critical gap families, corrections to the supplied assessment and concrete qualification exits.
 
-The [current project gap audit](../docs/PROJECT_GAP_AUDIT.md) is the decision view checked on 2026-11-14. It verifies catalogue counts and selected source claims, records the current recovery schema incompatibility and fixes documentation drift. It does not rerun the test suite or qualify any release gate.
+The [current project gap audit](../docs/PROJECT_GAP_AUDIT.md) is the decision view checked on 2026-11-14. It verifies catalogue counts and selected source claims, records historical source findings and subsequent corrections and fixes documentation drift. It does not rerun the test suite or qualify any release gate.
 
 ## Feature inventory
 
@@ -311,14 +311,14 @@ The [current project gap audit](../docs/PROJECT_GAP_AUDIT.md) is the decision vi
 | --- | --- | --- | --- | --- | --- |
 | UI-001 | Priority command center | implemented | Installed operators, live update and response prioritization remain unqualified. | P0 / Pilot | M |
 | UI-002 | Alert investigation and response cockpit | partial | Context panels include provenance/freshness and request-bound telemetry evidence; full linked investigation/recovery browser workflow remains unqualified. | P0 / Pilot | L |
-| UI-003 | Navigation palette and eight-mode navigation | implemented | Installed keyboard/focus and operator usability remain unqualified. | P1 / v1 | S |
+| UI-003 | Navigation palette and dashboard navigation | implemented | Installed keyboard/focus and operator usability remain unqualified. | P1 / v1 | S |
 | UI-004 | URL state and deep-link restoration | implemented | Full browser reconnect/authorization and link restoration remain unqualified. | P0 / Pilot | M |
 | UI-005 | Server-side whole-query queue sorting | implemented | Live pagination/concurrency and operator acceptance remain unqualified. | P0 / Pilot | M |
 | UI-006 | Personal browser-local saved views | partial | Local views exist; governed account-side synchronization is absent. | P1 / v1 | M |
 | UI-007 | Shared saved views | partial | Versioned workspace/site definitions, owner/lead lifecycle and ownership transfers, authorized exact restoration and scoped history are implemented. Tests, accessibility and installed qualification are deferred. | P1 / v1 | M |
 | UI-008 | Custom dashboards | missing | No approved dashboard definitions or bounded cross-panel queries. | P1 / v1 | L |
 | UI-009 | Dashboard widget framework | missing | No supported custom widget schema/capability lifecycle. | P1 / v1 | L |
-| UI-010 | Wallboard mode | missing | No dedicated wall display with stale/session-expiry behavior. | P1 / v1 | M |
+| UI-010 | Wallboard mode | partial | Fixed scoped operations wallboard implements freshness, access/session failures, fullscreen and focus restoration. Governed dashboard definitions and dedicated scoped display-session controls remain missing; installed wall-display acceptance remains unqualified. | P1 / v1 | M |
 | UI-011 | Responsive mobile operator experience | partial | Responsive foundations exist; dedicated poor-link/touch workflow remains unqualified. | P1 / v1 | L |
 | UI-012 | Keyboard navigation qualification | partial | Focused fixture checks exist; all installed console workflows lack keyboard acceptance. | P0 / Production | M |
 | UI-013 | Screen-reader qualification | missing | No complete screen-reader acceptance evidence. | P0 / Production | M |
@@ -379,7 +379,7 @@ The [current project gap audit](../docs/PROJECT_GAP_AUDIT.md) is the decision vi
 | SEC-011 | Audit export and cryptographic verification | partial | Bounded proofs exist; complete archive export/custody/omission model is incomplete. | P0 / Production | L |
 | SEC-012 | Retention tiers, holds and deletion ledger | partial | Governed inventory/control-plane retention exists; all data classes/external copies remain incomplete. | P0 / Production | L |
 | SEC-013 | Signed source and access checkpoints | implemented | Separate-key evidence exists; live custody/publication/restore acceptance remains unqualified. | P0 / Production | L |
-| SEC-014 | Recovery evidence reconciliation and quarantine | partial | Current-schema recovery is blocked by schema-020 Go capture/proof/reconciliation checks and schema-021 SQL gates. Inventory/access import foundations exist; complete held-content and release qualification remain open. | P0 / Production | XL |
+| SEC-014 | Recovery evidence reconciliation and quarantine | partial | Current-schema Go/SQL recovery uses common exact migration-set admission; inventory/access reconciliation and quarantine foundations exist with scoped PostgreSQL restore evidence. Complete held/deleted-content reconciliation across all stores and independently reviewed operational release remain unqualified. | P0 / Production | XL |
 | SEC-015 | Production key custody and rotation | partial | Signing/encryption tooling exists; named custodians, recovery and rotation remain unqualified. | P0 / Production | L |
 | SEC-016 | SSRF and DNS rebinding resistance | partial | Approved destinations/TLS bounds exist; adversarial DNS/network qualification remains open. | P0 / Production | L |
 | SEC-017 | Supply-chain scanning and dependency controls | partial | Dependency/bundle checks exist; continuous vulnerability handling and operating review remain incomplete. | P0 / Production | M |
@@ -405,18 +405,18 @@ The [current project gap audit](../docs/PROJECT_GAP_AUDIT.md) is the decision vi
 | DEP-007 | PostgreSQL HA and fencing | missing | No qualified shipped Patroni/etcd failover topology or stale-writer fencing. | P0 / Production | XL |
 | DEP-008 | Redis HA and dependency behavior | missing | Planned Sentinel/HA dependencies are not qualified deployed services. | P0 / Production | L |
 | DEP-009 | Database backup integrity | implemented | Backup tooling exists; genuine installed backup/reference qualification remains open. | P0 / Production | L |
-| DEP-010 | Backup encryption and key recovery | partial | Current-schema recovery is blocked by schema-020 Go capture/proof/reconciliation checks and schema-021 SQL gates. Crypto storage plumbing exists; real tool/key custody and recovery remain unqualified. | P0 / Production | L |
-| DEP-011 | Independent backup verification | partial | Current-schema recovery is blocked by schema-020 Go capture/proof/reconciliation checks and schema-021 SQL gates. Signed review/reference tooling exists; genuine independent full restoration remains unqualified. | P0 / Production | L |
+| DEP-010 | Backup encryption and key recovery | partial | Genuine PostgreSQL archive/GnuPG encryption and recovery with an independently retained test-key copy have scoped installed evidence. Production key custody/rotation, endpoint/original keys and coordinated external-store recovery remain unqualified. | P0 / Production | L |
+| DEP-011 | Independent backup verification | partial | Current-schema logical archive/restore, complete table/schema fingerprints and declared tamper rejection have scoped PostgreSQL evidence. Independently operated complete restoration/reference review across every declared data class remains unqualified. | P0 / Production | L |
 | DEP-012 | Point-in-time recovery | missing | No commissioned WAL/archive/PITR qualification. | P0 / Production | XL |
-| DEP-013 | Complete isolated disaster restoration | partial | Current-schema recovery is blocked by schema-020 Go capture/proof/reconciliation checks and schema-021 SQL gates. NOC database/control-plane tooling lacks qualified complete external data/config/key restoration. | P0 / Production | XL |
-| DEP-014 | Recovery quarantine and reviewed release | partial | Current-schema recovery is blocked by schema-020 Go capture/proof/reconciliation checks and schema-021 SQL gates. Durable fencing exists; all-workspace independent operational release remains unqualified. | P0 / Production | XL |
+| DEP-013 | Complete isolated disaster restoration | partial | Common current-schema Go/SQL admission and scoped PostgreSQL logical archive/restore are implemented. Coordinated restoration of metric/log stores, protected originals, evidence, configuration and independently held keys with verified service recovery remains incomplete and unqualified. | P0 / Production | XL |
+| DEP-014 | Recovery quarantine and reviewed release | partial | Current-schema exact migration-set admission, durable quarantine, access/data reconciliation and recovery-review tooling exist with scoped PostgreSQL fence evidence. All-workspace complete data/service reconciliation and independent operational release remain unqualified. | P0 / Production | XL |
 | DEP-015 | Measured RPO and RTO | missing | Targets exist; real loss/recovery timing evidence is absent. | P0 / Production | L |
 | DEP-016 | Monitoring the NOC and authenticated readiness | implemented | Readiness/metrics fixtures exist; installed dependency health/freshness remain unqualified. | P0 / Pilot | M |
 | DEP-017 | Independent external watchdog | partial | Freshness-bound endpoint watchdog and optional local capacity alarms exist; actual separate-host/systemd/gateway/power-loss qualification remains open. | P0 / Pilot | L |
 | DEP-018 | Supported deployment compatibility matrix | partial | Pilot matrix documents exist; declared device/OS/IdP/gateway configurations lack accepted evidence. | P0 / Pilot | M |
 | DEP-019 | Measured enterprise capacity envelope | missing | 10,000-device/100-operator/event-rate targets remain unproven. A bounded offline declared telemetry model exists; it does not measure combined database/query/operator/page/log/service or failure/recovery capacity. | P0 / Production | XL |
 | DEP-020 | Degraded-mode correctness | partial | Individual fail-closed paths exist; full component/site/identity degraded contract remains unqualified. | P0 / Pilot | L |
-| DEP-021 | Recovery evidence preservation requirements | partial | Current-schema recovery is blocked by schema-020 Go capture/proof/reconciliation checks and schema-021 SQL gates. Sophisticated preservation code exists; declared guarantees and full live qualification remain incomplete. | P0 / Production | L |
+| DEP-021 | Recovery evidence preservation requirements | partial | Common exact schema admission, protected recovery readers and original-row preservation have bounded regression and PostgreSQL archive/restore evidence. Complete integrity, retention/holds, audit, custody and recovery guarantees across all declared stores remain unqualified. | P0 / Production | L |
 
 ### Additional integrations, connector ecosystem and product extensions
 

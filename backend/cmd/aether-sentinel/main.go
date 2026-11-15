@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"os/signal"
+	"runtime"
 	"sync"
 	"syscall"
 	"time"
@@ -16,13 +17,42 @@ import (
 	"noc.local/platform/internal/sentinel"
 )
 
+// Set by the offline release build; ordinary development builds remain explicit.
+var buildVersion = "development"
+
 func run(args []string, out, diagnostics io.Writer) int {
+	if len(args) > 0 && args[0] == "version" {
+		if len(args) != 1 {
+			return 2
+		}
+		if json.NewEncoder(out).Encode(map[string]string{"format": "aether/sentinel-build/v1", "version": buildVersion, "state_contract": sentinel.LocalStateContract, "os": runtime.GOOS, "architecture": runtime.GOARCH}) != nil {
+			return 1
+		}
+		return 0
+	}
+	if len(args) > 0 && args[0] == "generate-transport-token" {
+		flags := flag.NewFlagSet(args[0], flag.ContinueOnError)
+		flags.SetOutput(diagnostics)
+		path := flags.String("transport-token-file", "", "New private HTTPS transport token file; never overwritten")
+		if flags.Parse(args[1:]) != nil || flags.NArg() != 0 || *path == "" {
+			return 2
+		}
+		fingerprint, err := sentinel.GenerateTransportToken(*path)
+		if err != nil {
+			fmt.Fprintln(diagnostics, err)
+			return 1
+		}
+		if json.NewEncoder(out).Encode(map[string]string{"token_sha256": fingerprint}) != nil {
+			return 1
+		}
+		return 0
+	}
 	if len(args) == 0 {
-		fmt.Fprintln(diagnostics, "usage: aether-sentinel check-config|collect-once|observe|enroll|renew|recovery-request|recover-renewal|run --config PATH [--token-file PATH] [--issuance-file PATH]")
+		fmt.Fprintln(diagnostics, "usage: aether-sentinel version; check-config|inspect-installation|collect-once|observe|enroll|renew|recovery-request|recover-renewal|run --config PATH [--token-file PATH] [--issuance-file PATH]; generate-transport-token --transport-token-file PATH")
 		return 2
 	}
 	command := args[0]
-	if command != "check-config" && command != "collect-once" && command != "observe" && command != "enroll" && command != "renew" && command != "recovery-request" && command != "recover-renewal" && command != "run" {
+	if command != "check-config" && command != "inspect-installation" && command != "collect-once" && command != "observe" && command != "enroll" && command != "renew" && command != "recovery-request" && command != "recover-renewal" && command != "run" {
 		fmt.Fprintln(diagnostics, "sentinel_command_invalid")
 		return 2
 	}
@@ -55,6 +85,17 @@ func run(args []string, out, diagnostics io.Writer) int {
 			identityState = "not_checked"
 		}
 		if json.NewEncoder(out).Encode(map[string]any{"schema_version": config.SchemaVersion, "revision": fmt.Sprint(config.Revision), "config_sha256": hash, "valid": true, "identity_state": identityState}) != nil {
+			return 1
+		}
+		return 0
+	}
+	if command == "inspect-installation" {
+		view, err := sentinel.InspectInstallationConfig(config)
+		if err != nil {
+			fmt.Fprintln(diagnostics, err)
+			return 1
+		}
+		if json.NewEncoder(out).Encode(view) != nil {
 			return 1
 		}
 		return 0

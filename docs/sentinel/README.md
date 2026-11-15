@@ -291,3 +291,59 @@ listeners, the documented Go toolchain and the existing `python:3.11-slim` Docke
 image for kernel checks. Private workspace scratch and stopped-state evidence are
 retained. Component signatures/receipts and syscall overlays do not qualify
 installed SQL/stores, media loss, filesystem estate or production operation.
+
+## Signed offline package lifecycle
+
+[Release runbook](RELEASES.md) and [scoped report](../reports/SENTINEL-SIGNED-RELEASES.md)
+cover independently pinned publisher signatures, inert Debian executable/service
+packages, retained compatible rollback, non-destructive uninstall and explicit
+pending-operation resume. `aether-sentinel version` needs no configuration;
+`inspect-installation --config PATH` validates policy/lock paths without opening
+credentials or queues. Disposable Debian13/amd64 acceptance is separate from
+commissioned account/system-manager/enrollment/estate/publisher/production gates.
+
+
+## Per-input log observations
+
+The negotiated `input_status` format1 reports each configured input as `pending`
+(no completed poll), `available` (one completed poll), or `attention` (a completed
+poll with bounded known issues). The console displays the poll clock and separates
+queue admission pressure from file checkpoint/source, journal cursor/access,
+rewrite, oversized-record, integrity and unconfirmed outcomes. Several issues can
+coexist. No paths, log contents or arbitrary error text enter this report.
+
+A pending input remains `input_unavailable` in the legacy summary. Legacy reports
+carry no verified per-input poll clock or reason; their available/unavailable
+labels alone cannot diagnose access or confirm the first poll. A fresh runtime can
+return to pending with a newer report clock. Replays cannot erase a completed poll
+at the same clock. Completed polls do not attest coverage, delivery receipts or
+absence of historical gaps. Durable accounting remains independent and may retain
+source-gap uncertainty after access recovers.
+
+The native client starts with the legacy heartbeat body and requests
+`log_input_status=1`. It sends details after a validated format1 advertisement.
+A failed network heartbeat resets negotiation; downgrade can produce one
+unconfirmed heartbeat before legacy recontact. The receiver advertises support
+only when requested, preserving strict older responses. Queues, identities and
+original/checkpoint/receipt durability are unchanged. Reports publish on the
+existing status/heartbeat schedules; observation clocks can precede contact.
+
+The disposable qualification runner requires an ordinary non-root account,
+PostgreSQL17 executables, the documented Go toolchain, and an existing actual
+VictoriaLogs binary. It creates a new private loopback cluster and test-owned
+children; it does not use or modify the running endpoint. Set
+`NOC_TEST_VICTORIALOGS_BINARY` to a provisioned absolute executable path when the
+local development default is absent. Use a unique name to preserve prior evidence:
+
+```bash
+python3 scripts/run-sentinel-log-health.py --disposable-lab \
+  --name sentinel-health-new-lab --go /path/to/go
+```
+
+The full declared lab workload is384 labelled non-UTF8 records in three finite
+files, with a128-event queue, an outage, temporary source-name absence, an
+ambiguous committed reply and one SIGKILL/restart. Exact originals, per-input
+receipts, actual VictoriaLogs visibility and non-owner SQL receiver denials are
+checked. See the [health report](../reports/SENTINEL-LOG-HEALTH-DRAIN.md) for exact
+source identities/results. This workload does not qualify continuous arrivals,
+the running10000-event queue, sustained fairness, fleet capacity or production.

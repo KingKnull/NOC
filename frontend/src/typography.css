@@ -1,4 +1,83 @@
+/* Centralized roles from network-investigation.css; source selector order retained. */
+.network-window label, .network-finding label { font-size: var(--font-size-xs); }
+.network-uncertain { font-size: var(--font-size-xs); }
+.network-facts dt, .network-records dt { font-size: var(--font-size-metadata); }
+.network-kind { font-size: var(--font-size-metadata); }
+
+/* Centralized roles from styles.css; source selector order retained. */
+.brand-mark {
+  line-height: 0;
+}
+.diagnostic-step { font: var(--type-code); }
+.paging-evidence-note { line-height: var(--line-height-ui); }
+.collector-backout-panel .backout-review-check { line-height: var(--line-height-ui); }
+.backout-retained-note { line-height: var(--line-height-ui); }
+.metric-collector-picker label, .metric-query label, .metric-range label { font-size: var(--font-size-xs); }
+.metric-summary strong { font-family: var(--font-mono); font-size: var(--font-size-base); }
+.metric-summary span { font-size: var(--font-size-xs); }
+.metric-series h3, .metric-series-detail h3 { font-size: var(--font-size-xs); }
+.metric-series > button span { font-size: var(--font-size-metadata); }
+.metric-series > button strong { font-family: var(--font-mono); font-size: var(--font-size-base); }
+.metric-chart svg text { font-size: var(--font-size-metadata); font-family: var(--font-mono); }
+.metric-readout { font-size: var(--font-size-xs); }
+.metric-readout output bdi { font-family: var(--font-mono); }
+.metric-empty strong { font-size: var(--font-size-lg); font-weight: var(--font-weight-semibold); }
+.metric-empty p { font-size: var(--font-size-sm); line-height: var(--line-height-code); }
+.metric-readings { font-size: var(--font-size-xs); }
+.metric-readings td { font-family: var(--font-mono); }
+
+/* Centralized roles from log-intelligence.css; source selector order retained. */
+.log-card h2, .log-card h3, .log-record h3, .log-breakdown h3, .log-event-drawer h2 { font: var(--type-component-title); }
+.log-measurement { font: var(--type-secondary); }
+.log-metrics dt { font: var(--type-secondary); }
+.log-metrics dd { font: var(--type-kpi); }
+.log-volume figcaption { font: var(--type-secondary); }
+.log-query-label, .log-form > label, .log-review-reason, .log-field-grid label, .log-filter-grid label, .log-query-actions label { font: var(--type-secondary); }
+.log-query-input, .log-code-editor, .log-hash, .log-intelligence pre, .log-intelligence code { font: var(--type-code); }
+.log-status { font: var(--type-secondary); }
+.log-inline-facts dt, .log-event-facts dt { font: var(--type-secondary); }
+.log-secret textarea { font: var(--type-code); }
+.log-message-button { font: var(--type-table); }
+.log-navigation-actions { font-size: var(--font-size-xs); }
+.log-runtime-status { font-size: var(--font-size-xs); }
+.log-query-help { font-size: var(--font-size-xs); }
+.log-intelligence .log-query-highlight, .log-query-editor textarea { font: var(--type-code); line-height: var(--line-height-code); }
+.query-completions button { font: var(--type-code); }
+.log-facet-pills button { font-size: var(--font-size-xs); }
+.field-type { font-family: var(--font-mono); }
+.histogram-legend { font-size: var(--font-size-metadata); }
+.log-patterns h3, .log-start h3 { font-size: var(--font-size-base); }
+.log-patterns :is(th,td) { font-size: var(--font-size-xs); }
+.log-start h4 { font-size: var(--font-size-xs); }.log-start p { font-size: var(--font-size-xs); }
+.log-start-pivot span, .log-start-pivot code { font-size: var(--font-size-metadata); }.log-context-events time, .log-context-pid { font-size: var(--font-size-metadata); }.collector-combobox > label { font-size: var(--font-size-xs); }
+.collector-options li { font-size: var(--font-size-sm); }.collector-options li span { font-size: var(--font-size-metadata); }
+
+/* Centralized roles from operator-exploration.css; source selector order retained. */
+.operator-queue-tools h2,.infrastructure-metrics h2,.incident-template-library h2,.log-query-histogram h3,.log-field-browser h3{font-size:var(--font-size-base)}
+.operator-queue-tools header>span,.log-query-histogram header>span{font-size:var(--font-size-xs)}
+.operator-rule-counts dt{font-size:var(--font-size-xs)}
+.operator-rule-counts dd{font-size:var(--font-size-2xl)}
+.operator-filter-row label{font-size:var(--font-size-xs)}
+.log-field-browser>label{font-size:var(--font-size-xs)}
+.log-field-list button{font-size:var(--font-size-xs)}
+.log-field-stats{font-size:var(--font-size-xs)}
+.metric-tile>strong{font-size:var(--font-size-3xl);line-height:var(--line-height-data)}
+.metric-tile>p{font-size:var(--font-size-xs)}
+.metric-tile small,.metric-tile header span{font-size:var(--font-size-metadata)}
+.incident-template-library>summary{font-size:var(--font-size-sm)}
+.incident-template-library>label{font-size:var(--font-size-xs)}
+.incident-template-library pre{font-size:var(--font-size-xs)}
+.incident-closure-summary h2{font-size:var(--font-size-base)}
+.incident-closure-summary header>span{font-size:var(--font-size-xs)}
+.incident-closure-summary summary{font-size:var(--font-size-sm)}
+.incident-closure-metrics dt,.incident-closure-metrics small{font-size:var(--font-size-xs)}
+.incident-closure-metrics dd{font-size:var(--font-size-2xl);line-height:var(--line-height-data)}
+.incident-closure-mean dd{font-size:var(--font-size-xl)}
+.incident-closure-mean dd small{line-height:var(--line-height-ui)}
+
 /* Application-wide type roles. Layout, spacing and colors stay in styles.css. */
+.custom-dashboard-heading h2, .custom-dashboard-editor legend { font:var(--type-section-title); }
+.custom-dashboard-heading p, .custom-dashboards details { font:var(--type-secondary); }
 body {
   font: var(--type-body);
   font-variant-numeric: tabular-nums;
@@ -214,3 +293,62 @@ body:lang(ar), :lang(ar):is(p, label, button, input, textarea, select, small,
 }
 
 .numeric-backtest-chart text { font: var(--type-metadata); }
+
+/* Navigation palette and available-data dashboards use the shared roles. */
+.palette-search input { font: var(--type-body); }
+.palette-result-count, .command-palette .palette-list > button small,
+.command-palette > footer { font: var(--type-secondary); }
+.dashboard-freshness, .dashboard-card-label { font-size: var(--font-size-sm); }
+.dashboard-directory h2 { font: var(--type-section-title); }
+.dashboard-card > strong, .dashboard-panel h2 { font: var(--type-subsection); }
+.dashboard-card > span:last-child { font: var(--type-body); }
+.dashboard-metric > strong, .dashboard-panel > header > strong { font: var(--type-kpi); }
+.dashboard-record-title { font-weight: var(--font-weight-semibold); }
+@media (max-width: 640px) {
+  .dashboard-directory h2 { font: var(--type-subsection); }
+}
+
+/* Centralized roles from command-palette.css; source selector order retained. */
+.palette-empty p { line-height: var(--line-height-ui); }
+
+/* Centralized roles from operations-wallboard.css; source selector order retained. */
+.operations-wallboard {
+  font: var(--type-body);
+}
+.wallboard-header h2 { font: var(--type-page-title); }
+.wallboard-header p { font-size: var(--font-size-lg); }
+.wallboard-key { font-size: var(--font-size-xs); }
+.wallboard-freshness { font-size: var(--font-size-sm); }
+.wallboard-panel h3 { font: var(--type-component-title); }
+.wallboard-count { font: var(--type-kpi); }
+.wallboard-record-heading strong { font-size: var(--font-size-lg); line-height: var(--line-height-data); }
+.wallboard-record-state { font-size: var(--font-size-xs); }
+.wallboard-records .wallboard-evidence { font-size: var(--font-size-sm); }
+.wallboard-no-records, .wallboard-more { line-height: var(--line-height-ui); }
+.wallboard-more { font-size: var(--font-size-sm); }
+.wallboard-scope-note { font-size: var(--font-size-sm); line-height: var(--line-height-ui); }
+.wallboard-empty-state h3 { font: var(--type-subsection); }
+@media (min-width: 1800px) {
+  .wallboard-record-heading strong { font-size: var(--font-size-xl); }
+}
+
+/* Centralized roles from dashboard-workspace.css; source selector order retained. */
+.dashboard-empty { line-height: var(--line-height-body); }
+
+/* Centralized roles from flow-investigation.css; source selector order retained. */
+.flow-totals dt { font: var(--type-secondary); }
+.flow-totals dd { font: var(--type-kpi); }
+
+/* Centralized roles from discovery.css; source selector order retained. */
+.discovery-plan-list .button span { font-size: var(--font-size-xs); }
+.discovery-table-wrap table { font-size: var(--font-size-base); }
+
+/* Centralized roles from sentinel.css; source selector order retained. */
+.sentinel-agent-list .button span { font-size: var(--font-size-xs); }
+.sentinel-revisions span { font-size: var(--font-size-base); }
+.sentinel-panel code { font-size: var(--font-size-sm); }
+.sentinel-facts dt { font-size: var(--font-size-xs); }
+.fleet-command-bar label { font-size: var(--font-size-xs); }
+.fleet-summary { font-size: var(--font-size-xs); }
+.fleet-count { font-size: var(--font-size-metadata); }.fleet-table { font-size: var(--font-size-sm); }.fleet-table th { font-size: var(--font-size-xs); font-weight: var(--font-weight-medium); }.fleet-table small { font-size: var(--font-size-metadata); }.fleet-table code { font-size: var(--font-size-metadata); }.fleet-badge { font-size: var(--font-size-metadata); }.fleet-unavailable { font-size: var(--font-size-xs); }
+.fleet-footnote { font-size: var(--font-size-metadata); }.sentinel-fleet-activity li { font-size: var(--font-size-xs); }

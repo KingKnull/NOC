@@ -133,7 +133,7 @@ func (r *FileReader) find(p Position) (*os.File, error) {
 		return nil, ErrInputGap
 	}
 	if len(entries) > 4096 {
-		return nil, errors.New("rotation_directory_budget_exceeded")
+		return nil, ErrRotationScanLimit
 	}
 	for _, entry := range entries {
 		if entry.IsDir() || entry.Type()&os.ModeSymlink != 0 {
@@ -167,7 +167,7 @@ func (r *FileReader) Poll(ctx context.Context, now time.Time, budget int) (count
 		oversized := errors.Is(issue, ErrOversized)
 		if oversized {
 			code = "oversized_record"
-		} else if issue.Error() == "rotation_directory_budget_exceeded" {
+		} else if errors.Is(issue, ErrRotationScanLimit) {
 			code = "file_rotation_scan_limit"
 		} else if errors.Is(issue, ErrRewriteGap) {
 			code = "copytruncate_or_rewrite"
@@ -301,7 +301,7 @@ func (r *FileReader) Poll(ctx context.Context, now time.Time, budget int) (count
 				return count, err
 			}
 			if _, err = r.Store.Enqueue(ctx, raw, next, p.Offset, incomplete, reason, r.Input.Mode); err != nil {
-				return count, err
+				return count, errors.Join(gap, err)
 			}
 			delete(r.waiting, p.Generation)
 			p = next

@@ -1,12 +1,20 @@
 import type { Collection, Membership } from "./api";
 
-export type View = "overview" | Collection | "audit" | "platform" | "quarantine" | "lifecycle" | "retention" | "reports" | "metrics" | "logs";
+export type View = "overview" | Collection | "audit" | "platform" | "quarantine" | "lifecycle" | "retention" | "reports" | "metrics" | "logs" | "dashboards" | "service_dashboard" | "collection_dashboard" | "response_dashboard" | "infrastructure" | "custom_dashboards";
 export const canReadWorkspace = (workspace: Membership) => workspace.state === "active" || (["suspended", "archived"].includes(workspace.state) && ["admin", "lead", "auditor"].includes(workspace.role));
 export type Destination = { id: View; label: string; icon: string };
 export type NavigationMode = { id: string; label: string; icon: string; destinations: Destination[] };
 
 export const navigationModes: NavigationMode[] = [
-  { id: "command", label: "Command center", icon: "grid", destinations: [{ id: "overview", label: "Command center", icon: "grid" }] },
+  { id: "command", label: "Command center", icon: "grid", destinations: [
+    { id: "overview", label: "Command center", icon: "grid" },
+    { id: "dashboards", label: "Dashboard directory", icon: "grid" },
+    { id: "custom_dashboards", label: "Saved dashboards", icon: "grid" },
+    { id: "service_dashboard", label: "Service overview", icon: "network" },
+    { id: "collection_dashboard", label: "Collection health", icon: "link" },
+    { id: "response_dashboard", label: "Response overview", icon: "handover" },
+    { id: "infrastructure", label: "Infrastructure metrics", icon: "server" },
+  ] },
   { id: "alerts", label: "Alerts", icon: "bell", destinations: [{ id: "alerts", label: "Alert queue", icon: "bell" }] },
   { id: "incidents", label: "Incidents", icon: "incident", destinations: [{ id: "incidents", label: "Incidents", icon: "incident" }] },
   { id: "services", label: "Services", icon: "network", destinations: [{ id: "services", label: "Services", icon: "network" }] },

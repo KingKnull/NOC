@@ -81,7 +81,7 @@ def validate_stages(stages, run_id, manifest, started_at, finished_at, telegraf_
         and isinstance(pre.get('host_profile'), dict)
         and pre['host_profile'].get('os') == 'linux', 'actual host/component identity required')
     LOOP.require(db.get('non_owner') is True and db.get('superuser') is False
-        and db.get('bypass_rls') is False and db.get('schema_version') == 21
+        and db.get('bypass_rls') is False and LOOP.current_database_profile(db)
         and LOOP.integer(db.get('server_version_num'), 170000, 179999)
         and LOOP.identifier(db.get('requester_id')) and LOOP.identifier(db.get('reviewer_id'))
         and db['requester_id'] != db['reviewer_id'], 'non-owner SQL and separate reviewers required')

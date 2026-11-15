@@ -1,6 +1,18 @@
 # Controlled monitoring-loop component acceptance
 
-This scenario is prepared and its database/evidence guards are verified. **The live scenario has not run here.** The [current v2 runner preflight](../artifacts/verification/monitoring-loop-evidence-preflight-021.json) records denied loopback TCP and absent disposable-service settings. Earlier [transport evidence](../artifacts/verification/monitoring-loop-transport-020.json) also records denied Unix sockets. GOV-001, G1 supported-estate acceptance and production readiness remain open. Compile/fixture results cannot close them.
+15 November2026: **the controlled live component scenario passes all nine stages**
+with Telegraf1.40.3, trusted HTTPS, real authenticated VictoriaMetrics and
+non-owner PostgreSQL17/schema030. Separate Linux outage/replay, interrupted COMMIT,
+full platform database recovery and real-API browser checks also pass their
+[declared scopes](reports/ROADMAP-INSTALLED-LOOP.md). These frozen technical labs
+do not close GOV-001/full G1, organizational estate, independent human delivery/
+review, production identity or coordinated multi-store/release gates.
+
+The earlier [v2 preflight](../artifacts/verification/monitoring-loop-evidence-preflight-021.json)
+records denied loopback TCP and absent services; earlier
+[transport evidence](../artifacts/verification/monitoring-loop-transport-020.json)
+records denied Unix sockets. Those historical failures and unexecuted scopes
+remain unchanged, rather than becoming passing evidence retroactively.
 
 The [evidence-integrity increment](../artifacts/verification/monitoring-loop-evidence-021.json) corrects a runner defect: nine ordered stages with empty details could previously pass. The v2 validator requires connected, current-run evidence and fails closed on malformed details. Historical harness records remain evidence only for their original source and scope.
 
@@ -81,7 +93,7 @@ The [runner](../scripts/qualify-monitoring-loop.py) emits `monitoring-loop-run-v
 | Source-level criterion | Verification | Operational limit |
 | --- | --- | --- |
 | Source identity remains stable | Hash every backend Go file, module manifest/checksum, database SQL file, runner and lab YAML before/after; compare selected Go and Telegraf executable paths/hashes | Before/after comparison is not independent signing or continuous tamper detection; store/database image custody remains a review prerequisite |
-| Installed profile is explicit | Require PostgreSQL 17, migrated schema 021, generated disposable database/runtime role, non-owner/non-superuser/non-bypass-RLS flags and separate approval identities | Standalone runtime-query/grant checks do not prove pgx transport, pooled isolation or RLS row filtering |
+| Installed profile is explicit | Require PostgreSQL 17, the current declared schema and complete ordered migration ledger, generated disposable database/runtime role, non-owner/non-superuser/non-bypass-RLS flags and separate approval identities | Standalone runtime-query/grant checks do not prove pgx transport, pooled isolation or RLS row filtering |
 | Workflow facts connect | Bind collector/policy fingerprints, asset/connector, sampled rule/windows, occurrence, notification/recipient/deadline, numeric recovery and separately retained incident assessment/closure | Controlled probe/gateway and SQL identities do not establish actual service recovery or human delivery |
 | Original input supports sampled windows | Retain complete accepted raw ingress strings with exact UTF-8 size/hash, status, sequence and post-response receipt clock; verify scope and original breach/recovery endpoints | At most 512 frames; evidence is controlled HTTP and internal-agent telemetry, not arbitrary plugin support |
 | Replay attempts consume exact credits | Bind three replay frames to their unchanged raw hash/size/normalized sample cost; derive integer sample/byte debit/refill independently from retained workspace/collector clocks and policy; require unchanged series counts | MemoryStore fixture proves validator interoperability only; live PostgreSQL reservation/concurrency qualification remains open |
@@ -101,3 +113,21 @@ docker compose -p noc-monitoring-loop-lab -f deployment/monitoring-loop.lab.yaml
 ```
 
 G1 additionally needs named supported estate, commissioned identity/gateway paths, independently confirmed recipients and real operators validating service recovery, with accepted residual risks in the [pilot matrix](PILOT_SUPPORT_MATRIX.md). This exercise prepares that work.
+
+## Current-schema runner repair — 15 November 2026
+
+The monitoring-loop, Linux collector and commit-failure runners now read
+`dbschema.Current` and require exactly the ordered migrations1 through that
+version in both source and database evidence. Current source declares030.
+The Go lab captures the database version, complete ledger and role properties
+in one read-only repeatable-read transaction. A matching highest version alone
+cannot qualify a missing, duplicate, reordered or unsupported migration ledger.
+
+The historical schema021 synthetic fixture remains unchanged. The separately
+generated `monitoring-loop-stage-current-v2.json` exercises current Go/Python
+serialization; both remain labelled fixtures. Old stage-v2 database evidence
+without the complete ledger requires a fresh installed run before current
+qualification. Production backup formats and runtime endpoints are unchanged.
+See [the non-Sentinel recheck](reports/NON-SENTINEL-ROADMAP-RECHECK.md) for executed
+checks and remaining installed prerequisites. No live monitoring-loop acceptance
+is established by this repair.

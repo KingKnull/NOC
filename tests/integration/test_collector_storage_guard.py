@@ -1,6 +1,8 @@
 """Managed storage-stop process tests; the ELF collector is explicitly synthetic."""
 import json
+import importlib.util
 import os
+from pathlib import Path
 import select
 import signal
 import subprocess
@@ -8,7 +10,10 @@ import time
 import unittest
 from unittest.mock import patch
 
-from tests.integration import test_collector_host as fixtures
+fixture_path = Path(__file__).with_name('test_collector_host.py')
+fixture_spec = importlib.util.spec_from_file_location('storage_guard_host_fixtures', fixture_path)
+fixtures = importlib.util.module_from_spec(fixture_spec)
+fixture_spec.loader.exec_module(fixtures)
 
 host = fixtures.host
 

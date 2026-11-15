@@ -80,6 +80,8 @@ func (s *Server) RegisterSentinelRoutes() {
 	s.mux.HandleFunc("POST /api/v1/workspaces/{ws}/sentinel/enrollments/{id}/approve", s.sentinelApproveEnrollment)
 	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/sentinel/agents/{id}", s.sentinelAgentDetail)
 	s.mux.HandleFunc("POST /api/v1/workspaces/{ws}/sentinel/agents/{id}/revoke", s.sentinelRevoke)
+	s.mux.HandleFunc("POST /api/v1/workspaces/{ws}/sentinel/agents/{id}/transport", s.sentinelProposeTransport)
+	s.mux.HandleFunc("POST /api/v1/workspaces/{ws}/sentinel/agents/{id}/transport/{proposal}/approve", s.sentinelApproveTransport)
 	s.mux.HandleFunc("POST /api/v1/workspaces/{ws}/sentinel/agents/{id}/certificates/{request}/recover-issuance", s.sentinelRecoverIssuance)
 	s.mux.HandleFunc("POST /api/v1/workspaces/{ws}/sentinel/agents/{id}/configurations", s.sentinelProposeConfiguration)
 	s.mux.HandleFunc("POST /api/v1/workspaces/{ws}/sentinel/agents/{id}/configurations/{revision}/approve", s.sentinelApproveConfiguration)

@@ -1,6 +1,19 @@
 # Encrypted backup storage and independent key recovery
 
-14 November compatibility check: the current migration set ends at 021, while Go backup/recovery checks still require 020 and updated SQL gates require 021. The workflow below describes its original schema-020 scope and cannot qualify current-schema recovery. See the [compatibility blocker](RECOVERY_SCHEMA_COMPATIBILITY.md) before using these procedures.
+15 November [physical PostgreSQL/WAL lab](reports/ROADMAP-PITR-RECOVERY.md)
+uses the existing GnuPG/storage-key implementation to protect and recover actual
+base/WAL bytes through a separate private test-key copy; wrong key/digests/base
+and WAL tamper fail. Its ciphertext and unsigned inventory are lab evidence,
+not this signed logical storage-manifest format. Same-host file copies do not
+establish independent vault/custody or commissioned production PITR.
+
+15 November current admission requires every migration001–030. Genuine encrypted
+SQL restoration/recovered key copies pass in [current database acceptance](reports/ROADMAP-RECOVERY-CLI.md)
+and [coordinated platform recovery](reports/ROADMAP-MULTISTORE-RECOVERY.md),
+including wrong/missing keys and altered ciphertext denial. Their same-host
+private custody does not establish production/offline immutable key custody.
+Historical14 November schema021 versus020 incompatibility and evidence remain
+in [schema compatibility](RECOVERY_SCHEMA_COMPATIBILITY.md).
 
 Schema 020 now implements an encrypted storage layer for [signed logical backups](BACKUP_AND_RESTORE_PROOFS.md). It uses trusted local GnuPG tools to create standard OpenPGP symmetric AES256 files, verifies a decrypt-to-hash round trip, and binds the ciphertext, recovery key identity and original signed snapshot in a separately signed storage manifest. Database restoration and operational release remain separate recovery gates.
 

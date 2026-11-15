@@ -166,6 +166,7 @@ export function MetricExplorer({ base, refreshKey, live }: { base: string; refre
     }).catch((cause: Error) => { if (!abort.signal.aborted) setSelectionError(cause.message); });
     return () => abort.abort();
   }, [base, refreshKey, selected, retry]);
+  useEffect(() => { if (open) document.getElementById(`${id}-option-${active}`)?.scrollIntoView({ block: "nearest" }); }, [open, active, id]);
   function choose(row: Entity) { setSelected(row.id); setOpen(false); setActive(0); }
   function more() { if (!pending && next) setCursor(next); }
   const options = rows.length + (next ? 1 : 0);

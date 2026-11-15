@@ -1,5 +1,104 @@
 # AETHER ATLAS — project task status
 
+## SEN-RELEASE-001 — signed offline Debian lifecycle — 15 November 2026
+
+- Implementation: `IMPLEMENTED` for ADR-029 signed build/verify/install/update/
+  compatible retained rollback/uninstall and explicit interrupted-operation resume.
+  Native build/installation inspection is read-only. Inert packages own only the
+  executable/system unit; publisher, current bytes/database, state locks, canonical
+  pending/history/cache and retained maximum-version fences preserve mutable state.
+- Verification: `PASSED` for two actual development package builds/standalone
+  verifications and final frozen15-test suite/zero skips, including seven reaped
+  SIGKILLs, actual dpkg lock failure/resume, tamper/foreign signature/directive/
+  script/unsafe state/database/cache/downgrade denials and opaque-byte/mode/inode
+  preservation.570 Go race pass events/three packages and scoped vet pass; nine
+  kernel/installed exclusions are explicit. No new frontend/full-API or production
+  test was executed. Initial trust/cache/permission and real compressor ENOSPC
+  failures remain retained; scratch propagation and directory/control validation
+  corrections are in the final tool.
+- Qualification: `PILOT_VALIDATED` only for Debian13/amd64/dpkg1.22.22 private
+  non-root roots, actual native inspection and labelled opaque mutable fixtures.
+  Enrollment/system-account commissioning, arbitrary dpkg/media interruption,
+  publisher custody, supported estate/fleet/resources/SBOM/provenance and coordinated
+  actual recovery remain `UNQUALIFIED`. Full Sentinel/platform stay
+  `IN_PROGRESS / PARTIAL / UNQUALIFIED`; the full goal is active.
+- Blocker: `NONE` for safe development. No PostgreSQL/native-state migration or
+  production/local configuration/key/queue/process change. Owned test cases and
+  child processes are cleaned up; signed evidence/private publisher labs are kept.
+- Evidence: [report](docs/reports/SENTINEL-SIGNED-RELEASES.md),
+  [runbook](docs/sentinel/RELEASES.md),
+  [aggregate](artifacts/verification/sentinel-release-20261115/summary.json).
+  Final source006509 non-cache identities/archives pin the verified tool/tests;
+  package builds used source004 with the same native payload inputs. Concurrent
+  OIDC/recovery/shared-source changes receive no inherited qualification.
+- Next executable action: distinguish admission backpressure from source/read/
+  integrity failure across native/backend/OpenAPI/console health contracts, then
+  measure capture/ACK/drain and fairness with preserved originals in a disposable
+  real-store lab. Read-only live evidence shows740 ACKs/736 captures in60s and−4
+  queued events, same PID/executable,55,376kB RSS/37 threads and near-capacity queue.
+  `input_unavailable` includes `ErrCapacity`; the labelled ClickHouse input was
+  readable. Historical journal gaps remain separate. Do not loosen ACK durability
+  or change the running revision5 mTLS profile. Remaining family/estate/fleet/full
+  recovery/production gates remain active.
+
+## SEN-TRANSPORT-032 / SEN-INSTALLED-001 — token/configuration/systemd acceptance — 15 November 2026
+
+- Implementation: `IMPLEMENTED` for optional exclusive HTTPS-token transport,
+  native/API/console governance, new-key activation proof, current-user journal
+  selectors, shared trusted helpers and independent blank-output byte bounds.
+  Installed runner now supports both modes and hardened transient user services;
+  the least-privilege system unit/runbooks are prepared. Full Sentinel and signed
+  distribution lifecycle remain `IN_PROGRESS`.
+- Verification: `PASSED` in declared scopes:684 native/logcollector/CLI race
+  pass events/10 explicit exclusions;130 Sentinel API/domain race events/17
+  installed exclusions; two actual native/non-owner PostgreSQL17/schema30 labs,
+  each four fresh/legacy mTLS/token cases/zero skips, one with hardened user
+  services. Actual journal cursor/reopen preserves four originals/two stdout
+  occurrences, and a separate actual system-manager read verifies exact values
+  and monotonic uptime. Scoped vet, frontend type/build/217 tests, one mobile
+  transport browser fixture, runner compilation/help and affected whitespace pass.
+  `PARTIAL` overall:full API-contract test has22 passes/one unrelated dashboard
+  route error; direct system-unit verification reports the uninstalled binary.
+- Qualification: bounded `PILOT_VALIDATED` for actual native transport/configuration/
+  PostgreSQL/user-manager/journal scopes. System-account installation, signed
+  packages, installed operator identity/RLS, broad families/fleet/resources/estate/
+  coordinated recovery and production remain `UNQUALIFIED`.
+- Blocker: `NONE` for safe continued development. Initial `/tmp` compilation,
+  browser working-directory, journal lifecycle/hash-roundtrip failures remain
+  retained. No migration, new store/dependency, production operation or local
+  configuration/key/queue/process change. Test-owned clusters/units are stopped.
+- Evidence: [report](docs/reports/SENTINEL-INSTALLED-TRANSPORT-SYSTEMD.md),
+  [aggregate](artifacts/verification/sentinel-finish-20261115/summary.json),
+  [token runbook](docs/sentinel/TOKEN-TRANSPORT.md),
+  [systemd runbook](docs/sentinel/SYSTEMD.md); exact frozen installed sources and
+  later read-only service test identities retain current/historical boundaries.
+- Next executable action: investigate retained local revision5 backlog/source-gap/
+  drain costs:388 ACKs versus390 captures in30s, queue9997→9999/10000 and two
+  unavailable inputs. Preserve the live mTLS agent. Then finish ADR-029 signed
+  Debian package verification/installation/update/compatible rollback/uninstall
+  in disposable roots and remaining full-Sentinel acceptance gates.
+
+## LOG-UI-001 — real log workspace and startup completion — 15 November 2026
+
+- Implementation: `IMPLEMENTED` for the compact query/facet workspace, one refresh row, default 24-hour search, actual empty-state pivots, deterministic patterns, stacked/brushable severity volume, surrounding/session pivots and bounded stream/freeze into existing custody acquisition. Fixed retained-journal startup deadlines and internally contradictory multi-request histogram counts; lifetime parsing counters remain intact. Existing dashboard/native work is preserved.
+- Verification: `PASSED` in declared scopes: frontend check/build and 210 component tests; 19 fixture log/operator browser tests; 77 top-level log library tests with an actual read-only local-store check; scoped journal/aggregate/pattern/tail races and Go vet; 15 local launcher/storage regressions. Real authenticated browser loaded 100 rows by default over 24 hours, one Refresh button and mobile reflow, without fixtures or mutations. The separate write-oriented real-store lab test skipped; earlier startup/socket/compile/harness failures are disclosed.
+- Qualification: `PILOT_VALIDATED` only for existing read-only local API/VictoriaLogs/default-browser behavior. Installed stream/current-session/custody/capacity/host-loss/production remain `UNQUALIFIED`. No migration, key reset or production operation.
+- Blocker: `NONE` for this increment. Native HTTPS per-agent tokens with optional mTLS remain unfinished; native certificate requirements are still enforced. Backlog parser coverage and governed dashboard/domain measurements retain their separate scope.
+- Evidence: [completion report](docs/reports/LOG-OPERATOR-WORKSPACE.md), [plan](docs/plans/LOG-OPERATOR-WORKSPACE.md), [manifest](artifacts/verification/log-operator-workspace.json). Actual pre-fix 125,296 total/125,313 severity mismatch; fixed direct aggregate 128,348/128,348. The source's 893 parsing failures are cumulative, while the checked failed-parse interval returned zero. Counts are dated observations, not capacity qualification.
+- Next action: the final existing host profile has loaded the fixed backend; authenticated search returned 145,049 events and aggregate total/severity both145,066. Keep one launcher running, then qualify installed stream/session and original custody; complete the separately authorized optional-token transport design/negative checks before altering certificate requirements.
+
+## DASH-UI-001 — dashboard audit and available-data execution — 15 November 2026
+
+- Implementation: `IMPLEMENTED` for the fixed dashboard directory, service/collection/response overviews, dedicated infrastructure metrics entry and audited UI fixes. Preserve the asset-page metric entry and all existing workflows. Command summaries now validate current workspace/site and metadata, distinguish unavailable from returned zero, disclose aging/connection state and refresh without requiring cursor changes. Wallboard focus, log/template reflow, fleet ARIA, training contrast and unknown platform values are corrected.
+- Verification: `PASSED` for this frontend scope: TypeScript check/build exit0; 210 component tests/zero failures/skips; 77 fixture browser tests exit0; 29-destination audit with 28 permitted desktop/mobile screens and retention access fallback, dedicated 320px light/RTL, existing tablet/forced-color/reduced-motion and populated regressions. Catalogue regeneration/check preserves 309 IDs, 45 requirements and 44 acceptance references; links/diff checked. Normal video-mode browser prerequisites failed because ffmpeg is missing; audit uses screenshots/traces. Earlier 62/6, 68/5 and 74/3 browser and 209/1 component results stay disclosed in the report.
+- Qualification: `UNQUALIFIED` for installed/production operation; UI fixture checks do not establish identity/RLS, actual collectors/stores, outage duration, SLA, capacity, HA or recovery. No API/schema migration, dependency or production operation.
+- Blocker: `NONE` for this increment. Remaining domain dashboards require the real measurement/source contracts recorded in the audit; custom definitions/widgets remain UI-008/UI-009 work. UI-010 reconciled from obsolete missing text to partial, without closing its display-session acceptance.
+- Evidence: [audit and execution report](docs/reports/DASHBOARD-UI-UX-AUDIT.md), [plan](docs/plans/DASHBOARD-UI-UX.md), [source/screenshot manifest](artifacts/dashboard-audit/manifest.json). Baseline `2e8ef8c`; existing concurrent log/Sentinel/operator work preserved. Node24/system Chrome/localhost Vite. Production build retains the large-bundle warning (871.88kB minified/241.60kB gzip); performance follow-up recorded.
+- Next action: installed current-site/revocation acceptance for the new views; then define governed widget/query budgets under UI-009 before persisted custom dashboard definitions under UI-008. This session executed the dashboard audit's available-data scope and did not start the unrelated platform roadmap.
+
+Roadmap/code recheck: Implementation `IMPLEMENTED` — reconciled dashboard-related B/UI/INT/REP requirements against frontend/backend/OpenAPI/migrations; corrected ninth-mode navigation to eight primary modes under Command center, preserving all29 destinations. UI-007/UI-010 remain partial; UI-008/UI-009 and domain measurements remain missing/incomplete. Verification `PARTIAL` across added checks: type/build exit0,210 component tests/zero skips and78 browser fixture tests exit0 (56.3s), catalogue/link/diff checks pass; existing `check:ui-assets` fails in unchanged command-palette.css before font-integrity checks.157 pinned source inputs stayed unchanged during verification. Qualification `UNQUALIFIED` for installed/product operation; blocker `NONE` for this comparison/correction. Evidence: [crosswalk](docs/reports/DASHBOARD-UI-UX-AUDIT.md#roadmap-and-code-recheck--15-november-2026), [separate manifest](artifacts/dashboard-audit/roadmap-recheck-001/manifest.json); original77-test evidence preserved. Next: installed dashboard current-site/revocation acceptance; centralized-typography failure recorded in existing backlog; no unrelated roadmap implementation.
+
+
 ## ENG-002 / SEN-STORAGE-007 — approved configuration recovery — 15 November 2026
 
 - Implementation: `IMPLEMENTED` for the ADR-028 signed native configuration/cache
@@ -1329,3 +1428,321 @@ coordinated actual original/key/SQL/VM/VL recovery gates.
 - Next action: if cleanup is requested, identify inactive regenerable caches and
   distinguish them from retained source/evidence and operational state before
   removing any files; the current request authorizes explanation only.
+
+## ROADMAP-RECHECK-001 — non-Sentinel roadmap/code retest — 15 November2026
+
+- Implementation: `IMPLEMENTED` for scoped recovery/source reconciliation,
+  originating-session log-query/download fences, current-schema/full-ledger
+  monitoring/Linux/commit qualification validators, preserved historical/current
+  Go serialization fixtures and collector test readiness/import repairs.
+  Original full-roadmap objective remains incomplete; user reserved Sentinel
+  for another computer and authorized parallel non-Sentinel work.
+- Verification: `PARTIAL` overall.176 non-Sentinel frontend component/76 browser
+  fixture cases, typing/build;49 scoped API race events;250 log-library race
+  events/two installed exclusions; one current-schema fixture race;559 initial
+  library events/five exclusions;833 final selected platform events/21 exclusions;
+  43 collector tests/25 timeout repetitions, scoped vet/six command builds pass.
+  Final Python383 =261 passed/121 skipped/one API-contract error for concurrent
+  `/dashboard-widgets` routes missing OpenAPI operations. Earlier5m broad race
+  timeout and pre-fix download/collector failures remain retained, not relabelled.
+  Current asset check passes29 bundled font integrity/license checks after
+  independent stylesheet changes; its earlier lint failure stays historical.
+- Qualification: `UNQUALIFIED` for installed/product/release behavior;
+  `NOT_APPLICABLE` for documentation and fixture-harness repairs. No native-agent
+  qualification, new endpoint/response schema, migration or production operation.
+- Blocker: `NONE` for safe development. Full-current-tree verification needs the
+  owning concurrent dashboard increment's complete OpenAPI contracts; installed
+  loop qualification needs explicit disposable admin/store settings. Final broad
+  test source drift in `shared_views.go`/`server.go` is recorded independently.
+  Initial path validation found one missing concurrent LOG-UI-001 aggregate
+  manifest; its owner subsequently published it. Recheck816 paths/zero missing
+  targets and catalogue/whitespace pass; independent dashboard API recheck fails.
+- Evidence: [report](docs/reports/NON-SENTINEL-ROADMAP-RECHECK.md),
+  [plan](docs/plans/NON-SENTINEL-ROADMAP-RECHECK.md),
+  [aggregate source/command/results](artifacts/verification/roadmap-retest-20261115/summary.json)
+  at HEAD2e8ef8c, Linux/amd64/module-selected Go1.26.0/Node24.16.0; scoped
+  identities and failures retained. Catalogue309 IDs/45 requirements/44 gates
+  and six partial recovery statuses preserved; generated consistency passes.
+  Actual monitoring-loop preflight exits2/schema30 with missing lab settings;
+  no live scenario or installed service was contacted. Dedicated Sentinel source,
+  tests/runners/processes were not changed; shared compilation dependencies exist.
+- Next executable action: owning dashboard work supplies its route contracts,
+  then rerun the existing complete-route test against settled source. Reconcile
+  current CLI smoke backup/installation schema21 fixtures, execute meaningful
+  denials with a current isolated CLI, then run the repaired current-schema
+  monitoring/Linux/commit labs and remaining identity/RLS/paging/estate/coordinated
+  recovery gates. Arbitrary collector named-publication interruption remains open.
+
+## ROADMAP-RECOVERY-002 — current CLI/database recovery qualification — 15 November 2026
+
+- Implementation: `IMPLEMENTED` for the pilot runner's explicit database-only
+  scope, race option, cache selection, loopback TCP listener and retained private
+  Go/SQL/startup diagnostics. Concurrent source-bound smoke repairs are preserved
+  and independently verified, not attributed to this increment.
+- Verification: `PASSED` for four current CLI smokes/28 check groups, four helper
+  tests and final exact-runner frozen-source database lab:129 Go test/subtest race
+  events and47 actual PostgreSQL17 SQL cases, zero skips/failures.65 exercised
+  source identities match current files; diagnostic hashes/mode0600 and clean
+  owned-cluster cleanup pass. `PARTIAL` for broader roadmap/recovery scope.
+- Qualification: `PILOT_VALIDATED` for genuine current-schema database archive/
+  encryption/restore and declared non-native SQL isolation/recovery only. Full
+  platform/native/identity/estate/coordinated store/key recovery remains
+  `UNQUALIFIED`; documentation/tooling itself is `NOT_APPLICABLE`.
+- Blocker: `NONE` for independent development. Full platform attempt failed
+  shared compilation on a concurrent native edit. Its generic SQL invocation
+  passed47 and failed one native-specific fixture case; failure retained. Final
+  explicit database scope excludes three platform/five operator workflows and
+  that native SQL case; exclusions do not relabel the broader attempt.
+- Evidence: [report](docs/reports/ROADMAP-RECOVERY-CLI.md),
+  [plan](docs/plans/ROADMAP-RECOVERY-CLI.md),
+  [aggregate](artifacts/verification/roadmap-recovery-cli-20261115/summary.json),
+  [exact final lab](artifacts/verification/roadmap-recovery-cli-20261115/pilot-recovery-database-004.json).
+  Linux/amd64/Go1.26.10/PostgreSQL17/GnuPG, HEAD2e8ef8c plus pinned working-tree
+  inputs. Original HEAD schema21 fixture failures, earlier wrapper/build/startup
+  failures, a scoped runner overlay and14 unexercised concurrent source deltas
+  remain disclosed. `NOC_SMOKE_CLI` selects a separate binary; final lab uses
+  `qualify-pilot-components.py --run --suite recovery-database --race` with fresh
+  evidence, `/var/tmp` scratch and explicit cache. No migration, runtime endpoint,
+  production operation, Sentinel source/process change or operational data deletion.
+- Next executable action: when the owner resolves the shared compile error, run
+  full platform quarantine/installation/current-content recovery qualification,
+  then installed identity/session/browser and monitoring-loop scenarios with
+  explicit disposable services. G0–G6 and applicable missing capabilities remain
+  open; this increment does not redefine the full roadmap objective.
+
+## LOG-PARSE-001 — Unknown fields and retained log history — 15 November 2026
+
+- Implementation: `IMPLEMENTED` for strict ClickHouse text/default Go slog/exact
+  VMware USB normalization and truthful explorer page/window/field availability.
+  Missing formats caused dominant Unknown and false `-INFO` hostnames; newest100
+  within24hours hid older structured journal events. No historical reclassification.
+- Verification: `PASSED` for final parser68 and frozen-library277 race pass events,
+  final parser-upgrade seven race events/six subtests, zero skips/failures; two
+  explicit library real-write/native-enrollment-file exclusions remain unexecuted.
+  Frontend typing/build,18 selected components/16 browser fixtures with320px
+  reflow/axe, scoped vet/diff and139 unique masked indexed compatibility inputs
+  pass. Initial format/RE2/library-setup/browser-fixture failures and transient
+  API503 are preserved, not relabeled. No whole-backend/final-tree claim.
+- Qualification: `UNQUALIFIED` for installed new-ingestion, collection completeness,
+  capacity, originals/store recovery and production. Read-only existing API/store
+  observations and fixture/library evidence retain their independent boundaries;
+  documentation/test additions are `NOT_APPLICABLE` for product qualification.
+- Blocker: owner-controlled loading of the reviewed backend is required for new
+  live admissions; shared launcher/API/Sentinel are deliberately left intact.
+  `NONE` for independent non-Sentinel roadmap development.
+- Evidence: [plan](docs/plans/LOG-NORMALIZATION-FORMATS.md),
+  [report](docs/reports/LOG-NORMALIZATION-FORMATS.md),
+  [aggregate](artifacts/verification/log-unknown-20261115/summary.json),
+  [replay regression](artifacts/verification/roadmap-continue-20261115/parser-upgrade/report.json).
+  HEAD2e8ef8c plus four parser files, four frontend files and one new platform test;
+  45 frozen library/66 scoped replay/149 frontend inputs remain stable in their
+  recorded runs. Go1.26.0 library and1.26.10 replay, Node24.16.0/system Chrome;
+  real masked localhost index/API reads, encrypted private fixture journal and
+  fixture index/browser. VMware compatibility reconstructs its indexed header;
+  no exact originals were downloaded. Default page157,219 total/100 returned,
+  31-day journal51,982 total/100 returned are19:44UTC snapshots, not coverage claims.
+- Next executable action: owner loads the reviewed API and checks genuinely new
+  admissions/timezone; use Last31days or earlier custom intervals, parser filters
+  and top pagination to inspect retained history now. Preserve historical
+  original/normalization/receipts. Continue installed session/stream/custody,
+  monitoring/identity/estate and coordinated recovery gates from existing records;
+  full roadmap/G0–G6 stays open and Sentinel remains with its other-computer owner.
+
+## ROADMAP-INSTALLED-003 — installed monitoring/recovery/operator qualification — 15 November 2026
+
+- Implementation: `IMPLEMENTED` — explicit recorded `--exclude-native` in the
+  existing pilot runner, frozen-source execution/evidence and current runbook/
+  status continuity. Existing runtime behavior/validators are preserved.
+- Verification: `PASSED` for five scoped installed-component runs:9-stage real
+  monitoring loop;6-stage Linux API/store outage/WAL replay and5-stage separate
+  API COMMIT rejection/SIGKILL recovery with races;4 full platform recovery tests/
+  13 pass events and5 operator tests/5 pass events, races and47 SQL cases each;
+  no skips/failures. Isolated React build passes and actual API browser passes17
+  keyboard/persistence/reconnect/axe checks at320/375/768/1024/1440 widths.
+  Source/archive/private-output hashes and owned cleanup pass.
+- Qualification: `PILOT_VALIDATED` for the exact controlled Linux/Telegraf/HTTPS/
+  PostgreSQL/VictoriaMetrics/database restore/real-API console scopes only.
+  G0–G6/full enterprise/production identity/human/device/release and coordinated
+  actual original/key/SQL/VM/VL recovery remain `UNQUALIFIED`.
+- Blocker: `NONE` for continued independent development. User designates Sanad
+  as installation/operator/reviewer; the same owner is not independent review.
+  Actual intended device/IdP/gateway versions, recipients and commissioning
+  details remain unsupplied. One dedicated native SQL case is excluded in each
+  pilot run; every required recovery/operator test executes. No native daemon/
+  identity code or operating process is changed.
+- Evidence: [report](docs/reports/ROADMAP-INSTALLED-LOOP.md),
+  [plan](docs/plans/ROADMAP-INSTALLED-LOOP.md),
+  [aggregate](artifacts/verification/roadmap-installed-20261115/summary.json),
+  [pilot designation](docs/PILOT_SUPPORT_MATRIX.md). HEAD2e8ef8c +568/570/778
+  archived frozen input identities, unchanged snapshots and44 archived built
+  files. Later7/6/4 source deltas are separately disclosed. Debian13/amd64,
+  Go1.26.10, Telegraf1.40.3, pinned cached VM image, PostgreSQL17 and Chrome157.
+  Commands: `run-collector-lab.py --run --scenario monitoring-loop`; `--race
+  --scenario linux-reliability`; `--race --scenario commit-recovery`;
+  `qualify-pilot-components.py --run --suite recovery --race --exclude-native`
+  and `--suite operations --race --exclude-native`, all exit0 against frozen
+  source/new private loopback labs. Actual COMMIT scenario starts/reaps5 API/5
+  collector children. Zero matching remaining lab PostgreSQL processes or
+  containers. Earlier compilation, wrapper and unexecuted records retain their
+  original failures/limits. No migration, runtime API, dependency install or
+  production/operational change.
+- Next executable action: qualify local OIDC/current-session/revocation against
+  PostgreSQL and a real browser; then coordinated actual original/key/SQL/metric/
+  log-store recovery and release/failure gates. Obtain Sanad's intended estate/
+  gateway profile and separate acceptance before support claims. Remaining
+  deterministic capability implementation and all G0–G6 requirements remain
+  within the unchanged full roadmap goal.
+
+
+## ROADMAP-IDENTITY-004 — OIDC transport and installed authority — 15 November 2026
+
+- Implementation: `IMPLEMENTED` for issuer/discovery URL checks, guarded
+  discovery/token/JWKS/redirect transport with15-second bounds, truthful persisted
+  logout and an isolated installed identity qualification harness. Production
+  URLs reject HTTP, credentials/fragments and issuer queries; development HTTP
+  and secure provider queries/cross-host paths remain supported. No migration,
+  API/dependency or production configuration change.
+- Verification: `PASSED` for25 scoped race pass events/zero failures/skips,
+  frozen installed008 one required test/11 integrated checks/zero failures/skips,
+  seven real browser flows/24 check occurrences, independent React build,
+  platform vet/Python/Node syntax and source/build/hash/private-mode/owned cleanup.
+  Corrected discovery baseline reproduces three insecure advertised endpoints;
+  installed006 reproduces false200 on PostgreSQL logout-delete refusal. Seven
+  earlier failed setup/driver/product attempts remain retained, not relabeled.
+- Qualification: `PILOT_VALIDATED` for the controlled Keycloak26.4.7/production-mode
+  API/non-owner PostgreSQL17.11/schema030/current-authority/browser combination.
+  Keycloak start-dev/H2, ephemeral CA/browser SPKI pin and owner SQL mutations
+  limit acceptance. Production/MFA/AD/LDAP/directory/automatic IdP-session
+  revocation/separate API-process restart and independent Sanad acceptance remain
+  unqualified. Sanad names installation/operator/reviewer; no independent review
+  is inferred. Full roadmap/G0–G6 remains active and `UNQUALIFIED`.
+- Blocker: `NONE` for development; exact commissioned IdP/estate and independent
+  acceptance remain external qualification prerequisites.
+- Evidence: [plan](docs/plans/OIDC-INSTALLED-ACCEPTANCE.md),
+  [report](docs/reports/OIDC-INSTALLED-ACCEPTANCE.md),
+  [aggregate](artifacts/verification/roadmap-identity-20261115/summary.json).
+  HEAD2e8ef8c plus retained785 exact inputs/44 built files; frozen sources and
+  captured worktree agree, archives verify. Go1.26.10/Node24.16.0/Chrome157.0.8103.78,
+  Keycloak digest and private output/command/failure identities are retained.
+  No matching owned clusters/containers remain; temporary credentials/keys/realm
+  are removed after services stop. Reload-cancelled reads and intentional TLS/
+  SQL failures remain visible in the final output.
+- Next action: coordinated actual encrypted original/key/SQL/VM/VL recovery with
+  isolated restored targets/current access and hold reconciliation; preserve
+  SQL-only qualification. Then HA/PITR/offline release, supported estate and
+  remaining deterministic capabilities. Sentinel source/processes and shared
+  deployed services remain untouched.
+
+
+## ROADMAP-MULTISTORE-005 — coordinated platform restore — 15 November 2026
+
+- Implementation: `IMPLEMENTED` for the frozen-source actual SQL/VM/VL/encrypted
+  journal/evidence/key restore drill using existing recovery contracts. Pinned
+  vendor backup/restore, private stopped-target partition copies, source freezing,
+  current-authority/hold reconciliation and honest failure/cleanup evidence are
+  complete. No migration/product API/storage-format or operational change.
+- Verification: `PASSED` for final installed008 one required race test, five
+  integrated phases, zero skips/failures/timeouts; frozen platform compile/vet,
+  Python syntax,583 source/archive identities,80 artifact hashes/private modes,
+  eight signatures/payload hashes,53 actual archived vendor-backup files and
+  complete owned cleanup.77 SQL tables,76 metric series/samples, two daily log
+  partitions, eight exact originals/four evidence bundles match. Wrong/missing
+  keys, digests/ciphertext/vendor-file/SQL tamper, incomplete partitions and scope
+  negatives fail. Current role/site/revocation and two holds per workspace apply
+  with stable retries; recovered sessions/credentials are revoked and release
+  remains fenced. Seven earlier installed failures remain failed, including
+  vmbackup shutdown panic006 and concurrent dependency compilation007.
+- Qualification: `PILOT_VALIDATED` for the controlled same-host two-workspace/
+  two-site platform recovery combination. Local-auth development fixtures,
+  private temporary custody and manual quiescence do not prove production/IdP/
+  native endpoint/host-power-media/key-loss/HA/PITR/long retention or independent
+  Sanad acceptance. Full roadmap/G0–G6 remains active and `UNQUALIFIED`.
+- Blocker: `NONE` for continued independent development; commissioned estate,
+  separate custody/failure domains and acceptance remain qualification prerequisites.
+- Evidence: [plan](docs/plans/ROADMAP-MULTISTORE-RECOVERY.md),
+  [report](docs/reports/ROADMAP-MULTISTORE-RECOVERY.md),
+  [aggregate](artifacts/verification/roadmap-multistore-20261115/summary.json).
+  PostgreSQL17.11/schema030, Go1.26.10, Telegraf1.40.3, GnuPG, VM/tools1.154.0 and
+  VL1.54.0; final11.42s race scenario and1.374004s quiesced capture are bounded lab
+  timings, not general RPO/RTO. Tagged vendor source supports the empty metrics-
+  listener workaround; no panic is accepted as backup success. Sentinel untouched.
+- Next executable action: qualify PostgreSQL17 physical base-backup/WAL replay
+  and explicit recovery-target boundaries in new private targets, preserving its
+  SQL-only scope, then HA/fencing/disconnected signed lifecycle and remaining
+  deterministic capabilities. Keep the full roadmap active.
+
+ROADMAP-MULTISTORE-005 documentation handoff: Python syntax/owned Go formatting/selected diff checks and313 local-link targets pass. [Handoff](artifacts/verification/roadmap-multistore-20261115/handoff.json) confirms all three owned source files still match frozen installed008; two later unrelated native source changes receive no inherited qualification. Post-run Go/Telegraf/GnuPG2.4.7/PG17.11 binary hashes are retained. Full roadmap stays active; next is physical PostgreSQL17/WAL recovery-target qualification.
+
+
+## ROADMAP-PITR-006 — physical PostgreSQL/WAL target recovery — 15 November2026
+
+- Implementation: `IMPLEMENTED` for the bounded frozen physical/WAL lab;
+  [report](docs/reports/ROADMAP-PITR-RECOVERY.md) and [plan](docs/plans/ROADMAP-PITR-RECOVERY.md).
+- Verification: `PASSED` for final installed005: one required race test/seven
+  target subtests/eight pass events, zero skips/failures,19.59s; frozen recovery
+  compilation/vet,82 artifact hashes,66 archived/current inputs and cleanup pass.
+  Four predecessor runs remain `FAILED`; evidence-publication helper failure is
+  retained separately. No unrelated suite is claimed.
+- Qualification: `PILOT_VALIDATED` only for private same-host PostgreSQL17.11/
+  schema001–030 SQL fixtures, actual checksummed basebackup/WAL,1979 base files/
+  17 archive files, recovered encrypted bytes/private key copy and77 full table
+  fingerprints. Exact B-exclusive/B-inclusive/named-after-B/C-inclusive targets
+  pass; missing/corrupt WAL/future target exit without promotion. Named timeline2
+  restart/RLS and existing SQL quarantine/session/credential fences pass.
+  Full DEP-012/G4/native/production/Sanad acceptance remains `UNQUALIFIED`.
+- Blocker: `NONE` for safe continued development. Physical clones preserve
+  cluster/database identities; an independent physical artifact/review decision
+  is required before product admission. Existing logical distinct-target
+  verification is not invoked or bypassed; quarantine digest is a SQL fixture.
+- Evidence: [aggregate](artifacts/verification/roadmap-pitr-20261115/summary.json),
+  exact source archives/tool identities/raw server logs/encrypted base-WAL bundle
+  and separate private test-key custody. Source stops before restores; original
+  base/WAL/plaintext bundle/key files are removed; all owned targets/source stop
+  and temporary directories are removed. No product migration/API/dependency,
+  operational service/configuration or production change.
+- Documentation handoff: [checks and identities](artifacts/verification/roadmap-pitr-20261115/handoff.json)
+  retain Python syntax/Go formatting/local-link/diff verification and current
+  frozen-source matches. Later shared changes receive no inherited qualification.
+- Next executable action: draft physical artifact/isolation/current-authority/
+  review ADR and acceptance, qualify in new isolated clones, then HA/fencing/
+  disconnected release and remaining deterministic capability gates. Warm tiny
+  timings do not establish accepted RPO/RTO, independent custody or host loss.
+
+
+## SEN-HEALTH-033 — per-input observations and finite drain — 15–16 November2026
+
+- Implementation: `IMPLEMENTED` for pending/available/attention poll observations,
+  bounded simultaneous/unknown issues, optional authenticated legacy negotiation,
+  transactional scope/clock/key validation and truthful console detail.
+- Verification: `PASSED` for declared component/browser and final frozen finite
+  installed scopes:686 native race pass events/two named skips/13 explicit
+  exclusions;139 broader API race events/zero skips and10 updated health events;
+  final installed004 one required race test/zero skips,384 exact originals/input
+  identities and receipts,128 retained crash records, three128-record inputs,
+  actual VictoriaLogs scope denials and seven unchanged-state non-owner SQL report
+  denials. Scoped vet/Python syntax,221 frontend tests/types/build and two mobile/
+  accessibility browser fixtures pass. Broader API contract retains22 passes/one
+  unrelated dashboard-widgets error. Initial compile/path/index-batch/ffmpeg
+  failures remain recorded.
+- Qualification: `PILOT_VALIDATED` only for the controlled finite three-file
+  native/mTLS/PostgreSQL17/current schema030/VictoriaLogs combination. Full
+  Sentinel/Linux/platform and continuous/fleet/resources remain
+  `IN_PROGRESS / PARTIAL / UNQUALIFIED`; no whole-product completion is inferred.
+- Blocker: `NONE` for safe development; commissioned estate and independent
+  acceptance remain qualification prerequisites.
+- Evidence: [report](docs/reports/SENTINEL-LOG-HEALTH-DRAIN.md),
+  [plan](docs/plans/SENTINEL-LOG-HEALTH-DRAIN.md),
+  [aggregate](artifacts/verification/sentinel-health-20261115/summary.json),
+  [installed004](artifacts/verification/sentinel-health-installed-004.json).
+  HEAD2e8ef8c plus517 frozen inputs; backend identities still match. Two later
+  documentation changes are excluded from inherited qualification. After restart,
+  376 new receipts committed in12.470794666s while all384 records were acknowledged
+  and256 remaining records captured. Finite measured rate is30.1504443 new receipts/s,
+  not sustained capacity.472 raw CPU/RSS samples and exact tool/build identities
+  remain. Owned native/VL children/databases/roles were reaped/removed and private
+  PostgreSQL clusters stopped; runtime fixtures were cleaned, stopped roots/source/
+  logs remain. No DB/native migration, dependency or operating endpoint change.
+- Next action: qualify the full10000-event durable queue under the complete
+  continuous selected workload, measuring per-input capture/ACK/backlog progression
+  in a disposable actual-store lab. Preserve revision5 and all remaining estate/
+  family/long/fleet/release/coordinated native recovery gates.

@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { APIError, dateLabel, request } from "./api";
 import type { AttentionGroup, AttentionRecord, CommandSummary } from "./CommandCenter";
 import { Icon } from "./icons";
+import { commandSummaryValid, summaryFreshness, validAttentionGroup } from "./commandSummary";
 
 export type WallboardConnection = "connecting" | "live" | "disconnected" | "paused";
 type WallboardProps = {
@@ -14,9 +15,7 @@ type WallboardProps = {
 };
 
 export function wallboardFreshness(asOf: string, now: number): "current" | "stale" | "unverified" {
-  const timestamp = Date.parse(asOf);
-  if (!Number.isFinite(timestamp) || timestamp > now + 60_000) return "unverified";
-  return now - timestamp >= 90_000 ? "stale" : "current";
+  return summaryFreshness(asOf, now);
 }
 
 const sections = [
@@ -29,17 +28,11 @@ const sections = [
 ] as const;
 
 function validGroup(group: AttentionGroup | undefined): group is AttentionGroup {
-  return !!group && Number.isSafeInteger(group.total) && group.total >= 0 && Array.isArray(group.items) && group.items.length <= 8 && group.items.length <= group.total;
+  return validAttentionGroup(group);
 }
 
 export function wallboardSummaryValid(value: CommandSummary, expectedWorkspace: string): boolean {
-  if (!value || value.workspace_id !== expectedWorkspace || !["active", "suspended", "archived"].includes(value.workspace_state) || typeof value.as_of !== "string" || !Number.isFinite(Date.parse(value.as_of)) || !value.groups || typeof value.groups !== "object" || Array.isArray(value.groups)) return false;
-  if (value.site_scope !== null && (!Array.isArray(value.site_scope) || value.site_scope.length > 256 || value.site_scope.some((site) => typeof site !== "string"))) return false;
-  const stringFields = ["id", "kind", "summary", "name", "site", "state", "severity", "priority", "owner", "service", "commander_name", "recipient_name", "evidence_status", "ack_deadline_at", "next_update_at", "last_seen"] as const;
-  return sections.every(({ key }) => {
-    const group = value.groups[key];
-    return !group || validGroup(group) && group.items.every((row) => row && typeof row.id === "string" && typeof row.kind === "string" && stringFields.every((field) => row[field] === undefined || typeof row[field] === "string"));
-  });
+  return commandSummaryValid(value, expectedWorkspace);
 }
 
 function rowHeading(row: AttentionRecord): string {
@@ -87,6 +80,7 @@ export function OperationsWallboardView({ summary, now, connection, refreshing =
 
 export function OperationsWallboard({ base, authorityKey, workspaceName, connection, refreshKey, onExit }: WallboardProps) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const origin = useRef<HTMLElement | null>(null);
   const titleID = useId();
   const [loaded, setLoaded] = useState<{ authority: string; base: string; summary: CommandSummary } | null>(null);
   const [failure, setFailure] = useState<{ authority: string; base: string; message: string } | null>(null);
@@ -102,13 +96,15 @@ export function OperationsWallboard({ base, authorityKey, workspaceName, connect
   const activeFailure = failure?.authority === authorityKey && failure.base === base ? failure.message : "";
 
   useEffect(() => {
-    const previous = document.activeElement;
-    dialog.current?.showModal();
+    const element = dialog.current;
+    const opening = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    if (!origin.current && opening && !element?.contains(opening)) origin.current = opening;
+    element?.showModal();
     return () => {
-      const element = dialog.current;
       if (element?.open) element.close();
       if (fullscreenOwner.current && document.fullscreenElement === document.documentElement) void document.exitFullscreen().catch(() => {});
-      if (previous instanceof HTMLElement && previous.isConnected) previous.focus({ preventScroll: true });
+      const target = origin.current;
+      requestAnimationFrame(() => { if (target?.isConnected && !document.querySelector("dialog[open]")) target.focus({ preventScroll: true }); });
     };
   }, []);
   useEffect(() => {

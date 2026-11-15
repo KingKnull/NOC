@@ -112,6 +112,38 @@ func TestWholeJournalRequiresExplicitApprovalAndNewInputIdentity(t *testing.T) {
 	}
 }
 
+func TestUserJournalScopeIsExplicitBoundedAndCannotReuseSystemCursor(t *testing.T) {
+	previous, oldHash, err := ParseManagedConfig([]byte(minimalConfig + validLogs))
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw := strings.Replace(validLogs, "units: [sshd.service]", "user_units: [owned.service]", 1)
+	next, userHash, err := ParseManagedConfig([]byte(minimalConfig + raw))
+	if err != nil || len(next.Logs.Journals[0].UserUnits) != 1 || userHash == oldHash {
+		t.Fatal("user scope missing from approval hash", err)
+	}
+	if ValidateLogScopeEvolution(previous, next) == nil {
+		t.Fatal("system/user selector change reused cursor identity")
+	}
+	exported, err := ManagedYAML(next)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, hash, err := ParseManagedConfig(exported); err != nil || hash != userHash {
+		t.Fatal("user journal approval roundtrip", err)
+	}
+	for _, unsafe := range []string{
+		strings.Replace(raw, "user_units: [owned.service]", "user_units: [12]", 1),
+		strings.Replace(raw, "user_units: [owned.service]", "user_units: [../owned.service]", 1),
+		strings.Replace(raw, "user_units: [owned.service]", "user_units: [owned.service]\n      all_units: true", 1),
+		strings.Replace(raw, "user_units: [owned.service]", "user_units: ["+strings.Repeat("owned.service,", 33)+"]", 1),
+	} {
+		if _, _, err := ParseManagedConfig([]byte(minimalConfig + unsafe)); err == nil {
+			t.Fatal("unsafe user journal selector accepted")
+		}
+	}
+}
+
 func TestEnrolledLogClientRejectsAmbiguousReceiptsAndAcknowledgesPartialBatch(t *testing.T) {
 	f := newTLSFixture(t)
 	f.setMode("good")

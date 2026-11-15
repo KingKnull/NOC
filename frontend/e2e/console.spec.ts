@@ -58,7 +58,7 @@ async function mockInstallation(page: Page, collectionReply?: CollectionReply) {
   await page.route("**/api/v1/workspaces/**", async (route) => {
     const url = new URL(route.request().url());
     if (url.pathname.endsWith("/snapshot")) return route.fulfill({ contentType: "application/json", body: JSON.stringify(snapshot()) });
-    if (url.pathname.endsWith("/command-center")) return route.fulfill({ contentType: "application/json", body: JSON.stringify({ workspace_id: workspaceId, workspace_state: "active", as_of: "2026-11-04T12:00:00Z", site_scope: null, groups: {}, recent_window_seconds: 900, impact_model: "test", measurement_note: "Test fixture" }) });
+    if (url.pathname.endsWith("/command-center")) return route.fulfill({ contentType: "application/json", body: JSON.stringify({ workspace_id: workspaceId, workspace_state: "active", as_of: "2026-11-04T12:00:00Z", site_scope: null, groups: Object.fromEntries(["priority_alerts", "unacknowledged", "unowned", "overdue_acknowledgements", "failed_pages", "stale_collectors", "major_incidents", "service_health", "recent_changes"].map(key => [key, { total: 0, items: [], limit: 8, more_available: false }])), recent_window_seconds: 900, impact_model: "test", measurement_note: "Test fixture" }) });
     if (url.pathname.endsWith("/stream")) return route.fulfill({ status: 200, contentType: "text/event-stream", body: "event: ready\ndata: {}\n\n" });
     if (url.pathname.endsWith(`/alerts/${alertId}`)) return route.fulfill({ json: alert });
     if (url.pathname.endsWith("/response")) return route.fulfill({ status: 403, json: { message: "Response context excluded from this queue fixture" } });

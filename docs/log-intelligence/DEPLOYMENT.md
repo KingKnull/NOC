@@ -36,6 +36,20 @@ An occupied store port is a startup failure; the launcher does not adopt another
 service. An explicitly supplied `NOC_LOGS_URL` keeps the administrator's complete
 external runtime configuration instead of starting this local profile.
 
+Retained original validation can exceed 30 seconds for a large journal. The API
+accepts `NOC_LOGS_STARTUP_TIMEOUT_SECONDS` from 1 to 600, defaulting to 30. The local
+launcher selects 300 seconds and allows another 30 seconds for readiness before
+starting Sentinel. This extends the startup validation budget; it does not bypass
+original authentication, locks or quotas. A timeout preserves retained data.
+Review slow storage and journal size before raising the bound further. Run one
+launcher and stop it in its terminal before restarting to load backend changes.
+
+The console opens a last-24-hours search automatically. Parsing failure counters
+are cumulative; use `parse_status:failed` and an appropriate historical interval
+to inspect the actual retained events. Volume/total/severity use one aggregate
+response. Separate queries and facet reads can change as indexing catches up;
+an `as_of` receipt cutoff is not an immutable snapshot of index visibility.
+
 Directories and the retained executable are `0700`; password, encryption key and
 runtime JSON are `0600`. The password is read from a file, never included in
 process arguments. The spool limit is 1 GiB / 100,000 events, with 256 MiB free-disk

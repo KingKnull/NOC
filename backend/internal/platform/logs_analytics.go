@@ -38,7 +38,7 @@ func (s *Server) logAnalytics(w http.ResponseWriter, r *http.Request) {
 		logBackendFailure(w, err)
 		return
 	}
-	if _, err = s.logCurrent(ctx, p, m); err != nil {
+	if _, err = s.logCurrent(ctx, r, p, m); err != nil {
 		failure(w, err)
 		return
 	}
@@ -74,6 +74,10 @@ func (s *Server) logAnalytics(w http.ResponseWriter, r *http.Request) {
 	status["ingestion_failure_basis"] = "authenticated per-item rejections committed to source metadata"
 	if s.Logs.RejectionCounterUnavailable.Load() > 0 {
 		status["complete"] = false
+	}
+	if _, err = s.logCurrent(ctx, r, p, m); err != nil {
+		failure(w, err)
+		return
 	}
 	respond(w, 200, out)
 }

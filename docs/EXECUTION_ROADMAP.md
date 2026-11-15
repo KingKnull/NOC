@@ -1,8 +1,56 @@
 # AETHER ATLAS — execution roadmap
 
+15 November [ROADMAP-PITR-006](reports/ROADMAP-PITR-RECOVERY.md) passes a bounded
+checksummed PostgreSQL17.11/schema030 physical backup/encrypted WAL drill after
+source shutdown. Four exact target fingerprints, three incomplete-target
+refusals, timeline2 restart/RLS/SQL quarantine, eight race pass events/zero skips,
+compile/vet/artifact/source/cleanup checks pass. Private same-host SQL fixtures
+advance technical evidence; full DEP-012/G4 and G0–G6 stay UNQUALIFIED. No
+production recovery artifact/admission or independent Sanad acceptance is
+established. This supersedes the earlier next-step selection of the physical
+drill. Next: physical artifact/isolation/current-authority/review decision and
+qualification, then HA/fencing/disconnected lifecycle and remaining gates.
+
+15 November [ROADMAP-MULTISTORE-005](reports/ROADMAP-MULTISTORE-RECOVERY.md)
+passes coordinated actual SQL/VM/VL/encrypted-journal/evidence/key restoration
+for two controlled workspaces/sites. Full SQL fingerprints, exact store values,
+originals/evidence and newer trusted access/holds verify; sessions/credentials
+are revoked and quarantine remains. One required race test/five phases, frozen
+compile/vet, artifacts/source/signatures and owned cleanup pass. This advances
+the bounded technical G2 scope; local-auth fixtures, same-host temporary custody
+and manual quiescence do not establish G0–G6 exit or operational release.
+Next: PostgreSQL17 physical base-backup/WAL replay, then HA/fencing/disconnected
+signed lifecycle and remaining deterministic capabilities. Sentinel untouched.
+
+15 November installed identity qualification:
+[ROADMAP-IDENTITY-004](reports/OIDC-INSTALLED-ACCEPTANCE.md) fixes insecure OIDC
+discovery/redirect transport and false successful logout after SQL failure.
+Real Keycloak26.4.7/HTTPS/non-owner PostgreSQL17.11/current-authority/browser
+qualification passes11 integrated groups/seven browser flows, plus25 scoped
+races, exact source/build/private-evidence and owned cleanup. These are controlled
+technical G2 advances; Keycloak start-dev/H2, ephemeral trust and owner SQL
+mutations do not certify production identity, MFA/AD/LDAP or human acceptance.
+IdP disable blocks new login but leaves existing eight-hour app sessions subject
+to local current authorization/expiry/logout. No G0–G6 exit is claimed. Next:
+coordinated actual originals/keys/SQL/VM/VL recovery, then HA/PITR/signed offline
+lifecycle and remaining deterministic capabilities. Sentinel remains untouched.
+
+15 November installed qualification: [ROADMAP-INSTALLED-003](reports/ROADMAP-INSTALLED-LOOP.md)
+now passes the actual9-stage Telegraf/HTTPS/SQL/VM monitoring loop, Linux outage/
+WAL replay and interrupted COMMIT recovery, full platform database restore/
+reconciliation and real-API operator browser scopes. Immutable source/build and
+cleanup evidence retain their controlled technical boundaries. Earlier
+unexecuted/failed records below remain historical. Sanad is the user-designated
+installation/operator/reviewer; exact estate/IdP/gateway details and separate
+review remain open. These results advance G1/G2 implementation qualification;
+no G0–G6 exit, human/production acceptance, full multi-store recovery or missing
+capability is declared complete.
+
+15 November dashboard/code reconciliation: [DASH-UI-001](reports/DASHBOARD-UI-UX-AUDIT.md#roadmap-and-code-recheck--15-november-2026) implements fixed directory/service/collection/response/infrastructure destinations under Command center, preserving eight primary modes. B-09/B-25 usability is extended; UI-008/UI-009 remain missing and UI-010 partial. UI-007 shared-view definitions/lifecycle exist, superseding older queue text describing their code as absent; installed acceptance remains open. Fixture evidence does not close G0–G6 or replace the supported-estate/detection/identity/recovery queue below.
+
 Current policy: [ADR-011](ARCHITECTURE_DECISIONS.md#adr-011--ai-free-product-and-principal-engineering-guidance) supersedes optional AI scope. All detection, investigation and automation remain deterministic; F-030/B-39/AUT-011/AUT-012 are historical, excluded entries. Use the [project-status index](PROJECT-STATUS.md) and current source to reconcile older schema/count snapshots before selecting work. The current user-authorized task defines execution scope.
 
-14 November source audit: the [current decision view](PROJECT_GAP_AUDIT.md) confirms 309 catalogue rows (59 implemented foundations, 73 partial, 177 missing); full-scope qualification remains open for every row. Migration 021 is present, but [schema-020 Go backup/recovery checks conflict with schema-021 SQL gates](RECOVERY_SCHEMA_COMPATIBILITY.md). This documentation review ran no test suite or live qualification.
+14 November historical source audit: the [decision snapshot](PROJECT_GAP_AUDIT.md) recorded 309 catalogue rows (59 implemented foundations, 73 partial, 177 missing) and a schema-020 Go/schema-021 SQL recovery conflict. Subsequent [recovery compatibility work](RECOVERY_SCHEMA_COMPATIBILITY.md) supersedes that implementation blocker; current Go/SQL admission requires the complete schema030 migration set. The 15 November catalogue recheck counts 59 implemented, 78 partial and 172 missing; complete multi-store recovery and full-scope qualification remain open. The original audit ran no test suite or live qualification.
 
 14 November counter-rate increment: optional independently approved monotonic uint64 rates now share exact rational live/backtest decisions, preserve raw counter/delta/interval evidence and disclose null first/reset/stale baselines. Guided authoring and report verification retain the existing current-authority boundaries. [Runbook](METRIC_COUNTER_RATES.md), Consolidated verification is pending (`../artifacts/verification/counter-rates-021.json`); [scoped browser evidence](../artifacts/verification/counter-rates-browser-021.json). No dependency or migration is introduced. Real units/device resets, installed transport/store/SQL/browser, G1 and production qualification remain open.
 

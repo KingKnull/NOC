@@ -21,7 +21,10 @@ Core services are self-hosted. Production qualification remains open.
 | Frontend | React/TypeScript/Vite and existing console components | Dashboard, explorer, sources, rules, saved searches and investigation controls |
 
 PostgreSQL migration **023** adds `log_records` and immutable
-`log_record_history`. The central database compatibility contract is schema 23.
+`log_record_history`. The current central database compatibility contract is
+schema30 with the complete ordered migration ledger; see
+[recovery compatibility](../RECOVERY_SCHEMA_COMPATIBILITY.md). Migration023 is
+the historical introduction of log metadata, not the current installation schema.
 Log metadata stays outside generic operational collection endpoints.
 
 ## Acceptance boundaries
@@ -49,7 +52,7 @@ does not enforce indexed deletion. See [architecture](ARCHITECTURE.md) and the
 - [Detection catalogue and coverage requirements](DETECTION-RULES.md)
 - [Security](SECURITY.md) and [retention](RETENTION.md)
 - [Deployment](DEPLOYMENT.md) and [backup/restore](BACKUP-RESTORE.md)
-- [API](API.md) and [troubleshooting](TROUBLESHOOTING.md)
+- [OpenAPI contract](../../api/openapi.json) and [log visibility/field guidance](SEARCH.md#pagination-and-total-counts)
 - [Acceptance contracts](../LOG_INTELLIGENCE_ACCEPTANCE.md)
 
 Every verification result applies to its recorded source and environment. Browser

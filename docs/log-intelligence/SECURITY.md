@@ -37,3 +37,20 @@ Offline signing uses Ed25519 and the existing `internal/evidence` key readers/ha
 These controls detect content alteration against trusted encrypted envelopes or independently retained digest/signing references. They do not prove source truthfulness, malicious intent, honest initial selection, unimplemented source telemetry coverage or WORM immutability. Host/database administrators and a fully compromised runtime with the decryption key remain trusted infrastructure boundaries. Protected local files do not survive host/volume loss without a separately qualified backup/replication policy.
 
 Current API authorization, download auditing, in-flight revocation, holds, scoped SQL/RLS, secure export behavior and restore release must be checked through their actual platform paths. A filesystem library call receiving a forged `Scope` is not a replacement for current application authorization. Production claims require the installed isolation, source, storage, restart/outage and independent-custody acceptance evidence.
+
+## Originating-session continuity
+
+Slow log search, patterns, analytics, original/evidence reads, incident context,
+rule health and backend-health responses reauthenticate the originating session
+cookie after external work and retain current membership/site/audience checks.
+A second valid session for the same user does not revive a logged-out or expired
+request. Durable export downloads recheck that original session before each
+chunk alongside the existing export owner, job, fingerprint and current scope.
+Already-authorized bytes cannot be recalled; revocation stops remaining chunks
+and leaves an incomplete declared body. The response check and socket write
+are not an atomic authentication guarantee.
+
+The [15 November recheck](../reports/NON-SENTINEL-ROADMAP-RECHECK.md) retains
+logout/expiry/replacement-session failure reproductions and passing scoped race
+regressions. Those fixture checks do not qualify installed OIDC/PostgreSQL
+revocation or production operation. No new identity system or API format applies.

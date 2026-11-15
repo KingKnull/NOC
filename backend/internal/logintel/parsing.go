@@ -36,6 +36,7 @@ type RedactionRule struct {
 }
 
 var syslogSeverity = []string{"emergency", "alert", "critical", "error", "warning", "notice", "info", "debug"}
+var goDefaultSlogHeader = regexp.MustCompile(`(?s)^([0-9]{4}/[0-9]{2}/[0-9]{2}) ([0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]{1,6})?) (DEBUG|INFO|WARN|ERROR) (.+)$`)
 
 // Normalize retains exact source bytes separately from searchable text. Parse
 // failures remain searchable with explicit status; invalid admission is rejected.
@@ -80,6 +81,17 @@ func Normalize(raw []byte, opts NormalizeOptions) (Event, error) {
 			e.IngestionMetadata["parse_error"] = err.Error()
 		}
 	} else {
+		if matched, err := parseClickHouseText(&e, string(trimmed), opts); matched {
+			if err != nil {
+				e.ParseStatus = "failed"
+				e.IngestionMetadata["parse_error"] = err.Error()
+			}
+		} else if matched, err := parseGoDefaultSlog(&e, string(trimmed), opts); matched {
+			if err != nil {
+				e.ParseStatus = "failed"
+				e.IngestionMetadata["parse_error"] = err.Error()
+			}
+		}
 		if bytes.HasPrefix(trimmed, []byte("Start-Date:")) || bytes.HasPrefix(trimmed, []byte("Log started on:")) {
 			header := strings.SplitN(string(trimmed), "\n", 2)[0]
 			_, value, _ := strings.Cut(header, ":")
@@ -111,6 +123,42 @@ func Normalize(raw []byte, opts NormalizeOptions) (Event, error) {
 		return Event{}, err
 	}
 	return e, nil
+}
+
+// The standard Go slog handler delegates its local date/time prefix to log's
+// standard logger. Only its explicit canonical levels carry severity here;
+// message keywords, the configured source name and transport peer are not host
+// or level evidence.
+func parseGoDefaultSlog(e *Event, text string, opts NormalizeOptions) (bool, error) {
+	parts := goDefaultSlogHeader.FindStringSubmatch(text)
+	if parts == nil {
+		return false, nil
+	}
+	e.ParserName = "go-default-slog"
+	e.Message = parts[4]
+	level := strings.ToLower(parts[3])
+	if level == "warn" {
+		level = "warning"
+	}
+	for code, name := range syslogSeverity {
+		if level == name {
+			e.Severity, e.SeverityCode = name, code
+		}
+	}
+	e.StructuredFields["log.level"] = parts[3]
+	e.IngestionMetadata["severity_basis"] = "explicit_application_level"
+	stamp := parts[1] + " " + parts[2]
+	at, err := time.ParseInLocation("2006/01/02 15:04:05.999999", stamp, opts.Location)
+	if err != nil || at.Year() < 1970 || at.Year() > 9999 {
+		e.IngestionMetadata["timestamp_status"] = "invalid"
+		e.IngestionMetadata["original_timestamp"] = stamp
+		return true, errors.New("invalid Go default slog timestamp")
+	}
+	e.Timestamp = at.UTC()
+	e.IngestionMetadata["timestamp_status"] = "parsed"
+	e.IngestionMetadata["timezone_inferred"] = opts.Location.String()
+	e.ParseStatus = "parsed"
+	return true, nil
 }
 
 func decodeLogObject(raw []byte) (map[string]any, error) {
@@ -314,7 +362,7 @@ func RedactEvent(e *Event, rules []RedactionRule) error {
 			}
 			return false
 		}
-		for field, value := range map[string]*string{"message": &e.Message, "raw_message": &e.RawMessage, "user_name": &e.UserName, "hostname": &e.Hostname, "source_ip": &e.SourceIP, "destination_ip": &e.DestinationIP} {
+		for field, value := range map[string]*string{"message": &e.Message, "raw_message": &e.RawMessage, "user_name": &e.UserName, "hostname": &e.Hostname, "application": &e.Application, "source_ip": &e.SourceIP, "destination_ip": &e.DestinationIP} {
 			if selected(field) {
 				*value = re.ReplaceAllString(*value, rule.Replacement)
 			}

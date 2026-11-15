@@ -1,0 +1,124 @@
+import { test, expect, type Page } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
+import { navigation } from "../src/navigation";
+
+const workspace = "00000000-0000-0000-0000-000000000001";
+const actor = "00000000-0000-0000-0000-000000000010";
+const record = "00000000-0000-0000-0000-000000000101";
+const artifactDir = process.env.NOC_DASHBOARD_AUDIT_DIR || "../artifacts/dashboard-audit";
+const collections = ["asset_service_links", "monitoring_templates", "inventory_candidates", "assets", "services", "alerts", "incidents", "problems", "maintenance", "runbooks", "handovers", "connectors", "notifications", "policies", "oncall_schedules", "notification_routes"];
+
+export async function dashboardFixture(page: Page) {
+  const now = new Date().toISOString();
+  const row = { id: record, kind: "alerts", version: 1, summary: "Fixture: distribution uplink requires an owner", name: "", site: "Tripoli", state: "firing", severity: "critical", priority: "", owner: "", service: "", created_at: now, updated_at: now, observed_at: "", last_seen: "", acknowledged: false, ack_deadline_at: "", delivery_state: "", ack_state: "", recipient_name: "", routing: "", evidence_status: "not_observed", next_update_at: "", commander_name: "" };
+  const group = (items: unknown[] = [], total = items.length) => ({ total, items, limit: 8, more_available: total > items.length });
+  const summary = { workspace_id: workspace, workspace_state: "active", as_of: now, site_scope: ["Tripoli"], recent_window_seconds: 900, impact_model: "recorded_service_context_only", measurement_note: "Browser fixture: recorded context does not prove impact.", groups: {
+    priority_alerts: group([row], 1201), unacknowledged: group([row], 1201), unowned: group([row], 1201), overdue_acknowledgements: group(), failed_pages: group(), stale_collectors: group(), major_incidents: group(), service_health: group(), recent_changes: group(),
+  } };
+  const snapshot = { workspace_id: workspace, workspace_name: "Dashboard audit fixture", workspace_state: "active", workspace_version: 1, cursor: "fixture:1", server_time: now, training_data: true, counts: Object.fromEntries(collections.map(kind => [kind, kind === "assets" ? 1500 : kind === "services" ? 250 : 0])), ...Object.fromEntries(collections.map(kind => [kind, []])) };
+  const calls: string[] = [];
+  await page.route("**/api/v1/**", route => {
+    const url = new URL(route.request().url());
+    calls.push(url.pathname);
+    if (url.pathname.endsWith("/auth/config")) return route.fulfill({ json: { mode: "local", development: true, training_data: true, version: "0.1.0" } });
+    if (url.pathname.endsWith("/me")) return route.fulfill({ json: { id: actor, username: "fixture", name: "Fixture reviewer", csrf_token: "fixture", workspaces: [{ id: workspace, name: "Dashboard audit fixture", role: "lead", sites: ["Tripoli"], state: "active" }] } });
+    if (url.pathname.endsWith("/snapshot")) return route.fulfill({ json: snapshot });
+    if (url.pathname.endsWith("/stream")) return route.fulfill({ contentType: "text/event-stream", body: "event: ready\ndata: {}\n\n" });
+    if (url.pathname.endsWith("/command-center")) return route.fulfill({ json: summary });
+    if (url.pathname.endsWith("/platform/health")) return route.fulfill({ json: {} });
+    if (url.pathname.endsWith("/lifecycle")) return route.fulfill({ json: { id: workspace, name: "Dashboard audit fixture", state: "active", version: 1, state_reason: "Fixture", updated_at: now } });
+    if (url.pathname.endsWith("/sentinel")) return route.fulfill({ json: { enabled: false, agents: [], enrollments: [], configurations: [] } });
+    if (collections.some(kind => url.pathname.endsWith(`/${kind}`))) return route.fulfill({ json: { items: [], next_cursor: "" } });
+    return route.fulfill({ status: 403, json: { message: "Fixture: this data source is unavailable to this reviewer." } });
+  });
+  return { calls, summary, snapshot };
+}
+
+for (const destination of navigation) {
+  test(`audit ${destination.label}: desktop and mobile empty/unavailable states`, async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", error => errors.push(error.message));
+    await dashboardFixture(page);
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await page.goto(`/?workspace=${workspace}&view=${destination.id}`);
+    // Retention requires a whole-workspace admin/auditor; this fixture is scoped.
+    if (destination.id === "retention") {
+      await expect(page.locator("h1")).toContainText("Command center");
+      return;
+    }
+    await expect(page.locator("h1")).toContainText(destination.label);
+    await expect(page.getByLabel("Loading operational state")).toHaveCount(0);
+    await page.evaluate(() => document.fonts.ready);
+    await page.screenshot({ path: `${artifactDir}/screens/${destination.id}-desktop.png`, fullPage: true });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect.poll(() => page.locator(".sidebar").evaluate(node => node.getBoundingClientRect().right)).toBeLessThanOrEqual(0);
+    await page.screenshot({ path: `${artifactDir}/screens/${destination.id}-mobile.png`, fullPage: true });
+    const reflow = await page.evaluate(() => ({ width: innerWidth, content: document.documentElement.scrollWidth, outside: [...document.querySelectorAll("main *")].filter(node => node.getBoundingClientRect().right > innerWidth + 1).slice(0, 8).map(node => ({ tag: node.tagName, class: node.className, right: node.getBoundingClientRect().right })) }));
+    expect(reflow.content, JSON.stringify(reflow)).toBeLessThanOrEqual(reflow.width + 1);
+    const accessibility = await new AxeBuilder({ page }).analyze();
+    expect(accessibility.violations.filter(v => ["critical", "serious"].includes(v.impact || ""))).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+}
+
+test("directory links use full scoped counts, preserve history and open the wallboard", async ({ page }) => {
+  const { calls } = await dashboardFixture(page);
+  await page.goto(`/?workspace=${workspace}&view=dashboards`);
+  await expect(page.getByRole("region", { name: "Dashboard directory", exact: true })).toBeVisible();
+  await page.locator(".dashboard-card").filter({ hasText: "Which services need review?" }).click();
+  await expect(page).toHaveURL(/view=service_dashboard/);
+  await expect(page.locator(".dashboard-metric").filter({ hasText: "Registered services" })).toContainText("250");
+  await expect(page.locator(".dashboard-metric").filter({ hasText: "Registered assets" })).toContainText("1,500");
+  await expect(page.getByRole("region", { name: "Faults for impact assessment" })).toContainText("Showing 1 of 1,201 matching records");
+  expect(calls.some(path => /\/(service_dashboard|dashboards)$/.test(path))).toBe(false);
+  await page.goBack();
+  await expect(page).toHaveURL(/view=dashboards/);
+  await page.getByRole("button", { name: "Open operations wallboard", exact: true }).last().click();
+  await expect(page.getByRole("dialog", { name: "Operations wallboard" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Open operations wallboard", exact: true }).last()).toBeFocused();
+});
+
+test("foreign summaries and failed refreshes clear dashboard records while the directory remains usable", async ({ page }) => {
+  const { summary } = await dashboardFixture(page);
+  let result: unknown = summary;
+  await page.route("**/command-center", route => result ? route.fulfill({ json: result }) : route.fulfill({ status: 403, json: { message: "Access revoked" } }));
+  await page.goto(`/?workspace=${workspace}&view=response_dashboard`);
+  await expect(page.locator(".dashboard-records")).toContainText("Fixture: distribution uplink");
+  result = { ...summary, workspace_id: "foreign-workspace" };
+  await page.getByRole("button", { name: "Refresh", exact: true }).click();
+  // Snapshot cursor need not change for an operator-triggered refresh.
+  await expect(page.getByRole("heading", { name: "Dashboard evidence unavailable" })).toBeVisible();
+  await expect(page.locator(".dashboard-records")).toHaveCount(0);
+  result = null;
+  await page.goto(`/?workspace=${workspace}&view=dashboards`);
+  await expect(page.getByRole("heading", { name: "Dashboard evidence unavailable" })).toBeVisible();
+  await expect(page.locator(".dashboard-card")).toHaveCount(11);
+});
+
+test("missing attention stays unknown and a future clock is explicit", async ({ page }) => {
+  const { summary } = await dashboardFixture(page);
+  await page.route("**/command-center", route => route.fulfill({ json: { ...summary, groups: {}, as_of: new Date(Date.now() + 120_000).toISOString() } }));
+  await page.goto(`/?workspace=${workspace}&view=response_dashboard`);
+  await expect(page.getByText("Snapshot clock needs validation", { exact: true })).toBeVisible();
+  await expect(page.locator(".dashboard-metric").first()).toContainText("Unavailable count");
+  await expect(page.getByText("No matching records in your permitted scope.", { exact: false })).toHaveCount(0);
+});
+
+test("dashboard reflow, RTL, light theme and keyboard actions stay accessible at 320px", async ({ page }) => {
+  await dashboardFixture(page);
+  await page.setViewportSize({ width: 320, height: 900 });
+  await page.goto(`/?workspace=${workspace}&view=dashboards`);
+  await expect(page.locator(".dashboard-card")).toHaveCount(11);
+  await page.getByRole("button", { name: /Switch theme/ }).click();
+  await page.getByRole("button", { name: /Switch layout direction/ }).click();
+  await expect(page.locator(".app-shell")).toHaveAttribute("dir", "rtl");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+  const link = page.locator(".dashboard-card").filter({ hasText: "Where are signals missing?" });
+  await link.focus(); await link.press("Enter");
+  await expect(page).toHaveURL(/view=collection_dashboard/);
+  const a11y = await new AxeBuilder({ page }).analyze();
+  expect(a11y.violations).toEqual([]);
+  await page.screenshot({ path: `${artifactDir}/screens/collection-light-rtl-320.png`, fullPage: true });
+});

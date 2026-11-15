@@ -4,7 +4,7 @@ import type { Membership } from "./api";
 import { canReadWorkspace, navigation, visibleDestinations, type View } from "./navigation";
 
 export type SortKey = "priority" | "age" | "owner" | "updated" | "deadline" | "id";
-export type ConsoleLocation = { workspace: string; view: View; search: string; filter: string; sort: SortKey; record: string; cursor: string; trail: string[]; panelWidth: number };
+export type ConsoleLocation = { workspace: string; view: View; search: string; filter: string; sort: SortKey; record: string; cursor: string; trail: string[]; panelWidth: number; dashboard?: string };
 export function consoleAuthorityKey(actor: string, workspace: string, member: Membership | undefined): string {
   return JSON.stringify([actor, workspace, member?.role ?? null, member?.state ?? null, member?.sites ?? null]);
 }
@@ -15,7 +15,7 @@ export function investigationWidth(value: number): number { return Number.isFini
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const validCursor = (value: string) => value === "" || uuid.test(value) || /^q1\.[A-Za-z0-9_-]{1,4093}$/.test(value);
 const trailBudget = 6000;
-const noRecords: View[] = ["audit", "platform", "quarantine", "lifecycle", "retention", "reports", "monitoring_templates", "metrics", "logs"];
+const noRecords: View[] = ["audit", "platform", "quarantine", "lifecycle", "retention", "reports", "monitoring_templates", "metrics", "logs", "dashboards", "service_dashboard", "collection_dashboard", "response_dashboard", "infrastructure", "custom_dashboards"];
 export const recordCollection = (view: View) => noRecords.includes(view) ? null : view === "overview" ? "alerts" : view;
 export function validSort(view: View, sort: string): SortKey {
   const choices = ["priority", "age", "owner", "updated", "id", ...(recordCollection(view) === "alerts" ? ["deadline"] : [])];
@@ -49,17 +49,19 @@ export function readConsoleLocation(query: string, members: Membership[]): Conso
   const trail = params.get("trail") ? params.get("trail")!.split(",").map((value) => value === "_" ? "" : value) : [];
   return {
     workspace: member?.id || "", view,
+    ...(requestedScope && view === "custom_dashboards" && uuid.test(params.get("dashboard") || "") ? { dashboard: params.get("dashboard")! } : {}),
     search: requestedScope ? boundedSearch(params.get("q") || "") : "",
     filter: requestedScope ? validFilter(view, params.get("filter") || "all") : "all",
-    sort: requestedScope ? validSort(view, params.get("sort") || (uuid.test(cursor) ? "id" : "priority")) : "priority",
+    sort: requestedScope && recordCollection(view) ? validSort(view, params.get("sort") || (uuid.test(cursor) ? "id" : "priority")) : "priority",
     record: requestedScope && recordCollection(view) && uuid.test(record) ? record : "",
     cursor: requestedScope && recordCollection(view) && validCursor(cursor) ? cursor : "",
-    trail: requestedScope && cursor && validCursor(cursor) && trail.length <= 100 && cursor.length + trail.join(",").length <= trailBudget && trail.every(validCursor) ? trail : [],
+    trail: requestedScope && recordCollection(view) && cursor && validCursor(cursor) && trail.length <= 100 && cursor.length + trail.join(",").length <= trailBudget && trail.every(validCursor) ? trail : [],
     panelWidth: params.has("panel_width") && /^\d{3}$/.test(params.get("panel_width") || "") ? investigationWidth(Number(params.get("panel_width"))) : 420,
   };
 }
 export function consoleQuery(state: ConsoleLocation): string {
   const params = new URLSearchParams({ workspace: state.workspace, view: state.view });
+  if (state.view === "custom_dashboards" && uuid.test(state.dashboard || "")) params.set("dashboard", state.dashboard!);
   if (state.search) params.set("q", state.search);
   if (state.filter !== "all") params.set("filter", state.filter);
   if (recordCollection(state.view)) params.set("sort", state.sort);
@@ -141,6 +143,7 @@ export function useConsoleLocation(members: Membership[]) {
       return true;
     },
     select: (record: string) => commit({ ...current.current, record }, "push"),
+    selectDashboard: (dashboard: string) => commit({ ...current.current, view: "custom_dashboards", dashboard: uuid.test(dashboard) ? dashboard : undefined, record: "", cursor: "", trail: [] }, "push"),
     open: (view: View, record: string) => {
       views.current.set(key(current.current), current.current);
       const next = views.current.get(`${current.current.workspace}:${view}`) || { ...current.current, view, search: "", filter: "all", cursor: "", trail: [] };

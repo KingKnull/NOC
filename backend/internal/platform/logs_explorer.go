@@ -50,7 +50,7 @@ func (s *Server) logPatterns(w http.ResponseWriter, r *http.Request) {
 		seenCursors[page.NextCursor] = true
 		req.Cursor = page.NextCursor
 	}
-	if _, err = s.logCurrent(ctx, p, m); err != nil {
+	if _, err = s.logCurrent(ctx, r, p, m); err != nil {
 		failure(w, err)
 		return
 	}
@@ -111,7 +111,7 @@ func (s *Server) tailLogs(w http.ResponseWriter, r *http.Request) {
 		if e != nil || current.ID != p.ID {
 			return
 		}
-		if _, e = s.logCurrent(ctx, current, m); e != nil {
+		if _, e = s.logCurrent(ctx, r, current, m); e != nil {
 			return
 		}
 		now := time.Now().UTC()
@@ -130,7 +130,7 @@ func (s *Server) tailLogs(w http.ResponseWriter, r *http.Request) {
 		if e != nil || current.ID != p.ID {
 			return
 		}
-		if _, e = s.logCurrent(ctx, current, m); e != nil {
+		if _, e = s.logCurrent(ctx, r, current, m); e != nil {
 			return
 		}
 		for i := range result.Events {

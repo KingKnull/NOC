@@ -33,6 +33,20 @@ Destination validation must address redirects and DNS rebinding; a string-prefix
 
 Use local OIDC/MFA and verified issuer/subject. Explicitly approve AD/LDAP group-to-role mappings; default unmatched identities receive no operational scope. Mutation and support-grant permissions cannot be expanded by request fields.
 
+Production OIDC configuration requires credential-free HTTPS issuer,
+authorization, token and JWKS URLs without fragments; issuer queries are
+forbidden. Discovery and server-side redirects retain the same HTTPS policy,
+trusted CA verification and bounded request time. Development may explicitly use
+HTTP. Account enrollment matches both issuer and subject, never username alone.
+
+Application sessions currently last eight hours. Each request rechecks local
+user activity and current workspace role/site membership; expiry and persisted
+logout end the session. Logout must report a database failure before clearing
+the cookie. Disabling an IdP account blocks new authentication but does not
+automatically revoke an existing application session. Directory federation,
+provider MFA policy and back-channel revocation require separate commissioning
+and qualification; do not claim their acceptance from local permission checks.
+
 Emergency accounts use local approved custody, narrow scopes, monitored invocation and retrospective review. Recovery through the administrative host does not create an unprotected network backdoor. Privileged sessions in v1 have named actor, exact target/purpose, deadline, approval where required and recorded/audited activity according to policy.
 
 ## Signing and supply chain

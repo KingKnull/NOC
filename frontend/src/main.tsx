@@ -9,6 +9,7 @@ import "./typography.css";
 import "./command-palette.css";
 import "./operations-wallboard.css";
 import "./console-usability.css";
+import "./dashboard-workspace.css";
 import "./flow-investigation.css";
 import "./discovery.css";
 import "./sentinel.css";

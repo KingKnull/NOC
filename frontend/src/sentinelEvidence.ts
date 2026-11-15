@@ -37,7 +37,18 @@ export type SentinelLogAccounting = {
   unclean_restarts: string; uncertain: boolean;
   last_block?: SentinelLogBoundary; last_gap?: SentinelLogIssue; last_oversized?: SentinelLogIssue;
 };
-export type SentinelLogHealth = { observed_at: string; state: string; queue: SentinelQueue; captured: number; acknowledged: number; input_states: Record<string, string>; accounting?: SentinelLogAccounting };
+export const sentinelLogIssueLabels = {
+  admission_backpressure: "Admission blocked by queue capacity",
+  collection_unconfirmed: "Poll outcome unconfirmed",
+  copytruncate_or_rewrite: "File truncation or rewrite observed",
+  file_checkpoint_or_source_unavailable: "File checkpoint or source unavailable",
+  file_rotation_scan_limit: "File rotation scan limit reached",
+  journal_cursor_or_access_unavailable: "Journal cursor or access unavailable",
+  oversized_record: "Oversized record observed",
+  spool_integrity_failure: "Queue integrity failure",
+} as const;
+export type SentinelLogInputObservation = { state: "pending" | "available" | "attention"; observed_at?: string; issues?: (keyof typeof sentinelLogIssueLabels)[] };
+export type SentinelLogHealth = { observed_at: string; state: string; queue: SentinelQueue; captured: number; acknowledged: number; input_states: Record<string, string>; input_status?: { format: 1; inputs: Record<string, SentinelLogInputObservation> }; accounting?: SentinelLogAccounting };
 const logInput = (v: unknown): v is string => typeof v === "string" && v.length > 0 && new TextEncoder().encode(v).length <= 128 && !/[\p{Cc}]/u.test(v);
 const offset = (v: unknown): v is string => unsigned(v) && BigInt(v) <= 9223372036854775807n;
 const logIssue = (v: unknown, oversized: boolean) => record(v) && date(v.at) && logInput(v.input_id) &&
@@ -59,7 +70,21 @@ export function sentinelLogHealthCurrent(v: unknown): v is SentinelLogHealth {
     v.queue.capacity_accounting === undefined && v.queue.typed_capacity_accounting === undefined &&
     [v.captured, v.acknowledged].every(n => typeof n === "number" && Number.isSafeInteger(n) && n >= 0) &&
     record(v.input_states) && Object.keys(v.input_states).length <= 32 && Object.entries(v.input_states).every(([key, state]) => logInput(key) && ["available", "input_unavailable"].includes(String(state))) &&
-    (v.accounting === undefined || sentinelLogAccountingCurrent(v.accounting));
+    (v.accounting === undefined || sentinelLogAccountingCurrent(v.accounting)) && sentinelLogInputStatusCurrent(v);
+}
+function sentinelLogInputStatusCurrent(v: Record<string, unknown>): boolean {
+  if (v.input_status === undefined) return true;
+  const detail = v.input_status;
+  if (!record(detail) || detail.format !== 1 || Object.keys(detail).some(key => !["format", "inputs"].includes(key)) || !record(detail.inputs) || !record(v.input_states) || Object.keys(detail.inputs).length !== Object.keys(v.input_states).length) return false;
+  return Object.entries(detail.inputs).every(([key, item]) => {
+    if (!logInput(key) || !Object.hasOwn(v.input_states as object, key) || !record(item) || Object.keys(item).some(key => !["state", "observed_at", "issues"].includes(key))) return false;
+    const issues = item.issues === undefined ? [] : item.issues;
+    if (!Array.isArray(issues) || issues.length > 8 || !issues.every((code, index) => typeof code === "string" && Object.hasOwn(sentinelLogIssueLabels, code) && (index === 0 || code > issues[index - 1]))) return false;
+    if (item.state === "pending") return item.observed_at === undefined && issues.length === 0 && (v.input_states as Record<string, unknown>)[key] === "input_unavailable";
+    if (!["available", "attention"].includes(String(item.state)) || !date(item.observed_at) || !item.observed_at.endsWith("Z") || Date.parse(item.observed_at) > Date.parse(String(v.observed_at))) return false;
+    if (issues.includes("admission_backpressure") && record(v.queue) && v.queue.state === "ready") return false;
+    return item.state === "available" ? issues.length === 0 && (v.input_states as Record<string, unknown>)[key] === "available" : issues.length > 0 && (v.input_states as Record<string, unknown>)[key] === "input_unavailable";
+  });
 }
 export function sentinelCapacityAccountingCurrent(v: unknown): v is SentinelCapacityAccounting {
   return record(v) && v.format === 1 && v.scope === "metric_samples" && date(v.since) &&
@@ -83,6 +108,8 @@ export function sentinelQueueCurrent(v: unknown, scope: "metric" | "typed" = "me
 }
 
 export type SentinelAgent = {
+	transport_authentication?: "mtls" | "token"; transport_revision?: number; transport_token_fingerprint?: string;
+	transport_proposal?: SentinelTransportProposal;
   id: string; workspace_id: string; site: string; asset_id: string; source_id: string;
   hostname: string; state: string; certificate_sha256: string; certificate_expires_at: string;
   desired_config_revision: string; desired_config_sha256: string;
@@ -94,6 +121,24 @@ export type SentinelAgent = {
   reported_records_queue?: SentinelQueue;
   reported_logs?: SentinelLogHealth;
 };
+export type SentinelTransportProposal = {
+  id: string; authentication: "mtls" | "token"; token_sha256: string; expected_revision: number;
+  reason: string; state: "proposed" | "approved"; proposed_by: string; created_at: string; expires_at: string;
+  approved_by?: string; approved_at?: string;
+};
+export function sentinelTransportCurrent(v: unknown): boolean {
+  if (!record(v)) return false;
+  if (v.transport_authentication === undefined) return v.transport_revision === undefined && v.transport_proposal === undefined && v.transport_token_fingerprint === undefined;
+  if (!["mtls", "token"].includes(String(v.transport_authentication)) || typeof v.transport_revision !== "number" || !Number.isSafeInteger(v.transport_revision) || v.transport_revision < 0 || v.transport_revision > 10000 ||
+    (v.transport_authentication === "token" ? !hash(v.transport_token_fingerprint) || v.transport_revision < 1 : v.transport_token_fingerprint !== undefined && v.transport_token_fingerprint !== "")) return false;
+  const p = v.transport_proposal;
+  if (p === undefined) return v.transport_revision === 0 && v.transport_authentication === "mtls";
+  return record(p) && id(p.id) && ["mtls", "token"].includes(String(p.authentication)) && (p.authentication === "token" ? hash(p.token_sha256) : p.token_sha256 === "") &&
+    typeof p.expected_revision === "number" && Number.isSafeInteger(p.expected_revision) && p.expected_revision >= 0 && p.expected_revision < 10000 &&
+    text(p.reason, 4000) && id(p.proposed_by) && date(p.created_at) && date(p.expires_at) && Date.parse(p.expires_at) > Date.parse(p.created_at) &&
+    (p.state === "proposed" ? p.expected_revision === v.transport_revision && p.approved_by === undefined && p.approved_at === undefined :
+      p.state === "approved" && p.expected_revision + 1 === v.transport_revision && p.authentication === v.transport_authentication && p.token_sha256 === (v.transport_token_fingerprint || "") && id(p.approved_by) && p.approved_by !== p.proposed_by && date(p.approved_at));
+}
 export type SentinelCertificate = {
   id: string; workspace_id: string; agent_id: string; asset_id: string; source_id: string; site: string;
   generation: string; previous_sha256: string; certificate_sha256: string; state: string;
@@ -121,6 +166,7 @@ export type SentinelSnapshot = {
 export function sentinelAgentCurrent(v: unknown, workspace: string): v is SentinelAgent {
   if (!record(v) || !id(v.id) || v.workspace_id !== workspace || !text(v.site, 128) || !id(v.asset_id) || !id(v.source_id) || !text(v.hostname) || !["active", "revoked"].includes(String(v.state)) || !hash(v.certificate_sha256) || !date(v.certificate_expires_at) || !date(v.created_at) || !rev(v.desired_config_revision) || !hash(v.desired_config_sha256)) return false;
   if (![v.last_contact_at, v.last_observed_at, v.last_sample_at].every(optionalDate)) return false;
+  if (!sentinelTransportCurrent(v)) return false;
   if (v.reported_queue !== undefined && !sentinelQueueCurrent(v.reported_queue)) return false;
   if (v.reported_records_queue !== undefined && !sentinelQueueCurrent(v.reported_records_queue, "typed")) return false;
   if (v.reported_logs !== undefined && !sentinelLogHealthCurrent(v.reported_logs)) return false;

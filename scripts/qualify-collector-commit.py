@@ -99,7 +99,7 @@ def validate_stages(stages, run_id, manifest, started_at, finished_at, telegraf_
                  and pre.get('inputs') == 'synthetic two-metric file; installed Telegraf disk WAL and HTTPS output',
                  'installed collector and separate process scope required')
     LOOP.require(db.get('non_owner') is True and db.get('superuser') is False and db.get('bypass_rls') is False
-                 and db.get('schema_version') == 21 and LOOP.integer(db.get('server_version_num'), 170000, 179999)
+                 and LOOP.current_database_profile(db) and LOOP.integer(db.get('server_version_num'), 170000, 179999)
                  and LOOP.identifier(db.get('requester_id')) and LOOP.identifier(db.get('reviewer_id'))
                  and db['requester_id'] != db['reviewer_id'], 'non-owner PostgreSQL/separate approval required')
     collector = en.get('collector', {})

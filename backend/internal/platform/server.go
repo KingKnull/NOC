@@ -29,6 +29,7 @@ type Server struct {
 	Store                    *Store
 	Auth                     *Auth
 	Provider                 *oidc.Provider
+	OIDCClient               *http.Client
 	OAuth                    *oauth2.Config
 	Telemetry                TelemetryStore
 	Logs                     *LogRuntime
@@ -66,11 +67,7 @@ func NewServer(ctx context.Context, cfg Config, store *Store, auth *Auth) (*Serv
 		return nil, err
 	}
 	if cfg.AuthMode == "oidc" {
-		parsed, err := url.Parse(cfg.OIDCIssuer)
-		if err != nil || parsed.Host == "" || (!cfg.Dev && parsed.Scheme != "https") {
-			return nil, fmt.Errorf("OIDC issuer must use HTTPS outside development")
-		}
-		s.Provider, err = oidc.NewProvider(ctx, cfg.OIDCIssuer)
+		s.Provider, s.OIDCClient, err = discoverOIDC(ctx, cfg)
 		if err != nil {
 			return nil, err
 		}
@@ -157,7 +154,10 @@ func NewServer(ctx context.Context, cfg Config, store *Store, auth *Auth) (*Serv
 			return
 		}
 		cookie, _ := r.Cookie("noc_session")
-		_ = s.Auth.Logout(r.Context(), cookie.Value)
+		if err := s.Auth.Logout(r.Context(), cookie.Value); err != nil {
+			failure(w, err)
+			return
+		}
 		http.SetCookie(w, &http.Cookie{Name: "noc_session", Path: "/", MaxAge: -1, HttpOnly: true, Secure: !cfg.Dev, SameSite: http.SameSiteLaxMode})
 		respond(w, 200, Object{"ok": true})
 	})
@@ -175,6 +175,14 @@ func NewServer(ctx context.Context, cfg Config, store *Store, auth *Auth) (*Serv
 	s.mux.HandleFunc("POST /api/v1/workspaces/{ws}/shared-views/{id}/{action}", s.sharedViews)
 	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/shared-views/{id}/history", s.sharedViewHistory)
 	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/command-center", s.commandCenter)
+	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/dashboard-widgets", s.dashboardWidgetCapabilities)
+	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/dashboards", s.dashboards)
+	s.mux.HandleFunc("POST /api/v1/workspaces/{ws}/dashboards", s.dashboards)
+	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/dashboards/{id}", s.dashboards)
+	s.mux.HandleFunc("PATCH /api/v1/workspaces/{ws}/dashboards/{id}", s.dashboards)
+	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/dashboards/{id}/data", s.dashboardData)
+	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/dashboards/{id}/history", func(w http.ResponseWriter, r *http.Request) { r.SetPathValue("action", "history"); s.dashboards(w, r) })
+	s.mux.HandleFunc("POST /api/v1/workspaces/{ws}/dashboards/{id}/{action}", s.dashboards)
 	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/alerts/{id}/response", s.alertResponseContext)
 	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/alerts/{id}/network", func(w http.ResponseWriter, r *http.Request) {
 		r.SetPathValue("kind", "alerts")
@@ -485,6 +493,8 @@ func (s *Server) oidcCallback(w http.ResponseWriter, r *http.Request) {
 		problem(w, 404, "not_found", "OIDC is not configured.")
 		return
 	}
+	ctx, cancel := context.WithTimeout(oidc.ClientContext(r.Context(), s.OIDCClient), 15*time.Second)
+	defer cancel()
 	state := r.URL.Query().Get("state")
 	cookie, err := r.Cookie("noc_oidc_state")
 	if err != nil || state == "" || cookie.Value != state {
@@ -496,7 +506,7 @@ func (s *Server) oidcCallback(w http.ResponseWriter, r *http.Request) {
 		problem(w, 403, "invalid_state", "Sign-in state expired.")
 		return
 	}
-	token, err := s.OAuth.Exchange(r.Context(), r.URL.Query().Get("code"), oauth2.VerifierOption(saved.Verifier))
+	token, err := s.OAuth.Exchange(ctx, r.URL.Query().Get("code"), oauth2.VerifierOption(saved.Verifier))
 	if err != nil {
 		problem(w, 401, "identity_error", "The identity exchange failed.")
 		return
@@ -506,7 +516,7 @@ func (s *Server) oidcCallback(w http.ResponseWriter, r *http.Request) {
 		problem(w, 401, "identity_error", "Identity token missing.")
 		return
 	}
-	verified, err := s.Provider.Verifier(&oidc.Config{ClientID: s.Config.OIDCClientID}).Verify(r.Context(), raw)
+	verified, err := s.Provider.Verifier(&oidc.Config{ClientID: s.Config.OIDCClientID}).Verify(ctx, raw)
 	if err != nil || verified.Nonce != saved.Nonce {
 		problem(w, 401, "identity_error", "Identity verification failed.")
 		return
@@ -537,7 +547,13 @@ func (s *Server) collection(w http.ResponseWriter, r *http.Request) {
 	}
 	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
 	options := PageOptions{Limit: limit, Cursor: r.URL.Query().Get("cursor"), Query: r.URL.Query().Get("q"), Status: r.URL.Query().Get("status"), Site: r.URL.Query().Get("site"), Severity: r.URL.Query().Get("severity"), AllowedSites: m.Sites}
-	for _, key := range []string{"owner_id","priority","rule_id","group"} { values:=r.URL.Query()[key];if len(values)>1 || len(r.URL.Query().Get(key))>256 {problem(w,400,"invalid_request","Invalid repeated or oversized queue refinement.");return} }
+	for _, key := range []string{"owner_id", "priority", "rule_id", "group"} {
+		values := r.URL.Query()[key]
+		if len(values) > 1 || len(r.URL.Query().Get(key)) > 256 {
+			problem(w, 400, "invalid_request", "Invalid repeated or oversized queue refinement.")
+			return
+		}
+	}
 	options.OwnerID, options.Priority, options.RuleID, options.Group = r.URL.Query().Get("owner_id"), r.URL.Query().Get("priority"), r.URL.Query().Get("rule_id"), r.URL.Query().Get("group")
 	if options.OwnerID == "me" {
 		options.OwnerID = p.ID

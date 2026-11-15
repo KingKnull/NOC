@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -50,11 +51,28 @@ func (s *Server) sentinelNative(ctx context.Context, t *Tx, r *http.Request) (Ob
 	if err := s.sentinelAvailable(); err != nil {
 		return nil, err
 	}
-	fingerprint, err := s.Sentinel.Authority.Verify(r.TLS, r.PathValue("id"), t.WS, t.now)
-	if err != nil {
+	if r.TLS == nil || r.TLS.Version < tls.VersionTLS13 {
 		return nil, errSentinelIdentity
 	}
 	agent, err := t.sentinelGet(ctx, "sentinel_agents", r.PathValue("id"))
+	if err != nil {
+		return nil, errSentinelIdentity
+	}
+	var fingerprint string
+	switch sentinelTransportMode(agent) {
+	case "mtls":
+		if len(r.Header.Values("Authorization")) != 0 {
+			return nil, errSentinelIdentity
+		}
+		fingerprint, err = s.Sentinel.Authority.Verify(r.TLS, r.PathValue("id"), t.WS, t.now)
+	case "token":
+		if err = sentinelTransportToken(r, agent); err != nil {
+			return nil, err
+		}
+		_, fingerprint, err = s.Sentinel.Authority.VerifyRetainedCertificate(Str(agent, "_certificate_pem"), r.PathValue("id"), t.WS, t.now)
+	default:
+		return nil, errSentinelIdentity
+	}
 	if err != nil || Str(agent, "certificate_sha256") != fingerprint {
 		return nil, errSentinelIdentity
 	}
@@ -191,8 +209,23 @@ func (s *Server) sentinelEnroll(w http.ResponseWriter, r *http.Request) {
 	respond(w, 200, response)
 }
 func (s *Server) sentinelHeartbeat(w http.ResponseWriter, r *http.Request) {
+	query, queryErr := url.ParseQuery(r.URL.RawQuery)
+	for name, values := range query {
+		if name != "log_input_status" || len(values) != 1 || values[0] != "1" {
+			queryErr = errSentinelInput
+		}
+	}
+	if queryErr != nil {
+		sentinelFailure(w, errSentinelInput)
+		return
+	}
+	negotiated := query.Get("log_input_status") == "1"
+	limit := 16 << 10
+	if negotiated {
+		limit = 32 << 10
+	}
 	var request sentinel.HeartbeatRequest
-	if sentinelDecode(r, &request, 16<<10) != nil || request.ProtocolVersion != 1 || !sentinel.IsUUID(request.ProducerID) || request.BootID != "" && !sentinel.IsUUID(request.BootID) || request.ObservedAt.IsZero() || request.Queue.Events < 0 || request.Queue.Bytes < 0 || request.Queue.MaxEvents < 1 || request.Queue.MaxEvents > 100000 || request.Queue.Events > request.Queue.MaxEvents || request.Queue.MaxBytes < 8<<20 || request.Queue.MaxBytes > 16<<30 || request.Queue.Bytes > request.Queue.MaxBytes {
+	if sentinelDecode(r, &request, limit) != nil || request.ProtocolVersion != 1 || !sentinel.IsUUID(request.ProducerID) || request.BootID != "" && !sentinel.IsUUID(request.BootID) || request.ObservedAt.IsZero() || request.Queue.Events < 0 || request.Queue.Bytes < 0 || request.Queue.MaxEvents < 1 || request.Queue.MaxEvents > 100000 || request.Queue.Events > request.Queue.MaxEvents || request.Queue.MaxBytes < 8<<20 || request.Queue.MaxBytes > 16<<30 || request.Queue.Bytes > request.Queue.MaxBytes {
 		sentinelFailure(w, errSentinelInput)
 		return
 	}
@@ -206,7 +239,7 @@ func (s *Server) sentinelHeartbeat(w http.ResponseWriter, r *http.Request) {
 		sentinelFailure(w, errSentinelInput)
 		return
 	}
-	if request.Logs != nil && (request.Logs.Validate() != nil || request.Logs.Queue.CapacityAccounting != nil || request.Logs.Queue.TypedCapacityAccounting != nil) {
+	if request.Logs != nil && (request.Logs.Validate() != nil || request.Logs.Queue.CapacityAccounting != nil || request.Logs.Queue.TypedCapacityAccounting != nil || request.Logs.InputStatus != nil && !negotiated) {
 		sentinelFailure(w, errSentinelInput)
 		return
 	}
@@ -261,7 +294,7 @@ func (s *Server) sentinelHeartbeat(w http.ResponseWriter, r *http.Request) {
 			agent["reported_records_queue"] = request.RecordsQueue
 		}
 		if request.Logs != nil {
-			if request.Logs.ObservedAt.After(t.now.Add(2*time.Minute)) || !sentinelLogAccountingFollows(request.Logs.Accounting, agent["reported_logs"], t.now) {
+			if request.Logs.ObservedAt.After(t.now.Add(2*time.Minute)) || !sentinelLogAccountingFollows(request.Logs.Accounting, agent["reported_logs"], t.now) || !sentinelLogInputStatusFollows(request.Logs, agent["reported_logs"]) {
 				return errSentinelInput
 			}
 			row, e := t.sentinelApprovedConfiguration(r.Context(), agent, request.AppliedConfigRevision, request.AppliedConfigSHA256)
@@ -285,6 +318,9 @@ func (s *Server) sentinelHeartbeat(w http.ResponseWriter, r *http.Request) {
 				if !permitted[id] {
 					return errSentinelInput
 				}
+			}
+			if request.Logs.InputStatus != nil && len(request.Logs.InputStates) != len(permitted) {
+				return errSentinelInput
 			}
 			agent["reported_logs"] = request.Logs
 		}
@@ -324,6 +360,9 @@ func (s *Server) sentinelHeartbeat(w http.ResponseWriter, r *http.Request) {
 			return err
 		}
 		response = sentinel.HeartbeatResponse{AgentID: Str(agent, "id"), State: "active", ReceivedAt: t.now.UTC(), DesiredConfigRevision: Str(agent, "desired_config_revision"), DesiredConfigSHA256: Str(agent, "desired_config_sha256")}
+		if negotiated {
+			response.LogInputStatusFormat = 1
+		}
 		return nil
 	})
 	if err != nil {

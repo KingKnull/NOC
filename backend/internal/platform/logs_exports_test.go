@@ -424,3 +424,48 @@ func TestLogExportDownloadStopsWhenAuthorityRevokesMidStream(t *testing.T) {
 		t.Fatal("stream did not stop with incomplete transport body", w.Code, w.writes, w.Body.Len(), declared)
 	}
 }
+
+func TestLogExportDownloadStopsWhenOriginatingSessionEndsMidStream(t *testing.T) {
+	for _, change := range []string{"logout", "expired", "replacement_session"} {
+		t.Run(change, func(t *testing.T) {
+			f, source, token, now := newExportFixture(t)
+			message := "service " + strings.Repeat("x", 60000)
+			for i := 0; i < 5; i++ {
+				exportIngest(t, f, source, token, fmt.Sprintf("session-chunk-%d", i), message, now.Add(time.Duration(i-6)*time.Second))
+			}
+			job := exportCreate(t, f, exportRequest(now, "json"), "session-stream-revoke")
+			if err := f.s.logExportCycle(context.Background(), CoreWorkspace); err != nil {
+				t.Fatal(err)
+			}
+			r := httptest.NewRequest("GET", exportTestBase+"/"+Str(job, "id")+"/download", nil)
+			r.AddCookie(f.cookie)
+			w := &revokeExportWriter{ResponseRecorder: httptest.NewRecorder(), revoke: func() {
+				if change == "expired" {
+					f.auth.mu.Lock()
+					hash := HashToken(f.cookie.Value)
+					session := f.auth.Sessions[hash]
+					session.Expires = time.Now().Add(-time.Second)
+					f.auth.Sessions[hash] = session
+					f.auth.mu.Unlock()
+					return
+				}
+				if err := f.auth.Logout(context.Background(), f.cookie.Value); err != nil {
+					t.Fatal(err)
+				}
+				if change == "replacement_session" {
+					f.auth.mu.Lock()
+					user := f.auth.Users[f.user.ID]
+					f.auth.mu.Unlock()
+					if _, _, err := f.auth.CreateSession(context.Background(), user); err != nil {
+						t.Fatal(err)
+					}
+				}
+			}}
+			f.s.ServeHTTP(w, r)
+			declared, _ := strconv.Atoi(w.Header().Get("Content-Length"))
+			if w.Code != 200 || w.writes != 1 || w.Body.Len() >= declared || w.Body.Len() != 256<<10 {
+				t.Fatal("ended originating session retained download authority", w.Code, w.writes, w.Body.Len(), declared)
+			}
+		})
+	}
+}

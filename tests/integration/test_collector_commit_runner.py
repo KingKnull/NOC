@@ -83,7 +83,7 @@ def fixture():
         {'telegraf': 'Telegraf 1.40.3 SYNTHETIC', 'telegraf_sha256': LOOP.sha('SYNTHETIC binary'),
          'api_topology': 'separate test executable process with actual API/domain code',
          'inputs': 'synthetic two-metric file; installed Telegraf disk WAL and HTTPS output'},
-        {'non_owner': True, 'superuser': False, 'bypass_rls': False, 'schema_version': 21,
+        {'non_owner': True, 'superuser': False, 'bypass_rls': False, 'schema_version': LOOP.required_database_schema(), 'schema_versions': list(range(1, LOOP.required_database_schema()+1)),
          'server_version_num': 170011, 'requester_id': requester, 'reviewer_id': reviewer}, enrollment,
         {'cycles': cycles, 'value_relative_tolerance': 1e-12, 'value_absolute_tolerance': 1e-12},
         {'production_ready': False, 'full_g1_accepted': False, 'api_processes_started': 5, 'api_processes_reaped': 5,
@@ -105,6 +105,15 @@ class CommitEvidence(unittest.TestCase):
     def test_complete_synthetic_fixture(self):
         stages, args = fixture()
         RUNNER.validate_stages(stages, *args)
+
+    def test_old_or_incomplete_database_ledger_never_qualifies(self):
+        current = LOOP.required_database_schema()
+        for version, ledger in ((21, list(range(1, 22))),
+                                (current, list(range(2, current + 1))),
+                                (current, [True] + list(range(2, current + 1))),
+                                (current + 1, list(range(1, current + 2))),
+                                (current, None)):
+            self.reject(lambda s: s[1]['detail'].update(schema_version=version, schema_versions=ledger))
 
     def test_wrong_source_clock_or_fabricated_freshness_rejected(self):
         self.reject(lambda s: s[3]['detail']['cycles'][0]['after_failure'].update(last_seen='2026-11-14T10:00:03Z'))

@@ -14,8 +14,11 @@ from pathlib import Path
 import subprocess
 import tempfile
 
+from smoke_support import current_database_schema, smoke_cli
+
 ROOT = Path(__file__).resolve().parents[1]
-CLI = ROOT / "bin/nocctl"
+CLI = smoke_cli()
+CURRENT_SCHEMA = current_database_schema()
 env = {k: v for k,v in os.environ.items() if not k.startswith("NOC_")}
 checks = []
 
@@ -56,7 +59,7 @@ with tempfile.TemporaryDirectory(prefix="noc-preservation-smoke-") as temporary:
     originals,current=[],[]
     for n in (1,2):
         w=dict(id=ident(n),name=f"Fixture preserved domain {n}",state="active",version=1,archived_at="",retention_until="")
-        payload=dict(schema_version=1,database_schema=21,installation_id=ident(10),capture_id=ident(20+n),captured_at=earlier,captured_by=ident(30+n),reason="Synthetic metadata only",source_cursor=5,workspace=w,members=[dict(user_id=ident(30+n),identity_hash=sha(f"identity-{n}".encode()),active=True,role="admin",sites=[])],credentials=[],policies=[],holds=[],runs=[],history=[],ledger=[])
+        payload=dict(schema_version=1,database_schema=CURRENT_SCHEMA,installation_id=ident(10),capture_id=ident(20+n),captured_at=earlier,captured_by=ident(30+n),reason="Synthetic metadata only",source_cursor=5,workspace=w,members=[dict(user_id=ident(30+n),identity_hash=sha(f"identity-{n}".encode()),active=True,role="admin",sites=[])],credentials=[],policies=[],holds=[],runs=[],history=[],ledger=[])
         raw=sign("noc.retention-checkpoint",payload,"checkpoint")
         (checkpoint_directory/f"{ident(n)}.json").write_bytes(raw)
         originals.append(w)
@@ -68,8 +71,8 @@ with tempfile.TemporaryDirectory(prefix="noc-preservation-smoke-") as temporary:
     tool=tool_directory/"pg_restore"
     tool.write_text('#!/bin/sh\n[ "$1" = --list ] && [ "$2" = /proc/self/fd/3 ] || exit 2\nIFS= read -r data < /proc/self/fd/3\n[ "$data" = PGDMPSYNTHETIC_METADATA_FIXTURE_NOT_A_DATABASE_BACKUP ] || exit 3\n')
     tool.chmod(0o700)
-    backup=dict(schema_version=1,kind="noc.logical-backup-source",id=ident(40),installation_id=ident(10),database_schema=21,database="synthetic_original",cluster_id="1",postgresql_version=170000,wal_at_snapshot="0/A",started_at=earlier,completed_at=completed,captured_by="offline_fixture",archive_sha256=sha(archive),archive_size=len(archive),workspaces=originals,data=dict(schema_sha256=sha(b"schema fixture"),tables=[dict(name="workspaces",rows=2,sha256=sha(b"raw row fixture"))]))
-    installation=dict(schema_version=1,kind="noc.installation-recovery-source",id=ident(41),installation_id=ident(10),database_schema=21,captured_at=earlier,captured_by="offline_fixture",reason="Synthetic current metadata",workspaces=current)
+    backup=dict(schema_version=1,kind="noc.logical-backup-source",id=ident(40),installation_id=ident(10),database_schema=CURRENT_SCHEMA,database="synthetic_original",cluster_id="1",postgresql_version=170000,wal_at_snapshot="0/A",started_at=earlier,completed_at=completed,captured_by="offline_fixture",archive_sha256=sha(archive),archive_size=len(archive),workspaces=originals,data=dict(schema_sha256=sha(b"schema fixture"),tables=[dict(name="workspaces",rows=2,sha256=sha(b"raw row fixture"))]))
+    installation=dict(schema_version=1,kind="noc.installation-recovery-source",id=ident(41),installation_id=ident(10),database_schema=CURRENT_SCHEMA,captured_at=earlier,captured_by="offline_fixture",reason="Synthetic current metadata",workspaces=current)
     bRaw,iRaw=sign("noc.logical-backup-manifest",backup,"backup"),sign("noc.installation-recovery-manifest",installation,"installation")
     bPath,iPath=directory/"backup-manifest.json",root/"installation.json"
     bPath.write_bytes(bRaw);iPath.write_bytes(iRaw)
@@ -92,7 +95,7 @@ with tempfile.TemporaryDirectory(prefix="noc-preservation-smoke-") as temporary:
     verify_args[verify_args.index("--expected-sha256")+1]=sha(pRaw)
     run("preservation-verify",*verify_args)
     pOrigins=[*origins,"--preservation-manifest",preservation_path,"--preservation-key",keys["preservation"][1],"--expected-preservation-sha256",sha(pRaw)]
-    inspection=dict(schema_version=1,kind="noc.current-content-restore-check",scope=capture["scope"],preservation_sha256=sha(pRaw),installation_manifest_sha256=sha(iRaw),inspection=dict(id=ident(42),schema_version=1,kind="noc.logical-restore-check",backup_id=ident(40),backup_sha256=sha(bRaw),installation_id=ident(10),database_schema=21,target_database="synthetic_isolated",target_cluster_id="1",checked_at=at,checked_by="offline_fixture_no_restore",tables=1,data_verified=True,restore_executed=False,release_supported=False),current_snapshot_verified=True,release_supported=False)
+    inspection=dict(schema_version=1,kind="noc.current-content-restore-check",scope=capture["scope"],preservation_sha256=sha(pRaw),installation_manifest_sha256=sha(iRaw),inspection=dict(id=ident(42),schema_version=1,kind="noc.logical-restore-check",backup_id=ident(40),backup_sha256=sha(bRaw),installation_id=ident(10),database_schema=CURRENT_SCHEMA,target_database="synthetic_isolated",target_cluster_id="1",checked_at=at,checked_by="offline_fixture_no_restore",tables=1,data_verified=True,restore_executed=False,release_supported=False),current_snapshot_verified=True,release_supported=False)
     inspection_source,inspection_path=root/"inspection-source.json",root/"inspection.json"
     inspection_source.write_bytes(canonical(inspection))
     run("preservation-restore-seal","--source",inspection_source,"--key",keys["inspection"][0],"--output",inspection_path,*pOrigins)
@@ -128,5 +131,15 @@ with tempfile.TemporaryDirectory(prefix="noc-preservation-smoke-") as temporary:
         run(command,succeeds=False,contains="required")
         run(command,"unexpected",succeeds=False,contains="positional")
     checks.append("six command help/required argument/positional denial paths")
+    for schema in sorted({21, CURRENT_SCHEMA - 1, CURRENT_SCHEMA + 1} - {CURRENT_SCHEMA}):
+        changed = copy.deepcopy(capture)
+        changed["backup"]["database_schema"] = schema
+        capture_path.write_bytes(canonical(changed))
+        denied = root / f"schema-{schema}-denied.json"
+        bad_seal = seal_args.copy()
+        bad_seal[bad_seal.index("--output") + 1] = denied
+        run("preservation-seal", *bad_seal, succeeds=False)
+        assert not denied.exists()
+    checks.append("obsolete/future complete backup schema denied without preservation publication")
 
-print(json.dumps(dict(status="passed",checks=checks,fixture_signed_by="OpenSSL Ed25519 with separate trust keys",archive_toc_stub_used=True,pg_dump_executed=False,database_restore_executed=False,encryption_executed=False,full_held_content_recovery_verified=False,protected_custody_verified=False,release_supported=False),indent=2))
+print(json.dumps(dict(status="passed",checks=checks,database_schema=CURRENT_SCHEMA,cli_sha256=sha(CLI.read_bytes()),fixture_signed_by="OpenSSL Ed25519 with separate trust keys",archive_toc_stub_used=True,pg_dump_executed=False,database_restore_executed=False,encryption_executed=False,full_held_content_recovery_verified=False,protected_custody_verified=False,release_supported=False),indent=2))

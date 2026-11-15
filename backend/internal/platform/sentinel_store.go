@@ -137,6 +137,10 @@ func (t *Tx) sentinelPut(ctx context.Context, table string, row Object, expected
 }
 func sentinelPublic(row Object) Object {
 	safe := Clone(row)
+	if Str(row, "certificate_sha256") != "" && Str(row, "agent_id") == "" {
+		safe["transport_authentication"] = sentinelTransportMode(row)
+		safe["transport_revision"] = sentinelTransportRevision(row)
+	}
 	for key := range safe {
 		if strings.HasPrefix(key, "_") {
 			delete(safe, key)
@@ -150,6 +154,11 @@ func (t *Tx) sentinelRecord(ctx context.Context, actor, action, table string, ro
 	}
 	if err := t.Audit(ctx, actor, action, Str(row, "id"), Object{"site": row["site"], "agent_id": row["agent_id"], "asset_id": row["asset_id"], "state": row["state"], "sha256": row["sha256"], "revision": row["revision"]}); err != nil {
 		return err
+	}
+	if strings.HasPrefix(action, "sentinel.transport.") {
+		if err := t.Audit(ctx, actor, action+".profile", Str(row, "id"), Object{"site": row["site"], "authentication": sentinelTransportMode(row), "transport_revision": sentinelTransportRevision(row), "proposal": row["transport_proposal"]}); err != nil {
+			return err
+		}
 	}
 	return t.Change(ctx, table, Str(row, "id"), Str(row, "site"))
 }

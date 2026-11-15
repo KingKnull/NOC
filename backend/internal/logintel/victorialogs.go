@@ -567,15 +567,55 @@ func (v *VictoriaLogs) Analytics(ctx context.Context, request SearchRequest, buc
 		return Analytics{}, ErrSearchBudget
 	}
 	out := Analytics{Complete: true, AsOf: request.AsOf, Timeline: []AnalyticsBucket{}, SeverityTimeline: []SeverityBucket{}}
-	out.TotalEvents, err = v.exactCount(ctx, filter, searchParameters(request))
+	// One aggregate response owns both the volume and its severity breakdown.
+	// A receipt cutoff does not freeze index visibility: older received events
+	// can still be indexed between two independent requests during backlog replay.
+	severityRows, err := v.queryRows(ctx, filter+" | stats by (_time:"+strconv.FormatInt(int64(bucket/time.Second), 10)+"s,severity) count_uniq(event_id) as total | sort by (_time,severity) limit 4519", 4519, searchParameters(request))
 	if err != nil {
 		return out, err
 	}
+	totals := map[time.Time]int{}
+	severities := map[string]int{}
+	seen := map[string]bool{}
+	for _, row := range severityRows {
+		stamp, e := time.Parse(time.RFC3339Nano, row["_time"])
+		count, e2 := strconv.Atoi(row["total"])
+		key := stamp.UTC().Format(time.RFC3339Nano) + "/" + row["severity"]
+		if e != nil || e2 != nil || count < 0 || seen[key] || stamp.Before(request.From.Truncate(bucket)) || !stamp.Before(request.To) || !stamp.Equal(stamp.Truncate(bucket)) || out.TotalEvents+count < out.TotalEvents {
+			return out, ErrBackendUnavailable
+		}
+		switch row["severity"] {
+		case "emergency", "alert", "critical", "error", "warning", "notice", "info", "debug", "unknown":
+		default:
+			return out, ErrBackendUnavailable
+		}
+		seen[key] = true
+		totals[stamp] += count
+		severities[row["severity"]] += count
+		out.TotalEvents += count
+		out.SeverityTimeline = append(out.SeverityTimeline, SeverityBucket{Timestamp: stamp, Severity: row["severity"], Count: count})
+	}
+	for stamp, count := range totals {
+		out.Timeline = append(out.Timeline, AnalyticsBucket{Timestamp: stamp, Count: count})
+	}
+	sort.Slice(out.Timeline, func(i, j int) bool { return out.Timeline[i].Timestamp.Before(out.Timeline[j].Timestamp) })
+	out.Severities = []AnalyticsCount{}
+	for severity, count := range severities {
+		out.Severities = append(out.Severities, AnalyticsCount{Value: severity, Count: count})
+	}
+	sort.Slice(out.Severities, func(i, j int) bool {
+		if out.Severities[i].Count != out.Severities[j].Count {
+			return out.Severities[i].Count > out.Severities[j].Count
+		}
+		return out.Severities[i].Value < out.Severities[j].Value
+	})
+	out.CriticalEvents = severities["critical"] + severities["alert"] + severities["emergency"]
+	out.WarningEvents = severities["warning"]
 	out.EventsPerSecond = float64(out.TotalEvents) / request.To.Sub(request.From).Seconds()
 	for _, spec := range []struct {
 		field  string
 		target *[]AnalyticsCount
-	}{{"source_name", &out.Sources}, {"hostname", &out.Hosts}, {"severity", &out.Severities}, {"event_category", &out.Categories}, {"application", &out.Applications}, {"source_ip", &out.SourceIPs}, {"destination_ip", &out.DestinationIPs}} {
+	}{{"source_name", &out.Sources}, {"hostname", &out.Hosts}, {"event_category", &out.Categories}, {"application", &out.Applications}, {"source_ip", &out.SourceIPs}, {"destination_ip", &out.DestinationIPs}} {
 		rows, e := v.queryRows(ctx, filter+" | stats by ("+spec.field+") count_uniq(event_id) as total | sort by (total desc,"+spec.field+") limit 21", 21, searchParameters(request))
 		if e != nil {
 			return out, e
@@ -590,56 +630,6 @@ func (v *VictoriaLogs) Analytics(ctx context.Context, request SearchRequest, buc
 				*spec.target = append(*spec.target, AnalyticsCount{row[spec.field], count})
 			}
 		}
-		if spec.field == "severity" {
-			for _, item := range *spec.target {
-				if item.Value == "critical" || item.Value == "alert" || item.Value == "emergency" {
-					out.CriticalEvents += item.Count
-				}
-				if item.Value == "warning" {
-					out.WarningEvents += item.Count
-				}
-			}
-		}
-	}
-	rows, err := v.queryRows(ctx, filter+" | stats by (_time:"+strconv.FormatInt(int64(bucket/time.Second), 10)+"s) count_uniq(event_id) as total | sort by (_time) limit 502", 502, searchParameters(request))
-	if err != nil {
-		return out, err
-	}
-	for _, row := range rows {
-		stamp, e := time.Parse(time.RFC3339Nano, row["_time"])
-		count, e2 := strconv.Atoi(row["total"])
-		if e != nil || e2 != nil || count < 0 {
-			return out, ErrBackendUnavailable
-		}
-		out.Timeline = append(out.Timeline, AnalyticsBucket{stamp, count})
-	}
-	// Severity is normalized at ingestion to the nine supported levels. Bound
-	// result rows, then reconcile every bucket against the independent total.
-	severityRows, err := v.queryRows(ctx, filter+" | stats by (_time:"+strconv.FormatInt(int64(bucket/time.Second), 10)+"s,severity) count_uniq(event_id) as total | sort by (_time,severity) limit 4519", 4519, searchParameters(request))
-	if err != nil {
-		return out, err
-	}
-	totals := map[time.Time]int{}
-	seen := map[string]bool{}
-	for _, row := range severityRows {
-		stamp, e := time.Parse(time.RFC3339Nano, row["_time"])
-		count, e2 := strconv.Atoi(row["total"])
-		key := row["_time"] + "/" + row["severity"]
-		if e != nil || e2 != nil || count < 0 || seen[key] {
-			return out, ErrBackendUnavailable
-		}
-		seen[key] = true
-		totals[stamp] += count
-		out.SeverityTimeline = append(out.SeverityTimeline, SeverityBucket{Timestamp: stamp, Severity: row["severity"], Count: count})
-	}
-	for _, row := range out.Timeline {
-		if totals[row.Timestamp] != row.Count {
-			return out, ErrBackendUnavailable
-		}
-		delete(totals, row.Timestamp)
-	}
-	if len(totals) > 0 {
-		return out, ErrBackendUnavailable
 	}
 	return out, nil
 }

@@ -7,6 +7,8 @@ import (
 	"os"
 	"testing"
 	"time"
+
+	"noc.local/platform/internal/dbschema"
 )
 
 // Actual Go encoding, normalization and MemoryStore accounting interoperability.
@@ -94,9 +96,13 @@ func TestMonitoringLoopEvidenceFixtureInteroperability(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	versions := make([]int, dbschema.Current)
+	for i := range versions {
+		versions[i] = i + 1
+	}
 	details := []Object{
 		{"telegraf": "Telegraf 1.40.3 fixture", "telegraf_sha256": HashToken("fixture binary"), "store_metrics_sha256": HashToken("fixture metrics"), "store": "actual authenticated VictoriaMetrics HTTP endpoint", "profile": "disposable controlled-component lab"},
-		{"database": "noc_loop_fixture00001", "runtime_role": "noc_loop_runtime_fixture00001", "non_owner": true, "superuser": false, "bypass_rls": false, "identity_scope": "separate fixture identities; no IdP qualification", "server_version_num": 170001, "schema_version": 21, "requester_id": BootstrapUser, "reviewer_id": reviewer},
+		{"database": "noc_loop_fixture00001", "runtime_role": "noc_loop_runtime_fixture00001", "non_owner": true, "superuser": false, "bypass_rls": false, "identity_scope": "separate fixture identities; no IdP qualification", "server_version_num": 170001, "schema_version": dbschema.Current, "schema_versions": versions, "requester_id": BootstrapUser, "reviewer_id": reviewer},
 		{"connector_id": connector, "asset_id": asset, "collector": definition, "policy": policy, "rule": rule, "tls": "trusted ephemeral lab certificate; verification enabled", "test_overrides": Object{"interval_seconds": 2, "flush_seconds": 1, "ca_path": "ephemeral lab CA"}, "configuration_sha256": HashToken("fixture applied config"), "exported_configuration_sha256": HashToken("fixture exported config"), "baseline_batch_sha256": frames[0]["batch_json_sha256"]},
 		{"alert": alert, "notification": notice, "gateway_requests": 1},
 		{"serialized_batch_hash": frames[3]["batch_json_sha256"], "repeats": 3, "before_sample_at": stamp(9), "after_sample_at": stamp(9), "occurrences": 1, "notifications": 1, "before_heartbeat_at": stamp(9), "after_heartbeat_at": stamp(9), "before_detector_sha256": HashToken("fixture state"), "after_detector_sha256": HashToken("fixture state"), "frames_before": 4, "frames_after": 7, "admission": Object{"policy": capacity, "policy_sha256": capacity.hash(), "sample_cost": 2, "byte_cost": len(Marshal(batch(9, 503))), "before": before, "reservations": reservations}},

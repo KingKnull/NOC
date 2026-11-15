@@ -2,13 +2,17 @@
 import hashlib
 import json
 import os
+import copy
 from pathlib import Path
 import subprocess
 import tempfile
 from datetime import datetime, timezone
 
+from smoke_support import current_database_schema, smoke_cli
+
 ROOT = Path(__file__).resolve().parents[1]
-CLI = ROOT / "bin/nocctl"
+CLI = smoke_cli()
+CURRENT_SCHEMA = current_database_schema()
 checks = []
 env = {k: v for k, v in os.environ.items() if not k.startswith("NOC_")}
 
@@ -34,7 +38,7 @@ with tempfile.TemporaryDirectory(prefix="noc-recovery-smoke-") as temporary:
     uid = "10000000-0000-4000-8000-000000000001"
     h = hashlib.sha256(b"synthetic binding for signing smoke").hexdigest()
     payload = dict(schema_version=1, kind="noc.installation-recovery-source", id=uid,
-                   installation_id=uid, database_schema=21, captured_at=at,
+                   installation_id=uid, database_schema=CURRENT_SCHEMA, captured_at=at,
                    captured_by="offline-smoke", reason="Synthetic signing smoke only",
                    workspaces=[dict(id=uid, name="Synthetic", state="active", version=1,
                                     archived_at="", retention_until="", checkpoint_sha256=h,
@@ -70,6 +74,15 @@ with tempfile.TemporaryDirectory(prefix="noc-recovery-smoke-") as temporary:
         run(command, "--directory", root, "unexpected", succeeds=False,
             contains="positional")
     checks.append("seven command help/required argument/positional denial paths")
+    for schema in sorted({21, CURRENT_SCHEMA - 1, CURRENT_SCHEMA + 1} - {CURRENT_SCHEMA}):
+        changed = copy.deepcopy(payload)
+        changed["database_schema"] = schema
+        source.write_text(json.dumps(changed))
+        denied = root / f"schema-{schema}-denied.json"
+        run("installation-seal", "--source", source, "--key", private,
+            "--output", denied, succeeds=False, contains="invalid complete installation source")
+        assert not denied.exists()
+    checks.append("obsolete/future full installation schema denied without publication")
     source.write_text('{"schema_version":1,' + json.dumps(payload)[1:])
     run("installation-seal", "--source", source, "--key", private,
         "--output", root / "ambiguous.json", succeeds=False, contains="duplicate")
@@ -77,5 +90,7 @@ with tempfile.TemporaryDirectory(prefix="noc-recovery-smoke-") as temporary:
     checks.append("ambiguous duplicate-key source denied without artifact publication")
 
 print(json.dumps({"status": "passed", "checks": checks,
+                  "database_schema": CURRENT_SCHEMA,
+                  "cli_sha256": hashlib.sha256(CLI.read_bytes()).hexdigest(),
                   "database_capture_executed": False, "restore_executed": False,
                   "release_supported": False}, indent=2))

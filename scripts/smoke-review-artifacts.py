@@ -13,8 +13,11 @@ from pathlib import Path
 import subprocess
 import tempfile
 
+from smoke_support import current_database_schema, smoke_cli
+
 ROOT = Path(__file__).resolve().parents[1]
-CLI = ROOT / "bin/nocctl"
+CLI = smoke_cli()
+CURRENT_SCHEMA = current_database_schema()
 env = {k: v for k, v in os.environ.items() if not k.startswith("NOC_")}
 checks = []
 
@@ -74,7 +77,7 @@ with tempfile.TemporaryDirectory(prefix="noc-review-smoke-") as temporary:
     for n in (1, 2):
         workspace = dict(id=ident(n), name=f"Fixture domain {n}", state="active", version=1,
                          archived_at="", retention_until="")
-        payload = dict(schema_version=1, database_schema=21, installation_id=ident(10), capture_id=ident(20+n),
+        payload = dict(schema_version=1, database_schema=CURRENT_SCHEMA, installation_id=ident(10), capture_id=ident(20+n),
                        captured_at=earlier, captured_by=ident(30+n), reason="Synthetic current checkpoint",
                        source_cursor=5, workspace=workspace, members=[dict(user_id=ident(30+n),
                        identity_hash=sha(f"identity-{n}".encode()), active=True, role="admin", sites=[])],
@@ -87,12 +90,12 @@ with tempfile.TemporaryDirectory(prefix="noc-review-smoke-") as temporary:
         original_workspaces.append(workspace)
     data = dict(schema_sha256=sha(b"schema fixture"), tables=[dict(name="workspaces", rows=2, sha256=sha(b"original rows"))])
     backup = dict(schema_version=1, kind="noc.logical-backup-source", id=ident(40), installation_id=ident(10),
-                  database_schema=21, database="synthetic_original", cluster_id="1", postgresql_version=170000,
+                  database_schema=CURRENT_SCHEMA, database="synthetic_original", cluster_id="1", postgresql_version=170000,
                   wal_at_snapshot="0/A", started_at=earlier, completed_at=earlier, captured_by="offline_fixture",
                   archive_sha256=sha(b"NOT A DATABASE BACKUP"), archive_size=100,
                   workspaces=original_workspaces, data=data)
     installation = dict(schema_version=1, kind="noc.installation-recovery-source", id=ident(41),
-                        installation_id=ident(10), database_schema=21, captured_at=earlier,
+                        installation_id=ident(10), database_schema=CURRENT_SCHEMA, captured_at=earlier,
                         captured_by="offline_fixture", reason="Synthetic installation metadata",
                         workspaces=current_workspaces)
     backup_raw, installation_raw = sign("noc.logical-backup-manifest", backup, "backup"), sign("noc.installation-recovery-manifest", installation, "installation")
@@ -101,7 +104,7 @@ with tempfile.TemporaryDirectory(prefix="noc-review-smoke-") as temporary:
     installation_path.write_bytes(installation_raw)
     bflags = ["--backup-manifest", backup_path, "--backup-key", keys["backup"][1], "--expected-backup-sha256", sha(backup_raw)]
     restore = dict(schema_version=1, kind="noc.logical-restore-check", id=ident(42), backup_id=ident(40),
-                   backup_sha256=sha(backup_raw), installation_id=ident(10), database_schema=21,
+                   backup_sha256=sha(backup_raw), installation_id=ident(10), database_schema=CURRENT_SCHEMA,
                    target_database="synthetic_target", target_cluster_id="1",
                    checked_at=(now-timedelta(minutes=30)).isoformat(), checked_by="offline_fixture",
                    tables=1, data_verified=True, restore_executed=False, release_supported=False)
@@ -119,7 +122,7 @@ with tempfile.TemporaryDirectory(prefix="noc-review-smoke-") as temporary:
     checks.append("original restore source sealing/verification, private output and independent OpenSSL interoperability")
 
     storage = dict(schema_version=1, kind="noc.encrypted-backup-source", id=ident(43), installation_id=ident(10),
-                   database_schema=21, backup_id=ident(40), backup_manifest_sha256=sha(backup_raw),
+                   database_schema=CURRENT_SCHEMA, backup_id=ident(40), backup_manifest_sha256=sha(backup_raw),
                    archive_sha256=backup["archive_sha256"], archive_size=100,
                    ciphertext_sha256=sha(b"NOT ENCRYPTION"), ciphertext_size=120,
                    encryption="openpgp-symmetric-aes256-mdc", storage_key_id=sha(b"synthetic key identity"),
@@ -159,7 +162,7 @@ with tempfile.TemporaryDirectory(prefix="noc-review-smoke-") as temporary:
     original_rows = dict(scope="complete_original_rows_after_exact_recovery_transformations", reference=reference, tables=1, original_rows=2, prefixes=[], content_verified=True, release_supported=False)
     review = dict(schema_version=3, kind="noc.recovery-review-source", id=ident(44),
                   scope="complete_workspace_reconciliation_with_verified_original_rows",
-                  installation_id=ident(10), database_schema=21, recovery_id=ident(45),
+                  installation_id=ident(10), database_schema=CURRENT_SCHEMA, recovery_id=ident(45),
                   recovery_started_at=(now-timedelta(minutes=10)).isoformat(), gate_receipt_sha256=sha(b"gate fixture"),
                   backup_id=ident(40), backup_sha256=sha(backup_raw), installation_manifest_sha256=sha(installation_raw),
                   restore_id=ident(42), restore_manifest_sha256=sha(restore_path.read_bytes()),
@@ -266,6 +269,7 @@ with tempfile.TemporaryDirectory(prefix="noc-review-smoke-") as temporary:
         "--output", denied_output, *no_content_origins, succeeds=False, contains="each origin")
     assert not denied_output.exists()
     for field, value in [("schema_version",1), ("schema_version",2), ("current_snapshot_verified",False),
+                         *[("database_schema", schema) for schema in sorted({21, CURRENT_SCHEMA - 1, CURRENT_SCHEMA + 1} - {CURRENT_SCHEMA})],
                          ("preservation_manifest_sha256",sha(b"another capture")),
                          ("preservation_restore_manifest_sha256",sha(b"another inspection"))]:
         changed = copy.deepcopy(review)
@@ -279,7 +283,7 @@ with tempfile.TemporaryDirectory(prefix="noc-review-smoke-") as temporary:
         run("recovery-review-verify", "--manifest", review_path, "--key", keys["review"][1],
             "--expected-sha256",sha(review_path.read_bytes()), succeeds=field.endswith("sha256"))
     source_path.write_bytes(canonical(review))
-    checks.append("mandatory independently signed content capture/inspection, exact original inspection identity, legacy format and false content claims enforced before publication")
+    checks.append("mandatory independently signed content capture/inspection, exact original inspection identity, legacy format, obsolete/future database schema and false content claims enforced before publication")
 
     changed = json.loads(before)
     changed["payload"]["data"]["tables"][0]["sha256"] = sha(b"changed target")
@@ -301,5 +305,6 @@ with tempfile.TemporaryDirectory(prefix="noc-review-smoke-") as temporary:
     checks.append("six command help/required argument/positional denial paths")
 
 print(json.dumps(dict(status="passed", checks=checks, fixture_signed_by="OpenSSL Ed25519 with separate origin keys",
+                      database_schema=CURRENT_SCHEMA, cli_sha256=sha(CLI.read_bytes()),
                       database_inspection_executed=False, encryption_executed=False, restore_executed=False,
                       protected_custody_verified=False, release_supported=False), indent=2))

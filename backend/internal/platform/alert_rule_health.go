@@ -159,7 +159,7 @@ func (s *Server) alertRuleHealth(w http.ResponseWriter, r *http.Request) {
 		failure(w, err)
 		return
 	}
-	if _, err = s.logCurrent(ctx, p, m); err != nil {
+	if _, err = s.logCurrent(ctx, r, p, m); err != nil {
 		failure(w, err)
 		return
 	}

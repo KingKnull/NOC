@@ -99,10 +99,6 @@ func (s *Server) sentinelLogs(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	r = r.WithContext(ctx)
 	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
-	if r.Header.Get("Authorization") != "" {
-		sentinelFailure(w, errSentinelIdentity)
-		return
-	}
 	if encoding := r.Header.Get("Content-Encoding"); encoding != "" && !strings.EqualFold(encoding, "identity") {
 		problem(w, 415, "unsupported_log_encoding", "Log ingestion accepts uncompressed JSON.")
 		return

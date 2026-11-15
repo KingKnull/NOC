@@ -36,6 +36,8 @@ var ErrConcurrent = errors.New("collector_already_running")
 var ErrInputGap = errors.New("collector_input_gap")
 var ErrOversized = errors.New("collector_event_quarantined_at_limit")
 var ErrRewriteGap = errors.New("copytruncate_or_rewrite_gap_detected")
+var ErrRotationScanLimit = errors.New("rotation_directory_budget_exceeded")
+var ErrJournalSource = errors.New("journal_cursor_or_access_unavailable")
 var uuidPattern = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
 
 const MaxEventBytes = 64 << 10

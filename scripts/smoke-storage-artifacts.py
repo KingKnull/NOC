@@ -4,6 +4,7 @@ Ciphertext is a transport fixture. This script never invokes GnuPG encryption
 or claims encrypted custody, a real archive, database restore or runtime release.
 """
 import base64
+import copy
 from datetime import datetime, timedelta, timezone
 import hashlib
 import json
@@ -12,8 +13,11 @@ from pathlib import Path
 import subprocess
 import tempfile
 
+from smoke_support import current_database_schema, smoke_cli
+
 ROOT = Path(__file__).resolve().parents[1]
-CLI = ROOT / "bin/nocctl"
+CLI = smoke_cli()
+CURRENT_SCHEMA = current_database_schema()
 env = {k: v for k, v in os.environ.items() if not k.startswith("NOC_")}
 checks = []
 secret_values = []
@@ -85,7 +89,7 @@ with tempfile.TemporaryDirectory(prefix="noc-storage-smoke-") as temporary:
     cipher = b"NOC_TEST_ONLY_CIPHER_NOT_GPG:" + archive
     earlier = (now - timedelta(hours=1)).isoformat()
     backup_payload = dict(schema_version=1, kind="noc.logical-backup-source", id=uid,
-                          installation_id=uid, database_schema=21, database="synthetic", cluster_id="1",
+                          installation_id=uid, database_schema=CURRENT_SCHEMA, database="synthetic", cluster_id="1",
                           postgresql_version=170000, wal_at_snapshot="0/A", started_at=earlier,
                           completed_at=earlier, captured_by="fixture", archive_sha256=sha(archive),
                           archive_size=len(archive), workspaces=[dict(id=uid, name="Synthetic", state="active",
@@ -93,7 +97,7 @@ with tempfile.TemporaryDirectory(prefix="noc-storage-smoke-") as temporary:
                           tables=[dict(name="workspaces", rows=1, sha256=sha(b"rows"))]))
     signed_backup = sign("noc.logical-backup-manifest", backup_payload)
     payload = dict(schema_version=1, kind="noc.encrypted-backup-source", id=uid, installation_id=uid,
-                   database_schema=21, backup_id=uid, backup_manifest_sha256=sha(signed_backup),
+                   database_schema=CURRENT_SCHEMA, backup_id=uid, backup_manifest_sha256=sha(signed_backup),
                    archive_sha256=sha(archive), archive_size=len(archive), ciphertext_sha256=sha(cipher),
                    ciphertext_size=len(cipher), encryption="openpgp-symmetric-aes256-mdc", storage_key_id=key_id,
                    protected_at=at, protected_by="fixture", reason="Synthetic CLI trust/denial fixture only")
@@ -146,7 +150,25 @@ with tempfile.TemporaryDirectory(prefix="noc-storage-smoke-") as temporary:
         run(command, succeeds=False, contains="required")
         run(command, "unexpected", succeeds=False, contains="positional")
     checks.append("six command help/required argument/positional denial paths")
+    for schema in sorted({21, CURRENT_SCHEMA - 1, CURRENT_SCHEMA + 1} - {CURRENT_SCHEMA}):
+        changed = copy.deepcopy(payload)
+        changed["database_schema"] = schema
+        changed_raw = sign("noc.encrypted-backup-manifest", changed)
+        (root / "storage-manifest.json").write_bytes(changed_raw)
+        (root / "storage-source.json").write_text(json.dumps(changed))
+        run("backup-storage-verify", "--directory", root, "--key", public,
+            "--backup-key", public, "--storage-key", key_copy,
+            "--expected-sha256", sha(changed_raw), succeeds=False,
+            contains="invalid encrypted backup storage source")
+        denied = root / f"schema-{schema}-denied.json"
+        run("backup-storage-seal", "--directory", root, "--key", private,
+            "--backup-key", public, "--storage-key", key_copy,
+            "--expected-backup-sha256", sha(signed_backup), "--output", denied,
+            succeeds=False, contains="invalid encrypted backup storage source")
+        assert not denied.exists()
+    checks.append("correctly signed obsolete/future storage schema denied before publication/tools")
 
 print(json.dumps(dict(status="passed", checks=checks, fixture_signed_by="OpenSSL Ed25519",
+                     database_schema=CURRENT_SCHEMA, cli_sha256=sha(CLI.read_bytes()),
                      genuine_encryption_executed=False, database_restore_executed=False,
                      release_supported=False), indent=2))

@@ -23864,7 +23864,7 @@
     "/api/v1/sentinel/{ws}/agents/{id}/heartbeat": {
       "post": {
         "operationId": "sentinelHeartbeat",
-        "description": "Verified mTLS/current DB authority, stable producer binding and bounded queue/config report. Applied revision/hash cannot regress below server-recorded application. Contact does not establish monitoring coverage.",
+        "description": "Verified transport/current DB authority, stable producer and approved scope. Applied revision/hash cannot regress. Legacy body bound16KiB; log_input_status=1 permits32KiB and optional detailed per-input observations. Reject unknown/repeated negotiation parameters and detailed body without negotiation. Advertise optional response format only to requesting clients; strict older bodies/responses remain. A failed heartbeat resets client negotiation without changing originals. Contact does not establish monitoring coverage. Uses the agent's exclusive approved authentication profile; default mTLS or explicitly approved per-agent HTTPS token. No client certificate in token mode.",
         "parameters": [
           {
             "name": "ws",
@@ -23883,11 +23883,24 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "name": "log_input_status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "1"
+              ]
+            }
           }
         ],
         "security": [
           {
             "sentinelMTLS": []
+          },
+          {
+            "sentinelTransportBearer": []
           }
         ],
         "responses": {
@@ -24011,7 +24024,7 @@
     "/api/v1/sentinel/{ws}/agents/{id}/certificates/renew": {
       "post": {
         "operationId": "sentinelRenewCertificate",
-        "description": "Current unexpired mTLS certificate and signed new-key CSR. Request UUID binds prior fingerprint and CSR hash; matching pending retry returns the same durable issuance. One pending next generation,64 retained certificates, one renewal/hour after initial generation. Pending certificate has no telemetry authority.",
+        "description": "Current approved transport and unexpired retained certificate and signed new-key CSR. Request UUID binds prior fingerprint and CSR hash; matching pending retry returns the same durable issuance. One pending next generation,64 retained certificates, one renewal/hour after initial generation. Pending certificate has no telemetry authority. Uses the agent's exclusive approved authentication profile; default mTLS or explicitly approved per-agent HTTPS token. No client certificate in token mode.",
         "parameters": [
           {
             "name": "ws",
@@ -24035,6 +24048,9 @@
         "security": [
           {
             "sentinelMTLS": []
+          },
+          {
+            "sentinelTransportBearer": []
           }
         ],
         "responses": {
@@ -24158,7 +24174,7 @@
     "/api/v1/sentinel/{ws}/agents/{id}/certificates/activate": {
       "post": {
         "operationId": "sentinelActivateCertificate",
-        "description": "Direct TLS with the exact pending new certificate proves new-key possession. Current workspace/source/asset/revoke checks precede atomic generation switch and retirement. Matching current activation retry reconciles lost replies. Scoped activation can finish with a valid pending certificate after prior expiry; no expired TLS or generic recovery.",
+        "description": "mTLS with the exact pending certificate, or token TLS plus key_proof, proves new-key possession. Current workspace/source/asset/revoke checks precede atomic generation switch and retirement. Matching current activation retry reconciles lost replies. Scoped activation can finish with a valid pending certificate after prior expiry; no expired TLS or generic recovery. Uses the agent's exclusive approved authentication profile; default mTLS or explicitly approved per-agent HTTPS token. No client certificate in token mode.",
         "parameters": [
           {
             "name": "ws",
@@ -24182,6 +24198,9 @@
         "security": [
           {
             "sentinelMTLS": []
+          },
+          {
+            "sentinelTransportBearer": []
           }
         ],
         "responses": {
@@ -24305,7 +24324,7 @@
     "/api/v1/sentinel/{ws}/agents/{id}/samples": {
       "post": {
         "operationId": "sentinelAcceptSample",
-        "description": "Exact original encrypted file and directory fsync, then committed PostgreSQL receipt/audit before accepted acknowledgment. Matching event/hash returns original receipt; conflicting provenance rejected. VictoriaMetrics unavailable does not erase acceptance; projection retries under current authority.",
+        "description": "Exact original encrypted file and directory fsync, then committed PostgreSQL receipt/audit before accepted acknowledgment. Matching event/hash returns original receipt; conflicting provenance rejected. VictoriaMetrics unavailable does not erase acceptance; projection retries under current authority. Uses the agent's exclusive approved authentication profile; default mTLS or explicitly approved per-agent HTTPS token. No client certificate in token mode.",
         "parameters": [
           {
             "name": "ws",
@@ -24329,6 +24348,9 @@
         "security": [
           {
             "sentinelMTLS": []
+          },
+          {
+            "sentinelTransportBearer": []
           }
         ],
         "responses": {
@@ -24452,7 +24474,7 @@
     "/api/v1/sentinel/{ws}/agents/{id}/logs": {
       "post": {
         "operationId": "sentinelAcceptLogs",
-        "description": "Current mTLS/source/config scope checked at receipt staging and after encrypted original fsync before receipt commit. Retained approved revisions allow restart replay. Only per-item accepted/indexed states acknowledge durable originals; indexing is asynchronous. Source disable/revoke retains queued data and originals; no native bearer rotation.",
+        "description": "Current approved transport/source/config scope checked at receipt staging and after encrypted original fsync before receipt commit. Retained approved revisions allow restart replay. Only per-item accepted/indexed states acknowledge durable originals; indexing is asynchronous. Source disable/revoke retains queued data and originals; independently approved per-agent transport rotation. Uses the agent's exclusive approved authentication profile; default mTLS or explicitly approved per-agent HTTPS token. No client certificate in token mode.",
         "parameters": [
           {
             "name": "ws",
@@ -24476,6 +24498,9 @@
         "security": [
           {
             "sentinelMTLS": []
+          },
+          {
+            "sentinelTransportBearer": []
           }
         ],
         "responses": {
@@ -24612,7 +24637,7 @@
     "/api/v1/sentinel/{ws}/agents/{id}/configuration": {
       "get": {
         "operationId": "sentinelConfiguration",
-        "description": "Verified mTLS/current scope returns exact approved desired configuration. format=approved-v1 requires an issuer-signed approval; omission preserves unsigned old-client compatibility. Optional paired revision/sha256 require approved-v1 and select an exact historical approved row for legacy adoption, at or above server-recorded applied revision/hash. Reject unknown/repeated/unpaired parameters. Endpoint trust/storage stay locally provisioned; new clients reject unsigned fallback.",
+        "description": "Verified approved transport/current scope returns exact approved desired configuration. format=approved-v1 requires an issuer-signed approval; omission preserves unsigned old-client compatibility. Optional paired revision/sha256 require approved-v1 and select an exact historical approved row for legacy adoption, at or above server-recorded applied revision/hash. Reject unknown/repeated/unpaired parameters. Endpoint trust/storage stay locally provisioned; new clients reject unsigned fallback. Uses the agent's exclusive approved authentication profile; default mTLS or explicitly approved per-agent HTTPS token. No client certificate in token mode.",
         "parameters": [
           {
             "name": "ws",
@@ -24665,6 +24690,9 @@
         "security": [
           {
             "sentinelMTLS": []
+          },
+          {
+            "sentinelTransportBearer": []
           }
         ],
         "responses": {
@@ -24778,7 +24806,7 @@
     "/api/v1/sentinel/{ws}/agents/{id}/configuration/ack": {
       "post": {
         "operationId": "sentinelConfigurationAck",
-        "description": "Record exact approved revision/hash reported applied without regressing server-recorded application. Echo exact acknowledgment only after transaction; not independent validation of execution or recovery.",
+        "description": "Record exact approved revision/hash reported applied without regressing server-recorded application. Echo exact acknowledgment only after transaction; not independent validation of execution or recovery. Uses the agent's exclusive approved authentication profile; default mTLS or explicitly approved per-agent HTTPS token. No client certificate in token mode.",
         "parameters": [
           {
             "name": "ws",
@@ -24802,6 +24830,9 @@
         "security": [
           {
             "sentinelMTLS": []
+          },
+          {
+            "sentinelTransportBearer": []
           }
         ],
         "responses": {
@@ -25347,7 +25378,7 @@
     "/api/v1/sentinel/{ws}/agents/{id}/records": {
       "post": {
         "operationId": "sentinelAcceptRecord",
-        "description": "Current direct mTLS admits approved bounded software/FIM captures under current enabled same-policy authority. Exact encrypted original fsync precedes category-specific snapshot/receipt/audit COMMIT. Exact replay retains receipt; conflicts reject. SQL failure retains orphan. Accepted capture confers no independent baseline/publication or filesystem action.",
+        "description": "Current direct mTLS admits approved bounded software/FIM captures under current enabled same-policy authority. Exact encrypted original fsync precedes category-specific snapshot/receipt/audit COMMIT. Exact replay retains receipt; conflicts reject. SQL failure retains orphan. Accepted capture confers no independent baseline/publication or filesystem action. Uses the agent's exclusive approved authentication profile; default mTLS or explicitly approved per-agent HTTPS token. No client certificate in token mode.",
         "parameters": [
           {
             "name": "ws",
@@ -25371,6 +25402,9 @@
         "security": [
           {
             "sentinelMTLS": []
+          },
+          {
+            "sentinelTransportBearer": []
           }
         ],
         "responses": {
@@ -26110,6 +26144,341 @@
         }
       }
     },
+    "/api/v1/workspaces/{ws}/sentinel/agents/{id}/transport": {
+      "post": {
+        "operationId": "sentinelProposeTransport",
+        "description": "Current engineer proposes exclusive token/mTLS policy with exact current transport revision and fingerprint only. Independent review expires in24h. Latest proposal supersedes earlier proposals; cached retries never revive them. No transport authority changes until approval; no secret generation/export. Retired fingerprints cannot be reused;64 retired tokens and10000 proposals per agent bound retained state.",
+        "parameters": [
+          {
+            "name": "ws",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Verified result for this scope only",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SentinelAgent"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "authentication": {
+                    "enum": [
+                      "mtls",
+                      "token"
+                    ]
+                  },
+                  "token_sha256": {
+                    "type": "string",
+                    "pattern": "^([a-f0-9]{64})?$",
+                    "description": "SHA256 fingerprint only; empty for mTLS."
+                  },
+                  "expected_revision": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9999
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4000,
+                    "description": "At most 4000 UTF8 bytes, nonblank, no NUL/CR/LF."
+                  }
+                },
+                "required": [
+                  "authentication",
+                  "token_sha256",
+                  "expected_revision",
+                  "reason"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{ws}/sentinel/agents/{id}/transport/{proposal}/approve": {
+      "post": {
+        "operationId": "sentinelApproveTransport",
+        "description": "Different current lead/admin approves the latest unexpired proposal with current proposer/scope/revision fences. Atomically retires the old digest, changes exclusive profile, advances transport revision and audits fingerprint/reason. Exact same current approval retry is read-only; stale approvals cannot revive tokens. Queues and capture certificate identity remain intact; local settings must match approved mode.",
+        "parameters": [
+          {
+            "name": "ws",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "proposal",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Verified result for this scope only",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SentinelAgent"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Bounded input, current authority, conflict, capacity, durability or recovery fence rejected; a transport failure does not establish rollback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/workspaces/{ws}/alerts/rule-health": {
       "get": {
         "operationId": "alertRuleHealth",
@@ -26618,6 +26987,11 @@
       "sentinelMTLS": {
         "type": "mutualTLS",
         "description": "Direct TLS1.3 verified chain plus current database fingerprint, exact agent/workspace URI SAN, expiry, asset/source/workspace authority. Proxy identity headers confer no authority."
+      },
+      "sentinelTransportBearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Exactly one Bearer header with a private 64-lowercase-hex token over direct TLS1.3, with no TLS client certificate. Only the current independently approved per-agent token digest grants authority. Exclusive profile: no mTLS fallback. Retained certificate identity/expiry, workspace/source/asset/revocation and receipt commit fences remain mandatory."
       }
     },
     "schemas": {
@@ -34129,6 +34503,24 @@
           },
           "reported_file_integrity": {
             "$ref": "#/components/schemas/SentinelFIMHealth"
+          },
+          "transport_authentication": {
+            "enum": [
+              "mtls",
+              "token"
+            ]
+          },
+          "transport_revision": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "transport_token_fingerprint": {
+            "type": "string",
+            "pattern": "^([a-f0-9]{64})?$"
+          },
+          "transport_proposal": {
+            "$ref": "#/components/schemas/SentinelTransportProposal"
           }
         },
         "required": [
@@ -34572,6 +34964,12 @@
           "previous_sha256": {
             "type": "string",
             "pattern": "^[a-f0-9]{64}$"
+          },
+          "key_proof": {
+            "type": "string",
+            "minLength": 88,
+            "maxLength": 88,
+            "description": "Required exclusively in token mode: canonical standard base64 Ed25519 signature of aether/sentinel-token-activation/v1\\n + workspace\\n + agent\\n + request UUID\\n + previous SHA256\\n + next SHA256\\n. Exactly retained pending/current row, private-key possession and current token required."
           }
         },
         "required": [
@@ -35265,6 +35663,9 @@
           },
           "accounting": {
             "$ref": "#/components/schemas/SentinelLogAccounting"
+          },
+          "input_status": {
+            "$ref": "#/components/schemas/SentinelLogInputStatus"
           }
         },
         "required": [
@@ -35276,6 +35677,115 @@
           "input_states"
         ],
         "additionalProperties": false
+      },
+      "SentinelLogInputObservation": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "enum": [
+              "pending",
+              "available",
+              "attention"
+            ]
+          },
+          "observed_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "issues": {
+            "type": "array",
+            "maxItems": 8,
+            "uniqueItems": true,
+            "items": {
+              "enum": [
+                "admission_backpressure",
+                "collection_unconfirmed",
+                "copytruncate_or_rewrite",
+                "file_checkpoint_or_source_unavailable",
+                "file_rotation_scan_limit",
+                "journal_cursor_or_access_unavailable",
+                "oversized_record",
+                "spool_integrity_failure"
+              ]
+            }
+          }
+        },
+        "required": [
+          "state"
+        ],
+        "additionalProperties": false,
+        "oneOf": [
+          {
+            "properties": {
+              "state": {
+                "const": "pending"
+              },
+              "issues": {
+                "maxItems": 0
+              }
+            },
+            "not": {
+              "required": [
+                "observed_at"
+              ]
+            }
+          },
+          {
+            "properties": {
+              "state": {
+                "const": "available"
+              },
+              "issues": {
+                "maxItems": 0
+              }
+            },
+            "required": [
+              "observed_at"
+            ]
+          },
+          {
+            "properties": {
+              "state": {
+                "const": "attention"
+              },
+              "issues": {
+                "minItems": 1
+              }
+            },
+            "required": [
+              "observed_at",
+              "issues"
+            ]
+          }
+        ],
+        "description": "One endpoint poll observation, not receipt/coverage attestation or exact source loss. UTC observed_at must not exceed enclosing log report. Known issues must be lexically sorted and distinct; unknown messages/paths are forbidden. Pending means no completed poll; ambiguous file/journal codes do not establish a specific access failure. Multiple known issues coexist."
+      },
+      "SentinelLogInputStatus": {
+        "type": "object",
+        "properties": {
+          "format": {
+            "const": 1
+          },
+          "inputs": {
+            "type": "object",
+            "maxProperties": 32,
+            "propertyNames": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "description": "At most128 UTF8 bytes, no control characters; local paths and contents are never included."
+            },
+            "additionalProperties": {
+              "$ref": "#/components/schemas/SentinelLogInputObservation"
+            }
+          }
+        },
+        "required": [
+          "format",
+          "inputs"
+        ],
+        "additionalProperties": false,
+        "description": "Negotiated input-status-v1. Keys match legacy input_states exactly and cover the current approved input scope. Available observations map to legacy available; pending/attention map to input_unavailable. Admission pressure requires non-ready queue state. New detailed observations cannot replace newer clocks. Legacy status alone is ambiguous."
       },
       "SentinelLogItem": {
         "type": "object",
@@ -35322,7 +35832,7 @@
           "events"
         ],
         "additionalProperties": false,
-        "description": "At most1MiB uncompressed JSON. Native provenance is mandatory per item and bound to the actual certificate/source/retained approved configuration and input ID/mode. Native source has no bearer credential. Source truth is an endpoint assertion."
+        "description": "At most1MiB uncompressed JSON. Native provenance is mandatory per item and bound to the actual certificate/source/retained approved configuration and input ID/mode. Native transport tokens are separate from legacy log-source credentials; retained certificate provenance remains mandatory. Source truth is an endpoint assertion."
       },
       "SentinelLogReceiptItem": {
         "type": "object",
@@ -35422,6 +35932,10 @@
           "desired_config_sha256": {
             "type": "string",
             "pattern": "^[a-f0-9]{64}$"
+          },
+          "log_input_status_format": {
+            "const": 1,
+            "description": "Returned only when log_input_status=1 was requested; omission means unsupported. New clients begin/recontact with legacy body and send detail only after validated advertisement."
           }
         },
         "required": [
@@ -37222,6 +37736,75 @@
           "incident",
           "reference",
           "replayed"
+        ],
+        "additionalProperties": false
+      },
+      "SentinelTransportProposal": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "authentication": {
+            "enum": [
+              "mtls",
+              "token"
+            ]
+          },
+          "token_sha256": {
+            "type": "string",
+            "pattern": "^([a-f0-9]{64})?$",
+            "description": "SHA256 fingerprint only; empty for mTLS."
+          },
+          "expected_revision": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9999
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000,
+            "description": "At most 4000 UTF8 bytes, nonblank, no NUL/CR/LF."
+          },
+          "state": {
+            "enum": [
+              "proposed",
+              "approved"
+            ]
+          },
+          "proposed_by": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "approved_by": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "approved_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "authentication",
+          "token_sha256",
+          "expected_revision",
+          "reason",
+          "state",
+          "proposed_by",
+          "created_at",
+          "expires_at"
         ],
         "additionalProperties": false
       },

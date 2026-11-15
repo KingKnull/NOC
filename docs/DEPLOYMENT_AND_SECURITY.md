@@ -62,6 +62,23 @@ Evidence objects have checksums and protected manifests, restricted write/delete
 
 Local OIDC/MFA, scoped memberships, parameterized SQL, forced RLS and separate infrastructure identities are mandatory. Review host root/database/vault powers explicitly. Support/emergency access is time-bounded and audited. Browser mutations require CSRF checks; uploads/Markdown/CSV exports are bounded and sanitized.
 
+OIDC commissioning must verify the issuer and every advertised authorization,
+token and JWKS URL: HTTPS, no embedded credentials or fragments, and no issuer
+query. Provision the site CA through the deployment trust configuration; errors
+must be resolved without disabling TLS verification. API discovery/exchange/key
+requests are bounded and reject server-side HTTPS-to-HTTP redirects. Secure
+cross-host provider endpoints and endpoint queries remain supported.
+
+Revocation is currently local: user activity and current role/site membership
+are read for every application request. Sessions expire after eight hours, and
+successful logout deletes the PostgreSQL session before clearing its cookie.
+If persistence fails, logout reports an error and retains the session/cookie.
+IdP account disable prevents new login but does not terminate existing app
+sessions; commission local disable/session removal as part of the operational
+revocation procedure until a separately approved IdP revocation integration is
+implemented and qualified. MFA and AD/LDAP policy remain provider-owned acceptance
+requirements.
+
 Connector targets/protocols are allowlisted, credentials stay in the local vault, gateway callbacks authenticate and replay-check, and logs/evidence/errors redact secrets. Scan signed offline release artifacts in the controlled build environment and verify them again before local import. Outbound internet is denied unless a named optional integration requires it.
 
 The [threat model](THREAT_MODEL.md) defines verification and residual trust. [Installation and upgrades](INSTALLATION_AND_UPGRADES.md) defines bootstrap credentials, local CA, signing keys and offline patching.
@@ -91,4 +108,4 @@ Recovery order:
 
 Perform an isolated restore at least monthly and approved failover/site-loss exercises. Maintain offline installation media, recovery keys, current contacts and printable procedures. Test identity failure, WAN partition, storage exhaustion and primary paging loss as distinct cases. Successful backup jobs do not replace restore evidence.
 
-[Original row preservation](ORIGINAL_ROW_PRESERVATION.md) is now mandatory in recovery review format 3. Capture/fresh check require `NOC_REFERENCE_URL_FILE` for a second isolated complete reference restore, verify its full signed snapshot in the same read-only transaction, compare exact original rows with permitted recovery transformations and retain raw audit/lifecycle/receipt prefixes. Standalone SQL and bounded metadata/CLI checks pass; actual pgx/restore/encryption/custody/PITR/external dependencies, release and measured recovery objectives remain unqualified. Earlier format-1/2 review artifacts require genuine recapture through this procedure. This increment introduced no migration; the current migration set ends at 021 and the [Go/SQL recovery compatibility blocker](RECOVERY_SCHEMA_COMPATIBILITY.md) remains open.
+[Original row preservation](ORIGINAL_ROW_PRESERVATION.md) is now mandatory in recovery review format 3. Capture/fresh check require `NOC_REFERENCE_URL_FILE` for a second isolated complete reference restore, verify its full signed snapshot in the same read-only transaction, compare exact original rows with permitted recovery transformations and retain raw audit/lifecycle/receipt prefixes. Standalone SQL and bounded metadata/CLI checks pass; actual pgx/restore/encryption/custody/PITR/external dependencies, release and measured recovery objectives remain unqualified. Earlier format-1/2 review artifacts require genuine recapture through this procedure. That historical increment introduced no migration. Current source declares schema030 with complete migration-set admission; the earlier Go/SQL mismatch is historical in [recovery compatibility](RECOVERY_SCHEMA_COMPATIBILITY.md). Its bounded database evidence does not qualify coordinated external stores, key custody, PITR or operational release.

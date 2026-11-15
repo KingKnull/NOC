@@ -24,6 +24,7 @@ var journalID = regexp.MustCompile(`^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9
 
 type JournalOptions struct {
 	Directory          string
+	StartupTimeout     time.Duration
 	Key                []byte
 	MaxBytes           int64
 	MaxEvents          int
@@ -54,6 +55,12 @@ type JournalUsage struct {
 // NewJournal opens a private, bounded Linux spool. All mutations use an
 // interprocess lock; publication fsyncs both the file and containing directory.
 func NewJournal(opts JournalOptions) (*Journal, error) {
+	if opts.StartupTimeout == 0 {
+		opts.StartupTimeout = 30 * time.Second
+	}
+	if opts.StartupTimeout < 0 || opts.StartupTimeout > 10*time.Minute {
+		return nil, fmt.Errorf("invalid journal startup timeout")
+	}
 	if !filepath.IsAbs(opts.Directory) || len(opts.Key) != 32 || opts.MaxBytes < 1048576 || opts.MaxEvents < 1 || opts.MaxEvents > 1000000 {
 		return nil, fmt.Errorf("invalid journal configuration")
 	}
@@ -106,10 +113,10 @@ func NewJournal(opts JournalOptions) (*Journal, error) {
 	}
 	opts.Key = nil
 	j := &Journal{opts: opts, aead: aead}
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), opts.StartupTimeout)
 	defer cancel()
 	if err := j.withLock(ctx, func() error { return j.initializeQuota(ctx) }); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("protected journal startup validation: %w", err)
 	}
 	return j, nil
 }

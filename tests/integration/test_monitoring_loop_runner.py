@@ -19,7 +19,7 @@ RUNNER = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(RUNNER)
 
 
-FIXTURE = json.loads((ROOT/'tests/integration/fixtures/monitoring-loop-stage-v2.json').read_text())
+FIXTURE = json.loads((ROOT/'tests/integration/fixtures/monitoring-loop-stage-current-v2.json').read_text())
 OPTIONS={key:FIXTURE[key] for key in ('run_id','source_manifest_sha256','started_at','finished_at','telegraf_hash')}
 
 
@@ -39,6 +39,52 @@ class MonitoringLoopQualificationEvidence(unittest.TestCase):
         stages, errors = self.interpret(stream())
         self.assertFalse(errors)
         self.assertEqual(len(stages), len(RUNNER.STAGES))
+
+    def test_database_evidence_requires_exact_current_migration_ledger(self):
+        current = RUNNER.required_database_schema()
+        self.assertEqual(FIXTURE['stages'][1]['detail']['schema_version'], current)
+        for version, ledger in (
+            (21, list(range(1, 22))),
+            (current - 1, list(range(1, current))),
+            (current + 1, list(range(1, current + 2))),
+            (current, list(range(2, current + 1))),
+            (current, [1] + list(range(1, current + 1))),
+            (current, list(reversed(range(1, current + 1)))),
+            (current, [True] + list(range(2, current + 1))),
+            (current, None),
+            (True, list(range(1, current + 1))),
+        ):
+            with self.subTest(version=version, ledger=ledger):
+                records = copy.deepcopy(FIXTURE['stages'])
+                records[1]['detail'].update(schema_version=version, schema_versions=ledger)
+                self.assertTrue(self.interpret(stream(records))[1])
+        records = copy.deepcopy(FIXTURE['stages'])
+        records[1]['detail'].pop('schema_versions')
+        self.assertTrue(self.interpret(stream(records))[1])
+
+    def test_source_schema_contract_refuses_missing_duplicate_future_migrations(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            contract = root / 'backend/internal/dbschema/schema.go'
+            contract.parent.mkdir(parents=True)
+            contract.write_text('package dbschema\nconst Current = 3\n')
+            migrations = root / 'backend/db/migrations'
+            migrations.mkdir(parents=True)
+            for version in range(1, 4):
+                (migrations / f'{version:03}_fixture.sql').write_text('SELECT 1;')
+            with patch.object(RUNNER, 'ROOT', root):
+                self.assertEqual(RUNNER.required_database_schema(), 3)
+                missing = migrations / '002_fixture.sql'
+                missing.unlink()
+                with self.assertRaises(ValueError): RUNNER.required_database_schema()
+                missing.write_text('SELECT 1;')
+                for name in ('003_duplicate.sql', '004_future.sql', 'invalid.sql'):
+                    extra = migrations / name
+                    extra.write_text('SELECT 1;')
+                    with self.assertRaises(ValueError): RUNNER.required_database_schema()
+                    extra.unlink()
+                contract.write_text('package dbschema\nconst Current = 3\nconst Current = 4\n')
+                with self.assertRaises(ValueError): RUNNER.required_database_schema()
 
     def test_test2json_fragments_are_reassembled_before_stage_validation(self):
         events = []
@@ -267,6 +313,7 @@ class MonitoringLoopQualificationEvidence(unittest.TestCase):
                 self.assertEqual(RUNNER.main(['--evidence',str(evidence)]),2)
             original=evidence.read_bytes();record=json.loads(original)
             self.assertFalse(record['command_attempted']);self.assertFalse(record['component_path_passed'])
+            self.assertEqual(record['required_database_schema'], RUNNER.required_database_schema())
             with self.assertRaises(SystemExit):RUNNER.main(['--evidence',str(evidence)])
             self.assertEqual(original,evidence.read_bytes())
 

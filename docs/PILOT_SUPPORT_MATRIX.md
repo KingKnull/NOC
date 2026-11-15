@@ -6,7 +6,43 @@ Use this with [the execution roadmap](EXECUTION_ROADMAP.md), [collector enrollme
 
 ## Qualification record
 
+15 November user designation: **Sanad** is the pilot installation label and the
+named accountable operator/owner and reviewer (user replies: `sanad`, then
+`all of them`). This records the requested assignment, not executed acceptance.
+The reviewer is the same owner; independent-review qualification remains open.
+Exact intended device models, IdP/directory build, paging gateway/recipient path,
+protected commissioning record and acceptance/fallback arrangements are not yet
+supplied. The technical disposable labs in
+[ROADMAP-INSTALLED-003](reports/ROADMAP-INSTALLED-LOOP.md) remain separately scoped
+evidence, not a commissioned Sanad production installation. Generic candidate
+rows below retain their unqualified device/version boundaries.
+
+15 November [ROADMAP-IDENTITY-004](reports/OIDC-INSTALLED-ACCEPTANCE.md) separately
+qualifies controlled Keycloak26.4.7 (immutable digest recorded in the report),
+production-mode HTTPS API, non-owner PostgreSQL17.11/schema030 and actual Chrome
+login/current-authority/logout/provider-restart paths. This temporary start-dev/H2
+provider and browser SPKI pin do not select Sanad's commissioned IdP/directory
+build or prove MFA/AD/LDAP/independent acceptance. IdP disable blocks new login;
+existing eight-hour app sessions require local current authorization, expiry or
+persisted logout. Full identity/production qualification remains open.
+
+15 November [ROADMAP-MULTISTORE-005](reports/ROADMAP-MULTISTORE-RECOVERY.md)
+qualifies controlled PostgreSQL17.11/schema030, VM/tools1.154.0, VL1.54.0 and
+encrypted journal/evidence/recovered key-copy restoration across two workspaces
+and sites. Current access/holds and quarantine verify. This same-host local-auth
+fixture lab does not commission Sanad's actual installation, independent custody,
+HA/PITR/native recovery or acceptance. Its immutable images/source/backup evidence
+and seven failed predecessors are separately retained.
+
 Create one record per exact tested combination. Do not place credentials or sensitive topology in a public support matrix; reference the protected local commissioning record.
+
+15 November [ROADMAP-PITR-006](reports/ROADMAP-PITR-RECOVERY.md) separately
+qualifies private PostgreSQL17.11/schema030 physical basebackup/encrypted WAL
+recovery at four precise time/name targets, with three unreached-target
+refusals, timeline2 restart, non-owner RLS and SQL quarantine. This same-host
+SQL-fixture/key-copy drill does not commission Sanad's archive/custody/topology,
+physical product recovery authority, accepted RPO/RTO or independent review.
+Its frozen source, ciphertext and failed predecessors remain separate evidence.
 
 | Field | Required content |
 | --- | --- |

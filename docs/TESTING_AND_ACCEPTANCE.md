@@ -2,6 +2,16 @@
 
 Status: proposed v0.2 · 3 November 2026
 
+15 November [ROADMAP-PITR-006](reports/ROADMAP-PITR-RECOVERY.md) adds bounded
+AC-19/AC-36 physical PostgreSQL17.11/schema030 evidence: checksummed encrypted
+base/WAL recovery after source shutdown, four precise time/name targets/full
+fingerprints, three incomplete-target refusals, timeline2 restart/RLS/SQL
+quarantine and zero-skip race/compile/vet/artifact/source/cleanup checks pass.
+The private same-host SQL-fixture/key-copy profile does not complete AC-19/
+AC-36 or G4. Commissioned archive/custody/topology, physical product artifact/
+current-authority/review integration, measured objectives and independent Sanad
+acceptance remain open. Historical evidence below retains its original scope.
+
 Backend/domain/race, SQL standalone, adapter-spool and deployment-configuration tests have run; see [BUILD_STATUS.md](BUILD_STATUS.md) for practical limits and unverified live/browser cases. The following 44 scenarios remain the planned release acceptance register, and are not all satisfied by foundation tests. Preserve release/schema/configuration versions, workload/hardware, executor/reviewer, measurements and evidence for every run.
 
 [Reviewed fallback resends](PAGING_RECONCILIATION.md) add source/target review, duplicate-risk acceptance, separate delivery keys, retained historical callback boundaries and exact original deadlines. Their dedicated live PostgreSQL case is unexecuted here. AC-13/AC-29 still require the installed gateway's schema-2 deduplication/callback behavior, actual operator/browser/handoff exercises and matched-build failure/upgrade evidence.

@@ -97,6 +97,8 @@ Existing increments to verify before implementation: counter rates (DET-008) alr
 
   Native replay follow-up: [SEN-REPLAY-001](docs/reports/SENTINEL-METRIC-REPLAY.md) passes two bounded32-original actual native/restart/mTLS/non-owner PostgreSQL30/VM cases. Historical/current-run lanes retain failed originals and exact receipts, with independent60s capped waits and16/s attempt pacing; fresh receipts precede drain and newest source reporting cannot regress. Frozen library349/API76 races pass with two/11 named exclusions; installed004 three events/zero skips/clean exits/unchanged source/reaped writers. IMPLEMENTED/PASSED/PILOT_VALIDATED for this scope only; full TEL-003 remains partial/unqualified. Full-backend001 ENOSPC failure is retained; backend002 finished FAILED with configuration fixtures subsequently passing in separate scoped verification; hours/fleets/estate/production and coordinated actual recovery remain open. Later shared changes retain independent verification.
 
+  Non-Sentinel retest follow-up: [ROADMAP-RECHECK-001](docs/reports/NON-SENTINEL-ROADMAP-RECHECK.md) reproduces an unsettled collector-host running record at nlink2 while its publisher holds the coordination lock, then safe nlink1 after completion. Fixture readiness now waits under the exact owned lock; disk originals/configuration survive broker death and refused restart.43 harness tests and25 timeout repetitions pass, with no product/security relaxation. Arbitrary interruption of that named publication remains a separate original-preserving recovery gap; do not unlink unknown staging or remove hardlink validation to obtain restart success.
+
   Acceptance: Restart during a bounded outage, retain accepted samples and expose exact loss/backlog limits.
 
   Native metric accounting follow-up: [SEN-STORAGE-003](docs/reports/SENTINEL-CAPACITY-ACCOUNTING.md) implements authenticated preallocated lock metadata, durable admission-refusal lower bounds and recovery gaps through existing heartbeat/SQL/operator reporting. Final installed004 passes two actual byte/inode ENOSPC/restart/mTLS/PostgreSQL30/VM cases (three pass events, zero skips, exit0/no timeout/cleanup),332 library race events/two excluded external tests, three platform races, six kernel cases, eight frontend and23 API/two parser tests plus typing/vet/build/regeneration. Known failed startup inspection is reproduced in an isolated baseline and corrected. Implementation `IMPLEMENTED`, scoped verification `PASSED`, bounded qualification `PILOT_VALIDATED`; full TEL-003 remains partial/unqualified. This supersedes absent metric-refusal accounting above only; counters are lower bounds, not total source loss. Log/typed accounting, prolonged/fleet replay fairness/resources, media/power/host/key/coordinated recovery and signed distribution remain open. Blocker `NONE`; next: bounded extended offline replay with actual stores and live-data/resource fairness.
@@ -361,7 +363,7 @@ Existing increments to verify before implementation: counter rates (DET-008) alr
 
 - [ ] **SEC-014 — Recovery evidence reconciliation and quarantine** · partial · Production · effort XL
 
-  Build: Current-schema recovery is blocked by schema-020 Go capture/proof/reconciliation checks and schema-021 SQL gates. Inventory/access import foundations exist; complete held-content and release qualification remain open.
+  Build: Current-schema Go/SQL recovery uses common exact migration-set admission; inventory/access reconciliation and quarantine foundations exist with scoped PostgreSQL restore evidence. Complete held/deleted-content reconciliation across all stores and independently reviewed operational release remain unqualified.
 
   Acceptance: Restore isolated data, revoke obsolete access, reconcile held/deleted content and retain fence until review.
 
@@ -513,7 +515,7 @@ Existing increments to verify before implementation: counter rates (DET-008) alr
 
 - [ ] **DEP-010 — Backup encryption and key recovery** · partial · Production · effort L
 
-  Build: Current-schema recovery is blocked by schema-020 Go capture/proof/reconciliation checks and schema-021 SQL gates. Crypto storage plumbing exists; real tool/key custody and recovery remain unqualified.
+  Build: Genuine PostgreSQL archive/GnuPG encryption and recovery with an independently retained test-key copy have scoped installed evidence. Production key custody/rotation, endpoint/original keys and coordinated external-store recovery remain unqualified.
 
   Acceptance: Encrypt, independently recover keys and restore on isolated infrastructure with exact integrity verification.
 
@@ -523,7 +525,7 @@ Existing increments to verify before implementation: counter rates (DET-008) alr
 
 - [ ] **DEP-011 — Independent backup verification** · partial · Production · effort L
 
-  Build: Current-schema recovery is blocked by schema-020 Go capture/proof/reconciliation checks and schema-021 SQL gates. Signed review/reference tooling exists; genuine independent full restoration remains unqualified.
+  Build: Current-schema logical archive/restore, complete table/schema fingerprints and declared tamper rejection have scoped PostgreSQL evidence. Independently operated complete restoration/reference review across every declared data class remains unqualified.
 
   Acceptance: Verify a separately restored complete backup against trusted original and detect declared corruption/omission.
 
@@ -533,7 +535,7 @@ Existing increments to verify before implementation: counter rates (DET-008) alr
 
 - [ ] **DEP-012 — Point-in-time recovery** · missing · Production · effort XL
 
-  Build: No commissioned WAL/archive/PITR qualification.
+  Build: [ROADMAP-PITR-006](docs/reports/ROADMAP-PITR-RECOVERY.md) passes a private PostgreSQL17.11/schema030 physical basebackup/encrypted WAL drill: four exact time/name targets, three unreached-target negatives, full fingerprints and timeline2 restart/RLS/SQL quarantine. Production physical artifact/current-authority/review integration, commissioned archive/custody/topology and accepted RPO/RTO remain absent; the production catalogue status stays missing.
 
   Acceptance: Restore to declared target times around committed operations and measure actual RPO/RTO.
 
@@ -543,7 +545,7 @@ Existing increments to verify before implementation: counter rates (DET-008) alr
 
 - [ ] **DEP-013 — Complete isolated disaster restoration** · partial · Production · effort XL
 
-  Build: Current-schema recovery is blocked by schema-020 Go capture/proof/reconciliation checks and schema-021 SQL gates. NOC database/control-plane tooling lacks qualified complete external data/config/key restoration.
+  Build: Common current-schema Go/SQL admission and scoped PostgreSQL logical archive/restore are implemented. Coordinated restoration of metric/log stores, protected originals, evidence, configuration and independently held keys with verified service recovery remains incomplete and unqualified.
 
   Acceptance: Restore all declared stores/config/keys in quarantine and verify service and evidence before release.
 
@@ -553,7 +555,7 @@ Existing increments to verify before implementation: counter rates (DET-008) alr
 
 - [ ] **DEP-014 — Recovery quarantine and reviewed release** · partial · Production · effort XL
 
-  Build: Current-schema recovery is blocked by schema-020 Go capture/proof/reconciliation checks and schema-021 SQL gates. Durable fencing exists; all-workspace independent operational release remains unqualified.
+  Build: Current-schema exact migration-set admission, durable quarantine, access/data reconciliation and recovery-review tooling exist with scoped PostgreSQL fence evidence. All-workspace complete data/service reconciliation and independent operational release remain unqualified.
 
   Acceptance: Reject readiness/pages/actions until access/data/service reconciliation and independent review succeed.
 
@@ -613,7 +615,7 @@ Existing increments to verify before implementation: counter rates (DET-008) alr
 
 - [ ] **DEP-021 — Recovery evidence preservation requirements** · partial · Production · effort L
 
-  Build: Current-schema recovery is blocked by schema-020 Go capture/proof/reconciliation checks and schema-021 SQL gates. Sophisticated preservation code exists; declared guarantees and full live qualification remain incomplete.
+  Build: Common exact schema admission, protected recovery readers and original-row preservation have bounded regression and PostgreSQL archive/restore evidence. Complete integrity, retention/holds, audit, custody and recovery guarantees across all declared stores remain unqualified.
 
   Acceptance: Retain integrity, key recovery, quarantine, retention and audit guarantees through simplified restore design.
 
@@ -1667,9 +1669,9 @@ Existing increments to verify before implementation: counter rates (DET-008) alr
 
   Prerequisites: INTEG-007
 
-- [ ] **UI-010 — Wallboard mode** · missing · v1 · effort M
+- [ ] **UI-010 — Wallboard mode** · partial · v1 · effort M
 
-  Build: No dedicated wall display with stale/session-expiry behavior.
+  Build: Fixed scoped operations wallboard now handles freshness, access/session failures, fullscreen and focus restoration. Governed dashboard definitions and dedicated scoped display sessions remain missing; installed wall-display acceptance is unqualified. See [DASH-UI-001](docs/reports/DASHBOARD-UI-UX-AUDIT.md).
 
   Acceptance: Show approved service/queue state on a wall display and visibly signal stale or revoked sessions.
 
@@ -3001,7 +3003,7 @@ These tasks qualify existing foundations. Do not replace working modules solely 
 
   Acceptance: Publish reviewed known errors and link scoped incidents without exposing restricted evidence.
 
-- [ ] **UI-003 — Navigation palette and eight-mode navigation** · P1
+- [ ] **UI-003 — Navigation palette and dashboard navigation** · P1
 
   Remaining: Installed keyboard/focus and operator usability remain unqualified.
 
@@ -3080,6 +3082,50 @@ and OPS-UI-001 in [task.md](task.md) retain source-bound verification and limits
   a second authoritative store. Evidence: [SEC503 report](docs/reports/SEC503-REAL-STORE.md).
 
 ## Work log
+
+### DASH-UI-001 — dashboard audit execution and remaining dashboard contracts
+
+The [all-destination audit](docs/reports/DASHBOARD-UI-UX-AUDIT.md) records existing
+dashboards and missing topology/network/IPAM, SLA/SLO/error-budget, capacity,
+application/trace/synthetic, database/container/virtualization, backup/recovery,
+security/certificate/hardware/environment and executive/customer dashboards with
+their real backend prerequisites. Implementation `IMPLEMENTED` for the fixed
+directory, three recorded-context overviews, dedicated existing metric-grid entry
+and audited responsive/accessibility/freshness/unknown-state fixes. Verification
+`PASSED` for210 component/77 fixture browser tests, typing/build/catalogue/link/
+diff scope; qualification `UNQUALIFIED` for installed/production; blocker `NONE`
+for this increment. [Task](task.md#dash-ui-001--dashboard-audit-and-available-data-execution--15-november-2026)
+retains exact evidence and earlier failures. Existing work preserved.
+
+UI-008/UI-009 remain missing governed dashboard/widget definitions, bound queries,
+persistence and audience lifecycle. Fixed UI-010 wallboard exists and is now
+classified partial; display-session/full installed acceptance remains open.
+Next: installed current-site/revocation acceptance, then UI-009 contracts before
+UI-008 implementation. Record-only follow-up: the current871.88kB JS bundle needs
+measured loading/code-splitting work; this audit did not suppress the build warning
+or expand into unrelated performance implementation.
+
+Roadmap/code recheck IMPLEMENTED: eight primary modes, all29 destinations retained,
+fixed dashboards under Command center. Current typing/build,210 component and78
+browser fixture tests pass; added-check verification PARTIAL because existing
+centralized-typography lint fails; installed/product qualification UNQUALIFIED.
+Original evidence retained; the report crosswalk and separate recheck manifest
+identify current code, remaining UI-007/UI-010 acceptance, UI-008/UI-009 contracts,
+INT/REP measurement gaps and open G0–G6 gates. No broader roadmap execution.
+
+### DASH-UI-001 / typography lint reconciliation follow-up
+
+Implementation `NOT_STARTED`; verification `FAILED` for `npm run check:ui-assets`
+(exit1); qualification `UNQUALIFIED`; blocker `NONE` for development. The unchanged
+checker rejects token-based `font: var(--type-body)` in existing
+`frontend/src/command-palette.css:7`; both are present in HEAD. Font-integrity and
+license checks occur after lint and were not reached. Evidence:
+`artifacts/dashboard-audit/roadmap-recheck-001/assets.log`. Next executable action:
+reconcile component typography with centralized roles, inspect all affected CSS
+consumers and rerun lint/font-packaging plus relevant visual regressions. Preserve
+the typography policy; this dashboard navigation correction does not refactor
+unrelated styles or waive the check.
+
 
 | Date | Task | State | Files / evidence |
 | --- | --- | --- | --- |
@@ -3423,3 +3469,258 @@ Blocker: `NONE` for future investigation; ownership approval required before
 stopping a pre-existing collector. Next action: inspect safe identity-lock
 preflight/diagnostics without deleting lock files, bypassing exclusivity or
 silently terminating unrelated collectors. Existing process and data preserved.
+
+### LOG-UI-001 — log operator workspace completion and independent gates
+
+Implementation `IMPLEMENTED` for the [workspace/startup/aggregate increment](docs/reports/LOG-OPERATOR-WORKSPACE.md);
+scoped verification `PASSED`, read-only local API/store/default-browser qualification
+`PILOT_VALIDATED`, blocker `NONE`. Compact queries/facets, deterministic bounded
+patterns, stacked severity brushing, forensic context and bounded stream/freeze
+reuse existing identities, originals and investigation custody. The configurable
+startup allowance preserves original/quota validation. One aggregate owns matching
+volume/total/severity during asynchronous index catch-up; separate reads do not
+establish immutable external-index snapshots. Evidence and dated actual counts
+are in [the manifest](artifacts/verification/log-operator-workspace.json).
+
+Final host profile loaded the fixed backend and authenticated reads passed. Next:
+installed stream/current-session/reconnection
+and original-custody acceptance. Native HTTPS per-agent tokens with optional mTLS
+remain `IN_PROGRESS / PARTIAL / UNQUALIFIED` within the authorized Sentinel task;
+existing native certificate requirements remain enforced until the complete token
+identity/issuance/revocation/queue compatibility design and negatives are implemented.
+Supported parser packs, source timestamps for unparsed formats, sustained budgets,
+host-loss/store/key recovery and production qualification remain open. Preserve
+historical failure counters and unavailable original-key generations. Governed
+widget/custom dashboard and domain measurement prerequisites remain in the existing
+dashboard audit; this increment does not execute those independent backlogs.
+
+### ROADMAP-RECOVERY-002 — database qualification and remaining recovery gates
+
+Implementation `IMPLEMENTED` for the [pilot runner improvements](docs/reports/ROADMAP-RECOVERY-CLI.md);
+verification `PASSED` for four current CLI smokes/four helper tests and explicit
+129-event race/47-case real SQL database scope, `PARTIAL` for full recovery.
+Qualification `PILOT_VALIDATED` only for the disposable PostgreSQL17 archive/
+GnuPG/restored-data/isolation boundary; full platform remains `UNQUALIFIED`.
+Blocker `NONE` for independent development; full shared platform compilation
+failed on a concurrent native edit, which is preserved for its owner.
+
+The earlier full attempt also encountered one native-specific SQL fixture case;
+its failure is retained. Final database-only scope explicitly excludes that case
+and three platform/five operator workflows; no broad gate is closed. Existing
+SEC-014/DEP-010/011/013/014/021 statuses remain partial. Next: full installed
+quarantine/installation/current-content platform qualification after the compile
+repair, then current-session/OIDC/browser, actual monitoring-loop and coordinated
+SQL/metric/log-original/key/store restoration, PITR/HA/offline release and
+independent acceptance. Do not change native source or operating processes to
+obtain a pass. The [aggregate](artifacts/verification/roadmap-recovery-cli-20261115/summary.json)
+retains actual successes/failures, frozen/current-source comparisons and cleanup.
+
+### ROADMAP-INSTALLED-003 — technical installed scopes and remaining gates
+
+[Five installed component scopes](docs/reports/ROADMAP-INSTALLED-LOOP.md) now
+pass: real monitoring/paging/incident/clear loop, Debian13 Linux API/store outage/
+Telegraf WAL replay, deferred COMMIT/API SIGKILL recovery, full selected platform
+database recovery and real-API keyboard/reload/reconnect/axe browser workflow.
+Implementation `IMPLEMENTED` for pilot-runner native exclusion/evidence; scoped
+verification `PASSED` (9/6/5 stages;4+5 required platform tests;47 SQL cases per
+pilot;17 browser checks), scoped qualification `PILOT_VALIDATED`, blocker `NONE`
+for independent development. Source and build archives/cleanup are retained.
+
+GOV-001/G1 and full SEC/TEL/UI/DEP acceptance remain open: controlled probe/test
+gateway/SQL identities, scripted browser and accelerated cadence do not establish
+organizational devices/IdP/human recipients, screen-reader use, real source/store
+key recovery, HA/PITR/scale or signed offline release. User names Sanad as
+installation/operator/reviewer; actual estate/IdP/gateway details and separate
+independent reviewer remain open. Next: installed local OIDC/current-session
+revocation/browser qualification and coordinated real originals/keys/SQL/VM/VL
+restore, then remaining deterministic capabilities and enterprise gates.
+Preserve Sentinel owner/code/processes and the explicit native SQL exclusion.
+
+
+### SEN-TRANSPORT-032 / SEN-INSTALLED-001 — installed transport and service continuity
+
+Implementation `IMPLEMENTED` for exclusive approved HTTPS-token transport,
+new-key proof, explicit current-user journal scopes and shared bounded trusted
+helpers. Verification `PASSED` for native/API/UI/component and declared actual
+non-owner PostgreSQL/native/hardened-user-service/journal scopes in the
+[report](docs/reports/SENTINEL-INSTALLED-TRANSPORT-SYSTEMD.md); bounded qualification
+`PILOT_VALIDATED`. Full Linux/full Sentinel remains `IN_PROGRESS / PARTIAL /
+UNQUALIFIED`; blocker `NONE` for safe development. No schema/store/dependency or
+production operation, and the existing local mTLS agent remains unchanged.
+
+The previous zero-ACK development observation is superseded only by actual delivery
+progress:388 ACKs/390 captures in30s, near-capacity9997→9999/10000 retained events
+and two unavailable inputs. Next: measure/resolve source gaps and durable capture/
+ACK/drain costs without clearing queues or broadening permissions, then finish
+ADR-029 signed Debian build/verify/install/update/compatible rollback/uninstall
+in disposable roots. Prepared system account/unit provisioning, full estate/
+resources/fleet/families/Windows/macOS/coordinated actual originals/keys/SQL/VM/VL
+recovery and production publisher/approval gates stay open. The full API-contract
+check's unrelated dashboard route error and static missing-package diagnostic
+remain retained; neither is relabelled passing by scoped native qualification.
+
+
+### ROADMAP-IDENTITY-004 — installed identity and remaining access gates
+
+[Report](docs/reports/OIDC-INSTALLED-ACCEPTANCE.md) and
+[aggregate](artifacts/verification/roadmap-identity-20261115/summary.json):
+Implementation `IMPLEMENTED` for strict production issuer/discovered endpoint/
+redirect transport with15-second bounds and truthful persisted logout. Scoped
+Verification `PASSED`:25 race events, one required installed008 test/11 groups,
+seven actual browser flows/24 check occurrences, frozen build/vet/syntax/source/
+private artifact/owned cleanup; no final skips/failures. Qualification
+`PILOT_VALIDATED` for controlled Keycloak26.4.7/production-mode API/non-owner
+PostgreSQL17.11/schema030/browser only. Seven failed setup/driver/product attempts
+retain their original outcomes;785 source inputs/44 built files are archived.
+
+Remaining identity scope: automatic IdP account/session revocation, provider MFA
+policy enforcement, AD/LDAP/group provisioning, emergency-access/recovery, site
+CA/production IdP, separate API-process/multi-replica and independent Sanad
+acceptance remain `UNQUALIFIED`. IdP disable blocks new login but does not revoke
+existing eight-hour app sessions; per-request local authority, expiry and persisted
+logout define the implemented boundary. No new migration/API/dependency or
+operating service change. Blocker `NONE` for independent roadmap development.
+Next: coordinated actual encrypted originals/separately provisioned keys/SQL/VM/
+VL restore and current access/hold reconciliation, then HA/PITR/signed offline
+lifecycle, supported estate and remaining deterministic capabilities. Sentinel
+source/processes and shared operating services remain untouched.
+
+Discovered recovery documentation follow-up: `docs/BACKUP_AND_RESTORE_PROOFS.md`
+still leads with the historical schema020/021 blocker despite executed current
+schema030 database compatibility. Implementation `NOT_STARTED`, Verification
+`NOT_RUN` for the documentation correction, Qualification `NOT_APPLICABLE`,
+Blocker `NONE`. Next: reconcile command/source references under the coordinated
+recovery task while preserving the original historical boundary and SQL-only
+qualification.
+
+
+### SEN-RELEASE-001 — signed Debian lifecycle and remaining release gates
+
+[Report](docs/reports/SENTINEL-SIGNED-RELEASES.md) and
+[runbook](docs/sentinel/RELEASES.md): Implementation `IMPLEMENTED` for ADR-029
+inert signed package build/verify/install/update/retained compatible rollback/
+uninstall and explicit pending-operation resume. Verification `PASSED` for
+two actual signed builds/standalone verifications, final frozen15-test native/
+dpkg suite/zero skips, seven owned SIGKILL boundaries, real dpkg lock refusal/
+resume, canonical signed/installed bytes/control/database/lock/cache/version
+fences and opaque mutable-byte/mode/inode preservation.570 scoped Go race
+pass events/nine explicit exclusions and vet pass; original failures remain.
+Qualification `PILOT_VALIDATED` only for Debian13/amd64 private dpkg roots and
+opaque state/native inspection. Full Sentinel/Linux/platform remain
+`IN_PROGRESS / PARTIAL / UNQUALIFIED`; blocker `NONE` for safe development.
+
+This closes the executable signed-package development item in the preceding
+SEN-INSTALLED-001 follow-up, within the stated lab boundary. Commissioned system
+account/manager/enrollment after package update, publisher key custody, SBOM/
+provenance, arbitrary dpkg/filesystem/power interruption, broad collector families/
+estate/fleet/long resources/Windows/macOS and coordinated actual originals/keys/
+SQL/VM/VL recovery remain open. No migration or production/local state operation.
+
+Next executable reliability action — native log-health reason distinction:
+Implementation `NOT_STARTED`, Verification `NOT_RUN`, Qualification `UNQUALIFIED`,
+Blocker `NONE`. Source `backend/internal/sentinel/daemon.go` maps all collector
+InputErrors, including ErrCapacity, to input_unavailable. Read-only live740 ACKs/
+736 captures in60s retain a near10000-event queue with−4 change; the labelled
+ClickHouse file is readable. Historical journal gaps are independent evidence.
+Define bounded native/backend/OpenAPI/console reasons and rolling compatibility,
+verify real admission versus source errors and original/receipt preservation,
+then measure ACK/capture/drain/fairness costs in a disposable actual-store lab.
+Preserve the running revision5 mTLS process and durability; do not clear queues,
+reset keys, broaden approved sources or speculate about fsync relaxation.
+
+
+### ROADMAP-MULTISTORE-005 — coordinated platform recovery qualification
+
+Implementation `IMPLEMENTED`; verification `PASSED`; qualification
+`PILOT_VALIDATED` for the controlled two-workspace/site same-host combination;
+blocker `NONE` for continued independent roadmap work. [Report](docs/reports/ROADMAP-MULTISTORE-RECOVERY.md)
+and [aggregate](artifacts/verification/roadmap-multistore-20261115/summary.json)
+retain actual PostgreSQL17.11/schema030, VM/tools1.154.0, VL1.54.0, encrypted
+original/evidence and recovered-key restore.77 SQL tables,76 metric series/
+samples, two daily partitions, eight exact originals/four evidence bundles and
+current access/holds/quarantine verify. Frozen installed008 one required race
+pass/five phases/zero skips, compile/vet,583 source identities,80 hashes/eight
+signatures/53 vendor-backup files and cleanup pass. Seven failed predecessors
+remain failed. Local-auth/manual-quiescence/temporary same-host custody does not
+close full F-031/F-032/F-044, DEP recovery/HA/offline or G0–G6 requirements;
+native originals/identity, independent custody, hardware/host/key loss, PITR,
+capacity and Sanad acceptance remain open. No production/native change.
+Next executable action: PostgreSQL17 physical base-backup/WAL replay and explicit
+target boundaries in new private targets, then HA/fencing/disconnected signed
+lifecycle and remaining deterministic capability work.
+
+Discovered external-tool issue — ROADMAP-VMTOOLS-SHUTDOWN: implementation
+`NOT_STARTED` for an upstream/general fix; verification `FAILED` for default
+vmbackup1.154.0 exporter shutdown in installed006, `PASSED` for the bounded
+empty-listener workaround in installed008; qualification `UNQUALIFIED` for the
+default exporter profile; blocker `NONE` for independent tooling work. Exact
+pinned vendor source/logs show asynchronous metrics-server startup racing Stop
+("there is no server at :8420") after copied bytes. The lab uses the existing
+`-httpListenAddr=` setting for vmbackup/vmrestore. Next: reproduce/fix or qualify
+an upstream version before claiming default exporter lifecycle reliability;
+retain actual backup/restore/integrity checks, and never accept exit2 as success.
+
+### ROADMAP-PITR-006 — physical PostgreSQL/WAL target qualification
+
+Implementation `IMPLEMENTED`; verification `PASSED`; qualification
+`PILOT_VALIDATED` for the bounded private PostgreSQL17.11/schema030 C/SQL_ASCII
+SQL-fixture drill; blocker `NONE` for safe continued development.
+[Report](docs/reports/ROADMAP-PITR-RECOVERY.md) and
+[aggregate](artifacts/verification/roadmap-pitr-20261115/summary.json) retain
+actual checksummed basebackup/encrypted archive/recovered key-copy restoration:
+1979 base files/17 archive files,77 full table fingerprints, four exact targets
+and three incomplete-target refusals. Timeline2 promotion/restart, non-owner
+RLS and unsigned-fixture SQL quarantine/session/credential fences pass. One
+required race test/seven subtests/eight pass events, zero skips/failures,
+compile/vet,82 artifact hashes/66 source identities and owned cleanup pass.
+Four prior failed runs and helper-publication failure remain recorded. No
+product migration/API/dependency/recovery authority or production change.
+Full DEP-012/G4/F-044/native/Sanad acceptance remains `UNQUALIFIED`; production
+DEP-012 catalogue stays missing. Physical clone identities remain unchanged;
+logical distinct-target admission is not bypassed. Independent custody, actual
+archive/topology, fresh authority/review, HA/fencing/host loss and accepted
+RPO/RTO remain open. Next: physical artifact/isolation/current-authority/review
+ADR and acceptance, then isolated integration qualification and remaining gates.
+
+
+### SEN-HEALTH-033 — per-input observations and finite drain — 15–16 November2026
+
+This supersedes the earlier SEN-RELEASE-001 next-action `NOT_STARTED` health
+entry for this declared observation/finite-lab scope. Continuous qualification
+is still open.
+
+- Implementation: `IMPLEMENTED` for pending/available/attention poll observations,
+  bounded simultaneous/unknown issues, optional authenticated legacy negotiation,
+  transactional scope/clock/key validation and truthful console detail.
+- Verification: `PASSED` for declared component/browser and final frozen finite
+  installed scopes:686 native race pass events/two named skips/13 explicit
+  exclusions;139 broader API race events/zero skips and10 updated health events;
+  final installed004 one required race test/zero skips,384 exact originals/input
+  identities and receipts,128 retained crash records, three128-record inputs,
+  actual VictoriaLogs scope denials and seven unchanged-state non-owner SQL report
+  denials. Scoped vet/Python syntax,221 frontend tests/types/build and two mobile/
+  accessibility browser fixtures pass. Broader API contract retains22 passes/one
+  unrelated dashboard-widgets error. Initial compile/path/index-batch/ffmpeg
+  failures remain recorded.
+- Qualification: `PILOT_VALIDATED` only for the controlled finite three-file
+  native/mTLS/PostgreSQL17/current schema030/VictoriaLogs combination. Full
+  Sentinel/Linux/platform and continuous/fleet/resources remain
+  `IN_PROGRESS / PARTIAL / UNQUALIFIED`; no whole-product completion is inferred.
+- Blocker: `NONE` for safe development; commissioned estate and independent
+  acceptance remain qualification prerequisites.
+- Evidence: [report](docs/reports/SENTINEL-LOG-HEALTH-DRAIN.md),
+  [plan](docs/plans/SENTINEL-LOG-HEALTH-DRAIN.md),
+  [aggregate](artifacts/verification/sentinel-health-20261115/summary.json),
+  [installed004](artifacts/verification/sentinel-health-installed-004.json).
+  HEAD2e8ef8c plus517 frozen inputs; backend identities still match. Two later
+  documentation changes are excluded from inherited qualification. After restart,
+  376 new receipts committed in12.470794666s while all384 records were acknowledged
+  and256 remaining records captured. Finite measured rate is30.1504443 new receipts/s,
+  not sustained capacity.472 raw CPU/RSS samples and exact tool/build identities
+  remain. Owned native/VL children/databases/roles were reaped/removed and private
+  PostgreSQL clusters stopped; runtime fixtures were cleaned, stopped roots/source/
+  logs remain. No DB/native migration, dependency or operating endpoint change.
+- Next action: qualify the full10000-event durable queue under the complete
+  continuous selected workload, measuring per-input capture/ACK/backlog progression
+  in a disposable actual-store lab. Preserve revision5 and all remaining estate/
+  family/long/fleet/release/coordinated native recovery gates.

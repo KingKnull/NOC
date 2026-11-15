@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"syscall"
@@ -26,14 +27,26 @@ func TestSentinelApprovedConfigurationInstalled(t *testing.T) {
 	if os.Geteuid() == 0 || !filepath.IsAbs(os.Getenv("NOC_TEST_SENTINEL_LOG_BINARY")) {
 		t.Fatal("owned non-root lab and native binary required")
 	}
-	for _, legacy := range []bool{false, true} {
-		t.Run(fmt.Sprintf("legacy_%t", legacy), func(t *testing.T) {
-			sentinelInstalledConfiguration(t, legacy)
-		})
+	modes := []string{"mtls"}
+	switch os.Getenv("NOC_TEST_SENTINEL_CONFIGURATION_AUTHENTICATION") {
+	case "", "mtls":
+	case "token":
+		modes = []string{"token"}
+	case "both":
+		modes = append(modes, "token")
+	default:
+		t.Fatal("explicit mtls/token/both authentication scope required")
+	}
+	for _, mode := range modes {
+		for _, legacy := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s/legacy_%t", mode, legacy), func(t *testing.T) {
+				sentinelInstalledConfiguration(t, legacy, mode)
+			})
+		}
 	}
 }
 
-func sentinelInstalledConfiguration(t *testing.T, legacy bool) {
+func sentinelInstalledConfiguration(t *testing.T, legacy bool, mode string) {
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer cancel()
 	dsn := os.Getenv("NOC_TEST_ADMIN_URL")
@@ -54,8 +67,12 @@ func sentinelInstalledConfiguration(t *testing.T, legacy bool) {
 	host := sentinelTLSHost(t, server, trust)
 	server.Config.PublicURL = host.URL
 	var offline, holdSamples atomic.Bool
+	var certlessRequests atomic.Int64
 	holdSamples.Store(true)
 	host.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, "/api/v1/sentinel/") && r.Header.Get("Authorization") != "" && r.TLS != nil && len(r.TLS.PeerCertificates) == 0 {
+			certlessRequests.Add(1)
+		}
 		if offline.Load() || holdSamples.Load() && strings.HasSuffix(r.URL.Path, "/samples") {
 			w.WriteHeader(http.StatusServiceUnavailable)
 			return
@@ -118,7 +135,33 @@ func sentinelInstalledConfiguration(t *testing.T, legacy bool) {
 		t.Fatal(err)
 	}
 	agentID := identity.Enrollment.AgentID
+	agentPath := base + "/sentinel/agents/" + agentID
 	firstFingerprint := identity.CertificateSHA256
+	var transportTokenBefore []byte
+	if mode == "token" {
+		cp.Authentication, cp.TokenFile = "token", filepath.Join(dir, "transport", "token")
+		digest, e := sentinel.GenerateTransportToken(cp.TokenFile)
+		if e != nil {
+			t.Fatal(e)
+		}
+		transport := monitoringLoopCall(t, ctx, operator, host.URL, requester, "POST", agentPath+"/transport",
+			Object{"authentication": mode, "token_sha256": digest, "expected_revision": 0, "reason": "Explicit installed token lab"}, 0, "installed-token", 201)
+		pending := sentinelTransportObject(transport["transport_proposal"])
+		call(requester, agentPath+"/transport/"+Str(pending, "id")+"/approve", Object{}, 403)
+		call(reviewer, agentPath+"/transport/"+Str(pending, "id")+"/approve", Object{}, 200)
+		transportTokenBefore, e = os.ReadFile(cp.TokenFile)
+		if e != nil {
+			t.Fatal(e)
+		}
+		local.ControlPlane = &cp
+		raw, e = yaml.Marshal(local)
+		if e != nil {
+			t.Fatal(e)
+		}
+		if e = os.WriteFile(config, raw, 0600); e != nil {
+			t.Fatal(e)
+		}
+	}
 	client, err := sentinel.NewClient(cp, identity)
 	if err != nil {
 		t.Fatal(err)
@@ -150,7 +193,9 @@ func sentinelInstalledConfiguration(t *testing.T, legacy bool) {
 		command *exec.Cmd
 		done    chan error
 		log     string
+		unit    string
 	}
+	useSystemd := os.Getenv("NOC_TEST_SENTINEL_CONFIGURATION_SYSTEMD") == "disposable-user-unit"
 	start := func(name string) child {
 		path := filepath.Join(dir, name+".log")
 		log, e := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
@@ -158,7 +203,24 @@ func sentinelInstalledConfiguration(t *testing.T, legacy bool) {
 			t.Fatal(e)
 		}
 		command := exec.CommandContext(ctx, binary, "run", "--config", config)
-		command.Env = []string{"PATH=/usr/bin:/bin", "TZ=UTC", "GOMEMLIMIT=64MiB", "GOMAXPROCS=2"}
+		unit := ""
+		if useSystemd {
+			unit = "noc-sentinel-config-" + agentID + "-" + name + ".service"
+			command = exec.CommandContext(ctx, "/usr/bin/systemd-run", "--user", "--wait", "--pipe", "--quiet", "--unit="+unit,
+				"--property=Type=exec", "--property=KillMode=control-group", "--property=TimeoutStopSec=30",
+				"--property=UMask=0077", "--property=LimitCORE=0", "--property=NoNewPrivileges=yes",
+				"--property=CapabilityBoundingSet=", "--property=AmbientCapabilities=", "--property=PrivateTmp=yes",
+				"--property=PrivateDevices=yes", "--property=ProtectSystem=strict", "--property=ProtectHome=yes",
+				"--property=ProtectKernelTunables=yes", "--property=ProtectKernelModules=yes", "--property=ProtectKernelLogs=yes",
+				"--property=ProtectControlGroups=yes", "--property=RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6",
+				"--property=RestrictRealtime=yes", "--property=RestrictSUIDSGID=yes", "--property=LockPersonality=yes",
+				"--property=MemoryDenyWriteExecute=yes", "--property=ReadWritePaths="+dir,
+				"--property=Environment=GOMEMLIMIT=128MiB GOMAXPROCS=2", "--property=WorkingDirectory="+dir,
+				binary, "run", "--config", config)
+			command.Env = append(os.Environ(), "GOMEMLIMIT=64MiB", "GOMAXPROCS=2")
+		} else {
+			command.Env = []string{"PATH=/usr/bin:/bin", "TZ=UTC", "GOMEMLIMIT=64MiB", "GOMAXPROCS=2"}
+		}
 		command.Stdout, command.Stderr = log, log
 		if e = command.Start(); e != nil {
 			log.Close()
@@ -166,12 +228,25 @@ func sentinelInstalledConfiguration(t *testing.T, legacy bool) {
 		}
 		done := make(chan error, 1)
 		go func() { done <- command.Wait(); log.Close() }()
-		t.Cleanup(func() { command.Process.Kill() })
-		return child{command, done, path}
+		t.Cleanup(func() {
+			if unit != "" {
+				cleanup, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+				defer cancel()
+				exec.CommandContext(cleanup, "/usr/bin/systemctl", "--user", "stop", unit).Run()
+			}
+			command.Process.Kill()
+		})
+		return child{command, done, path, unit}
 	}
 	stop := func(c child) {
-		if e := c.command.Process.Signal(syscall.SIGTERM); e != nil {
-			t.Fatal(e)
+		if c.unit != "" {
+			if out, e := exec.CommandContext(ctx, "/usr/bin/systemctl", "--user", "stop", c.unit).CombinedOutput(); e != nil {
+				t.Fatalf("owned native user-unit stop failed: %v %s", e, out)
+			}
+		} else {
+			if e := c.command.Process.Signal(syscall.SIGTERM); e != nil {
+				t.Fatal(e)
+			}
 		}
 		select {
 		case e := <-c.done:
@@ -183,6 +258,14 @@ func sentinelInstalledConfiguration(t *testing.T, legacy bool) {
 			c.command.Process.Kill()
 			<-c.done
 			t.Fatal("owned native child not reaped")
+		}
+		if c.unit != "" {
+			out, e := exec.CommandContext(ctx, "/usr/bin/systemctl", "--user", "show", c.unit, "--property=ActiveState,MainPID", "--value").CombinedOutput()
+			if e != nil || !strings.Contains(string(out), "inactive") || !strings.Contains(string(out), "0\n") {
+				t.Fatalf("owned native user-unit not stopped: %v %s", e, out)
+			}
+			// Clear only our finished unit from the user manager.
+			exec.CommandContext(ctx, "/usr/bin/systemctl", "--user", "reset-failed", c.unit).Run()
 		}
 	}
 	waitApplied := func(c child, revision string) {
@@ -244,7 +327,6 @@ func sentinelInstalledConfiguration(t *testing.T, legacy bool) {
 	if err = json.Unmarshal(queueBefore, &stateBefore); err != nil {
 		t.Fatal(err)
 	}
-	agentPath := base + "/sentinel/agents/" + agentID
 	managed2 := strings.Replace(managed, "revision: 1", "revision: 2", 1)
 	call(requester, agentPath+"/configurations", Object{"configuration_yaml": managed2}, 201)
 	call(requester, agentPath+"/configurations/2/approve", Object{}, 403)
@@ -323,7 +405,15 @@ func sentinelInstalledConfiguration(t *testing.T, legacy bool) {
 	if _, _, err = client.Configuration(ctx); err == nil {
 		t.Fatal("installed revoked identity read configuration")
 	}
-	result := Object{"legacy": legacy, "actual_native_process": true, "non_owner_postgresql": true,
+	if mode == "token" {
+		after, e := os.ReadFile(cp.TokenFile)
+		if e != nil || !reflect.DeepEqual(transportTokenBefore, after) || certlessRequests.Load() < 5 {
+			t.Fatal("token changed or certificate-less native transport not exercised", e, certlessRequests.Load())
+		}
+	}
+	result := Object{"legacy": legacy, "authentication": mode, "actual_native_process": true, "non_owner_postgresql": true,
+		"systemd_user_unit": useSystemd, "runtime_uid": strconv.Itoa(os.Geteuid()),
+		"certificate_less_requests": certlessRequests.Load(), "transport_token_preserved": mode == "token",
 		"signed_cache": true, "unsigned_offline_denied": legacy, "renewal_before_apply_restart": true,
 		"immutable_originals": len(originals), "queue_key_producer_preserved": true,
 		"applied_high_water": true, "revocation_denied": true, "graceful_children_reaped": true}

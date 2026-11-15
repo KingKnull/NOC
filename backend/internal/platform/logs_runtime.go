@@ -74,7 +74,11 @@ func LogsFromEnv() (*LogRuntime, error) {
 	if err != nil {
 		return nil, err
 	}
-	journal, err := logintel.NewJournal(logintel.JournalOptions{Directory: os.Getenv("NOC_LOGS_SPOOL_DIR"), Key: derived, MaxBytes: maxBytes, MaxEvents: int(maxEvents), ReserveBytes: uint64(reserve), MaxWorkspaceBytes: workspaceBytes, MaxWorkspaceEvents: int(workspaceEvents)})
+	startupSeconds, err := logEnvInt("NOC_LOGS_STARTUP_TIMEOUT_SECONDS", 30, 1, 600)
+	if err != nil {
+		return nil, err
+	}
+	journal, err := logintel.NewJournal(logintel.JournalOptions{Directory: os.Getenv("NOC_LOGS_SPOOL_DIR"), Key: derived, StartupTimeout: time.Duration(startupSeconds) * time.Second, MaxBytes: maxBytes, MaxEvents: int(maxEvents), ReserveBytes: uint64(reserve), MaxWorkspaceBytes: workspaceBytes, MaxWorkspaceEvents: int(workspaceEvents)})
 	if err != nil {
 		return nil, err
 	}
