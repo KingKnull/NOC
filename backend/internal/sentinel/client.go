@@ -199,6 +199,11 @@ func LoadIdentity(c ControlPlaneConfig) (*Identity, error) {
 	if err != nil {
 		return nil, err
 	}
+	if _, err = inspectIdentityDirectory(dir, lock); err != nil {
+		lock.Close()
+		dir.Close()
+		return nil, err
+	}
 	raw, err := readPrivateAt(dir, "identity.json", 64<<10)
 	var bundle identityBundle
 	if err == nil {
@@ -209,12 +214,30 @@ func LoadIdentity(c ControlPlaneConfig) (*Identity, error) {
 		err = errors.New("sentinel_identity_origin_conflict")
 	}
 	if err == nil {
+		entries, e := inspectIdentityDirectory(dir,lock)
+		err=e
+		if err==nil && hasConfigurationCandidate(entries) {
+		 var owner *Identity
+		 owner,err=validateIdentity(bundle,c.WorkspaceID)
+		 if err==nil {owner.directory,owner.lock=dir,lock;_,err=inspectConfigurationCache(c,owner)}
+		} else if err==nil {err = recoverRenewalPublication(dir, lock, c, bundle, raw)}
+		if err == nil {
+			raw, err = readPrivateAt(dir, "identity.json", 64<<10)
+			if err == nil {
+				err = DecodeStrictJSON(raw, &bundle, 64<<10)
+			}
+		}
+	}
+	if err == nil {
 		identity, err = validateIdentity(bundle, c.WorkspaceID)
 		if err != nil {
 			// Historical validation grants no transport/capture authority. It is
 			// used only to finish a durable already-issued pending renewal.
 			identity, err = loadPendingRenewalIdentity(dir, bundle, c)
 		}
+	}
+	if err == nil {
+		err = reconcileInitialEnrollment(dir, lock, c, bundle, raw)
 	}
 	if err != nil {
 		lock.Close()
@@ -250,6 +273,16 @@ func Enroll(ctx context.Context, c ControlPlaneConfig, tokenFile, hostname strin
 	}
 	defer dir.Close()
 	defer lock.Close()
+	entries, err := inspectIdentityDirectory(dir, lock)
+	if err != nil {
+		return empty, err
+	}
+	if hasIdentityCandidate(entries) {
+		return empty, ErrQueueIntegrity
+	}
+	if !entries["identity.json"] && (entries["applied.yaml"] || entries["renewal.json"]) {
+		return empty, ErrQueueIntegrity
+	}
 	f, err := openAt(dir, "identity.json", syscall.O_RDONLY)
 	if err == nil {
 		f.Close()
@@ -278,15 +311,16 @@ func Enroll(ctx context.Context, c ControlPlaneConfig, tokenFile, hostname strin
 		if err != nil {
 			return empty, err
 		}
-		if err = atomicPrivateWrite(dir, "pending.json", raw, false); err != nil {
+		if err = anonymousPrivateWrite(dir, "pending.json", raw); err != nil {
 			return empty, err
 		}
 	} else if err != nil || DecodeStrictJSON(raw, &pending, 16<<10) != nil {
 		return empty, errors.New("sentinel_pending_enrollment_invalid")
 	}
-	if pending.Format != 1 || pending.WorkspaceID != c.WorkspaceID || pending.Origin != c.Origin || pending.TokenSHA256 != PayloadSHA256([]byte(token)) || pending.Request.Hostname != hostname || pending.Request.ProtocolVersion != ProtocolVersion {
-		return empty, errors.New("sentinel_pending_enrollment_conflict")
+	if err = pending.validate(c, hostname, PayloadSHA256([]byte(token))); err != nil {
+		return empty, err
 	}
+	intentRaw := append([]byte(nil), raw...)
 	client, err := newClient(c, nil)
 	if err != nil {
 		return empty, err
@@ -308,7 +342,15 @@ func Enroll(ctx context.Context, c ControlPlaneConfig, tokenFile, hostname strin
 	if err != nil {
 		return empty, err
 	}
-	if err = atomicPrivateWrite(dir, "identity.json", raw, false); err != nil {
+	entries, err = inspectIdentityDirectory(dir, lock)
+	if err != nil || entries["identity.json"] || entries["applied.yaml"] || entries["renewal.json"] {
+		return empty, errors.Join(ErrQueueIntegrity, err)
+	}
+	currentIntent, err := readPrivateAt(dir, "pending.json", 16<<10)
+	if err != nil || !bytes.Equal(currentIntent, intentRaw) {
+		return empty, errors.Join(ErrQueueIntegrity, err)
+	}
+	if err = anonymousPrivateWrite(dir, "identity.json", raw); err != nil {
 		return empty, err
 	}
 	if err = syscall.Unlinkat(int(dir.Fd()), "pending.json"); err != nil {
@@ -327,6 +369,8 @@ type Client struct {
 	transport   *http.Transport
 	bandwidthMu sync.Mutex
 	nextSend    time.Time
+	payloadSlot chan struct{}
+	controlSlot chan struct{}
 }
 
 func NewClient(c ControlPlaneConfig, identity *Identity) (*Client, error) {
@@ -359,18 +403,51 @@ func newClient(c ControlPlaneConfig, identity *Identity) (*Client, error) {
 		tlsConfig.Certificates = []tls.Certificate{identity.Certificate}
 	}
 	t := &http.Transport{Proxy: nil, TLSClientConfig: tlsConfig, DialContext: (&net.Dialer{Timeout: time.Duration(c.RequestTimeout), KeepAlive: 30 * time.Second}).DialContext, TLSHandshakeTimeout: time.Duration(c.RequestTimeout), ResponseHeaderTimeout: time.Duration(c.RequestTimeout), MaxResponseHeaderBytes: 16 << 10, MaxIdleConns: 2, MaxConnsPerHost: 2, IdleConnTimeout: 30 * time.Second, DisableCompression: true}
-	return &Client{config: c, identity: identity, transport: t, http: &http.Client{Transport: t, Timeout: time.Duration(c.RequestTimeout), CheckRedirect: func(*http.Request, []*http.Request) error { return errors.New("sentinel_redirect_forbidden") }}}, nil
+	return &Client{config: c, identity: identity, transport: t,
+		payloadSlot: make(chan struct{}, 1), controlSlot: make(chan struct{}, 1),
+		http: &http.Client{Transport: t, CheckRedirect: func(*http.Request, []*http.Request) error { return errors.New("sentinel_redirect_forbidden") }}}, nil
 }
 func (c *Client) Close() { c.transport.CloseIdleConnections() }
 
 func (c *Client) request(ctx context.Context, method, path, token string, body []byte, out any, maxResponse int) error {
+	return c.boundedRequest(ctx, false, method, path, token, body, out, maxResponse)
+}
+
+func (c *Client) telemetryRequest(ctx context.Context, path string, body []byte, out any, maxResponse int) error {
+	return c.boundedRequest(ctx, true, "POST", path, "", body, out, maxResponse)
+}
+
+func (c *Client) boundedRequest(ctx context.Context, telemetry bool, method, path, token string, body []byte, out any, maxResponse int) error {
 	if len(body) > MaxSampleBytes {
 		return errors.New("sentinel_request_byte_limit")
 	}
 	if c.identity != nil && !c.identity.Current() {
 		return errors.New("sentinel_identity_expired")
 	}
-	req, err := http.NewRequestWithContext(ctx, method, c.config.Origin+path, &pacedBody{client: c, ctx: ctx, reader: bytes.NewReader(body)})
+	// One telemetry request leaves a connection eligible for control traffic.
+	// Slot waits have their own unchanged network timeout, not payload credit.
+	slot := c.controlSlot
+	if telemetry {
+		slot = c.payloadSlot
+	}
+	wait, cancelWait := context.WithTimeout(ctx, time.Duration(c.config.RequestTimeout))
+	defer cancelWait()
+	select {
+	case slot <- struct{}{}:
+		defer func() { <-slot }()
+	case <-wait.Done():
+		return errors.New("sentinel_transport_unconfirmed")
+	}
+	var expires time.Time
+	if c.identity != nil {
+		if !c.identity.Current() {
+			return errors.New("sentinel_identity_expired")
+		}
+		expires = c.identity.Certificate.Leaf.NotAfter
+	}
+	ctx, budget := newRequestBudget(ctx, time.Duration(c.config.RequestTimeout), len(body), c.config.MaxBytesPerSecond, expires)
+	defer budget.close()
+	req, err := http.NewRequestWithContext(ctx, method, c.config.Origin+path, &pacedBody{client: c, ctx: ctx, reader: bytes.NewReader(body), budget: budget})
 	if err != nil {
 		return err
 	}
@@ -381,6 +458,7 @@ func (c *Client) request(ctx context.Context, method, path, token string, body [
 		req.Header.Set("Authorization", "Bearer "+token)
 	}
 	response, err := c.http.Do(req)
+	budget.finishUpload()
 	if err != nil {
 		return errors.New("sentinel_transport_unconfirmed")
 	}
@@ -392,7 +470,7 @@ func (c *Client) request(ctx context.Context, method, path, token string, body [
 		return errors.New("sentinel_response_encoding_forbidden")
 	}
 	raw, err := io.ReadAll(io.LimitReader(response.Body, int64(maxResponse)+1))
-	if err != nil {
+	if err != nil || ctx.Err() != nil {
 		return errors.New("sentinel_response_incomplete")
 	}
 	return DecodeStrictJSON(raw, out, maxResponse)
@@ -410,7 +488,7 @@ func (c *Client) Send(ctx context.Context, p *PendingSample) (SampleReceipt, err
 	if err != nil || !bytes.Equal(canonical, p.Canonical) {
 		return receipt, errors.New("sentinel_pending_sample_payload_invalid")
 	}
-	if err := c.request(ctx, "POST", c.agentPath()+"/samples", "", p.Canonical, &receipt, 16<<10); err != nil {
+	if err := c.telemetryRequest(ctx, c.agentPath()+"/samples", p.Canonical, &receipt, 16<<10); err != nil {
 		return receipt, err
 	}
 	if receipt.State != "accepted" || receipt.EventID != p.Request.EventID || receipt.SHA256 != p.SHA256 || !IsUUID(receipt.ReceiptID) || !utcTime(receipt.ReceivedAt) {
@@ -429,13 +507,16 @@ func (i *Identity) Current() bool {
 }
 
 // pacedBody bounds total payload bandwidth across concurrent requests to the
-// configured rate with at most one 100ms/64KiB initial burst. The HTTP deadline
-// still covers body transmission; an oversized/slow request remains unconfirmed.
+// configured rate with at most one 100ms/64KiB initial burst. Only deliberate
+// local waits pause the network budget; all wall time has a finite deadline.
 type pacedBody struct {
 	client *Client
 	ctx    context.Context
 	reader *bytes.Reader
+	budget *requestBudget
 }
+
+func (p *pacedBody) Close() error { p.budget.finishUpload(); return nil }
 
 func (p *pacedBody) Read(out []byte) (int, error) {
 	if p.reader.Len() == 0 {
@@ -452,7 +533,15 @@ func (p *pacedBody) Read(out []byte) (int, error) {
 	slot := maxTime(time.Now(), p.client.nextSend)
 	p.client.nextSend = slot.Add(time.Duration(int64(n) * int64(time.Second) / p.client.config.MaxBytesPerSecond))
 	p.client.bandwidthMu.Unlock()
-	if !scheduledWait(p.ctx, max(0, time.Until(slot))) {
+	wait := max(0, time.Until(slot))
+	if wait > 0 {
+		p.budget.pause()
+	}
+	completed := scheduledWait(p.ctx, wait)
+	if wait > 0 {
+		p.budget.resume()
+	}
+	if !completed {
 		return 0, p.ctx.Err()
 	}
 	return p.reader.Read(out[:n])
@@ -488,20 +577,19 @@ func (c *Client) Heartbeat(ctx context.Context, request HeartbeatRequest) (Heart
 	return response, err
 }
 func (c *Client) Configuration(ctx context.Context) (ConfigurationResponse, Config, error) {
-	var response ConfigurationResponse
-	var cfg Config
-	err := c.request(ctx, "GET", c.agentPath()+"/configuration", "", nil, &response, 128<<10)
-	if err != nil {
-		return response, cfg, err
-	}
-	if response.AgentID != c.identity.Enrollment.AgentID || !positiveInteger(response.Revision) || !IsSHA256(response.SHA256) {
-		return response, cfg, errors.New("sentinel_configuration_response_invalid")
-	}
-	cfg, hash, err := ParseManagedConfig([]byte(response.ConfigurationYAML))
-	if err == nil && (hash != response.SHA256 || strconv.FormatUint(cfg.Revision, 10) != response.Revision) {
-		err = errors.New("sentinel_configuration_hash_conflict")
-	}
-	return response, cfg, err
+ return c.configuration(ctx, "", "")
+}
+func (c *Client) configuration(ctx context.Context, revision, hash string) (ConfigurationResponse, Config, error) {
+ var response ConfigurationResponse
+ path := c.agentPath()+"/configuration?format=approved-v1"
+ if revision!="" || hash!="" {
+  if !positiveInteger(revision) || !IsSHA256(hash) {return response,Config{},ErrQueueIntegrity}
+  path+="&revision="+revision+"&sha256="+hash
+ }
+ if err:=c.request(ctx,"GET",path,"",nil,&response,MaxApprovedConfigurationBytes);err!=nil {return response,Config{},err}
+ cfg,err:=VerifyApprovedConfiguration(response,c.identity,time.Now())
+ if err==nil && revision!="" && (response.Revision!=revision || response.SHA256!=hash) {err=ErrQueueIntegrity}
+ return response,cfg,err
 }
 func (c *Client) AcknowledgeConfiguration(ctx context.Context, ack ConfigurationAck) error {
 	if ack.State != "applied" || !positiveInteger(ack.Revision) || !IsSHA256(ack.SHA256) {

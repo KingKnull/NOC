@@ -1,0 +1,33 @@
+package logcollector
+
+// Test-only runner overlay; no production fault/remote execution interface.
+import (
+ "context"
+ "encoding/json"
+ "os"
+ "testing"
+)
+
+func TestPublicationBoundaryProbe(t *testing.T) {
+ if os.Getenv("ATLAS_PUBLICATION_PROBE")!="isolated-lab-v1" {t.Fatal("isolated runner required")}
+ cfg:=Options{Directory:os.Getenv("ATLAS_PUBLICATION_DIRECTORY"),SourceID:testSource,MaxBytes:8<<20,MaxEvents:100}
+ s,err:=Open(cfg)
+ if os.Getenv("ATLAS_PUBLICATION_INSPECT")=="1" {
+  if err!=nil {publicationProbeEmit("INSPECT",map[string]any{"opened":false,"error":err.Error()});return}
+  pending,e:=s.Pending(100);if e!=nil || len(pending)==0 {t.Fatal("retained log originals unavailable",e)}
+  publicationProbeEmit("INSPECT",map[string]any{"opened":true,"events":len(pending),"producer_id":s.state.Namespace,"first_original_sha256":Hash(MarshalProbeEvent(pending[0]))})
+  if e=s.Close();e!=nil {t.Fatal(e)};return
+ }
+ if err!=nil {t.Fatal(err)}
+ generation,err:=NewID();if err!=nil {t.Fatal(err)}
+ p:=Position{Kind:"file",InputID:"test-log",Generation:generation}
+ if err=s.Begin(p,false);err!=nil {t.Fatal(err)}
+ first:=[]byte{0xff,'a','\r','\n'};p.Offset=int64(len(first))
+ event,err:=s.Enqueue(context.Background(),first,p,0,false,"","live_recovery");if err!=nil {t.Fatal(err)}
+ publicationProbeEmit("READY",map[string]any{"producer_id":s.state.Namespace,"first_original_sha256":Hash(MarshalProbeEvent(event))})
+ os.Setenv("ATLAS_PUBLICATION_ARMED","1")
+ start:=p.Offset;p.Offset+=4
+ _,err=s.Enqueue(context.Background(),[]byte{0xfe,'b','\r','\n'},p,start,false,"","live_recovery")
+ t.Fatal("selected log boundary was not observed",err)
+}
+func MarshalProbeEvent(e Event) []byte {raw,_:=json.Marshal(e);return raw}

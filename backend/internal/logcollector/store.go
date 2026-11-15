@@ -14,6 +14,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -25,6 +26,8 @@ import (
 	"syscall"
 	"time"
 	"unicode/utf8"
+
+	"noc.local/platform/internal/spoolpublish"
 )
 
 var ErrCapacity = errors.New("collector_buffer_full")
@@ -32,6 +35,7 @@ var ErrIntegrity = errors.New("collector_buffer_integrity_failure")
 var ErrConcurrent = errors.New("collector_already_running")
 var ErrInputGap = errors.New("collector_input_gap")
 var ErrOversized = errors.New("collector_event_quarantined_at_limit")
+var ErrRewriteGap = errors.New("copytruncate_or_rewrite_gap_detected")
 var uuidPattern = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
 
 const MaxEventBytes = 64 << 10
@@ -115,22 +119,30 @@ type diskState struct {
 	Active                    map[string]string   `json:"active"`
 }
 type Stats struct {
-	QueuedEvents      int    `json:"queued_events"`
-	QueuedBytes       int64  `json:"queued_bytes"`
-	MaxEvents         int    `json:"max_events"`
-	MaxBytes          int64  `json:"max_bytes"`
-	DeliveryGuarantee string `json:"delivery_guarantee"`
+	QueuedEvents      int         `json:"queued_events"`
+	QueuedBytes       int64       `json:"queued_bytes"`
+	MaxEvents         int         `json:"max_events"`
+	MaxBytes          int64       `json:"max_bytes"`
+	DeliveryGuarantee string      `json:"delivery_guarantee"`
+	State             string      `json:"state"`
+	Accounting        *Accounting `json:"accounting,omitempty"`
 }
 type Store struct {
-	mu     sync.Mutex
-	opts   Options
-	lock   *os.File
-	aead   cipher.AEAD
-	state  diskState
-	events map[string]Event
-	sizes  map[string]int64
-	bytes  int64
-	closed bool
+	mu            sync.Mutex
+	opts          Options
+	lock          *os.File
+	aead          cipher.AEAD
+	state         diskState
+	events        map[string]Event
+	sizes         map[string]int64
+	bytes         int64
+	closed        bool
+	fault         error
+	capacity      bool
+	accounting    *accountingLedger
+	directory     *os.File
+	key           []byte
+	checkpointRaw []byte
 }
 
 func Hash(raw []byte) string { x := sha256.Sum256(raw); return hex.EncodeToString(x[:]) }
@@ -326,9 +338,21 @@ func publish(path string, raw []byte, exclusive bool) error {
 func (s *Store) save() error {
 	raw, err := json.Marshal(s.state)
 	if err != nil || len(raw) > 1<<20 {
-		return ErrIntegrity
+		return s.poison(ErrIntegrity)
 	}
-	return publish(filepath.Join(s.opts.Directory, "state.json"), raw, false)
+	if bytes.Equal(raw, s.checkpointRaw) {
+		return nil
+	}
+	if len(s.checkpointRaw) == 0 {
+		return s.poison(ErrIntegrity)
+	} else {
+		err = spoolpublish.Replace(s.directory, "state.json", s.checkpointRaw, raw, s.key, s.checkpointBinding(), 1<<20)
+	}
+	if err != nil {
+		return s.poison(err)
+	}
+	s.checkpointRaw = append([]byte(nil), raw...)
+	return nil
 }
 func validCaptureHistory(history []string, current string) bool {
 	if len(history) < 1 || len(history) > 64 || history[len(history)-1] != current {
@@ -384,29 +408,60 @@ func Open(opts Options) (*Store, error) {
 	if err != nil || info.Mode().Perm()&0077 != 0 {
 		return nil, ErrIntegrity
 	}
-	lock, err := OpenNoFollow(filepath.Join(opts.Directory, ".collector.lock"), syscall.O_CREAT|syscall.O_RDWR, 0600)
+	directory, err := OpenNoFollow(opts.Directory, syscall.O_RDONLY|syscall.O_DIRECTORY, 0)
 	if err != nil {
 		return nil, err
 	}
+	fd, err := syscall.Openat(int(directory.Fd()), ".collector.lock", syscall.O_CREAT|syscall.O_RDWR|syscall.O_NOFOLLOW|syscall.O_NONBLOCK|syscall.O_CLOEXEC, 0600)
+	if err != nil {
+		directory.Close()
+		return nil, err
+	}
+	lock := os.NewFile(uintptr(fd), "log-spool-lock")
 	if err = syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
+		directory.Close()
 		lock.Close()
 		return nil, ErrConcurrent
 	}
-	s := &Store{opts: opts, lock: lock, events: map[string]Event{}, sizes: map[string]int64{}}
+	lockInfo, err := lock.Stat()
+	meta, ok := lockInfoSys(lockInfo)
+	if err != nil || !lockInfo.Mode().IsRegular() || lockInfo.Mode().Perm()&0077 != 0 || !ok || meta.Uid != uint32(os.Geteuid()) || meta.Nlink != 1 {
+		directory.Close()
+		lock.Close()
+		return nil, ErrIntegrity
+	}
+	s := &Store{opts: opts, lock: lock, directory: directory, events: map[string]Event{}, sizes: map[string]int64{}}
 	success := false
 	defer func() {
 		if !success {
 			s.Close()
 		}
 	}()
-	keyPath := filepath.Join(opts.Directory, "buffer.key")
-	key, err := ReadFile(keyPath, 32, true)
+	bootstrapped, err := spoolpublish.ResumeLockedBootstrap(directory, lock, ".collector.lock", s.bootstrapBinding(), s.bootstrapValidator, s.lockedBootstrapValidator)
+	if err != nil {
+		return nil, errors.Join(ErrIntegrity, err)
+	}
+	key, err := s.readPrivate("buffer.key", 32)
+	raw, stateErr := s.readPrivate("state.json", 1<<20)
+	existing := !bootstrapped && !errors.Is(stateErr, os.ErrNotExist)
+	if errors.Is(err, os.ErrNotExist) || errors.Is(stateErr, os.ErrNotExist) {
+		// Missing identity/checkpoints in an existing spool must never silently
+		// become a new key/namespace, even after all events were acknowledged.
+		if !errors.Is(err, os.ErrNotExist) || !errors.Is(stateErr, os.ErrNotExist) || lockInfo.Size() != 0 {
+			return nil, ErrIntegrity
+		}
+		if e := s.walk(func(name string) error {
+			if name != ".collector.lock" {
+				return ErrIntegrity
+			}
+			return nil
+		}); e != nil {
+			return nil, e
+		}
+	}
 	if errors.Is(err, os.ErrNotExist) {
 		key = make([]byte, 32)
 		if _, err = rand.Read(key); err != nil {
-			return nil, err
-		}
-		if err = publish(keyPath, key, true); err != nil {
 			return nil, err
 		}
 	} else if err != nil {
@@ -415,6 +470,7 @@ func Open(opts Options) (*Store, error) {
 	if len(key) != 32 {
 		return nil, ErrIntegrity
 	}
+	s.key = append([]byte(nil), key...)
 	block, err := aes.NewCipher(key)
 	if err != nil {
 		return nil, err
@@ -423,8 +479,7 @@ func Open(opts Options) (*Store, error) {
 	if err != nil {
 		return nil, err
 	}
-	raw, err := ReadFile(filepath.Join(opts.Directory, "state.json"), 1<<20, true)
-	if errors.Is(err, os.ErrNotExist) {
+	if errors.Is(stateErr, os.ErrNotExist) {
 		namespace, e := NewID()
 		if e != nil {
 			return nil, e
@@ -438,53 +493,90 @@ func Open(opts Options) (*Store, error) {
 				s.state.CaptureCertificates = append([]string(nil), opts.CaptureCertificates...)
 			}
 		}
-		if err = s.save(); err != nil {
+		if err = s.beginBootstrap(); err != nil {
 			return nil, err
 		}
-	} else if err != nil || StrictJSON(raw, &s.state) != nil || s.state.Format != "noc/log-collector-state/v1" && s.state.Format != "noc/log-collector-state/v2" || s.state.SourceID != opts.SourceID || !uuidPattern.MatchString(s.state.Namespace) || len(s.state.Positions) > MaxPositions || s.state.Positions == nil || s.state.Active == nil {
+		raw, stateErr = s.readPrivate("state.json", 1<<20)
+		if stateErr != nil {
+			return nil, stateErr
+		}
+	} else if stateErr != nil || StrictJSON(raw, &s.state) != nil {
 		return nil, ErrIntegrity
 	}
-	if opts.Sentinel == nil && (s.state.SentinelAgentID != "" || s.state.SentinelCertificateSHA256 != "" || len(s.state.CaptureCertificates) > 0 || s.state.Format != "noc/log-collector-state/v1") || opts.Sentinel != nil && (s.state.SentinelAgentID != opts.Sentinel.AgentID || !s.historyAllowed(opts)) {
+	if !s.validState(s.state) {
 		return nil, ErrIntegrity
 	}
-	entries, err := os.ReadDir(opts.Directory)
+	s.checkpointRaw = append([]byte(nil), raw...)
+	if err = spoolpublish.VerifyBootstrap(directory, s.bootstrapBinding(), key, ".collector.lock"); err != nil {
+		return nil, errors.Join(ErrIntegrity, err)
+	}
+	previous := cloneState(s.state)
+	candidate, err := spoolpublish.Inspect(s.directory, "state.json", s.checkpointRaw, key, s.checkpointBinding(), 1<<20)
 	if err != nil {
-		return nil, err
+		return nil, errors.Join(ErrIntegrity, err)
 	}
-	for _, entry := range entries {
-		if strings.HasPrefix(entry.Name(), ".publish-") {
-			return nil, errors.New("collector_unconfirmed_publication_requires_review")
+	if candidate != nil {
+		var next diskState
+		if StrictJSON(candidate.Bytes(), &next) != nil || !s.validState(next) {
+			return nil, ErrIntegrity
 		}
-		if !strings.HasSuffix(entry.Name(), ".event") {
-			continue
+		s.state = next
+	}
+	if err = s.walk(func(name string) error {
+		if candidate != nil && name == candidate.Name() {
+			return nil
 		}
-		id := strings.TrimSuffix(entry.Name(), ".event")
+		if name == "state.json" || name == "buffer.key" || name == ".collector.lock" || name == spoolpublish.BootstrapComplete {
+			return nil
+		}
+		if strings.HasPrefix(name, ".publish-") {
+			return errors.New("collector_unconfirmed_publication_requires_review")
+		}
+		if !strings.HasSuffix(name, ".event") {
+			return ErrIntegrity
+		}
+		id := strings.TrimSuffix(name, ".event")
 		if !uuidPattern.MatchString(id) {
-			return nil, ErrIntegrity
+			return ErrIntegrity
 		}
-		ciphertext, err := ReadFile(filepath.Join(opts.Directory, entry.Name()), MaxEventBytes*2+8192, true)
-		if err != nil || len(ciphertext) < s.aead.NonceSize() {
-			return nil, ErrIntegrity
+		event, err := s.readEvent(id)
+		if err != nil {
+			return err
 		}
-		plain, err := s.aead.Open(nil, ciphertext[:s.aead.NonceSize()], ciphertext[s.aead.NonceSize():], []byte(s.state.Namespace+"/"+id))
-		var event Event
-		if err != nil || StrictJSON(plain, &event) != nil || event.EventID != id || s.validate(event) != nil {
-			return nil, ErrIntegrity
+		ciphertext, err := s.readPrivate(name, MaxEventBytes*2+8192)
+		if err != nil {
+			return err
 		}
 		metadata := event
 		metadata.RawBase64 = ""
 		s.events[id] = metadata
 		s.sizes[id] = int64(len(ciphertext))
 		s.bytes += int64(len(ciphertext))
+		if s.bytes > opts.MaxBytes || len(s.events) > opts.MaxEvents {
+			return ErrCapacity
+		}
+		return nil
+	}); err != nil {
+		return nil, err
 	}
-	recovery := s.ordered(opts.MaxEvents + 1)
-	for _, event := range recovery {
+	if candidate != nil && !s.checkpointFollows(previous, s.state) {
+		return nil, ErrIntegrity
+	}
+	// Authenticate every cursor/offset chain before any accounting mutation.
+	for _, event := range s.ordered(opts.MaxEvents + 1) {
 		if err = s.advance(event); err != nil {
 			return nil, err
 		}
 	}
-	if s.bytes > opts.MaxBytes || len(s.events) > opts.MaxEvents {
-		return nil, ErrCapacity
+	s.accounting, err = openAccounting(lock, key, opts.SourceID, s.state.Namespace, s.state.SentinelAgentID, existing)
+	if err != nil {
+		return nil, errors.Join(ErrIntegrity, err)
+	}
+	if candidate != nil {
+		if err = candidate.Commit(); err != nil {
+			return nil, s.poison(err)
+		}
+		s.checkpointRaw = candidate.Bytes()
 	}
 	if opts.Sentinel != nil && s.state.SentinelCertificateSHA256 != opts.Sentinel.CertificateSHA256 {
 		s.state.Format = "noc/log-collector-state/v2"
@@ -504,14 +596,27 @@ func (s *Store) Close() error {
 		return nil
 	}
 	s.closed = true
+	accountingErr := s.fault
+	if s.accounting != nil && s.fault == nil {
+		state := s.accounting.state
+		state.Active = false
+		accountingErr = s.accounting.commit(state)
+		if accountingErr != nil {
+			accountingErr = s.poison(accountingErr)
+		}
+	}
+	var lockErr, dirErr error
 	if s.lock != nil {
 		syscall.Flock(int(s.lock.Fd()), syscall.LOCK_UN)
-		return s.lock.Close()
+		lockErr = s.lock.Close()
 	}
-	return nil
+	if s.directory != nil {
+		dirErr = s.directory.Close()
+	}
+	return errors.Join(accountingErr, lockErr, dirErr)
 }
 func (s *Store) validate(e Event) error {
-	if (e.Sentinel == nil) != (s.opts.Sentinel == nil) {
+	if !validPosition(e.Checkpoint) || !validObservedTime(e.ObservedAt) || (e.Sentinel == nil) != (s.opts.Sentinel == nil) {
 		return ErrIntegrity
 	}
 	if e.Sentinel != nil && (e.Sentinel.Validate() != nil || e.Sentinel.AgentID != s.opts.Sentinel.AgentID || !slices.Contains(s.captureHistory(), e.Sentinel.CertificateSHA256)) {
@@ -531,7 +636,7 @@ func (s *Store) advance(e Event) error {
 	if !ok {
 		return ErrIntegrity
 	}
-	if p.InputID != e.InputID {
+	if p.InputID != e.InputID || !samePositionSource(p, e.Checkpoint) {
 		return ErrIntegrity
 	}
 	if p.Kind == "file" {
@@ -539,11 +644,18 @@ func (s *Store) advance(e Event) error {
 			if p.Offset < e.StartOffset {
 				return ErrIntegrity
 			}
-			s.state.Positions[e.Generation] = e.Checkpoint
+			next := e.Checkpoint
+			next.Superseded = p.Superseded
+			s.state.Positions[e.Generation] = next
 		}
 	} else if p.Kind == "journald" {
 		if p.Offset < e.EndOffset {
-			s.state.Positions[e.Generation] = e.Checkpoint
+			if p.Offset < e.StartOffset {
+				return ErrIntegrity
+			}
+			next := e.Checkpoint
+			next.Superseded = p.Superseded
+			s.state.Positions[e.Generation] = next
 		}
 	} else {
 		return ErrIntegrity
@@ -570,13 +682,16 @@ func (s *Store) Active(input string) string {
 func (s *Store) Begin(p Position, supersede bool) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.closed {
-		return os.ErrClosed
+	if err := s.check(); err != nil {
+		return err
 	}
 	if len(s.state.Positions) >= MaxPositions {
 		return ErrCapacity
 	}
-	if !uuidPattern.MatchString(p.Generation) || p.InputID == "" {
+	if !validPosition(p) || p.Superseded {
+		return ErrIntegrity
+	}
+	if _, exists := s.state.Positions[p.Generation]; exists {
 		return ErrIntegrity
 	}
 	old := s.state.Active[p.InputID]
@@ -592,8 +707,8 @@ func (s *Store) Begin(p Position, supersede bool) error {
 func (s *Store) Enqueue(ctx context.Context, raw []byte, p Position, start int64, incomplete bool, reason, mode string) (Event, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.closed {
-		return Event{}, os.ErrClosed
+	if err := s.check(); err != nil {
+		return Event{}, err
 	}
 	if err := ctx.Err(); err != nil {
 		return Event{}, err
@@ -609,15 +724,15 @@ func (s *Store) Enqueue(ctx context.Context, raw []byte, p Position, start int64
 	}
 	if old, ok := s.events[e.EventID]; ok {
 		if old.RawSHA256 != e.RawSHA256 {
-			return Event{}, ErrIntegrity
+			return Event{}, s.poison(ErrIntegrity)
 		}
 		loaded, readErr := s.readEvent(e.EventID)
 		if readErr != nil {
-			return Event{}, readErr
+			return Event{}, s.poison(readErr)
 		}
 		old = loaded
 		if err := s.advance(old); err != nil {
-			return Event{}, err
+			return Event{}, s.poison(err)
 		}
 		return old, s.save()
 	}
@@ -636,11 +751,15 @@ func (s *Store) Enqueue(ctx context.Context, raw []byte, p Position, start int64
 	}
 	available := fs.Bavail * uint64(fs.Bsize)
 	needed := uint64(len(ciphertext)) + uint64(1<<20)
-	if len(s.events) >= s.opts.MaxEvents || int64(len(ciphertext)) > s.opts.MaxBytes-s.bytes || available < needed || available-needed < s.opts.ReserveBytes {
+	if fs.Bsize <= 0 || fs.Bavail > math.MaxUint64/uint64(fs.Bsize) || len(s.events) >= s.opts.MaxEvents || int64(len(ciphertext)) > s.opts.MaxBytes-s.bytes || available < needed || available-needed < s.opts.ReserveBytes {
+		s.capacity = true
+		if err = s.accounting.block(e, len(raw)); err != nil {
+			return Event{}, s.poison(err)
+		}
 		return Event{}, ErrCapacity
 	}
-	if err = publish(filepath.Join(s.opts.Directory, e.EventID+".event"), ciphertext, true); err != nil {
-		return Event{}, err
+	if err = s.publishRecord(e.EventID+".event", ciphertext); err != nil {
+		return Event{}, s.poison(err)
 	}
 	metadata := e
 	metadata.RawBase64 = ""
@@ -648,11 +767,12 @@ func (s *Store) Enqueue(ctx context.Context, raw []byte, p Position, start int64
 	s.sizes[e.EventID] = int64(len(ciphertext))
 	s.bytes += int64(len(ciphertext))
 	if err = s.advance(e); err != nil {
-		return Event{}, err
+		return Event{}, s.poison(err)
 	}
 	if err = s.save(); err != nil {
 		return Event{}, err
 	}
+	s.capacity = false
 	return e, nil
 }
 func (s *Store) ordered(limit int) []Event {
@@ -675,7 +795,7 @@ func (s *Store) ordered(limit int) []Event {
 	return events
 }
 func (s *Store) readEvent(id string) (Event, error) {
-	raw, err := ReadFile(filepath.Join(s.opts.Directory, id+".event"), MaxEventBytes*2+8192, true)
+	raw, err := s.readPrivate(id+".event", MaxEventBytes*2+8192)
 	if err != nil || len(raw) < s.aead.NonceSize() {
 		return Event{}, ErrIntegrity
 	}
@@ -689,6 +809,9 @@ func (s *Store) readEvent(id string) (Event, error) {
 func (s *Store) Pending(limit int) ([]Event, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.check(); err != nil {
+		return nil, err
+	}
 	if limit < 1 || limit > 256 {
 		return nil, ErrCapacity
 	}
@@ -696,7 +819,7 @@ func (s *Store) Pending(limit int) ([]Event, error) {
 	for i, e := range events {
 		loaded, err := s.readEvent(e.EventID)
 		if err != nil {
-			return nil, err
+			return nil, s.poison(err)
 		}
 		events[i] = loaded
 	}
@@ -705,6 +828,9 @@ func (s *Store) Pending(limit int) ([]Event, error) {
 func (s *Store) Acknowledge(id string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.check(); err != nil {
+		return err
+	}
 	e, ok := s.events[id]
 	if !ok {
 		return nil
@@ -715,21 +841,34 @@ func (s *Store) Acknowledge(id string) error {
 	if err := s.save(); err != nil {
 		return err
 	}
-	if err := os.Remove(filepath.Join(s.opts.Directory, id+".event")); err != nil {
-		return err
+	if err := syscall.Unlinkat(int(s.directory.Fd()), id+".event"); err != nil {
+		return s.poison(err)
 	}
-	if err := syncDir(s.opts.Directory); err != nil {
-		return err
+	if err := s.directory.Sync(); err != nil {
+		return s.poison(err)
 	}
 	s.bytes -= s.sizes[id]
 	delete(s.sizes, id)
 	delete(s.events, id)
+	s.capacity = false
 	return nil
 }
 func (s *Store) Stats() Stats {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return Stats{QueuedEvents: len(s.events), QueuedBytes: s.bytes, MaxEvents: s.opts.MaxEvents, MaxBytes: s.opts.MaxBytes, DeliveryGuarantee: "durable local outbox; server receipt-confirmed at-least-once attempts"}
+	stats := Stats{QueuedEvents: len(s.events), QueuedBytes: s.bytes, MaxEvents: s.opts.MaxEvents, MaxBytes: s.opts.MaxBytes, DeliveryGuarantee: "durable local outbox; server receipt-confirmed at-least-once attempts", State: "ready"}
+	if s.fault != nil {
+		stats.State = "integrity_failure"
+	} else if s.closed {
+		stats.State = "closed"
+	} else if s.capacity || len(s.events) >= s.opts.MaxEvents || s.bytes >= s.opts.MaxBytes {
+		stats.State = "capacity"
+	}
+	if s.accounting != nil {
+		a := s.accounting.state.Report.clone()
+		stats.Accounting = &a
+	}
+	return stats
 }
 
 // ReceiptID matches the existing workspace/source-scoped log receipt identity.

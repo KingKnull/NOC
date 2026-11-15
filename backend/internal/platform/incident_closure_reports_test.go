@@ -69,7 +69,7 @@ func TestIncidentClosureExactPrecisionLongHistoryAndCSV(t *testing.T) {
 		t.Fatal(items)
 	}
 	mean := stats["closure"].(Object)["mean_recorded_seconds"].(Object)
-	if Str(mean, "numerator") != "13470825600000000003" || Str(mean, "denominator") != "3000000000" {
+	if Str(mean, "numerator") != "4490275200000000001" || Str(mean, "denominator") != "1000000000" {
 		t.Fatal(mean)
 	}
 	data, err := reportCSV(Object{"kind": "incidents"}, items)
@@ -82,5 +82,23 @@ func TestIncidentClosureExactPrecisionLongHistoryAndCSV(t *testing.T) {
 	}
 	if cells[0][len(cells[0])-1] != "recorded_closure_nanoseconds" || cells[1][len(cells[0])-1] != "13470825600000000001" {
 		t.Fatal(cells)
+	}
+}
+
+func TestIncidentClosureAPIReadBudgetRefusesPartialSummary(t *testing.T) {
+	f := newFixture(t)
+	now := f.store.Clock()
+	f.store.mu.Lock()
+	if f.store.mem.Rows[CoreWorkspace]["incidents"] == nil {
+		f.store.mem.Rows[CoreWorkspace]["incidents"] = map[string]Object{}
+	}
+	for i := 0; i <= reportRowLimit; i++ {
+		row := NewObject(now, Object{"site": "Closure budget fixture", "state": "closed", "closed_at": Stamp(now)})
+		f.store.mem.Rows[CoreWorkspace]["incidents"][Str(row, "id")] = row
+	}
+	f.store.mu.Unlock()
+	response := f.do("GET", "/api/v1/workspaces/"+CoreWorkspace+"/reports/incidents?site=Closure%20budget%20fixture&from="+Stamp(now.Add(-time.Hour))+"&to="+Stamp(now.Add(time.Hour)), nil, 0, true)
+	if response.Code != 413 || !strings.Contains(response.Body.String(), "report_limit") || strings.Contains(response.Body.String(), "total_nanoseconds") {
+		t.Fatal("oversized closure report delivered partial totals", response.Code, response.Body.String())
 	}
 }

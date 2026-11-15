@@ -154,10 +154,34 @@ func (r *FileReader) find(p Position) (*os.File, error) {
 
 // Poll drains retained renamed generations and the current path independently.
 // Checkpoints advance only after Store.Enqueue has durably published an event.
-func (r *FileReader) Poll(ctx context.Context, now time.Time, budget int) (int, error) {
+func (r *FileReader) Poll(ctx context.Context, now time.Time, budget int) (count int, pollErr error) {
 	if budget < 1 || budget > 256 {
 		return 0, errors.New("invalid_file_poll_budget")
 	}
+	if err := ctx.Err(); err != nil {
+		return 0, err
+	}
+	issueRecorded := false
+	recordIssue := func(issue error, p *Position) error {
+		code := "file_checkpoint_or_source_unavailable"
+		oversized := errors.Is(issue, ErrOversized)
+		if oversized {
+			code = "oversized_record"
+		} else if issue.Error() == "rotation_directory_budget_exceeded" {
+			code = "file_rotation_scan_limit"
+		} else if errors.Is(issue, ErrRewriteGap) {
+			code = "copytruncate_or_rewrite"
+		}
+		err := r.Store.observeIssueAt(r.Input.ID, "file", code, oversized, p)
+		issueRecorded = true
+		return errors.Join(issue, err)
+	}
+	defer func() {
+		if pollErr == nil || issueRecorded || ctx.Err() != nil || errors.Is(pollErr, ErrCapacity) || errors.Is(pollErr, ErrIntegrity) {
+			return
+		}
+		pollErr = recordIssue(pollErr, nil)
+	}()
 	current, err := OpenNoFollow(r.Input.Path, syscall.O_RDONLY, 0)
 	if err != nil {
 		return 0, ErrInputGap
@@ -208,7 +232,12 @@ func (r *FileReader) Poll(ctx context.Context, now time.Time, budget int) (int, 
 		}
 		samePhysical := active != "" && device == old.Device && inode == old.Inode
 		if samePhysical {
-			gap = errors.New("copytruncate_or_rewrite_gap_detected")
+			gap = ErrRewriteGap
+			if err = r.Store.observeIssue(r.Input.ID, "file", "copytruncate_or_rewrite", false); err != nil {
+				current.Close()
+				return 0, err
+			}
+			issueRecorded = true
 		}
 		if err = r.Store.Begin(p, samePhysical); err != nil {
 			current.Close()
@@ -229,7 +258,6 @@ func (r *FileReader) Poll(ctx context.Context, now time.Time, budget int) (int, 
 		}
 	}
 	positions = r.Store.Positions(r.Input.ID)
-	count := 0
 	for _, p := range positions {
 		if p.Superseded {
 			continue
@@ -239,8 +267,9 @@ func (r *FileReader) Poll(ctx context.Context, now time.Time, budget int) (int, 
 		}
 		f, err := r.find(p)
 		if err != nil {
-			if gap == nil {
-				gap = err
+			gap = errors.Join(gap, recordIssue(err, &p))
+			if errors.Is(gap, ErrIntegrity) {
+				return count, gap
 			}
 			continue
 		}
@@ -249,15 +278,17 @@ func (r *FileReader) Poll(ctx context.Context, now time.Time, budget int) (int, 
 				return count, err
 			}
 			if !matchesPosition(f, p) {
-				if gap == nil {
-					gap = ErrInputGap
+				gap = errors.Join(gap, recordIssue(ErrInputGap, &p))
+				if errors.Is(gap, ErrIntegrity) {
+					return count, gap
 				}
 				break
 			}
 			raw, end, incomplete, reason, wait, err := r.record(f, p, now)
 			if err != nil {
-				if gap == nil {
-					gap = err
+				gap = errors.Join(gap, recordIssue(err, &p))
+				if errors.Is(gap, ErrIntegrity) {
+					return count, gap
 				}
 				break
 			}

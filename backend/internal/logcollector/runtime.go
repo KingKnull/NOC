@@ -90,7 +90,7 @@ func Run(ctx context.Context, cfg Config, report func(Status)) error {
 // RunWithDelivery reuses capture/checkpoints/outbox with an authenticated
 // transport supplied by the owning runtime. Delivery must acknowledge only
 // confirmed durable item receipts; this function grants no network authority.
-func RunWithDelivery(ctx context.Context, cfg Config, deliver func(context.Context, *Store) (int, error), report func(Status)) error {
+func RunWithDelivery(ctx context.Context, cfg Config, deliver func(context.Context, *Store) (int, error), report func(Status)) (resultErr error) {
 	if deliver == nil || cfg.PollMilliseconds < 100 || cfg.PollMilliseconds > 60000 || len(cfg.Files)+len(cfg.Journals) < 1 || len(cfg.Files)+len(cfg.Journals) > 32 {
 		return errors.New("collector_configuration_limits_invalid")
 	}
@@ -98,7 +98,7 @@ func RunWithDelivery(ctx context.Context, cfg Config, deliver func(context.Conte
 	if err != nil {
 		return err
 	}
-	defer prepared.Close()
+	defer func() { resultErr = errors.Join(resultErr, prepared.Close()) }()
 	return prepared.Run(ctx, deliver, report)
 }
 func (p *Prepared) Run(ctx context.Context, deliver func(context.Context, *Store) (int, error), report func(Status)) error {
@@ -106,6 +106,16 @@ func (p *Prepared) Run(ctx context.Context, deliver func(context.Context, *Store
 		return errors.New("collector_delivery_required")
 	}
 	cfg, store, files, journals := p.cfg, p.store, p.files, p.journals
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	fatal := make(chan error, 1)
+	stopWith := func(err error) {
+		select {
+		case fatal <- err:
+		default:
+		}
+		cancel()
+	}
 	var workers sync.WaitGroup
 	var mu sync.Mutex
 	inputErrors := map[string]string{}
@@ -123,6 +133,10 @@ func (p *Prepared) Run(ctx context.Context, deliver func(context.Context, *Store
 				delete(inputErrors, id)
 			}
 			mu.Unlock()
+			if errors.Is(err, ErrIntegrity) {
+				stopWith(err)
+				return
+			}
 			if !wait(ctx, time.Duration(cfg.PollMilliseconds)*time.Millisecond) {
 				return
 			}
@@ -152,6 +166,10 @@ func (p *Prepared) Run(ctx context.Context, deliver func(context.Context, *Store
 				delivery = "idle"
 			}
 			mu.Unlock()
+			if errors.Is(err, ErrIntegrity) {
+				stopWith(err)
+				return
+			}
 			if err != nil || count == 0 && store.Stats().QueuedEvents > 0 {
 				if !wait(ctx, jitter(backoff)) {
 					return
@@ -188,6 +206,11 @@ func (p *Prepared) Run(ctx context.Context, deliver func(context.Context, *Store
 		case <-ctx.Done():
 			workers.Wait()
 			publishStatus()
+			select {
+			case err := <-fatal:
+				return err
+			default:
+			}
 			return nil
 		case <-ticker.C:
 			publishStatus()

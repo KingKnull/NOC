@@ -132,12 +132,7 @@ func run(args []string, out, diagnostics io.Writer) int {
 			if reportErr != nil {
 				return
 			}
-			raw, err := json.Marshal(health)
-			if err == nil {
-				publicationCtx, stop := context.WithTimeout(ctx, time.Second)
-				err = publishRaw(publicationCtx, out, raw)
-				stop()
-			}
+			err := publishRuntimeHealth(ctx, out, health)
 			if err != nil {
 				reportErr = err
 				cancel()
@@ -195,6 +190,22 @@ func run(args []string, out, diagnostics io.Writer) int {
 		return 1
 	}
 	return 0
+}
+
+func publishRuntimeHealth(ctx context.Context, out io.Writer, health sentinel.RuntimeHealth) error {
+	if ctx.Err() != nil {
+		return nil
+	}
+	raw, err := json.Marshal(health)
+	if err != nil {
+		return err
+	}
+	// A status write already started may finish within its existing one-second
+	// bound after SIGTERM. Shutdown does not start another write. This affects
+	// diagnostic output only; telemetry and source collection remain cancellable.
+	publicationCtx, stop := context.WithTimeout(context.WithoutCancel(ctx), time.Second)
+	defer stop()
+	return publishRaw(publicationCtx, out, raw)
 }
 
 // A stalled pipe cannot hold the local observer indefinitely. One write may be

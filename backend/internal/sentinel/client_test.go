@@ -62,6 +62,10 @@ func testCA(t *testing.T) (*x509.Certificate, ed25519.PrivateKey, string) {
 	return ca, key, string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}))
 }
 func newTLSFixture(t *testing.T) *tlsFixture {
+	return newTLSFixtureWithHandler(t, nil)
+}
+
+func newTLSFixtureWithHandler(t *testing.T, handler func(*tlsFixture) http.Handler) *tlsFixture {
 	t.Helper()
 	ca, key, caPEM := testCA(t)
 	f := &tlsFixture{t: t, ca: ca, key: key, caPEM: caPEM, token: strings.Repeat("enrollment-test-", 4), managed: minimalConfig}
@@ -77,7 +81,11 @@ func newTLSFixture(t *testing.T) *tlsFixture {
 	}
 	pool := x509.NewCertPool()
 	pool.AddCert(ca)
-	server := httptest.NewUnstartedServer(http.HandlerFunc(f.handle))
+	var h http.Handler = http.HandlerFunc(f.handle)
+	if handler != nil {
+		h = handler(f)
+	}
+	server := httptest.NewUnstartedServer(h)
 	server.Config.ErrorLog = log.New(io.Discard, "", 0)
 	server.TLS = &tls.Config{MinVersion: tls.VersionTLS13, Certificates: []tls.Certificate{{Certificate: [][]byte{der}, PrivateKey: serverKey}}, ClientCAs: pool, ClientAuth: tls.VerifyClientCertIfGiven}
 	server.StartTLS()
@@ -201,7 +209,13 @@ func (f *tlsFixture) handle(w http.ResponseWriter, r *http.Request) {
 		}
 		json.NewEncoder(w).Encode(ack)
 	case strings.HasSuffix(r.URL.Path, "/configuration"):
-		json.NewEncoder(w).Encode(ConfigurationResponse{AgentID: testAgent, Revision: "1", SHA256: f.managedHash, ConfigurationYAML: f.managed})
+		response:=ConfigurationResponse{AgentID:testAgent,Revision:"1",SHA256:f.managedHash,ConfigurationYAML:f.managed}
+		if r.URL.Query().Get("format")=="approved-v1" && f.mode!="unsigned-configuration" {
+		 var err error
+		 response,err=SignApprovedConfiguration(response,f.issued,f.ca,f.key,time.Now())
+		 if err!=nil {f.t.Error(err);http.Error(w,"fixture signing failed",500);return}
+		}
+		json.NewEncoder(w).Encode(response)
 	default:
 		http.NotFound(w, r)
 	}

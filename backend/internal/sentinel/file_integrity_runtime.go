@@ -67,7 +67,7 @@ func runFileIntegrity(ctx context.Context, cfg FileIntegrityConfig, revision uin
 		}
 		at := time.Now().UTC()
 		_, queueErr := queue.Enqueue(ctx, sentinelrecords.Request{ConfigRevision: strconv.FormatUint(revision, 10), ConfigSHA256: hash, ObservedAt: at, FileIntegrity: &snapshot})
-		health := FIMHealth{ObservedAt: at, State: "captured", CollectionState: snapshot.State, Reason: snapshot.Reason, FileCount: len(snapshot.Files), PolicySHA256: snapshot.PolicySHA256, Queue: queue.Stats()}
+		health := FIMHealth{ObservedAt: at, State: "captured", CollectionState: snapshot.State, Reason: snapshot.Reason, FileCount: len(snapshot.Files), PolicySHA256: snapshot.PolicySHA256, Queue: queue.collectorStats()}
 		if snapshot.State != "complete" {
 			health.State = snapshot.State
 		}

@@ -29,13 +29,14 @@ type counterPrevious struct {
 }
 
 type SystemCollector struct {
-	mu       sync.Mutex
-	proc     *os.Root
-	sys      *os.Root
-	config   SystemConfig
-	now      func() time.Time
-	previous map[string]counterPrevious
-	closed   bool
+	mu        sync.Mutex
+	proc      *os.Root
+	sys       *os.Root
+	config    SystemConfig
+	now       func() time.Time
+	previous  map[string]counterPrevious
+	cpuLayout string
+	closed    bool
 }
 
 func NewSystemCollector(config SystemConfig) (*SystemCollector, error) {
@@ -62,11 +63,20 @@ func (c *SystemCollector) Close() error {
 	}
 	c.closed = true
 	c.previous = nil
+	c.cpuLayout = ""
 	err := c.proc.Close()
 	if c.sys != nil {
 		return errors.Join(err, c.sys.Close())
 	}
 	return err
+}
+
+// A canceled or unconfirmed observation cannot supply the next published basis.
+func (c *SystemCollector) resetCollectionBaselines() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.previous = map[string]counterPrevious{}
+	c.cpuLayout = ""
 }
 
 func readSource(ctx context.Context, root *os.Root, path string, limit int) ([]byte, error) {
@@ -123,6 +133,13 @@ func (c *SystemCollector) Collect(ctx context.Context) (Collection, error) {
 	if c.closed {
 		return Collection{}, errors.New("sentinel_collector_closed")
 	}
+	completed := false
+	defer func() {
+		if !completed {
+			c.previous = map[string]counterPrevious{}
+			c.cpuLayout = ""
+		}
+	}()
 	if err := ctx.Err(); err != nil {
 		return Collection{}, err
 	}
@@ -216,7 +233,9 @@ func (c *SystemCollector) Collect(ctx context.Context) (Collection, error) {
 		current[key] = counterPrevious{value: value, at: collectedAt, boot: result.BootID}
 	}
 	// Sources omitted by failure/budget do not inherit an old rate baseline.
+	c.addCPUUtilization(&result, collectedAt)
 	c.previous = current
+	completed = true
 	return result, nil
 }
 

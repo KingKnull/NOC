@@ -17,7 +17,7 @@ func (c *Client) SendRecord(ctx context.Context, pending *PendingRecord) (sentin
 	if err != nil || !bytes.Equal(canonical, pending.Canonical) {
 		return receipt, errors.New("sentinel_pending_record_payload_invalid")
 	}
-	if err = c.request(ctx, "POST", c.agentPath()+"/records", "", pending.Canonical, &receipt, 16<<10); err != nil {
+	if err = c.telemetryRequest(ctx, c.agentPath()+"/records", pending.Canonical, &receipt, 16<<10); err != nil {
 		return receipt, err
 	}
 	if !sentinelrecords.Matches(receipt, pending.Request, pending.SHA256) {

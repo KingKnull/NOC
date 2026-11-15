@@ -92,18 +92,20 @@ type HeartbeatRequest struct {
 	AppliedConfigRevision string          `json:"applied_config_revision"`
 	AppliedConfigSHA256   string          `json:"applied_config_sha256"`
 	Queue                 QueueStats      `json:"queue"`
+	RecordsQueue          *QueueStats     `json:"records_queue,omitempty"`
 	Logs                  *LogHealth      `json:"logs,omitempty"`
 	Renewal               *RenewalHealth  `json:"renewal,omitempty"`
 	Software              *SoftwareHealth `json:"software,omitempty"`
 	FileIntegrity         *FIMHealth      `json:"file_integrity,omitempty"`
 }
 type QueueStats struct {
-	Events             int                 `json:"events"`
-	Bytes              int64               `json:"bytes"`
-	MaxEvents          int                 `json:"max_events"`
-	MaxBytes           int64               `json:"max_bytes"`
-	State              string              `json:"state"`
-	CapacityAccounting *CapacityAccounting `json:"capacity_accounting,omitempty"`
+	Events                  int                      `json:"events"`
+	Bytes                   int64                    `json:"bytes"`
+	MaxEvents               int                      `json:"max_events"`
+	MaxBytes                int64                    `json:"max_bytes"`
+	State                   string                   `json:"state"`
+	CapacityAccounting      *CapacityAccounting      `json:"capacity_accounting,omitempty"`
+	TypedCapacityAccounting *TypedCapacityAccounting `json:"typed_capacity_accounting,omitempty"`
 }
 type HeartbeatResponse struct {
 	AgentID               string    `json:"agent_id"`
@@ -117,6 +119,7 @@ type ConfigurationResponse struct {
 	Revision          string `json:"revision"`
 	SHA256            string `json:"sha256"`
 	ConfigurationYAML string `json:"configuration_yaml"`
+	Approval *ConfigurationApproval `json:"approval,omitempty"`
 }
 type ConfigurationAck struct {
 	Revision string `json:"revision"`
@@ -238,7 +241,7 @@ func ValidateSampleRequest(request SampleRequest) error {
 		}
 		seen[key] = true
 	}
-	return nil
+	return ValidateCPUUtilization(s, 0)
 }
 
 // DecodeStrictJSON bounds structure and rejects duplicate/unknown fields. A

@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"net/http/httptest"
 	"os"
+	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -28,7 +30,11 @@ func TestIncidentClosureLivePGXTransitionsScopeAndCommit(t *testing.T) {
 	now := start
 	store.Clock = func() time.Time { return now }
 	auth := NewAuth(store)
-	s, err := NewServer(ctx, Config{Dev: true, AuthMode: "local", PublicURL: "https://127.0.0.1"}, store, auth)
+	root, err := filepath.Abs("../../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := NewServer(ctx, Config{Dev: true, AuthMode: "local", PublicURL: "https://127.0.0.1", FrontendDir: filepath.Join(root, "frontend/dist")}, store, auth)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -88,6 +94,27 @@ func TestIncidentClosureLivePGXTransitionsScopeAndCommit(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
+	// The built React console reads this actual PG-backed HTTPS report. Session
+	// material stays in an exclusive private temporary file, never in artifacts.
+	artifact := os.Getenv("NOC_CLOSURE_ARTIFACT_DIR")
+	sessionPath := filepath.Join(t.TempDir(), "browser-session.json")
+	if err = os.WriteFile(sessionPath, Marshal(Object{"origin": api.URL, "cookie": actor.cookie.Value, "workspace": CoreWorkspace, "from": Stamp(start.Truncate(time.Minute)), "to": Stamp(start.Truncate(time.Minute).Add(time.Minute)), "artifact": artifact}), 0600); err != nil {
+		t.Fatal(err)
+	}
+	node := os.Getenv("NOC_NODE")
+	if node == "" {
+		node = "node"
+	}
+	command := exec.CommandContext(ctx, node, filepath.Join(root, "frontend/scripts/live-incident-closure.mjs"))
+	command.Dir = root
+	command.Env = append(os.Environ(), "NOC_CLOSURE_BROWSER_SESSION_FILE="+sessionPath)
+	output, err := command.CombinedOutput()
+	if writeErr := os.WriteFile(filepath.Join(artifact, "browser.txt"), output, 0600); writeErr != nil {
+		t.Fatal(writeErr)
+	}
+	if err != nil {
+		t.Fatalf("built console closure browser failed: %v", err)
+	}
 	ownerURL := *origin
 	ownerURL.Path = "/" + store.Pool.Config().ConnConfig.Database
 	owner, err := pgx.Connect(ctx, ownerURL.String())
@@ -105,7 +132,7 @@ func TestIncidentClosureLivePGXTransitionsScopeAndCommit(t *testing.T) {
 	}
 	call(monitoringLoopActor{}, "GET", path, nil, 0, 401)
 	var audits int
-	if err = owner.QueryRow(ctx, `SELECT count(*) FROM audit_records WHERE action='report.json' AND workspace_id=$1`, CoreWorkspace).Scan(&audits); err != nil || audits < 6 {
+	if err = owner.QueryRow(ctx, `SELECT count(*) FROM audit_records WHERE action='report.json' AND workspace_id=$1`, CoreWorkspace).Scan(&audits); err != nil || audits != 6 {
 		t.Fatal("report audit not committed", err, audits)
 	}
 	if _, err = owner.Exec(ctx, `CREATE FUNCTION closure_commit_fault() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'explicit closure report commit fault' USING ERRCODE='23514'; END $$; CREATE CONSTRAINT TRIGGER closure_commit_fault AFTER INSERT ON audit_records DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.action='report.json') EXECUTE FUNCTION closure_commit_fault()`); err != nil {

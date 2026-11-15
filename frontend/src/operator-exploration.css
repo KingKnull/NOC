@@ -60,6 +60,7 @@
 .incident-closure-metrics dt,.incident-closure-metrics small{font-size:12px;color:var(--muted)}
 .incident-closure-metrics dd{font-size:25px;line-height:1.4;margin:6px 0;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .incident-closure-mean dd{font-size:22px}
+.incident-closure-mean dd small{display:block;margin-top:6px;line-height:1.5}
 @media(max-width:1100px){.incident-closure-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.incident-closure-mean{grid-column:1/-1}}
 @media(max-width:760px){.incident-closure-summary{padding:12px}.incident-closure-summary header>span{width:100%}.incident-closure-summary .operator-filter-row label{min-width:0;flex-basis:100%}.incident-closure-summary .operator-filter-row button{width:100%}}
 @media(max-width:1100px){.log-field-workspace{grid-template-columns:180px minmax(0,1fr)}.operator-rule-counts{grid-template-columns:repeat(3,minmax(0,1fr))}}

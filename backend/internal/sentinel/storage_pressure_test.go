@@ -79,6 +79,26 @@ func TestNativeQueueStoragePressure(t *testing.T) {
 						t.Fatal("kernel pressure/reaped restart erased durable refusals or uncertainty", failed.Accounting, recovered.Accounting)
 					}
 				}
+				if kind == "software" {
+					want := "0"
+					if mode == "bytes" {
+						want = "1"
+					}
+					a, b := failed.TypedAccounting, recovered.TypedAccounting
+					if a == nil || b == nil || a.Validate() != nil || b.Validate() != nil || !a.Uncertain || !b.Uncertain || a.RejectedSoftwareSnapshotsLowerBound != want || b.RejectedSoftwareSnapshotsLowerBound != want || a.RejectedFileIntegritySnapshotsLowerBound != "0" || b.UncleanRestarts != "1" || !b.Since.Equal(before.TypedAccounting.Since) {
+						t.Fatal("typed pressure lost refusal/gap accounting", a, b)
+					}
+				}
+				if kind == "log" {
+					want := "0"
+					if mode == "bytes" {
+						want = "1"
+					}
+					a, b := failed.LogAccounting, recovered.LogAccounting
+					if a == nil || b == nil || a.Validate() != nil || b.Validate() != nil || !a.Uncertain || !b.Uncertain || a.AdmissionBlocksLowerBound != want || b.AdmissionBlocksLowerBound != want || b.UncleanRestarts != "1" || !b.Since.Equal(before.LogAccounting.Since) {
+						t.Fatal("log kernel pressure erased accounting", a, b)
+					}
+				}
 				drained := readPressureMessage(t, restartedOutput)
 				if drained.Phase != "drained" || drained.NextSequence != "2" {
 					t.Fatal("local matching receipt or next sequence failed", drained)
@@ -115,12 +135,14 @@ func checkPressureMount(t *testing.T) {
 }
 
 type pressureMessage struct {
-	Phase         string              `json:"phase"`
-	Files         map[string]string   `json:"files,omitempty"`
-	PendingSHA256 string              `json:"pending_sha256,omitempty"`
-	Producer      string              `json:"producer,omitempty"`
-	NextSequence  string              `json:"next_sequence,omitempty"`
-	Accounting    *CapacityAccounting `json:"capacity_accounting,omitempty"`
+	Phase           string                   `json:"phase"`
+	Files           map[string]string        `json:"files,omitempty"`
+	PendingSHA256   string                   `json:"pending_sha256,omitempty"`
+	Producer        string                   `json:"producer,omitempty"`
+	NextSequence    string                   `json:"next_sequence,omitempty"`
+	Accounting      *CapacityAccounting      `json:"capacity_accounting,omitempty"`
+	TypedAccounting *TypedCapacityAccounting `json:"typed_capacity_accounting,omitempty"`
+	LogAccounting   *logcollector.Accounting `json:"log_accounting,omitempty"`
 }
 
 func pressureFiles(t *testing.T, dir string) map[string]string {
@@ -352,6 +374,7 @@ func pressureChild(t *testing.T, kind, mode, action string) {
 			t.Fatal("typed original", err)
 		}
 		message.Producer, message.PendingSHA256 = typed.Request.ProducerID, typed.SHA256
+		message.TypedAccounting = record.Stats().TypedCapacityAccounting
 	} else {
 		pending, e := logs.Pending(2)
 		if e != nil || len(pending) != 1 {
@@ -369,6 +392,7 @@ func pressureChild(t *testing.T, kind, mode, action string) {
 			t.Fatal(e)
 		}
 		message.PendingSHA256 = PayloadSHA256(canonical)
+		message.LogAccounting = logs.Stats().Accounting
 	}
 	if action == "fail" {
 		message.Phase = "ready"
@@ -388,7 +412,16 @@ func pressureChild(t *testing.T, kind, mode, action string) {
 			} else if record != nil {
 				err = record.Ack(recordAccepted(typed))
 			} else {
-				err = logs.Acknowledge(event.EventID)
+				// ACK of an already saved cursor needs no new checkpoint inode.
+				// Exercise actual changed metadata while retaining the original.
+				generation, e := logcollector.NewID()
+				if e != nil {
+					t.Fatal(e)
+				}
+				next := event.Checkpoint
+				next.Generation, next.Offset = generation, 0
+				next.AnchorBytes, next.AnchorSHA256 = 0, ""
+				err = logs.Begin(next, false)
 			}
 			if !errors.Is(err, syscall.ENOSPC) {
 				t.Fatal("checkpoint did not get kernel byte ENOSPC", err)
@@ -402,6 +435,15 @@ func pressureChild(t *testing.T, kind, mode, action string) {
 		message.Phase, message.Files = "failed", pressureFiles(t, dir)
 		if metric != nil {
 			message.Accounting = metric.Stats().CapacityAccounting
+		}
+		if record != nil {
+			message.TypedAccounting = record.Stats().TypedCapacityAccounting
+		}
+		if logs != nil {
+			message.LogAccounting = logs.Stats().Accounting
+			if logs.Stats().State != "integrity_failure" {
+				t.Fatal("failed log queue allowed delivery")
+			}
 		}
 		emitPressure(t, message)
 		// Remain alive holding the real writer lock until parent SIGKILL/reap.

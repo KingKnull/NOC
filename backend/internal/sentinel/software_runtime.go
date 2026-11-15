@@ -55,7 +55,7 @@ func runSoftwareInventory(ctx context.Context, cfg SoftwareInventoryConfig, revi
 		}
 		at := time.Now().UTC()
 		_, queueErr := queue.Enqueue(ctx, sentinelrecords.Request{ConfigRevision: strconv.FormatUint(revision, 10), ConfigSHA256: hash, ObservedAt: at, Software: snapshot})
-		health := SoftwareHealth{ObservedAt: at, State: "captured", CollectionState: snapshot.State, Reason: snapshot.Reason, PackageCount: len(snapshot.Packages), Queue: queue.Stats()}
+		health := SoftwareHealth{ObservedAt: at, State: "captured", CollectionState: snapshot.State, Reason: snapshot.Reason, PackageCount: len(snapshot.Packages), Queue: queue.collectorStats()}
 		if sourceErr != nil {
 			health.State = snapshot.State
 		}

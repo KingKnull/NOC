@@ -17,6 +17,8 @@ import (
 	"strings"
 	"sync"
 	"syscall"
+
+	"noc.local/platform/internal/spoolpublish"
 )
 
 const queueMetadataReserve = 16384
@@ -47,6 +49,7 @@ type Outbox struct {
 	closed          bool
 	capacity        bool
 	accounting      *capacityLedger
+	checkpointRaw   []byte
 }
 type PendingSample struct {
 	Request   SampleRequest
@@ -72,9 +75,19 @@ func OpenOutboxWithHistory(cfg QueueConfig, agentID, certificateSHA256 string, h
 	}
 	q := &Outbox{directory: dir, lock: lock, config: cfg, bytes: queueMetadataReserve}
 	fail := func(err error) (*Outbox, error) { q.Close(); return nil, err }
+	bootstrapped, err := spoolpublish.ResumeLockedBootstrap(dir, lock, "instance.lock", metricBootstrapBinding(agentID), metricBootstrapValidator(agentID, history), metricLockedBootstrapValidator(agentID, history))
+	if err != nil {
+		return fail(errors.Join(ErrQueueIntegrity, err))
+	}
 	raw, err := readPrivateAt(dir, "state.json", queueMetadataReserve)
-	existing := !errors.Is(err, syscall.ENOENT)
+	existing := !bootstrapped && !errors.Is(err, syscall.ENOENT)
 	if errors.Is(err, syscall.ENOENT) {
+		// Retained accounting without its spool identity/key must be inspected;
+		// never create replacement state before authenticating that metadata.
+		info, err := lock.Stat()
+		if err != nil || info.Size() != 0 {
+			return fail(errors.Join(ErrQueueIntegrity, err))
+		}
 		if err = q.walk(func(name string) error {
 			if name != "instance.lock" {
 				return ErrQueueIntegrity
@@ -96,7 +109,11 @@ func OpenOutboxWithHistory(cfg QueueConfig, agentID, certificateSHA256 string, h
 			q.state.Format = 2
 			q.state.CaptureCertificates = append([]string(nil), history...)
 		}
-		if err = q.persistState(false); err != nil {
+		if err = q.beginBootstrap(agentID, history); err != nil {
+			return fail(err)
+		}
+		raw, err = readPrivateAt(dir, "state.json", queueMetadataReserve)
+		if err != nil {
 			return fail(err)
 		}
 	} else {
@@ -104,8 +121,24 @@ func OpenOutboxWithHistory(cfg QueueConfig, agentID, certificateSHA256 string, h
 			return fail(ErrQueueIntegrity)
 		}
 	}
-	if q.state.Format != 1 && q.state.Format != 2 || q.state.AgentID != agentID || !validCertificateHistory(q.history(), q.state.CertificateSHA256) || !historyExtends(q.history(), history) || q.state.Format == 1 && len(q.state.CaptureCertificates) != 0 || !IsUUID(q.state.ProducerID) || q.state.NextSequence == 0 || len(q.state.Key) != 32 {
+	if !validMetricQueueState(q.state, agentID, history) {
 		return fail(ErrQueueIntegrity)
+	}
+	q.checkpointRaw = append([]byte(nil), raw...)
+	if err = spoolpublish.VerifyBootstrap(dir, metricBootstrapBinding(agentID), q.state.Key, "instance.lock"); err != nil {
+		return fail(errors.Join(ErrQueueIntegrity, err))
+	}
+	previous := q.state
+	candidate, err := spoolpublish.Inspect(dir, "state.json", q.checkpointRaw, q.state.Key, q.checkpointBinding(), queueMetadataReserve)
+	if err != nil {
+		return fail(errors.Join(ErrQueueIntegrity, err))
+	}
+	if candidate != nil {
+		var next queueState
+		if DecodeStrictJSON(candidate.Bytes(), &next, queueMetadataReserve) != nil || !validMetricQueueState(next, agentID, history) || !metricCheckpointFollows(previous, next) {
+			return fail(ErrQueueIntegrity)
+		}
+		q.state = next
 	}
 	block, err := aes.NewCipher(q.state.Key)
 	if err != nil {
@@ -117,7 +150,10 @@ func OpenOutboxWithHistory(cfg QueueConfig, agentID, certificateSHA256 string, h
 	}
 	maximum := uint64(0)
 	if err = q.walk(func(name string) error {
-		if name == "state.json" || name == "instance.lock" {
+		if candidate != nil && name == candidate.Name() {
+			return nil
+		}
+		if name == "state.json" || name == "instance.lock" || name == spoolpublish.BootstrapComplete {
 			return nil
 		}
 		sequence, err := recordSequence(name)
@@ -138,6 +174,23 @@ func OpenOutboxWithHistory(cfg QueueConfig, agentID, certificateSHA256 string, h
 	}); err != nil {
 		return fail(err)
 	}
+	if candidate != nil && q.state.NextSequence > previous.NextSequence && (maximum == math.MaxUint64 || q.state.NextSequence != maximum+1) {
+		return fail(ErrQueueIntegrity)
+	}
+	// Reject an exhausted authenticated sequence before mutating accounting.
+	if maximum == math.MaxUint64 {
+		return fail(ErrQueueIntegrity)
+	}
+	q.accounting, err = openCapacityLedger(lock, q.state.Key, agentID, q.state.ProducerID, existing)
+	if err != nil {
+		return fail(errors.Join(ErrQueueIntegrity, err))
+	}
+	if candidate != nil {
+		if err = candidate.Commit(); err != nil {
+			return fail(q.poison(err))
+		}
+		q.checkpointRaw = candidate.Bytes()
+	}
 	// A record may have been published before a crash interrupted checkpoint
 	// advancement. Authenticate it before recovering the next sequence.
 	if maximum >= q.state.NextSequence {
@@ -146,24 +199,33 @@ func OpenOutboxWithHistory(cfg QueueConfig, agentID, certificateSHA256 string, h
 		}
 		q.state.NextSequence = maximum + 1
 		if err = q.persistState(true); err != nil {
-			return fail(err)
+			return fail(q.poison(err))
 		}
 	}
 	if err = q.adoptHistory(agentID, certificateSHA256, history); err != nil {
 		return fail(err)
 	}
-	q.accounting, err = openCapacityLedger(lock, q.state.Key, agentID, q.state.ProducerID, existing)
-	if err != nil {
-		return fail(errors.Join(ErrQueueIntegrity, err))
-	}
 	return q, nil
 }
 
 func (q *Outbox) history() []string {
-	if q.state.Format == 1 {
-		return []string{q.state.CertificateSHA256}
+	return q.state.history()
+}
+
+func (s queueState) history() []string {
+	if s.Format == 1 {
+		return []string{s.CertificateSHA256}
 	}
-	return q.state.CaptureCertificates
+	return s.CaptureCertificates
+}
+func validMetricQueueState(s queueState, agent string, history []string) bool {
+	return (s.Format == 1 || s.Format == 2) && s.AgentID == agent && validCertificateHistory(s.history(), s.CertificateSHA256) && historyExtends(s.history(), history) && (s.Format != 1 || len(s.CaptureCertificates) == 0) && IsUUID(s.ProducerID) && s.NextSequence > 0 && len(s.Key) == 32
+}
+func metricCheckpointFollows(old, next queueState) bool {
+	return old.AgentID == next.AgentID && old.ProducerID == next.ProducerID && bytes.Equal(old.Key, next.Key) && next.Format >= old.Format && next.NextSequence >= old.NextSequence && historyExtends(old.history(), next.history())
+}
+func (q *Outbox) checkpointBinding() string {
+	return "aether/sentinel/metric-checkpoint/v1\x00" + q.state.AgentID + "\x00" + q.state.ProducerID
 }
 func (q *Outbox) adoptHistory(agent, current string, history []string) error {
 	if q.state.AgentID != agent || !validCertificateHistory(history, current) || !historyExtends(q.history(), history) {
@@ -224,7 +286,15 @@ func (q *Outbox) persistState(replace bool) error {
 	if err != nil {
 		return err
 	}
-	return atomicPrivateWrite(q.directory, "state.json", raw, replace)
+	if replace {
+		err = spoolpublish.Replace(q.directory, "state.json", q.checkpointRaw, raw, q.state.Key, q.checkpointBinding(), queueMetadataReserve)
+	} else {
+		return ErrQueueIntegrity
+	}
+	if err == nil {
+		q.checkpointRaw = append([]byte(nil), raw...)
+	}
+	return err
 }
 func (q *Outbox) load(name string) (*PendingSample, error) {
 	seq, err := recordSequence(name)
@@ -328,7 +398,7 @@ func (q *Outbox) Enqueue(ctx context.Context, sample Sample) (SampleRequest, err
 	if err = ctx.Err(); err != nil {
 		return empty, err
 	}
-	if err = atomicPrivateWrite(q.directory, name, encrypted, false); err != nil {
+	if err = anonymousPrivateWrite(q.directory, name, encrypted); err != nil {
 		return empty, q.poison(err)
 	}
 	q.events++
@@ -364,6 +434,12 @@ func (q *Outbox) Stats() QueueStats {
 	return stats
 }
 func (q *Outbox) Next() (*PendingSample, error) {
+	return q.nextMetricPending(0, false)
+}
+
+// A zero boundary retains the public FIFO inspection contract. Delivery uses
+// exact sequence comparisons while validating every retained name/count.
+func (q *Outbox) nextMetricPending(boundary uint64, currentRun bool) (*PendingSample, error) {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	if err := q.check(); err != nil {
@@ -372,14 +448,15 @@ func (q *Outbox) Next() (*PendingSample, error) {
 	oldest := ""
 	count := 0
 	if err := q.walk(func(name string) error {
-		if name == "state.json" || name == "instance.lock" {
+		if name == "state.json" || name == "instance.lock" || name == spoolpublish.BootstrapComplete {
 			return nil
 		}
-		if _, err := recordSequence(name); err != nil {
+		sequence, err := recordSequence(name)
+		if err != nil {
 			return err
 		}
 		count++
-		if oldest == "" || name < oldest {
+		if (boundary == 0 || (sequence >= boundary) == currentRun) && (oldest == "" || name < oldest) {
 			oldest = name
 		}
 		return nil

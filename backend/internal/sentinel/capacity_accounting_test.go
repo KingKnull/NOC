@@ -3,8 +3,10 @@ package sentinel
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"math"
+	"noc.local/platform/internal/spoolpublish"
 	"os"
 	"path/filepath"
 	"syscall"
@@ -104,6 +106,10 @@ func TestCapacityAccountingUncleanRestartAndLegacyBaselineDiscloseGaps(t *testin
 		t.Fatal(a)
 	}
 	q.Close()
+	// Explicit pre-bootstrap-seal fixture; completed v2 damage is tested separately.
+	if err := os.Remove(filepath.Join(cfg.Directory, spoolpublish.BootstrapComplete)); err != nil {
+		t.Fatal(err)
+	}
 	if err := os.Truncate(filepath.Join(cfg.Directory, "instance.lock"), 0); err != nil {
 		t.Fatal(err)
 	}
@@ -120,6 +126,7 @@ func TestCapacityAccountingCorruptLatestSlotRecoversOnlyWithUncertainty(t *testi
 	q.Enqueue(context.Background(), validLocalSample())
 	q.Enqueue(context.Background(), validLocalSample())
 	revision := q.accounting.revision
+	baseline := q.Stats().CapacityAccounting.Since
 	abandonOutbox(t, q)
 	p := filepath.Join(cfg.Directory, "instance.lock")
 	f, err := os.OpenFile(p, os.O_RDWR, 0)
@@ -131,8 +138,13 @@ func TestCapacityAccountingCorruptLatestSlotRecoversOnlyWithUncertainty(t *testi
 	}
 	f.Close()
 	q = openTestOutbox(t, cfg)
-	if a := q.Stats().CapacityAccounting; !a.Uncertain || a.UncleanRestarts != "1" || a.RejectedSamplesLowerBound != "0" {
+	if a := q.Stats().CapacityAccounting; !a.Uncertain || a.UncleanRestarts != "1" || a.RejectedSamplesLowerBound != "0" || a.Since.Equal(baseline) {
 		t.Fatal("backup counted an unproven latest refusal", a)
+	}
+	q.Close()
+	q = openTestOutbox(t, cfg)
+	if !q.Stats().CapacityAccounting.Uncertain {
+		t.Fatal("recovery baseline did not reopen")
 	}
 	q.Close()
 	raw, _ := os.ReadFile(p)
@@ -249,5 +261,110 @@ func TestCapacityAccountingWireBoundsAndMonotonicity(t *testing.T) {
 	b.UncleanRestarts = "0"
 	if b.Follows(a) {
 		t.Fatal("new complete baseline erased old accounting")
+	}
+}
+
+func TestCapacityAccountingCorruptionPreservesOrphanCheckpointAndMissingState(t *testing.T) {
+	for _, mode := range []string{"orphan checkpoint", "missing state"} {
+		t.Run(mode, func(t *testing.T) {
+			cfg := queueTestConfig(t)
+			q := openTestOutbox(t, cfg)
+			if mode == "orphan checkpoint" {
+				if _, err := q.Enqueue(context.Background(), validLocalSample()); err != nil {
+					t.Fatal(err)
+				}
+			}
+			abandonOutbox(t, q)
+			statePath := filepath.Join(cfg.Directory, "state.json")
+			if mode == "orphan checkpoint" {
+				state := q.state
+				state.NextSequence = 1 // admitted sequence1, prepublication checkpoint
+				raw, err := json.Marshal(state)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if err = os.WriteFile(statePath, raw, 0600); err != nil {
+					t.Fatal(err)
+				}
+			} else if err := os.Remove(statePath); err != nil {
+				t.Fatal(err)
+			}
+			lockPath := filepath.Join(cfg.Directory, "instance.lock")
+			raw, err := os.ReadFile(lockPath)
+			if err != nil {
+				t.Fatal(err)
+			}
+			raw[0] ^= 1
+			raw[capacitySlotBytes] ^= 1
+			if err = os.WriteFile(lockPath, raw, 0600); err != nil {
+				t.Fatal(err)
+			}
+			before := map[string][]byte{}
+			entries, err := os.ReadDir(cfg.Directory)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, entry := range entries {
+				before[entry.Name()], err = os.ReadFile(filepath.Join(cfg.Directory, entry.Name()))
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
+			opened, err := OpenOutbox(cfg, testAgent, testFingerprint)
+			if opened != nil {
+				opened.Close()
+			}
+			if !errors.Is(err, ErrQueueIntegrity) {
+				t.Fatal("invalid accounting admitted recovery", err)
+			}
+			after, err := os.ReadDir(cfg.Directory)
+			if err != nil || len(after) != len(before) {
+				t.Fatal("inspection created/deleted spool state", err)
+			}
+			for _, entry := range after {
+				raw, err := os.ReadFile(filepath.Join(cfg.Directory, entry.Name()))
+				if err != nil || !bytes.Equal(raw, before[entry.Name()]) {
+					t.Fatal("inspection rewrote retained spool state", entry.Name(), err)
+				}
+			}
+		})
+	}
+}
+
+func TestCapacityAccountingRecoveredSlotStartsReceiverCompatibleBaseline(t *testing.T) {
+	cfg := queueTestConfig(t)
+	cfg.MaxEvents = 1
+	q := openTestOutbox(t, cfg)
+	if _, err := q.Enqueue(context.Background(), validLocalSample()); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 3; i++ {
+		if _, err := q.Enqueue(context.Background(), validLocalSample()); !errors.Is(err, ErrQueueCapacity) {
+			t.Fatal(err)
+		}
+	}
+	previous := *q.Stats().CapacityAccounting
+	revision := q.accounting.revision
+	abandonOutbox(t, q)
+	path := filepath.Join(cfg.Directory, "instance.lock")
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw[revision%2*capacitySlotBytes] ^= 1
+	if err = os.WriteFile(path, raw, 0600); err != nil {
+		t.Fatal(err)
+	}
+	q = openTestOutbox(t, cfg)
+	current := *q.Stats().CapacityAccounting
+	if !current.Follows(previous) || current.Since.Equal(previous.Since) || !current.Uncertain || current.RejectedSamplesLowerBound != "2" || current.RejectedValuesLowerBound != "2" || current.LastRejectionAt == nil {
+		t.Fatal("recovered slot cannot resume receiver contact", previous, current)
+	}
+	// A second crash leaves adjacent authenticated slots on opposite sides of
+	// the disclosed baseline transition. They must remain readable.
+	abandonOutbox(t, q)
+	q = openTestOutbox(t, cfg)
+	if next := q.Stats().CapacityAccounting; !next.Since.Equal(current.Since) || !next.Uncertain || next.UncleanRestarts != "2" {
+		t.Fatal("baseline transition did not survive another crash", next)
 	}
 }

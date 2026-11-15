@@ -93,6 +93,12 @@ func TestNativeExactValuesAndCounterTransitions(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, cap := range first.Capabilities {
+		if cap.Source == "cpu_utilization" {
+			if cap.State != "unavailable" || cap.Code != "baseline" {
+				t.Fatalf("invented CPU baseline: %+v", cap)
+			}
+			continue
+		}
 		if cap.State != "available" && cap.State != "disabled" {
 			t.Fatalf("fixture source unexpectedly unavailable: %+v", cap)
 		}

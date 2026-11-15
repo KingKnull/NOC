@@ -42,10 +42,24 @@ func NewJournalReader(store *Store, input JournalInput) (*JournalReader, error) 
 	return &JournalReader{Input: input, Store: store}, nil
 }
 
-func (r *JournalReader) Poll(ctx context.Context, budget int) (int, error) {
+func (r *JournalReader) Poll(ctx context.Context, budget int) (count int, pollErr error) {
 	if budget < 1 || budget > 256 {
 		return 0, errors.New("invalid_journal_poll_budget")
 	}
+	if err := ctx.Err(); err != nil {
+		return 0, err
+	}
+	defer func() {
+		if pollErr == nil || ctx.Err() != nil || errors.Is(pollErr, ErrCapacity) || errors.Is(pollErr, ErrIntegrity) {
+			return
+		}
+		code := "journal_cursor_or_access_unavailable"
+		oversized := errors.Is(pollErr, ErrOversized)
+		if oversized {
+			code = "oversized_record"
+		}
+		pollErr = errors.Join(pollErr, r.Store.observeIssue(r.Input.ID, "journald", code, oversized))
+	}()
 	var p Position
 	for _, position := range r.Store.Positions(r.Input.ID) {
 		if position.Generation == r.Store.Active(r.Input.ID) {
@@ -89,7 +103,6 @@ func (r *JournalReader) Poll(ctx context.Context, budget int) (int, error) {
 	}()
 	scanner := bufio.NewScanner(stdout)
 	scanner.Buffer(make([]byte, 4096), MaxEventBytes+1)
-	count := 0
 	for count < budget && scanner.Scan() {
 		line := scanner.Bytes()
 		if len(line) == 0 {
@@ -138,6 +151,9 @@ func (r *JournalReader) Poll(ctx context.Context, budget int) (int, error) {
 	if err = scanner.Err(); err != nil {
 		command.Process.Kill()
 		command.Wait()
+		if errors.Is(err, bufio.ErrTooLong) {
+			return count, ErrOversized
+		}
 		return count, errors.New("journal_stream_incomplete")
 	}
 	if err = command.Wait(); err != nil {

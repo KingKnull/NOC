@@ -28,7 +28,9 @@ Identity and sample directories must be distinct, absolute and private (0700, ow
 
 Local queue limits are 8 MiB–16 GiB, 1–100,000 records, and a configured minimum free-disk reserve of 1 MiB–1 TiB. Record bytes, conservative metadata and temporary checkpoint publication reserve count toward admission. The reserve is checked against current available blocks; another process may consume space after that check. A real ENOSPC or uncertain fsync is an integrity failure that stops the instance and preserves admitted files. A known prepublication write/fsync/close failure now removes only the current writer's exclusively created unpublished staging and returns failure; all unknown staging and publication ambiguity remain preserved. [Storage-pressure operation and evidence](STORAGE-PRESSURE.md) distinguish this cleanup from startup salvage. No pending event is silently evicted. A full queue rejects new observations; indefinite loss-free collection is not claimed.
 
-Payload transmission shares a bounded rate across concurrent requests, with at most one 100ms/64 KiB initial chunk. Request timeout includes transmission. Choose throughput/deadlines appropriate to the bounded sample size; an excessively large/slow request times out and remains queued. Samples are at most 4 MiB/4096 measurements. Source reads, directory scans and in-flight records are bounded independently of backlog.
+Payload transmission shares a bounded rate across concurrent requests, with at most one 100ms/64 KiB initial chunk. `request_timeout` is now a cumulative network-time budget: only deliberate local pacing waits pause it. Connection-slot waits, dialing, TLS, socket writes, response headers and response reads remain bounded; a response cannot retain a paused upload timer. A separate wall deadline is `request_timeout + 2 × payload_bytes / max_bytes_per_second + 400ms`, rounding payload time upward. Empty requests retain the plain network deadline. Caller cancellation and the current certificate expiry cap requests. A slot wait has its own `request_timeout` before transmission begins.
+
+One telemetry slot is shared by metrics, logs and typed records; one control slot leaves a connection eligible for heartbeat/configuration. Both use the same two-connection transport and global byte pacing. Busy, cancelled, expired or stalled requests remain unconfirmed. This prevents intentional throttling alone from wedging a valid retained payload; it does not guarantee delivery under a stalled receiver or fair service between telemetry families. At the minimum 1024 B/s, a maximum 4 MiB payload can require about 68 minutes of payload transmission, with a finite wall bound of about 138 minutes. Choose a rate suitable for the workload and renewal/maintenance latency. Samples remain at most 4 MiB/4096 measurements; originals and matching receipt deletion are unchanged. See [transport correction and component evidence](../reports/SENTINEL-PACED-TRANSPORT.md). Source reads, directory scans and in-flight records are bounded independently of backlog.
 
 ## Explicit enrollment and operation
 
@@ -78,3 +80,24 @@ The first-certificate implementation fails closed on expiry while retaining iden
 [Enrolled Linux logs](LOGS.md) now share the native identity/transport and expose separate durable-queue health; [their report](../reports/SENTINEL-ENROLLED-LOGS.md) records actual PostgreSQL/VictoriaLogs crash/replay evidence.
 
 Remaining release gates include native log distribution/journal/storage/fleet qualification, complete collector families/inventory, signed installation/update/rollback, OS matrix, true full-disk/power-loss/corruption/operator recovery labs, sustained queue scans/RSS/CPU/drain throughput, central PostgreSQL authorization/dedup/projection, and multi-store backup/restore. This component does not certify those gates.
+
+Metric heartbeats optionally include bounded `queue.capacity_accounting` under
+[the capacity-accounting contract](STORAGE-PRESSURE.md#metric-admission-refusal-accounting).
+These are endpoint-reported uint64-string admission-refusal lower bounds, not
+central receipt counts or exact loss. Current authenticated authority and the
+existing contact transaction apply; malformed, same-baseline regressing or
+concealed prior reports are rejected. A recovered baseline requires uncertainty.
+Logs/typed queues do not carry this metrics-only accounting. Receiver-first
+upgrade is required for older strict protocol decoders.
+
+[Minimum-bandwidth installed follow-up](../reports/SENTINEL-MINIMUM-BANDWIDTH.md)
+now passes a bounded actual native/process restart/non-owner PostgreSQL30/protected
+original/VM workflow at1024B/s and a one-second network budget with the full
+configured1063-measurement raw system profile. Current receipt precedes history,
+approved config2/control and collection progress during long uploads. Historical
+drain is560.257 seconds; two current files remain unacknowledged and authenticated.
+Measured native CPU0.197208% average/19.08MB peak RSS/eight threads is this workload's
+pilot evidence, not an idle/fleet/all-family guarantee. A64-byte historical503
+fault is controlled ingestion rejection, not a whole network outage. Full Linux
+release, log/typed fairness/accounting, estate/signed packaging/proxy/recovery gates
+and explicit native CPU utilization coverage remain open.

@@ -20,6 +20,50 @@ type failWriter struct{}
 
 func (failWriter) Write([]byte) (int, error) { return 0, errors.New("test output unavailable") }
 
+type cancellingHealthWriter struct {
+	cancel context.CancelFunc
+	bytes  chan []byte
+}
+
+func (w cancellingHealthWriter) Write(raw []byte) (int, error) {
+	w.cancel()
+	time.Sleep(time.Millisecond)
+	w.bytes <- append([]byte(nil), raw...)
+	return len(raw), nil
+}
+func TestRuntimeHealthCompletesStartedOutputAcrossShutdown(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	w := cancellingHealthWriter{cancel, make(chan []byte, 1)}
+	if err := publishRuntimeHealth(ctx, w, sentinel.RuntimeHealth{State: "connected"}); err != nil {
+		t.Fatal("confirmed status became shutdown failure", err)
+	}
+	var h sentinel.RuntimeHealth
+	if err := json.Unmarshal(<-w.bytes, &h); err != nil || h.State != "connected" {
+		t.Fatal("status bytes changed", err)
+	}
+}
+func TestRuntimeHealthShutdownStartsNoNewOutputAndRetainsWriteFailures(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	var out bytes.Buffer
+	if err := publishRuntimeHealth(ctx, &out, sentinel.RuntimeHealth{}); err != nil || out.Len() != 0 {
+		t.Fatal("shutdown emitted new status", err)
+	}
+	if err := publishRuntimeHealth(context.Background(), failWriter{}, sentinel.RuntimeHealth{}); err == nil {
+		t.Fatal("failed status writer claimed success")
+	}
+	w := blockedWriter{release: make(chan struct{})}
+	defer close(w.release)
+	start := time.Now()
+	if err := publishRuntimeHealth(context.Background(), w, sentinel.RuntimeHealth{}); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatal("stalled status claimed success", err)
+	}
+	if time.Since(start) > 2*time.Second {
+		t.Fatal("status drain exceeded its bound")
+	}
+}
+
 func commandConfig(t *testing.T, body string) string {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "sentinel.yaml")

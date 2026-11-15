@@ -36,6 +36,13 @@ func loadRecoveryIntent(c ControlPlaneConfig) (*Identity, pendingRenewal, error)
 		dir.Close()
 		return nil, p, err
 	}
+	entries, err := inspectIdentityDirectory(dir, lock)
+	if err != nil {
+		return fail(err)
+	}
+	if hasIdentityCandidate(entries) {
+		return fail(ErrQueueIntegrity)
+	}
 	raw, err := readPrivateAt(dir, "identity.json", 64<<10)
 	var bundle identityBundle
 	if err != nil {
@@ -110,7 +117,7 @@ func RecoverRenewal(ctx context.Context, c ControlPlaneConfig, issuanceFile stri
 	if err = ctx.Err(); err != nil {
 		return ack, err
 	}
-	if err = saveRenewal(i.directory, p, true); err != nil {
+	if err = saveRenewal(i.directory, c, i, p, true); err != nil {
 		return ack, err
 	}
 	client, err := NewClient(c, i)

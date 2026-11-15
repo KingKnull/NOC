@@ -1,0 +1,64 @@
+package logcollector
+
+// Test-only source-frozen syscall probe. No production fault interface.
+import (
+ "context"
+ "encoding/json"
+ "os"
+ "path/filepath"
+ "strings"
+ "syscall"
+ "testing"
+
+ "noc.local/platform/internal/spoolpublish"
+)
+
+func TestPublicationBoundaryProbe(t *testing.T) {
+ if os.Getenv("ATLAS_PUBLICATION_PROBE")!="isolated-lab-v1" {t.Fatal("owned isolated runner required")}
+ family,target:=os.Getenv("ATLAS_PUBLICATION_FAMILY"),os.Getenv("ATLAS_PUBLICATION_TARGET")
+ kind:="file";if family=="logs-journal" {kind="journald"}
+ opts:=Options{Directory:os.Getenv("ATLAS_PUBLICATION_DIRECTORY"),SourceID:testSource,MaxBytes:8<<20,MaxEvents:100,Sentinel:&SentinelProvenance{AgentID:"20000000-0000-4000-8000-000000000002",CertificateSHA256:strings.Repeat("a",64),ConfigRevision:"1",ConfigSHA256:strings.Repeat("b",64)}}
+ inspect:=os.Getenv("ATLAS_PUBLICATION_INSPECT")=="1"
+ if inspect && strings.HasPrefix(target,"history") {opts.Sentinel.CertificateSHA256=strings.Repeat("c",64);opts.CaptureCertificates=[]string{strings.Repeat("a",64),strings.Repeat("c",64)}}
+ s,err:=Open(opts)
+ if err!=nil {if inspect {publicationProbeEmit("INSPECT",map[string]any{"opened":false,"error":err.Error()});return};t.Fatal(err)}
+ describe:=func()map[string]any{
+  events,e:=s.Pending(100);if e!=nil{t.Fatal(e)};pending:=map[string]string{}
+  for _,event:=range events {raw,e:=json.Marshal(event);if e!=nil{t.Fatal(e)};pending[event.EventID]=Hash(raw)}
+  return map[string]any{"events":len(events),"pending_sha256":pending,"producer_id":s.state.Namespace,"checkpoint_sha256":Hash(s.checkpointRaw),"certificate_sha256":s.state.SentinelCertificateSHA256,"positions":s.state.Positions,"active":s.state.Active}
+ }
+ if inspect {result:=describe();result["opened"]=true;publicationProbeEmit("INSPECT",result);if err=s.Close();err!=nil{t.Fatal(err)};return}
+ generation,err:=NewID();if err!=nil{t.Fatal(err)}
+ p:=Position{InputID:"controlled-log",Generation:generation,Kind:kind}
+ if err=s.Begin(p,false);err!=nil{t.Fatal(err)}
+ enqueue:=func()Event{
+  start:=p.Offset
+  if kind=="file" {p.Offset+=4}else{p.Offset++;p.Cursor="cursor"+string(rune('0'+p.Offset));p.BootID="fixture-boot"}
+  event,e:=s.Enqueue(context.Background(),[]byte{0xff,byte(p.Offset),'a','\n'},p,start,false,"","live_recovery");if e!=nil{t.Fatal(e)};return event
+ }
+ first:=enqueue()
+ if target=="record" || target=="checkpoint" {publicationProbeEmit("READY",describe());os.Setenv("ATLAS_PUBLICATION_ARMED","1");enqueue();t.Fatal("boundary not observed")}
+ prior:=append([]byte(nil),s.checkpointRaw...);enqueue();next:=append([]byte(nil),s.checkpointRaw...);ready:=describe();ready["ack_event_id"]=first.EventID
+ if target=="ack" {publicationProbeEmit("READY",ready);os.Setenv("ATLAS_PUBLICATION_ARMED","1");err=s.Acknowledge(first.EventID);t.Fatal("ACK boundary not observed",err)}
+ if target=="begin" || target=="begin-recover" {
+  generation,e:=NewID();if e!=nil{t.Fatal(e)};nextPosition:=Position{InputID:p.InputID,Kind:kind,Generation:generation}
+  if kind=="file" {nextPosition.Offset=16}
+  ready["begin_position"]=nextPosition
+  if target=="begin" {publicationProbeEmit("READY",ready);os.Setenv("ATLAS_PUBLICATION_ARMED","1");err=s.Begin(nextPosition,true);t.Fatal("Begin boundary not observed",err)}
+  prior=next;state:=cloneState(s.state);old:=state.Positions[p.Generation];old.Superseded=true;state.Positions[p.Generation]=old;state.Positions[generation]=nextPosition;state.Active[p.InputID]=generation
+  next,e=json.Marshal(state);if e!=nil{t.Fatal(e)}
+ }
+ if strings.HasPrefix(target,"history") {
+  prior=next;state:=cloneState(s.state);state.Format="noc/log-collector-state/v2";state.SentinelCertificateSHA256=strings.Repeat("c",64);state.CaptureCertificates=[]string{strings.Repeat("a",64),strings.Repeat("c",64)};next,err=json.Marshal(state);if err!=nil{t.Fatal(err)}
+  opts.Sentinel.CertificateSHA256=strings.Repeat("c",64);opts.CaptureCertificates=append([]string(nil),state.CaptureCertificates...)
+ }
+ key,binding:=append([]byte(nil),s.key...),s.checkpointBinding()
+ if err=s.Close();err!=nil{t.Fatal(err)}
+ if err=os.WriteFile(filepath.Join(opts.Directory,"state.json"),prior,0600);err!=nil{t.Fatal(err)}
+ if target!="repair" && target!="history" {
+  dir,e:=OpenNoFollow(opts.Directory,syscall.O_RDONLY|syscall.O_DIRECTORY,0);if e!=nil{t.Fatal(e)}
+  _,err=spoolpublish.Prepare(dir,"state.json",prior,next,key,binding,1<<20);if err!=nil{t.Fatal(err)};dir.Close()
+ }
+ if target=="duplicate" {if err=os.WriteFile(filepath.Join(opts.Directory,"state.json"),next,0600);err!=nil{t.Fatal(err)}}
+ publicationProbeEmit("READY",ready);os.Setenv("ATLAS_PUBLICATION_ARMED","1");s,err=Open(opts);t.Fatal("recovery boundary not observed",err)
+}

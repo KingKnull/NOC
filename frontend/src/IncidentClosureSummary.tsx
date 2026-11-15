@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { dateLabel, request, type OperationalReport } from "./api";
+import { request, type OperationalReport } from "./api";
 
 const countKeys = ["samples", "not_currently_closed", "missing_closure", "invalid_closure", "invalid_reopening"] as const;
 export type ClosureSummary = Record<(typeof countKeys)[number], number> & {
@@ -7,6 +7,7 @@ export type ClosureSummary = Record<(typeof countKeys)[number], number> & {
   mean_recorded_seconds: { numerator: string; denominator: string } | null;
 };
 const integer = (value: unknown): value is string => typeof value === "string" && /^(0|[1-9][0-9]{0,39})$/.test(value);
+const utcLabel = (stamp: string) => stamp.replace("T", " ").replace("Z", " UTC");
 
 // Treat returned telemetry and counts as evidence: incomplete or foreign results
 // cannot become a duration. Exact arithmetic checks the supplied denominator.
@@ -50,7 +51,7 @@ export function ClosureMetrics({ report }: { report: OperationalReport }) {
   const mean = closure.mean_recorded_seconds;
   return <div className="incident-closure-evidence">
     <dl className="incident-closure-metrics">
-      <div className="incident-closure-mean"><dt>Mean opening to recorded closure</dt><dd>{mean ? `${mean.numerator}${mean.denominator === "1" ? "" : ` / ${mean.denominator}`} s` : "No valid samples"}</dd><small>{closure.samples} valid samples / {String(report.summary.cohort_incidents)} cohort incidents · exact mean</small></div>
+      <div className="incident-closure-mean"><dt>Mean opening to recorded closure</dt><dd><span>{mean ? `${mean.numerator}${mean.denominator === "1" ? "" : ` / ${mean.denominator}`} s` : "No valid samples"}</span><small>{closure.samples} valid samples / {String(report.summary.cohort_incidents)} cohort incidents · exact mean</small></dd></div>
       <div><dt>Not currently closed</dt><dd>{closure.not_currently_closed}</dd></div>
       <div><dt>Missing closure clock</dt><dd>{closure.missing_closure}</dd></div>
       <div><dt>Invalid closure clock</dt><dd>{closure.invalid_closure}</dd></div>
@@ -99,7 +100,7 @@ export function IncidentClosureSummary({ base, sites, refreshKey }: { base: stri
         <button className="button subtle" disabled={current?.pending}>{current?.pending ? "Reading closure evidence…" : "Load closure summary"}</button>
       </div>
     </form></details>
-    {current?.report ? <><p className="measurement-copy">{current.report.site || "All permitted sites"} · <bdi dir="ltr">[{dateLabel(current.report.from!, true)}, {dateLabel(current.report.to!, true)})</bdi> · as of <bdi dir="ltr">{dateLabel(current.report.as_of, true)}</bdi> · report {current.report.report_id}</p><ClosureMetrics report={current.report} /></> :
+    {current?.report ? <><p className="measurement-copy">{current.report.site || "All permitted sites"} · <bdi dir="ltr">[{utcLabel(current.report.from!)}, {utcLabel(current.report.to!)})</bdi> · as of <bdi dir="ltr">{utcLabel(current.report.as_of)}</bdi> · report {current.report.report_id}</p><ClosureMetrics report={current.report} /></> :
       <p className={current?.error ? "error-banner" : "measurement-copy"} role={current?.error ? "alert" : "status"}>{current?.error || (current?.pending ? "Reading the complete scoped opening cohort…" : state.report ? "Scope or records changed. Load a fresh closure summary." : "Load a summary to read recorded closure evidence.")}</p>}
   </section>;
 }

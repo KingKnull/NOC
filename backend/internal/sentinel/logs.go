@@ -168,7 +168,7 @@ func (c *Client) SendLogs(ctx context.Context, events []logcollector.Event) ([]s
 		return nil, errors.New("sentinel_log_batch_budget")
 	}
 	var response logReply
-	if err = c.request(ctx, "POST", c.agentPath()+"/logs", "", raw, &response, 64<<10); err != nil {
+	if err = c.telemetryRequest(ctx, c.agentPath()+"/logs", raw, &response, 64<<10); err != nil {
 		return nil, err
 	}
 	if len(response.Items) != len(events) || response.Accepted+response.Rejected != len(events) {
@@ -215,12 +215,13 @@ func (c *Client) DeliverLogs(ctx context.Context, store *logcollector.Store) (in
 
 // Bounded status reports carry codes, never filesystem error text or log data.
 type LogHealth struct {
-	ObservedAt   time.Time         `json:"observed_at"`
-	State        string            `json:"state"`
-	Queue        QueueStats        `json:"queue"`
-	Captured     uint64            `json:"captured"`
-	Acknowledged uint64            `json:"acknowledged"`
-	InputStates  map[string]string `json:"input_states"`
+	ObservedAt   time.Time                `json:"observed_at"`
+	State        string                   `json:"state"`
+	Queue        QueueStats               `json:"queue"`
+	Captured     uint64                   `json:"captured"`
+	Acknowledged uint64                   `json:"acknowledged"`
+	InputStates  map[string]string        `json:"input_states"`
+	Accounting   *logcollector.Accounting `json:"accounting,omitempty"`
 }
 
 func (h LogHealth) Validate() error {
@@ -232,8 +233,11 @@ func (h LogHealth) Validate() error {
 	default:
 		return errors.New("sentinel_log_health_state_invalid")
 	}
-	if h.Queue.State != "ready" && h.Queue.State != "capacity" {
+	if h.Queue.State != "ready" && h.Queue.State != "capacity" && h.Queue.State != "integrity_failure" && h.Queue.State != "closed" {
 		return errors.New("sentinel_log_health_queue_invalid")
+	}
+	if h.Accounting != nil && h.Accounting.Validate() != nil {
+		return errors.New("sentinel_log_accounting_invalid")
 	}
 	for id, state := range h.InputStates {
 		if id == "" || len(id) > 128 || strings.IndexFunc(id, unicode.IsControl) != -1 || !utf8.ValidString(id) || state != "available" && state != "input_unavailable" {
