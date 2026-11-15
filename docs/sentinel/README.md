@@ -24,7 +24,7 @@ The native system collector reads the actual configured proc/sysfs roots:
 
 | Source | Measurements and boundaries |
 | --- | --- |
-| CPU/process | Aggregate/per-core CPU ticks by reported mode, context switches, processes created, running/blocked tasks and boot epoch |
+| CPU/process | Aggregate/per-core CPU ticks and exact valid-interval utilization percentages, context switches, processes created, running/blocked tasks and boot epoch |
 | Memory/swap | Total/free/available memory, swap total/free and reported buffer/cache/dirty/writeback bytes; Linux `kB` means 1024 bytes |
 | Load/uptime | Exact reported load windows, runnable/thread counts and uptime seconds |
 | Disk I/O | Major/minor/device-scoped reads, writes, merges, sectors, durations and in-progress operations. Sectors retain the kernel's 512-byte unit; partitions and whole devices are distinct series and must not be summed as independent traffic. |
@@ -34,6 +34,9 @@ The native system collector reads the actual configured proc/sysfs roots:
 Values cross JSON as decimal strings. Integer counters preserve all uint64 bits; no float64 projection is used. Deltas require a previous successful observation of the same series and boot, increasing collection time and a non-decreasing counter. Initial values, source gaps, boot changes, counter resets, unknown boot identity and unordered clocks expose baseline/reset/unknown states and withhold deltas. In-process elapsed intervals use Go's monotonic clock when available; timestamps retain UTC wall time.
 
 CPU ticks use the kernel's reported accounting unit; no fixed clock-tick frequency or percentage is invented. Guest and guest-nice ticks are already included in user/nice accounting and must not be added again when a central calculation combines modes. Aggregate CPU idle can exceed wall uptime on multicore machines.
+The [CPU utilization contract](CPU-UTILIZATION.md) defines the new derived
+percentages, withheld baseline/reset/gap behavior, same-event exact basis and
+receiver-first upgrades. VictoriaMetrics raw projection remains float64/ms.
 
 Each source reports available, explicitly disabled or unavailable with a bounded code. Unreadable, missing, malformed or over-budget sources produce no substituted zero metrics. A recovered source starts a fresh baseline. Kernel reads and counts are bounded; special files and final symlinks are refused and Go directory roots prohibit symlink escape. Configured source roots/mounts and endpoint administrators remain trusted; kernel I/O cannot be forcibly interrupted by Go context. This is a sequential observation across files, not an atomic kernel/mount snapshot.
 
@@ -101,3 +104,167 @@ Native fixture tests cover exact values above 2^53, real unit conversion, source
 14 November 2026: component/race checks, static analysis and CLI build passed on Go 1.26.10. The local Linux CLI produced 471 exact-string measurements across eight available sources, matched boot identity/memory/filesystem totals, emitted two ordered samples with counter intervals, exited 0 on SIGTERM and exited 1 for an intentionally stalled stdout pipe. Observed RSS was 8,376 KiB for that short two-sample process; this is not sustained fleet/resource acceptance. The scoped command/results and source identities are retained in `docs/sentinel/verification.json`.
 
 That file preserves the earlier local-core source snapshot. Subsequent transport source identities, executed outcomes, failed host/sandbox prerequisites and component limitations are recorded separately in [transport verification](verification-transport.json).
+
+Native metric admission-refusal accounting now persists lower bounds and recovery
+gaps in bounded preallocated authenticated lock metadata. Existing heartbeat,
+SQL and console reporting preserve exact decimal counts and distinguish unknown
+source loss. [The source-bound report](../reports/SENTINEL-CAPACITY-ACCOUNTING.md)
+qualifies short actual private-tmpfs/native/mTLS/PostgreSQL30/VM byte/inode restart
+cases and scoped regressions. [Operational semantics](STORAGE-PRESSURE.md#metric-admission-refusal-accounting)
+require preserving lock/state/original/key evidence and receiver-first upgrade.
+This does not qualify total loss, log/typed accounting, prolonged/fleet resources,
+signed releases or full Linux production acceptance.
+
+The subsequent [log accounting report](../reports/SENTINEL-LOG-ACCOUNTING.md)
+qualifies bounded native/mTLS/PostgreSQL30/VictoriaLogs logical pressure,
+checkpoint-aware source uncertainty, exact restart receipts and reviewed
+disablement. [Log reporting/recovery semantics](LOG-ACCOUNTING.md) distinguish
+retryable unread bytes from source loss and preserve lock metadata with originals
+and keys.372 native/106 API/nine CLI race events, six separate kernel cases and
+197 frontend/31 Python checks pass in their declared scopes; all exclusions and
+failed attempts remain explicit. Enrolled log/typed kernel pressure, whole-network/
+fleet/real-journald/resources, signed releases and actual coordinated recovery
+remain separate gates. Full Linux/platform remains IN_PROGRESS/UNQUALIFIED.
+
+
+The [enrolled family pressure report](../reports/SENTINEL-ENROLLED-FAMILIES-PRESSURE.md)
+now qualifies six bounded byte/inode kernel-ENOSPC cases for file logs, actual
+image software inventory and explicit-file FIM through native/mTLS/PostgreSQL30
+originals/receipts, plus actual VictoriaLogs for logs. Final installed003 has
+seven pass events/zero skips/clean exits/829 unchanged inputs/owned cleanup;
+scoped native/API/parser verification and all exclusions/failures remain pinned.
+This closes enrolled family-pressure/restart only. Whole-network/fleet/resources,
+actual journald/systemd/OS estate, explicit CPU/core percentages, security mappings,
+signed packaging/update/rollback and coordinated actual recovery remain open.
+Full Linux/platform stays IN_PROGRESS/UNQUALIFIED.
+
+The [CPU report](../reports/SENTINEL-CPU-UTILIZATION.md) supersedes the absent
+native percentage gap above: aggregate/core gauges, exact counter derivation and
+receiver consistency checking now exist. Native395/API127 scoped race passes and
+installed003one required pass/zero skips qualify33 actual kernel→native→mTLS→
+PostgreSQL→VM CPU rows and settled-publication crash/lost-reply replay. Failed002,
+all exclusions and63 companion pins remain explicit. Unknown staging after an
+arbitrary interrupted write still requires inspection; next is the
+[reconciliation plan](../plans/SENTINEL-INTERRUPTED-PUBLICATION.md). Security-event/
+systemd/estate/fleet/resources/signed-release/coordinated actual recovery gates
+and full Linux/platform IN_PROGRESS/UNQUALIFIED remain.
+
+
+The [interrupted-publication report](../reports/SENTINEL-INTERRUPTED-PUBLICATION.md)
+now records51 preserved baseline boundaries and anonymous metric/typed exclusive
+record writes. All16 component record boundaries reopen correctly;10 checkpoint
+staging cases remain refused. Queue records require a tested Linux filesystem
+supporting O_TMPFILE and service access to unprivileged `/proc/self/fd` linking;
+unsupported mechanisms fail explicitly without a named-staging fallback. Existing
+ciphertext/identity/receipts remain compatible. Native397/API3 races, kernel six
+and actual enrolled metric/family pressure regressions pass in their declared
+scopes; all failures/exclusions remain pinned. Component overlays are not installed
+syscall-death qualification. Next is authenticated checkpoint/log/bootstrap/
+identity/configuration/renewal reconciliation, then remaining estate/release gates.
+Full task and Linux/platform remain IN_PROGRESS/UNQUALIFIED.
+
+
+The subsequent metric/typed checkpoint increment in the
+[publication report](../reports/SENTINEL-INTERRUPTED-PUBLICATION.md) implements
+complete HMAC-bound candidates with exact target/prior/content/key/identity
+fences. Owner originals/receipt/sequence/history/marker/accounting validation
+precedes promotion or confirmed deletion; invalid inspection preserves all files.
+Recovery-write failures stop collection and retain uncertainty.124 preserved
+component crashes/recoveries and ten actual byte/inode full-tmpfs recovery cases
+pass; eight enrolled pressure regressions verify compatibility separately.
+These results are not an arbitrary installed syscall-death or filesystem-estate
+claim. Log publication/bootstrap/identity/configuration/renewal recovery remains
+unimplemented; legacy unknown staging remains preserved/refused. Never delete
+unknown files, reset queue state or infer safe recovery from a heartbeat.
+Keep candidate/state/lock/marker/originals/keys together during protected backup
+or diagnosis. Finished ciphertext/checkpoint/receipt formats stay compatible;
+older agents refuse unfinished new candidates, so rollback requires successful
+reconciliation first. Unsupported O_TMPFILE/proc linking has no unsafe fallback.
+Next is log owner recovery and its exact occurrence/cursor/accounting gates.
+Full task/Linux/platform remains IN_PROGRESS/UNQUALIFIED.
+
+
+The [log publication follow-up](../reports/SENTINEL-LOG-PUBLICATION.md) now
+implements unnamed events and authenticated complete cursor candidates with a
+distinct source/namespace/agent/key binding and pinned private single-link reads.
+Original/position/active/history/accounting validation precedes promotion; cursor
+progress does not authorize ACK deletion.142 controlled log/124 metric-typed cases,
+eight new log kernel recovery cases and eight actual enrolled pressure cases pass
+in named scopes. Unchanged cursor saves avoid unnecessary checkpoint allocation.
+Initial key/state/marker bootstrap, identity/configuration/renewal and legacy
+unknown staging remain unfinished/preserved; never reset or delete unknown data.
+Next is authenticated never-used bootstrap intent/recovery. Arbitrary installed
+syscall death, filesystem/proc/service estate and full Linux/platform are still
+UNQUALIFIED. No production operation is implied.
+
+
+The [bootstrap follow-up](../reports/SENTINEL-BOOTSTRAP-PUBLICATION.md) now
+implements complete private never-used initialization intents for metric state,
+typed state/marker and log key/state. Startup resumes exact missing initial bytes
+only while the owner, whole directory and empty locked inode validate. A permanent
+completion seal forbids treating missing completed state as new setup. Unknown
+legacy staging and prior accounting/originals remain preserved; old binaries
+refuse the new seal and downgrade needs review. Existing receipt/API contracts
+remain. Locked-inode accounting initialization, identity/configuration/renewal,
+installed arbitrary interruption, filesystem estate and full Linux release remain
+open. The runbook/report record exact source-bound verification and limitations.
+
+
+The [ledger initialization follow-up](../reports/SENTINEL-LEDGER-BOOTSTRAP.md)
+now includes exact inactive initial accounting slots in bootstrap schema2,
+retaining the outer publication-v1 filenames. Recovery appends only a missing
+exact initial suffix to the same owned locked inode. It never truncates, replaces
+or resets that ledger. A schema2 completion seal binds the locked filename/initial
+slot hash and requires a full ledger before normal slot validation. Legacy v1
+file-only intents remain restricted to an empty lock; unknown legacy partial
+ledgers stay preserved. Identity/configuration/renewal publication, installed
+arbitrary syscall death, filesystem estate and full Linux qualification remain
+open. Earlier reports retain their historical scope.
+
+
+## Initial enrollment interruption
+
+[The scoped report](../reports/SENTINEL-ENROLLMENT-PUBLICATION.md) records anonymous initial `pending.json`/`identity.json`
+publication and exact retained CSR/key retry validation. A matching completed
+initial intent is reconciled during identity loading without replacing credentials.
+Unknown legacy staging, unsafe files, orphan applied/renewal state or mismatched
+identity/CSR/key fail preserved. Keep these files for inspection; do not remove
+them or re-enroll to bypass the fence. Renewal/configuration replacement and
+production/filesystem-estate qualification remain separate open gates.
+
+```bash
+python3 scripts/run-sentinel-enrollment-crashes.py \
+  --name sentinel-enrollment-new-crashes --go /path/to/go --disposable-lab
+python3 scripts/run-sentinel-storage-pressure.py \
+  --name sentinel-enrollment-new-kernel --go /path/to/go \
+  --mode enrollment-kernel --disposable-tmpfs
+```
+
+The runners accept an existing `GOCACHE` environment override for disposable build
+storage. Go1.26 testing.TempDir prefers GOTMPDIR; FIM fixtures need a canonical
+path outside `/dev`. Preserve the agent's physical-storage reserve during labs;
+compilation/cache pressure must not be mistaken for successful ingestion.
+
+
+## Interrupted renewal publication
+
+[The renewal report](../reports/SENTINEL-RENEWAL-PUBLICATION.md) defines independent
+next-key/request/issuance/history/activation-receipt fences. Ordinary identity load
+can reconcile a complete validated proposal. Never delete unknown staging, pending
+keys or receipts, or re-enroll to bypass failure. A mismatched cached manifest after
+ambiguous publication requires restart; current central activation/revocation is
+still checked. Old binaries refuse the optional local `activation` field and new
+candidate names, so downgrade needs review of any unfinished transition.
+
+```bash
+python3 scripts/run-sentinel-renewal-crashes.py \
+  --name sentinel-renewal-new-crashes --go /path/to/go --disposable-lab
+python3 scripts/run-sentinel-storage-pressure.py \
+  --name sentinel-renewal-new-kernel --go /path/to/go \
+  --mode renewal-kernel --disposable-tmpfs
+```
+
+The crash runner uses a private task `/dev/shm` compilation directory and preserves
+stopped state under the workspace-owned lab. Certificate/receipt fixtures cannot
+qualify installed central/store operations. Preserve source archives and private
+keys/spools; compressed test binaries require decoded-hash verification on restore.

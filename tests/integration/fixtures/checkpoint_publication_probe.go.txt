@@ -1,0 +1,84 @@
+package sentinel
+
+// Installed only in the source-frozen syscall observer overlay, never product code.
+import (
+ "context"
+ "encoding/json"
+ "os"
+ "path/filepath"
+ "strings"
+ "testing"
+
+ "noc.local/platform/internal/spoolpublish"
+)
+
+func TestPublicationBoundaryProbe(t *testing.T) {
+ if os.Getenv("ATLAS_PUBLICATION_PROBE")!="isolated-lab-v1" { t.Fatal("isolated runner required") }
+ cfg:=QueueConfig{Directory:os.Getenv("ATLAS_PUBLICATION_DIRECTORY"),MaxBytes:8<<20,MaxEvents:100}
+ family,target:=os.Getenv("ATLAS_PUBLICATION_FAMILY"),os.Getenv("ATLAS_PUBLICATION_TARGET")
+ inspect:=os.Getenv("ATLAS_PUBLICATION_INSPECT")=="1"
+ history:=[]string{testFingerprint};current:=testFingerprint
+ if strings.HasPrefix(target,"history") {current=strings.Repeat("b",64);history=append(history,current)}
+ var metric *Outbox
+ var typed *RecordOutbox
+ var err error
+ open:=func(){
+  if family=="metrics" {metric,err=OpenOutboxWithHistory(cfg,testAgent,current,history)} else if family=="software" {typed,err=OpenRecordOutbox(cfg,testAgent,recordTestProducer,current,history)} else {t.Fatal("unknown family")}
+ }
+ // Ordinary writer setup uses the original certificate. Restart trusts the
+ // explicit extended history only for the history-specific scenarios.
+ if !inspect {current,history=testFingerprint,[]string{testFingerprint}}
+ open()
+ if err!=nil {
+  if inspect {publicationProbeEmit("INSPECT",map[string]any{"opened":false,"error":err.Error()});return}
+  t.Fatal(err)
+ }
+ closeQueue:=func(){if metric!=nil {err=metric.Close()} else {err=typed.Close()};if err!=nil {t.Fatal(err)}}
+ state:=func()[]byte{if metric!=nil{return append([]byte(nil),metric.checkpointRaw...)};return append([]byte(nil),typed.checkpointRaw...)}
+ pending:=func()map[string]string{
+  result:=map[string]string{}
+  entries,e:=os.ReadDir(cfg.Directory);if e!=nil {t.Fatal(e)}
+  for _,entry:=range entries {
+   if metric!=nil && strings.HasSuffix(entry.Name(),".sample") {p,e:=metric.load(entry.Name());if e!=nil {t.Fatal(e)};result[p.Request.Sample.Sequence]=p.SHA256}
+   if typed!=nil && strings.HasSuffix(entry.Name(),".record") {p,e:=typed.load(entry.Name());if e!=nil {t.Fatal(e)};result[p.Request.Sequence]=p.SHA256}
+  }
+  return result
+ }
+ describe:=func()map[string]any{
+  result:=map[string]any{"pending_sha256":pending(),"checkpoint_sha256":PayloadSHA256(state())}
+  if metric!=nil {result["producer_id"]=metric.state.ProducerID;result["events"]=metric.Stats().Events;result["next_sequence"]=metric.state.NextSequence;result["last_acknowledged"]=uint64(0);result["certificate_sha256"]=metric.state.CertificateSHA256} else {result["producer_id"]=typed.state.ProducerID;result["events"]=typed.Stats().Events;result["next_sequence"]=typed.state.NextSequence;result["last_acknowledged"]=typed.state.LastAcknowledged;result["last_receipt"]=typed.state.LastReceipt;result["certificate_sha256"]=typed.state.CertificateSHA256}
+  return result
+ }
+ if inspect {result:=describe();result["opened"]=true;publicationProbeEmit("INSPECT",result);closeQueue();return}
+ enqueue:=func(){if metric!=nil {_,err=metric.Enqueue(context.Background(),validLocalSample())}else{_,err=typed.Enqueue(context.Background(),recordLocalObservation())};if err!=nil {t.Fatal(err)}}
+ enqueue()
+ if target=="record" || target=="checkpoint" {
+  publicationProbeEmit("READY",describe());os.Setenv("ATLAS_PUBLICATION_ARMED","1");enqueue();t.Fatal("boundary not observed")
+ }
+ prior:=state();enqueue();next:=state()
+ ready:=describe()
+ if strings.HasPrefix(target,"ack") {
+  if typed==nil {t.Fatal("typed ACK required")}
+  head,e:=typed.Peek();if e!=nil {t.Fatal(e)};receipt:=recordAccepted(head);ready["expected_receipt"]=receipt
+  if target=="ack" {publicationProbeEmit("READY",ready);os.Setenv("ATLAS_PUBLICATION_ARMED","1");err=typed.Ack(receipt);t.Fatal("ack boundary not observed",err)}
+  prior=next;s:=typed.state;s.LastAcknowledged=1;s.LastReceipt=&receipt;next,err=json.Marshal(s);if err!=nil {t.Fatal(err)}
+ }
+ if strings.HasPrefix(target,"history") {
+  if target=="history" {publicationProbeEmit("READY",ready);os.Setenv("ATLAS_PUBLICATION_ARMED","1");if metric!=nil {err=metric.adoptHistory(testAgent,strings.Repeat("b",64),[]string{testFingerprint,strings.Repeat("b",64)})}else{err=typed.Rebind(strings.Repeat("b",64),[]string{testFingerprint,strings.Repeat("b",64)})};t.Fatal("history boundary not observed",err)}
+  prior=next
+  if metric!=nil {s:=metric.state;s.Format=2;s.CertificateSHA256=strings.Repeat("b",64);s.CaptureCertificates=[]string{testFingerprint,strings.Repeat("b",64)};next,err=json.Marshal(s)}else{s:=typed.state;s.CertificateSHA256=strings.Repeat("b",64);s.CaptureCertificates=[]string{testFingerprint,strings.Repeat("b",64)};next,err=json.Marshal(s)}
+  if err!=nil {t.Fatal(err)}
+ }
+ key:=[]byte(nil);binding:=""
+ if metric!=nil {key=append(key,metric.state.Key...);binding=metric.checkpointBinding()}else{key=append(key,typed.state.Key...);binding=typed.checkpointBinding()}
+ closeQueue()
+ if err=os.WriteFile(filepath.Join(cfg.Directory,"state.json"),prior,0600);err!=nil {t.Fatal(err)}
+ if target!="repair" {
+  dir,e:=privateDirectory(cfg.Directory);if e!=nil {t.Fatal(e)}
+  _,err=spoolpublish.Prepare(dir,"state.json",prior,next,key,binding,queueMetadataReserve);if err!=nil {t.Fatal(err)}
+  if err=dir.Close();err!=nil {t.Fatal(err)}
+ }
+ if target=="duplicate" || target=="ack-cleanup" {if err=os.WriteFile(filepath.Join(cfg.Directory,"state.json"),next,0600);err!=nil {t.Fatal(err)}}
+ if strings.HasPrefix(target,"history") {current,history=strings.Repeat("b",64),[]string{testFingerprint,strings.Repeat("b",64)}}
+ publicationProbeEmit("READY",ready);os.Setenv("ATLAS_PUBLICATION_ARMED","1");open();t.Fatal("recovery boundary not observed",err)
+}

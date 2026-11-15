@@ -52,17 +52,28 @@ func sentinelLogsTLSHost(t *testing.T, handler http.Handler, trust sentinelTestT
 func TestSentinelEnrolledLogsPostgresVictoriaLogsCrashReplay(t *testing.T) {
 	runSentinelEnrolledLogsPilot(t, false)
 }
+func TestSentinelLogAccountingPostgresVictoriaLogsCrashReplay(t *testing.T) {
+	if os.Getenv("NOC_TEST_SENTINEL_LOG_ACCOUNTING") != "disposable-lab" {
+		t.Skip("explicit enrolled accounting lab required")
+	}
+	runSentinelEnrolledLogsPilot(t, false, true)
+}
 func TestSentinelRenewalPostgresVictoriaStoresCrashReplay(t *testing.T) {
 	if os.Getenv("NOC_TEST_SENTINEL_RENEWAL") != "disposable-lab" {
 		t.Skip("explicit disposable PostgreSQL/native binary/VictoriaLogs/VictoriaMetrics renewal lab required")
 	}
 	runSentinelEnrolledLogsPilot(t, true)
 }
-func runSentinelEnrolledLogsPilot(t *testing.T, renewal bool) {
+func runSentinelEnrolledLogsPilot(t *testing.T, renewal bool, logAccounting ...bool) {
+	accounting := len(logAccounting) > 0 && logAccounting[0]
 	if os.Getenv("NOC_TEST_SENTINEL_LOGS") != "disposable-lab" {
 		t.Skip("explicit disposable PostgreSQL17/native binary/VictoriaLogs lab required")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 110*time.Second)
+	duration := 110 * time.Second
+	if accounting {
+		duration = 165 * time.Second
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), duration)
 	defer cancel()
 	dsn := os.Getenv("NOC_TEST_ADMIN_URL")
 	origin, err := monitoringLoopAdmin(dsn)
@@ -197,6 +208,11 @@ func runSentinelEnrolledLogsPilot(t *testing.T, renewal bool) {
 	path := filepath.Join(dir, "auth.log")
 	line := append([]byte("Failed password for root "), 0xff, '\r', '\n')
 	os.WriteFile(path, append(append([]byte{}, line...), line...), 0600)
+	if accounting {
+		if err := os.WriteFile(path, bytes.Repeat(line, 3), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
 	managed := fmt.Sprintf("schema_version: 1\nrevision: 1\nsystem: {enabled: false}\nlogs:\n  enabled: true\n  poll_milliseconds: 100\n  files:\n    - id: auth\n      path: %s\n      max_lines: 1\n      assembly_timeout_seconds: 1\n      mode: live_recovery\n", path)
 	if renewal {
 		managed = strings.Replace(managed, "system: {enabled: false}", "system: {enabled: true, interval: 60s}", 1)
@@ -223,6 +239,9 @@ func runSentinelEnrolledLogsPilot(t *testing.T, renewal bool) {
 	cfg.ControlPlane = &cp
 	cfg.Queue = &sentinel.QueueConfig{Directory: filepath.Join(dir, "metrics"), MaxBytes: 8 << 20, MaxEvents: 100, ReserveBytes: 1 << 20}
 	cfg.LogQueue = &sentinel.QueueConfig{Directory: filepath.Join(dir, "logs"), MaxBytes: 8 << 20, MaxEvents: 100, ReserveBytes: 1 << 20}
+	if accounting {
+		cfg.LogQueue.MaxEvents = 2
+	}
 	raw, err := yaml.Marshal(cfg)
 	if err != nil {
 		t.Fatal(err)
@@ -256,9 +275,16 @@ func runSentinelEnrolledLogsPilot(t *testing.T, renewal bool) {
 		files, _ := filepath.Glob(filepath.Join(cfg.LogQueue.Directory, "*.event"))
 		return len(files)
 	}
-	waitFor := func(message string, condition func() bool) {
+	waitFor := func(message string, condition func() bool, limits ...time.Duration) {
 		t.Helper()
-		deadline := time.Now().Add(10 * time.Second)
+		limit := 10 * time.Second
+		if accounting {
+			limit = 40 * time.Second
+		}
+		if len(limits) > 0 {
+			limit = limits[0]
+		}
+		deadline := time.Now().Add(limit)
 		for !condition() {
 			if time.Now().After(deadline) {
 				t.Fatal(message)
@@ -268,16 +294,55 @@ func runSentinelEnrolledLogsPilot(t *testing.T, renewal bool) {
 	}
 	first, done := start("outage")
 	waitFor("offline queue missing", func() bool { return queueCount() == 2 && outages.Load() > 0 })
+	readHealth := func() sentinel.LogHealth {
+		t.Helper()
+		var row Object
+		if err := store.With(ctx, CoreWorkspace, func(tx *Tx) error {
+			var e error
+			row, e = tx.sentinelGet(ctx, "sentinel_agents", enrolled.AgentID)
+			return e
+		}); err != nil {
+			t.Fatal(err)
+		}
+		var h sentinel.LogHealth
+		if row["reported_logs"] != nil && json.Unmarshal(Marshal(row["reported_logs"]), &h) != nil {
+			t.Fatal("invalid persisted log health")
+		}
+		return h
+	}
+	var pressureReport *logcollector.Accounting
+	if accounting {
+		waitFor("durable admission blocks missing from contact", func() bool {
+			h := readHealth()
+			return h.Accounting != nil && h.Accounting.AdmissionBlocksLowerBound != "0" && h.Accounting.LastBlock != nil && h.Accounting.LastBlock.StartOffset == fmt.Sprint(2*len(line))
+		})
+		// Rewrite an unread source interval. This proves an observed gap, not
+		// how many source events the truncating writer actually removed.
+		if err := os.WriteFile(path, line, 0600); err != nil {
+			t.Fatal(err)
+		}
+		waitFor("rewrite gap was cleared by later polls", func() bool {
+			h := readHealth()
+			return h.Accounting != nil && h.Accounting.LastGap != nil && h.Accounting.LastGap.Code == "copytruncate_or_rewrite" && h.Accounting.SourceGapObservationsLowerBound != "0" && h.Accounting.Uncertain
+		})
+		pressureReport = readHealth().Accounting
+	}
 	first.Process.Kill()
 	if err = <-done; err == nil {
 		t.Fatal("SIGKILL not observed")
 	}
-	options := logcollector.Options{Directory: cfg.LogQueue.Directory, MaxBytes: 8 << 20, MaxEvents: 100, ReserveBytes: 1 << 20, SourceID: enrolled.SourceID, Sentinel: &logcollector.SentinelProvenance{AgentID: enrolled.AgentID, CertificateSHA256: fingerprint, ConfigRevision: "1", ConfigSHA256: hash}}
+	options := logcollector.Options{Directory: cfg.LogQueue.Directory, MaxBytes: 8 << 20, MaxEvents: cfg.LogQueue.MaxEvents, ReserveBytes: 1 << 20, SourceID: enrolled.SourceID, Sentinel: &logcollector.SentinelProvenance{AgentID: enrolled.AgentID, CertificateSHA256: fingerprint, ConfigRevision: "1", ConfigSHA256: hash}}
 	q, err := logcollector.Open(options)
 	if err != nil {
 		t.Fatal(err)
 	}
 	events, err := q.Pending(8)
+	if accounting {
+		a := q.Stats().Accounting
+		if a == nil || !a.Follows(*pressureReport) || a.UncleanRestarts != "1" || !a.Uncertain {
+			t.Fatal("first crash erased accounting", a)
+		}
+	}
 	q.Close()
 	if err != nil || len(events) != 2 {
 		t.Fatal(err)
@@ -304,6 +369,25 @@ func runSentinelEnrolledLogsPilot(t *testing.T, renewal bool) {
 	mode.Store(2)
 	third, done := start("replay")
 	waitFor("replay did not drain", func() bool { return queueCount() == 0 })
+	if accounting {
+		waitFor("third source record not accepted", func() bool {
+			var source Object
+			err := store.With(ctx, CoreWorkspace, func(tx *Tx) error { var e error; source, e = tx.logGet(ctx, "source", enrolled.SourceID); return e })
+			return err == nil && Num(source, "received_events") == 3
+		})
+		// Retain durable history while independently reviewed configuration
+		// disables collection during the same running daemon lifecycle.
+		disabled := "schema_version: 1\nrevision: 2\nsystem: {enabled: false}\nlogs: {enabled: false}\n"
+		configBase := base + "/sentinel/agents/" + enrolled.AgentID + "/configurations"
+		call(requester, "POST", configBase, Object{"configuration_yaml": disabled}, "disable-accounting-logs", 201)
+		call(reviewer, "POST", configBase+"/2/approve", Object{}, "", 200)
+		// One heartbeat fetches/applies the revision, the following heartbeat
+		// publishes disabled health. Keep both existing30s+jitter intervals.
+		waitFor("disabled log accounting disappeared", func() bool {
+			h := readHealth()
+			return h.State == "disabled" && h.Accounting != nil && h.Accounting.Follows(*pressureReport) && h.Accounting.UncleanRestarts == "2"
+		}, 75*time.Second)
+	}
 	if renewal {
 		waitFor("historical metric queue did not drain", func() bool {
 			files, _ := filepath.Glob(filepath.Join(cfg.Queue.Directory, "*.sample"))
@@ -312,6 +396,10 @@ func runSentinelEnrolledLogsPilot(t *testing.T, renewal bool) {
 	}
 	third.Process.Signal(syscall.SIGTERM)
 	if err = <-done; err != nil {
+		if accounting {
+			diagnostics, _ := os.ReadFile(filepath.Join(dir, "replay.log"))
+			t.Log("native status/diagnostics: " + string(diagnostics))
+		}
 		t.Fatal("native graceful shutdown failed", err)
 	}
 	var after Object
@@ -329,11 +417,26 @@ func runSentinelEnrolledLogsPilot(t *testing.T, renewal bool) {
 			}
 			receipts = append(receipts, receipt)
 		}
+		if accounting {
+			all, e := tx.logPage(ctx, "receipt", "", "", Membership{}, 100)
+			if e != nil {
+				return e
+			}
+			receipts = nil
+			for _, row := range all {
+				if Str(row, "source_id") == enrolled.SourceID {
+					receipts = append(receipts, row)
+				}
+			}
+			if len(receipts) != 3 {
+				return fmt.Errorf("expected three actual receipts, got%d", len(receipts))
+			}
+		}
 		return nil
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if Num(after, "received_events") != 2 || Str(after, "last_received_at") != Str(before, "last_received_at") {
+	if !accounting && (Num(after, "received_events") != 2 || Str(after, "last_received_at") != Str(before, "last_received_at")) {
 		t.Fatal("replay advanced freshness")
 	}
 	for _, receipt := range receipts {
@@ -393,6 +496,15 @@ func runSentinelEnrolledLogsPilot(t *testing.T, renewal bool) {
 		evidence["renewal"] = renewalEvidence
 		raw, _ = json.Marshal(evidence)
 		t.Log("SENTINEL_RENEWAL_EVIDENCE " + string(raw))
+	} else if accounting {
+		h := readHealth()
+		evidence["log_accounting"] = h.Accounting
+		evidence["pressure_checkpoint_retained"] = true
+		evidence["gap_preserved_after_success_and_disable"] = true
+		evidence["actual_index_visible"] = len(receipts)
+		evidence["exact_originals"] = len(receipts)
+		raw, _ = json.Marshal(evidence)
+		t.Log("SENTINEL_LOG_ACCOUNTING_EVIDENCE " + string(raw))
 	} else {
 		t.Log("SENTINEL_ENROLLED_LOG_EVIDENCE " + string(raw))
 	}

@@ -29,6 +29,52 @@ The report exposes cohort count, valid sample count, not-currently-restored coun
 
 Example: an incident opens at 08:00 and records restoration at 11:30. An opening interval 08:00–11:00 includes the incident and its 12,600-second recorded duration when evaluated after restoration. Reopening it excludes that sample until another restoration is recorded.
 
+### Recorded closure (OPS-UI-002)
+
+The same opening cohort additionally returns
+`formula_version=incident-opening-to-current-closure-v1`, `summary.closure` and
+per-row `closure_measurement_status`, `recorded_closure_seconds` and
+`recorded_closure_nanoseconds`. Existing restoration fields retain their contract.
+
+```text
+recorded_closure_nanoseconds = latest eligible closed_at - original created_at
+mean_recorded_seconds = sum(valid nanoseconds) / (closure.samples × 1,000,000,000)
+```
+
+Current `state=closed` is mandatory. A retained old closure on an investigating,
+monitoring or resolved incident is `not_currently_closed`. Closed records with
+absent clocks are `missing_closure`; malformed, negative, future or
+before-latest-reopening closures are `invalid_closure`. A present latest
+reopening clock that is malformed, before opening or after `as_of` is
+`invalid_reopening`. Validation order is current state, missing/invalid closure,
+then reopening consistency. These mutually exclusive categories and `samples`
+partition `cohort_incidents`. Opening exclusions retain their existing separate
+counts. Closure at opening is a valid zero sample; no valid samples yields null.
+
+Closure may occur after `to`. Reclosing replaces the eligible sample with the
+latest closure, measured from original opening, rather than measuring only the
+latest episode. Durations are exact decimal second strings/integer nanosecond
+strings; `total_nanoseconds` is an integer string and `mean_recorded_seconds`
+is a reduced `{numerator,denominator}` rational in seconds or null. These values
+preserve nanosecond precision and durations longer than Go's `time.Duration`.
+Closure measures recorded coordination time; it does not prove restoration,
+incident verification, outage duration, MTTR or service availability.
+
+Incidents now includes an explicitly loaded closure summary. Expand **Opening
+interval and site**, choose UTC opening bounds/site, and **Load closure
+summary**. Queue search/status/priority/ownership filters do not define this
+report's cohort. Samples, exclusions and the report interval/site/`as_of` remain
+visible. Context/stream changes invalidate it; errors and malformed/foreign or
+incomplete responses clear old values. Reports reuses the summary and adds
+per-row closure status/duration beside existing restoration evidence. It uses
+the complete authorized report, never totals over the displayed queue/page.
+
+CSV appends `reopened_at`, `closure_measurement_status`,
+`recorded_closure_seconds` and `recorded_closure_nanoseconds`; existing columns
+remain in order. Select columns by header. The synchronous budget, metadata-only
+projection, no-store, current authority and audit-before-delivery remain unchanged.
+See [closure implementation and evidence](reports/INCIDENT-CLOSURE-SUMMARIES.md).
+
 ## Human acknowledgement cohort (REP-006)
 
 Choose **Human acknowledgement cohort** in the console or request `reports/acknowledgements?from=...&to=...`. Formula version `detection-to-first-human-ack-v1` selects retained first firing timestamps in **[from, to)** and evaluates current evidence at `as_of`. `detected_at` is written once for newly processed occurrences and survives recovery: `source_event` uses the firing event timestamp; `source_sample` uses the numeric firing sample; `local_evaluation` uses the coverage detector firing time. Latest `observed_at`, incident creation, delivery acceptance and recovery never substitute for initial detection. Legacy occurrences are not backfilled from later transitions; recovery-only records remain unknown.

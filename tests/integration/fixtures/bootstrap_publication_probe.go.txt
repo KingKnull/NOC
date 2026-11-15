@@ -1,0 +1,48 @@
+package sentinel
+
+// Test-only frozen-source probe. Never compiled into the product executable.
+import (
+ "encoding/json"
+ "fmt"
+ "os"
+ "path/filepath"
+ "testing"
+
+ "noc.local/platform/internal/logcollector"
+)
+
+func TestBootstrapPublicationProbe(t *testing.T) {
+ if os.Getenv("ATLAS_BOOTSTRAP_PROBE")!="isolated-lab-v1"{t.Fatal("owned disposable runner required")}
+ family,dir:=os.Getenv("ATLAS_BOOTSTRAP_FAMILY"),os.Getenv("ATLAS_BOOTSTRAP_DIRECTORY")
+ cfg:=QueueConfig{Directory:dir,MaxBytes:8<<20,MaxEvents:100}
+ result:=map[string]any{"family":family}
+ switch family {
+ case "metric":
+  q,err:=OpenOutbox(cfg,testAgent,testFingerprint);if err!=nil{if bootstrapProbeFailure(err){return};t.Fatal(err)}
+  result["accounting"]=q.Stats().CapacityAccounting;result["events"]=q.Stats().Events;result["producer_id"]=q.state.ProducerID;result["next_sequence"]=q.state.NextSequence
+  result["key_sha256"]=PayloadSHA256(q.state.Key)
+  if err=q.Close();err!=nil{t.Fatal(err)}
+ case "software":
+  q,err:=OpenRecordOutbox(cfg,testAgent,recordTestProducer,testFingerprint,[]string{testFingerprint});if err!=nil{if bootstrapProbeFailure(err){return};t.Fatal(err)}
+  result["accounting"]=q.Stats().TypedCapacityAccounting;result["events"]=q.Stats().Events;result["producer_id"]=q.state.ProducerID;result["next_sequence"]=q.state.NextSequence;result["last_acknowledged"]=q.state.LastAcknowledged
+  result["key_sha256"]=PayloadSHA256(q.state.Key)
+  if err=q.Close();err!=nil{t.Fatal(err)}
+ case "log":
+  s,err:=logcollector.Open(logcollector.Options{Directory:dir,SourceID:testSource,MaxBytes:8<<20,MaxEvents:100});if err!=nil{if bootstrapProbeFailure(err){return};t.Fatal(err)}
+  result["accounting"]=s.Stats().Accounting;result["events"]=s.Stats().QueuedEvents
+  var state map[string]any
+  raw,err:=os.ReadFile(filepath.Join(dir,"state.json"));if err!=nil{t.Fatal(err)};if err=json.Unmarshal(raw,&state);err!=nil{t.Fatal(err)}
+  result["producer_id"]=state["namespace"];result["positions"]=state["positions"];result["active"]=state["active"]
+  key,err:=os.ReadFile(filepath.Join(dir,"buffer.key"));if err!=nil{t.Fatal(err)};result["key_sha256"]=PayloadSHA256(key)
+  if err=s.Close();err!=nil{t.Fatal(err)}
+ default:t.Fatal("unknown family")
+ }
+ files:=map[string]string{}
+ for _,name:=range []string{"state.json","buffer.key","initialized.json","bootstrap-complete-v1.json"}{raw,err:=os.ReadFile(filepath.Join(dir,name));if os.IsNotExist(err){continue};if err!=nil{t.Fatal(err)};files[name]=PayloadSHA256(raw)}
+ result["file_sha256"]=files;raw,_:=json.Marshal(result);fmt.Println("BOOTSTRAP_INSPECT "+string(raw))
+}
+
+func bootstrapProbeFailure(err error) bool {
+ if os.Getenv("ATLAS_BOOTSTRAP_INSPECT")!="1"{return false}
+ raw,_:=json.Marshal(map[string]any{"opened":false,"error":err.Error()});fmt.Println("BOOTSTRAP_INSPECT "+string(raw));return true
+}

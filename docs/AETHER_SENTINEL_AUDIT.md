@@ -4,7 +4,73 @@
 
 This audit follows the latest 22-section AETHER SENTINEL specification. It supersedes the companion-only delivery proposal in [the earlier Atlas audit](ATLAS_SENTINEL_AUDIT.md), while retaining its historical evidence. AETHER-SENTINEL-001 identifies the component specification; it must not be the shared identity of every installed agent.
 
+
+## Current gap map — 15 November 2026
+
+The older matrices below describe archived snapshots. Read current completion
+from source-bound reports and the [native ledger](sentinel/README.md). The new
+[SEN-STORAGE-006 report](reports/SENTINEL-ENROLLED-FAMILIES-PRESSURE.md) closes
+bounded enrolled file-log/software/FIM kernel-pressure/restart qualification:
+six required cases/zero skips, actual mTLS/non-owner PostgreSQL30 originals and
+receipts, actual VictoriaLogs for logs, retained accounting and owned cleanup.
+It does not make the full Linux release production-capable.
+The [publication increment](reports/SENTINEL-INTERRUPTED-PUBLICATION.md) now reproduces
+51 preserved component boundaries and implements anonymous metric/typed record
+writes. All16 record boundaries reopen;10 checkpoint stages still refuse.
+Actual enrolled pressure compatibility passes; full interruption recovery remains
+in progress.
+The [CPU increment](reports/SENTINEL-CPU-UTILIZATION.md) subsequently adds exact
+interval aggregate/core percentages and receiver consistency checking; actual
+installed003 verifies33 CPU rows and published-sample crash replay. Failed002 and
+the unknown-staging recovery gap remain explicit.
+
+| Requirement | Implemented or bounded evidence | Remaining gap |
+| --- | --- | --- |
+| Identity/enrollment/mTLS | Native enrollment/configuration/renewal/revocation and genuine-expiry/lost-valid-issuance pilots; [contracts](sentinel/CONTROL-PLANE.md) | Production PKI/IdP/estate, clone/key-loss/CA and unissued/expired-candidate recovery; archived pilots do not qualify new source automatically |
+| Metrics | Exact raw kernel counters and native aggregate/per-core percentages from complete intervals, memory/filesystem/disk/network sources and bounded actual VM delivery | Complete hardware/network identity and supported-estate coverage; VM projection remains float64/ms; endpoint claims are not independent source attestation |
+| Logs/queue | Exact originals/receipts/index/accounting, enrolled pressure and [authenticated event/cursor recovery](reports/SENTINEL-LOG-PUBLICATION.md) | Bootstrap/legacy unknown state, arbitrary installed syscall death and actual journald permission/vacuum/rotation estate; poison-source fairness, sustained volume/RSS, EDQUOT and media/power/host loss |
+| Security events | Deterministic central log parsing/rules and explicit source scope | Actual authorized SSH/sudo/PAM/account/key/audit mappings and end-to-end tests; test-authored auth text is not actual security-event qualification |
+| Processes/services | Optional bounded read-only producers and [component evidence](sentinel/PROCESSES-SERVICES.md) | CPU percentage/executable-path/inventory coverage, actual installed systemd transitions/permissions and supported non-systemd behavior; current workspace cannot qualify healthy systemd |
+| Software inventory | Native dpkg typed originals/receipts/review plus installed pressure | Other package managers/distributions, supported release estate and volume/permissions; image dpkg evidence is bounded |
+| File integrity | Explicit-file safe hashing/baselines/review/incident comparison and installed pressure | Recursive watch/rescan/overflow if required, intermediate/actor claims and actual custody/recovery; no default whole-filesystem scan |
+| Network/hardware/application | Kernel traffic counters and [configured probes](sentinel/NETWORK-PROBES.md), file/application-log sources | Complete interface/address/routes/connections, sensors/SMART, app metric/OTLP contracts and actual integration qualification |
+| Management/config integrity | Authenticated approved version/hash and acknowledgment, collector controls and optional health | Independent signed-config/update trust, maintenance/failover semantics and estate control; reported hash cannot attest local-root runtime integrity |
+| Delivery/resources | At-least-once stable IDs/durable receipts; bounded low-bandwidth metrics and six-family pressure pilots | Whole-network/central outage, shared-endpoint failover, multi-agent replay/fairness/cardinality/resource admission and representative enabled-collector budgets |
+| Installation/releases | Native executable, strict local-state/trust and deployment runbooks | Signed DEB/RPM/service/upgrade/staged rollout/rollback/uninstall verification on each declared distro; Windows/macOS remain future |
+| Qualification/recovery | Scoped race/static/build/parser and installed pilots with pinned sources/failures | Earlier full-backend race failures are FAILED/incomplete; current full regression and coordinated actual originals/keys/SQL/VM/VL restore/operational acceptance remain open |
+
+Implementation for the full component stays **IN_PROGRESS**, qualification
+**UNQUALIFIED**. No AI, unrestricted remote shell, duplicated ingestion platform
+or production changes are introduced. Next executable reliability work is
+[interrupted-publication recovery](plans/SENTINEL-INTERRUPTED-PUBLICATION.md).
+Metric/typed complete authenticated checkpoints now pass124 controlled crash/
+recovery and10 actual ENOSPC cases with original/receipt/sequence/history/accounting
+validation. Log event/cursor recovery now passes142 controlled cases/eight kernel
+recoveries with exact original/occurrence/active/history/accounting gates.
+The [bootstrap follow-up](reports/SENTINEL-BOOTSTRAP-PUBLICATION.md) now implements
+never-used state/key/marker intent and completion seals. The
+[ledger follow-up](reports/SENTINEL-LEDGER-BOOTSTRAP.md) extends that intent through
+exact inactive initial accounting slots in the same locked inode. Next:
+identity/configuration/renewal under explicit independent owner authority. Existing enrolled pressure pilots
+verify settled publication; arbitrary native syscall death and filesystem estate
+remain unqualified.
+
 ## Implementation follow-up: enrolled metric storage pressure
+
+The subsequent [capacity-accounting increment](reports/SENTINEL-CAPACITY-ACCOUNTING.md)
+now implements metric admission-refusal lower bounds in authenticated preallocated
+lock metadata, plus unclean/corrupt/legacy gap reporting through the existing
+heartbeat/SQL/operator console. Final installed004 passes two actual private-tmpfs/
+native/mTLS/PostgreSQL30/VM cases, three pass events/zero skips/exit0/cleanup.
+332 library race events/two itemized exclusions, three platform races, six kernel
+cases, eight frontend tests,23 API/two parser checks, typing/vet/builds and frozen
+regeneration pass. A failed startup baseline reproduces mutation before corruption
+admission; validation ordering/missing-state guards now preserve failed inspection.
+Implementation `IMPLEMENTED`, verification `PASSED`, bounded `PILOT_VALIDATED`.
+This closes absent metric-refusal accounting only. Counts do not prove total loss;
+log/typed accounting, extended/fleet fairness/resources, signed releases and
+media/actual coordinated recovery remain unqualified. Older tables retain their
+historical scope; future code inherits no archived qualification.
 
 [The enrolled pressure report](reports/SENTINEL-ENROLLED-STORAGE-PRESSURE.md)
 closes the bounded enrolled metric ENOSPC/restart/replay gap using an actual
@@ -247,3 +313,101 @@ Retain the gitignored records and exact source archives together. The records pi
 | [Late native source archive; untested by this audit](../artifacts/verification/aether-sentinel-foundation-inspection-001.tar.gz) | `12389d9168ddd3f5c14abe177130b9a9a3b623948c4477edf277e5ce6d09fd7a` |
 
 Implementation remains **IN_PROGRESS** for the native release, qualification **UNQUALIFIED**. The audit is a completed assessment at its stated source/scope; it closes no native production gate.
+
+### Paced transport timeout correction — 15 November 2026
+
+[Source-bound report](reports/SENTINEL-PACED-TRANSPORT.md) closes the valid-payload
+head timeout caused solely by local throttling. Finite wall/network/expiry/caller
+bounds and a reserved control slot pass socket/restart/negative races; installed
+existing-bandwidth native/SQL/VM pressure regression passes independently. It does
+not qualify sustained low-rate/fleet replay, fair telemetry-family service or long
+renewal/maintenance latency. Implementation IMPLEMENTED, scoped verification
+PASSED; installed regression PILOT_VALIDATED; full Linux/platform UNQUALIFIED.
+No migration/new endpoint/production action. Retained failures, skips and three
+815-input archives/47 companion pins prevent historical/current-tree conflation.
+Next: actual low-bandwidth native/store workload under the existing replay plan,
+then checkpoint-aware log/typed accounting and remaining release/recovery gates.
+
+### Minimum-rate native full system-source follow-up — 15 November 2026
+
+[Source-bound report](reports/SENTINEL-MINIMUM-BANDWIDTH.md) now qualifies a bounded
+minimum1024B/s actual native/restart/SQL/original/VM workflow, approved configuration
+and control progress, with measured19.08MB peak RSS/0.197208% average CPU/eight
+threads under the full configured1063-measurement raw system profile. Required
+installed test/zero skips and builds/vet pass; failed first harness assumption is
+retained. Two historical originals drain, two current files stay unacknowledged and
+authenticated; no full queue/outage/fleet/proxy or all-family qualification. This
+closes the prior minimum-rate installed portion only. Full Linux/platform remains
+IN_PROGRESS/UNQUALIFIED. The raw source capabilities do not close native CPU
+utilization percentages in the existing table: source ticks and exact originals
+remain, while VM values are float64/ms. Next: log/typed admission/gap accounting,
+remaining CPU/core/estate, signed distribution and actual coordinated recovery.
+
+
+### Typed snapshot refusal follow-up — 15 November2026
+
+[Report](reports/SENTINEL-TYPED-CAPACITY.md) closes absent durable software/FIM snapshot refusal lower bounds in the existing typed queue and shared health/operator contract. Final actual daemon/mTLS/non-owner PostgreSQL30 pilot preserves29 software/31 FIM refused attempts, exact original/receipt and one SIGKILL gap, then retains accounting after both collectors are disabled. Current disabled-collector ingestion fences remain. Native358/API89 scoped race events, six real component kernel cases, one required installed test/zero skips,196 frontend/29 Python and vet/builds pass, with two/13 itemized external exclusions and retained failed attempts. No migration/production operation. IMPLEMENTED/PASSED/bounded PILOT_VALIDATED; full Linux/platform IN_PROGRESS/UNQUALIFIED. This is not distinct package/file/source loss accounting or enrolled typed kernel ENOSPC. Next: checkpoint-aware log backpressure/gap accounting, then the existing collector/CPU/core/estate/fleet/signed-release/coordinated recovery gates. Earlier full-backend race failures remain FAILED/incomplete.
+
+
+### Checkpoint-aware log pressure and gap closure — 15 November2026
+
+[Final report](reports/SENTINEL-LOG-ACCOUNTING.md) and [operating contract](sentinel/LOG-ACCOUNTING.md) close the process-local-only log refusal/source-gap/oversized reporting gap. Existing encrypted log queue/checkpoints, authenticated contact/SQL and operator console now retain separate observation lower bounds and sticky uncertainty. Ordinary refusal leaves unread bytes retryable; retained-generation gaps identify the affected checkpoint, and corruption/write uncertainty preserves originals while stopping capture/delivery. The integrated test exposed and corrected a diagnostic-output SIGTERM race; failed/stalled output remains a failure.
+
+Installed005one native/mTLS/non-owner PostgreSQL30/VictoriaLogs case passes with zero skips/clean exits/no timeout, two killed/reaped writers,616 blocked attempts/17248 attempted bytes, one copytruncate observation and three actual exact-original/receipt/index results. Reviewed disablement retains reporting. Native372/API106/CLI9 races, six separate real kernel cases,197 frontend/31 Python and frozen vet/builds pass within named scopes; two/14 exclusions and all failed attempts are itemized.829 installed inputs/eight primary/77 companion hashes retain source identity. IMPLEMENTED/PASSED/bounded PILOT_VALIDATED; full Linux/platform IN_PROGRESS/UNQUALIFIED. No migration/new endpoint/production operation. Next: enrolled log/typed kernel pressure, then remaining real-journald/estate/CPU/core/fleet/resource/signed-release/actual coordinated recovery gates. Earlier full-backend race failures remain FAILED/incomplete; source observations do not establish exact loss.
+
+
+### Initial enrollment publication recovery — 15 November 2026
+
+[Report](reports/SENTINEL-ENROLLMENT-PUBLICATION.md) and [plan](plans/SENTINEL-ENROLLMENT-PUBLICATION.md), under ADR-027/SEN-STORAGE-007, close
+initial intent/identity named-staging exposure and pre-network pending CSR/key
+validation. Pinned bounded private-directory/lock checks preserve unknown/unsafe/
+orphan state. Anonymous exclusive files retain the original token/CSR/key and
+issued identity; only matching completed initial residue can be synced/rechecked
+and cleaned without replacing identity. Renewal/configuration replacement remain
+independent follow-ups.
+
+Final447 library/CLI races/six named exclusions, five API/domain races/zero skips,
+17 controlled/reaped SIGKILL boundaries, six real kernel byte/inode ENOSPC cases,
+9 parser checks and scoped vet/native/API builds pass with clean exits. Final
+source captures match 471 non-cache backend inputs. Retained failures
+include fixture serialization/read-only temp/path-scope mistakes, disk reserve
+refusals and the corrected nonexistent API build path. 21 verified completed
+binaries are gzip-retained, reclaiming 178180270 bytes; source/keys/spools stay intact.
+Owned children/container are absent; no DB/migration/new endpoint/store/dependency
+or production operation. Earlier full-backend race failures stay FAILED/incomplete.
+
+Component implementation IMPLEMENTED; scoped verification PASSED; qualification
+UNQUALIFIED (component TLS/fault labs, no new installed SQL/store acceptance).
+Full SEN-STORAGE-007/ENG-002/Linux/platform IN_PROGRESS/PARTIAL/UNQUALIFIED;
+blocker NONE. Next: independent authenticated renewal intent/activated identity
+publication and approved applied-configuration recovery; real security/systemd/
+journald/estate/fleet/resources/signed-release/Windows/macOS/coordinated actual
+original/key/SQL/VM/VL recovery remain open.
+
+
+### Certificate renewal publication recovery — 15 November 2026
+
+[Report](reports/SENTINEL-RENEWAL-PUBLICATION.md) and [plan](plans/SENTINEL-RENEWAL-PUBLICATION.md), under ADR-027/SEN-STORAGE-007, implement
+unnamed initial renewal intent and complete authenticated issuance/activation-
+receipt/identity candidates with independent next-key, immutable request/current
+manifest/history/receipt authority. Only a durably confirmed activation response
+can precede a local manifest proposal; normal activation rechecks central authority.
+Invalid/stale/unsafe state fails preserved, including expired-prior and duplicate
+recovery. Older strict readers refuse the optional local activation receipt;
+downgrade cannot delete fences. Finished identity/API/telemetry formats remain.
+
+Final479 library/CLI races/seven named exclusions, five API/domain races/zero skips,
+51 controlled/reaped SIGKILL cases,14 real kernel pressure cases, three validator
+negatives and vet/native/API builds pass with clean exits/no timeout. 474
+non-cache backend inputs match three final captures. Fixtures do not qualify
+central activation or installed SQL/store/syscall/estate behavior. Owned children/
+container are absent; no DB/migration/new endpoint/store/dependency/production
+operation. Two completed previous binaries remain gzip-retained with original/
+decoded hashes, reclaiming16589177 bytes; source/keys/spools are intact.
+
+Component implementation IMPLEMENTED; scoped verification PASSED; qualification
+UNQUALIFIED; blocker NONE. Full SEN-STORAGE-007/ENG-002/Linux/platform remains
+IN_PROGRESS/PARTIAL/UNQUALIFIED; earlier full-backend race failures remain FAILED.
+Next: approved applied-configuration publication/recovery, then remaining installed/
+estate/security/journald/systemd/fleet/resource/signed-release/Windows/macOS and
+coordinated actual original/key/SQL/VM/VL recovery gates.

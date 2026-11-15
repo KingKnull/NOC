@@ -19,13 +19,14 @@ import (
 const MaxCertificateHistory = 64
 
 type pendingRenewal struct {
-	Format        int              `json:"format"`
-	Origin        string           `json:"origin"`
-	AgentID       string           `json:"agent_id"`
-	WorkspaceID   string           `json:"workspace_id"`
-	PrivateKeyPEM string           `json:"private_key_pem"`
-	Request       RenewalRequest   `json:"request"`
-	Issuance      *RenewalResponse `json:"issuance,omitempty"`
+	Format        int                        `json:"format"`
+	Origin        string                     `json:"origin"`
+	AgentID       string                     `json:"agent_id"`
+	WorkspaceID   string                     `json:"workspace_id"`
+	PrivateKeyPEM string                     `json:"private_key_pem"`
+	Request       RenewalRequest             `json:"request"`
+	Issuance      *RenewalResponse           `json:"issuance,omitempty"`
+	Activation    *RenewalActivationResponse `json:"activation,omitempty"`
 }
 
 func validCertificateHistory(history []string, current string) bool {
@@ -106,7 +107,7 @@ func (p pendingRenewal) validate(c ControlPlaneConfig, i *Identity) error {
 		return errors.New("sentinel_renewal_intent_invalid")
 	}
 	block, rest := pem.Decode([]byte(p.Request.CSRPEM))
-	if block == nil || block.Type != "CERTIFICATE REQUEST" || len(bytes.TrimSpace(rest)) != 0 {
+	if block == nil || block.Type != "CERTIFICATE REQUEST" || len(block.Headers) != 0 || len(bytes.TrimSpace(rest)) != 0 {
 		return errors.New("sentinel_renewal_csr_invalid")
 	}
 	csr, err := x509.ParseCertificateRequest(block.Bytes)
@@ -114,17 +115,20 @@ func (p pendingRenewal) validate(c ControlPlaneConfig, i *Identity) error {
 		return errors.New("sentinel_renewal_csr_invalid")
 	}
 	block, rest = pem.Decode([]byte(p.PrivateKeyPEM))
-	if block == nil || block.Type != "PRIVATE KEY" || len(bytes.TrimSpace(rest)) != 0 {
+	if block == nil || block.Type != "PRIVATE KEY" || len(block.Headers) != 0 || len(bytes.TrimSpace(rest)) != 0 {
 		return errors.New("sentinel_renewal_key_invalid")
 	}
 	key, err := x509.ParsePKCS8PrivateKey(block.Bytes)
 	private, ok := key.(ed25519.PrivateKey)
-	if err != nil || !ok {
+	if err != nil || !ok || len(private) != ed25519.PrivateKeySize {
 		return errors.New("sentinel_renewal_key_invalid")
 	}
 	pub, err := x509.MarshalPKIXPublicKey(private.Public())
 	if err != nil || !bytes.Equal(pub, csr.RawSubjectPublicKeyInfo) {
 		return errors.New("sentinel_renewal_key_csr_conflict")
+	}
+	if p.Request.PreviousSHA256 == i.CertificateSHA256 && bytes.Equal(csr.RawSubjectPublicKeyInfo, i.Certificate.Leaf.RawSubjectPublicKeyInfo) || p.Activation != nil && p.Issuance == nil {
+		return errors.New("sentinel_renewal_transition_invalid")
 	}
 	return nil
 }
@@ -152,6 +156,11 @@ func (p pendingRenewal) candidate(c ControlPlaneConfig, i *Identity) (*Identity,
 	} else if i.CertificateSHA256 != next.CertificateSHA256 || !slices.Equal(i.History(), next.History()) {
 		return nil, empty, errors.New("sentinel_renewal_manifest_conflict")
 	}
+	if p.Activation != nil {
+		if err = p.validateActivation(next); err != nil {
+			return nil, empty, err
+		}
+	}
 	return next, bundle, nil
 }
 func loadPendingRenewalIdentity(dir *os.File, bundle identityBundle, c ControlPlaneConfig) (*Identity, error) {
@@ -172,13 +181,6 @@ func loadPendingRenewalIdentity(dir *os.File, bundle identityBundle, c ControlPl
 	}
 	return i, nil
 }
-func saveRenewal(dir *os.File, p pendingRenewal, replace bool) error {
-	raw, err := json.Marshal(p)
-	if err != nil {
-		return err
-	}
-	return atomicPrivateWrite(dir, "renewal.json", raw, replace)
-}
 
 // Renew must run with collection and delivery quiesced. The durable manifest is
 // the sole credential commit; queues reconcile metadata from its history later.
@@ -187,6 +189,16 @@ func (c *Client) Renew(ctx context.Context, force bool) (bool, error) {
 	i := c.identity
 	if i == nil || i.directory == nil {
 		return false, errors.New("sentinel_locked_identity_required")
+	}
+	entries, err := inspectIdentityDirectory(i.directory,i.lock)
+	if err!=nil {return false,err}
+	if hasConfigurationCandidate(entries) {
+	 if force || entries["renewal.json"] {return false,ErrQueueIntegrity}
+	 _,err:=inspectConfigurationCache(c.config,i)
+	 return false,err
+	}
+	if _, err := renewalWriterBasis(i.directory, i.lock, c.config, i); err != nil {
+		return false, err
 	}
 	p, err := readRenewal(i.directory)
 	if errors.Is(err, syscall.ENOENT) {
@@ -213,7 +225,7 @@ func (c *Client) Renew(ctx context.Context, force bool) (bool, error) {
 			return false, err
 		}
 		p = pendingRenewal{Format: 1, Origin: c.config.Origin, AgentID: i.Enrollment.AgentID, WorkspaceID: c.config.WorkspaceID, PrivateKeyPEM: string(pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: der})), Request: RenewalRequest{ProtocolVersion: ProtocolVersion, RequestID: requestID, PreviousSHA256: i.CertificateSHA256, CSRPEM: string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE REQUEST", Bytes: csr}))}}
-		if err = saveRenewal(i.directory, p, false); err != nil {
+		if err = saveRenewal(i.directory, c.config, i, p, false); err != nil {
 			return false, err
 		}
 	} else if err != nil {
@@ -238,7 +250,7 @@ func (c *Client) Renew(ctx context.Context, force bool) (bool, error) {
 		if _, _, err = p.candidate(c.config, i); err != nil {
 			return false, err
 		}
-		if err = saveRenewal(i.directory, p, true); err != nil {
+		if err = saveRenewal(i.directory, c.config, i, p, true); err != nil {
 			return false, err
 		}
 	}
@@ -262,13 +274,17 @@ func (c *Client) Renew(ctx context.Context, force bool) (bool, error) {
 	if ack.RequestID != p.Request.RequestID || ack.AgentID != i.Enrollment.AgentID || ack.Generation != next.Generation() || ack.CertificateSHA256 != next.CertificateSHA256 || ack.State != "active" {
 		return false, errors.New("sentinel_renewal_activation_unconfirmed")
 	}
-	changed := i.CertificateSHA256 != next.CertificateSHA256
-	if changed {
-		raw, err = json.Marshal(bundle)
-		if err != nil {
+	if p.Activation == nil {
+		p.Activation = &ack
+		if err = saveRenewal(i.directory, c.config, i, p, true); err != nil {
 			return false, err
 		}
-		if err = atomicPrivateWrite(i.directory, "identity.json", raw, true); err != nil {
+	} else if *p.Activation != ack {
+		return false, errors.New("sentinel_renewal_activation_record_conflict")
+	}
+	changed := i.CertificateSHA256 != next.CertificateSHA256
+	if changed {
+		if err = saveActivatedIdentity(i.directory, c.config, i, p, bundle); err != nil {
 			return false, err
 		}
 		i.Enrollment, i.Certificate, i.CertificateSHA256, i.CaptureCertificates, i.RenewedAt = next.Enrollment, next.Certificate, next.CertificateSHA256, next.History(), bundle.RenewedAt

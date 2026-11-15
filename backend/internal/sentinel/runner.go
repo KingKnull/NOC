@@ -77,6 +77,14 @@ func (r *Runner) health(h CollectorHealth) {
 	r.Report(h)
 }
 
+type collectionBaselineResetter interface{ resetCollectionBaselines() }
+
+func resetCollectorBaselines(c Collector) {
+	if resetter, ok := c.(collectionBaselineResetter); ok {
+		resetter.resetCollectionBaselines()
+	}
+}
+
 func (r *Runner) collect(ctx context.Context, schedule Schedule) error {
 	ctx, cancel := context.WithTimeout(ctx, schedule.Timeout)
 	defer cancel()
@@ -88,6 +96,7 @@ func (r *Runner) collect(ctx context.Context, schedule Schedule) error {
 		return err
 	}
 	if err = ctx.Err(); err != nil {
+		resetCollectorBaselines(schedule.Collector)
 		health.Code = "collection_canceled"
 		r.health(health)
 		return err
@@ -98,6 +107,7 @@ func (r *Runner) collect(ctx context.Context, schedule Schedule) error {
 	}
 	sample := Sample{Format: SampleFormat, Collector: schedule.Collector.Name(), Sequence: strconv.FormatUint(sequence, 10), IdentityState: "unenrolled", ConfigRevision: strconv.FormatUint(r.ConfigRevision, 10), ConfigSHA256: r.ConfigSHA256, Collection: collection}
 	if err = r.Sink.Publish(ctx, sample); err != nil {
+		resetCollectorBaselines(schedule.Collector)
 		health.Code = "publication_unconfirmed"
 		r.health(health)
 		return err

@@ -20,8 +20,47 @@ export type SentinelCapacityAccounting = {
 export type SentinelQueue = {
   events: number; bytes: number; max_events: number; max_bytes: number; state: string;
   capacity_accounting?: SentinelCapacityAccounting;
+  typed_capacity_accounting?: SentinelTypedCapacityAccounting;
+};
+export type SentinelTypedCapacityAccounting = {
+  format: 1; scope: "typed_snapshots"; since: string;
+  rejected_software_snapshots_lower_bound: string; rejected_file_integrity_snapshots_lower_bound: string;
+  unclean_restarts: string; uncertain: boolean; last_rejection_at?: string;
 };
 const unsigned = (v: unknown): v is string => typeof v === "string" && /^(0|[1-9][0-9]{0,19})$/.test(v) && BigInt(v) <= 18446744073709551615n;
+type SentinelLogBoundary = { at: string; input_id: string; generation: string; kind: "file" | "journald"; start_offset: string; end_offset: string };
+type SentinelLogIssue = { at: string; input_id: string; generation?: string; kind: "file" | "journald"; checkpoint_offset: string; code: string };
+export type SentinelLogAccounting = {
+  format: 1; scope: "log_inputs"; since: string;
+  admission_blocks_lower_bound: string; admission_bytes_lower_bound: string;
+  source_gap_observations_lower_bound: string; oversized_observations_lower_bound: string;
+  unclean_restarts: string; uncertain: boolean;
+  last_block?: SentinelLogBoundary; last_gap?: SentinelLogIssue; last_oversized?: SentinelLogIssue;
+};
+export type SentinelLogHealth = { observed_at: string; state: string; queue: SentinelQueue; captured: number; acknowledged: number; input_states: Record<string, string>; accounting?: SentinelLogAccounting };
+const logInput = (v: unknown): v is string => typeof v === "string" && v.length > 0 && new TextEncoder().encode(v).length <= 128 && !/[\p{Cc}]/u.test(v);
+const offset = (v: unknown): v is string => unsigned(v) && BigInt(v) <= 9223372036854775807n;
+const logIssue = (v: unknown, oversized: boolean) => record(v) && date(v.at) && logInput(v.input_id) &&
+  (v.generation === undefined || v.generation === "" || id(v.generation)) && ["file", "journald"].includes(String(v.kind)) && offset(v.checkpoint_offset) &&
+  (oversized ? v.code === "oversized_record" : ["copytruncate_or_rewrite", "file_checkpoint_or_source_unavailable", "file_rotation_scan_limit", "journal_cursor_or_access_unavailable"].includes(String(v.code)));
+export function sentinelLogAccountingCurrent(v: unknown): v is SentinelLogAccounting {
+  if (!record(v) || v.format !== 1 || v.scope !== "log_inputs" || !date(v.since) || typeof v.uncertain !== "boolean" ||
+    !unsigned(v.admission_blocks_lower_bound) || !unsigned(v.admission_bytes_lower_bound) || !unsigned(v.source_gap_observations_lower_bound) || !unsigned(v.oversized_observations_lower_bound) || !unsigned(v.unclean_restarts) ||
+    ((v.unclean_restarts !== "0" || v.source_gap_observations_lower_bound !== "0") && !v.uncertain) ||
+    BigInt(v.admission_bytes_lower_bound) > BigInt(v.admission_blocks_lower_bound) * 65536n) return false;
+  const b = v.last_block;
+  if (v.admission_blocks_lower_bound === "0" ? b !== undefined : !record(b) || !date(b.at) || !logInput(b.input_id) || !id(b.generation) || !offset(b.start_offset) || !offset(b.end_offset) ||
+    (b.kind === "file" ? BigInt(b.end_offset) <= BigInt(b.start_offset) || BigInt(b.end_offset) - BigInt(b.start_offset) > 65536n : b.kind !== "journald" || BigInt(b.end_offset) - BigInt(b.start_offset) !== 1n)) return false;
+  return (v.source_gap_observations_lower_bound === "0" ? v.last_gap === undefined : logIssue(v.last_gap, false)) &&
+    (v.oversized_observations_lower_bound === "0" ? v.last_oversized === undefined : logIssue(v.last_oversized, true));
+}
+export function sentinelLogHealthCurrent(v: unknown): v is SentinelLogHealth {
+  return record(v) && date(v.observed_at) && ["starting", "idle", "unconfirmed", "receipt_confirmed", "disabled"].includes(String(v.state)) && sentinelQueueCurrent(v.queue) &&
+    v.queue.capacity_accounting === undefined && v.queue.typed_capacity_accounting === undefined &&
+    [v.captured, v.acknowledged].every(n => typeof n === "number" && Number.isSafeInteger(n) && n >= 0) &&
+    record(v.input_states) && Object.keys(v.input_states).length <= 32 && Object.entries(v.input_states).every(([key, state]) => logInput(key) && ["available", "input_unavailable"].includes(String(state))) &&
+    (v.accounting === undefined || sentinelLogAccountingCurrent(v.accounting));
+}
 export function sentinelCapacityAccountingCurrent(v: unknown): v is SentinelCapacityAccounting {
   return record(v) && v.format === 1 && v.scope === "metric_samples" && date(v.since) &&
     unsigned(v.rejected_samples_lower_bound) && unsigned(v.rejected_measurements_lower_bound) && unsigned(v.unclean_restarts) &&
@@ -29,12 +68,18 @@ export function sentinelCapacityAccountingCurrent(v: unknown): v is SentinelCapa
     typeof v.uncertain === "boolean" && (v.unclean_restarts === "0" || v.uncertain) &&
     (v.rejected_samples_lower_bound === "0" ? v.last_rejection_at === undefined : date(v.last_rejection_at));
 }
-export function sentinelQueueCurrent(v: unknown): v is SentinelQueue {
+export function sentinelTypedCapacityAccountingCurrent(v: unknown): v is SentinelTypedCapacityAccounting {
+  return record(v) && v.format === 1 && v.scope === "typed_snapshots" && date(v.since) &&
+    unsigned(v.rejected_software_snapshots_lower_bound) && unsigned(v.rejected_file_integrity_snapshots_lower_bound) && unsigned(v.unclean_restarts) &&
+    typeof v.uncertain === "boolean" && (v.unclean_restarts === "0" || v.uncertain) &&
+    (v.rejected_software_snapshots_lower_bound === "0" && v.rejected_file_integrity_snapshots_lower_bound === "0" ? v.last_rejection_at === undefined : date(v.last_rejection_at));
+}
+export function sentinelQueueCurrent(v: unknown, scope: "metric" | "typed" = "metric"): v is SentinelQueue {
   return record(v) && [v.events, v.bytes, v.max_events, v.max_bytes].every(x => typeof x === "number" && Number.isSafeInteger(x) && x >= 0) &&
     Number(v.max_events) >= 1 && Number(v.max_events) <= 100000 && Number(v.events) <= Number(v.max_events) &&
     Number(v.max_bytes) >= 8388608 && Number(v.max_bytes) <= 17179869184 && Number(v.bytes) <= Number(v.max_bytes) &&
     ["ready", "capacity", "integrity_failure", "closed"].includes(String(v.state)) &&
-    (v.capacity_accounting === undefined || sentinelCapacityAccountingCurrent(v.capacity_accounting));
+    (scope === "metric" ? v.typed_capacity_accounting === undefined && (v.capacity_accounting === undefined || sentinelCapacityAccountingCurrent(v.capacity_accounting)) : v.capacity_accounting === undefined && (v.typed_capacity_accounting === undefined || sentinelTypedCapacityAccountingCurrent(v.typed_capacity_accounting)));
 }
 
 export type SentinelAgent = {
@@ -46,6 +91,8 @@ export type SentinelAgent = {
   certificate_generation?: string; certificate_renewed_at?: string;
   reported_renewal?: { state: string; generation: string; certificate_expires_at: string };
   reported_queue?: SentinelQueue;
+  reported_records_queue?: SentinelQueue;
+  reported_logs?: SentinelLogHealth;
 };
 export type SentinelCertificate = {
   id: string; workspace_id: string; agent_id: string; asset_id: string; source_id: string; site: string;
@@ -75,6 +122,8 @@ export function sentinelAgentCurrent(v: unknown, workspace: string): v is Sentin
   if (!record(v) || !id(v.id) || v.workspace_id !== workspace || !text(v.site, 128) || !id(v.asset_id) || !id(v.source_id) || !text(v.hostname) || !["active", "revoked"].includes(String(v.state)) || !hash(v.certificate_sha256) || !date(v.certificate_expires_at) || !date(v.created_at) || !rev(v.desired_config_revision) || !hash(v.desired_config_sha256)) return false;
   if (![v.last_contact_at, v.last_observed_at, v.last_sample_at].every(optionalDate)) return false;
   if (v.reported_queue !== undefined && !sentinelQueueCurrent(v.reported_queue)) return false;
+  if (v.reported_records_queue !== undefined && !sentinelQueueCurrent(v.reported_records_queue, "typed")) return false;
+  if (v.reported_logs !== undefined && !sentinelLogHealthCurrent(v.reported_logs)) return false;
   if (v.certificate_generation !== undefined && (!rev(v.certificate_generation) || BigInt(v.certificate_generation) > 64n) || !optionalDate(v.certificate_renewed_at)) return false;
   if (v.reported_renewal !== undefined && (!record(v.reported_renewal) || !["current", "due", "pending", "failed", "expired", "ca_expiry", "capacity"].includes(String(v.reported_renewal.state)) || v.reported_renewal.generation !== v.certificate_generation || !date(v.reported_renewal.certificate_expires_at))) return false;
   const applied = v.applied_config_revision !== undefined && v.applied_config_revision !== null && v.applied_config_revision !== "";

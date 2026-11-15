@@ -21,7 +21,7 @@ func createIncidentTemplate(t *Tx, p Principal, m Membership, body Object) (Obje
 			return nil, fmt.Errorf("invalid template %s", key)
 		}
 	}
-	if !strings.Contains(" P1 P2 P3 P4 ", " "+Str(o, "priority")+" ") {
+	if !validIncidentPriority(Str(o, "priority")) {
 		return nil, fmt.Errorf("invalid template priority")
 	}
 	if !visible(m, o) {

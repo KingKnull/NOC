@@ -246,8 +246,9 @@ def managed(revision, inputs, journal):
     result = {'schema_version': 1, 'revision': revision, 'system': {'enabled': False},
               'logs': {'enabled': True, 'poll_milliseconds': 1000, 'files': files, 'journals': []}}
     if journal:
-        result['logs']['journals'] = [{'id': 'host-journal-v1', 'units': [], 'all_units': True,
-                                     'since': '1970-01-01T00:00:00Z', 'mode': 'live_recovery',
+        since = json.loads(setup.private_read(STATE, 1 << 20))['journal_live_since']
+        result['logs']['journals'] = [{'id': 'host-journal-live-v1', 'units': [], 'all_units': True,
+                                     'since': since, 'mode': 'live_recovery',
                                      'journalctl_path': '/usr/bin/journalctl'}]
     # JSON is valid YAML; the native parser canonicalizes and validates it.
     return json.dumps(result)
@@ -303,6 +304,7 @@ def connect(restart=False):
     reviewer, _ = setup.reviewer_api()
     discovered = inventory()
     retained = json.loads(setup.private_read(STATE, 1 << 20)) if STATE.exists() else {}
+    retained.setdefault('journal_live_since', datetime.datetime.now(datetime.timezone.utc).isoformat())
     archives = {a['source']: a for a in retained.get('archives', [])}
     snapshots, current, unreadable = [], [], []
     for entry in discovered['files']:
@@ -335,7 +337,10 @@ def connect(restart=False):
     pending = [entry for entry in snapshots if not completed([entry])]
     evidence = {'captured_at': datetime.datetime.now(datetime.timezone.utc).isoformat(), 'storage': str(STORAGE),
                 'retention_days': 365, 'discovery': discovered, 'snapshots': snapshots,
-                'unreadable_files': unreadable, 'archives': list(archives.values()), 'production_qualified': False}
+                'unreadable_files': unreadable, 'archives': list(archives.values()),
+                'journal_live_since': retained['journal_live_since'],
+                'journal_history_pending': '7,540,512 retained records / 9,287,958,056 exported JSON bytes exceed the one-million-event protected-original quota',
+                'production_qualified': False}
     setup.local.private_write(STATE, json.dumps(evidence, indent=2) + '\n')
     for start in range(0, len(pending), slots):
         batch = pending[start:start+slots]

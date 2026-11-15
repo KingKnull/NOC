@@ -19,6 +19,7 @@ import (
 	"syscall"
 
 	"noc.local/platform/internal/sentinelrecords"
+	"noc.local/platform/internal/spoolpublish"
 )
 
 type recordQueueState struct {
@@ -54,7 +55,9 @@ type RecordOutbox struct {
 	events                      int
 	bytes                       int64
 	fault                       error
+	accounting                  *capacityLedger
 	closed, capacity, ambiguous bool
+	checkpointRaw               []byte
 }
 type PendingRecord struct {
 	Request   sentinelrecords.Request
@@ -74,8 +77,17 @@ func OpenRecordOutbox(cfg QueueConfig, agentID, producerID, fingerprint string, 
 	}
 	q := &RecordOutbox{directory: dir, lock: lock, config: cfg, bytes: queueMetadataReserve}
 	fail := func(err error) (*RecordOutbox, error) { q.Close(); return nil, err }
+	bootstrapped, err := spoolpublish.ResumeLockedBootstrap(dir, lock, "instance.lock", recordBootstrapBinding(agentID, producerID), recordBootstrapValidator(agentID, producerID, history), recordLockedBootstrapValidator(agentID, producerID, history))
+	if err != nil {
+		return fail(errors.Join(ErrQueueIntegrity, err))
+	}
 	raw, err := readPrivateAt(dir, "state.json", queueMetadataReserve)
+	existing := !bootstrapped && !errors.Is(err, syscall.ENOENT)
 	if errors.Is(err, syscall.ENOENT) {
+		info, statErr := lock.Stat()
+		if statErr != nil || info.Size() != 0 {
+			return fail(errors.Join(ErrQueueIntegrity, statErr))
+		}
 		if err = q.walk(func(name string) error {
 			if name != "instance.lock" {
 				return ErrQueueIntegrity
@@ -89,32 +101,39 @@ func OpenRecordOutbox(cfg QueueConfig, agentID, producerID, fingerprint string, 
 			return fail(err)
 		}
 		q.state = recordQueueState{Format: 1, AgentID: agentID, ProducerID: producerID, CertificateSHA256: fingerprint, CaptureCertificates: append([]string(nil), history...), NextSequence: 1, Key: key}
-		if err = q.persist(false); err != nil {
+		if err = q.beginBootstrap(agentID, producerID, history); err != nil {
 			return fail(err)
 		}
-		marker, marshalErr := json.Marshal(q.marker())
-		if marshalErr != nil {
-			return fail(marshalErr)
-		}
-		if err = atomicPrivateWrite(dir, "initialized.json", marker, false); err != nil {
+		raw, err = readPrivateAt(dir, "state.json", queueMetadataReserve)
+		if err != nil {
 			return fail(err)
 		}
 	} else if err != nil || DecodeStrictJSON(raw, &q.state, queueMetadataReserve) != nil {
 		return fail(ErrQueueIntegrity)
 	}
-	if q.state.Format != 1 || q.state.AgentID != agentID || q.state.ProducerID != producerID || !validCertificateHistory(q.state.CaptureCertificates, q.state.CertificateSHA256) || !historyExtends(q.state.CaptureCertificates, history) || q.state.NextSequence == 0 || q.state.LastAcknowledged >= q.state.NextSequence || len(q.state.Key) != 32 || (q.state.LastAcknowledged == 0) != (q.state.LastReceipt == nil) {
+	if !validRecordQueueState(q.state, agentID, producerID, history) {
 		return fail(ErrQueueIntegrity)
-	}
-	if q.state.LastReceipt != nil {
-		r := q.state.LastReceipt
-		if r.ProtocolVersion != 1 || r.Format != sentinelrecords.Format || !sentinelrecords.IsCategory(r.Category) || r.Stream != sentinelrecords.Stream || r.AgentID != agentID || r.ProducerID != producerID || r.Sequence != strconv.FormatUint(q.state.LastAcknowledged, 10) || !IsUUID(r.EventID) || !IsUUID(r.ReceiptID) || !IsSHA256(r.SHA256) || r.State != "accepted" {
-			return fail(ErrQueueIntegrity)
-		}
 	}
 	markerRaw, err := readPrivateAt(dir, "initialized.json", 1024)
 	var marker recordQueueMarker
 	if err != nil || DecodeStrictJSON(markerRaw, &marker, 1024) != nil || marker != q.marker() {
 		return fail(ErrQueueIntegrity)
+	}
+	q.checkpointRaw = append([]byte(nil), raw...)
+	if err = spoolpublish.VerifyBootstrap(dir, recordBootstrapBinding(agentID, producerID), q.state.Key, "instance.lock"); err != nil {
+		return fail(errors.Join(ErrQueueIntegrity, err))
+	}
+	previous := q.state
+	candidate, err := spoolpublish.Inspect(dir, "state.json", q.checkpointRaw, q.state.Key, q.checkpointBinding(), queueMetadataReserve)
+	if err != nil {
+		return fail(errors.Join(ErrQueueIntegrity, err))
+	}
+	if candidate != nil {
+		var next recordQueueState
+		if DecodeStrictJSON(candidate.Bytes(), &next, queueMetadataReserve) != nil || !validRecordQueueState(next, agentID, producerID, history) || !recordCheckpointFollows(previous, next) {
+			return fail(ErrQueueIntegrity)
+		}
+		q.state = next
 	}
 	block, err := aes.NewCipher(q.state.Key)
 	if err != nil {
@@ -127,7 +146,10 @@ func OpenRecordOutbox(cfg QueueConfig, agentID, producerID, fingerprint string, 
 	maximum := q.state.LastAcknowledged
 	var acknowledged *PendingRecord
 	if err = q.walk(func(name string) error {
-		if name == "state.json" || name == "initialized.json" || name == "instance.lock" {
+		if candidate != nil && name == candidate.Name() {
+			return nil
+		}
+		if name == "state.json" || name == "initialized.json" || name == "instance.lock" || name == spoolpublish.BootstrapComplete {
 			return nil
 		}
 		sequence, err := typedRecordSequence(name)
@@ -161,13 +183,36 @@ func OpenRecordOutbox(cfg QueueConfig, agentID, producerID, fingerprint string, 
 	if expected != uint64(q.events) {
 		return fail(ErrQueueIntegrity)
 	}
+	if candidate != nil && (q.state.NextSequence > previous.NextSequence && (maximum == math.MaxUint64 || q.state.NextSequence != maximum+1) || q.state.LastAcknowledged > previous.LastAcknowledged && acknowledged == nil) {
+		return fail(ErrQueueIntegrity)
+	}
+	predictedNext := q.state.NextSequence
+	if maximum >= predictedNext {
+		if maximum != predictedNext || maximum == math.MaxUint64 {
+			return fail(ErrQueueIntegrity)
+		}
+		predictedNext = maximum + 1
+	}
+	if uint64(q.events) != predictedNext-q.state.LastAcknowledged-1 {
+		return fail(ErrQueueIntegrity)
+	}
+	q.accounting, err = openScopedCapacityLedger(lock, q.state.Key, agentID, producerID, existing, typedCapacityScope)
+	if err != nil {
+		return fail(errors.Join(ErrQueueIntegrity, err))
+	}
+	if candidate != nil {
+		if err = candidate.Commit(); err != nil {
+			return fail(q.markUncertain(err))
+		}
+		q.checkpointRaw = candidate.Bytes()
+	}
 	if maximum >= q.state.NextSequence {
 		if maximum != q.state.NextSequence || maximum == math.MaxUint64 {
 			return fail(ErrQueueIntegrity)
 		}
 		q.state.NextSequence = maximum + 1
 		if err = q.persist(true); err != nil {
-			return fail(err)
+			return fail(q.markUncertain(err))
 		}
 	}
 	if uint64(q.events) != q.state.NextSequence-q.state.LastAcknowledged-1 {
@@ -224,7 +269,43 @@ func (q *RecordOutbox) persist(replace bool) error {
 	if err != nil || len(raw) > queueMetadataReserve {
 		return ErrQueueIntegrity
 	}
-	return atomicPrivateWrite(q.directory, "state.json", raw, replace)
+	if replace {
+		err = spoolpublish.Replace(q.directory, "state.json", q.checkpointRaw, raw, q.state.Key, q.checkpointBinding(), queueMetadataReserve)
+	} else {
+		return ErrQueueIntegrity
+	}
+	if err == nil {
+		q.checkpointRaw = append([]byte(nil), raw...)
+	}
+	return err
+}
+func (q *RecordOutbox) checkpointBinding() string {
+	return "aether/sentinel/record-checkpoint/v1\x00" + q.state.AgentID + "\x00" + q.state.ProducerID
+}
+func validRecordQueueState(s recordQueueState, agent, producer string, history []string) bool {
+	if s.Format != 1 || s.AgentID != agent || s.ProducerID != producer || !validCertificateHistory(s.CaptureCertificates, s.CertificateSHA256) || !historyExtends(s.CaptureCertificates, history) || s.NextSequence == 0 || s.LastAcknowledged >= s.NextSequence || len(s.Key) != 32 || (s.LastAcknowledged == 0) != (s.LastReceipt == nil) {
+		return false
+	}
+	if s.LastReceipt == nil {
+		return true
+	}
+	r := s.LastReceipt
+	return r.ProtocolVersion == 1 && r.Format == sentinelrecords.Format && sentinelrecords.IsCategory(r.Category) && r.Stream == sentinelrecords.Stream && r.AgentID == agent && r.ProducerID == producer && r.Sequence == strconv.FormatUint(s.LastAcknowledged, 10) && IsUUID(r.EventID) && IsUUID(r.ReceiptID) && IsSHA256(r.SHA256) && r.State == "accepted"
+}
+func recordCheckpointFollows(old, next recordQueueState) bool {
+	if old.AgentID != next.AgentID || old.ProducerID != next.ProducerID || !bytes.Equal(old.Key, next.Key) || !historyExtends(old.CaptureCertificates, next.CaptureCertificates) || next.NextSequence < old.NextSequence || next.NextSequence-old.NextSequence > 1 || next.LastAcknowledged < old.LastAcknowledged || next.LastAcknowledged-old.LastAcknowledged > 1 {
+		return false
+	}
+	if next.NextSequence > old.NextSequence && next.LastAcknowledged > old.LastAcknowledged {
+		return false
+	}
+	if next.LastAcknowledged == old.LastAcknowledged {
+		if old.LastReceipt == nil || next.LastReceipt == nil {
+			return old.LastReceipt == nil && next.LastReceipt == nil
+		}
+		return *old.LastReceipt == *next.LastReceipt
+	}
+	return true
 }
 func (q *RecordOutbox) marker() recordQueueMarker {
 	return recordQueueMarker{Format: 1, AgentID: q.state.AgentID, ProducerID: q.state.ProducerID, KeySHA256: sentinelrecords.Hash(append([]byte("noc/sentinel-record-queue-key/v1\n"), q.state.Key...))}
@@ -267,11 +348,25 @@ func (q *RecordOutbox) check() error {
 }
 func (q *RecordOutbox) poison(err error) error {
 	q.fault = errors.Join(ErrQueueIntegrity, err)
+	if q.accounting != nil {
+		state := q.accounting.state
+		state.Uncertain = true
+		q.fault = errors.Join(q.fault, q.accounting.commit(state))
+		q.accounting.state.Uncertain = true
+	}
 	return q.fault
 }
 func (q *RecordOutbox) markUncertain(err error) error {
 	q.ambiguous = true
 	return q.poison(err)
+}
+
+func (q *RecordOutbox) rejectCapacity(category string) error {
+	q.capacity = true
+	if err := q.accounting.rejectTyped(category); err != nil {
+		return q.poison(err)
+	}
+	return ErrQueueCapacity
 }
 
 // Enqueue stamps queue-owned event/sequence and current identity exactly once.
@@ -319,21 +414,19 @@ func (q *RecordOutbox) Enqueue(ctx context.Context, request sentinelrecords.Requ
 	encrypted = q.aead.Seal(encrypted, nonce, canonical, q.associatedData(name))
 	needed := int64(len(encrypted)) + queueMetadataReserve
 	if q.events >= q.config.MaxEvents || q.bytes+needed > q.config.MaxBytes {
-		q.capacity = true
-		return empty, ErrQueueCapacity
+		return empty, q.rejectCapacity(category)
 	}
 	var fs syscall.Statfs_t
 	if err = syscall.Fstatfs(int(q.directory.Fd()), &fs); err != nil {
 		return empty, err
 	}
 	if fs.Bsize <= 0 || fs.Bavail > math.MaxInt64/uint64(fs.Bsize) || int64(fs.Bavail)*fs.Bsize < needed+q.config.ReserveBytes {
-		q.capacity = true
-		return empty, ErrQueueCapacity
+		return empty, q.rejectCapacity(category)
 	}
 	if err = ctx.Err(); err != nil {
 		return empty, err
 	}
-	if err = atomicPrivateWrite(q.directory, name, encrypted, false); err != nil {
+	if err = anonymousPrivateWrite(q.directory, name, encrypted); err != nil {
 		return empty, q.markUncertain(err)
 	}
 	q.events++
@@ -349,7 +442,7 @@ func (q *RecordOutbox) peek() (*PendingRecord, error) {
 	oldest := ""
 	count := 0
 	if err := q.walk(func(name string) error {
-		if name == "state.json" || name == "initialized.json" || name == "instance.lock" {
+		if name == "state.json" || name == "initialized.json" || name == "instance.lock" || name == spoolpublish.BootstrapComplete {
 			return nil
 		}
 		if _, err := typedRecordSequence(name); err != nil {
@@ -453,7 +546,12 @@ func (q *RecordOutbox) Stats() QueueStats {
 	} else if q.capacity || q.events >= q.config.MaxEvents || q.bytes+queueMetadataReserve >= q.config.MaxBytes {
 		state = "capacity"
 	}
-	return QueueStats{Events: q.events, Bytes: q.bytes, MaxEvents: q.config.MaxEvents, MaxBytes: q.config.MaxBytes, State: state}
+	stats := QueueStats{Events: q.events, Bytes: q.bytes, MaxEvents: q.config.MaxEvents, MaxBytes: q.config.MaxBytes, State: state}
+	if q.accounting != nil {
+		accounting := q.accounting.state.typedReport()
+		stats.TypedCapacityAccounting = &accounting
+	}
+	return stats
 }
 func (q *RecordOutbox) Close() error {
 	q.mu.Lock()
@@ -462,5 +560,14 @@ func (q *RecordOutbox) Close() error {
 		return nil
 	}
 	q.closed = true
-	return errors.Join(q.lock.Close(), q.directory.Close())
+	var accountingErr error
+	if q.accounting != nil && q.fault == nil {
+		state := q.accounting.state
+		state.Active = false
+		accountingErr = q.accounting.commit(state)
+		if accountingErr != nil {
+			accountingErr = q.poison(accountingErr)
+		}
+	}
+	return errors.Join(accountingErr, q.lock.Close(), q.directory.Close())
 }

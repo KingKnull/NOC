@@ -247,6 +247,13 @@ Accepted for implementation,15 November2026. [Decision](decisions/SENTINEL_FIM_I
 
 Accepted for implementation, 15 November 2026. [Decision](decisions/SENTINEL_CAPACITY_ACCOUNTING.md) and [plan](plans/SENTINEL-CAPACITY-ACCOUNTING.md) add fixed authenticated preallocated lock metadata, durable admission-refusal lower bounds, session-gap uncertainty and existing authenticated heartbeat/operator reporting. Preserve encrypted originals, sequence/key/certificate history and receipt boundaries. No new store, database migration or endpoint; log/typed and media/fleet/release qualification remain separate.
 
+The [typed extension](decisions/SENTINEL_CAPACITY_ACCOUNTING.md#typed-snapshot-extension--sen-storage-004)
+and [plan](plans/SENTINEL-TYPED-CAPACITY.md) reuse fixed slots with an independent
+typed key/domain and separate software/FIM snapshot refusal lower bounds.
+Shared queue reporting persists with collectors disabled; current ingestion
+authority still fences disabled collectors. No new store/endpoint/schema. Log
+checkpoints, exact source loss and full release/recovery remain separate.
+
 ## ADR-024 — recorded incident opening-to-current-closure summaries
 
 Accepted for implementation, 15 November 2026. [Plan](plans/INCIDENT-CLOSURE-SUMMARIES.md)
@@ -262,3 +269,107 @@ report authority. No migration or dependency change. Older clients can ignore
 additive JSON fields; CSV consumers must select columns by header. Rollback
 removes only the derived display/fields and never rewrites incident history.
 Local verification and production qualification remain separate.
+
+## ADR-025 — bounded native metric replay and newest-source reporting
+
+Accepted for implementation, 15 November 2026. [Decision](decisions/SENTINEL_METRIC_REPLAY.md)
+and [plan](plans/SENTINEL-METRIC-REPLAY.md) introduce bounded historical/current-run
+opportunities and independent retries over the existing encrypted metric spool,
+preserving exact originals, receipt deletion, bandwidth and renewal authority.
+Central reporting retains newest accepted source clocks across out-of-order
+replay. No new queue/store, migration, endpoint or parallel transport. Actual
+workload/fleet/recovery/release qualification remains required independently.
+
+
+## ADR-026 — native CPU interval percentages with exact retained basis
+
+Accepted for implementation,15 November2026. [Plan](plans/SENTINEL-CPU-UTILIZATION.md)
+defines additive `cpu.utilization` gauge/percent and `cpu_utilization` capability
+in the existing system sample. Compute from complete continuous raw counters,
+exclude idle/I/O wait and guest double counting, preserve raw exact decimals and
+round only the final ratio. Clock/source/publication/topology/reset gaps withhold
+percentages; metadata and measurement budgets cannot erase raw basis. Shared
+client/server validation recomputes submitted gauges from their same-event raw
+basis; endpoints remain untrusted and this is not hardware attestation.
+
+Reuse existing collector/scheduler/configuration hashes, canonical envelopes,
+queue/original/receipt, authorization and VM projection. No migration/store/
+endpoint/dependency. Old samples remain valid; old strict receivers reject the new
+capability, so upgrade receivers before agents. A rollback loses derived gauges
+but must preserve raw originals and historical receipts; never rewrite queued
+capture provenance. Central calculation alone would not provide the required
+endpoint metric, and float64 source subtraction would silently lose >2^53 deltas.
+
+Actual native/kernel/mTLS/PostgreSQL/VM and exact basis/reset/gap/budget/authority
+checks are required. Source/fixture success is not full Linux or production
+qualification; signed distribution, supported estate and recovery stay separate.
+
+## ADR-027 — anonymous Linux record publication and explicit checkpoint recovery
+
+Accepted for incremental implementation,15 November2026. The source-frozen
+publication baseline observes51 actual child-death boundaries:33 restart refusals
+from retained named staging and18 successful published-record/checkpoint paths.
+All stopped queues remain private and unchanged; this is component diagnosis,
+not installed delivery qualification. [Plan](plans/SENTINEL-INTERRUPTED-PUBLICATION.md)
+retains the full recovery objective.
+
+First replace metric/typed exclusive record staging with Linux `O_TMPFILE` writes:
+write/fsync an unnamed private inode, link the exact inode without overwriting a
+destination, fsync the queue directory, then confirm publication. A crash before
+link has no admitted original or visible staging; a crash after link retains an
+authenticated existing record for current sequence recovery. Use unprivileged
+`/proc/self/fd` linkat, not elevated capabilities. Unsupported filesystems/proc
+restrictions return an explicit error; no unsafe named-staging fallback.
+Conflicting/ambiguous publication preserves a fully written candidate when it can
+be retained, fails closed and never overwrites the destination. Existing ciphertext,
+AAD, identity, sequence, receipts and storage contracts remain unchanged.
+
+Metric/typed replacement now uses `internal/spoolpublish`: a complete unnamed
+checkpoint is fsynced, linked under a versioned target/prior/content HMAC name,
+directory-fsynced, owner-validated, renamed and directory-fsynced. Recovery
+authenticates one candidate against exact current state and distinct existing
+key/agent/producer bindings; it validates originals/receipt/sequence/history/
+markers/accounting before mutation and rechecks exact files at commit. Corrupt,
+foreign, rollback or competing candidates stay preserved/refused.124 controlled
+boundary/recovery cases and10 kernel full-byte/inode recovery cases pass in
+component scope; those are not installed syscall-death qualification.
+
+Anonymous records and these checkpoint owners cannot close the task or full Linux
+acceptance. Legacy unknown staging stays preserved/refused. The
+[log-owner follow-up](reports/SENTINEL-LOG-PUBLICATION.md) now uses distinct
+source/namespace/agent/key fences, pinned reads/writes and original/cursor/generation/
+active/accounting validation before promotion. Begin and history operations stay
+separate; cursor alone never proves ACK.142 controlled log and124 current metric/
+typed regressions plus eight log kernel recoveries pass in named component scopes.
+Bootstrap/identity/configuration/renewal still need their own authenticated intent
+and recovery validation. Reuse current queues
+and accounting rather than adding a broker/database. Native OS/filesystem estate,
+installed mTLS/stores and real ENOSPC regressions remain required qualification.
+Windows support will use its own tested publication implementation.
+
+Subsequent [file/ledger bootstrap](reports/SENTINEL-LEDGER-BOOTSTRAP.md),
+[initial enrollment](reports/SENTINEL-ENROLLMENT-PUBLICATION.md) and
+[renewal publication](reports/SENTINEL-RENEWAL-PUBLICATION.md) increments now
+implement their separate local recovery authority. Renewal derives a distinct
+publication key from the retained next Ed25519 seed and binds immutable request,
+origin/workspace/agent/previous/CSR, issued history and a locally recorded confirmed
+activation receipt before manifest promotion. The optional pending `activation`
+field makes older strict readers refuse an unfinished transition; downgrade
+must preserve all fences. Local HMAC/receipts are not endpoint attestation or a
+bypass of current central activation/revocation. Applied configuration publication,
+installed arbitrary syscall interruption, filesystem estate and production gates
+remain open; the full parent task remains partial.
+
+## ADR-028 — signed approved configuration and recoverable local cache
+
+Accepted for implementation. The [supporting decision](decisions/SENTINEL_APPROVED_CONFIGURATION.md)
+and [plan](plans/SENTINEL-APPROVED-CONFIGURATION.md) add negotiated signed approvals
+to the existing native configuration route, fenced historical legacy adoption and
+monotonic applied reports. Reuse the provisioned online native issuer with a bounded
+domain-separated approval message and the shared private publication implementation.
+Keep one signed envelope at `applied.yaml`, reject unsigned offline fallback, and
+validate independent configuration/local-policy authority before recovery mutation.
+No new PKI/store/endpoint/dependency or production deployment. Old clients/caches
+need explicit upgrade/adoption; signing/cache implementation and qualification remain
+separate statuses. This is not endpoint runtime attestation or whole-state rollback
+proof.

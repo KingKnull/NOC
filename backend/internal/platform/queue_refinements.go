@@ -19,7 +19,7 @@ func validateQueueRefinements(kind string, o PageOptions) error {
 	if o.OwnerID != "" && (kind != "incidents" || o.OwnerID != "unassigned" && !validID.MatchString(o.OwnerID)) {
 		return invalid
 	}
-	if o.Priority != "" && (kind != "incidents" || !strings.Contains(" P1 P2 P3 P4 ", " "+o.Priority+" ")) {
+	if o.Priority != "" && (kind != "incidents" || !validIncidentPriority(o.Priority)) {
 		return invalid
 	}
 	if o.Group != "" && (kind != "alerts" || o.Group != "logs" && o.Group != "metric_condition" && o.Group != "metric_coverage") {

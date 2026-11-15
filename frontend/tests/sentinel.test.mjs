@@ -94,8 +94,41 @@ test("metric capacity counts retain uint64 precision and disclose unavailable or
   assert.match(ui.renderToStaticMarkup(ui.createElement(ui.SentinelAgentEvidence, { agent: agent() })), /Metric refusal accounting not reported/);
   a.reported_queue.bytes = -1; assert.equal(ui.sentinelAgentCurrent(a, ws), false);
 });
+test("log pressure reports preserve exact counts, checkpoints and source uncertainty", () => {
+  const accounting = { format: 1, scope: "log_inputs", since: at, admission_blocks_lower_bound: "9007199254740993", admission_bytes_lower_bound: "18446744073709551615", source_gap_observations_lower_bound: "1", oversized_observations_lower_bound: "1", unclean_restarts: "1", uncertain: true,
+    last_block: { at, input_id: "auth", generation: agentID, kind: "file", start_offset: "9007199254740993", end_offset: "9007199254740997" },
+    last_gap: { at, input_id: "auth", generation: agentID, kind: "file", checkpoint_offset: "9007199254740993", code: "copytruncate_or_rewrite" },
+    last_oversized: { at, input_id: "auth", kind: "file", checkpoint_offset: "9007199254740993", code: "oversized_record" } };
+  const a = { ...agent(), reported_logs: { observed_at: at, state: "disabled", queue: { events: 1, bytes: 2000, max_events: 1, max_bytes: 8388608, state: "integrity_failure" }, captured: 1, acknowledged: 0, input_states: {}, accounting } };
+  assert.equal(ui.sentinelAgentCurrent(a, ws), true);
+  const html = ui.renderToStaticMarkup(ui.createElement(ui.SentinelAgentEvidence, { agent: a }));
+  assert.match(html, /9007199254740993/); assert.match(html, /18446744073709551615/); assert.match(html, /integrity_failure/);
+  assert.match(html, /Blocked unread bytes stay retryable/); assert.match(html, /Source gaps do not establish an exact number of lost events/);
+  for (const change of [v => v.admission_blocks_lower_bound = 1, v => v.admission_bytes_lower_bound = "18446744073709551616", v => v.uncertain = false, v => v.last_block = undefined, v => v.last_block.start_offset = "9223372036854775808", v => v.last_gap.code = "arbitrary", v => v.last_oversized = undefined, v => v.last_block.input_id = "bad\ninput"]) {
+    const bad = structuredClone(accounting); change(bad); assert.equal(ui.sentinelLogAccountingCurrent(bad), false);
+  }
+  const bad = structuredClone(a); bad.reported_logs.queue.capacity_accounting = { scope: "metric_samples" };
+  assert.equal(ui.sentinelAgentCurrent(bad, ws), false);
+  assert.match(ui.renderToStaticMarkup(ui.createElement(ui.SentinelAgentEvidence, { agent: agent() })), /Log pressure and source-gap accounting not reported/);
+});
 test("initial native console exposes loading without fabricated endpoint data or tokens", () => {
   const html = ui.renderToStaticMarkup(ui.createElement(ui.SentinelPanel, { base: `/api/v1/workspaces/${ws}`, authorityKey: "test-only", actorId: proposer, csrf: "test-only", canEngineer: true, canApprove: true, assets: [] }));
   assert.match(html, /Loading permitted agents/);
   assert.doesNotMatch(html, /Provisioning token|test-endpoint|Endpoint healthy/);
+});
+
+test("typed shared refusal accounting preserves large counters and distinct scope", () => {
+  const a = agent();
+  const accounting = { format: 1, scope: "typed_snapshots", since: at, rejected_software_snapshots_lower_bound: "9007199254740993", rejected_file_integrity_snapshots_lower_bound: "18446744073709551615", unclean_restarts: "1", uncertain: true, last_rejection_at: at };
+  a.reported_records_queue = { events: 1, bytes: 20000, max_events: 10, max_bytes: 8388608, state: "capacity", typed_capacity_accounting: accounting };
+  assert.equal(ui.sentinelAgentCurrent(a, ws), true);
+  const html = ui.renderToStaticMarkup(ui.createElement(ui.SentinelAgentEvidence, { agent: a }));
+  assert.match(html, /9007199254740993 software snapshots/); assert.match(html, /18446744073709551615 file-integrity snapshots/);
+  assert.match(html, /do not count distinct source changes/); assert.match(html, /Accounting gaps detected/);
+  assert.equal((html.match(/Typed admission refusals/g) || []).length, 1);
+  for (const change of [v => v.rejected_software_snapshots_lower_bound = 1, v => v.rejected_file_integrity_snapshots_lower_bound = "01", v => v.unclean_restarts = "18446744073709551616", v => v.uncertain = false, v => v.scope = "metric_samples", v => v.last_rejection_at = undefined]) {
+    const bad = structuredClone(accounting); change(bad); assert.equal(ui.sentinelTypedCapacityAccountingCurrent(bad), false);
+  }
+  a.reported_queue = a.reported_records_queue; assert.equal(ui.sentinelAgentCurrent(a, ws), false);
+  assert.match(ui.renderToStaticMarkup(ui.createElement(ui.SentinelAgentEvidence, { agent: agent() })), /Typed snapshot refusal accounting not reported/);
 });

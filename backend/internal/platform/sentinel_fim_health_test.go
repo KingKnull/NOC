@@ -18,8 +18,11 @@ func TestSentinelFIMHeartbeatRequiresApprovedExactPolicyAndCoverage(t *testing.T
 	if err != nil {
 		t.Fatal(err)
 	}
-	h := sentinel.FIMHealth{ObservedAt: time.Now().UTC(), State: "captured", CollectionState: "complete", FileCount: 2, PolicySHA256: x.policy, Queue: x.queue.Stats()}
-	request := sentinel.HeartbeatRequest{ProtocolVersion: 1, ProducerID: r.ProducerID, ObservedAt: time.Now().UTC(), AppliedConfigRevision: "1", AppliedConfigSHA256: x.hash, Queue: x.queue.Stats(), FileIntegrity: &h}
+	recordsStats := x.queue.Stats()
+	collectorStats := recordsStats
+	collectorStats.TypedCapacityAccounting = nil
+	h := sentinel.FIMHealth{ObservedAt: time.Now().UTC(), State: "captured", CollectionState: "complete", FileCount: 2, PolicySHA256: x.policy, Queue: collectorStats}
+	request := sentinel.HeartbeatRequest{ProtocolVersion: 1, ProducerID: r.ProducerID, ObservedAt: time.Now().UTC(), AppliedConfigRevision: "1", AppliedConfigSHA256: x.hash, Queue: sentinel.QueueStats{MaxBytes: 8 << 20, MaxEvents: 32, State: "ready"}, RecordsQueue: &recordsStats, FileIntegrity: &h}
 	if _, err = x.client.Heartbeat(ctx, request); err != nil {
 		t.Fatal("approved FIM health rejected", err)
 	}

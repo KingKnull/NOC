@@ -41,6 +41,16 @@ func required(o Object, keys ...string) error {
 	}
 	return nil
 }
+
+func validIncidentPriority(priority string) bool {
+	switch priority {
+	case "P1", "P2", "P3", "P4":
+		return true
+	default:
+		return false
+	}
+}
+
 func (s *Server) create(w http.ResponseWriter, r *http.Request) {
 	kind := r.PathValue("kind")
 	permission := "write"
@@ -243,7 +253,7 @@ func (s *Server) createResource(ctx context.Context, t *Tx, p Principal, m Membe
 		if err == nil {
 			err = required(o, "summary", "priority")
 		}
-		if err == nil && !strings.Contains(" P1 P2 P3 P4 ", " "+Str(o, "priority")+" ") {
+		if err == nil && !validIncidentPriority(Str(o, "priority")) {
 			err = fmt.Errorf("invalid incident priority")
 		}
 		if err == nil && Str(o, "alert_id") != "" {

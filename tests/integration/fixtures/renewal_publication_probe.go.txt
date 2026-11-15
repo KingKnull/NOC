@@ -1,0 +1,61 @@
+package sentinel
+
+// Test-only component key/certificate fixture plus real publication syscalls.
+// No receipt here qualifies central activation; platform tests own that claim.
+import("bufio";"bytes";"encoding/json";"fmt";"os";"os/exec";"path/filepath";"reflect";"strings";"syscall";"testing";"time";"gopkg.in/yaml.v3")
+
+func TestRenewalPublicationChild(t *testing.T){
+ if os.Getenv("ATLAS_RENEWAL_CHILD")!="isolated-lab-v1"{t.Fatal("owned runner required")};var cp ControlPlaneConfig
+ if err:=yaml.Unmarshal([]byte(os.Getenv("ATLAS_RENEWAL_CONFIG")),&cp);err!=nil{t.Fatal(err)}
+ i,err:=LoadIdentity(cp);if err!=nil{t.Fatal(err)};defer i.Close()
+ op:=os.Getenv("ATLAS_RENEWAL_OPERATION");if op=="load"{return}
+ raw,err:=readSafeFile(os.Getenv("ATLAS_RENEWAL_INPUT"),128<<10,true);if err!=nil{t.Fatal(err)};var p pendingRenewal;if err=DecodeStrictJSON(raw,&p,128<<10);err!=nil{t.Fatal(err)}
+ if op=="identity"{_,bundle,e:=p.candidate(cp,i);if e!=nil{t.Fatal(e)};err=saveActivatedIdentity(i.directory,cp,i,p,bundle)}else{err=saveRenewal(i.directory,cp,i,p,op!="initial")};if err!=nil{t.Fatal(err)}
+}
+
+func TestRenewalPublicationBoundaries(t *testing.T){
+ root:=os.Getenv("ATLAS_RENEWAL_STATES");if !safeAbsolute(root)||os.Getenv("ATLAS_RENEWAL_LAB")!="isolated-lab-v1"{t.Fatal("owned runner required")}
+ phases:=map[string][]string{"initial":{"before_write","partial","written","synced","linked","directory_synced"}}
+ for _,stage:=range []string{"issuance","activation","identity"}{phases[stage]=[]string{"before_write","partial","written","synced","linked","prepared_directory_synced","before_commit","committed","commit_directory_synced"};phases["recovery_"+stage]=[]string{"before_commit","committed","commit_directory_synced"};phases["duplicate_"+stage]=phases["recovery_"+stage]}
+ for _,stage:=range []string{"initial","issuance","activation","identity","recovery_issuance","recovery_activation","recovery_identity","duplicate_issuance","duplicate_activation","duplicate_identity"}{for _,phase:=range phases[stage]{t.Run(stage+"_"+phase,func(t *testing.T){
+  dir:=filepath.Join(root,stage+"_"+phase);if err:=os.Mkdir(dir,0700);err!=nil{t.Fatal(err)}
+  f,i,issued:=renewalPublicationFixture(t,false);original:=f.config.IdentityDirectory;i.Close()
+  f.config.IdentityDirectory=filepath.Join(dir,"identity");if err:=os.Mkdir(f.config.IdentityDirectory,0700);err!=nil{t.Fatal(err)}
+  entries,err:=os.ReadDir(original);if err!=nil{t.Fatal(err)};for _,e:=range entries{raw,e2:=os.ReadFile(filepath.Join(original,e.Name()));if e2!=nil{t.Fatal(e2)};if e2=os.WriteFile(filepath.Join(f.config.IdentityDirectory,e.Name()),raw,0600);e2!=nil{t.Fatal(e2)}}
+  f.config.ServerCAFile=filepath.Join(dir,"server-ca.pem");if err=os.WriteFile(f.config.ServerCAFile,[]byte(f.caPEM),0600);err!=nil{t.Fatal(err)}
+  i,err=LoadIdentity(f.config);if err!=nil{t.Fatal(err)};t.Cleanup(func(){i.Close()})
+  p:=issued;operation:=stage;domain:=strings.TrimPrefix(strings.TrimPrefix(stage,"recovery_"),"duplicate_")
+  if domain=="initial"{if err=syscall.Unlinkat(int(i.directory.Fd()),"renewal.json");err!=nil{t.Fatal(err)};p.Issuance=nil}
+  if domain=="activation"||domain=="identity"{if err=saveRenewal(i.directory,f.config,i,p,true);err!=nil{t.Fatal(err)};p=renewalFixtureReceipt(t,f,i,p)}
+  if domain=="identity"{if err=saveRenewal(i.directory,f.config,i,p,true);err!=nil{t.Fatal(err)}}
+  if strings.HasPrefix(stage,"recovery_")||strings.HasPrefix(stage,"duplicate_"){
+   target:="renewal.json";raw:=mustMarshalRenewal(t,p);if domain=="identity"{target="identity.json";_,bundle,e:=p.candidate(f.config,i);if e!=nil{t.Fatal(e)};raw=mustMarshalRenewal(t,bundle)}
+   stageRenewalFixture(t,f,i,p,target,raw)
+   if strings.HasPrefix(stage,"duplicate_"){if err=os.WriteFile(filepath.Join(f.config.IdentityDirectory,target),raw,0600);err!=nil{t.Fatal(err)}};operation="load"
+  }
+  before:=checkpointSnapshot(t,f.config.IdentityDirectory)
+  input:=filepath.Join(dir,"input.json");if err=os.WriteFile(input,mustMarshalRenewal(t,p),0600);err!=nil{t.Fatal(err)}
+  config,err:=yaml.Marshal(f.config);if err!=nil{t.Fatal(err)};i.Close()
+  cmd:=exec.Command(os.Args[0],"-test.run=^TestRenewalPublicationChild$","-test.timeout=20s");cmd.Env=append(os.Environ(),"ATLAS_RENEWAL_CHILD=isolated-lab-v1","ATLAS_RENEWAL_CONFIG="+string(config),"ATLAS_RENEWAL_INPUT="+input,"ATLAS_RENEWAL_OPERATION="+operation,"ATLAS_RENEWAL_TARGET="+stage,"ATLAS_RENEWAL_PHASE="+phase)
+  pipe,err:=cmd.StdoutPipe();if err!=nil{t.Fatal(err)};var stderr bytes.Buffer;cmd.Stderr=&stderr;if err=cmd.Start();err!=nil{t.Fatal(err)}
+  waited:=false;defer func(){if !waited{cmd.Process.Kill();cmd.Wait()}}();paused:=make(chan string,1);drained:=make(chan struct{});var output []string
+  go func(){defer close(drained);scanner:=bufio.NewScanner(pipe);for scanner.Scan(){output=append(output,scanner.Text());if strings.HasPrefix(scanner.Text(),"RENEWAL_PAUSED "){paused<-scanner.Text()}}}()
+  select{case marker:=<-paused:if marker!="RENEWAL_PAUSED "+stage+" "+phase{t.Fatal("wrong boundary",marker)};case <-drained:err=cmd.Wait();waited=true;t.Fatal("early child exit",err,stderr.String(),strings.Join(output,"\n"));case <-time.After(8*time.Second):t.Fatal("missing writer boundary")}
+  stopped:=false;deadline:=time.Now().Add(time.Second);for time.Now().Before(deadline){raw,e:=os.ReadFile(fmt.Sprintf("/proc/%d/status",cmd.Process.Pid));if e!=nil{t.Fatal(e)};if strings.Contains(string(raw),"\nState:\tT"){stopped=true;break};time.Sleep(time.Millisecond)};if !stopped{t.Fatal("writer not stopped")}
+  snapshot:=checkpointSnapshot(t,f.config.IdentityDirectory);copyDir:=filepath.Join(dir,"stopped");if err=os.Mkdir(copyDir,0700);err!=nil{t.Fatal(err)};for name:=range snapshot{raw,e:=os.ReadFile(filepath.Join(f.config.IdentityDirectory,name));if e!=nil{t.Fatal(e)};if e=os.WriteFile(filepath.Join(copyDir,name),raw,0600);e!=nil{t.Fatal(e)}}
+  if err=cmd.Process.Kill();err!=nil{t.Fatal(err)};err=cmd.Wait();waited=true;<-drained;exit,ok:=err.(*exec.ExitError);if !ok{t.Fatal("missing killed exit",err)};status,ok:=exit.Sys().(syscall.WaitStatus);if !ok||!status.Signaled()||status.Signal()!=syscall.SIGKILL{t.Fatal("wrong failure signal",err)}
+  if !reflect.DeepEqual(snapshot,checkpointSnapshot(t,f.config.IdentityDirectory)){t.Fatal("stopped files changed after reap")}
+  for name,hash:=range before{if name=="identity.json"&&domain=="identity"||name=="renewal.json"&&domain!="identity"||strings.HasPrefix(name,".replace-v1~"){continue};if snapshot[name]!=hash{t.Fatal("unrelated durable file changed",name)}}
+  current,err:=LoadIdentity(f.config);if err!=nil{t.Fatal("restart failed",err)}
+  pending,err:=readRenewal(current.directory)
+  if os.IsNotExist(err){initial:=issued;initial.Issuance=nil;if err=saveRenewal(current.directory,f.config,current,initial,false);err!=nil{t.Fatal(err)};pending,err=readRenewal(current.directory)};if err!=nil{t.Fatal(err)}
+  if pending.PrivateKeyPEM!=issued.PrivateKeyPEM||pending.Request!=issued.Request{t.Fatal("retained intent/key changed")}
+  if pending.Issuance==nil{if err=saveRenewal(current.directory,f.config,current,issued,true);err!=nil{t.Fatal(err)};pending,err=readRenewal(current.directory);if err!=nil{t.Fatal(err)}}
+  if !sameIssuance(pending.Issuance,issued.Issuance){t.Fatal("issued credential changed")}
+  if pending.Activation==nil{pending=renewalFixtureReceipt(t,f,current,pending);if err=saveRenewal(current.directory,f.config,current,pending,true);err!=nil{t.Fatal(err)}}
+  if current.CertificateSHA256==issued.Request.PreviousSHA256{_,bundle,e:=pending.candidate(f.config,current);if e!=nil{t.Fatal(e)};if e=saveActivatedIdentity(current.directory,f.config,current,pending,bundle);e!=nil{t.Fatal(e)}}
+  current.Close();current,err=LoadIdentity(f.config);if err!=nil{t.Fatal(err)};if current.Enrollment!=issued.Issuance.Identity||current.Generation()!="2"||!current.AcceptsCapture(issued.Request.PreviousSHA256){t.Fatal("final fixture credential/history changed")};current.Close()
+  stable:=checkpointSnapshot(t,f.config.IdentityDirectory);current,err=LoadIdentity(f.config);if err!=nil{t.Fatal(err)};current.Close();if !reflect.DeepEqual(stable,checkpointSnapshot(t,f.config.IdentityDirectory)){t.Fatal("second restart unstable")}
+  result:=map[string]any{"target":stage,"phase":phase,"signal":"SIGKILL","writer_reaped":true,"stopped_state_confirmed":true,"stopped_files_unchanged":true,"durable_prior_preserved":true,"retained_key_csr_preserved":true,"issued_identity_preserved":true,"restart_stable":true,"stopped_sha256":snapshot,"final_sha256":stable,"receipt_scope":"component_fixture"};raw,err:=json.Marshal(result);if err!=nil{t.Fatal(err)};fmt.Println("RENEWAL_CASE "+string(raw))
+ })}}
+}

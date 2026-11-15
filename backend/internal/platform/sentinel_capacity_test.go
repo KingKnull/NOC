@@ -2,6 +2,7 @@ package platform
 
 import (
 	"context"
+	"encoding/binary"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -40,7 +41,8 @@ func TestSentinelCapacityAccountingAuthenticatedPersistenceAndRegressions(t *tes
 	if err != nil {
 		t.Fatal(err)
 	}
-	q, err := sentinel.OpenOutbox(sentinel.QueueConfig{Directory: filepath.Join(t.TempDir(), "queue"), MaxBytes: 8 << 20, MaxEvents: 1}, issued.AgentID, identity.CertificateSHA256)
+	queueConfig := sentinel.QueueConfig{Directory: filepath.Join(t.TempDir(), "queue"), MaxBytes: 8 << 20, MaxEvents: 1}
+	q, err := sentinel.OpenOutbox(queueConfig, issued.AgentID, identity.CertificateSHA256)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -52,6 +54,12 @@ func TestSentinelCapacityAccountingAuthenticatedPersistenceAndRegressions(t *tes
 	}
 	if _, err = q.Enqueue(context.Background(), sample); err != sentinel.ErrQueueCapacity {
 		t.Fatal(err)
+	}
+	// Retain the authenticated active slots as they stood before a simulated
+	// process loss; later fault injection touches only this temporary spool.
+	activeSlots, err := os.ReadFile(filepath.Join(queueConfig.Directory, "instance.lock"))
+	if err != nil || len(activeSlots) != 4096 {
+		t.Fatal("fixed accounting slots unavailable", err)
 	}
 	request := sentinel.HeartbeatRequest{ProtocolVersion: 1, ProducerID: q.ProducerID(), ObservedAt: time.Now().UTC(), AppliedConfigRevision: "1", AppliedConfigSHA256: configuration.SHA256, Queue: q.Stats()}
 	if _, err = client.Heartbeat(context.Background(), request); err != nil {
@@ -107,5 +115,44 @@ func TestSentinelCapacityAccountingAuthenticatedPersistenceAndRegressions(t *tes
 	request.Queue.CapacityAccounting = &baseline
 	if _, err = client.Heartbeat(context.Background(), request); err == nil {
 		t.Fatal("gap disclosure cleared")
+	}
+	if err = q.Close(); err != nil {
+		t.Fatal(err)
+	}
+	latest := 0
+	if binary.BigEndian.Uint64(activeSlots[2056:2064]) > binary.BigEndian.Uint64(activeSlots[8:16]) {
+		latest = 2048
+	}
+	activeSlots[latest] ^= 1
+	if err = os.WriteFile(filepath.Join(queueConfig.Directory, "instance.lock"), activeSlots, 0600); err != nil {
+		t.Fatal(err)
+	}
+	q, err = sentinel.OpenOutbox(queueConfig, issued.AgentID, identity.CertificateSHA256)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer q.Close()
+	request.Queue = q.Stats()
+	recovered := request.Queue.CapacityAccounting
+	if recovered == nil || recovered.Since.Equal(baseline.Since) || !recovered.Uncertain || recovered.RejectedSamplesLowerBound != "0" || recovered.LastRejectionAt != nil {
+		t.Fatal("native backup slot did not disclose a fresh baseline", recovered)
+	}
+	if _, err = client.Heartbeat(context.Background(), request); err != nil {
+		t.Fatal("disclosed backup baseline cannot resume contact", err)
+	}
+	if err = q.Close(); err != nil {
+		t.Fatal(err)
+	}
+	q, err = sentinel.OpenOutbox(queueConfig, issued.AgentID, identity.CertificateSHA256)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer q.Close()
+	request.Queue = q.Stats()
+	if !request.Queue.CapacityAccounting.Since.Equal(recovered.Since) {
+		t.Fatal("clean restart changed recovered baseline")
+	}
+	if _, err = client.Heartbeat(context.Background(), request); err != nil {
+		t.Fatal("recovered baseline failed after clean restart", err)
 	}
 }

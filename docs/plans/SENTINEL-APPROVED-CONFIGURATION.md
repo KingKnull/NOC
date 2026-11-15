@@ -1,0 +1,34 @@
+# Approved configuration integrity and publication recovery
+
+Part of SEN-STORAGE-007 and the Sentinel security/management release requirements.
+Implementation IN_PROGRESS; verification NOT_RUN; qualification UNQUALIFIED;
+blocker NONE. Finish signing, actual API/client integration, legacy adoption,
+durable cache publication/recovery and tests as one configuration increment.
+
+Current `applied.yaml` is unsigned and parsed on disconnected startup. Its local
+canonical hash is not proof of central approval. Add negotiated `format=approved-v1`
+to the existing native configuration GET. New clients require a scope-bound signed
+approval over canonical revision/hash and exact YAML bytes. Only the provisioned
+online native issuer signs an already-authorized approved row; no new key/store or
+unrestricted signing API. Existing unsigned response remains for upgrade compatibility
+and does not qualify an old agent. Historical revision/hash lookup supports online
+legacy adoption and must not fall below server-recorded applied revision. Apply
+the same monotonic reporting fence to heartbeat/configuration ACK; retained historical
+telemetry remains independently authorized by the existing contracts.
+
+Keep one authoritative signed envelope in the existing `applied.yaml` path. Original
+YAML is retained inside it; old strict readers refuse the new format. An unsigned
+legacy file requires online exact approved revision/hash verification before use.
+Never accept an unsigned fallback offline or advertise local signatures as runtime
+attestation. Reuse unnamed initial publication and complete authenticated replacement
+candidates, under separate identity-derived configuration publication authority.
+Before promotion validate signature, scope, schema, prior revision/hash, local FIM/
+log scope, collector initialization and exact prior file/lock/namespace. Preserve
+unknown/invalid/stale candidates and last valid cache on failed writes. Coordinate
+configuration candidates with renewal without guessing order or sharing authority.
+
+Verify real signing algorithms supported by the provisioned issuer, malformed/foreign/
+unsigned/future/tampered approvals, stale report/adoption fences, connected and offline
+daemon behavior, legacy migration, initial/replacement/recovery SIGKILL boundaries,
+real kernel byte/inode pressure, API/client compatibility, race/vet/build/OpenAPI and
+evidence. Installed SQL/stores/proxy/filesystem/production qualification stays separate.

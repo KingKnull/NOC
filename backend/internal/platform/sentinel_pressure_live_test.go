@@ -433,6 +433,64 @@ func sentinelEnrolledPressure(t *testing.T, mode string) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("restarted pressure writer not reaped")
 	}
+	var recoveredAccounting *sentinel.CapacityAccounting
+	if mode == "bytes" {
+		// The closed, test-owned tmpfs spool is the only fault target. Recover
+		// one invalid slot through another real native process and SQL contact.
+		beforeRecovery := view()
+		docker("exec", container, "python3", "-c", `
+import os,struct
+assert any(' /pressure ' in x and ' - tmpfs tmpfs ' in x and 'size=32768k' in x and 'nr_inodes=512' in x for x in open('/proc/self/mountinfo'))
+fd=os.open('/pressure/samples/instance.lock',os.O_RDWR|os.O_NOFOLLOW)
+raw=os.pread(fd,4096,0)
+assert len(raw)==4096 and raw[:8]==b'ASLOSS01' and raw[2048:2056]==b'ASLOSS01'
+at=2048 if struct.unpack('>Q',raw[2056:2064])[0]>struct.unpack('>Q',raw[8:16])[0] else 0
+assert os.pwrite(fd,bytes([raw[at]^1]),at)==1
+os.fsync(fd)
+os.close(fd)
+`)
+		if !reflect.DeepEqual(beforeRecovery.Files, view().Files) {
+			t.Fatal("slot corruption changed queue originals/checkpoint")
+		}
+		var receiptsBefore int
+		if err = store.With(ctx, CoreWorkspace, func(tx *Tx) error {
+			return tx.sql.QueryRow(ctx, `SELECT count(*) FROM sentinel_samples WHERE agent_id=$1`, issued.AgentID).Scan(&receiptsBefore)
+		}); err != nil {
+			t.Fatal(err)
+		}
+		command, done, _ = start()
+		sentinelExpiryWait(t, ctx, 12*time.Second, "native slot recovery could not resume authenticated SQL contact", func() bool {
+			var stats sentinel.QueueStats
+			err := store.With(ctx, CoreWorkspace, func(tx *Tx) error {
+				agent, e := tx.sentinelGet(ctx, "sentinel_agents", issued.AgentID)
+				if e != nil {
+					return e
+				}
+				return json.Unmarshal(Marshal(agent["reported_queue"]), &stats)
+			})
+			a := stats.CapacityAccounting
+			if err != nil || a == nil || a.Validate() != nil || a.Since.Equal(reportedAccounting.Since) || !a.Uncertain || a.RejectedSamplesLowerBound != reportedAccounting.RejectedSamplesLowerBound || a.RejectedValuesLowerBound != reportedAccounting.RejectedValuesLowerBound || a.LastRejectionAt == nil {
+				return false
+			}
+			recoveredAccounting = a
+			return true
+		})
+		sentinelExpiryWait(t, ctx, 8*time.Second, "slot recovery resumed contact but not sample delivery", func() bool {
+			var n int
+			return store.With(ctx, CoreWorkspace, func(tx *Tx) error {
+				return tx.sql.QueryRow(ctx, `SELECT count(*) FROM sentinel_samples WHERE agent_id=$1`, issued.AgentID).Scan(&n)
+			}) == nil && n > receiptsBefore
+		})
+		docker("exec", container, "python3", "-c", pressureSignalScript, "15")
+		select {
+		case e := <-done:
+			if e != nil {
+				t.Fatal("slot-recovered daemon did not stop gracefully", e)
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatal("slot-recovered daemon not reaped")
+		}
+	}
 	if identitySHA != fileSHA256ForSentinel(t, filepath.Join(cp.IdentityDirectory, "identity.json")) {
 		t.Fatal("restart changed enrolled identity")
 	}
@@ -492,7 +550,7 @@ func sentinelEnrolledPressure(t *testing.T, mode string) {
 	for _, p := range backlog {
 		identities[p.Request.EventID] = p.SHA256
 	}
-	t.Log("SENTINEL_PRESSURE_EVIDENCE " + string(Marshal(Object{"mode": mode, "schema_version": dbschema.Current, "actual_native_process": true, "actual_kernel_enospc": true, "queue_samples_preserved": len(backlog), "original_sha256": identities, "queue_file_sha256": stopped.Files, "outage_request_count": outageAttempts, "outage_wire_bytes": outageBytes, "outage_duration_ms": outageDuration.Milliseconds(), "producer_id": producer, "identity_sha256": identitySHA, "kernel_free_blocks": pressure.FreeBlocks, "kernel_free_inodes": pressure.FreeInodes, "native_failure_exit": map[string]int{"bytes": 137, "inodes": 1}[mode], "writer_reaped": true, "restart_graceful_exit": 0, "capacity_heartbeat_verified": mode == "bytes", "lost_reply_event_id": dropID, "lost_reply_attempts": attempts, "exact_server_receipts_and_originals": true, "actual_vm_query_visible": true, "fresh_collection_continued": true, "durable_rejection_ledger": true, "capacity_accounting": reportedAccounting, "exact_loss_count": false, "production_ready": false})))
+	t.Log("SENTINEL_PRESSURE_EVIDENCE " + string(Marshal(Object{"mode": mode, "schema_version": dbschema.Current, "actual_native_process": true, "actual_kernel_enospc": true, "queue_samples_preserved": len(backlog), "original_sha256": identities, "queue_file_sha256": stopped.Files, "outage_request_count": outageAttempts, "outage_wire_bytes": outageBytes, "outage_duration_ms": outageDuration.Milliseconds(), "producer_id": producer, "identity_sha256": identitySHA, "kernel_free_blocks": pressure.FreeBlocks, "kernel_free_inodes": pressure.FreeInodes, "native_failure_exit": map[string]int{"bytes": 137, "inodes": 1}[mode], "writer_reaped": true, "restart_graceful_exit": 0, "capacity_heartbeat_verified": mode == "bytes", "lost_reply_event_id": dropID, "lost_reply_attempts": attempts, "exact_server_receipts_and_originals": true, "actual_vm_query_visible": true, "fresh_collection_continued": true, "durable_rejection_ledger": true, "capacity_accounting": reportedAccounting, "slot_recovery_contact_and_delivery_verified": recoveredAccounting != nil, "slot_recovery_accounting": recoveredAccounting, "exact_loss_count": false, "production_ready": false})))
 }
 
 type pressureQueueView struct {

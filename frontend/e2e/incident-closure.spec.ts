@@ -48,6 +48,7 @@ test("closure summary has explicit UTC scope, denominator and responsive accessi
   await section.scrollIntoViewIfNeeded(); await page.screenshot({ path: "../artifacts/verification/closure-desktop.png" });
   const results = await new AxeBuilder({ page }).include(".incident-closure-summary").analyze(); expect(results.violations.filter(v => ["critical", "serious"].includes(v.impact || ""))).toEqual([]);
   await page.setViewportSize({ width: 390, height: 844 }); await section.scrollIntoViewIfNeeded();
+  await expect.poll(() => page.locator(".sidebar").evaluate(node => node.getBoundingClientRect().right)).toBeLessThanOrEqual(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.screenshot({ path: "../artifacts/verification/closure-mobile.png", fullPage: true });
   await section.getByLabel("Closure cohort site").fill("Tripoli");

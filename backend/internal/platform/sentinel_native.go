@@ -202,11 +202,11 @@ func (s *Server) sentinelHeartbeat(w http.ResponseWriter, r *http.Request) {
 		sentinelFailure(w, errSentinelInput)
 		return
 	}
-	if request.Queue.CapacityAccounting != nil && request.Queue.CapacityAccounting.Validate() != nil {
+	if request.Queue.TypedCapacityAccounting != nil || request.Queue.CapacityAccounting != nil && request.Queue.CapacityAccounting.Validate() != nil || !sentinelTypedQueueValid(request.RecordsQueue) {
 		sentinelFailure(w, errSentinelInput)
 		return
 	}
-	if request.Logs != nil && (request.Logs.Validate() != nil || request.Logs.Queue.CapacityAccounting != nil) {
+	if request.Logs != nil && (request.Logs.Validate() != nil || request.Logs.Queue.CapacityAccounting != nil || request.Logs.Queue.TypedCapacityAccounting != nil) {
 		sentinelFailure(w, errSentinelInput)
 		return
 	}
@@ -214,11 +214,11 @@ func (s *Server) sentinelHeartbeat(w http.ResponseWriter, r *http.Request) {
 		sentinelFailure(w, errSentinelInput)
 		return
 	}
-	if request.Software != nil && (request.Software.Validate() != nil || request.Software.Queue.CapacityAccounting != nil) {
+	if request.Software != nil && (request.Software.Validate() != nil || request.Software.Queue.CapacityAccounting != nil || request.Software.Queue.TypedCapacityAccounting != nil) {
 		sentinelFailure(w, errSentinelInput)
 		return
 	}
-	if request.FileIntegrity != nil && (request.FileIntegrity.Validate() != nil || request.FileIntegrity.Queue.CapacityAccounting != nil) {
+	if request.FileIntegrity != nil && (request.FileIntegrity.Validate() != nil || request.FileIntegrity.Queue.CapacityAccounting != nil || request.FileIntegrity.Queue.TypedCapacityAccounting != nil) {
 		sentinelFailure(w, errSentinelInput)
 		return
 	}
@@ -248,11 +248,18 @@ func (s *Server) sentinelHeartbeat(w http.ResponseWriter, r *http.Request) {
 		if err = sentinelBindProducer(agent, request.ProducerID); err != nil {
 			return err
 		}
+		if err = sentinelAppliedFence(agent, request.AppliedConfigRevision, request.AppliedConfigSHA256); err != nil { return err }
 		if _, err = t.sentinelApprovedConfiguration(r.Context(), agent, request.AppliedConfigRevision, request.AppliedConfigSHA256); err != nil {
 			return errSentinelIdentity
 		}
+		if !sentinelTypedQueueFollows(request.RecordsQueue, agent["reported_records_queue"], t.now) {
+			return errSentinelInput
+		}
+		if request.RecordsQueue != nil {
+			agent["reported_records_queue"] = request.RecordsQueue
+		}
 		if request.Logs != nil {
-			if request.Logs.ObservedAt.After(t.now.Add(2 * time.Minute)) {
+			if request.Logs.ObservedAt.After(t.now.Add(2*time.Minute)) || !sentinelLogAccountingFollows(request.Logs.Accounting, agent["reported_logs"], t.now) {
 				return errSentinelInput
 			}
 			row, e := t.sentinelApprovedConfiguration(r.Context(), agent, request.AppliedConfigRevision, request.AppliedConfigSHA256)
@@ -280,7 +287,8 @@ func (s *Server) sentinelHeartbeat(w http.ResponseWriter, r *http.Request) {
 			agent["reported_logs"] = request.Logs
 		}
 		version := Num(agent, "version")
-		agent["last_contact_at"], agent["last_observed_at"], agent["reported_boot_id"], agent["reported_queue"] = Stamp(t.now), Stamp(request.ObservedAt), request.BootID, request.Queue
+		agent["last_contact_at"], agent["reported_boot_id"], agent["reported_queue"] = Stamp(t.now), request.BootID, request.Queue
+		sentinelAdvanceObservation(agent, request.ObservedAt)
 		if request.Renewal != nil {
 			if request.Renewal.Generation != Str(agent, "certificate_generation") {
 				return errSentinelInput
@@ -322,26 +330,42 @@ func (s *Server) sentinelHeartbeat(w http.ResponseWriter, r *http.Request) {
 	}
 	respond(w, 200, response)
 }
+// Reporting is monotonic; retained historical telemetry has a separate authority.
+func sentinelAppliedFence(agent Object, revision, hash string) error {
+ next,e:=strconv.ParseUint(revision,10,64)
+ if e!=nil || next==0 || strconv.FormatUint(next,10)!=revision || !sentinel.IsSHA256(hash) {return errSentinelInput}
+ old:=Str(agent,"applied_config_revision")
+ if old=="" {return nil}
+ prior,e:=strconv.ParseUint(old,10,64)
+ if e!=nil || next<prior || next==prior && hash!=Str(agent,"applied_config_sha256") {return errSentinelIdentity}
+ return nil
+}
 func (s *Server) sentinelConfiguration(w http.ResponseWriter, r *http.Request) {
-	var response sentinel.ConfigurationResponse
-	err := s.Store.With(r.Context(), r.PathValue("ws"), func(t *Tx) error {
-		agent, err := s.sentinelNative(r.Context(), t, r)
-		if err != nil {
-			return err
-		}
-		row, err := t.sentinelApprovedConfiguration(r.Context(), agent, Str(agent, "desired_config_revision"), Str(agent, "desired_config_sha256"))
-		if err != nil {
-			return err
-		}
-		response = sentinel.ConfigurationResponse{AgentID: Str(agent, "id"), Revision: Str(row, "revision"), SHA256: Str(row, "sha256"), ConfigurationYAML: Str(row, "configuration_yaml")}
-		return nil
-	})
-	if err != nil {
-		sentinelFailure(w, err)
-		return
-	}
-	w.Header().Set("Cache-Control", "no-store")
-	respond(w, 200, response)
+ var response sentinel.ConfigurationResponse
+ query:=r.URL.Query()
+ for name,values:=range query {
+  if (name!="format" && name!="revision" && name!="sha256") || len(values)!=1 {sentinelFailure(w,errSentinelInput);return}
+ }
+ format,revision,hash:=query.Get("format"),query.Get("revision"),query.Get("sha256")
+ _,hasRevision:=query["revision"];_,hasHash:=query["sha256"]
+ if format!="" && format!="approved-v1" || hasRevision!=hasHash || hasRevision && (format!="approved-v1" || revision=="" || hash=="") {sentinelFailure(w,errSentinelInput);return}
+ err := s.Store.With(r.Context(), r.PathValue("ws"), func(t *Tx) error {
+  agent, err := s.sentinelNative(r.Context(), t, r)
+  if err != nil {return err}
+  if hasRevision {
+   if err=sentinelAppliedFence(agent,revision,hash);err!=nil{return err}
+  } else {revision,hash=Str(agent,"desired_config_revision"),Str(agent,"desired_config_sha256")}
+  row, err := t.sentinelApprovedConfiguration(r.Context(), agent, revision, hash)
+  if err != nil {return err}
+  response = sentinel.ConfigurationResponse{AgentID: Str(agent,"id"), Revision: Str(row,"revision"), SHA256: Str(row,"sha256"), ConfigurationYAML: Str(row,"configuration_yaml")}
+  if format=="approved-v1" {
+   response,err=s.Sentinel.Authority.ApproveConfiguration(response,sentinel.EnrollmentResponse{AgentID:Str(agent,"id"),WorkspaceID:t.WS,AssetID:Str(agent,"asset_id"),SourceID:Str(agent,"source_id"),SiteID:Str(agent,"site")},t.now)
+  }
+  return err
+ })
+ if err != nil {sentinelFailure(w,err);return}
+ w.Header().Set("Cache-Control","no-store")
+ respond(w,200,response)
 }
 func (s *Server) sentinelConfigurationAck(w http.ResponseWriter, r *http.Request) {
 	var request sentinel.ConfigurationAck
@@ -354,6 +378,7 @@ func (s *Server) sentinelConfigurationAck(w http.ResponseWriter, r *http.Request
 		if err != nil {
 			return err
 		}
+		if err = sentinelAppliedFence(agent, request.Revision, request.SHA256); err != nil { return err }
 		if _, err = t.sentinelApprovedConfiguration(r.Context(), agent, request.Revision, request.SHA256); err != nil {
 			return errSentinelIdentity
 		}
@@ -434,8 +459,8 @@ func (s *Server) sentinelSamples(w http.ResponseWriter, r *http.Request) {
 		receipt := NewObject(t.now, Object{"id": request.EventID, "receipt_id": ID(), "agent_id": agent["id"], "asset_id": agent["asset_id"], "source_id": agent["source_id"], "site": agent["site"], "producer_id": request.Sample.ProducerID, "sequence": request.Sample.Sequence, "certificate_sha256": request.Sample.CertificateSHA256, "config_revision": request.Sample.ConfigRevision, "config_sha256": request.Sample.ConfigSHA256, "collector": request.Sample.Collector, "sha256": hash, "journal_key": key, "received_at": Stamp(t.now), "observed_at": Stamp(request.Sample.ObservedAt), "measurements": len(request.Sample.Measurements), "state": "accepted", "projection_offset": 0, "projection_attempts": 0, "generation": 0})
 		receipt["id"] = request.EventID
 		version := Num(agent, "version")
-		agent["last_contact_at"], agent["last_sample_at"], agent["last_sample_state"], agent["last_sample_id"] = Stamp(t.now), Stamp(request.Sample.ObservedAt), "accepted", request.EventID
-		agent["last_observed_at"] = Stamp(request.Sample.ObservedAt)
+		agent["last_contact_at"] = Stamp(t.now)
+		sentinelAdvanceSample(agent, request)
 		if err = t.sentinelRecord(r.Context(), Str(agent, "id"), "sentinel.sample.observed", "sentinel_agents", agent, version); err != nil {
 			return err
 		}
@@ -466,7 +491,19 @@ func sentinelSampleScope(sample sentinel.Sample, row Object) error {
 			return errSentinelIdentity
 		}
 		limit = cfg.System.MaxMeasurements
-		for _, source := range []string{"boot_identity", "cpu_process", "memory", "load", "uptime", "disk_io", "network", "filesystem"} {
+		cpus := map[string]bool{}
+		for _, m := range sample.Measurements {
+			if m.Name == "cpu.time" || m.Name == "cpu.utilization" {
+				cpus[m.Labels["cpu"]] = true
+			}
+		}
+		if len(cpus) > cfg.System.MaxCPUs+1 {
+			return errSentinelInput
+		}
+		if sentinel.ValidateCPUUtilization(sample, 2*time.Duration(cfg.System.Interval)) != nil {
+			return errSentinelInput
+		}
+		for _, source := range []string{"boot_identity", "cpu_process", "cpu_utilization", "memory", "load", "uptime", "disk_io", "network", "filesystem"} {
 			allowedSources[source] = true
 		}
 		prefixes = []string{"cpu.", "system.", "memory.", "disk_io.", "network.", "filesystem."}

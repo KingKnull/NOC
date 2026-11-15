@@ -7,13 +7,14 @@ import { createHash, randomUUID } from 'node:crypto';
 import { chromium, expect } from '@playwright/test';
 
 const root = resolve(import.meta.dirname, '../..');
-const origin = 'http://127.0.0.1:9258';
+const origin = process.env.NOC_HOST_LOG_BROWSER_ORIGIN || 'http://127.0.0.1:9258';
+assert.ok(['http://127.0.0.1:9258', 'http://127.0.0.1:9260'].includes(origin));
 const enrollment = JSON.parse(await readFile(resolve(root, '.local/sentinel-dev/enrollment.json'), 'utf8'));
 const credentials = JSON.parse(await readFile(resolve(root, '.local/dev-credentials.json'), 'utf8'));
 const browser = await chromium.launch({ executablePath: process.env.NOC_CHROME_BIN || '/usr/bin/google-chrome', headless: true });
 try {
   const context = await browser.newContext();
-  const login = await context.request.post(`${origin}/auth/login`, { headers: { Origin: origin }, data: { username: credentials.username, password: credentials.password } });
+  const login = await context.request.post('http://127.0.0.1:9258/auth/login', { headers: { Origin: 'http://127.0.0.1:9258' }, data: { username: credentials.username, password: credentials.password } });
   assert.equal(login.status(), 200);
   const page = await context.newPage();
   const errors = [];
@@ -45,7 +46,7 @@ try {
   assert.equal(Buffer.from(original.raw_base64, 'base64').toString(), line);
   assert.equal(original.raw_sha256, createHash('sha256').update(line).digest('hex'));
   const evidence = { captured_at: new Date().toISOString(), api_mocks: false, marker, event_id: event.event_id,
-    appeared_without_manual_refresh: true, page_navigations_after_append: navigations,
+    frontend_origin: origin, appeared_without_manual_refresh: true, page_navigations_after_append: navigations,
     original_exact: true, arrival_ms: Date.now() - started, production_qualified: false };
   const directory = resolve(root, 'artifacts/verification');
   await mkdir(directory, { recursive: true });

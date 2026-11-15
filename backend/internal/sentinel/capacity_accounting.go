@@ -1,22 +1,19 @@
 package sentinel
 
 import (
-	"crypto/hmac"
-	"crypto/sha256"
-	"encoding/binary"
 	"encoding/json"
 	"errors"
 	"io"
 	"math"
+	"noc.local/platform/internal/spoolslot"
 	"os"
 	"strconv"
 	"syscall"
 	"time"
 )
 
-const capacitySlotBytes = 2048
-const capacityFileBytes = 2 * capacitySlotBytes
-const capacityHeaderBytes = 20
+const capacitySlotBytes = spoolslot.Bytes
+const capacityFileBytes = spoolslot.FileBytes
 
 // CapacityAccounting counts admission refusals, not distinct lost source events.
 // Counters are lower bounds; unclean sessions and recovered slots disclose gaps.
@@ -64,13 +61,16 @@ func (a CapacityAccounting) Follows(previous CapacityAccounting) bool {
 }
 
 type capacityState struct {
-	Since           time.Time  `json:"since"`
-	RejectedSamples uint64     `json:"rejected_samples"`
-	RejectedValues  uint64     `json:"rejected_measurements"`
-	UncleanRestarts uint64     `json:"unclean_restarts"`
-	Uncertain       bool       `json:"uncertain"`
-	Active          bool       `json:"active"`
-	LastRejectionAt *time.Time `json:"last_rejection_at,omitempty"`
+	Scope            string     `json:"scope,omitempty"`
+	RejectedSoftware uint64     `json:"rejected_software_snapshots,omitempty"`
+	RejectedFIM      uint64     `json:"rejected_file_integrity_snapshots,omitempty"`
+	Since            time.Time  `json:"since"`
+	RejectedSamples  uint64     `json:"rejected_samples"`
+	RejectedValues   uint64     `json:"rejected_measurements"`
+	UncleanRestarts  uint64     `json:"unclean_restarts"`
+	Uncertain        bool       `json:"uncertain"`
+	Active           bool       `json:"active"`
+	LastRejectionAt  *time.Time `json:"last_rejection_at,omitempty"`
 }
 
 func (s capacityState) report() CapacityAccounting {
@@ -90,43 +90,29 @@ type capacityLedger struct {
 	file     capacityIO
 	key      []byte
 	binding  string
+	scope    string
 	revision uint64
 	state    capacityState
 }
 
 func (l *capacityLedger) slot(state capacityState, revision uint64) ([]byte, error) {
-	if revision == 0 || state.report().Validate() != nil {
+	if revision == 0 || state.validate(l.scope) != nil {
 		return nil, ErrQueueIntegrity
 	}
 	payload, err := json.Marshal(state)
-	if err != nil || len(payload) > capacitySlotBytes-capacityHeaderBytes-sha256.Size {
+	if err != nil {
 		return nil, ErrQueueIntegrity
 	}
-	raw := make([]byte, capacitySlotBytes)
-	copy(raw, "ASLOSS01")
-	binary.BigEndian.PutUint64(raw[8:16], revision)
-	binary.BigEndian.PutUint32(raw[16:20], uint32(len(payload)))
-	copy(raw[capacityHeaderBytes:], payload)
-	mac := hmac.New(sha256.New, l.key)
-	mac.Write([]byte(l.binding))
-	mac.Write(raw[:capacitySlotBytes-sha256.Size])
-	copy(raw[capacitySlotBytes-sha256.Size:], mac.Sum(nil))
+	raw, err := spoolslot.Encode(payload, l.key, l.binding, revision)
+	if err != nil {
+		return nil, ErrQueueIntegrity
+	}
 	return raw, nil
 }
 func (l *capacityLedger) readSlot(raw []byte) (capacityState, uint64, bool) {
 	var state capacityState
-	if len(raw) != capacitySlotBytes || string(raw[:8]) != "ASLOSS01" {
-		return state, 0, false
-	}
-	n := int(binary.BigEndian.Uint32(raw[16:20]))
-	revision := binary.BigEndian.Uint64(raw[8:16])
-	if revision == 0 || n < 1 || n > capacitySlotBytes-capacityHeaderBytes-sha256.Size {
-		return state, 0, false
-	}
-	mac := hmac.New(sha256.New, l.key)
-	mac.Write([]byte(l.binding))
-	mac.Write(raw[:capacitySlotBytes-sha256.Size])
-	if !hmac.Equal(mac.Sum(nil), raw[capacitySlotBytes-sha256.Size:]) || DecodeStrictJSON(raw[capacityHeaderBytes:capacityHeaderBytes+n], &state, capacitySlotBytes) != nil || state.report().Validate() != nil {
+	payload, revision, err := spoolslot.Decode(raw, l.key, l.binding)
+	if err != nil || DecodeStrictJSON(payload, &state, capacitySlotBytes) != nil || state.validate(l.scope) != nil {
 		return capacityState{}, 0, false
 	}
 	return state, revision, true
@@ -143,14 +129,7 @@ func (l *capacityLedger) commit(state capacityState) error {
 	if err != nil {
 		return err
 	}
-	n, err := l.file.WriteAt(raw, int64(revision%2*capacitySlotBytes))
-	if err == nil && n != len(raw) {
-		err = io.ErrShortWrite
-	}
-	if err != nil {
-		return err
-	}
-	if err = l.file.Sync(); err != nil {
+	if err = spoolslot.Write(l.file, raw, int64(revision%2*capacitySlotBytes)); err != nil {
 		return err
 	}
 	l.state, l.revision = state, revision
@@ -158,7 +137,15 @@ func (l *capacityLedger) commit(state capacityState) error {
 }
 
 func openCapacityLedger(f *os.File, key []byte, agent, producer string, existing bool) (*capacityLedger, error) {
-	l := &capacityLedger{file: f, key: key, binding: "aether/sentinel/capacity/v1\x00" + agent + "\x00" + producer}
+	return openScopedCapacityLedger(f, key, agent, producer, existing, "")
+}
+
+func openScopedCapacityLedger(f *os.File, key []byte, agent, producer string, existing bool, scope string) (*capacityLedger, error) {
+	binding, err := capacityBinding(agent, producer, scope)
+	if err != nil {
+		return nil, err
+	}
+	l := &capacityLedger{file: f, key: key, binding: binding, scope: scope}
 	info, err := f.Stat()
 	if err != nil {
 		return nil, err
@@ -168,7 +155,7 @@ func openCapacityLedger(f *os.File, key []byte, agent, producer string, existing
 		return nil, ErrQueueIntegrity
 	}
 	if info.Size() == 0 {
-		l.state = capacityState{Since: time.Now().UTC(), Uncertain: existing}
+		l.state = capacityState{Scope: scope, Since: time.Now().UTC(), Uncertain: existing}
 		// Populate both slots so restart never mistakes a partial initial file
 		// for a new accounting baseline. This allocates before collection.
 		first, err := l.slot(l.state, 2)
@@ -201,12 +188,16 @@ func openCapacityLedger(f *os.File, key []byte, agent, producer string, existing
 		if bv && (!av || br > ar) {
 			a, b, ar, br, av, bv = b, a, br, ar, bv, av
 		}
-		if av && bv && (ar-br != 1 || !a.Since.Equal(b.Since) || !a.report().Follows(b.report())) {
+		if av && bv && (ar-br != 1 || !a.follows(b)) {
 			return nil, ErrQueueIntegrity
 		}
 		l.state, l.revision = a, ar
 		if !av || !bv {
 			l.state.Uncertain = true
+			// The backup may precede a count already reported centrally. Start
+			// a disclosed recovery baseline so monotonic heartbeat validation
+			// does not permanently reject this honest lower-bound recovery.
+			l.state.Since = time.Now().UTC()
 		}
 	}
 	state := l.state
