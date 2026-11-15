@@ -366,6 +366,7 @@ func RunEnrolled(ctx context.Context, local Config, report func(RuntimeHealth)) 
 			report(RuntimeHealth{State: state, Code: code, ObservedAt: time.Now().UTC(), Queue: q.Stats(), RecordsQueue: snapshotRecords(), AppliedRevision: strconv.FormatUint(active.Revision, 10), DesiredRevision: desired, Logs: snapshotLogs(), Software: snapshotSoftware(), FileIntegrity: snapshotFIM(), Renewal: &RenewalHealth{State: renewalState, Generation: identity.Generation(), CertificateExpiresAt: identity.Enrollment.ExpiresAt}})
 		}
 	}
+	updateHealth("starting", "")
 	deliveryDone := make(chan struct{})
 	go func() {
 		defer close(deliveryDone)
@@ -481,6 +482,8 @@ func RunEnrolled(ctx context.Context, local Config, report func(RuntimeHealth)) 
 				} else {
 					if err = client.AcknowledgeConfiguration(ctx, ConfigurationAck{Revision: strconv.FormatUint(active.Revision, 10), SHA256: hash, State: "applied"}); err != nil {
 						updateHealth("configuration_ack_pending", "configuration_ack_unconfirmed")
+					} else {
+						updateHealth("connected", "")
 					}
 				}
 			} else {

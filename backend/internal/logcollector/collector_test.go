@@ -490,6 +490,7 @@ for row in rows[start:]: print(json.dumps(row))
 	if err != nil {
 		t.Fatal(err)
 	}
+	fixtureJournalCommand(reader)
 	if n, err := reader.Poll(context.Background(), 1); n != 1 || err != nil {
 		t.Fatal(n, err)
 	}

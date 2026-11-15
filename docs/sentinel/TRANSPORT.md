@@ -50,9 +50,37 @@ Enrollment persists a private Ed25519 key and CSR before sending the token. An a
 
 The returned client certificate must match the key, verify against the issuer returned by the authenticated pinned server, have explicit clientAuth usage, a positive serial, at most 30-day validity and exactly the required agent/workspace URI SANs. Asset/source UUIDs and site binding are response bindings, not locally selected measurement labels. Identity storage binds the exact original server origin and workspace. A changed origin is an explicit migration, not automatic failover.
 
-`run` requires a verified managed configuration on first enrolled startup. It validates collector limits, initializes enabled sources, persists `applied.yaml`, starts the schedule and acknowledges the applied revision. A previously persisted valid managed configuration allows disconnected restart. Desired and applied revisions remain separate; validation/activation failure preserves the prior active configuration. Managed configuration covers schema/revision/system and present optional process/service/probe sections; local control-plane trust, enrolled key and queue storage paths cannot be changed centrally through this contract. Optional absent sections preserve old hashes. See [process/service scope](PROCESSES-SERVICES.md) and [probe destination/trust scope](NETWORK-PROBES.md). Applying configuration means validated/initialized collection, not proof that every source is available.
+`run` requires an issuer-signed approved configuration on first enrolled startup.
+The native GET requests `format=approved-v1`; unsigned responses are refused.
+It validates collector/local source limits, initializes enabled sources, persists
+the signed envelope and original YAML in `applied.yaml`, starts the schedule and
+acknowledges application. Signed cached approvals allow disconnected restart;
+unsigned legacy caches require online exact approved revision/hash adoption.
+Old strict readers reject the signed envelope. Desired and applied revisions
+remain separate. A retained signed cache survives same-scope renewal even when
+renewed metadata advertises a newer desired revision; fresh selection keeps its
+enrollment floor and cache replacement remains strictly increasing. Failed
+validation/activation preserves prior active configuration. Managed settings
+cannot replace local trust, keys or queue paths. Optional absent sections preserve
+old hashes. Applying means validated/initialized collection, not proof that every
+source is available. Server heartbeat/ACK application reports cannot regress.
+See [configuration recovery](../reports/SENTINEL-APPROVED-CONFIGURATION.md),
+[process/service scope](PROCESSES-SERVICES.md) and
+[probe destination/trust scope](NETWORK-PROBES.md).
 
-Heartbeat reports current applied revision/hash, producer identity and queue state. Delivery retries the oldest record with bounded exponential backoff/jitter while collection continues independently until capacity. Output reports connected/disconnected/configuration acknowledgment/queue states. SIGTERM cancels network work and schedules. An unresponsive runtime output pipe returns failure; one blocked write may remain until process exit. Kernel filesystem/proc calls cannot be forcibly interrupted by Go context, so unqualified stalled storage remains a release risk.
+Heartbeat reports current applied revision/hash, producer identity and queue state.
+Metric delivery uses historical/current-run lanes over the existing spool: exact
+FIFO within each lane, at most eight historical attempts before a current-run
+opportunity, independent retry waits including jitter capped at60 seconds and
+at most16 attempts/sec paced from completion. Backed-off/empty lanes yield;
+failed originals remain until matching receipts. Startup admission frontier is
+not source-time freshness. Collection continues independently until capacity.
+See [the bounded replay report](../reports/SENTINEL-METRIC-REPLAY.md) for actual
+process/store evidence and limits. Output reports connected/disconnected/
+configuration acknowledgment/queue states. SIGTERM cancels network work and
+schedules. An unresponsive runtime output pipe returns failure; one blocked write
+may remain until process exit. Kernel filesystem/proc calls cannot be forcibly
+interrupted by Go context, so unqualified stalled storage remains a release risk.
 
 ## Durable record and receipt boundary
 

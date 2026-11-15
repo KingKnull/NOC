@@ -59,6 +59,8 @@ func TestApprovedConfigurationAlgorithmsAndBinding(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			now := time.Now().UTC()
 			template := *f.ca
+			template.SignatureAlgorithm = x509.UnknownSignatureAlgorithm
+			template.PublicKey = signer.Public()
 			der, err := x509.CreateCertificate(rand.Reader, &template, &template, signer.Public(), signer)
 			if err != nil {
 				t.Fatal(err)
@@ -68,6 +70,7 @@ func TestApprovedConfigurationAlgorithmsAndBinding(t *testing.T) {
 				t.Fatal(err)
 			}
 			leaf := *i.Certificate.Leaf
+			leaf.SignatureAlgorithm = x509.UnknownSignatureAlgorithm
 			leaf.SerialNumber = big.NewInt(77)
 			der, err = x509.CreateCertificate(rand.Reader, &leaf, issuer, leaf.PublicKey, signer)
 			if err != nil {
@@ -199,7 +202,7 @@ func TestApprovedConfigurationCandidateReadOnlyRecoveryAndFences(t *testing.T) {
 			}
 			next := fixtureApproval(t, f, i, revision)
 			if mode == "local-policy" {
-				next.ConfigurationYAML = "schema_version: 1\nrevision: 2\nsystem: {enabled: true}\nlogs: {enabled: true, files: [{id: auth, path: /var/log/auth.log, format: syslog}]}\n"
+				next.ConfigurationYAML = strings.Replace(minimalConfig, "revision: 1", "revision: 2", 1) + validLogs
 				_, next.SHA256, err = ParseManagedConfig([]byte(next.ConfigurationYAML))
 				if err != nil {
 					t.Fatal(err)
@@ -318,5 +321,87 @@ func TestApprovedConfigurationClientRefusesUnsigned(t *testing.T) {
 	f.setMode("unsigned-configuration")
 	if _, _, err := c.Configuration(context.Background()); err == nil {
 		t.Fatal("unsigned response accepted")
+	}
+}
+
+func TestApprovedConfigurationRetainedCacheAfterRenewalAdvancesDesiredRevision(t *testing.T) {
+	// A component activation receipt exercises the actual local writers. It is
+	// not independent evidence of server activation or installed SQL authority.
+	f, i, pending := renewalPublicationFixture(t, false)
+	first := fixtureApproval(t, f, i, "1")
+	raw, err := approvedConfigurationBytes(first)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = anonymousPrivateWrite(i.directory, "applied.yaml", raw); err != nil {
+		t.Fatal(err)
+	}
+	second := fixtureApproval(t, f, i, "2")
+	pending.Issuance.Identity.ConfigRevision = second.Revision
+	pending.Issuance.Identity.ConfigSHA256 = second.SHA256
+	if err = saveRenewal(i.directory, f.config, i, pending, true); err != nil {
+		t.Fatal(err)
+	}
+	pending = renewalFixtureReceipt(t, f, i, pending)
+	if err = saveRenewal(i.directory, f.config, i, pending, true); err != nil {
+		t.Fatal(err)
+	}
+	_, bundle, err := pending.candidate(f.config, i)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = saveActivatedIdentity(i.directory, f.config, i, pending, bundle); err != nil {
+		t.Fatal(err)
+	}
+	if err = os.Remove(filepath.Join(f.config.IdentityDirectory, "renewal.json")); err != nil {
+		t.Fatal(err)
+	}
+	if err = i.directory.Sync(); err != nil {
+		t.Fatal(err)
+	}
+	i.Close()
+	current, err := LoadIdentity(f.config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer current.Close()
+	if current.Generation() != "2" || current.Enrollment.ConfigRevision != "2" {
+		t.Fatal("renewed desired revision missing")
+	}
+	// Fresh initial selection keeps the advertised floor, while the exact
+	// already-retained artifact must survive the independent key transition.
+	if _, err = VerifyApprovedConfiguration(first, current, time.Now()); err == nil {
+		t.Fatal("fresh selection bypassed renewed enrollment floor")
+	}
+	c, err := NewClient(f.config, current)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	f.server.Close()
+	before := checkpointSnapshot(t, f.config.IdentityDirectory)
+	state, cfg, err := c.startupConfiguration(context.Background())
+	if err != nil || cfg.Revision != 1 || !reflect.DeepEqual(raw, state.raw) {
+		t.Fatal("renewal invalidated retained approved configuration", err)
+	}
+	if err = saveApprovedConfiguration(f.config, current, state.response, state.raw); err != nil {
+		t.Fatal("offline activation of retained cache failed", err)
+	}
+	if !reflect.DeepEqual(before, checkpointSnapshot(t, f.config.IdentityDirectory)) {
+		t.Fatal("offline restart rewrote signed cache or identity")
+	}
+	if err = saveApprovedConfiguration(f.config, current, second, state.raw); err != nil {
+		t.Fatal("subsequent approved configuration failed", err)
+	}
+	state, cfg, err = c.startupConfiguration(context.Background())
+	if err != nil || cfg.Revision != 2 {
+		t.Fatal("configuration did not advance after renewal", err)
+	}
+	before = checkpointSnapshot(t, f.config.IdentityDirectory)
+	if err = saveApprovedConfiguration(f.config, current, first, state.raw); err == nil {
+		t.Fatal("renewal enabled cache rollback")
+	}
+	if !reflect.DeepEqual(before, checkpointSnapshot(t, f.config.IdentityDirectory)) {
+		t.Fatal("rollback refusal mutated renewed state")
 	}
 }

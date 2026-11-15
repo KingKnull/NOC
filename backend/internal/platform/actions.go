@@ -1072,6 +1072,9 @@ func (s *Server) action(w http.ResponseWriter, r *http.Request) {
 			}
 			return t.CacheMutation(r.Context(), p.ID, r.URL.Path, key, hash, result)
 		case "connectors:rotate-credential":
+			if Str(object, "kind") == "native_sentinel" {
+				return ErrConflict
+			}
 			credentialToken = Token()
 			object["credential_generation"] = Num(object, "credential_generation") + 1
 			if t.sql != nil {

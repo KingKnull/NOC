@@ -27,8 +27,10 @@ defines the scheduling and freshness semantics before implementation.
    Qualification applies only to the declared workload and sources.
 6. Retain source/results/failures and update existing task/status/build/runbook.
 
-Implementation: `IN_PROGRESS`. Verification: `NOT_RUN`. Qualification:
-`UNQUALIFIED`. Blocker: `NONE` for safe implementation. Signed releases, complete
+Implementation: `IMPLEMENTED`. Verification: `PASSED` for the
+[report](../reports/SENTINEL-METRIC-REPLAY.md)'s frozen scoped checks and two
+bounded installed cases. Qualification: `PILOT_VALIDATED` for those cases only.
+Blocker: `NONE` for safe implementation. Signed releases, complete
 fleet/estate resources, log/typed fairness/accounting and coordinated actual
 store/key recovery remain required elsewhere in the full platform plan.
 

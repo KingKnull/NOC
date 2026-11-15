@@ -1,9 +1,20 @@
 # Approved configuration integrity and publication recovery
 
 Part of SEN-STORAGE-007 and the Sentinel security/management release requirements.
-Implementation IN_PROGRESS; verification NOT_RUN; qualification UNQUALIFIED;
-blocker NONE. Finish signing, actual API/client integration, legacy adoption,
-durable cache publication/recovery and tests as one configuration increment.
+Implementation IMPLEMENTED; verification PASSED for the frozen component scopes
+in the [report](../reports/SENTINEL-APPROVED-CONFIGURATION.md); qualification
+UNQUALIFIED for installed/production operation; blocker NONE. Signing, actual
+TLS/API-client integration, legacy adoption and durable cache publication/recovery
+are complete within that scope. Installed non-owner SQL/native-process acceptance
+is the next executable action.
+
+Continuation scope: preserve the existing implementation and complete its API
+contract, actual TLS/domain tests, controlled SIGKILL initial/replacement/legacy/
+recovery boundaries and disposable byte/inode ENOSPC checks. Verify that renewal
+advertising a newer desired revision preserves a previously signed local cache;
+fresh selection retains the enrollment floor and cache replacement stays monotonic.
+Freeze source/evidence and retain earlier regression failures. No production
+process, credential, database or migration changes are part of this increment.
 
 Current `applied.yaml` is unsigned and parsed on disconnected startup. Its local
 canonical hash is not proof of central approval. Add negotiated `format=approved-v1`

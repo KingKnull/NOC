@@ -1,5 +1,38 @@
 # AETHER ATLAS implementation and verification status
 
+15 November approved configuration recovery: [report](reports/SENTINEL-APPROVED-CONFIGURATION.md)
+and [aggregate](../artifacts/verification/sentinel-configuration-final-001.json)
+close ADR-028's component increment. Implementation IMPLEMENTED, scoped
+verification PASSED, installed/production qualification UNQUALIFIED, blocker NONE.
+Signed responses/exact legacy adoption, independent cache publication/recovery
+and renewal-before-apply cache continuity preserve fresh-selection and rollback
+fences. Native790/API128 race events pass with nine/16 named exclusions;36 reaped
+SIGKILL boundaries and14 actual byte/inode ENOSPC cases pass with zero skips;
+scoped vet/build/API/parser/format/diff/contract checks pass. Frozen sources agree;
+owned kernel container is absent. No migration/store/dependency/route/production
+operation. Full Sentinel/platform remains IN_PROGRESS/PARTIAL/UNQUALIFIED. Next:
+installed non-owner SQL/native-process signed/legacy configuration, applied
+high-water and renewal-before-apply restart acceptance.
+
+15 November bounded metric replay: [SEN-REPLAY-001](reports/SENTINEL-METRIC-REPLAY.md)
+is IMPLEMENTED/PASSED/PILOT_VALIDATED only for its frozen32-original two-case
+native/mTLS/PostgreSQL30/VM scope. Historical/current-run lanes preserve failed
+heads/exact receipts; retry waits including jitter cap60s and attempt pacing16/s.
+Newest accepted sample ID/time and reported observation no longer regress on
+historical admission. Native349/platform76 races with two/11 named exclusions,
+installed004 three pass events/zero skips/clean exits/unchanged source/reaped
+writers, frontend195/typing/build/API23/parser4/regeneration pass. Final current
+receipt latency0.869/0.745s precedes12.099/11.914s historical drain; peak native RSS
+19,013,632/20,062,208 bytes. Aggregate pins63 companions and four decoded archives.
+Full-backend001 separately FAILED before tests under ENOSPC; tool-approved
+disposable-cache reset preserves sources/evidence/keys/spools. Backend002 finished
+FAILED:2172 pass/49 exclusions/six configuration-fixture failures; vet/build pass.
+Corrected fixtures/current configuration tests pass separately above; no full
+passing claim. Full ENG-002/Linux/platform remains IN_PROGRESS/UNQUALIFIED; later
+shared-source changes and remaining estate/security/fleet/release/actual coordinated
+recovery gates inherit no qualification. Next: installed configuration acceptance,
+then deterministic security-event mapping.
+
 15 November native accounting recovery: authenticate capacity metadata before
 orphan-checkpoint/history mutation and refuse replacement state for retained
 nonempty accounting. One-slot recovery preserves surviving refusal counts/time
@@ -812,3 +845,18 @@ IN_PROGRESS/PARTIAL/UNQUALIFIED; earlier full-backend race failures remain FAILE
 Next: approved applied-configuration publication/recovery, then remaining installed/
 estate/security/journald/systemd/fleet/resource/signed-release/Windows/macOS and
 coordinated actual original/key/SQL/VM/VL recovery gates.
+
+
+### Development compilation repair — 15 November 2026
+
+[DEV-COMPILE-001](../task.md#dev-compile-001--sentinel-unused-import-startup-repair--15-november-2026)
+removes two unused Sentinel imports. Full backend `go build -buildvcs=false ./...`
+passed with module-selected Go1.26.0. Actual permitted-host `make dev` compiled API
+and Sentinel and started the API/TLS listener, then exited2 on
+`sentinel_instance_active`: pre-existing local Sentinel PID3866187 owns the same
+identity lock. Sandbox-only port probing first failed with `EPERM`.
+Implementation IMPLEMENTED; verification PARTIAL (compilation passed, complete
+startup blocked); qualification NOT_APPLICABLE for import repair. No migration or
+production operation. Existing process/data/concurrent work preserved; next action
+is owner-controlled Sentinel stop followed by `make dev`. Earlier qualification
+and failure records retain their original scope.

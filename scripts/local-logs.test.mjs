@@ -95,3 +95,17 @@ test("missing retained key with existing data never generates a replacement", ()
   assert.match(result.stderr, /recover the original key/);
   assert.throws(() => readFileSync(f.environment.NOC_LOGS_STORAGE_KEY_FILE), { code: "ENOENT" });
 });
+
+test("missing secrets with external host-history originals never provisions a new key", () => {
+  const f = fixture();
+  const storage = mkdtempSync(resolve(tmpdir(), "noc-retained-history-"));
+  for (const name of ["data", "journal"]) mkdirSync(resolve(storage, name), { mode: 0o700 });
+  writeFileSync(resolve(storage, "journal", "original"), "retained encrypted original", { mode: 0o600 });
+  writeFileSync(resolve(f.directory, "host-history.json"), JSON.stringify({ directory: storage, retention_days: 365 }), { mode: 0o600 });
+  for (const path of [resolve(f.directory, "runtime.json"), f.environment.NOC_LOGS_STORAGE_KEY_FILE, f.environment.NOC_LOGS_PASSWORD_FILE]) unlinkSync(path);
+  const result = spawnSync(process.execPath, [resolve(import.meta.dirname, "configure-local-logs.mjs"), "--local-dir", f.local, "--victorialogs-bin", f.binary], { encoding: "utf8" });
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /recover the original key/);
+  assert.throws(() => readFileSync(f.environment.NOC_LOGS_STORAGE_KEY_FILE), { code: "ENOENT" });
+  assert.equal(readFileSync(resolve(storage, "journal", "original"), "utf8"), "retained encrypted original");
+});

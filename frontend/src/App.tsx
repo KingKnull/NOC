@@ -1049,14 +1049,14 @@ function Workspace({
               <p>{descriptions[view]}</p>
             </div>
             <div className="heading-actions">
-              <button
+              {view !== "logs" && <button
                 className={`button subtle ${refreshing ? "refreshing" : ""}`}
                 onClick={() => void loadRef.current()}
                 disabled={refreshing}
               >
                 <Icon name="refresh" />
                 Refresh
-              </button>
+              </button>}
               {createLabels[view] && canCreate && (
                 <button
                   className="button primary"

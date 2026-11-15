@@ -110,6 +110,14 @@ func SignApprovedConfiguration(r ConfigurationResponse, scope EnrollmentResponse
 	return r, nil
 }
 func VerifyApprovedConfiguration(r ConfigurationResponse, i *Identity, now time.Time) (Config, error) {
+	return verifyApprovedConfiguration(r, i, now, false)
+}
+
+// Only the cache owner may admit a retained approval below renewed enrollment
+// metadata: renewal reports desired configuration independently of application.
+// Fresh selection retains the advertised floor; publication still checks exact
+// prior bytes and increasing revisions before accepting any replacement.
+func verifyApprovedConfiguration(r ConfigurationResponse, i *Identity, now time.Time, retained bool) (Config, error) {
 	cfg, err := configurationBody(r)
 	if err != nil {
 		return cfg, err
@@ -120,7 +128,8 @@ func VerifyApprovedConfiguration(r ConfigurationResponse, i *Identity, now time.
 	}
 	s := i.Enrollment
 	minimum, _ := strconv.ParseUint(s.ConfigRevision, 10, 64)
-	if a.AgentID != r.AgentID || a.AgentID != s.AgentID || a.WorkspaceID != s.WorkspaceID || a.AssetID != s.AssetID || a.SourceID != s.SourceID || a.SiteID != s.SiteID || a.Revision != r.Revision || a.SHA256 != r.SHA256 || a.YAMLSHA256 != PayloadSHA256([]byte(r.ConfigurationYAML)) || cfg.Revision < minimum || a.SignedAt.After(now.Add(2*time.Minute)) {
+	belowFloor := cfg.Revision < minimum && (!retained || len(i.History()) < 2)
+	if a.AgentID != r.AgentID || a.AgentID != s.AgentID || a.WorkspaceID != s.WorkspaceID || a.AssetID != s.AssetID || a.SourceID != s.SourceID || a.SiteID != s.SiteID || a.Revision != r.Revision || a.SHA256 != r.SHA256 || a.YAMLSHA256 != PayloadSHA256([]byte(r.ConfigurationYAML)) || belowFloor || a.SignedAt.After(now.Add(2*time.Minute)) {
 		return cfg, errors.New("sentinel_configuration_approval_scope_invalid")
 	}
 	issuers, err := parseCertificates(s.IssuingCAPEM)

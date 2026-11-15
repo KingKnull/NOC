@@ -151,7 +151,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--name", required=True, help="Unique retained evidence name")
     parser.add_argument("--go", default="go")
-    parser.add_argument("--mode", choices=["kernel", "checkpoint-kernel", "log-checkpoint-kernel", "bootstrap-kernel", "ledger-bootstrap-kernel", "enrollment-kernel", "renewal-kernel", "native", "installed", "platform", "replay", "replay-platform", "families", "cpu"], default="kernel")
+    parser.add_argument("--mode", choices=["kernel", "checkpoint-kernel", "log-checkpoint-kernel", "bootstrap-kernel", "ledger-bootstrap-kernel", "enrollment-kernel", "renewal-kernel", "configuration-kernel", "native", "installed", "platform", "replay", "replay-platform", "families", "cpu"], default="kernel")
     parser.add_argument("--disposable-tmpfs", action="store_true")
     parser.add_argument("--disposable-lab", action="store_true")
     parser.add_argument("--admin-url", help="Passwordless literal-loopback noc_acceptance_lab URL")
@@ -163,9 +163,9 @@ def main():
     args = parser.parse_args()
     if not args.name or len(args.name) > 64 or any(c not in "abcdefghijklmnopqrstuvwxyz0123456789-_" for c in args.name):
         parser.error("name must contain only lowercase letters, numbers, hyphen and underscore")
-    if args.mode in ["kernel", "checkpoint-kernel", "log-checkpoint-kernel", "bootstrap-kernel", "ledger-bootstrap-kernel", "enrollment-kernel", "renewal-kernel", "installed", "families"] and not args.disposable_tmpfs:
+    if args.mode in ["kernel", "checkpoint-kernel", "log-checkpoint-kernel", "bootstrap-kernel", "ledger-bootstrap-kernel", "enrollment-kernel", "renewal-kernel", "configuration-kernel", "installed", "families"] and not args.disposable_tmpfs:
         parser.error("--disposable-tmpfs is required for the isolated storage lab")
-    if args.mode not in ["kernel", "checkpoint-kernel", "log-checkpoint-kernel", "bootstrap-kernel", "ledger-bootstrap-kernel", "enrollment-kernel", "renewal-kernel"] and args.baseline_writer_from_head:
+    if args.mode not in ["kernel", "checkpoint-kernel", "log-checkpoint-kernel", "bootstrap-kernel", "ledger-bootstrap-kernel", "enrollment-kernel", "renewal-kernel", "configuration-kernel"] and args.baseline_writer_from_head:
         parser.error("baseline reproduction applies only to the kernel lab")
     if args.mode in ["installed", "replay", "families", "cpu"]:
         u = urlsplit(args.admin_url or "")
@@ -188,6 +188,11 @@ def main():
                      "docs/plans/SENTINEL-LOG-TYPED-KERNEL-PRESSURE.md",
                      "docs/plans/SENTINEL-CPU-UTILIZATION.md",
                      "tests/integration/test_sentinel_pressure_evidence.py"]:
+        target = snapshot / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(ROOT / relative, target)
+    if args.mode == "configuration-kernel":
+        relative = "docs/plans/SENTINEL-APPROVED-CONFIGURATION.md"
         target = snapshot / relative
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(ROOT / relative, target)
@@ -391,8 +396,8 @@ def main():
                     code = 1
         if code == 0:
             code, _ = run([args.go, "vet", "./internal/platform"], "vet")
-    elif code == 0 and args.mode in ["kernel", "checkpoint-kernel", "log-checkpoint-kernel", "bootstrap-kernel", "ledger-bootstrap-kernel", "enrollment-kernel", "renewal-kernel"]:
-        test_root = "TestRenewalPublicationKernelPressure" if args.mode == "renewal-kernel" else "TestInitialEnrollmentKernelPressure" if args.mode == "enrollment-kernel" else "TestLedgerBootstrapKernelRecovery" if args.mode == "ledger-bootstrap-kernel" else "TestBootstrapKernelRecovery" if args.mode == "bootstrap-kernel" else "TestLogCheckpointKernelRecovery" if args.mode == "log-checkpoint-kernel" else "TestCheckpointKernelRecovery" if args.mode == "checkpoint-kernel" else "TestNativeQueueStoragePressure"
+    elif code == 0 and args.mode in ["kernel", "checkpoint-kernel", "log-checkpoint-kernel", "bootstrap-kernel", "ledger-bootstrap-kernel", "enrollment-kernel", "renewal-kernel", "configuration-kernel"]:
+        test_root = "TestApprovedConfigurationKernelPressure" if args.mode == "configuration-kernel" else "TestRenewalPublicationKernelPressure" if args.mode == "renewal-kernel" else "TestInitialEnrollmentKernelPressure" if args.mode == "enrollment-kernel" else "TestLedgerBootstrapKernelRecovery" if args.mode == "ledger-bootstrap-kernel" else "TestBootstrapKernelRecovery" if args.mode == "bootstrap-kernel" else "TestLogCheckpointKernelRecovery" if args.mode == "log-checkpoint-kernel" else "TestCheckpointKernelRecovery" if args.mode == "checkpoint-kernel" else "TestNativeQueueStoragePressure"
         test_package = "./internal/logcollector" if args.mode == "log-checkpoint-kernel" else "./internal/sentinel"
         binary = snapshot / "sentinel-pressure.test"
         env["CGO_ENABLED"] = "0"
@@ -422,6 +427,8 @@ def main():
                 expected = {"metric_bytes", "metric_inodes", "log_bytes", "log_inodes", "software_bytes", "software_inodes"}
                 if args.mode == "checkpoint-kernel":
                     expected = {f + "_" + op + "_" + m for f in ["metric", "software"] for op in (["repair", "candidate"] if f == "metric" else ["repair", "candidate", "ack"]) for m in ["bytes", "inodes"]}
+                if args.mode == "configuration-kernel":
+                    expected = {op + "_" + m for op in ["initial", "replace", "legacy", "recovery_replace", "recovery_legacy", "duplicate_replace", "duplicate_legacy"] for m in ["bytes", "inodes"]}
                 if args.mode == "renewal-kernel":
                     expected = {op + "_" + m for op in ["initial", "issuance", "activation", "identity", "recovery_issuance", "recovery_activation", "recovery_identity"] for m in ["bytes", "inodes"]}
                 if args.mode == "enrollment-kernel":

@@ -19,6 +19,8 @@ func (s *Server) registerLogRoutes() {
 	register("POST /api/v1/logs/ingest/batch", s.ingestLogs)
 	register("GET /api/v1/logs/receipts/{id}", s.collectorLogReceipt)
 	register("GET /api/v1/workspaces/{ws}/logs/search", s.searchLogs)
+	register("GET /api/v1/workspaces/{ws}/logs/tail", s.tailLogs)
+	register("GET /api/v1/workspaces/{ws}/logs/patterns", s.logPatterns)
 	register("GET /api/v1/workspaces/{ws}/logs/export", s.searchLogs)
 	register("GET /api/v1/workspaces/{ws}/logs/events/{id}", s.logEventDetail)
 	register("GET /api/v1/workspaces/{ws}/logs/events/{id}/original", s.logOriginal)

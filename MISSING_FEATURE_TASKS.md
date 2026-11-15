@@ -95,6 +95,8 @@ Existing increments to verify before implementation: counter rates (DET-008) alr
 
   Enrolled native follow-up: [SEN-STORAGE-002](docs/reports/SENTINEL-ENROLLED-STORAGE-PRESSURE.md) passes two actual separate-daemon/private-tmpfs byte/inode ENOSPC/restart cases through mTLS, non-owner PostgreSQL30 durable receipts/protected originals and VictoriaMetrics historical queries. Final installed004 runner/test exit0, zero skips/no timeout/complete cleanup;318 scoped race events/two excluded skips, six independent kernel cases and two parser tests pass. Implementation `IMPLEMENTED`, verification `PASSED`, qualification `PILOT_VALIDATED` for three admitted metric samples through an embedded API. This supersedes the enrolled bounded metric portion above only; full TEL-003 remains partial/unqualified. Durable capacity/rejection/loss accounting, installed logs/typed pressure, extended/fleet replay fairness/resources, media/power/host/key/coordinated recovery and signed distribution remain open. Blocker `NONE`; next: implement durable rejection accounting with explicit disk-full failure semantics before extended replay qualification. Source archives and failed runner history are hash-pinned; concurrent source changes inherit no qualification.
 
+  Native replay follow-up: [SEN-REPLAY-001](docs/reports/SENTINEL-METRIC-REPLAY.md) passes two bounded32-original actual native/restart/mTLS/non-owner PostgreSQL30/VM cases. Historical/current-run lanes retain failed originals and exact receipts, with independent60s capped waits and16/s attempt pacing; fresh receipts precede drain and newest source reporting cannot regress. Frozen library349/API76 races pass with two/11 named exclusions; installed004 three events/zero skips/clean exits/unchanged source/reaped writers. IMPLEMENTED/PASSED/PILOT_VALIDATED for this scope only; full TEL-003 remains partial/unqualified. Full-backend001 ENOSPC failure is retained; backend002 finished FAILED with configuration fixtures subsequently passing in separate scoped verification; hours/fleets/estate/production and coordinated actual recovery remain open. Later shared changes retain independent verification.
+
   Acceptance: Restart during a bounded outage, retain accepted samples and expose exact loss/backlog limits.
 
   Native metric accounting follow-up: [SEN-STORAGE-003](docs/reports/SENTINEL-CAPACITY-ACCOUNTING.md) implements authenticated preallocated lock metadata, durable admission-refusal lower bounds and recovery gaps through existing heartbeat/SQL/operator reporting. Final installed004 passes two actual byte/inode ENOSPC/restart/mTLS/PostgreSQL30/VM cases (three pass events, zero skips, exit0/no timeout/cleanup),332 library race events/two excluded external tests, three platform races, six kernel cases, eight frontend and23 API/two parser tests plus typing/vet/build/regeneration. Known failed startup inspection is reproduced in an isolated baseline and corrected. Implementation `IMPLEMENTED`, scoped verification `PASSED`, bounded qualification `PILOT_VALIDATED`; full TEL-003 remains partial/unqualified. This supersedes absent metric-refusal accounting above only; counters are lower bounds, not total source loss. Log/typed accounting, prolonged/fleet replay fairness/resources, media/power/host/key/coordinated recovery and signed distribution remain open. Blocker `NONE`; next: bounded extended offline replay with actual stores and live-data/resource fairness.
@@ -146,6 +148,8 @@ Existing increments to verify before implementation: counter rates (DET-008) alr
 - [ ] **TEL-020 — Telemetry backlog recovery throughput** · partial · Production · effort L
 
   Build: Accepted-source freshness, native replay/repair/backout and opt-in storage resume remain distinct from measured oldest queued age. An offline declared model now subtracts ongoing arrivals from successful recovery service and exports conditional drain estimates or explicit non-drain constraints. Postbackout reconciliation/source renewal, custody/holds, duplicate/rejected handling and measured live outage/drain/recovery remain incomplete.
+
+  Native replay follow-up: [SEN-REPLAY-001](docs/reports/SENTINEL-METRIC-REPLAY.md) passes two bounded32-original actual native/restart/mTLS/non-owner PostgreSQL30/VM cases. Historical/current-run lanes retain failed originals and exact receipts, with independent60s capped waits and16/s attempt pacing; fresh receipts precede drain and newest source reporting cannot regress. Frozen library349/API76 races pass with two/11 named exclusions; installed004 three events/zero skips/clean exits/unchanged source/reaped writers. IMPLEMENTED/PASSED/PILOT_VALIDATED for this scope only; full TEL-020 remains partial/unqualified. Full-backend001 ENOSPC failure is retained; backend002 finished FAILED with configuration fixtures subsequently passing in separate scoped verification; hours/fleets/estate/production and coordinated actual recovery remain open. Later shared changes retain independent verification.
 
   Acceptance: Drain the declared outage backlog while preserving live ingestion and response deadlines; distinguish newest accepted-source age from independently measured oldest queued age.
 
@@ -3212,6 +3216,19 @@ then compatible authenticated reconciliation without deleting ambiguous original
 
 ### SEN-STORAGE-007 — interrupted publication, current progress
 
+15 November approved-configuration increment: implementation `IMPLEMENTED`,
+verification `PASSED` for790 native/128 API race events (nine/16 named exclusions),
+36 controlled SIGKILL cases and14 actual byte/inode ENOSPC cases (zero skips),
+scoped vet/builds and27 API/evidence checks; qualification `UNQUALIFIED` for
+installed/production operation; blocker `NONE`. [Report](docs/reports/SENTINEL-APPROVED-CONFIGURATION.md)
+and [aggregate](artifacts/verification/sentinel-configuration-final-001.json) pin
+signed desired/legacy configuration, exact-prior local recovery and renewed-cache
+continuity without lowering fresh-selection or replacement fences. Historical
+full-backend replay002 is terminal `FAILED`, with corrected configuration tests
+passing separately. Full parent remains `IN_PROGRESS / PARTIAL / UNQUALIFIED`.
+Next: installed non-owner SQL/native-process configuration/legacy/renewal-before-
+apply acceptance, then existing filesystem/estate/release/recovery gates.
+
 Implementation **IN_PROGRESS**, verification **PARTIAL**, qualification
 **UNQUALIFIED**, blocker **NONE** for development. [Report](docs/reports/SENTINEL-INTERRUPTED-PUBLICATION.md)
 supersedes the NOT_STARTED follow-up above.51 preserved component baseline cases
@@ -3391,3 +3408,18 @@ IN_PROGRESS/PARTIAL/UNQUALIFIED; earlier full-backend race failures remain FAILE
 Next: approved applied-configuration publication/recovery, then remaining installed/
 estate/security/journald/systemd/fleet/resource/signed-release/Windows/macOS and
 coordinated actual original/key/SQL/VM/VL recovery gates.
+
+
+### DEV-START-001 — local standalone Sentinel conflicts with development launcher
+
+Observed15 November2026 during [DEV-COMPILE-001](task.md#dev-compile-001--sentinel-unused-import-startup-repair--15-november-2026):
+loopback ports can be free while a previously started standalone Sentinel still
+holds the retained local identity lock. `make dev` then compiles/starts API but
+its new Sentinel exits with `sentinel_instance_active`, shutting down the launcher.
+Implementation: `NOT_STARTED` for improved launcher diagnostics/preflight.
+Verification: `NOT_RUN` for a proposed change; actual conflict observed with
+pre-existing PID3866187 and `make dev` exit2. Qualification: `UNQUALIFIED`.
+Blocker: `NONE` for future investigation; ownership approval required before
+stopping a pre-existing collector. Next action: inspect safe identity-lock
+preflight/diagnostics without deleting lock files, bypassing exclusivity or
+silently terminating unrelated collectors. Existing process and data preserved.

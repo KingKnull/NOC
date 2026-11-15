@@ -41,6 +41,15 @@ The API currently bounds encrypted native originals to1GiB/100,000 records. It r
 5. Select the enrolled endpoint in Integrations to inspect last received contact/sample, certificate expiry and paired desired/reported configuration revisions. Contact does not certify monitoring coverage. An `accepted` sample is a durable original/receipt, while metrics projection can be pending. Endpoint-reported application is not independent verification.
 6. Configuration changes use a newer explicit revision and independent approval. Managed YAML cannot replace local transport trust, credentials or queue paths. Revocation records a reason and fences subsequent native delivery while retaining evidence.
 
+Upgrade the receiver before the new native binary: it must support
+`GET .../configuration?format=approved-v1` and the provisioned issuer's approval
+signature. The unsigned GET remains available to old clients. A legacy local
+`applied.yaml` requires online exact approved adoption before disconnected use;
+old strict readers reject the signed envelope on downgrade. Preserve the cache,
+identity and unfinished candidates on upgrade failure.
+[Configuration recovery](../reports/SENTINEL-APPROVED-CONFIGURATION.md) records
+component verification; installed upgrade/SQL acceptance remains open.
+
 A lost mutation response can follow a committed change. Refresh retained state before another action. Proposal idempotency binds exact submitted content; approval never re-exposes a token. Losing its original response requires a separately reviewed new enrollment proposal. Do not infer failure from a timeout or show a false success.
 
 ## Verification and limits
