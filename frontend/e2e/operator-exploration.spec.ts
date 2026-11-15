@@ -29,7 +29,7 @@ async function fixture(page:Page,view:string){
  await page.goto(`/?workspace=${ws}&view=${view}`);await expect(page.locator("h1")).toBeVisible();return calls;
 }
 test("field columns and histogram narrow the executed query with the same snapshot",async({page})=>{
- const calls=await fixture(page,"logs");await page.getByRole("button",{name:"Log explorer",exact:true}).click();await page.getByLabel("AETHER query",{exact:true}).fill("application:sshd");await page.getByRole("button",{name:"Search stored logs"}).click();
+ const calls=await fixture(page,"logs");await page.getByRole("button",{name:"Log explorer",exact:true}).click();await page.getByLabel("AETHER query",{exact:true}).fill("application:sshd");await page.getByLabel("Time range",{exact:true}).selectOption("1");await page.getByRole("button",{name:"Search stored logs"}).click();
  await expect(page.getByRole("heading",{name:"Matching event volume"})).toBeVisible();await page.getByLabel("Search field names").fill("process");await page.getByLabel("Column structured.process.name",{exact:true}).check();await expect(page.getByRole("columnheader",{name:"structured.process.name"})).toBeVisible();await page.getByRole("button",{name:"structured.process.name",exact:true}).click();await expect(page.getByText("1 of 1 page events contain a value.")).toBeVisible();
  await page.getByRole("heading",{name:"Matching event volume"}).scrollIntoViewIfNeeded();await page.screenshot({path:"../artifacts/verification/operator-logs-desktop.png"});
  await page.getByText("Select interval or read volume as a table",{exact:true}).click();await page.getByRole("button",{name:"Use interval",exact:true}).last().click();

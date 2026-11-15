@@ -1309,8 +1309,8 @@ function Workspace({
                       />
                     )}
                     {view === "connectors" && (
-                      <details className="sentinel-integration">
-                        <summary>Native endpoint enrollment and configuration</summary>
+                      <details open className="sentinel-integration">
+                        <summary>Sentinel fleet · endpoint enrollment and configuration</summary>
                         <SentinelPanel
                           base={base}
                           authorityKey={authorityKey}

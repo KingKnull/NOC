@@ -176,6 +176,7 @@ test("selected event evidence links to the current incident version and preserve
 
 test("viewer permissions and responsive dashboard preserve accessible controls", async ({ page }) => {
   await installation(page, "viewer");
+  await page.getByRole("button", { name: "Dashboard", exact: true }).click();
   await expect(page.getByText("fixture-victorialogs · asynchronous")).toBeVisible();
   await page.screenshot({ path: "../artifacts/log-intelligence-dashboard-fixture.png", fullPage: true });
   const result = await new AxeBuilder({ page }).include(".log-intelligence").analyze();
@@ -211,10 +212,90 @@ test("recent searches replay their retained query and interval under current sco
   await expect(page.getByRole("heading", { name: "Recent searches" })).toBeVisible();
   await page.getByRole("button", { name: "Replay query and interval" }).click();
   await expect(page.getByText("1 matching events · 5 ms · query complete")).toBeVisible();
-  const replay = calls.find((call) => call.path.includes("/logs/search?"))!;
+  const replay = calls.filter((call) => call.path.includes("/logs/search?")).at(-1)!;
   const params = new URL(`https://fixture${replay.path}`).searchParams;
   expect(params.get("q")).toBe("severity:error");
   expect(params.get("from")).toBe("2026-11-14T09:00:00.000Z");
   expect(params.get("to")).toBe("2026-11-14T10:00:00.000Z");
   expect(params.has("saved_search_id")).toBe(false);
+});
+
+test("unified query has one refresh, inline checkboxes and keyboard submission", async ({ page }) => {
+  const calls = await installation(page);
+  await expect(page.getByRole("button", { name: "Refresh", exact: true })).toHaveCount(1);
+  await expect(page.locator(".log-filter-grid")).toHaveCount(0);
+  await page.getByLabel("AETHER query", { exact: true }).fill("severity:error");
+  await page.getByLabel("AETHER query", { exact: true }).press("Control+Enter");
+  await expect.poll(() => calls.filter(c => c.path.includes("/logs/search?")).at(-1)?.path).toContain("severity%3Aerror");
+  const checkbox = page.getByLabel("Case sensitive", { exact: true });
+  const bounds = await checkbox.boundingBox();
+  expect(bounds?.height).toBe(16);
+  await expect(page.getByRole("button", { name: "Filter hostname: linux01", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Filter hostname: linux01", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Remove filter hostname: linux01" })).toBeVisible();
+  await page.getByRole("button", { name: "Remove filter hostname: linux01" }).click();
+  await expect(page.getByRole("button", { name: "Remove filter hostname: linux01" })).toHaveCount(0);
+});
+
+test("surrounding events keep the main query and freeze opens real evidence acquisition", async ({ page }) => {
+  const calls = await installation(page);
+  const original = calls.filter(c => c.path.includes("/logs/search?")).at(-1)!.path;
+  await page.getByRole("button", { name: event.message, exact: true }).click();
+  await page.getByRole("button", { name: "View Surrounding Events · ±5s" }).click();
+  await expect(page.getByRole("heading", { name: "Surrounding host events · ±5 seconds" })).toBeVisible();
+  const pivot = new URL(calls.filter(c => c.path.includes("/logs/search?")).at(-1)!.path, "http://fixture");
+  expect(Date.parse(pivot.searchParams.get("to")!) - Date.parse(pivot.searchParams.get("from")!)).toBe(10001);
+  expect(pivot.searchParams.get("q")).toContain('source_id:');
+  await page.getByRole("button", { name: "Close event detail" }).click();
+  expect(calls.filter(c => c.path.includes("/logs/search?"))[0].path).toBe(original);
+  await page.getByRole("button", { name: "Freeze & Pin to Investigation" }).click();
+  await expect(page.getByRole("heading", { name: "Investigation timeline" })).toBeVisible();
+  await expect(page.getByText(/Frozen 1 event references/)).toBeVisible();
+  expect(calls.filter(c => c.path.endsWith("/logs/evidence") && c.method === "POST")).toHaveLength(0);
+  await page.getByLabel("Incident ID", { exact: true }).fill(incidentID);
+  await page.getByRole("button", { name: "Read timeline", exact: true }).click();
+  await page.getByLabel("Investigation reason", { exact: true }).fill("Freeze reviewed event slice");
+  await page.getByLabel("Custody reference", { exact: true }).fill("CASE-FROZEN");
+  await page.getByRole("button", { name: "Preserve original evidence" }).click();
+  const acquisition = calls.find(c => c.path.endsWith("/logs/evidence") && c.method === "POST")!;
+  expect((acquisition.body as { event_ids: string[] }).event_ids).toEqual([eventID]);
+  await expect(page.getByText(/Evidence preserved: evidence-one/)).toBeVisible();
+});
+
+test("empty results offer actual source, storage and saved query pivots", async ({ page }) => {
+  await installation(page);
+  await page.route("**/logs/search?**", r => r.fulfill({ json: { events: [], count: 0, count_exact: true, complete: true, as_of: event.received_timestamp, duration_ms: 1 } }));
+  await page.getByRole("button", { name: "Search stored logs" }).click();
+  await expect(page.getByRole("heading", { name: "Find your next signal" })).toBeVisible();
+  await expect(page.locator(".log-start").getByText("fixture-victorialogs · asynchronous")).toBeVisible();
+  await expect(page.locator(".log-start").getByRole("button", { name: /Authentication failures/ })).toBeVisible();
+});
+
+test("live snapshot freeze retains streamed IDs rather than an earlier stored page", async ({ page }) => {
+  // Browser component transport fixture. The Go tests exercise actual SSE output.
+  await page.addInitScript(() => {
+    const sources: EventTarget[] = [];
+    class FixtureEventSource extends EventTarget {
+      url: string; closed = false; onerror: unknown;
+      constructor(url: string) { super(); this.url = url; sources.push(this); }
+      close() { this.closed = true; }
+    }
+    Object.assign(window, { EventSource: FixtureEventSource, fixtureSources: sources });
+  });
+  const calls = await installation(page), streamedID = "00000000-0000-0000-0000-000000000061";
+  await page.getByLabel("Live Stream", { exact: true }).check();
+  await expect.poll(() => page.evaluate(() => (window as any).fixtureSources.filter((s: any) => s.url.includes('/logs/tail')).length)).toBe(1);
+  await page.evaluate(({ event, streamedID }) => {
+    const source = (window as any).fixtureSources.find((s: any) => s.url.includes('/logs/tail'));
+    source.dispatchEvent(new MessageEvent('snapshot', { data: JSON.stringify({ events: [{ ...event, event_id: streamedID, message: 'Streamed fixture event' }], as_of: event.received_timestamp, complete: true, overflow: false, limit: 100, query: { q: '', hours: 24, case_sensitive: false } }) }));
+  }, { event, streamedID });
+  await expect(page.getByRole("button", { name: "Streamed fixture event", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Freeze & Pin to Investigation" }).click();
+  await page.getByLabel("Incident ID", { exact: true }).fill(incidentID);
+  await page.getByRole("button", { name: "Read timeline", exact: true }).click();
+  await page.getByLabel("Investigation reason", { exact: true }).fill("Freeze streamed evidence");
+  await page.getByLabel("Custody reference", { exact: true }).fill("STREAM-FIXTURE");
+  await page.getByRole("button", { name: "Preserve original evidence" }).click();
+  expect((calls.find(c => c.path.endsWith("/logs/evidence") && c.method === "POST")!.body as any).event_ids).toEqual([streamedID]);
+  expect(await page.evaluate(() => (window as any).fixtureSources.filter((s: any) => s.url.includes('/logs/tail')).every((s: any) => s.closed))).toBe(true);
 });
