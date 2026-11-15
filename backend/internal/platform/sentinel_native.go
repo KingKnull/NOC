@@ -248,7 +248,9 @@ func (s *Server) sentinelHeartbeat(w http.ResponseWriter, r *http.Request) {
 		if err = sentinelBindProducer(agent, request.ProducerID); err != nil {
 			return err
 		}
-		if err = sentinelAppliedFence(agent, request.AppliedConfigRevision, request.AppliedConfigSHA256); err != nil { return err }
+		if err = sentinelAppliedFence(agent, request.AppliedConfigRevision, request.AppliedConfigSHA256); err != nil {
+			return err
+		}
 		if _, err = t.sentinelApprovedConfiguration(r.Context(), agent, request.AppliedConfigRevision, request.AppliedConfigSHA256); err != nil {
 			return errSentinelIdentity
 		}
@@ -330,42 +332,67 @@ func (s *Server) sentinelHeartbeat(w http.ResponseWriter, r *http.Request) {
 	}
 	respond(w, 200, response)
 }
+
 // Reporting is monotonic; retained historical telemetry has a separate authority.
 func sentinelAppliedFence(agent Object, revision, hash string) error {
- next,e:=strconv.ParseUint(revision,10,64)
- if e!=nil || next==0 || strconv.FormatUint(next,10)!=revision || !sentinel.IsSHA256(hash) {return errSentinelInput}
- old:=Str(agent,"applied_config_revision")
- if old=="" {return nil}
- prior,e:=strconv.ParseUint(old,10,64)
- if e!=nil || next<prior || next==prior && hash!=Str(agent,"applied_config_sha256") {return errSentinelIdentity}
- return nil
+	next, e := strconv.ParseUint(revision, 10, 64)
+	if e != nil || next == 0 || strconv.FormatUint(next, 10) != revision || !sentinel.IsSHA256(hash) {
+		return errSentinelInput
+	}
+	old := Str(agent, "applied_config_revision")
+	if old == "" {
+		return nil
+	}
+	prior, e := strconv.ParseUint(old, 10, 64)
+	if e != nil || next < prior || next == prior && hash != Str(agent, "applied_config_sha256") {
+		return errSentinelIdentity
+	}
+	return nil
 }
 func (s *Server) sentinelConfiguration(w http.ResponseWriter, r *http.Request) {
- var response sentinel.ConfigurationResponse
- query:=r.URL.Query()
- for name,values:=range query {
-  if (name!="format" && name!="revision" && name!="sha256") || len(values)!=1 {sentinelFailure(w,errSentinelInput);return}
- }
- format,revision,hash:=query.Get("format"),query.Get("revision"),query.Get("sha256")
- _,hasRevision:=query["revision"];_,hasHash:=query["sha256"]
- if format!="" && format!="approved-v1" || hasRevision!=hasHash || hasRevision && (format!="approved-v1" || revision=="" || hash=="") {sentinelFailure(w,errSentinelInput);return}
- err := s.Store.With(r.Context(), r.PathValue("ws"), func(t *Tx) error {
-  agent, err := s.sentinelNative(r.Context(), t, r)
-  if err != nil {return err}
-  if hasRevision {
-   if err=sentinelAppliedFence(agent,revision,hash);err!=nil{return err}
-  } else {revision,hash=Str(agent,"desired_config_revision"),Str(agent,"desired_config_sha256")}
-  row, err := t.sentinelApprovedConfiguration(r.Context(), agent, revision, hash)
-  if err != nil {return err}
-  response = sentinel.ConfigurationResponse{AgentID: Str(agent,"id"), Revision: Str(row,"revision"), SHA256: Str(row,"sha256"), ConfigurationYAML: Str(row,"configuration_yaml")}
-  if format=="approved-v1" {
-   response,err=s.Sentinel.Authority.ApproveConfiguration(response,sentinel.EnrollmentResponse{AgentID:Str(agent,"id"),WorkspaceID:t.WS,AssetID:Str(agent,"asset_id"),SourceID:Str(agent,"source_id"),SiteID:Str(agent,"site")},t.now)
-  }
-  return err
- })
- if err != nil {sentinelFailure(w,err);return}
- w.Header().Set("Cache-Control","no-store")
- respond(w,200,response)
+	var response sentinel.ConfigurationResponse
+	query := r.URL.Query()
+	for name, values := range query {
+		if (name != "format" && name != "revision" && name != "sha256") || len(values) != 1 {
+			sentinelFailure(w, errSentinelInput)
+			return
+		}
+	}
+	format, revision, hash := query.Get("format"), query.Get("revision"), query.Get("sha256")
+	_, hasRevision := query["revision"]
+	_, hasHash := query["sha256"]
+	if format != "" && format != "approved-v1" || hasRevision != hasHash || hasRevision && (format != "approved-v1" || revision == "" || hash == "") {
+		sentinelFailure(w, errSentinelInput)
+		return
+	}
+	err := s.Store.With(r.Context(), r.PathValue("ws"), func(t *Tx) error {
+		agent, err := s.sentinelNative(r.Context(), t, r)
+		if err != nil {
+			return err
+		}
+		if hasRevision {
+			if err = sentinelAppliedFence(agent, revision, hash); err != nil {
+				return err
+			}
+		} else {
+			revision, hash = Str(agent, "desired_config_revision"), Str(agent, "desired_config_sha256")
+		}
+		row, err := t.sentinelApprovedConfiguration(r.Context(), agent, revision, hash)
+		if err != nil {
+			return err
+		}
+		response = sentinel.ConfigurationResponse{AgentID: Str(agent, "id"), Revision: Str(row, "revision"), SHA256: Str(row, "sha256"), ConfigurationYAML: Str(row, "configuration_yaml")}
+		if format == "approved-v1" {
+			response, err = s.Sentinel.Authority.ApproveConfiguration(response, sentinel.EnrollmentResponse{AgentID: Str(agent, "id"), WorkspaceID: t.WS, AssetID: Str(agent, "asset_id"), SourceID: Str(agent, "source_id"), SiteID: Str(agent, "site")}, t.now)
+		}
+		return err
+	})
+	if err != nil {
+		sentinelFailure(w, err)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	respond(w, 200, response)
 }
 func (s *Server) sentinelConfigurationAck(w http.ResponseWriter, r *http.Request) {
 	var request sentinel.ConfigurationAck
@@ -378,7 +405,9 @@ func (s *Server) sentinelConfigurationAck(w http.ResponseWriter, r *http.Request
 		if err != nil {
 			return err
 		}
-		if err = sentinelAppliedFence(agent, request.Revision, request.SHA256); err != nil { return err }
+		if err = sentinelAppliedFence(agent, request.Revision, request.SHA256); err != nil {
+			return err
+		}
 		if _, err = t.sentinelApprovedConfiguration(r.Context(), agent, request.Revision, request.SHA256); err != nil {
 			return errSentinelIdentity
 		}

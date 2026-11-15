@@ -7,7 +7,6 @@ import (
 	"os"
 	"strconv"
 	"sync"
-	"syscall"
 	"time"
 
 	"gopkg.in/yaml.v3"
@@ -298,7 +297,9 @@ func RunEnrolled(ctx context.Context, local Config, report func(RuntimeHealth)) 
 		}
 		start(schedules, closeCollectors, logs)
 	}
-	apply := func(cfg Config, sha string, raw []byte) error {
+	var cachedRaw []byte
+	apply := func(cfg Config, response ConfigurationResponse) error {
+		sha := response.SHA256
 		if err := ValidateFileIntegrityScope(cfg, local); err != nil {
 			return err
 		}
@@ -325,42 +326,41 @@ func RunEnrolled(ctx context.Context, local Config, report func(RuntimeHealth)) 
 			restoreActive()
 			return err
 		}
-		if err = atomicPrivateWrite(identity.directory, "applied.yaml", raw, true); err != nil {
+		if err = saveApprovedConfiguration(*local.ControlPlane, identity, response, cachedRaw); err != nil {
 			closeCollectors()
 			if logs != nil {
 				logs.Close()
 			}
 			restoreActive()
-			return err
+			return errors.Join(ErrQueueIntegrity, err)
+		}
+		cachedRaw, err = readPrivateAt(identity.directory, "applied.yaml", MaxApprovedConfigurationBytes)
+		if err != nil {
+			closeCollectors()
+			if logs != nil {
+				logs.Close()
+			}
+			return errors.Join(ErrQueueIntegrity, err)
 		}
 		active, hash = cfg, sha
 		start(schedules, closeCollectors, logs)
 		return nil
 	}
-	// A persisted applied revision permits disconnected restart. An initial
-	// enrollment needs a verified central config before operational collection.
-	raw, err := readPrivateAt(identity.directory, "applied.yaml", MaxConfigBytes)
-	if err == nil {
-		cfg, sha, err := ParseManagedConfig(raw)
-		if err != nil {
-			return err
-		}
-		if err = apply(cfg, sha, raw); err != nil {
-			return err
-		}
-	} else if !errors.Is(err, syscall.ENOENT) {
+	// Signed cached artifacts permit disconnected restart. Unsigned legacy state
+	// requires exact authenticated online adoption, never an offline fallback.
+	cache, cfg, err := client.startupConfiguration(ctx)
+	if err != nil {
 		return err
-	} else {
-		response, cfg, err := client.Configuration(ctx)
-		if err != nil {
-			return err
-		}
-		desired = response.Revision
-		if err = apply(cfg, response.SHA256, []byte(response.ConfigurationYAML)); err != nil {
-			return err
-		}
-		_ = client.AcknowledgeConfiguration(ctx, ConfigurationAck{Revision: response.Revision, SHA256: response.SHA256, State: "applied"})
 	}
+	cachedRaw = cache.raw
+	if err = ValidateLogScopeEvolution(cache.prior, cfg); err != nil {
+		return err
+	}
+	desired = cache.response.Revision
+	if err = apply(cfg, cache.response); err != nil {
+		return err
+	}
+	_ = client.AcknowledgeConfiguration(ctx, ConfigurationAck{Revision: cache.response.Revision, SHA256: cache.response.SHA256, State: "applied"})
 	updateHealth := func(state, code string) {
 		if report != nil {
 			report(RuntimeHealth{State: state, Code: code, ObservedAt: time.Now().UTC(), Queue: q.Stats(), RecordsQueue: snapshotRecords(), AppliedRevision: strconv.FormatUint(active.Revision, 10), DesiredRevision: desired, Logs: snapshotLogs(), Software: snapshotSoftware(), FileIntegrity: snapshotFIM(), Renewal: &RenewalHealth{State: renewalState, Generation: identity.Generation(), CertificateExpiresAt: identity.Enrollment.ExpiresAt}})
@@ -470,7 +470,7 @@ func RunEnrolled(ctx context.Context, local Config, report func(RuntimeHealth)) 
 					if cfg.Revision <= active.Revision {
 						err = errors.New("sentinel_configuration_revision_not_increasing")
 					} else {
-						err = apply(cfg, response.SHA256, []byte(response.ConfigurationYAML))
+						err = apply(cfg, response)
 					}
 				}
 				if err != nil {

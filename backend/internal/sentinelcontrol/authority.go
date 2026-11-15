@@ -181,5 +181,5 @@ func (a *Authority) Verify(state *tls.ConnectionState, agent, workspace string, 
 // ApproveConfiguration signs only the domain-separated native configuration artifact.
 // The handler must first authorize current mTLS scope and retrieve an approved row.
 func (a *Authority) ApproveConfiguration(r sentinel.ConfigurationResponse, scope sentinel.EnrollmentResponse, now time.Time) (sentinel.ConfigurationResponse, error) {
- return sentinel.SignApprovedConfiguration(r, scope, a.Certificate, a.signer, now)
+	return sentinel.SignApprovedConfiguration(r, scope, a.Certificate, a.signer, now)
 }
