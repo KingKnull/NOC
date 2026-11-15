@@ -60,8 +60,7 @@ test("log explorer executes scoped queries, escapes events and handles original 
   await expect(page.getByText("1 matching events · 5 ms · query complete")).toBeVisible();
   calls.length = 0; // The default explorer query has already completed.
   await page.getByLabel("AETHER query", { exact: true }).fill("application:sshd");
-  await page.getByLabel("Host", { exact: true }).fill("linux01");
-  await page.getByRole("button", { name: "Search stored logs" }).click();
+  await page.getByRole("button", { name: "Filter hostname: linux01", exact: true }).click();
   await expect(page.getByText("1 matching events · 5 ms · query complete")).toBeVisible();
   const search = calls.find((call) => call.path.includes("/logs/search?"));
   expect(new URL(`https://fixture${search?.path}`).searchParams.get("q")).toBe('(application:sshd) AND hostname:"linux01"');

@@ -375,6 +375,7 @@ for row in rows[(0 if cursor is None else 1 if cursor=='c1' else 2):]: print(jso
 	if err != nil {
 		t.Fatal(err)
 	}
+	fixtureJournalCommand(r)
 	if n, err := r.Poll(context.Background(), 8); n != 1 || !errors.Is(err, ErrCapacity) {
 		t.Fatal(n, err)
 	}
@@ -406,6 +407,7 @@ for row in rows[(0 if cursor is None else 1 if cursor=='c1' else 2):]: print(jso
 	if err != nil {
 		t.Fatal(err)
 	}
+	fixtureJournalCommand(r)
 	if n, err := r.Poll(context.Background(), 8); n != 1 || err != nil {
 		t.Fatal(n, err)
 	}

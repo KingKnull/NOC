@@ -527,20 +527,21 @@ func (v *VictoriaLogs) Health(ctx context.Context) BackendHealth {
 }
 
 type Analytics struct {
-	TotalEvents     int               `json:"total_events"`
-	EventsPerSecond float64           `json:"events_per_second"`
-	CriticalEvents  int               `json:"critical_events"`
-	WarningEvents   int               `json:"warning_events"`
-	Sources         []AnalyticsCount  `json:"sources"`
-	Hosts           []AnalyticsCount  `json:"hosts"`
-	Severities      []AnalyticsCount  `json:"severities"`
-	Categories      []AnalyticsCount  `json:"categories"`
-	Applications    []AnalyticsCount  `json:"applications"`
-	SourceIPs       []AnalyticsCount  `json:"source_ips"`
-	DestinationIPs  []AnalyticsCount  `json:"destination_ips"`
-	Timeline        []AnalyticsBucket `json:"timeline"`
-	Complete        bool              `json:"complete"`
-	AsOf            time.Time         `json:"as_of"`
+	TotalEvents      int               `json:"total_events"`
+	EventsPerSecond  float64           `json:"events_per_second"`
+	CriticalEvents   int               `json:"critical_events"`
+	WarningEvents    int               `json:"warning_events"`
+	Sources          []AnalyticsCount  `json:"sources"`
+	Hosts            []AnalyticsCount  `json:"hosts"`
+	Severities       []AnalyticsCount  `json:"severities"`
+	Categories       []AnalyticsCount  `json:"categories"`
+	Applications     []AnalyticsCount  `json:"applications"`
+	SourceIPs        []AnalyticsCount  `json:"source_ips"`
+	DestinationIPs   []AnalyticsCount  `json:"destination_ips"`
+	Timeline         []AnalyticsBucket `json:"timeline"`
+	SeverityTimeline []SeverityBucket  `json:"severity_timeline"`
+	Complete         bool              `json:"complete"`
+	AsOf             time.Time         `json:"as_of"`
 }
 type AnalyticsCount struct {
 	Value string `json:"value"`
@@ -548,6 +549,11 @@ type AnalyticsCount struct {
 }
 type AnalyticsBucket struct {
 	Timestamp time.Time `json:"timestamp"`
+	Count     int       `json:"count"`
+}
+type SeverityBucket struct {
+	Timestamp time.Time `json:"timestamp"`
+	Severity  string    `json:"severity"`
 	Count     int       `json:"count"`
 }
 
@@ -560,7 +566,7 @@ func (v *VictoriaLogs) Analytics(ctx context.Context, request SearchRequest, buc
 	if bucket < time.Minute || bucket > 24*time.Hour || request.To.Sub(request.From)/bucket > 500 {
 		return Analytics{}, ErrSearchBudget
 	}
-	out := Analytics{Complete: true, AsOf: request.AsOf, Timeline: []AnalyticsBucket{}}
+	out := Analytics{Complete: true, AsOf: request.AsOf, Timeline: []AnalyticsBucket{}, SeverityTimeline: []SeverityBucket{}}
 	out.TotalEvents, err = v.exactCount(ctx, filter, searchParameters(request))
 	if err != nil {
 		return out, err
@@ -606,6 +612,34 @@ func (v *VictoriaLogs) Analytics(ctx context.Context, request SearchRequest, buc
 			return out, ErrBackendUnavailable
 		}
 		out.Timeline = append(out.Timeline, AnalyticsBucket{stamp, count})
+	}
+	// Severity is normalized at ingestion to the nine supported levels. Bound
+	// result rows, then reconcile every bucket against the independent total.
+	severityRows, err := v.queryRows(ctx, filter+" | stats by (_time:"+strconv.FormatInt(int64(bucket/time.Second), 10)+"s,severity) count_uniq(event_id) as total | sort by (_time,severity) limit 4519", 4519, searchParameters(request))
+	if err != nil {
+		return out, err
+	}
+	totals := map[time.Time]int{}
+	seen := map[string]bool{}
+	for _, row := range severityRows {
+		stamp, e := time.Parse(time.RFC3339Nano, row["_time"])
+		count, e2 := strconv.Atoi(row["total"])
+		key := row["_time"] + "/" + row["severity"]
+		if e != nil || e2 != nil || count < 0 || seen[key] {
+			return out, ErrBackendUnavailable
+		}
+		seen[key] = true
+		totals[stamp] += count
+		out.SeverityTimeline = append(out.SeverityTimeline, SeverityBucket{Timestamp: stamp, Severity: row["severity"], Count: count})
+	}
+	for _, row := range out.Timeline {
+		if totals[row.Timestamp] != row.Count {
+			return out, ErrBackendUnavailable
+		}
+		delete(totals, row.Timestamp)
+	}
+	if len(totals) > 0 {
+		return out, ErrBackendUnavailable
 	}
 	return out, nil
 }

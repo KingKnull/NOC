@@ -1,5 +1,40 @@
 # AETHER ATLAS — project task status
 
+## ENG-002 / SEN-STORAGE-007 — approved configuration recovery — 15 November 2026
+
+- Implementation: `IMPLEMENTED` for the ADR-028 signed native configuration/cache
+  increment. Completed API negotiation/schema, exact legacy adoption, independent
+  initial/replacement/recovery publication and renewal-before-apply cache continuity.
+  Fresh selection keeps the enrollment floor; applied reporting and replacement
+  remain monotonic. Unknown state and unrelated work are preserved.
+- Verification: `PASSED` for frozen component scopes:790 native-library race
+  events/nine named exclusions;128 Sentinel API/domain race events/16 installed
+  exclusions;36 controlled/reaped SIGKILL boundaries/zero skips;14 actual kernel
+  byte/inode ENOSPC cases/zero skips. Scoped vet/API/native builds, four parser
+  negatives,23 API-contract tests and OpenAPI/diff/format/link checks pass. Captures
+  exit0/no timeout/unchanged source, and the owned kernel container is absent.
+- Qualification: `UNQUALIFIED` for installed SQL/stores, estate and production.
+  Actual TLS/domain fixtures and kernel/overlay labs are component evidence only.
+  Full SEN-STORAGE-007/ENG-002/Linux/platform remains `IN_PROGRESS / PARTIAL /
+  UNQUALIFIED`; no migration, dependency/store/route or production change.
+- Blocker: `NONE` for continued development. The reproduced renewal metadata/cache
+  ordering bug is fixed. Retained failures: initial socket-denied regression/crash
+  runs, pre-fix cache rejection and initial OpenAPI helper mismatch. Historical
+  full-backend replay002 is `FAILED` (2172 pass/49 exclusions/six configuration-
+  fixture failures; vet/build pass), not still running. Corrected fixtures/current
+  configuration tests now pass in scoped captures; no new full-backend pass claimed.
+- Evidence: [report](docs/reports/SENTINEL-APPROVED-CONFIGURATION.md),
+  [plan](docs/plans/SENTINEL-APPROVED-CONFIGURATION.md),
+  [source/result aggregate](artifacts/verification/sentinel-configuration-final-001.json).
+  Go1.26.10/Linux amd64, frozen exact sources/archives, private workspace scratch,
+  component CA/activation fixtures and non-root network-disabled private tmpfs.
+  Runner commands/modes and exact exclusions are retained in the report/aggregate.
+- Next executable action: installed non-owner PostgreSQL/native-process signed
+  desired/legacy configuration, applied high-water and renewal-before-apply restart
+  acceptance. Then existing filesystem/estate/security/journald/systemd/fleet/
+  resource/signed-release/Windows/macOS/coordinated actual original/key/SQL/VM/VL
+  recovery gates; do not infer production readiness from this component increment.
+
 ## SENTINEL-LOCAL-001 — enrolled local API log collection — 15 November 2026
 
 - Implementation: `IMPLEMENTED` — user selected AETHER ATLAS API logs only.
@@ -908,6 +943,32 @@ Implementation: `IN_PROGRESS`. Verification: `PARTIAL` — frozen native349 race
 
 Evidence: `artifacts/verification/sentinel-replay-native-001.json`, `sentinel-replay-auxiliary-001.json`, `sentinel-replay-installed-001.json`, `sentinel-replay-installed-002.json` and the separate platform logs retain their exact scopes and failed history. Next: inspect complete installed003, fix related failures, retain source/resource/cleanup evidence, complete integrated regressions, and continue full ENG-002 collector/recovery/release work.
 
+SEN-REPLAY-001 closure supersedes that in-progress entry within the bounded slice.
+Implementation: `IMPLEMENTED`. Verification: `PASSED` for frozen native002349 race
+events/two itemized exclusions, platform00176 events/11 installed exclusions,
+auxiliary001195 frontend/23 API/four parser tests plus typing/build/regeneration,
+and installed004 three required pass events/zero skips, clean exits/no timeout/
+reaped writers/unchanged source. Qualification: `PILOT_VALIDATED` for two actual
+32-original native/mTLS/non-owner PostgreSQL30/VM replay cases only. First current
+receipts arrive0.869/0.745s after restart before historical drain; originals drain
+in12.099/11.914s, peak native RSS19,013,632/20,062,208 bytes. Exact hashes, producer,
+durable retry receipts and newest SQL source pair remain preserved. Blocker:
+`NONE` for safe development; full ENG-002/Linux/platform stays `IN_PROGRESS /
+UNQUALIFIED`. No migration/production operation.
+
+[Report](docs/reports/SENTINEL-METRIC-REPLAY.md) and
+[aggregate](artifacts/verification/sentinel-replay-final-001.json) retain final
+archives and failed installed001/002/resource probe/initial socket attempts.
+Full-backend001 is separately `FAILED` before test execution because the workspace
+filled; tool-approved clearing of only the disposable Go cache preserves all
+source/evidence/spools/keys. Backend002 finished `FAILED`:2172 pass/49 exclusions/
+six configuration-fixture failures; vet/build pass. Corrected fixtures/current
+configuration tests pass separately in the configuration component capture; no
+full-backend passing claim. Later shared changes do not inherit the archived pilot.
+Next: installed configuration acceptance, then verified deterministic
+security mappings and remaining installed/estate/fleet/release/actual recovery
+requirements. Preserve independently active operator and native publication work.
+
 ### ENG-002 / SEN-TRANSPORT-002 — full system-source minimum-rate native replay — 15 November2026
 
 | Field | Recorded result |
@@ -1213,3 +1274,58 @@ IN_PROGRESS/PARTIAL/UNQUALIFIED; earlier full-backend race failures remain FAILE
 Next: approved applied-configuration publication/recovery, then remaining installed/
 estate/security/journald/systemd/fleet/resource/signed-release/Windows/macOS and
 coordinated actual original/key/SQL/VM/VL recovery gates.
+
+
+## DEV-COMPILE-001 — Sentinel unused-import startup repair — 15 November 2026
+
+- Implementation: `IMPLEMENTED` — removed unused `strconv` from
+  `backend/internal/sentinel/client.go` and unused `os` from
+  `backend/internal/sentinel/configuration_publication.go`; preserved concurrent work.
+- Verification: `PARTIAL` — full backend compilation passed with
+  `GOCACHE=<repo>/.cache/go-build GOTMPDIR=<repo>/.cache/dev-compile-tmp
+  GOTELEMETRY=off /usr/local/go/bin/go build -buildvcs=false ./...` in `backend`
+  (exit0, Linux/amd64, module-selected Go1.26.0). Actual `make dev` compiled API
+  and Sentinel and started the API/TLS listener, then exited2 because the existing
+  Sentinel instance held the identity lock (`sentinel_instance_active`). The first
+  sandbox startup attempt exited2 on loopback `EPERM`; permitted-host rerun
+  established the independent lock conflict. `git diff --check` passed.
+- Qualification: `NOT_APPLICABLE` for this compilation repair; no installed or
+  production acceptance claimed and no migration/security-control changes.
+- Blocker: complete launcher startup requires the owner to stop the existing
+  local Sentinel process, PID3866187, started15 November02:19:51, using the same
+  `.local/sentinel-dev/sentinel.yaml`. That pre-existing process was preserved;
+  the failed launcher stopped its own children.
+- Evidence: working tree based on HEAD `273b09b26321b95b0468004f904decc9c7b51741`;
+  immediate post-edit SHA256 client `191ff0b9c9671cb9021c1478d259de4a7c8e1fd9a45f1dfcc6e3c021f6568c86`,
+  configuration publication `4f61ddd2232a28b5f913f5852201012ba6af9b623d36ece8460866f828d48a48`.
+  Independent concurrent source edits continued afterward; this is working-tree
+  compilation/startup evidence, not a frozen recovery qualification.
+- Next action: stop the existing Sentinel through its owning terminal/service,
+  then run `make dev` again. Keep identity/queue lock files and retained data intact.
+
+## DEV-DISK-001 — project folder size inspection — 15 November 2026
+
+- Implementation: `IMPLEMENTED` — completed the requested disk-usage explanation;
+  no cleanup, runtime changes or migrations performed.
+- Verification: `PASSED` for current local filesystem inspection only. GNU `du`
+  measured 11,540,258,816 allocated bytes (11.54 GB / 10.75 GiB) and
+  10,812,063,444 apparent bytes. The reported 16 GB was not reproduced;
+  historical size and the originating display were not inspected.
+- Qualification: `NOT_APPLICABLE` — development-folder inspection.
+- Blocker: `NONE` for the explanation.
+- Evidence: Linux workspace, inspected working tree at HEAD
+  `af009f40d5391d1ce62d8f9b7cf9fe9ee0be14fc`; concurrent changes preserved.
+  `du -s -B1 .`, `du -s -b .`, `du -s -l -B1 .`, directory breakdowns and
+  `df -h .` exited0. Largest allocated categories: `.cache` 6,718,070,784 bytes
+  (Go build/module caches and snapshots), `.local` 3,704,033,280 bytes
+  (including `.local/atlas-build` 3,112,972,288 and PostgreSQL 412,037,120),
+  `artifacts` 883,679,232 bytes (mostly retained verification evidence).
+  Main caches: `.cache/go-build` 2,608,041,984,
+  `.cache/telegraf-wal-candidate` 2,107,289,600,
+  `.cache/sentinel-log-go-cache` 1,752,403,968 bytes.
+  Inspected `.gitignore` and runner cache settings; these directories are ignored
+  by Git but remain on disk. Source, retained evidence, identities and stores
+  were preserved. Measurements are a live snapshot, not a filesystem freeze.
+- Next action: if cleanup is requested, identify inactive regenerable caches and
+  distinguish them from retained source/evidence and operational state before
+  removing any files; the current request authorizes explanation only.

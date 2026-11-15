@@ -139,21 +139,49 @@ export function CollectorMetricExplorer({ connector, base, live }: { connector: 
 }
 
 export function MetricExplorer({ base, refreshKey, live }: { base: string; refreshKey: string; live: boolean }) {
-  const [rows, setRows] = useState<Entity[] | null>(null), [cursor, setCursor] = useState(""), [trail, setTrail] = useState<string[]>([]), [next, setNext] = useState("");
-  const [selected, setSelected] = useState(""), [search, setSearch] = useState(""), [error, setError] = useState(""), [retry, setRetry] = useState(0), [pending, setPending] = useState(false);
+  const id = useId();
+  const [rows, setRows] = useState<Entity[]>([]), [cursor, setCursor] = useState(""), [next, setNext] = useState("");
+  const [selected, setSelected] = useState(""), [collector, setCollector] = useState<Entity | null>(null), [search, setSearch] = useState(""), [open, setOpen] = useState(false), [active, setActive] = useState(0);
+  const [error, setError] = useState(""), [selectionError, setSelectionError] = useState(""), [retry, setRetry] = useState(0), [pending, setPending] = useState(false);
   useEffect(() => {
     const abort = new AbortController(); setPending(true); setError("");
-    const timer = setTimeout(() => request<{items:Entity[];next_cursor?:string}>(`${base}/connectors?${new URLSearchParams({limit:"100",sort:"id",cursor,q:search})}`, {signal:abort.signal})
-      .then((value) => { if (!abort.signal.aborted) { setRows(value.items.filter((row) => row.kind === "telegraf" && row.collector_config)); setNext(value.next_cursor || ""); } })
-      .catch((cause: Error) => { if (!abort.signal.aborted) { setRows(null); setError(cause.message); } })
+    const timer = setTimeout(() => request<{ items: Entity[]; next_cursor?: string }>(`${base}/connectors?${new URLSearchParams({ limit: "100", sort: "id", cursor, q: search })}`, { signal: abort.signal })
+      .then(value => {
+        if (!abort.signal.aborted) {
+          const matches = value.items.filter(row => row.kind === "telegraf" && row.collector_config);
+          setRows(previous => cursor ? [...previous, ...matches.filter(row => !previous.some(old => old.id === row.id))] : matches);
+          setNext(value.next_cursor || "");
+        }
+      }).catch((cause: Error) => { if (!abort.signal.aborted) { setRows([]); setNext(""); setError(cause.message); } })
       .finally(() => { if (!abort.signal.aborted) setPending(false); }), 150);
     return () => { clearTimeout(timer); abort.abort(); };
   }, [base, refreshKey, cursor, search, retry]);
-  const collector = rows?.find((row) => row.id === selected);
-  return <div className="metrics-page"><div className="metric-collector-picker"><label>Find a collector<input maxLength={256} value={search} onChange={(event) => {setSearch(event.target.value);setCursor("");setTrail([]);setSelected("");setRows(null);}} placeholder="Search collector names" /></label><label>Approved collector<select value={collector?.id || ""} onChange={(event) => setSelected(event.target.value)} disabled={!rows}><option value="">Choose a collector</option>{rows?.map((row) => <option key={row.id} value={row.id}>{row.name} · {row.site || "Workspace"}{row.state === "disabled" ? " · disabled" : ""}</option>)}</select></label><div className="report-actions"><button className="button subtle" disabled={pending || !trail.length} onClick={() => { const pages=[...trail];setCursor(pages.pop() || "");setTrail(pages);setSelected("");setRows(null); }}>Previous collectors</button><button className="button subtle" disabled={pending || !next} onClick={() => {setTrail([...trail,cursor]);setCursor(next);setSelected("");setRows(null);}}>Next collectors</button></div></div>
-    {pending && <p role="status">Refreshing scoped collector list…</p>}
-    {error && <p className="error-banner" role="alert">{error} <button className="button subtle" onClick={() => setRetry((value) => value+1)}>Retry</button></p>}
-    {rows && !rows.length && <p role="status">No approved Telegraf collectors on this page. Refine the search or continue to the next page.</p>}
-    {collector ? <CollectorMetricExplorer key={`${base}:${collector.id}:${(collector.collector_config as Definition).definition_hash}`} connector={collector} base={base} live={live} /> : rows && !!rows.length && <div className="metric-empty"><strong>Choose the source you want to inspect.</strong><p>Only collectors visible to your current workspace and site access appear here.</p></div>}
+  useEffect(() => { setCursor(""); setNext(""); setRows([]); }, [base, refreshKey]);
+  useEffect(() => {
+    setCollector(null); setSelectionError(""); if (!selected) return;
+    const abort = new AbortController();
+    request<Entity>(`${base}/connectors/${selected}`, { signal: abort.signal }).then(row => {
+      if (row.id !== selected || row.kind !== "telegraf" || !row.collector_config) throw new Error("This collector no longer has an approved metric definition.");
+      if (!abort.signal.aborted) setCollector(row);
+    }).catch((cause: Error) => { if (!abort.signal.aborted) setSelectionError(cause.message); });
+    return () => abort.abort();
+  }, [base, refreshKey, selected, retry]);
+  function choose(row: Entity) { setSelected(row.id); setOpen(false); setActive(0); }
+  function more() { if (!pending && next) setCursor(next); }
+  const options = rows.length + (next ? 1 : 0);
+  return <div className="metrics-page"><div className="metric-collector-picker"><div className="collector-combobox"><label htmlFor={id}>Collector</label><input id={id} maxLength={256} role="combobox" aria-expanded={open} aria-controls={`${id}-options`} aria-autocomplete="list" aria-activedescendant={open && options ? `${id}-option-${active}` : undefined} value={open ? search : collector?.name || ""} placeholder="Select or search collector…"
+    onFocus={() => { setOpen(true); setSearch(""); setCursor(""); setActive(0); }}
+    onBlur={() => setOpen(false)}
+    onChange={e => { setSearch(e.target.value); setCursor(""); setNext(""); setRows([]); setActive(0); setOpen(true); }}
+    onKeyDown={e => {
+      if (e.key === "Escape") { e.preventDefault(); setOpen(false); }
+      else if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); setOpen(true); setActive(value => options ? (value + (e.key === "ArrowDown" ? 1 : -1) + options) % options : 0); }
+      else if (e.key === "Enter" && open) { e.preventDefault(); if (rows[active]) choose(rows[active]); else more(); }
+    }} />
+    {open && <ul className="collector-options" id={`${id}-options`} role="listbox" aria-label="Approved collectors">{rows.map((row,i) => <li key={row.id} id={`${id}-option-${i}`} role="option" aria-selected={active === i} onMouseDown={e => e.preventDefault()} onMouseEnter={() => setActive(i)} onClick={() => choose(row)}><strong>{row.name}</strong><span>{row.site || "Workspace"} · {row.state}</span></li>)}{next && <li role="option" id={`${id}-option-${rows.length}`} aria-selected={active === rows.length} onMouseDown={e => e.preventDefault()} onClick={more}>{pending ? "Loading…" : "Load more matching collectors"}</li>}{!rows.length && <li role="option" aria-selected={false}>{pending ? "Searching authorized collectors…" : "No approved collector matches this search"}</li>}</ul>}
+  </div><p className="measurement-copy">{collector ? `${collector.site || "Workspace"} · ${collector.state}` : selected ? "Checking selected collector authority…" : "Current workspace and site permissions"}</p></div>
+    {pending && <p role="status">Refreshing scoped collector options…</p>}
+    {(error || selectionError) && <p className="error-banner" role="alert">{error || selectionError} <button className="button subtle" onClick={() => setRetry(value => value + 1)}>Retry</button></p>}
+    {collector ? <CollectorMetricExplorer key={`${base}:${collector.id}:${(collector.collector_config as Definition).definition_hash}`} connector={collector} base={base} live={live} /> : <section className="metric-empty"><strong>{selected ? "Reading the selected collector." : "Choose a collector to explore its signals."}</strong><p>{live ? "Workspace event connection is live." : "Workspace event connection is paused or reconnecting."} Collector freshness is verified after a metric query.</p><div className="collector-quick-pivots">{rows.slice(0,5).map(row => <button type="button" className="log-start-pivot" key={row.id} onClick={() => choose(row)}><strong>{row.name}</strong><span>{row.site || "Workspace"} · {row.state}</span></button>)}</div>{!pending && !rows.length && <p>No approved Telegraf collector is visible in these results. Search by name or load further options in the collector picker.</p>}</section>}
   </div>;
 }

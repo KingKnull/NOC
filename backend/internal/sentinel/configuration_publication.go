@@ -80,16 +80,18 @@ func inspectConfigurationCache(c ControlPlaneConfig, i *Identity) (configuration
 	}
 	raw, err := spoolpublish.ReadPrivate(i.directory, "applied.yaml", MaxApprovedConfigurationBytes)
 	if errors.Is(err, syscall.ENOENT) {
-		entries,e:=inspectIdentityDirectory(i.directory,i.lock)
-		if e!=nil || hasIdentityCandidate(entries) {return state,errors.Join(ErrQueueIntegrity,e)}
-		return state,nil
+		entries, e := inspectIdentityDirectory(i.directory, i.lock)
+		if e != nil || hasIdentityCandidate(entries) {
+			return state, errors.Join(ErrQueueIntegrity, e)
+		}
+		return state, nil
 	}
 	if err != nil {
 		return state, err
 	}
 	state.raw = raw
 	if err = DecodeStrictJSON(raw, &state.response, MaxApprovedConfigurationBytes); err == nil {
-		state.prior, err = VerifyApprovedConfiguration(state.response, i, time.Now())
+		state.prior, err = verifyApprovedConfiguration(state.response, i, time.Now(), true)
 		state.priorHash = state.response.SHA256
 	} else {
 		state.prior, state.priorHash, err = ParseManagedConfig(raw)
@@ -111,7 +113,7 @@ func inspectConfigurationCache(c ControlPlaneConfig, i *Identity) (configuration
 		if err = DecodeStrictJSON(state.candidate.Bytes(), &proposed, MaxApprovedConfigurationBytes); err != nil {
 			return state, err
 		}
-		next, err := VerifyApprovedConfiguration(proposed, i, time.Now())
+		next, err := verifyApprovedConfiguration(proposed, i, time.Now(), true)
 		if err != nil {
 			return state, err
 		}
@@ -143,7 +145,7 @@ func recheckConfigurationBasis(c ControlPlaneConfig, i *Identity, identityRaw, p
 	return nil
 }
 func saveApprovedConfiguration(c ControlPlaneConfig, i *Identity, response ConfigurationResponse, expected []byte) error {
-	cfg, err := VerifyApprovedConfiguration(response, i, time.Now())
+	cfg, err := verifyApprovedConfiguration(response, i, time.Now(), len(expected) > 0)
 	if err != nil {
 		return err
 	}
@@ -215,6 +217,6 @@ func (c *Client) startupConfiguration(ctxContext context.Context) (configuration
 	if err != nil {
 		return state, Config{}, err
 	}
-	cfg, err := VerifyApprovedConfiguration(state.response, c.identity, time.Now())
+	cfg, err := verifyApprovedConfiguration(state.response, c.identity, time.Now(), len(state.raw) > 0)
 	return state, cfg, err
 }

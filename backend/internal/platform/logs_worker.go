@@ -13,7 +13,18 @@ import (
 func (t *Tx) logWork(ctx context.Context, kind string, limit int) ([]Object, error) {
 	out := []Object{}
 	if t.sql != nil {
-		rows, err := t.sql.Query(ctx, `SELECT data FROM log_records WHERE workspace_id=$1 AND kind=$2 AND data->>'state'=ANY($3::text[]) AND (data->>'due_at')::timestamptz<=$5 AND (data->>'state'<>'staged' OR (data->>'created_at')::timestamptz<=$5-interval '30 seconds') ORDER BY (data->>'due_at')::timestamptz,id LIMIT $4`, t.WS, kind, map[string][]string{"receipt": {"staged", "accepted", "indexing"}, "rule": {"enabled"}}[kind], limit, t.now)
+		query := `SELECT data FROM log_records WHERE workspace_id=$1 AND kind=$2 AND data->>'state'=ANY($3::text[]) AND (data->>'due_at')::timestamptz<=$5 AND (data->>'state'<>'staged' OR (data->>'created_at')::timestamptz<=$5-interval '30 seconds') ORDER BY (data->>'due_at')::timestamptz,id LIMIT $4`
+		if kind == "receipt" && limit > 1 {
+			// Immutable admission clocks give current arrivals half the batch;
+			// oldest eligible work retains the other half. Mutable retry deadlines
+			// cannot make a large historical backlog starve live visibility.
+			query = `WITH oldest AS (
+ SELECT id,data FROM log_records WHERE workspace_id=$1 AND kind=$2 AND data->>'state'=ANY($3::text[]) AND (data->>'due_at')::timestamptz<=$5 AND (data->>'state'<>'staged' OR (data->>'created_at')::timestamptz<=$5-interval '30 seconds') ORDER BY (data->>'due_at')::timestamptz,id LIMIT $4/2
+), recent AS (
+ SELECT id,data FROM log_records WHERE workspace_id=$1 AND kind=$2 AND data->>'state'=ANY($3::text[]) AND (data->>'due_at')::timestamptz<=$5 AND (data->>'state'<>'staged' OR (data->>'created_at')::timestamptz<=$5-interval '30 seconds') AND id NOT IN (SELECT id FROM oldest) ORDER BY (data->>'created_at')::timestamptz DESC,id LIMIT $4-(SELECT count(*) FROM oldest)
+) SELECT data FROM oldest UNION ALL SELECT data FROM recent`
+		}
+		rows, err := t.sql.Query(ctx, query, t.WS, kind, map[string][]string{"receipt": {"staged", "accepted", "indexing"}, "rule": {"enabled"}}[kind], limit, t.now)
 		if err != nil {
 			return nil, err
 		}
@@ -54,7 +65,15 @@ func (t *Tx) logWork(ctx context.Context, kind string, limit int) ([]Object, err
 		}
 		return Str(out[i], "due_at") < Str(out[j], "due_at")
 	})
-	if len(out) > limit {
+	if kind == "receipt" && limit > 1 && len(out) > limit {
+		older := append([]Object(nil), out[:limit/2]...)
+		recent := append([]Object(nil), out[limit/2:]...)
+		sort.Slice(recent, func(i, j int) bool {
+			if Str(recent[i], "created_at") == Str(recent[j], "created_at") { return Str(recent[i], "id") < Str(recent[j], "id") }
+			return Str(recent[i], "created_at") > Str(recent[j], "created_at")
+		})
+		out = append(older, recent[:limit-len(older)]...)
+	} else if len(out) > limit {
 		out = out[:limit]
 	}
 	return out, nil

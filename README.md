@@ -100,7 +100,7 @@ make dev
 
 Open **<http://127.0.0.1:9258>**. The launcher creates a local PostgreSQL database, builds the API, starts its development workers and launches the console.
 
-Development credentials are stored in `.local/dev-credentials.json`; the test reviewer account is stored in `.local/dev-reviewer-credentials.json`. These are private generated files, not credentials to commit or share. This profile uses labeled synthetic training data and local password authentication. Keep it on loopback; use the HTTPS/OIDC commissioning procedure for an installed environment.
+Development credentials are stored in `.local/dev-credentials.json`; the test reviewer account is stored in `.local/dev-reviewer-credentials.json`. These are private generated files, not credentials to commit or share. This profile uses local password authentication and starts without synthetic data. Keep it on loopback; use the HTTPS/OIDC commissioning procedure for an installed environment. Existing identifiable bootstrap fixtures can be inspected with `python3 scripts/remove-local-demo.py` and removed with `--apply`; the helper retains a private pre-removal database archive and refuses unknown dependencies.
 
 Stop the launcher with `Ctrl+C`. See [development and commissioning](docs/DEVELOPMENT.md) for database selection, the two-account review flow and service configuration.
 

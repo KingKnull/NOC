@@ -268,3 +268,26 @@ The crash runner uses a private task `/dev/shm` compilation directory and preser
 stopped state under the workspace-owned lab. Certificate/receipt fixtures cannot
 qualify installed central/store operations. Preserve source archives and private
 keys/spools; compressed test binaries require decoded-hash verification on restore.
+
+## Approved configuration cache recovery
+
+[Configuration evidence](../reports/SENTINEL-APPROVED-CONFIGURATION.md) records
+issuer signatures, online legacy adoption, disconnected signed-cache restart and
+independent publication recovery. Identity loading inspects a candidate without
+applying it; collector/local-policy validation precedes promotion. Preserve unknown
+candidates and exact prior state. See [deployment](DEPLOYMENT.md) and
+[transport](TRANSPORT.md) for upgrade/downgrade behavior.
+
+```bash
+python3 scripts/run-sentinel-configuration-crashes.py \
+  --name sentinel-configuration-new-crashes --go /path/to/go --disposable-lab
+python3 scripts/run-sentinel-storage-pressure.py \
+  --name sentinel-configuration-new-kernel --go /path/to/go \
+  --mode configuration-kernel --disposable-tmpfs
+```
+
+Use unique evidence names, a non-root account, permitted disposable localhost
+listeners, the documented Go toolchain and the existing `python:3.11-slim` Docker
+image for kernel checks. Private workspace scratch and stopped-state evidence are
+retained. Component signatures/receipts and syscall overlays do not qualify
+installed SQL/stores, media loss, filesystem estate or production operation.

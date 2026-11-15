@@ -24,6 +24,7 @@ type LogRuntime struct {
 	IngestionRejected           atomic.Int64
 	RejectionCounterUnavailable atomic.Int64
 	Requests                    chan struct{}
+	TailRequests                chan struct{}
 }
 
 func logEnvInt(key string, fallback, min, max int64) (int64, error) {

@@ -3,7 +3,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { localLogsEnvironment, loadLocalLogs, privateDirectory, privateRead } from "./local-logs.mjs";
+import { localLogsEnvironment, localLogsGeneration, localHostHistory, loadLocalLogs, privateDirectory, privateRead } from "./local-logs.mjs";
 
 const { values } = parseArgs({ options: {
   "victorialogs-bin": { type: "string" },
@@ -32,7 +32,9 @@ if (present(runtime)) {
   console.log("Local Log Intelligence configuration already exists; retained keys, credentials and storage preserved.");
   process.exit(0);
 }
-if (present(password) !== present(key) || (!present(key) && ["data", "journal"].some((name) => readdirSync(resolve(directory, name)).length)))
+const storageDirectory = localLogsGeneration(local) || localHostHistory(local)?.directory || directory;
+for (const name of ["data", "journal"]) privateDirectory(resolve(storageDirectory, name));
+if (present(password) !== present(key) || (!present(key) && [directory, storageDirectory].some((location) => ["data", "journal"].some((name) => readdirSync(resolve(location, name)).length))))
   throw new Error("Incomplete retained log credentials or existing data; recover the original key and password before configuring. No secrets replaced.");
 if (!present(key)) {
   const result = spawnSync(resolve(values["nocctl-bin"]), ["backup-keygen", "--output", key], { encoding: "utf8", timeout: 10000 });

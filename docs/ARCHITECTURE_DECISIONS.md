@@ -373,3 +373,34 @@ No new PKI/store/endpoint/dependency or production deployment. Old clients/cache
 need explicit upgrade/adoption; signing/cache implementation and qualification remain
 separate statuses. This is not endpoint runtime attestation or whole-state rollback
 proof.
+
+## ADR-029 — offline Sentinel release publisher and state-preserving Linux updates
+
+Accepted for implementation within the user-authorized installed/release increment.
+[Plan](plans/SENTINEL-INSTALLED-RELEASE.md). Use locally pinned offline Ed25519
+publisher trust, separate from enrollment/configuration issuers and telemetry keys.
+Sign a bounded canonical release manifest binding version, OS/architecture,
+payload hashes and explicit state compatibility. Verify every byte before package
+installation; never trust an embedded package key or accept unsigned fallback.
+Build Linux/Debian packages with least-privilege systemd configuration. Updates
+and explicit compatible rollback preserve identity, cache, keys and durable queues;
+release rollback grants no permission to delete or downgrade mutable state.
+No remote updater/API, new database or broker. Development signing keys and
+disposable package tests provide only their stated lab evidence. Production
+publisher provisioning, deployment and estate acceptance remain separate actions.
+
+## ADR-030 — bounded log operator analysis and live snapshots
+
+Accepted for the user-authorized [operator workspace](plans/LOG-OPERATOR-WORKSPACE.md).
+Extend existing authenticated logs routes with deterministic fingerprints and
+bounded SSE snapshots, and VictoriaLogs analytics with exact per-severity time
+buckets. Reuse current session/workspace/site authority, index and journal evidence
+acquisition. No new database, broker, PKI, editor or ML dependency. Patterns scan
+at most 5,000 unique indexed events with explicit completeness and rarity; live
+tail refreshes the newest 100 matches every two seconds with overflow disclosure,
+session/membership rechecks and five-minute reconnect boundaries. SSE is an
+operator view, not a durable collector receipt or lossless delivery contract.
+Freeze retains IDs; the existing audited original acquisition and SHA-256 manifest
+provides the preservation boundary. Existing routes/clients remain compatible;
+rollback removes the added views/routes without mutating retained data. Component,
+browser and installed evidence are recorded independently in the plan/task entry.

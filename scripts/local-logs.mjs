@@ -25,19 +25,37 @@ export function privateRead(path, maxBytes = 8192) {
 export function localLogsEnvironment(local) {
   const directory = resolve(local, "logs-dev");
   const history = localHostHistory(local);
+  const generation = localLogsGeneration(local);
   return {
     NOC_LOGS_URL: "http://127.0.0.1:9428",
     NOC_LOGS_ALLOWED_HOSTS: "127.0.0.1",
     NOC_LOGS_ALLOW_INTERNAL_HTTP: "1",
     NOC_LOGS_PASSWORD_FILE: resolve(directory, "password"),
     NOC_LOGS_STORAGE_KEY_FILE: resolve(directory, "storage-key"),
-    NOC_LOGS_SPOOL_DIR: resolve(history?.directory || directory, "journal"),
+    NOC_LOGS_SPOOL_DIR: resolve(generation || history?.directory || directory, "journal"),
     NOC_LOGS_SPOOL_MAX_BYTES: history ? "17179869184" : "1073741824",
     NOC_LOGS_SPOOL_MAX_EVENTS: history ? "1000000" : "100000",
     NOC_LOGS_DISK_RESERVE_BYTES: history ? "2147483648" : "268435456",
     NOC_LOGS_WORKSPACE_MAX_BYTES: history ? "17179869184" : "268435456",
     NOC_LOGS_WORKSPACE_MAX_EVENTS: history ? "1000000" : "25000",
   };
+}
+
+// An explicitly provisioned replacement store keeps unavailable original
+// ciphertext in its prior location. The native queue remains at its retained
+// host-history location and is never reset by a storage-generation change.
+export function localLogsGeneration(local) {
+  const directory = resolve(local, "logs-dev");
+  const path = resolve(directory, "storage-generation.json");
+  if (!existsSync(path)) return null;
+  const value = JSON.parse(privateRead(path));
+  if (Object.keys(value).sort().join(",") !== "directory,reason" ||
+      value.reason !== "original_key_unavailable" ||
+      typeof value.directory !== "string" ||
+      !/^generation-[0-9]{19}$/.test(value.directory.slice(directory.length + 1)) ||
+      resolve(value.directory) !== value.directory || !value.directory.startsWith(directory + "/"))
+    throw new Error("Invalid local log storage generation.");
+  return value.directory;
 }
 
 // Deployment-owned location; endpoint/UI configuration cannot change it.
@@ -56,7 +74,7 @@ export function loadLocalLogs(local) {
   const directory = resolve(local, "logs-dev");
   privateDirectory(directory);
   const history = localHostHistory(local);
-  const storageDirectory = history?.directory || directory;
+  const storageDirectory = localLogsGeneration(local) || history?.directory || directory;
   for (const path of [storageDirectory, resolve(storageDirectory, "data"), resolve(storageDirectory, "journal")]) privateDirectory(path);
   const expected = localLogsEnvironment(local);
   const configured = JSON.parse(privateRead(resolve(directory, "runtime.json")));

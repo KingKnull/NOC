@@ -38,7 +38,13 @@ publication/recovery. Failed writes retain prior cache and explicit uncertainty;
 acknowledgment follows actual initialized activation, not candidate existence.
 
 Initial cache selection may be at or above enrollment revision. Signed cached state
-survives ordinary renewal while its issuer and asset binding remain the same. Local
+survives ordinary renewal while its issuer and asset binding remain the same.
+Renewed enrollment metadata carries the server's desired revision, which can exceed
+the independently applied revision. Only inspection/activation of an existing signed
+cache may verify below that metadata after validated certificate-history renewal;
+fresh selection keeps the floor, and exact-prior/increasing-revision publication
+continues to reject rollback. Legacy unsigned adoption still requires an online exact
+approved lookup. Local
 whole-directory rollback or a compromised issuer requires independent control-plane/
 recovery checks and is not prevented by a local HMAC. Test bounded component crypto,
 native/API behavior, kernel/crash recovery separately from installed production gates.

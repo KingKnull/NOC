@@ -163,3 +163,36 @@ def add_operator_api(contract):
                                "and bucket_seconds metadata. The explorer histogram must match the search snapshot "
                                "and reject incomplete counts or mismatched context. Returned-page field statistics "
                                "describe that page only; they are not query-wide field aggregates.")
+
+    severity = obj({"timestamp": clock, "severity": {"enum": ["emergency", "alert", "critical", "error", "warning", "notice", "info", "debug", "unknown"]}, "count": {"type": "integer", "minimum": 0}})
+    media["schema"]["properties"]["severity_timeline"] = {"type": "array", "maxItems": 4518, "items": severity}
+    overview["description"] += " Severity buckets reconcile with each independent total bucket. Detection markers in the UI reference only returned events in the visible metadata page."
+    schemas["LogPattern"] = obj({
+        "id": {"type": "string", "pattern": "^[a-f0-9]{64}$"}, "template": string(16384), "application": string(256),
+        "count": {"type": "integer", "minimum": 1, "maximum": 5000}, "rarity_bits": {"type": "number", "minimum": 0},
+        "event_ids": {"type": "array", "maxItems": 5, "items": uuid},
+        "timeline": {"type": "array", "minItems": 24, "maxItems": 24, "items": {"type": "integer", "minimum": 0}},
+    })
+    schemas["LogPatterns"] = obj({
+        "items": {"type": "array", "maxItems": 5000, "items": ref("LogPattern")}, "examined": {"type": "integer", "minimum": 0, "maximum": 5000},
+        "complete": {"type": "boolean"}, "as_of": clock, "query": ref("LogExplorerAnalyticsQuery"),
+        "method": {"const": "fixed_lexical_fingerprint_v1"}, "limit": {"const": 5000}, "rarity_basis": string(256),
+    })
+    # Pattern query bindings have no histogram bucket size.
+    schemas["LogPatternQuery"] = deepcopy(schemas["LogExplorerAnalyticsQuery"])
+    del schemas["LogPatternQuery"]["properties"]["bucket_seconds"]
+    schemas["LogPatternQuery"]["required"].remove("bucket_seconds")
+    schemas["LogPatterns"]["properties"]["query"] = ref("LogPatternQuery")
+    search = paths["/api/v1/workspaces/{ws}/logs/search"]["get"]
+    patterns = deepcopy(search)
+    patterns["operationId"] = "logsPatterns"
+    patterns["description"] = "Deterministic fixed lexical fingerprints for at most 5,000 unique indexed events / 25 pages under 15 seconds. No page cursor. Completeness and frequency-derived rarity describe only examined events; not ML or a historical anomaly score. Current authority is rechecked before output."
+    patterns["parameters"] = [p for p in patterns.get("parameters", []) if p["name"] not in {"cursor", "format", "saved_search_id"}]
+    patterns["responses"]["200"] = {"description": "Scoped bounded pattern scan", "content": {"application/json": {"schema": ref("LogPatterns")}}}
+    paths["/api/v1/workspaces/{ws}/logs/patterns"] = {"get": patterns}
+    paths["/api/v1/workspaces/{ws}/logs/tail"] = {"get": {
+        "operationId": "logsTail", "tags": ["logs"], "security": [{"session": []}],
+        "description": "Authenticated SSE snapshot event every 2 seconds with newest 100 query matches, overflow, completeness, as_of and q/hours/case_sensitive bindings. Five-minute connections, independent 2-stream concurrency bound, session and current membership/site rechecks before every output; no durable resume or lossless claim. Raw originals excluded. Client reconnects with backoff; freeze uses existing audited original-evidence acquisition.",
+        "parameters": [{"name": "ws", "in": "path", "required": True, "schema": uuid}, {"name": "hours", "in": "query", "required": True, "schema": {"type": "integer", "minimum": 1, "maximum": 744}}, {"name": "q", "in": "query", "schema": string(4096)}, {"name": "case_sensitive", "in": "query", "schema": {"type": "boolean"}}],
+        "responses": {"200": {"description": "SSE snapshot data is JSON: events (up to 100 normalized events), as_of, complete, overflow, limit=100, query={q,hours,case_sensitive}.", "content": {"text/event-stream": {"schema": {"type": "string"}}}}, **{str(code): {"description": description} for code, description in [(400,"Invalid query"),(401,"Session required"),(403,"Scope denied"),(409,"Workspace paused"),(429,"Two live streams already active"),(503,"Log index unavailable")]}}}
+    }

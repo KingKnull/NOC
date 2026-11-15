@@ -78,6 +78,33 @@ Application source changes and untracked implementation work were already presen
 
 ## Active work and next executable action
 
+[Approved configuration recovery](reports/SENTINEL-APPROVED-CONFIGURATION.md)
+now completes ADR-028's component increment: signed native responses, online
+legacy adoption, independent publication/recovery and retained cache continuity
+when renewal advertises a newer desired revision. Frozen790 native/128 API race
+events pass with nine/16 named exclusions;36 SIGKILL and14 kernel ENOSPC cases
+pass with zero skips; scoped vet/build/API/evidence checks pass. Implementation
+`IMPLEMENTED`, scoped verification `PASSED`, qualification `UNQUALIFIED` for
+installed/production operation, blocker `NONE`. Full Sentinel/platform remains
+unfinished. Next: installed non-owner PostgreSQL/native-process signed/legacy
+configuration, applied high-water and renewal-before-apply acceptance.
+
+The [bounded metric replay report](reports/SENTINEL-METRIC-REPLAY.md) closes
+SEN-REPLAY-001's scheduler/newest-source slice against frozen sources. Native349/
+platform76 race events pass with two/11 named exclusions; installed004 passes
+three events/zero skips through actual native/mTLS/non-owner PostgreSQL30/VM,
+preserving32 originals per case, fresh receipts before drain and <21MB native RSS.
+Full-backend001 separately fails compilation under workspace ENOSPC; the tool-
+approved disposable-cache reset preserves source/evidence/keys/spools. Fresh
+complete backend002 has finished `FAILED` (2172 pass/49 exclusions/six configuration
+fixture failures; vet/build pass). Corrected fixtures/current configuration tests
+pass separately in the scoped configuration capture; no full regression or later
+shared-source qualification is claimed. Task `IMPLEMENTED/PASSED/PILOT_VALIDATED` only within
+the bounded report; full ENG-002 remains `IN_PROGRESS/UNQUALIFIED`. Next: complete
+installed configuration acceptance, then deterministic security-event
+mapping/remaining estate/release/coordinated actual recovery gates. Preserve
+independently active configuration/publication and operator work.
+
 **ENG-002 — build the entire platform:** active, with agents explicitly authorized by the user. [Full build plan](plans/FULL-PLATFORM-BUILD.md) and [task.md](../task.md) retain the entire requirement/capability/release scope. Recovery integrity and bounded approved discovery have retained installed lab evidence. Native Linux system/process/service/probe scheduling, encrypted outbox and direct mTLS/enrollment/configuration/receipt source now exist; central installed verification is underway. The [native console/listener runbook](sentinel/DEPLOYMENT.md), [discovery report](reports/NETWORK-DISCOVERY-VERIFICATION.md) and [native component ledgers](sentinel/README.md) distinguish their exact scope. Remaining families, certificate renewal, unified logs, packaging/updates, enterprise workflows and production gates remain required.
 
 Frontend typing,162 tests and eight hydrated native-console fixture checks passed. Python regression ran364 tests with122 skips, exit0; skips are not verification. Full backend suite, vet and seven-binary/frontend build passed in their recorded snapshots. Frozen schema027 native installed acceptance passed15 test events/0 skips using actual PostgreSQL17 and VictoriaMetrics1.154.0; [the retained report](reports/NATIVE-DISCOVERY-INTEGRATION.md) separates exact originals, receipts, query values and later request-budget regressions. Subsequent certificate028 source has its own pending qualification. The NET-001 catalogue remains partial, with broad supported-estate/protocol/identity and production acceptance still open.

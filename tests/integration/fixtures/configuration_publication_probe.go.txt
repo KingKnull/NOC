@@ -1,0 +1,63 @@
+package sentinel
+
+// Frozen test-only real syscall probe. The retained approval is a component CA
+// fixture; it grants no actual installed backend, storage or production qualification.
+import("bufio";"bytes";"encoding/json";"fmt";"os";"os/exec";"path/filepath";"reflect";"strings";"syscall";"testing";"time";"gopkg.in/yaml.v3";"noc.local/platform/internal/spoolpublish")
+
+func TestConfigurationPublicationChild(t *testing.T){
+ if os.Getenv("ATLAS_CONFIGURATION_CHILD")!="isolated-lab-v1"{t.Fatal("owned runner required")};var cp ControlPlaneConfig
+ if err:=yaml.Unmarshal([]byte(os.Getenv("ATLAS_CONFIGURATION_CONFIG")),&cp);err!=nil{t.Fatal(err)}
+ i,err:=LoadIdentity(cp);if err!=nil{t.Fatal(err)};defer i.Close()
+ raw,err:=readSafeFile(os.Getenv("ATLAS_CONFIGURATION_INPUT"),MaxApprovedConfigurationBytes,true);if err!=nil{t.Fatal(err)}
+ var approval ConfigurationResponse;if err=DecodeStrictJSON(raw,&approval,MaxApprovedConfigurationBytes);err!=nil{t.Fatal(err)}
+ state,err:=inspectConfigurationCache(cp,i);if err!=nil{t.Fatal(err)}
+ if state.candidate!=nil {approval=state.response}
+ if err=saveApprovedConfiguration(cp,i,approval,state.raw);err!=nil{t.Fatal(err)}
+}
+func TestConfigurationPublicationBoundaries(t *testing.T){
+ root:=os.Getenv("ATLAS_CONFIGURATION_STATES");if !safeAbsolute(root)||os.Getenv("ATLAS_CONFIGURATION_LAB")!="isolated-lab-v1"{t.Fatal("owned private runner required")}
+ phases:=map[string][]string{"initial":{"before_write","partial","written","synced","linked","directory_synced"}}
+ for _,stage:=range []string{"replace","legacy"}{phases[stage]=[]string{"before_write","partial","written","synced","linked","prepared_directory_synced","before_commit","committed","commit_directory_synced"};phases["recovery_"+stage]=[]string{"before_commit","committed","commit_directory_synced"};phases["duplicate_"+stage]=phases["recovery_"+stage]}
+ for _,stage:=range []string{"initial","replace","legacy","recovery_replace","recovery_legacy","duplicate_replace","duplicate_legacy"}{for _,phase:=range phases[stage]{t.Run(stage+"_"+phase,func(t *testing.T){
+  dir:=filepath.Join(root,stage+"_"+phase);if err:=os.Mkdir(dir,0700);err!=nil{t.Fatal(err)}
+  f:=newTLSFixture(t);c,i:=f.enrolledClient(t);c.Close();original:=f.config.IdentityDirectory;i.Close()
+  f.config.IdentityDirectory=filepath.Join(dir,"identity");if err:=os.Mkdir(f.config.IdentityDirectory,0700);err!=nil{t.Fatal(err)}
+  entries,err:=os.ReadDir(original);if err!=nil{t.Fatal(err)};for _,entry:=range entries{raw,e:=os.ReadFile(filepath.Join(original,entry.Name()));if e!=nil{t.Fatal(e)};if e=os.WriteFile(filepath.Join(f.config.IdentityDirectory,entry.Name()),raw,0600);e!=nil{t.Fatal(e)}}
+  f.config.ServerCAFile=filepath.Join(dir,"server-ca.pem");if err=os.WriteFile(f.config.ServerCAFile,[]byte(f.caPEM),0600);err!=nil{t.Fatal(err)}
+  i,err=LoadIdentity(f.config);if err!=nil{t.Fatal(err)};t.Cleanup(func(){i.Close()})
+  domain:=strings.TrimPrefix(strings.TrimPrefix(stage,"recovery_"),"duplicate_");revision:="2";if domain!="replace"{revision="1"}
+  approval:=fixtureApproval(t,f,i,revision);raw,err:=approvedConfigurationBytes(approval);if err!=nil{t.Fatal(err)}
+  if domain=="replace"{if err=saveApprovedConfiguration(f.config,i,fixtureApproval(t,f,i,"1"),nil);err!=nil{t.Fatal(err)}}
+  if domain=="legacy"{if err=anonymousPrivateWrite(i.directory,"applied.yaml",[]byte(minimalConfig));err!=nil{t.Fatal(err)}}
+  if strings.HasPrefix(stage,"recovery_")||strings.HasPrefix(stage,"duplicate_"){
+   prior,e:=readPrivateAt(i.directory,"applied.yaml",MaxApprovedConfigurationBytes);if e!=nil{t.Fatal(e)};key,binding,e:=configurationPublicationAuthority(f.config,i);if e!=nil{t.Fatal(e)}
+   if _,e=spoolpublish.Prepare(i.directory,"applied.yaml",prior,raw,key,binding,MaxApprovedConfigurationBytes);e!=nil{t.Fatal(e)}
+   if strings.HasPrefix(stage,"duplicate_"){if e=os.WriteFile(filepath.Join(f.config.IdentityDirectory,"applied.yaml"),raw,0600);e!=nil{t.Fatal(e)}}
+  }
+  before:=checkpointSnapshot(t,f.config.IdentityDirectory)
+  input:=filepath.Join(dir,"input.json");if err=os.WriteFile(input,raw,0600);err!=nil{t.Fatal(err)}
+  config,err:=yaml.Marshal(f.config);if err!=nil{t.Fatal(err)};i.Close()
+  cmd:=exec.Command(os.Args[0],"-test.run=^TestConfigurationPublicationChild$","-test.timeout=20s");cmd.Env=append(os.Environ(),"ATLAS_CONFIGURATION_CHILD=isolated-lab-v1","ATLAS_CONFIGURATION_CONFIG="+string(config),"ATLAS_CONFIGURATION_INPUT="+input,"ATLAS_CONFIGURATION_TARGET="+stage,"ATLAS_CONFIGURATION_PHASE="+phase)
+  pipe,err:=cmd.StdoutPipe();if err!=nil{t.Fatal(err)};var stderr bytes.Buffer;cmd.Stderr=&stderr;if err=cmd.Start();err!=nil{t.Fatal(err)}
+  waited:=false;defer func(){if !waited{cmd.Process.Kill();cmd.Wait()}}();paused:=make(chan string,1);drained:=make(chan struct{});var output []string
+  go func(){defer close(drained);scanner:=bufio.NewScanner(pipe);for scanner.Scan(){output=append(output,scanner.Text());if strings.HasPrefix(scanner.Text(),"CONFIGURATION_PAUSED "){paused<-scanner.Text()}}}()
+  select{case marker:=<-paused:if marker!="CONFIGURATION_PAUSED "+stage+" "+phase{t.Fatal("wrong boundary",marker)};case <-drained:err=cmd.Wait();waited=true;t.Fatal("early child exit",err,stderr.String(),strings.Join(output,"\n"));case <-time.After(8*time.Second):t.Fatal("missing writer boundary")}
+  stopped:=false;deadline:=time.Now().Add(time.Second);for time.Now().Before(deadline){data,e:=os.ReadFile(fmt.Sprintf("/proc/%d/status",cmd.Process.Pid));if e!=nil{t.Fatal(e)};if strings.Contains(string(data),"\nState:\tT"){stopped=true;break};time.Sleep(time.Millisecond)};if !stopped{t.Fatal("writer not stopped")}
+  snapshot:=checkpointSnapshot(t,f.config.IdentityDirectory);copyDir:=filepath.Join(dir,"stopped");if err=os.Mkdir(copyDir,0700);err!=nil{t.Fatal(err)};for name:=range snapshot{data,e:=os.ReadFile(filepath.Join(f.config.IdentityDirectory,name));if e!=nil{t.Fatal(e)};if e=os.WriteFile(filepath.Join(copyDir,name),data,0600);e!=nil{t.Fatal(e)}}
+  if err=cmd.Process.Kill();err!=nil{t.Fatal(err)};err=cmd.Wait();waited=true;<-drained;exit,ok:=err.(*exec.ExitError);if !ok{t.Fatal("missing killed exit",err)};status,ok:=exit.Sys().(syscall.WaitStatus);if !ok||!status.Signaled()||status.Signal()!=syscall.SIGKILL{t.Fatal("wrong failure signal",err)}
+  if !reflect.DeepEqual(snapshot,checkpointSnapshot(t,f.config.IdentityDirectory)){t.Fatal("stopped files changed after reap")}
+  published:=phase=="committed"||phase=="commit_directory_synced"||strings.HasPrefix(stage,"duplicate_")||domain=="initial"&&(phase=="linked"||phase=="directory_synced")
+  if published {if snapshot["applied.yaml"]!=PayloadSHA256(raw){t.Fatal("published cache differs from exact approval")}} else if snapshot["applied.yaml"]!=before["applied.yaml"] {t.Fatal("uncommitted writer changed prior cache")}
+  for name,hash:=range before{if name=="applied.yaml"||strings.HasPrefix(name,spoolpublish.Prefix){continue};if snapshot[name]!=hash{t.Fatal("identity/prior file changed",name)}}
+  current,err:=LoadIdentity(f.config);if err!=nil{t.Fatal("restart failed",err)}
+  inspected:=checkpointSnapshot(t,f.config.IdentityDirectory);if !reflect.DeepEqual(snapshot,inspected){t.Fatal("identity loading promoted cache")}
+  state,err:=inspectConfigurationCache(f.config,current);if err!=nil{t.Fatal(err)}
+  if state.candidate!=nil {if !bytes.Equal(state.candidate.Bytes(),raw){t.Fatal("approval candidate changed")};approval=state.response}
+  if err=saveApprovedConfiguration(f.config,current,approval,state.raw);err!=nil{t.Fatal(err)}
+  finalRaw,err:=readPrivateAt(current.directory,"applied.yaml",MaxApprovedConfigurationBytes);if err!=nil||!bytes.Equal(finalRaw,raw){t.Fatal("approved artifact changed",err)}
+  current.Close();stable:=checkpointSnapshot(t,f.config.IdentityDirectory);current,err=LoadIdentity(f.config);if err!=nil{t.Fatal(err)}
+  state,err=inspectConfigurationCache(f.config,current);if err!=nil||state.candidate!=nil||state.legacy||state.response.Revision!=revision{t.Fatal("unstable final cache",err)}
+  if err=saveApprovedConfiguration(f.config,current,state.response,state.raw);err!=nil{t.Fatal(err)};current.Close();if !reflect.DeepEqual(stable,checkpointSnapshot(t,f.config.IdentityDirectory)){t.Fatal("second restart unstable")}
+  result:=map[string]any{"target":stage,"phase":phase,"signal":"SIGKILL","writer_reaped":true,"stopped_state_confirmed":true,"stopped_files_unchanged":true,"durable_prior_preserved":true,"identity_preserved":true,"approval_preserved":true,"restart_stable":true,"stopped_sha256":snapshot,"final_sha256":stable,"receipt_scope":"component_fixture"};data,err:=json.Marshal(result);if err!=nil{t.Fatal(err)};fmt.Println("CONFIGURATION_CASE "+string(data))
+ })}}
+}

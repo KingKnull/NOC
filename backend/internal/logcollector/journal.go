@@ -6,10 +6,14 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"syscall"
 	"time"
+
+	"noc.local/platform/internal/localexec"
 )
 
 type JournalInput struct {
@@ -21,8 +25,9 @@ type JournalInput struct {
 	JournalctlPath string   `json:"journalctl_path" yaml:"journalctl_path"`
 }
 type JournalReader struct {
-	Input JournalInput
-	Store *Store
+	Input   JournalInput
+	Store   *Store
+	command func(context.Context, []string) (*exec.Cmd, io.Closer, error)
 }
 
 var unitPattern = regexp.MustCompile(`^[A-Za-z0-9_.@:-]{1,256}$`)
@@ -39,7 +44,18 @@ func NewJournalReader(store *Store, input JournalInput) (*JournalReader, error) 
 			return nil, errors.New("journal_unit_invalid")
 		}
 	}
-	return &JournalReader{Input: input, Store: store}, nil
+	r := &JournalReader{Input: input, Store: store}
+	r.command = func(ctx context.Context, args []string) (*exec.Cmd, io.Closer, error) {
+		file, err := localexec.OpenTrustedELF(r.Input.JournalctlPath)
+		if err != nil {
+			return nil, nil, err
+		}
+		command := exec.CommandContext(ctx, "/proc/self/fd/3", args...)
+		command.Args[0] = r.Input.JournalctlPath
+		command.ExtraFiles = []*os.File{file}
+		return command, file, nil
+	}
+	return r, nil
 }
 
 func (r *JournalReader) Poll(ctx context.Context, budget int) (count int, pollErr error) {
@@ -87,7 +103,24 @@ func (r *JournalReader) Poll(ctx context.Context, budget int) (count int, pollEr
 	}
 	processCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	command := exec.CommandContext(processCtx, r.Input.JournalctlPath, args...)
+	command, helper, err := r.command(processCtx, args)
+	if err != nil {
+		return 0, errors.New("journal_helper_untrusted_or_unavailable")
+	}
+	defer helper.Close()
+	command.Env = []string{"PATH=/usr/bin:/bin", "LANG=C", "LC_ALL=C", "SYSTEMD_PAGER=", "SYSTEMD_COLORS=0"}
+	command.SysProcAttr = &syscall.SysProcAttr{Setpgid: true, Pdeathsig: syscall.SIGKILL}
+	command.Cancel = func() error {
+		if command.Process == nil {
+			return os.ErrProcessDone
+		}
+		err := syscall.Kill(-command.Process.Pid, syscall.SIGKILL)
+		if errors.Is(err, syscall.ESRCH) {
+			return os.ErrProcessDone
+		}
+		return err
+	}
+	command.WaitDelay = 200 * time.Millisecond
 	stdout, err := command.StdoutPipe()
 	if err != nil {
 		return 0, errors.New("journal_process_unavailable")
@@ -97,8 +130,8 @@ func (r *JournalReader) Poll(ctx context.Context, budget int) (count int, pollEr
 		return 0, errors.New("journal_process_unavailable")
 	}
 	defer func() {
-		if command.Process != nil {
-			command.Process.Kill()
+		if command.ProcessState == nil {
+			stopJournal(command)
 		}
 	}()
 	scanner := bufio.NewScanner(stdout)
@@ -109,25 +142,21 @@ func (r *JournalReader) Poll(ctx context.Context, budget int) (count int, pollEr
 			continue
 		}
 		if len(line)+1 > MaxEventBytes {
-			command.Process.Kill()
-			command.Wait()
+			stopJournal(command)
 			return count, ErrOversized
 		}
 		var record map[string]json.RawMessage
 		if err = StrictJSON(line, &record); err != nil {
-			command.Process.Kill()
-			command.Wait()
+			stopJournal(command)
 			return count, errors.New("journal_record_invalid")
 		}
 		var cursor, boot string
 		if json.Unmarshal(record["__CURSOR"], &cursor) != nil || cursor == "" || len(cursor) > 2048 || json.Unmarshal(record["_BOOT_ID"], &boot) != nil || len(boot) > 128 {
-			command.Process.Kill()
-			command.Wait()
+			stopJournal(command)
 			return count, errors.New("journal_cursor_or_boot_unavailable")
 		}
 		if cursor == p.Cursor {
-			command.Process.Kill()
-			command.Wait()
+			stopJournal(command)
 			return count, errors.New("journal_cursor_not_advancing")
 		}
 		next := p
@@ -136,21 +165,18 @@ func (r *JournalReader) Poll(ctx context.Context, budget int) (count int, pollEr
 		next.Offset++
 		raw := append(append([]byte{}, line...), '\n')
 		if _, err = r.Store.Enqueue(ctx, raw, next, p.Offset, false, "", r.Input.Mode); err != nil {
-			command.Process.Kill()
-			command.Wait()
+			stopJournal(command)
 			return count, err
 		}
 		p = next
 		count++
 	}
 	if count == budget {
-		command.Process.Kill()
-		command.Wait()
+		stopJournal(command)
 		return count, nil
 	}
 	if err = scanner.Err(); err != nil {
-		command.Process.Kill()
-		command.Wait()
+		stopJournal(command)
 		if errors.Is(err, bufio.ErrTooLong) {
 			return count, ErrOversized
 		}
@@ -160,4 +186,11 @@ func (r *JournalReader) Poll(ctx context.Context, budget int) (count int, pollEr
 		return count, errors.New("journal_cursor_unavailable_or_collection_denied")
 	}
 	return count, nil
+}
+
+func stopJournal(command *exec.Cmd) {
+	if command.Process != nil {
+		_ = syscall.Kill(-command.Process.Pid, syscall.SIGKILL)
+		_ = command.Wait()
+	}
 }

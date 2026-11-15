@@ -196,7 +196,9 @@ try {
   env.NOC_DEV_MODE = "1";
   env.NOC_ADDR ||= "127.0.0.1:8728";
   env.NOC_PUBLIC_URL ||= "http://127.0.0.1:9258";
-  env.NOC_SEED_DEMO ||= "1";
+  // Ordinary development displays only commissioned or observed data. Training
+  // fixtures require a separately selected test environment.
+  env.NOC_SEED_DEMO = "0";
   env.NOC_RUN_WORKER ||= "1";
   mkdirSync(resolve(root, "bin"), { recursive: true });
   run(
@@ -244,7 +246,15 @@ try {
       try {
         await waitLocalAPI();
         if (!stopping) {
-          launch(sentinel.binary, ["run", "--config", sentinel.config], { stdio: ["ignore", "ignore", "inherit"] });
+          const nativeLog = openPrivateAPILog(resolve(sentinel.directory, "native.log"));
+          const native = launch(sentinel.binary, ["run", "--config", sentinel.config], { stdio: ["ignore", "pipe", "pipe"] });
+          for (const stream of [native.stdout, native.stderr]) {
+            stream.on("data", (chunk) => {
+              try { nativeLog.write(chunk); }
+              catch (error) { console.error(error.message); shutdown(1); }
+            });
+          }
+          native.once("close", () => { try { nativeLog.close(); } catch (error) { console.error(error.message); shutdown(1); } });
           console.log("Local Sentinel process starting for enrolled log collection.");
         }
       } catch (error) { console.error(error.message); shutdown(1); }
