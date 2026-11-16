@@ -82,8 +82,8 @@ export function IncidentOutcomePanel({ incident, actorId, canWrite, canApprove, 
       <div><dt>Review status</dt><dd>{!currentRecord ? "Previous response episode" : !currentScope ? "Current signal scope requires review" : recorded === "approved" ? "Independently approved evidence" : "Proposed · independent review pending"}</dd></div>
       <div><dt>Outcome time</dt><dd><bdi className="technical-value" dir="ltr">{dateLabel(value(incident, field(outcome, "occurred_at")), true)}</bdi></dd></div>
       <div><dt>Evidence basis</dt><dd>{value(incident, field(outcome, "basis")).replaceAll("_", " ")}</dd></div>
-      <div><dt>Proposed by</dt><dd><bdi dir="ltr">{value(incident, field(outcome, "requested_by"))}</bdi></dd></div>
-      {!!value(incident, field(outcome, "approved_by")) && <div><dt>Approved by</dt><dd><bdi dir="ltr">{value(incident, field(outcome, "approved_by"))}</bdi></dd></div>}
+      <div><dt>Proposed by</dt><dd><bdi className="technical-value" dir="ltr">{value(incident, field(outcome, "requested_by"))}</bdi></dd></div>
+      {!!value(incident, field(outcome, "approved_by")) && <div><dt>Approved by</dt><dd><bdi className="technical-value" dir="ltr">{value(incident, field(outcome, "approved_by"))}</bdi></dd></div>}
     </dl> : <p>No {outcome} outcome review recorded.</p>}
     {recorded && <p className="pre-wrap">{value(incident, field(outcome, "evidence")) || "Evidence is restricted or unavailable to your current role."}</p>}
     {error && <p className="error-banner" role="alert">{error}</p>}

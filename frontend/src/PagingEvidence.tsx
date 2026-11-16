@@ -71,7 +71,7 @@ export function PagingEvidenceView({ data }: { data: PagingEvidenceResult }) {
       {!!event.delivery_id && <code>{event.delivery_id}</code>}
       {!!event.attempts && <small>Local claim {event.attempts}{event.generation ? ` · generation ${event.generation}` : ""}</small>}
       {!!event.send_result && <span>{event.send_result === "accepted" ? "Gateway request accepted" : event.send_result === "unconfirmed" ? "Gateway acceptance unconfirmed" : "Gateway result not yet observed"}</span>}
-      {event.action === "notification.callback" && <><span>Gateway reports {event.state || "an unspecified state"} · {event.disposition || "Disposition not recorded"}</span><small>Source time: <EvidenceTime at={event.occurred_at} /> · version {event.state_version}</small>{event.callback_id && <small>Callback reference: <bdi dir="ltr">{event.callback_id}</bdi></small>}</>}
+      {event.action === "notification.callback" && <><span>Gateway reports {event.state || "an unspecified state"} · {event.disposition || "Disposition not recorded"}</span><small>Source time: <EvidenceTime at={event.occurred_at} /> · version {event.state_version}</small>{event.callback_id && <small>Callback reference: <bdi className="technical-value" dir="ltr">{event.callback_id}</bdi></small>}</>}
       {!!event.recipient_name && <small>Recorded recipient: {event.recipient_name}</small>}
       {!!event.source && <small>Acknowledgement source: {event.source}</small>}
     </li>)}</ol>

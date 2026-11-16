@@ -7,7 +7,7 @@ export function DashboardFreshness({ summary, now, connection, refreshing = fals
   const retained = summary.workspace_state !== "active" || connection === "paused";
   const label = retained ? "Retained workspace records" : paused ? "Automatic reads paused · retained snapshot" : freshness === "stale" ? "Snapshot is stale" : freshness === "unverified" ? "Snapshot clock needs validation" : refreshing ? "Refreshing priorities" : "Snapshot recently refreshed";
   return <div className={`dashboard-freshness ${retained || paused || freshness !== "current" || connection !== "live" ? "uncertain" : ""}`} role="status">
-    <strong>{label}</strong><span>Snapshot <bdi dir="ltr">{dateLabel(summary.as_of, true)}</bdi></span><span>{connection === "live" ? "Live update stream connected" : connection === "connecting" ? "Connecting update stream" : connection === "paused" ? "Live updates paused" : "Live update stream disconnected"}</span>
+    <strong>{label}</strong><span>Snapshot <bdi className="technical-value" dir="ltr">{dateLabel(summary.as_of, true)}</bdi></span><span>{connection === "live" ? "Live update stream connected" : connection === "connecting" ? "Connecting update stream" : connection === "paused" ? "Live updates paused" : "Live update stream disconnected"}</span>
     <span>{summary.site_scope?.length ? `Permitted sites: ${summary.site_scope.join(", ")}` : "Permitted workspace scope"}</span>
   </div>;
 }
