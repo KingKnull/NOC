@@ -86,3 +86,28 @@ exclusive extraction. Initial one-timeline Linux-amd64/native-PG17 support is
 explicit and rejects unsupported links/tablespaces/layouts. Complete product
 archive/current-authority/physical review and operational commissioning remain
 required; a filesystem/proof increment cannot authorize production recovery.
+
+Publication-bound admission is a read-only continuation under the
+[admission/review plan](../plans/ROADMAP-PHYSICAL-ADMISSION.md). It requires all
+four authenticated base/archive/reference/inspection domains and their exact
+source/base/artifact sizes/native version/timeline/backup-consistency/retained-WAL/
+replay binding. Source/reference/target paths must be disjoint, with distinct
+captured directory/process identities. ReplayLSN records an end and may equal
+the exclusive retained-WAL end. The offline `physical-admission-check` rechecks
+retained ciphertext/inventory and both captured log prefixes, then publishes an
+unsigned `noc.physical-publication-check` with `fresh_review_required=true` and
+`release_supported=false`. It consumes no credential/private key and performs
+no decryption, live inspection or SQL mutation. Future physical review must
+re-authenticate the original inputs; this check is never its own trust root.
+Existing logical and standalone physical observation formats remain unchanged.
+Fresh current authority/content/holds/immutable originals and physical review
+require the remaining explicit format/transaction work in the plan; this bounded
+publication check does not satisfy or release that gate. No migration or runtime
+permission change is needed for the read-only increment.
+
+[The physical review supporting decision](PHYSICAL_RECOVERY_REVIEW.md) now
+defines a separate schema1 physical review domain and the complete original-row/
+current-authority contract. Its target admission locks the installation gate
+before comparison and quarantines in that same transaction, retaining a separate
+durable fence before later reconciliation. Format/design acceptance is not
+implementation or installed qualification; that remaining work stays open.

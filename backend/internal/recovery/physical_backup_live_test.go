@@ -45,19 +45,26 @@ func TestPhysicalWALLiveEncryptedBaseTimeNameTargetsCorruptionAndQuarantine(t *t
 		}
 	}
 	var settings struct {
-		Root               string         `json:"root"`
-		Evidence           string         `json:"evidence"`
-		Helper             string         `json:"helper"`
-		PGBin              string         `json:"pg_bin"`
-		Ports              map[string]int `json:"ports"`
-		Custody            string         `json:"custody_directory"`
-		CLI                string         `json:"cli"`
-		BaseCapture        bool           `json:"base_capture"`
-		ArchivePublication bool           `json:"archive_publication"`
+		Root                      string         `json:"root"`
+		Evidence                  string         `json:"evidence"`
+		Helper                    string         `json:"helper"`
+		PGBin                     string         `json:"pg_bin"`
+		Ports                     map[string]int `json:"ports"`
+		Custody                   string         `json:"custody_directory"`
+		CLI                       string         `json:"cli"`
+		BaseCapture               bool           `json:"base_capture"`
+		ArchivePublication        bool           `json:"archive_publication"`
+		ExpectedPostgreSQLVersion int            `json:"expected_postgresql_version"`
 	}
 	raw, err := os.ReadFile(os.Getenv("NOC_PITR_SETTINGS"))
 	check(err)
 	check(json.Unmarshal(raw, &settings))
+	if settings.ExpectedPostgreSQLVersion == 0 {
+		settings.ExpectedPostgreSQLVersion = 170011
+	}
+	if settings.ExpectedPostgreSQLVersion != 170011 && settings.ExpectedPostgreSQLVersion != 170012 {
+		activeTest.Fatal("explicit reviewed PostgreSQL patch profile required")
+	}
 	if filepath.Dir(settings.Root) != "/var/tmp" || !strings.HasPrefix(filepath.Base(settings.Root), "noc-pitr-") || settings.PGBin != "/usr/lib/postgresql/17/bin" || settings.Helper != filepath.Join(settings.Root, "source/scripts/pitr-lab-files.py") {
 		activeTest.Fatal("owned literal private launcher settings required")
 	}
@@ -171,12 +178,18 @@ func TestPhysicalWALLiveEncryptedBaseTimeNameTargetsCorruptionAndQuarantine(t *t
 	check(source.QueryRow(ctx, "SELECT current_setting('server_version_num')::integer,system_identifier::text FROM pg_control_system()").Scan(&serverVersion, &cluster))
 	check(source.QueryRow(ctx, "SELECT timeline_id FROM pg_control_checkpoint()").Scan(&timeline))
 	check(source.QueryRow(ctx, "SHOW data_checksums").Scan(&checksum))
-	if serverVersion != 170011 || checksum != "on" || timeline != 1 {
-		activeTest.Fatal("checksummed reviewed PostgreSQL17.11 original timeline required")
+	if serverVersion != settings.ExpectedPostgreSQLVersion || checksum != "on" || timeline != 1 {
+		activeTest.Fatal("checksummed explicit reviewed PostgreSQL patch/original timeline required")
 	}
 	owner, err := artifactID()
 	check(err)
 	execSQL(source, "INSERT INTO users(id,username,name,issuer,subject) VALUES($1,'pitr-fixture-person','PITR fixture person','local','pitr-fixture-person')", owner)
+	var checkpointOwner string
+	if os.Getenv("NOC_TEST_PHYSICAL_QUARANTINE") == "disposable-lab" {
+		checkpointOwner, err = artifactID()
+		check(err)
+		execSQL(source, "INSERT INTO users(id,username,name,issuer,subject) VALUES($1,'physical-fixture-admin','Physical fixture administrator','local','physical-fixture-admin')", checkpointOwner)
+	}
 	workspaces := []string{}
 	notes := []string{}
 	for i := 0; i < 2; i++ {
@@ -192,6 +205,9 @@ func TestPhysicalWALLiveEncryptedBaseTimeNameTargetsCorruptionAndQuarantine(t *t
 		check(err)
 		execSQL(source, "INSERT INTO workspaces(id,name) VALUES($1,$2)", ws, "PITR SQL fixture workspace "+strconv.Itoa(i))
 		execSQL(source, `INSERT INTO memberships(user_id,workspace_id,role,sites) VALUES($1,$2,'operator','["East"]')`, owner, ws)
+		if checkpointOwner != "" {
+			execSQL(source, `INSERT INTO memberships(user_id,workspace_id,role,sites) VALUES($1,$2,'admin','[]')`, checkpointOwner, ws)
+		}
 		execSQL(source, "INSERT INTO incidents(workspace_id,id,data,version) VALUES($1,$2,$3,1)", ws, incident, []byte(`{"summary":"Disposable point-in-time fixture","site":"East"}`))
 		execSQL(source, "INSERT INTO incident_updates(workspace_id,id,incident_id,author,audience,body) VALUES($1,$2,$3,'PITR fixture','restricted','Committed A original')", ws, note, incident)
 		execSQL(source, "INSERT INTO connectors(workspace_id,id,data,version) VALUES($1,$2,'{\"name\":\"PITR SQL fixture connector\",\"site\":\"East\"}',1)", ws, connector)
@@ -936,6 +952,34 @@ func TestPhysicalWALLiveEncryptedBaseTimeNameTargetsCorruptionAndQuarantine(t *t
 				_, err = verifiedInspection.Authenticated(reference)
 				check(err)
 				check(evidence.Write(filepath.Join(settings.Evidence, "proof-"+tc.name+"-inspection-manifest.json"), inspectionRaw))
+				if settings.ArchivePublication {
+					inputs := PhysicalAdmissionInputs{Base: productBase, Archive: archive, Reference: reference, Inspection: verifiedInspection}
+					bound, err := CheckPhysicalPublication(ctx, inputs, proofFiles, comparisonFiles)
+					check(err)
+					stage("proof-"+tc.name+"-publication-bound", bound)
+					// Both signatures remain valid and match each other, but a
+					// replay end beyond the authenticated archive must be refused.
+					outside := referenceSource
+					end, err := physicalLSN(archive.Payload.WAL.Range.EndLSN)
+					check(err)
+					outside.ReplayLSN = fmt.Sprintf("%X/%X", (end+1)>>32, (end+1)&0xffffffff)
+					raw, err := SealPhysicalReference(outside, privateKey, time.Now())
+					check(err)
+					outsideRef, err := VerifyPhysicalReference(raw, publicKey, evidence.Hash(raw), time.Now())
+					check(err)
+					outsideInspection := inspection
+					outsideInspection.ReplayLSN, outsideInspection.ReferenceSHA256 = outside.ReplayLSN, outsideRef.SHA256
+					raw, err = SealPhysicalInspection(outsideInspection, outsideRef, privateKey, time.Now())
+					check(err)
+					outsideTarget, err := VerifyPhysicalInspection(raw, publicKey, evidence.Hash(raw), outsideRef, time.Now())
+					check(err)
+					inputs.Reference, inputs.Inspection = outsideRef, outsideTarget
+					_, err = CheckPhysicalPublication(ctx, inputs, proofFiles, comparisonFiles)
+					if err == nil || !strings.Contains(err.Error(), "outside backup consistency/retained WAL bounds") {
+						t.Fatal("signed target beyond retained WAL was not specifically refused", err)
+					}
+					stage("proof-"+tc.name+"-publication-replay-denied", map[string]any{"signed_pair_matches": true, "replay_lsn": outside.ReplayLSN, "wal_end": archive.Payload.WAL.Range.EndLSN, "denied_before_retained_byte_check": true, "release_supported": false})
+				}
 				changedReference := referenceSource
 				changedReference.Data.Tables = append([]TableProof(nil), referenceSource.Data.Tables...)
 				changedReference.Data.Tables[0].SHA256 = strings.Repeat("f", 64)
@@ -1002,6 +1046,51 @@ func TestPhysicalWALLiveEncryptedBaseTimeNameTargetsCorruptionAndQuarantine(t *t
 					check(err)
 					targetVerifyArgs := append(append(cliFileArgs(comparisonFiles), trust...), "--manifest", targetManifestPath, "--key", inspectionPublicPath, "--expected-sha256", evidence.Hash(targetRaw))
 					cliRun(tc.name+"-target-verify", "physical-target-verify", targetVerifyArgs, true)
+					if settings.ArchivePublication {
+						trustInput := func(manifest, key, hash string) map[string]string {
+							return map[string]string{"manifest": manifest, "public_key": key, "expected_sha256": hash}
+						}
+						request := map[string]any{
+							"schema_version": 1, "kind": "noc.physical-admission-request",
+							"base":       trustInput(filepath.Join(settings.Evidence, "physical-base-manifest.json"), filepath.Join(settings.Evidence, "physical-base-public.pem"), productBase.SHA256),
+							"archive":    trustInput(archiveManifestPath, archivePublicPath, archive.SHA256),
+							"reference":  trustInput(refManifestPath, publicPath, cliReference.SHA256),
+							"inspection": trustInput(targetManifestPath, inspectionPublicPath, cliInspection.SHA256),
+							"bundle":     proofFiles.Bundle, "inventory": proofFiles.Inventory, "reference_log": proofFiles.RecoveryLog, "inspection_log": comparisonFiles.RecoveryLog,
+						}
+						requestPath, outputPath := prefix+"admission-request.json", prefix+"publication-check.json"
+						raw, err := evidence.Canonical(request)
+						check(err)
+						check(evidence.Write(requestPath, raw))
+						args := []string{"--request", requestPath, "--output", outputPath}
+						cliRun(tc.name+"-admission-check", "physical-admission-check", args, true)
+						original, err := evidence.Read(outputPath)
+						check(err)
+						var receipt PhysicalPublicationCheck
+						check(evidence.Strict(original, &receipt))
+						if !receipt.PublicationBound || !receipt.RetainedArtifactBytesVerified || !receipt.FreshReviewRequired || receipt.ReleaseSupported || receipt.ArchiveManifestSHA256 != archive.SHA256 || receipt.ReferenceManifestSHA256 != cliReference.SHA256 || receipt.InspectionManifestSHA256 != cliInspection.SHA256 {
+							t.Fatal("CLI publication admission misstated its exact scope", receipt)
+						}
+						cliRun(tc.name+"-admission-repeat-output-denied", "physical-admission-check", args, false)
+						after, err := evidence.Read(outputPath)
+						check(err)
+						if !bytes.Equal(original, after) {
+							t.Fatal("admission retry changed existing completion")
+						}
+						request["archive"] = trustInput(archiveManifestPath, archivePublicPath, strings.Repeat("f", 64))
+						request["bundle"] = filepath.Join(settings.Root, "absent-admission-bundle")
+						raw, err = evidence.Canonical(request)
+						check(err)
+						badRequest, badOutput := prefix+"admission-bad-trust-request.json", prefix+"admission-bad-trust-denied.json"
+						check(evidence.Write(badRequest, raw))
+						out := cliRun(tc.name+"-admission-trust-before-bytes-denied", "physical-admission-check", []string{"--request", badRequest, "--output", badOutput}, false)
+						if bytes.Contains(out, []byte("unavailable")) {
+							t.Fatal("admission read retained bundle before checking publication authority")
+						}
+						if _, err := os.Lstat(badOutput); !os.IsNotExist(err) {
+							t.Fatal("denied admission published a completion")
+						}
+					}
 					wrongInventory := prefix + "altered-inventory.json"
 					check(evidence.Write(wrongInventory, []byte("{\"altered\":true}")))
 					alteredArgs := append([]string{}, targetVerifyArgs...)
@@ -1081,6 +1170,13 @@ func TestPhysicalWALLiveEncryptedBaseTimeNameTargetsCorruptionAndQuarantine(t *t
 					stage("proof-manual-early-pause-denied", map[string]any{"actually_paused_before_c": true, "full_state_b": true, "configured_target_c_not_reached": true, "capture_denied": true})
 				}
 				stage("proof-"+tc.name+"-separate-signed-target", map[string]any{"reference_manifest_sha256": reference.SHA256, "inspection_manifest_sha256": verifiedInspection.SHA256, "reference": referenceSource, "inspection": inspection, "same_physical_cluster_and_database": true, "separate_directories_and_endpoints": true, "copied_log_denied": true, "wrong_target_settings_denied": true, "reachable_source_denied": true, "changed_signed_fingerprint_denied": true, "own_reference_inspection_denied": true, "production_release": false})
+				if os.Getenv("NOC_TEST_PHYSICAL_QUARANTINE") == "disposable-lab" {
+					if !settings.ArchivePublication {
+						t.Fatal("physical quarantine lab requires authenticated archive publication")
+					}
+					qualifyPhysicalQuarantine(activeTest, ctx, comparisonConn, comparisonDSN, settings.Evidence, tc.name,
+						PhysicalAdmissionInputs{Base: productBase, Archive: archive, Reference: reference, Inspection: verifiedInspection}, proofFiles, comparisonFiles)
+				}
 			}
 			if tc.name != "named" {
 				return

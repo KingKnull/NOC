@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -117,18 +116,11 @@ func TestLogWorkerBatchAndAmbiguousStorageRetry(t *testing.T) {
 	f.store.Clock = func() time.Time { return now }
 	backend := &logReliabilityBackend{logTestBackend: base, ambiguous: true}
 	f.s.Logs.Backend = backend
-	inputs := []Object{}
-	for i := 0; i < 25; i++ {
-		inputs = append(inputs, Object{"event_id": fmt.Sprint(i), "raw_message": "worker failure"})
-	}
-	w := logIngestTest(f, token, Object{"source_id": Str(source, "id"), "events": inputs})
-	if w.Code != 202 {
-		t.Fatal(w.Code, w.Body.String())
-	}
+	logCycleBacklog(t, f, source, token, 100)
 	if err := f.s.logCycle(context.Background(), CoreWorkspace); err != nil {
 		t.Fatal(err)
 	}
-	if backend.writes != 2 || backend.batchSizes[0] != logReceiptBatchSize || backend.batchSizes[1] != 5 || len(base.events) != 25 {
+	if backend.writes != 1 || backend.batchSizes[0] != 80 || len(base.events) != 80 {
 		t.Fatal(backend.writes, backend.batchSizes, len(base.events))
 	}
 	for _, event := range base.events {
@@ -147,7 +139,7 @@ func TestLogWorkerBatchAndAmbiguousStorageRetry(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if backend.writes != 4 || len(base.events) != 25 || f.s.Logs.Indexed.Load() != 25 {
+	if backend.writes != 3 || len(base.events) != 100 || f.s.Logs.Indexed.Load() != 100 {
 		t.Fatal(backend.writes, len(base.events), f.s.Logs.Indexed.Load())
 	}
 }

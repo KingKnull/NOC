@@ -1295,3 +1295,78 @@ Linux/platform UNQUALIFIED. No migration/product dependency/operating change.
 [evidence](../artifacts/verification/sentinel-standalone-20261116/summary.json).
 Next: missing-workspace SQL/API denial correction, then bounded index drain
 scheduling and active-ingestion publication attribution; goal remains active.
+
+
+## ROADMAP-PHYSICAL-007 encrypted archive —16 November2026
+
+- Implementation: `IMPLEMENTED` for authenticated base/WAL publication, bounded
+  USTAR/gzip, existing AES256/MDC encryption/round trip, independent archive
+  signing, exclusive complete/vendor-checked extraction and four archive CLI
+  commands. Full publication-bound current-authority physical review `IN_PROGRESS`.
+- Verification: scoped `PASSED`: fresh PG17.12/schema030 installed003 eight race
+  events/zero skips in313.07s, four signed target pairs/all77 tables,54 CLI outcomes
+  (31 positives/23 denials), wrong-key/ciphertext refusal/destination preservation,
+  source/base/WAL/key-removal recovery, compile/vet and cleanup.277 frozen Go
+  events/three named live skips; independent verifier exit0 rechecks532 source
+  inputs,300 artifact hashes,18 signatures and16 log prefixes. Full scope `PARTIAL`.
+  Fresh001 tool-version preflight and002 hardcoded live-test version failures
+  remain `FAILED` with cleanup. Earlier ignored evidence directories/pending jobs
+  were absent after runtime replacement; prior claims remain historical.
+- Qualification: `PILOT_VALIDATED` for declared same-host temporary-custody SQL
+  fixtures only; full physical/DEP-012/G4/production/Sanad `UNQUALIFIED`.
+- Blocker: `NONE` for safe development. No automatic release; ambiguous late
+  completion publication preserves residue, exclusive outputs never overwrite,
+  seal/verify retain private plaintext staging. Arbitrary syscall/power death,
+  host/media/key loss, archive lifecycle/monitoring, HA/fencing/capacity and
+  independent commissioned acceptance remain unqualified.
+- Evidence: [current report](reports/ROADMAP-PHYSICAL-PROOFS.md#encrypted-physical-publication-and-extraction--runtime-resume-installed003),
+  [fresh aggregate](../artifacts/verification/physical-archive-runtime-resume-20261116/summary.json),
+  [plan](plans/ROADMAP-PHYSICAL-ARCHIVE.md).
+  Source revision `d0fdeda` plus explicit runner/live-test17.12 version settings;
+  exact vendor version fences remain. No migration/store/dependency/runtime
+  permission/production or operational Sentinel source/state/process change.
+- Next executable action: authenticated publication-bound reference/inspection
+  source/base/WAL/replay admission, explicit physical review format, fresh complete
+  current-authority/content/holds/original checks through existing quarantine.
+  Full roadmap remains active and incomplete.
+
+
+## 16 November 2026 — Sentinel workspace denial and current-mount indexing verification
+
+SEN-AUTH-036 exact missing-workspace normalization is IMPLEMENTED/PASSED/bounded PILOT_VALIDATED: actual restricted PostgreSQL preflight and six direct non-race API denials pass, no accepted receipts/foreign cursor commits; unrelated FK errors propagate. SEN-DRAIN-035 now allows four20-item/8MiB batches/shared7s index with independent7s rules and unchanged authority/claim/durability/global bounds. Frozen standalone004 full finite actual native/API/SQL/VL case PASSED in1018.10s/zero skips for15640 exact originals/receipts/current authority/index IDs,680 per23 inputs/10000 backlog/180 ticks and all required failure/tenant checks.24 worker/rule races, builds/vet and active15s syscall observer pass.547 frozen source/archive members/nine logs/16160 private retained files and cleanup verify; dump/originals/keys/VL/source retained. Earlier001–003 artifacts/datasets absent after runtime replacement; historical reports remain historical.
+
+Capture/drain380.917s followed by446.144s index wait; four sequential batches do not remove measured serial visibility waiting.30s counters27 insert/135 query requests match pinned v1.54.0 one-second buffering. Later profiler correction includes WITH work queries, independently SQL/compile verified; it is outside frozen004. Overall capacity PARTIAL, finite pipeline only PILOT_VALIDATED; full Sentinel/Linux/platform IN_PROGRESS/PARTIAL/UNQUALIFIED. No migration/dependency/operating service change; concurrent recovery edits preserved. [Report](reports/SENTINEL-WORKSPACE-INDEX-DRAIN.md), [retained verifier](../artifacts/verification/sentinel-standalone-ingest-004-verified.json). Follow-up SEN-INDEX-037 backend comparison001 PASSED/zero skips: three20/80-item writes, medians1.005376/1.009788s;380 masked IDs/scope denials/lost committed reply and stable retry. Source/service/password cleanup verified. IN_PROGRESS/PARTIAL/UNQUALIFIED; product worker change NOT_STARTED/changed SQL/full pipeline NOT_RUN. Next: review80-item SQL transaction occupancy/rule fairness, then justified bounded implementation/races/SQL/full unchanged23-input acceptance.
+
+
+## ROADMAP-PHYSICAL-007 publication-bound admission —16 November2026
+
+- Implementation: `IMPLEMENTED` for four-domain signed physical publication/
+  base/reference/inspection binding and protected offline admission CLI;
+  full physical current-authority/content/holds/immutable-original review `IN_PROGRESS`.
+- Verification: scoped `PASSED`: frozen PG17.12/schema030 installed001 eight race
+  events/zero skips in342.84s; four separately restored target pairs/all77 tables,
+  eight publication checks, signed beyond-WAL-pair refusal,66 CLI outcomes
+  (35 positive/31 denials), authority-before-byte/destination preservation,
+  compile/vet and cleanup.302 frozen regression events/three declared live skips,
+  24 new admission races/zero skips pass. Independent verifier exit0 checks536
+  current source identities,344 artifact hashes,18 signatures/16 log prefixes.
+  Initial unit001 fixture-inode failure stays `FAILED`; corrected unit002 passes
+  without changing the product gate. Full product verification `PARTIAL`.
+- Qualification: `PILOT_VALIDATED` for bounded same-host SQL/signature/retained-byte
+  lab only; full physical/DEP-012/G4/production/Sanad acceptance `UNQUALIFIED`.
+- Blocker: `NONE` for safe development. Offline results require fresh review and
+  never release quarantine. Custody/source fencing/host/media/key loss/archive
+  lifecycle/monitoring/HA/capacity/commissioning/independent acceptance stay open.
+- Evidence: [report](reports/ROADMAP-PHYSICAL-PROOFS.md#publication-bound-admission--installed001),
+  [aggregate](../artifacts/verification/physical-admission-20261116/summary.json),
+  [plan](plans/ROADMAP-PHYSICAL-ADMISSION.md). Frozen source revision
+  `d0fdeda` plus captured owned delta files; all536 identities match at verification.
+  No migration/store/dependency/runtime permission/production or operational
+  Sentinel source/state/process change. Negative signed pair envelopes are
+  temporary; retained outcomes/frozen assertions carry that narrower evidence.
+- Next executable action: implement publication/current-checkpoint-bound quarantine
+  with gate lock before comparison and actual wait-race test, then fresh complete
+  original/reference/current-authority physical review/check through existing
+  reconciliation transactions. [Review format/transaction design](decisions/PHYSICAL_RECOVERY_REVIEW.md)
+  is accepted; its full implementation/qualification remain required. Full roadmap
+  remains unfinished; no automatic release or logical-domain coercion.

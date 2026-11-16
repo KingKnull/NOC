@@ -133,6 +133,10 @@ def main():
             workspace_log=run([args.go,'test','-race','./internal/platform','-run','^TestSentinelWorkspaceCursorPostgresErrors$','-count=1','-timeout=3m','-v'],'workspace-errors',timeout=200)
             if '--- SKIP:' in workspace_log.read_text() or 'SENTINEL_WORKSPACE_ERROR_EVIDENCE ' not in workspace_log.read_text():
                 raise RuntimeError('actual PostgreSQL workspace-error case must execute')
+            env['NOC_TEST_LOG_INDEX_BATCH']='disposable-lab'
+            batch_log=run([args.go,'test','-race','./internal/platform','-run','^TestLogIndexBatchPostgresRollbackAndUnlockedBackend$','-count=1','-timeout=3m','-v'],'index-batch-sql',timeout=200)
+            if '--- SKIP:' in batch_log.read_text() or 'SENTINEL_INDEX_BATCH_SQL_EVIDENCE ' not in batch_log.read_text():
+                raise RuntimeError('actual PostgreSQL batch rollback/cursor case must execute')
         test_command = [args.go,'test']
         if not args.standalone_api:
             test_command.append('-race')

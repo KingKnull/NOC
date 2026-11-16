@@ -22,6 +22,8 @@ import (
 
 func isPhysicalRecoveryCommand(name string) bool {
 	switch name {
+	case "physical-admission-check":
+		return true
 	case "physical-base-capture", "physical-base-seal", "physical-base-verify":
 		return true
 	case "physical-archive-publish", "physical-archive-seal", "physical-archive-verify", "physical-archive-extract":
@@ -127,6 +129,9 @@ type physicalCaptureRequest struct {
 }
 
 func physicalRecoveryCommand(ctx context.Context, name string, args []string) error {
+	if name == "physical-admission-check" {
+		return physicalAdmissionCommand(ctx, args)
+	}
 	if strings.HasPrefix(name, "physical-archive-") {
 		return physicalArchiveCommand(ctx, name, args)
 	}

@@ -1,11 +1,12 @@
-# Physical reference and target proof commands
+# Physical bases, encrypted archives and target proof commands
 
 ROADMAP-PHYSICAL-007 / [ADR-034](decisions/PHYSICAL_RECOVERY_PROOFS.md).
-The existing `nocctl` captures, signs and verifies physical inspection proofs.
-These commands inspect an already restored target or retained artifacts. They
-perform no restore, promotion, quarantine reconciliation or operational release.
-Full physical archive publication/current-authority/content/holds/review remains
-in progress; [logical recovery admission](BACKUP_AND_RESTORE_PROOFS.md) retains
+The existing `nocctl` captures signed physical bases, publishes and extracts
+encrypted archives, and captures signed proofs over separately restored targets.
+Archive commands write new protected staging files; operators control later
+server startup and isolation. No command promotes a server, reconciles current
+authority or releases quarantine. Full current-authority/content/holds/physical
+review remains in progress; [logical recovery admission](BACKUP_AND_RESTORE_PROOFS.md) retains
 its distinct database/cluster contract.
 
 The supported inspection profile is Linux, same host, canonical private owned
@@ -178,3 +179,139 @@ extraction, current-authority review and full-instance credential isolation rema
 required. Protect plaintext base/source custody separately;
 [installed013](reports/ROADMAP-PHYSICAL-PROOFS.md#physical-base-capture-and-migration-admission--installed013)
 qualifies its disposable fixture profile only.
+
+## Encrypted physical archive publication and extraction
+
+Use the independently signed base, its separate public key/digest and an existing
+protected symmetric storage key. Stage exactly the complete WAL segments from
+the official backup start through the reviewed exclusive end LSN. Publication
+checks files, PostgreSQL headers/records and the complete inventory, then packs
+bounded USTAR/gzip, encrypts with AES256/MDC and verifies a decrypt-to-hash round
+trip. Independent signing, storage-key custody and selected-target proof remain
+separate responsibilities.
+
+All destinations must be new canonical same-owner private directories outside
+the original cluster and input bundle. Full-instance backups include roles,
+credentials and other databases. Protect every plaintext verification stage;
+keep application, ingestion and paging isolated until authority is reconciled.
+
+```bash
+./bin/nocctl physical-archive-publish \
+  --directory /protected/backups/archive-001 \
+  --base-directory /protected/capture/base \
+  --wal-directory /protected/capture/selected-wal \
+  --end-lsn REVIEWED_EXCLUSIVE_END_LSN \
+  --base-manifest /protected/review/base-manifest.json \
+  --base-key /protected/independent-trust/base-public.pem \
+  --expected-base-sha256 INDEPENDENT_BASE_MANIFEST_SHA256 \
+  --storage-key /protected/credentials/storage-key \
+  --pg-bin /usr/lib/postgresql/17/bin \
+  --reason 'Approved isolated archive publication'
+
+./bin/nocctl physical-archive-seal \
+  --directory /protected/backups/archive-001 \
+  --base-manifest /protected/review/base-manifest.json \
+  --base-key /protected/independent-trust/base-public.pem \
+  --expected-base-sha256 INDEPENDENT_BASE_MANIFEST_SHA256 \
+  --storage-key /protected/credentials/storage-key \
+  --pg-bin /usr/lib/postgresql/17/bin \
+  --staging-directory /protected/review/archive-seal-001 \
+  --key /protected/independent-trust/archive-private.pem \
+  --output /protected/review/archive-manifest.json
+
+./bin/nocctl physical-archive-verify \
+  --directory /protected/backups/archive-001 \
+  --base-manifest /protected/review/base-manifest.json \
+  --base-key /protected/independent-trust/base-public.pem \
+  --expected-base-sha256 INDEPENDENT_BASE_MANIFEST_SHA256 \
+  --storage-key /protected/credentials/recovered-storage-key \
+  --pg-bin /usr/lib/postgresql/17/bin \
+  --staging-directory /protected/review/archive-verify-001 \
+  --key /protected/independent-trust/archive-public.pem \
+  --manifest /protected/review/archive-manifest.json \
+  --expected-sha256 INDEPENDENT_ARCHIVE_MANIFEST_SHA256
+
+./bin/nocctl physical-archive-extract \
+  --directory /protected/backups/archive-001 \
+  --base-manifest /protected/review/base-manifest.json \
+  --base-key /protected/independent-trust/base-public.pem \
+  --expected-base-sha256 INDEPENDENT_BASE_MANIFEST_SHA256 \
+  --storage-key /protected/credentials/recovered-storage-key \
+  --pg-bin /usr/lib/postgresql/17/bin \
+  --staging-directory /protected/review/archive-extract-001 \
+  --key /protected/independent-trust/archive-public.pem \
+  --manifest /protected/review/archive-manifest.json \
+  --expected-sha256 INDEPENDENT_ARCHIVE_MANIFEST_SHA256
+```
+
+Publication writes ciphertext, the base manifest, canonical inventory and a
+completion source last. Independently seal after actual decrypt/extract/vendor
+checks. Seal and verify leave checked plaintext in their explicit private stages.
+Extract writes `base-backup/`, `wal-complete/`, the base manifest and an unsigned
+receipt bound to the authenticated archive/base, ciphertext and inventory.
+Verify/extract authenticate both manifests before reading storage-key bytes.
+
+Traversal, duplicate/unknown/missing/special members, multiple gzip streams,
+extra/truncated/oversized data and changed content fail. Failed attempts preserve
+private residue and refuse overwrite. A visible completion link after failed
+directory synchronization is reported as an ambiguous publication outcome;
+preserve its destination and recheck the full chain before deciding disposition.
+No server executes or promotes, and every receipt retains `release_supported=false`.
+Requested targets, current-authority/content/holds review, commissioned custody,
+archive lifecycle, HA and production/host-loss recovery remain required.
+
+
+## Publication-bound physical admission check
+
+`nocctl physical-admission-check --request /protected/admission-request.json \
+  --output /protected/new-publication-check.json` runs before deployment secret
+loading. Both inputs/outputs require private canonical same-owner paths; the
+output is exclusive. This command authenticates the physical base, archive,
+reference and inspection, binds exact source/base/WAL/replay/artifact evidence,
+and rechecks retained ciphertext/inventory and both log prefixes. It uses no
+credential/private signing/storage key and performs no decryption or SQL write.
+
+The protected request has this shape; digests and public keys must come from
+independent trusted custody, and paths must identify actual retained artifacts:
+
+```json
+{
+  "schema_version": 1,
+  "kind": "noc.physical-admission-request",
+  "base": {
+    "manifest": "/protected/base-manifest.json",
+    "public_key": "/protected/base-public.pem",
+    "expected_sha256": "<independently protected base manifest digest>"
+  },
+  "archive": {
+    "manifest": "/protected/archive-manifest.json",
+    "public_key": "/protected/archive-public.pem",
+    "expected_sha256": "<independently protected archive manifest digest>"
+  },
+  "reference": {
+    "manifest": "/protected/reference-manifest.json",
+    "public_key": "/protected/reference-public.pem",
+    "expected_sha256": "<independently protected reference manifest digest>"
+  },
+  "inspection": {
+    "manifest": "/protected/inspection-manifest.json",
+    "public_key": "/protected/inspection-public.pem",
+    "expected_sha256": "<independently protected inspection manifest digest>"
+  },
+  "bundle": "/protected/physical.tar.gz.gpg",
+  "inventory": "/protected/archive-inventory.json",
+  "reference_log": "/protected/reference-runtime.log",
+  "inspection_log": "/protected/inspection-runtime.log"
+}
+```
+
+The unsigned `noc.physical-publication-check` records all four manifest bindings,
+backup-required and retained WAL intervals, selected target/replay point, storage
+key identity and retained hashes. It retains `fresh_review_required=true` and
+`release_supported=false`. It checks retained observations; it does not repeat
+live process inspection, prove current SQL authority/content or authorize
+quarantine release. Source/reference/inspection declarations must be disjoint;
+valid signed observations outside authenticated publication bounds fail.
+Subsequent physical review must re-authenticate all carried source artifacts and
+perform the [fresh physical review](decisions/PHYSICAL_RECOVERY_REVIEW.md).
+That review/transaction integration remains unfinished.
