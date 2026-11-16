@@ -9,7 +9,7 @@ import { serviceDiagnosticRules } from "./ServiceDiagnostics";
 export function NumericRuleReview({ rules }: { rules: NumericRule[] }) {
   return <div className="numeric-policy-review">{rules.map((rule) => <article key={rule.key}>
     <strong>{rule.name}</strong><code>{rule.measurement}.{rule.field}</code>
-    <p><bdi dir="ltr">{Object.entries(rule.identity_tags).map(([key, value]) => `${key}=${value}`).join(" · ") || "No identity tags selected — confirm this series has no retained resource tags."}</bdi></p>
+    <p><bdi className="technical-value" dir="ltr">{Object.entries(rule.identity_tags).map(([key, value]) => `${key}=${value}`).join(" · ") || "No identity tags selected — confirm this series has no retained resource tags."}</bdi></p>
     {rule.counter_rate && <p>Monotonic counter rate: counter increase × {rule.counter_rate.scale_numerator}/{rule.counter_rate.scale_denominator} ÷ source interval in seconds. Two fresh ordered unsigned integer samples are required. Reset, wrap and stale intervals establish a new baseline; they cannot fire or clear a threshold.</p>}
     <p>Fire {rule.direction === "above" ? "at or above" : "at or below"} {rule.fire_threshold} {rule.unit} after {rule.fire_seconds}s of sampled evidence. Clear {rule.direction === "above" ? "at or below" : "at or above"} {rule.clear_threshold} {rule.unit} after {rule.recovery_seconds}s. Freshness: {rule.max_age_seconds}s.</p>
     {(rule.fire_seconds === 0 || rule.recovery_seconds === 0) && <p className="context-note">Zero delay explicitly allows a single fresh qualifying sample to transition the condition.</p>}

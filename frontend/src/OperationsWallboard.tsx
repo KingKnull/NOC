@@ -47,9 +47,9 @@ function WallboardRows({ group, kind }: { group?: AttentionGroup; kind: string }
       <div className="wallboard-record-heading"><strong>{rowHeading(row)}</strong><span className={`wallboard-record-state ${row.severity || row.state || "unknown"}`}>{row.priority || row.severity || row.state || "Unknown"}</span></div>
       <p>{row.site || "Site not recorded"}<span aria-hidden="true"> · </span>{row.owner || row.commander_name || row.recipient_name || "Owner not recorded"}</p>
       {kind === "priority_alerts" && <p className="wallboard-evidence">{row.service || "Service impact needs assessment"}<span aria-hidden="true"> · </span>{row.evidence_status === "recorded" ? "Source observation recorded" : "Source evidence needs validation"}</p>}
-      {kind === "overdue_acknowledgements" && <p className="wallboard-evidence">Original deadline {row.ack_deadline_at ? <bdi dir="ltr">{dateLabel(row.ack_deadline_at, true)}</bdi> : "not recorded"}</p>}
-      {kind === "major_incidents" && <p className="wallboard-evidence">Next communication {row.next_update_at ? <bdi dir="ltr">{dateLabel(row.next_update_at, true)}</bdi> : "not scheduled"}</p>}
-      {kind === "stale_collectors" && <p className="wallboard-evidence">{row.last_seen ? <>Last recorded heartbeat <bdi dir="ltr">{dateLabel(row.last_seen, true)}</bdi></> : "No source heartbeat recorded"}</p>}
+      {kind === "overdue_acknowledgements" && <p className="wallboard-evidence">Original deadline {row.ack_deadline_at ? <bdi className="technical-value" dir="ltr">{dateLabel(row.ack_deadline_at, true)}</bdi> : "not recorded"}</p>}
+      {kind === "major_incidents" && <p className="wallboard-evidence">Next communication {row.next_update_at ? <bdi className="technical-value" dir="ltr">{dateLabel(row.next_update_at, true)}</bdi> : "not scheduled"}</p>}
+      {kind === "stale_collectors" && <p className="wallboard-evidence">{row.last_seen ? <>Last recorded heartbeat <bdi className="technical-value" dir="ltr">{dateLabel(row.last_seen, true)}</bdi></> : "No source heartbeat recorded"}</p>}
     </li>)}</ol>
     {group.total > Math.min(group.items.length, 4) && <p className="wallboard-more">Showing {Math.min(group.items.length, 4)} of {group.total.toLocaleString()} records. Exit wallboard to investigate the full queue.</p>}
   </>;
@@ -63,7 +63,7 @@ export function OperationsWallboardView({ summary, now, connection, refreshing =
     <div className={`wallboard-freshness ${uncertain ? "uncertain" : "current"}`} role="status">
       <span className="wallboard-freshness-dot" aria-hidden="true" />
       <strong>{retained ? "Retained workspace records" : refreshFailed ? "Refresh failed · retained snapshot" : freshness === "stale" ? "Snapshot is stale" : freshness === "unverified" ? "Snapshot clock needs validation" : refreshing ? "Refreshing priorities" : "Snapshot recently refreshed"}</strong>
-      <span>Snapshot <bdi dir="ltr">{dateLabel(summary.as_of, true)}</bdi></span>
+      <span>Snapshot <bdi className="technical-value" dir="ltr">{dateLabel(summary.as_of, true)}</bdi></span>
       <span>{connection === "live" ? "Live update stream connected" : connection === "paused" ? "Live updates paused" : connection === "connecting" ? "Connecting update stream" : "Live update stream disconnected"}</span>
     </div>
     <div className="wallboard-grid">{sections.map((section) => {

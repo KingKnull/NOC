@@ -15,7 +15,7 @@
 }
 .operations-wallboard::backdrop { background: var(--bg); }
 .wallboard-header { display: flex; justify-content: space-between; align-items: center; gap: 1.5rem; padding-block-end: 1.5rem; border-bottom: 1px solid var(--border); }
-.wallboard-header h2 { margin: .4rem 0; letter-spacing: -.03em; }
+.wallboard-header h2 { margin: .4rem 0; }
 .wallboard-header p { margin: 0; color: var(--subtle); }
 .wallboard-controls { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; }
 .wallboard-controls .button { min-height: 44px; }

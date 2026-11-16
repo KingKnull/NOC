@@ -100,7 +100,7 @@ export function IncidentClosureSummary({ base, sites, refreshKey }: { base: stri
         <button className="button subtle" disabled={current?.pending}>{current?.pending ? "Reading closure evidence…" : "Load closure summary"}</button>
       </div>
     </form></details>
-    {current?.report ? <><p className="measurement-copy">{current.report.site || "All permitted sites"} · <bdi dir="ltr">[{utcLabel(current.report.from!)}, {utcLabel(current.report.to!)})</bdi> · as of <bdi dir="ltr">{utcLabel(current.report.as_of)}</bdi> · report {current.report.report_id}</p><ClosureMetrics report={current.report} /></> :
+    {current?.report ? <><p className="measurement-copy">{current.report.site || "All permitted sites"} · <bdi className="technical-value" dir="ltr">[{utcLabel(current.report.from!)}, {utcLabel(current.report.to!)})</bdi> · as of <bdi className="technical-value" dir="ltr">{utcLabel(current.report.as_of)}</bdi> · report {current.report.report_id}</p><ClosureMetrics report={current.report} /></> :
       <p className={current?.error ? "error-banner" : "measurement-copy"} role={current?.error ? "alert" : "status"}>{current?.error || (current?.pending ? "Reading the complete scoped opening cohort…" : state.report ? "Scope or records changed. Load a fresh closure summary." : "Load a summary to read recorded closure evidence.")}</p>}
   </section>;
 }

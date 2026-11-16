@@ -12,7 +12,7 @@
 .network-records { list-style: none; padding: 0; }
 .network-records > li { display: grid; grid-template-columns: 55px minmax(0, 1fr); gap: 12px; border-top: 1px solid var(--border); padding: 12px 0; }
 .network-records p { margin: 0 0 4px; overflow-wrap: anywhere; }
-.network-kind { letter-spacing: .06em; color: var(--accent, #86d9df); }
+.network-kind { color: var(--accent, #86d9df); }
 .network-records dl { display: flex; flex-wrap: wrap; gap: 10px 24px; }
 .network-records small { color: var(--text-muted, #9cabb8); }
 .network-sensor code, .network-sensor details, .network-finding code { overflow-wrap: anywhere; }

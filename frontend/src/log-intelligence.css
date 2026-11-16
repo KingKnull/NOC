@@ -106,7 +106,7 @@
 .log-query-help summary { padding: 0; }
 .log-command-bar { min-width: 0; }
 .log-query-editor { position: relative; border: 1px solid var(--border); border-radius: 4px; background: var(--surface); }
-.log-intelligence .log-query-highlight, .log-query-editor textarea { padding: 12px; letter-spacing: normal; word-spacing: normal; white-space: pre-wrap; overflow-wrap: break-word; margin: 0; border: 0; width: 100%; min-height: 70px; box-sizing: border-box; tab-size: 2; }
+.log-intelligence .log-query-highlight, .log-query-editor textarea { padding: 12px; word-spacing: normal; white-space: pre-wrap; overflow-wrap: break-word; margin: 0; border: 0; width: 100%; min-height: 70px; box-sizing: border-box; tab-size: 2; }
 .log-intelligence .log-query-highlight { position: absolute; inset: 0; pointer-events: none; overflow: hidden; background: transparent; max-height: none; }
 .log-query-editor textarea { position: relative; display: block; resize: vertical; color: transparent; caret-color: var(--text); background: transparent; }
 .log-query-editor textarea::placeholder { color: var(--muted); }

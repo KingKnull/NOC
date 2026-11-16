@@ -64,9 +64,9 @@ export function FlowEvidenceView({ snapshot }: { snapshot: FlowSnapshot }) {
         <span className="flow-talker-total">{exact(g.bytes)} bytes<small>{g.records} records · {percent(g.bytes, snapshot.bytes).toFixed(2)}%</small></span>
       </li>)}</ol>
       <details className="flow-receipts"><summary>Inspect retained records and receipts</summary><ul>{snapshot.items.map((r) => <li key={r.record_key}>
-        <p><bdi dir="ltr">{r.src}:{r.src_port} → {r.dst}:{r.dst_port} / {r.protocol}</bdi></p>
+        <p><bdi className="technical-value" dir="ltr">{r.src}:{r.src_port} → {r.dst}:{r.dst_port} / {r.protocol}</bdi></p>
         <p>{exact(r.in_bytes)} reported bytes · {exact(r.in_packets)} reported packets · ingress interface {r.in_snmp} / egress {r.out_snmp}</p>
-        <p>Exporter <bdi dir="ltr">{r.exporter_ip}</bdi> · declared domain {r.observation_domain_id} / template {r.template_id} · flow ID {r.flow_id}</p>
+        <p>Exporter <bdi className="technical-value" dir="ltr">{r.exporter_ip}</bdi> · declared domain {r.observation_domain_id} / template {r.template_id} · flow ID {r.flow_id}</p>
         <p>Flow ended {dateLabel(new Date(Number(r.flow_end_ms)).toISOString(), true)} · decoded {dateLabel(r.observed_at, true)} · received {dateLabel(r.received_at, true)}</p>
         <p>Receipt <code>{r.receipt_id}</code> · fingerprint <code>{r.sample_sha256}</code></p>
       </li>)}</ul></details>
