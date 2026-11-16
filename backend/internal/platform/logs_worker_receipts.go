@@ -10,8 +10,9 @@ import (
 	"noc.local/platform/internal/logintel"
 )
 
-const logReceiptBatchSize = 20
-const logIndexCycleBatches = 4
+// One bounded batch amortizes verified backend visibility waits without raising
+// the former four-batch workspace cycle's total selected-record limit.
+const logReceiptBatchSize = 80
 const logClaimDuration = 30 * time.Second
 const logIndexBatchBytes = 8 << 20
 

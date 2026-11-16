@@ -22,17 +22,32 @@ the source stopped.245 frozen regressions/three skips, four recovery targets,
 do not prove a time/name target. Encryption/publication/extraction and physical
 review under items3–6 remain required; no new WAL CLI is delivered in this increment.
 
-Active encrypted publication/extraction increment: `physical_archive.go` and
-`physical_archive_proofs.go` implement deterministic bounded USTAR/gzip,
-independent base/archive signatures, exact ciphertext/plaintext/inventory/key
-binding, existing AES256/MDC round trip and exclusive complete/vendor-checked
-extraction. Four new `physical-archive-*` nocctl commands use protected inputs
-before deployment secret loading. Component format/signature/adversarial/late-
-decryption checks pass; final frozen installed015 is running actual PG17/GnuPG/
-CLI publication/extraction and four target restores. Implementation IN_PROGRESS
-for qualification of this increment; verification PARTIAL; qualification
-UNQUALIFIED until the actual run completes. Full physical review and publication-
-bound admission remain required; no operational release or production operation.
+Current encrypted publication/extraction increment: **IMPLEMENTED / PASSED /
+PILOT_VALIDATED** for fresh PG17.12/schema030/Go1.26.10/GnuPG2.4.7 same-host SQL
+fixtures. [Current report](../reports/ROADMAP-PHYSICAL-PROOFS.md#encrypted-physical-publication-and-extraction--runtime-resume-installed003)
+and [aggregate](../../artifacts/verification/physical-archive-runtime-resume-20261116/summary.json)
+record eight installed pass events/zero skips, four target pairs,54 CLI outcomes,
+277 frozen regression events/three live skips,532 source identities,300 artifact
+hashes,18 signatures,16 log prefixes and cleanup. Four new protected archive
+commands deliver deterministic encryption/signing/vendor-checked extraction;
+private plaintext staging and no-release semantics remain explicit. Fresh001/002
+version failures remain FAILED. Earlier ignored evidence and pending jobs were
+absent after runtime replacement; installed013/014 claims above are historical,
+not currently revalidated artifacts. No installed015/016 job is running.
+
+Items1–4 and the command portion of item5 are implemented for this bounded
+profile. Mandatory publication-bound inspection/admission under item5 and fresh
+physical review under item6 remain required. Full physical/platform scope remains
+IN_PROGRESS/PARTIAL/UNQUALIFIED, blocker NONE for continued safe development.
+
+[Publication-bound admission](../reports/ROADMAP-PHYSICAL-PROOFS.md#publication-bound-admission--installed001)
+now implements the offline publication/reference/inspection binding portion of
+item5. Frozen installed001 passes all four target pairs/eight binding checks,
+66 CLI outcomes,302 regression events/three live skips and cleanup. Full fresh
+physical review/quarantine under item6 remains required; the
+[explicit physical review format/transaction decision](../decisions/PHYSICAL_RECOVERY_REVIEW.md)
+is accepted for development. Next: same-transaction publication/current-checkpoint
+quarantine admission and fresh original/current-authority review.
 
 ## Required implementation and acceptance
 

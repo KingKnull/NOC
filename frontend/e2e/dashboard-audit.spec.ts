@@ -122,3 +122,44 @@ test("dashboard reflow, RTL, light theme and keyboard actions stay accessible at
   expect(a11y.violations).toEqual([]);
   await page.screenshot({ path: `${artifactDir}/screens/collection-light-rtl-320.png`, fullPage: true });
 });
+
+// Operational typography acceptance uses the same declared browser fixture.
+const typeDir = "../artifacts/typography-20261116";
+const typeBaseline = process.env.NOC_TYPE_BASELINE === "1";
+const typeScreens = new Set(["overview", "dashboards", "assets", "alerts", "logs", "infrastructure"]);
+for (const destination of navigation.filter(d => !typeBaseline || typeScreens.has(d.id))) {
+  test(`typography ${destination.label}: operational displays and themes`, async ({ page }) => {
+    test.setTimeout(90_000);
+    const errors: string[] = [], failedFonts: string[] = [];
+    page.on("pageerror", error => errors.push(error.message));
+    page.on("response", response => { if (response.url().includes("/fonts/") && !response.ok()) failedFonts.push(response.url()); });
+    await dashboardFixture(page);
+    // Whole-workspace admin also exercises the actual retention destination.
+    await page.route("**/api/v1/me", route => route.fulfill({ json: { id: actor, username: "fixture", name: "Typography fixture reviewer", csrf_token: "fixture", workspaces: [{ id: workspace, name: "Typography audit fixture", role: "admin", sites: null, state: "active" }] } }));
+    await page.goto(`/?workspace=${workspace}&view=${destination.id}`);
+    await expect(page.locator("h1")).toContainText(destination.label);
+    await expect(page.getByLabel("Loading operational state")).toHaveCount(0);
+    for (const theme of ["dark", "light"]) {
+      if (theme === "light") await page.getByRole("button", { name: /Switch theme/ }).click();
+      for (const [width, height] of [[1366, 768], [1920, 1080], [2560, 1440]]) {
+        await page.setViewportSize({ width, height });
+        await page.evaluate(() => document.fonts.ready);
+        const geometry = await page.evaluate(() => ({ width: innerWidth, content: document.documentElement.scrollWidth }));
+        expect(geometry.content).toBeLessThanOrEqual(geometry.width + 1);
+        if (!typeBaseline) {
+          const roles = await page.locator("h1").evaluate(el => { const s = getComputedStyle(el); return { size: s.fontSize, weight: s.fontWeight, family: s.fontFamily }; });
+          expect(roles.size).toBe("24px"); expect(roles.weight).toBe("600"); expect(roles.family).toContain("Inter");
+          expect(await page.evaluate(() => document.fonts.check('13px "Inter"'))).toBe(true);
+          const tiny = await page.locator("main").evaluate(el => [...el.querySelectorAll("*")].filter(n => n.childNodes.length && [...n.childNodes].some(c => c.nodeType === Node.TEXT_NODE && c.textContent?.trim()) && n.getBoundingClientRect().width > 0 && parseFloat(getComputedStyle(n).fontSize) < 11).map(n => n.className));
+          expect(tiny).toEqual([]);
+        }
+        if (typeScreens.has(destination.id)) await page.screenshot({ path: `${typeDir}/${typeBaseline ? "before" : "after"}/${destination.id}-${theme}-${width}.png`, fullPage: true });
+      }
+      if (!typeBaseline) {
+        const a11y = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze();
+        expect(a11y.violations).toEqual([]);
+      }
+    }
+    expect(errors).toEqual([]); expect(failedFonts).toEqual([]);
+  });
+}

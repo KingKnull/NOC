@@ -59,6 +59,8 @@ def main():
     parser.add_argument('--cli', action='store_true', help='With --proofs, exercise the built nocctl against actual private clones')
     parser.add_argument('--base', action='store_true', help='Capture the actual physical base through the product capture/publication library')
     parser.add_argument('--archive', action='store_true', help='With --base, use product encrypted archive publication and verified extraction')
+    parser.add_argument('--quarantine', action='store_true', help='With --proofs --base --archive, qualify publication/current-checkpoint-bound quarantine and actual gate-wait races')
+    parser.add_argument('--pg-version', choices=('17.11', '17.12'), default='17.11', help='Explicit reviewed PostgreSQL patch profile; results qualify only this version')
     parser.add_argument('--evidence', required=True, type=Path)
     args = parser.parse_args()
     if not args.run or os.geteuid() == 0:
@@ -67,6 +69,8 @@ def main():
         parser.error('--cli requires --proofs')
     if args.archive and not args.base:
         parser.error('--archive requires --base')
+    if args.quarantine and not (args.proofs and args.base and args.archive):
+        parser.error('--quarantine requires --proofs --base --archive')
     evidence = args.evidence.resolve()
     if evidence.exists():
         parser.error('choose a new evidence directory')
@@ -77,6 +81,8 @@ def main():
                'physical_cli': args.cli,
                'physical_base_capture': args.base,
                'physical_archive_publication': args.archive,
+               'physical_quarantine_admission': args.quarantine,
+               'postgresql_profile': args.pg_version,
                'commands': [], 'cleanup_complete': False, 'runner_exit_code': None}
     folder, source, output = None, None, None
     cleanup_errors = []
@@ -106,8 +112,8 @@ def main():
                               ('verifybackup', PG + '/pg_verifybackup'), ('gpg', '/usr/bin/gpg')]:
             version = run('tool-' + label, [binary, '--version'])
             profile.setdefault('tools', {})[label] = {'version': version.splitlines()[0], 'sha256': FREEZE.digest(Path(binary))}
-            if label != 'gpg' and '17.11' not in version:
-                raise RuntimeError('reviewed PostgreSQL17.11 tool required')
+            if label != 'gpg' and ('PostgreSQL) ' + args.pg_version) not in version:
+                raise RuntimeError('explicit reviewed PostgreSQL' + args.pg_version + ' tool required')
         profile['tools']['go'] = {'version': run('tool-go', [GO, 'version']), 'sha256': FREEZE.digest(Path(GO))}
         folder = Path(tempfile.mkdtemp(prefix='noc-pitr-', dir='/var/tmp'))
         frozen = folder / 'source'
@@ -156,7 +162,8 @@ def main():
         custody = ROOT / '.local/recovery-lab-key-custody' / folder.name
         custody.mkdir(parents=True, mode=0o700)
         settings = {'root': str(folder), 'evidence': str(evidence), 'ports': ports, 'helper': str(helper), 'pg_bin': PG,
-                    'custody_directory': str(custody), 'base_capture': args.base, 'archive_publication': args.archive}
+                    'custody_directory': str(custody), 'base_capture': args.base, 'archive_publication': args.archive,
+                    'expected_postgresql_version': 170000 + int(args.pg_version.split('.')[1])}
         if args.cli:
             settings['cli'] = str(cli)
         profile['private_test_key_custody'] = str(custody)
@@ -165,6 +172,8 @@ def main():
                    NOC_TEST_ADMIN_URL=f'postgres://noc_pitr_lab:{password}@127.0.0.1:{ports["source"]}/noc_acceptance_lab?sslmode=disable&connect_timeout=5')
         if args.proofs:
             env['NOC_TEST_PHYSICAL_PROOFS'] = 'disposable-lab'
+        if args.quarantine:
+            env['NOC_TEST_PHYSICAL_QUARANTINE'] = 'disposable-lab'
         run('installed-race', [GO, 'test', '-race', './internal/recovery', '-run', '^' + TEST + '$', '-count=1', '-json', '-timeout=8m'],
             env=env, cwd=frozen / 'backend', timeout=500)
         events = [json.loads(line) for line in (evidence / 'installed-race.log').read_text().splitlines() if line.startswith('{')]

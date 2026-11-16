@@ -317,7 +317,9 @@ func (p *sentinelStandaloneProcess) snapshot(phase string) {
 	} else {
 		row["receipt_states"] = json.RawMessage(receiptStates)
 	}
-	err := p.admin.QueryRow(ctx, `SELECT coalesce(jsonb_agg(s),'[]') FROM (SELECT queryid::text,query,calls,total_exec_time,rows,shared_blks_hit,shared_blks_read,shared_blk_read_time,shared_blk_write_time,wal_records,wal_bytes::text FROM pg_stat_statements WHERE dbid=(SELECT oid FROM pg_database WHERE datname=current_database()) AND userid=(SELECT oid FROM pg_roles WHERE rolname=$1) AND query ~ '^(SELECT|INSERT|UPDATE|DELETE|BEGIN|COMMIT|ROLLBACK)' ORDER BY total_exec_time DESC LIMIT 100) s`, p.role).Scan(&queries)
+	// Receipt selection starts with WITH. Include it in the normalized profile;
+	// otherwise a slow work query silently disappears from the evidence.
+	err := p.admin.QueryRow(ctx, `SELECT coalesce(jsonb_agg(s),'[]') FROM (SELECT queryid::text,query,calls,total_exec_time,rows,shared_blks_hit,shared_blks_read,shared_blk_read_time,shared_blk_write_time,wal_records,wal_bytes::text FROM pg_stat_statements WHERE dbid=(SELECT oid FROM pg_database WHERE datname=current_database()) AND userid=(SELECT oid FROM pg_roles WHERE rolname=$1) AND ltrim(query) ~* '^(SELECT|INSERT|UPDATE|DELETE|BEGIN|COMMIT|ROLLBACK|WITH)([[:space:]]|$)' ORDER BY total_exec_time DESC LIMIT 100) s`, p.role).Scan(&queries)
 	if err != nil {
 		row["query_error"] = err.Error()
 	} else {

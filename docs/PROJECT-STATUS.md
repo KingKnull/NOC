@@ -8,6 +8,31 @@ Root [AGENTS.md](../AGENTS.md) and the [Principal Engineer charter](PRINCIPAL-EN
 
 ## Authoritative records and architecture entry points
 
+16 November [publication-bound physical admission](reports/ROADMAP-PHYSICAL-PROOFS.md#publication-bound-admission--installed001)
+implements four-domain base/archive/reference/inspection binding and protected
+offline CLI. Frozen installed001 passes four target pairs/eight bindings/66 CLI
+outcomes, eight race events/zero skips,302 regressions/three live skips,24 new
+races/vet/build/cleanup;536 inputs/344 hashes/18 signatures/16 log prefixes verify.
+Bounded IMPLEMENTED/PASSED/PILOT_VALIDATED; full physical/DEP-012/G4 IN_PROGRESS/
+PARTIAL/UNQUALIFIED, blocker NONE. [Current evidence](../artifacts/verification/physical-admission-20261116/summary.json).
+Offline checks require fresh review and never release operations. [Review design](decisions/PHYSICAL_RECOVERY_REVIEW.md)
+is accepted; next: same-transaction publication/current-checkpoint quarantine
+admission with gate-wait race, then fresh all-workspace original/reference/
+authority/content/holds review. Commissioned Sanad and independent acceptance
+stay open; this supersedes earlier next-action navigation below.
+
+16 November [encrypted physical publication/extraction](reports/ROADMAP-PHYSICAL-PROOFS.md#encrypted-physical-publication-and-extraction--runtime-resume-installed003)
+passes fresh PG17.12 installed003: eight required events/zero skips, four signed
+target pairs,54 CLI outcomes,277 frozen Go events/three declared live skips,
+532 source identities/300 artifact hashes/18 signatures/16 log prefixes and
+owned cleanup. Bounded archive IMPLEMENTED/PASSED/PILOT_VALIDATED; full physical/
+DEP-012/G4 remains IN_PROGRESS/PARTIAL/UNQUALIFIED, blocker NONE. [Current evidence](../artifacts/verification/physical-archive-runtime-resume-20261116/summary.json)
+supersedes pending-run navigation below. Earlier ignored evidence was absent after
+runtime replacement; historical claims are not currently revalidated. Fresh001/002
+version failures stay FAILED. Next: mandatory publication-bound reference/inspection
+and fresh current-authority/content/holds/original physical review through quarantine.
+Private plaintext staging remains sensitive; production/Sanad acceptance stays open.
+
 [Retained physical WAL integrity](reports/ROADMAP-PHYSICAL-PROOFS.md#retained-wal-selection-and-record-integrity--installed014)
 extends the base component below: installed014 verifies12 complete segments/
 foreign-header/CRC/missing/unknown-member denials with source stopped, four target
@@ -809,3 +834,10 @@ verify actual SQL/updated API missing and real foreign-workspace denials. Then
 bounded index scheduling without weakening claim/authority/rule/durability
 budgets; publication attribution during ingestion and remaining estate/fleet/
 family/release/coordinated recovery remain open.
+
+
+### Sentinel workspace denial and indexing follow-up — 16 November 2026
+
+[Current report](reports/SENTINEL-WORKSPACE-INDEX-DRAIN.md) supersedes the standalone baseline's next action and denial/late-observer findings above. SEN-AUTH-036 is IMPLEMENTED/PASSED/bounded PILOT_VALIDATED: actual restricted PostgreSQL and six direct API denials pass, missing workspace404 and no accepted receipts/foreign cursor commits. Four bounded20-item indexing batches preserve all current-authority/claim/durability/global/rule limits. Frozen004 full finite actual non-race API/native/PG17/VL PASSED in1018.10s/zero skips for15640 originals/receipts/current authority/index IDs/680 per23 inputs,10000 backlog/180 ticks and required failures/tenant checks;24 scoped races/builds/vet/active syscall observer pass.547 sources/16160 private data files/SQL dump/cleanup independently verified. Earlier001–003 datasets/artifacts unavailable after runtime replacement; historical results cannot be rechecked here. Later WITH-query observer SQL/compile verification stays separate from frozen004.
+
+Capture/drain380.917s then446.144s index wait leaves overall capacity PARTIAL/full Sentinel UNQUALIFIED. SEN-INDEX-037 [backend comparison](../artifacts/verification/sentinel-index-visibility-001.json) now PASSED/zero skips: three20/80-item writes, medians1.005376/1.009788s,380 masked IDs/tenant/lost-reply/stable-retry checks and clean owned shutdown. IN_PROGRESS/PARTIAL/UNQUALIFIED; product change NOT_STARTED/changed SQL/full pipeline NOT_RUN, blocker NONE. Next executable work: [review80-item transaction occupancy/rule fairness](plans/SENTINEL-WORKSPACE-INDEX-DRAIN.md#measured-follow-up-sen-index-037), then justified bounded implementation/races/SQL/full unchanged23-input qualification. Operating services/configuration/keys/queues and concurrent recovery preserved; no migration/dependency/production change. Estate/families/admission/sustained/fleet/releases/coordinated actual recovery remain open.

@@ -1864,6 +1864,11 @@ ROADMAP-PHYSICAL-007 retained-WAL increment —16 November2026:
 
 ## SEN-DRAIN-035 — bounded fair log attempts and continuous drain — 16 November2026
 
+Historical baseline entry. The current-mount indexing increment below and
+[current report](docs/reports/SENTINEL-WORKSPACE-INDEX-DRAIN.md) supersede its next
+action/denial/observer findings; earlier results and missing-artifact limits
+retain their historical scope.
+
 - Implementation: `IMPLEMENTED` — bounded fair attempts in both transports, full/retained/standalone labs and measured observers. Ordered recovery, originals/checkpoints and per-item durable ACK authority remain. No new product runtime change in the standalone profiling increment.
 - Verification: `PARTIAL` overall. Earlier689 scoped races/two named skips/13 exclusions, scoped vet/component checks and actual retained15,640-original/SQL/current-authority/VL case PASSED. Three earlier full native/race-enabled envelopes remain FAILED. New actual non-race standalone API/native/SQL/VL full finite case PASSED in1042.81s/zero skips:15,640 byte-exact originals/receipts/current authority/index IDs,680/input, tenant denials/restricted runtime. All three builds/scoped vet/cleanup passed. Independent direct-denial scope FAILED on nonexistent-workspace500; filesystem-only trace FAILED with zero selected calls after capture/drain. These failures remain separate.
 - Qualification: bounded `PILOT_VALIDATED` retained-dataset reconciliation and complete finite synthetic standalone data pipeline only. Full Sentinel/Linux/platform, sustained/fleet/admission/estate/journald/release/recovery remain `UNQUALIFIED`; goal active. OIDC discovery fixture/SQL-created sessions/TLS relay are not installed identity/proxy qualification.
@@ -1873,9 +1878,97 @@ ROADMAP-PHYSICAL-007 retained-WAL increment —16 November2026:
 
 ## SEN-AUTH-036 — missing native workspace denial — 16 November2026
 
-- Implementation: `NOT_STARTED` — a current certificate targeting a nonexistent workspace reaches `Store.With` cursor initialization and returns500 on `ui_cursors_workspace_id_fkey` before native authorization.
-- Verification: `FAILED` — direct requests to the actual non-race owned API: anonymous/forged-header/foreign-source/operator-route denials pass; missing-workspace denial returns500 instead of a bounded authorization/not-found response. No original was accepted by these probes. This does not establish an authorization bypass.
+- Implementation: `IMPLEMENTED` — `Store.With` maps only PostgreSQL23503/public/ui_cursors/ui_cursors_workspace_id_fkey to ErrNotFound. Transaction/installation/workspace/cursor locking and authorization order remain; unrelated FK failures propagate. Native404 already exists in OpenAPI; no migration.
+- Verification: `PASSED` for current-mount standalone004 restricted PostgreSQL race preflight and six direct actual non-race API denials: missing404, existing foreign/anonymous/forged-header/foreign-source401, operator native-route404; zero accepted receipts/foreign cursor commits. Current cursor preserved, missing callback/cursor absent, unrelated asset FK propagates and real foreign asset remains invisible. Full pipeline is recorded separately under SEN-DRAIN-035.
+- Qualification: bounded `PILOT_VALIDATED` for disposable actual SQL/API denial scope; installed IdP/proxy/estate/full Sentinel remain `UNQUALIFIED`.
+- Blocker: `NONE` for safe development; operating endpoint/configuration/keys/queue unchanged.
+- Evidence: [current report](docs/reports/SENTINEL-WORKSPACE-INDEX-DRAIN.md), `artifacts/verification/sentinel-standalone-ingest-004-workspace-errors.log`, frozen004 source manifest and private `runtime/direct-native-denials.json`. Earlier standalone001 denial FAILED and remains historical; artifacts001–003 are unavailable on this mount after runtime replacement, not independently rechecked here.
+- Next executable action: SEN-INDEX-037 — 80-item SQL transaction/rule review and justified bounded implementation with unchanged receipt/current-authority/durability fences; final004 and backend comparison001 evidence/cleanup retained and verified. Full Sentinel remains `IN_PROGRESS / PARTIAL / UNQUALIFIED`.
+
+
+ROADMAP-PHYSICAL-007 encrypted archive increment —16 November2026:
+
+- Implementation: `IMPLEMENTED` for authenticated base/WAL publication, bounded
+  USTAR/gzip, existing AES256/MDC encryption/round trip, independent archive
+  signing, exclusive complete/vendor-checked extraction and four archive CLI
+  commands. Full publication-bound current-authority physical review `IN_PROGRESS`.
+- Verification: scoped `PASSED`: fresh PG17.12/schema030 installed003 eight race
+  events/zero skips in313.07s, four signed target pairs/all77 tables,54 CLI outcomes
+  (31 positives/23 denials), wrong-key/ciphertext refusal/destination preservation,
+  source/base/WAL/key-removal recovery, compile/vet and cleanup.277 frozen Go
+  events/three named live skips; independent verifier exit0 rechecks532 source
+  inputs,300 artifact hashes,18 signatures and16 log prefixes. Full scope `PARTIAL`.
+  Fresh001 tool-version preflight and002 hardcoded live-test version failures
+  remain `FAILED` with cleanup. Earlier ignored evidence directories/pending jobs
+  were absent after runtime replacement; prior claims remain historical.
+- Qualification: `PILOT_VALIDATED` for declared same-host temporary-custody SQL
+  fixtures only; full physical/DEP-012/G4/production/Sanad `UNQUALIFIED`.
+- Blocker: `NONE` for safe development. No automatic release; ambiguous late
+  completion publication preserves residue, exclusive outputs never overwrite,
+  seal/verify retain private plaintext staging. Arbitrary syscall/power death,
+  host/media/key loss, archive lifecycle/monitoring, HA/fencing/capacity and
+  independent commissioned acceptance remain unqualified.
+- Evidence: [current report](docs/reports/ROADMAP-PHYSICAL-PROOFS.md#encrypted-physical-publication-and-extraction--runtime-resume-installed003),
+  [fresh aggregate](artifacts/verification/physical-archive-runtime-resume-20261116/summary.json),
+  [plan](docs/plans/ROADMAP-PHYSICAL-ARCHIVE.md).
+  Source revision `d0fdeda` plus explicit runner/live-test17.12 version settings;
+  exact vendor version fences remain. No migration/store/dependency/runtime
+  permission/production or operational Sentinel source/state/process change.
+- Next executable action: authenticated publication-bound reference/inspection
+  source/base/WAL/replay admission, explicit physical review format, fresh complete
+  current-authority/content/holds/original checks through existing quarantine.
+  Full roadmap remains active and incomplete.
+
+
+## SEN-DRAIN-035 — current-mount indexing verification — 16 November 2026
+
+- Implementation: `IMPLEMENTED` — up to four fresh20-item/8MiB batches under shared7s index time; independent7s due-rule time, global rotation/eight workspaces/two slots/15s cycle and claim/version/current-authority/durability fences preserved. Later profiler-only correction includes leading WITH queries; no migration/dependency/operating service change.
+- Verification: `PASSED` for frozen004 complete finite actual native/non-race API/PG17/VL case in1018.10s, one required test/zero skips:15640 byte-exact originals/receipts/current authority/index IDs,680/input,10000 backlog,180 ticks, outages/lost reply/SIGKILL/reopen/poison/tenant/restricted runtime.24 focused worker/rule race events/zero skips; actual SQL/six API denials, three builds/vet and active syscall observer pass. Overall drain/capacity scope `PARTIAL`: serial index visibility still lags. Later observer SELECT/compile pass separately; frozen004 does not qualify that edit.
+- Qualification: bounded `PILOT_VALIDATED` complete finite synthetic data pipeline/SQL/API denials; full Sentinel/Linux/platform `IN_PROGRESS / PARTIAL / UNQUALIFIED`.
+- Blocker: `NONE` for safe engineering. Operating collector/API/configuration/keys/queues and concurrent recovery work preserved. Earlier001–003 artifacts/private datasets absent after runtime replacement; historical results cannot be independently rechecked here.
+- Evidence: [report](docs/reports/SENTINEL-WORKSPACE-INDEX-DRAIN.md), [final004](artifacts/verification/sentinel-standalone-ingest-004.json), [retained verifier](artifacts/verification/sentinel-standalone-ingest-004-verified.json), [measurements](artifacts/verification/sentinel-standalone-ingest-004-measurements.json). Revision d0fdeda plus547 frozen files/archive members; nine logs/16160 private retained files hash-verified.5,496,197-byte0600 SQL dump,15640 encrypted originals/keys/VL retained; owned children/container/PG stopped, roles/database/password removed. The verifier's initial wrong-metadata-field KeyError is retained and corrected.
+- Measurements: capture/drain380.917s; index wait after census446.144s; all-indexed21:03:32.679486006Z.1842 successful normal eight-item requests median0.129183183s/p95 0.204452018s;50 overlap trace.27 insert/135 query requests in30s match pinned one-second backend buffering. Four sequential batches do not establish a throughput improvement. Host/environment changes and concurrent work preclude causal cross-baseline capacity claims.
+- Next executable action: SEN-INDEX-037 below; estate/families/admission/sustained/fleet/releases/coordinated actual original/key/SQL/VM/VL recovery gates remain open.
+
+## SEN-INDEX-037 — bounded index visibility batching experiment — 16 November 2026
+
+- Implementation: `IN_PROGRESS` — frozen disposable20/80-item backend comparison implemented and run; product worker batching change remains `NOT_STARTED`. Candidate one80-item/8MiB workspace batch keeps total selected bound80.
+- Verification: `PARTIAL` — actual isolated VictoriaLogs comparison001 PASSED, one test/zero skips, three alternating writes per size: median20-item1.005376s,80-item1.009788s.380 exact masked identities, foreign workspace/site denials, lost committed reply ambiguity and stable retry passed; source/service/password cleanup verified. SQL occupancy/rule fairness/changed worker/full pipeline `NOT_RUN`.
 - Qualification: `UNQUALIFIED`.
-- Blocker: `NONE` for safe development. Existing full-profile API source/binaries remain frozen; operating endpoint unchanged.
-- Evidence: `artifacts/verification/sentinel-standalone-ingest-001-direct-denials.json`, frozen `-direct-denials-source.py`, private API error log and `backend/internal/platform/store.go` cursor insertion ordering. The target foreign UUID did not exist in the dedicated lab, so this case is a missing-workspace failure, not an existing-workspace RLS qualification.
-- Next executable action: map the exact cursor foreign-key failure to not-found without changing workspace serialization/authority, then verify missing and real existing foreign-workspace denials against restricted PostgreSQL and the actual updated API. Preserve the failed standalone001 artifact.
+- Blocker: `NONE` for the disposable experiment. Preserve shared7s index/independent7s rule/30s claims/global workspace budgets, exact masked-ID verification, originals/retries/current authority/audit and all failure/recovery checks. No forced flush or production operation.
+- Evidence: [measured follow-up plan](docs/plans/SENTINEL-WORKSPACE-INDEX-DRAIN.md#measured-follow-up-sen-index-037), [current report](docs/reports/SENTINEL-WORKSPACE-INDEX-DRAIN.md), [backend experiment](artifacts/verification/sentinel-index-visibility-001.json), frozen fixture/driver/source manifest and004 retained SQL/VL counters/vendor source. Backend-only observed mean rates19.82/79.25 events/s are not native/SQL/fleet capacity.
+- Next executable action: review80-item SQL transaction occupancy/rule fairness, implement a justified one80-item batch with total80/shared7s index/independent7s rule/global/claim/authority/durability limits intact, then scoped races/SQL/full unchanged23-input acceptance.
+
+
+## ROADMAP-PHYSICAL-007 publication-bound admission —16 November2026
+
+- Implementation: `IMPLEMENTED` for four-domain signed physical publication/
+  base/reference/inspection binding and protected offline admission CLI;
+  full physical current-authority/content/holds/immutable-original review `IN_PROGRESS`.
+- Verification: scoped `PASSED`: frozen PG17.12/schema030 installed001 eight race
+  events/zero skips in342.84s; four separately restored target pairs/all77 tables,
+  eight publication checks, signed beyond-WAL-pair refusal,66 CLI outcomes
+  (35 positive/31 denials), authority-before-byte/destination preservation,
+  compile/vet and cleanup.302 frozen regression events/three declared live skips,
+  24 new admission races/zero skips pass. Independent verifier exit0 checks536
+  current source identities,344 artifact hashes,18 signatures/16 log prefixes.
+  Initial unit001 fixture-inode failure stays `FAILED`; corrected unit002 passes
+  without changing the product gate. Full product verification `PARTIAL`.
+- Qualification: `PILOT_VALIDATED` for bounded same-host SQL/signature/retained-byte
+  lab only; full physical/DEP-012/G4/production/Sanad acceptance `UNQUALIFIED`.
+- Blocker: `NONE` for safe development. Offline results require fresh review and
+  never release quarantine. Custody/source fencing/host/media/key loss/archive
+  lifecycle/monitoring/HA/capacity/commissioning/independent acceptance stay open.
+- Evidence: [report](docs/reports/ROADMAP-PHYSICAL-PROOFS.md#publication-bound-admission--installed001),
+  [aggregate](artifacts/verification/physical-admission-20261116/summary.json),
+  [plan](docs/plans/ROADMAP-PHYSICAL-ADMISSION.md). Frozen source revision
+  `d0fdeda` plus captured owned delta files; all536 identities match at verification.
+  No migration/store/dependency/runtime permission/production or operational
+  Sentinel source/state/process change. Negative signed pair envelopes are
+  temporary; retained outcomes/frozen assertions carry that narrower evidence.
+- Next executable action: implement publication/current-checkpoint-bound quarantine
+  with gate lock before comparison and actual wait-race test, then fresh complete
+  original/reference/current-authority physical review/check through existing
+  reconciliation transactions. [Review format/transaction design](docs/decisions/PHYSICAL_RECOVERY_REVIEW.md)
+  is accepted; its full implementation/qualification remain required. Full roadmap
+  remains unfinished; no automatic release or logical-domain coercion.

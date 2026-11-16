@@ -2,15 +2,154 @@
 
 ROADMAP-PHYSICAL-007,16 November2026. Full integration **IN_PROGRESS**;
 proof-library/local-inspector/operator-CLI component **IMPLEMENTED**, scoped verification
-**PASSED**, controlled SQL-fixture qualification **PILOT_VALIDATED**. Complete
-physical backup/archive publication and fresh authority/content/holds/review
-integration remain required. Full DEP-012/G4/production remains **UNQUALIFIED**.
+**PASSED**, controlled SQL-fixture qualification **PILOT_VALIDATED**. Product
+base/WAL/encrypted archive publication and extraction are now implemented and
+qualified for the fresh PG17.12 same-host lab below. Publication-bound fresh
+authority/content/holds/review integration remains required. Full DEP-012/G4/
+production remains **UNQUALIFIED**.
 
 [ADR-034](../decisions/PHYSICAL_RECOVERY_PROOFS.md) and
 [plan](../plans/ROADMAP-PHYSICAL-PROOFS.md) preserve this complete end state.
 The new proof domains authenticate actual physical target snapshots without
 weakening existing signed logical-backup/restore admission. No product migration,
 runtime permission, new service/store/dependency or operational release is added.
+
+## Publication-bound admission — installed001
+
+[Admission plan](../plans/ROADMAP-PHYSICAL-ADMISSION.md),
+[current aggregate](../../artifacts/verification/physical-admission-20261116/summary.json)
+and [independent verifier](../../artifacts/verification/physical-admission-20261116/verify-evidence.py)
+qualify the next bounded increment. `physical_admission.go` requires all four
+base/archive/reference/inspection domains, re-authenticates their raw envelopes,
+and binds exact signed base/source/schema/native-version/timeline/ciphertext/
+inventory sizes/WAL ranges/replay ends. It rejects overlapping declared source/
+reference/target paths and reused captured source inode/process identities.
+ReplayLSN denotes a record end and may equal the exclusive retained-WAL end.
+`CheckPhysicalPublication` also rechecks both retained artifact/log observations.
+`BindPhysicalPublication` checks signatures/bindings only and explicitly leaves
+`retained_artifact_bytes_verified=false`.
+
+Protected `nocctl physical-admission-check` uses a strict private request with
+four independent manifest/key/digest authorities, retained bundle/inventory and
+both logs. It authenticates before retained bytes and publishes an exclusive
+unsigned `noc.physical-publication-check`. It consumes no credential/private key,
+decrypts no files, connects to no service and writes no SQL. Every result retains
+`fresh_review_required=true` and `release_supported=false`; a check cannot be
+used as its own admission trust root. [Operator contract](../PHYSICAL_RECOVERY_OPERATOR.md#publication-bound-physical-admission-check).
+
+Final frozen installed001 passes eight race test/subtest events/zero skips in
+342.84s on actual checksummed PG17.12/schema030/Go1.26.10/GnuPG2.4.7. All four
+independently restored signed target pairs/all77 tables satisfy both library and
+CLI publication binding (eight retained checks). Each library case verifies and
+refuses an independently signed matching pair whose replay end exceeds retained
+WAL. Those denial envelopes are temporary test values; retained outcomes and
+frozen test source establish that assertion, not separately retained negative
+signature artifacts.66 CLI outcomes pass (35 positives/31 denials), including
+all prior capture/archive/inspection cases and new admission/existing-output/
+authority-before-absent-byte denials. Owned processes/clusters are stopped/cleaned;
+all command exits0/no timeout/source drift.
+
+Frozen recovery/dbschema/full-CLI regressions pass302 events and the same three
+named live skips listed in the archive section. Scoped vet and frozen CLI build
+pass.24 new admission race events/zero skips pass; initial unit001 remains
+**FAILED** because its positive fixture reused the captured source inode. The
+fixture now assigns a distinct reference inode; the product denial stays intact.
+Final unit002 passes without weakening that gate. Independent verifier exit0
+checks all536 source identities against current source,344 artifact hashes,
+18 signatures,16 log prefixes, eight exact publication bindings,66 CLI outcomes
+and owned cleanup. Source inputs include read-only frozen CLI dependencies;
+operational Sentinel source/state/processes are outside this work.
+
+Bounded publication binding/CLI **IMPLEMENTED / PASSED / PILOT_VALIDATED**;
+full ROADMAP-PHYSICAL-007/DEP-012/G4 remains **IN_PROGRESS / PARTIAL / UNQUALIFIED**,
+blocker **NONE** for safe development. Offline signatures/retained bytes do not
+establish fresh database state, durable source fencing, independent custody or
+release. The [physical review supporting decision](../decisions/PHYSICAL_RECOVERY_REVIEW.md)
+now defines a separate schema1 review domain, exact original-row/current-authority
+transformations and lock-before-comparison/same-transaction quarantine admission.
+That format/design is accepted; its complete implementation and installed
+qualification remain required.
+
+Next executable action: implement that publication/current-checkpoint-bound
+quarantine transaction with an actual gate-wait admission race, then fresh
+all-workspace authority/content/holds/immutable-original/reference review and
+signed snapshot checking. Keep logical domains strict and no automatic release.
+Custody, lifecycle/monitoring, host/media/key loss, HA/fencing, capacity and
+commissioned Sanad/independent acceptance remain open. No migration, new store,
+dependency, runtime permission or production operation was introduced.
+
+The archive section below is the preceding fresh increment; subsequent proof/
+base/WAL sections retain their historical scopes and absent-artifact disclosures.
+
+## Encrypted physical publication and extraction — runtime resume installed003
+
+[Fresh aggregate](../../artifacts/verification/physical-archive-runtime-resume-20261116/summary.json)
+and [independent verifier](../../artifacts/verification/physical-archive-runtime-resume-20261116/verify-evidence.py)
+are authoritative on the current runtime. Earlier ignored `physical-proofs-20261116`
+evidence directories and pending jobs were absent after runtime replacement.
+Reports below remain historical claims, not currently revalidated evidence.
+No pending installed015/016 run is claimed to be running. Tracked implementation
+survived at revision `d0fdeda`; runner/live test now accept explicit `--pg-version
+17.12`, retaining default17.11. Product admission still requires exact captured
+server/vendor-tool version agreement. Official PG17.11/17.12 `xlog_internal.h`
+files are byte-identical.
+
+`physical_archive.go` and `physical_archive_proofs.go` implement authenticated
+base-bound exact WAL publication, bounded deterministic USTAR/gzip, existing
+GnuPG AES256/MDC encryption and decrypt-to-hash round trip. The independent
+archive signature binds base, storage key, ciphertext, plaintext, inventory and
+WAL ranges. Exclusive extraction rechecks every member, complete filesystem
+census, `pg_verifybackup` and actual `pg_waldump` records before its unsigned
+archive-bound completion receipt. Late completion-publication errors explicitly
+retain ambiguous outcomes and residue; destinations are never overwritten.
+Seal/verify leave private plaintext staging. Receipts retain
+`release_supported=false`.
+
+Four protected `physical-archive-publish`, `physical-archive-seal`,
+`physical-archive-verify` and `physical-archive-extract` nocctl commands run before
+deployment secret loading. Fresh installed003 uses actual checksummed
+PostgreSQL17.12/schema030, Go1.26.10 races and GnuPG2.4.7. All frozen runner commands,
+compile/vet and owned cleanup pass. Eight installed test/subtest events pass with
+zero skips in313.07s; four independently restored signed target pairs compare
+all77 tables.54 CLI outcomes pass (31 positives/23 denials), including wrong key,
+changed ciphertext and destination preservation. Recovery uses retained key/
+archive copies after owned source/base/WAL/key removal. The archive has2039 census
+entries,68,032,609 data bytes,69,086,208 tar bytes and6,524,376 ciphertext bytes.
+
+Frozen scoped regressions pass277 events with three declared live skips:
+`TestBackupLivePGXExportedSnapshotRestoreAndTamper`,
+`TestPhysicalWALLiveEncryptedBaseTimeNameTargetsCorruptionAndQuarantine`, and
+`TestStorageLiveGnuPGIndependentKeyRecoveryAndIntegrity`. The physical live scope
+is separately executed above; skipped logical workflows retain their limits.
+Independent verifier exit0 rechecks532 captured source identities,300 artifact
+hashes,18 signatures and16 log prefixes against current source and retained bytes.
+
+Fresh installed001 remains **FAILED** at the17.11 tool preflight; installed002
+remains **FAILED** because the live test still hardcoded17.11. Both completed
+owned cleanup. Explicit expected-version settings fixed the runner/test mismatch;
+no version fence was removed. Historical failures below retain their scope.
+
+Bounded archive implementation **IMPLEMENTED**, verification **PASSED**,
+qualification **PILOT_VALIDATED**; full ROADMAP-PHYSICAL-007/DEP-012/G4 remains
+**IN_PROGRESS / PARTIAL / UNQUALIFIED**, blocker **NONE** for safe development.
+Same-host temporary custody/signers and SQL fixtures do not qualify commissioned
+Sanad estate, independent review, host/media/key loss, HA/fencing, archive
+retention/lifecycle, capacity or production RPO/RTO. Arbitrary syscall death and
+power-loss durability remain unqualified. No migration, dependency, store,
+production operation or operational Sentinel change is introduced.
+
+Next executable action: require authenticated publication alongside signed
+reference/inspection, bind source/base/WAL/replay bounds, then define physical
+review and integrate fresh all-workspace authority/content/holds/original checks
+through existing quarantine transactions. Strict logical domains and no automatic
+release remain required.
+
+Reproduce in a new private disposable environment with installed PG17.12 tools:
+
+```bash
+python3 scripts/run-pitr-recovery-lab.py --run --proofs --cli --base --archive \
+  --pg-version 17.12 --evidence /protected/verification/a-new-run
+```
 
 ## Implemented behavior
 

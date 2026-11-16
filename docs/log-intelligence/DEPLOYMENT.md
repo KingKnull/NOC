@@ -90,3 +90,10 @@ Optional mutually authenticated syslog listeners require the separate
 Follow [security](SECURITY.md), [retention](RETENTION.md) and
 [backup/restore](BACKUP-RESTORE.md) for the distinct storage and recovery boundaries.
 Production changes still require explicit approval and their declared acceptance.
+
+
+## Index backlog and current verification
+
+Durable receipt acceptance precedes index visibility. The workspace worker selects up to four fresh20-item/8MiB batches within one shared7s indexing budget; due rules keep a separate7s budget. Global workspace rotation/eight selected workspaces/two concurrent slots/15s cycle and per-item claim/version/current-authority/retry fences still apply.80 selected receipts per cycle is a bound, not a throughput guarantee. Visibility errors retain originals and stable identities for retry; do not weaken exact masked-ID verification or force storage flushes to obtain an apparent pass.
+
+[Current finite Sentinel verification](../reports/SENTINEL-WORKSPACE-INDEX-DRAIN.md) passes actual non-race API/native/PostgreSQL/VictoriaLogs integrity and six SQL/API denial checks, but indexing waits446s after original census in the23-input synthetic case. Small buffered backend writes wait for visibility; increasing sequential batches alone did not remove that delay. Monitor persisted receipt states and independent acceptance/index clocks. The lab's profiler correction now includes WITH work-selection queries. SEN-INDEX-037 isolated backend comparison passed three20/80-item writes at roughly1.01s each, with masked identity/scope/ambiguous-retry checks; SQL/rule/changed-worker/full pipeline qualification remains pending. No80-item product worker change is implemented by this experiment. Same-host fixture retention/cleanup does not certify commissioned IdP/proxy/fleet/sustained capacity or coordinated host/key/store recovery. Historical001–003 artifacts were unavailable after runtime replacement; current004 evidence is independent. Operating storage keys/queues/configuration and deployment remain unchanged by the disposable verification.

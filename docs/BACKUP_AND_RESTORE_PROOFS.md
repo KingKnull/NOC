@@ -1,5 +1,23 @@
 # Signed logical backups and complete installation manifests
 
+[Publication-bound physical admission](reports/ROADMAP-PHYSICAL-PROOFS.md#publication-bound-admission--installed001)
+now requires signed base/archive/reference/inspection plus retained-byte/replay
+binding. Actual four-target/CLI acceptance passes; fresh physical authority/
+content/holds/original review and same-transaction quarantine remain required.
+Existing logical domains and no-release semantics remain separate.
+
+16 November [encrypted physical publication/extraction](reports/ROADMAP-PHYSICAL-PROOFS.md#encrypted-physical-publication-and-extraction--runtime-resume-installed003)
+passes fresh PG17.12 installed003: eight required events/zero skips, four signed
+target pairs,54 CLI outcomes,277 frozen Go events/three declared live skips,
+532 source identities/300 artifact hashes/18 signatures/16 log prefixes and
+owned cleanup. Bounded archive IMPLEMENTED/PASSED/PILOT_VALIDATED; full physical/
+DEP-012/G4 remains IN_PROGRESS/PARTIAL/UNQUALIFIED, blocker NONE. [Current evidence](../artifacts/verification/physical-archive-runtime-resume-20261116/summary.json)
+supersedes pending-run navigation below. Earlier ignored evidence was absent after
+runtime replacement; historical claims are not currently revalidated. Fresh001/002
+version failures stay FAILED. Next: mandatory publication-bound reference/inspection
+and fresh current-authority/content/holds/original physical review through quarantine.
+Private plaintext staging remains sensitive; production/Sanad acceptance stays open.
+
 16 November [physical base capture/admission](reports/ROADMAP-PHYSICAL-PROOFS.md#physical-base-capture-and-migration-admission--installed013)
 adds a distinct vendor-verified physical-base domain, complete filesystem census,
 lock-before-current-schema admission and three protected operator commands.

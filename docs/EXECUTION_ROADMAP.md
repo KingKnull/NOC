@@ -1,5 +1,30 @@
 # AETHER ATLAS — execution roadmap
 
+16 November [publication-bound physical admission](reports/ROADMAP-PHYSICAL-PROOFS.md#publication-bound-admission--installed001)
+implements four-domain base/archive/reference/inspection binding and protected
+offline CLI. Frozen installed001 passes four target pairs/eight bindings/66 CLI
+outcomes, eight race events/zero skips,302 regressions/three live skips,24 new
+races/vet/build/cleanup;536 inputs/344 hashes/18 signatures/16 log prefixes verify.
+Bounded IMPLEMENTED/PASSED/PILOT_VALIDATED; full physical/DEP-012/G4 IN_PROGRESS/
+PARTIAL/UNQUALIFIED, blocker NONE. [Current evidence](../artifacts/verification/physical-admission-20261116/summary.json).
+Offline checks require fresh review and never release operations. [Review design](decisions/PHYSICAL_RECOVERY_REVIEW.md)
+is accepted; next: same-transaction publication/current-checkpoint quarantine
+admission with gate-wait race, then fresh all-workspace original/reference/
+authority/content/holds review. Commissioned Sanad and independent acceptance
+stay open; this supersedes earlier next-action navigation below.
+
+16 November [encrypted physical publication/extraction](reports/ROADMAP-PHYSICAL-PROOFS.md#encrypted-physical-publication-and-extraction--runtime-resume-installed003)
+passes fresh PG17.12 installed003: eight required events/zero skips, four signed
+target pairs,54 CLI outcomes,277 frozen Go events/three declared live skips,
+532 source identities/300 artifact hashes/18 signatures/16 log prefixes and
+owned cleanup. Bounded archive IMPLEMENTED/PASSED/PILOT_VALIDATED; full physical/
+DEP-012/G4 remains IN_PROGRESS/PARTIAL/UNQUALIFIED, blocker NONE. [Current evidence](../artifacts/verification/physical-archive-runtime-resume-20261116/summary.json)
+supersedes pending-run navigation below. Earlier ignored evidence was absent after
+runtime replacement; historical claims are not currently revalidated. Fresh001/002
+version failures stay FAILED. Next: mandatory publication-bound reference/inspection
+and fresh current-authority/content/holds/original physical review through quarantine.
+Private plaintext staging remains sensitive; production/Sanad acceptance stays open.
+
 16 November [retained-WAL integrity](reports/ROADMAP-PHYSICAL-PROOFS.md#retained-wal-selection-and-record-integrity--installed014)
 adds exact authenticated-base-bound segment/header/record checks. Installed014
 passes actual12 segments/foreign-header/CRC/missing/unknown-member refusals,
