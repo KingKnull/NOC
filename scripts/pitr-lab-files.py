@@ -14,6 +14,7 @@ import re
 import stat
 import tarfile
 import tempfile
+import time
 
 MAX_BYTES = 1 << 30
 WAL_NAME = re.compile(r'(?:[0-9A-F]{24}|[0-9A-F]{8}\.history|[0-9A-F]{24}\.[0-9A-F]{8}\.backup)')
@@ -101,6 +102,27 @@ def manifest(root, expected):
     if not expected or not re.fullmatch(r'[0-9a-f]{64}', expected) or digest(path) != expected:
         raise ValueError('independently expected inventory digest required')
     value = json.loads(path.read_text())
+    if value.get('schema_version') == 1 and value.get('kind') == 'noc.physical-archive-inventory':
+        # Product extraction admitted this exact canonical inventory against its
+        # independently signed archive/base. This helper only copies reviewed
+        # WAL into an owned target; it does not authenticate product admission.
+        entries = value.get('entries')
+        if not isinstance(entries, list) or not 5 <= len(entries) <= 20000:
+            raise ValueError('bounded product inventory entries required')
+        base, wal = {}, {}
+        for entry in entries:
+            if entry.get('kind') != 'file':
+                continue
+            name = entry.get('path', '')
+            if name.startswith('base-backup/'):
+                base[name[len('base-backup/'):]] = {'bytes': entry['bytes'], 'sha256': entry['sha256']}
+            elif name.startswith('wal-complete/') and WAL_NAME.fullmatch(name[len('wal-complete/'):]):
+                wal[name[len('wal-complete/'):]] = {'bytes': entry['bytes'], 'sha256': entry['sha256']}
+            else:
+                raise ValueError('unsupported product inventory namespace')
+        if not base or not wal:
+            raise ValueError('complete product base/WAL inventory required')
+        return {'base_files': base, 'wal_files': wal, 'product_inventory': True}
     if value.get('format') != 'pitr-lab-bundle-inventory-v1' or value.get('production_release') is not False:
         raise ValueError('unsupported lab inventory')
     return value
@@ -115,7 +137,7 @@ def archive(root, source, name):
     copy(resolved, root / 'wal-complete' / name, exclusive=True)
 
 
-def restore(root, source, name, destination, expected):
+def restore(root, source, name, destination, expected, wait_name=None):
     if not WAL_NAME.fullmatch(name) or source not in [root / 'wal-complete', root / 'wal-missing', root / 'wal-corrupt']:
         raise ValueError('owned archive/name required')
     # PostgreSQL asks for RECOVERYXLOG/RECOVERYHISTORY temporary paths, not
@@ -123,6 +145,17 @@ def restore(root, source, name, destination, expected):
     resolved = destination.resolve()
     if resolved.parent.name != 'pg_wal' or resolved.parent.parent.parent != root / 'targets' or resolved.name not in ('RECOVERYXLOG', 'RECOVERYHISTORY'):
         raise ValueError('restore path outside predeclared target WAL')
+    if wait_name is not None:
+        if not WAL_NAME.fullmatch(wait_name) or resolved.parent.parent.name != 'manual':
+            raise ValueError('manual-pause gate is restricted to the owned manual clone')
+        if name == wait_name:
+            gate = root / 'manual-replay-gate'
+            deadline = time.monotonic() + 30
+            while gate.exists():
+                regular(gate, 1)
+                if time.monotonic() > deadline:
+                    raise ValueError('manual-pause lab gate expired')
+                time.sleep(0.05)
     row = manifest(root, expected)['wal_files'].get(name)
     if row is None:
         raise FileNotFoundError('requested WAL absent from retained inventory')
@@ -194,6 +227,7 @@ def main():
     parser.add_argument('--destination', type=Path)
     parser.add_argument('--expected-inventory')
     parser.add_argument('--expected-bundle')
+    parser.add_argument('--wait-name')
     args = parser.parse_args()
     old = os.umask(0o077)
     try:
@@ -201,7 +235,7 @@ def main():
         if args.action == 'archive':
             archive(args.root, args.source, args.name); value = {'archived': True}
         elif args.action == 'restore':
-            restore(args.root, args.source, args.name, args.destination, args.expected_inventory); value = {'restored': True}
+            restore(args.root, args.source, args.name, args.destination, args.expected_inventory, args.wait_name); value = {'restored': True}
         elif args.action == 'pack':
             value = pack(args.root)
         else:

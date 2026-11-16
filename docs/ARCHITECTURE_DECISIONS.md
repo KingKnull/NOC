@@ -464,3 +464,26 @@ heartbeat negotiation preserves strict old-client/server bodies and explicit
 downgrade/recontact; transactional current-scope/clock/key validation and bounded
 UI evidence retain uncertainty. No database/native-state migration or alteration
 to original/checkpoint/receipt durability, enrollment or offline publisher trust.
+
+## ADR-034 — physical recovery reference and inspection authority
+
+[Decision](decisions/PHYSICAL_RECOVERY_PROOFS.md) and
+[plan](plans/ROADMAP-PHYSICAL-PROOFS.md) introduce separate signed physical
+reference/inspection domains with actual complete fingerprints and local
+private-directory/live recovery-log identity. Physical clones preserve source
+cluster/database identities; logical distinct-target checks remain strict.
+Observed target recovery, artifact bytes and independently reviewed declarations
+retain separate meanings. Full physical archive/current-authority/content/
+quarantine/review integration remains required; proof verification never releases
+operations. Reuse current fingerprints/signatures/schema and existing quarantine
+transactions, with no new service/store/dependency for the proof layer.
+
+## ADR-035 — bounded fair log input delivery
+
+[Decision](decisions/SENTINEL_FAIR_LOG_DELIVERY.md) and
+[plan](plans/SENTINEL-FAIR-DRAIN.md) rotate verified delivery attempts between
+pending inputs while preserving originals, generation/offset precedence and
+item-specific durable receipt authority. Bounded metadata heads avoid sorting
+the full queue for every eight-record attempt. Scheduling cursor is volatile;
+legacy ordered/recovery APIs and native/database formats remain unchanged.
+No global FIFO, admission or fleet fairness/production capacity claim.

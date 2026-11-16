@@ -1,12 +1,66 @@
 # AETHER ATLAS — project-status index
 
-Updated: 15 November 2026. This is a navigation and continuity index, not a second implementation registry or a production certification. Read current source and the evidence relevant to the active task; historical summaries can lag ongoing development.
+Updated: 16 November 2026. This is a navigation and continuity index, not a second implementation registry or a production certification. Read current source and the evidence relevant to the active task; historical summaries can lag ongoing development.
 
 ## Engineering policy
 
 Root [AGENTS.md](../AGENTS.md) and the [Principal Engineer charter](PRINCIPAL-ENGINEER-SPEC.md) govern repository work. The product is strictly AI-free under [ADR-011](ARCHITECTURE_DECISIONS.md#adr-011--ai-free-product-and-principal-engineering-guidance). Prior optional AI feature IDs remain historical records and are excluded from implementation. One primary agent works within the current user-authorized task.
 
 ## Authoritative records and architecture entry points
+
+[Retained physical WAL integrity](reports/ROADMAP-PHYSICAL-PROOFS.md#retained-wal-selection-and-record-integrity--installed014)
+extends the base component below: installed014 verifies12 complete segments/
+foreign-header/CRC/missing/unknown-member denials with source stopped, four target
+restores/47 CLI outcomes,20 new component/245 frozen Go passes/three live skips,
+eight installed events/zero skips and owned cleanup. Scoped driver exits0;
+all525 captured inputs match,283 artifact hashes/17 signatures/16 log prefixes
+verify. Bounded WAL IMPLEMENTED/PASSED/PILOT_VALIDATED; full physical integration
+IN_PROGRESS/PARTIAL/UNQUALIFIED, blocker NONE. Next: encrypted physical archive
+publication/sealing/extraction and publication-bound current-authority review.
+WAL observations remain unsigned and do not establish a requested time/name
+target; no WAL CLI is added. Earlier013 failures/results retain their scope.
+
+[Physical base capture/admission](reports/ROADMAP-PHYSICAL-PROOFS.md#physical-base-capture-and-migration-admission--installed013)
+extends ROADMAP-PHYSICAL-007 under the [archive plan](plans/ROADMAP-PHYSICAL-ARCHIVE.md).
+Installed013 qualifies actual2023-entry vendor-verified product capture,
+concurrent unsupported-migration refusal before files, nine CLI commands/47
+outcomes and four target restores.225 frozen Go passes/three skips,282 artifact
+hashes/522 inputs/17 signatures and cleanup verify. Final regression wrapper
+exits1 for unrelated concurrent Sentinel test drift; owned recovery/CLI inputs
+remain unchanged. Failed010 and missing deployment-fixture attempt stay retained.
+Bounded base IMPLEMENTED/PASSED/PILOT_VALIDATED; full integration IN_PROGRESS/
+PARTIAL/UNQUALIFIED, blocker NONE. Next: retained-WAL integrity/encrypted archive
+publication/sealing/extraction and publication-bound current-authority review.
+Production/Sanad commissioning remain open; earlier evidence retains its scope.
+
+[Operator/release backlog campaign](plans/ROADMAP-OPS-BACKLOG.md) and
+OPS-BACKLOG-001 authorize sequenced clearance of unfinished operator/integration
+and real-infrastructure checklists on a disposable local lab. Phase 0 registry
+and G0 disposable-lab matrix rows are in place. Phase 1 targets installed
+OIDC/session on the operator path, paging-evidence browser smoke, URL
+history/reload/race tests and measured task times. Prior IDENTITY-004 and
+INSTALLED-003 pilots remain separately scoped; GOV-001/G0–G6/production stay
+UNQUALIFIED. Concurrent Sentinel/PITR dirty work is preserved and not owned by
+this campaign. Next: execute Phase 1 qualification slices and retain evidence.
+
+[Physical reference/inspection proofs](reports/ROADMAP-PHYSICAL-PROOFS.md) and
+ROADMAP-PHYSICAL-007 implement the first ADR-034 proof layer without weakening
+logical admission. Final frozen installed009 passes four separate signed
+time/name targets/full fingerprints, actual manual early-pause refusal and
+existing WAL/promotion/RLS/quarantine cases. Eight installed race pass events/
+zero skips,194 frozen recovery/dbschema passes/three declared live skips,
+compile/vet,264 artifact hashes/515 source identities/16 signatures/16
+live-log prefixes and owned cleanup verify. Six earlier installed runs (001–005,007) remain
+failed. Controlled proof scope PILOT_VALIDATED; complete physical archive/
+current-authority/content/holds/review and DEP-012/G4 remain IN_PROGRESS/
+UNQUALIFIED. Next: product archive and
+fresh reconciliation/review through existing quarantine. No operational Sentinel
+source change/state/process work is selected; CLI dependencies are read-only frozen inputs. Prior drill evidence retains its scope.
+
+Six physical proof CLI commands now pass41 actual outcomes (24 positives/17
+denials), three frozen CLI races/vet/build and retained-byte checks. Protected
+inputs/exclusive outputs/reference authentication precede target credentials.
+[Operator runbook](PHYSICAL_RECOVERY_OPERATOR.md). Passing008/193 events stays historical.
 
 [Physical PostgreSQL/WAL target recovery](reports/ROADMAP-PITR-RECOVERY.md) and
 ROADMAP-PITR-006 pass final frozen installed005: actual checksummed17.11/schema030
@@ -716,3 +770,42 @@ Next: full10000-event durable queue under the complete continuous selected
 workload, measured capture/ACK/backlog/per-input progression in a disposable
 actual-store lab; remaining estate/families/long/fleet/release/native multi-store
 recovery gates remain open.
+
+### Sentinel fair log attempts and continuous full queue — 16 November2026
+
+[Report](reports/SENTINEL-FAIR-DRAIN.md), [plan](plans/SENTINEL-FAIR-DRAIN.md),
+ADR-035 and SEN-DRAIN-035 in [task.md](../task.md) implement bounded input-attempt
+rotation, preserving original/checkpoint/recovery/receipt authority.689 scoped
+races/two named skips/13 exclusions, scoped vet and component checks pass. Three
+full native envelopes FAILED;003 observed complete930.300s capture/drain then
+exceeded its total indexing deadline. Independent retained SQL/original/current-
+authority/VL case PASSED/zero skips for15,640 originals/receipts/index IDs,680 each
+across23 inputs, tenant denials and restricted non-owner runtime. Bounded retained
+reconciliation alone PILOT_VALIDATED; native timing/fleet/admission/capacity/real
+journald/estate and full Sentinel/Linux/platform remain IN_PROGRESS/PARTIAL/
+UNQUALIFIED. Goal active. All owned processes/clusters/containers stopped; actual
+originals/SQL/VL/keys and failed evidence retained. No operating endpoint/migration/
+product dependency change. Next: profile actual production-build ingestion stage,
+original publication and acceptance commit under the same declared load, preserving
+all security, receipt and checkpoint fences. [Combined source/results](../artifacts/verification/sentinel-drain-20261116/summary.json).
+
+### Sentinel actual standalone API ingestion baseline — 16 November2026
+
+[Report](reports/SENTINEL-STANDALONE-INGEST.md),
+[plan](plans/SENTINEL-STANDALONE-INGEST.md),
+[evidence](../artifacts/verification/sentinel-standalone-20261116/summary.json)
+and SEN-DRAIN-035 qualify only the complete finite synthetic standalone pipeline:
+actual non-race API/native/SQL17/VL PASSED/zero skips,15,640 originals/receipts/
+current authority/index IDs,680/input, tenant denials/non-owner runtime; builds/
+vet/cleanup pass. Capture/drain429.732s; API median0.150333401s/eight items. The
+current20-receipt/second workspace worker ceiling is below23/s nominal producer.
+Independent direct denials FAILED missing-workspace500 (SEN-AUTH-036); late
+publication trace FAILED zero selected calls. Overall PARTIAL; full Sentinel/
+Linux/platform UNQUALIFIED, goal active. Earlier failed envelopes remain FAILED.
+Owned children/clusters/containers stopped; actual SQL/original/key/VL/source
+retained; concurrent recovery changes preserved; operating endpoint unchanged.
+Next: map the exact missing-workspace cursor constraint error to not-found and
+verify actual SQL/updated API missing and real foreign-workspace denials. Then
+bounded index scheduling without weakening claim/authority/rule/durability
+budgets; publication attribution during ingestion and remaining estate/fleet/
+family/release/coordinated recovery remain open.

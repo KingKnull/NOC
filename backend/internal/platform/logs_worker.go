@@ -69,7 +69,9 @@ func (t *Tx) logWork(ctx context.Context, kind string, limit int) ([]Object, err
 		older := append([]Object(nil), out[:limit/2]...)
 		recent := append([]Object(nil), out[limit/2:]...)
 		sort.Slice(recent, func(i, j int) bool {
-			if Str(recent[i], "created_at") == Str(recent[j], "created_at") { return Str(recent[i], "id") < Str(recent[j], "id") }
+			if Str(recent[i], "created_at") == Str(recent[j], "created_at") {
+				return Str(recent[i], "id") < Str(recent[j], "id")
+			}
 			return Str(recent[i], "created_at") > Str(recent[j], "created_at")
 		})
 		out = append(older, recent[:limit-len(older)]...)
@@ -97,15 +99,34 @@ func (s *Server) logCycle(ctx context.Context, ws string) error {
 	}
 	// Independent deadlines prevent either queue from consuming the entire cycle.
 	var failures []error
-	if len(receipts) > 0 {
-		batchCtx, cancel := context.WithTimeout(ctx, 7*time.Second)
-		err = s.indexLogReceipts(batchCtx, ws, receipts)
-		cancel()
+	indexCtx, cancelIndex := context.WithTimeout(ctx, 7*time.Second)
+	for batch := 0; batch < logIndexCycleBatches && len(receipts) > 0; batch++ {
+		err = s.indexLogReceipts(indexCtx, ws, receipts)
 		if err != nil {
 			s.Logs.Failed.Add(1)
 			failures = append(failures, err)
+			break
+		}
+		if len(receipts) < logReceiptBatchSize || batch+1 == logIndexCycleBatches {
+			break
+		}
+		// Each follow-up reselects eligible work; claims/retry deadlines and
+		// current authority remain independently fenced in the existing writer.
+		err = s.Store.With(indexCtx, ws, func(t *Tx) error {
+			if err := t.RequireActive(indexCtx); err != nil {
+				return err
+			}
+			var err error
+			receipts, err = t.logWork(indexCtx, "receipt", logReceiptBatchSize)
+			return err
+		})
+		if err != nil {
+			s.Logs.Failed.Add(1)
+			failures = append(failures, err)
+			break
 		}
 	}
+	cancelIndex()
 	for _, rule := range rules {
 		ruleCtx, cancel := context.WithTimeout(ctx, 7*time.Second)
 		err = s.executeLogRule(ruleCtx, ws, rule)

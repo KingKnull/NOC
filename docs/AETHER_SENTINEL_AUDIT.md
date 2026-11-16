@@ -411,3 +411,29 @@ IN_PROGRESS/PARTIAL/UNQUALIFIED; earlier full-backend race failures remain FAILE
 Next: approved applied-configuration publication/recovery, then remaining installed/
 estate/security/journald/systemd/fleet/resource/signed-release/Windows/macOS and
 coordinated actual original/key/SQL/VM/VL recovery gates.
+
+
+SEN-DRAIN-035 update,16 November2026: [bounded input-attempt rotation](reports/SENTINEL-FAIR-DRAIN.md)
+now avoids demonstrated lexical input starvation in both log transports; ordered
+recovery/per-item durable ACK authority remain.689 scoped races/two skips/13
+exclusions and independent actual retained15,640-original/SQL/current-authority/
+VL reconciliation pass. Three full native timing envelopes remain FAILED; actual
+journald/source admission/fleet/production capacity and fresh native full-case
+qualification remain open. This supersedes only the missing between-input attempt
+fairness finding above, not poison disposition, corrupt-record refusal or release
+acceptance. Full Sentinel goal stays active.
+
+SEN-DRAIN-035 standalone update,16 November2026:
+[actual production-build API baseline](reports/SENTINEL-STANDALONE-INGEST.md)
+PASSED the complete finite synthetic native/SQL/VL case:15,640 byte-exact originals/
+receipts/current-authority/index identities,680/input, tenant denials/restricted
+runtime, zero skips and clean builds/vet/cleanup. Capture/drain429.732s; this
+supersedes only the absence of a fresh finite standalone pipeline pass above.
+It does not promote the earlier failed envelopes or qualify estate/IdP/proxy/
+fleet/sustained capacity. Independent direct missing-workspace denial returns500
+(SEN-AUTH-036); four other direct denials pass. Late filesystem trace observed no
+selected calls and FAILED its profiling scope. Current index scheduling ceiling
+20/workspace/s is below23/s nominal arrivals. All owned services stopped; actual
+SQL/original/key/VL/source/failures retained, operating endpoint unchanged. Full
+Sentinel remains IN_PROGRESS/PARTIAL/UNQUALIFIED; next: missing-workspace response,
+then bounded index scheduling and active-ingestion publication attribution.

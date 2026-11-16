@@ -145,6 +145,7 @@ type Store struct {
 	directory     *os.File
 	key           []byte
 	checkpointRaw []byte
+	deliveryAfter string // volatile fair-attempt cursor; never checkpoint authority
 }
 
 func Hash(raw []byte) string { x := sha256.Sum256(raw); return hex.EncodeToString(x[:]) }

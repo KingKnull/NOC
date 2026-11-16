@@ -3,7 +3,8 @@
 
 Creates only new /var/tmp/noc-pitr-* data directories and loopback services.
 Requires --run, an ordinary user, Go1.26.10, PostgreSQL17.11 and GnuPG2.4.
-Sentinel/platform processes and source packages are not selected or compiled.
+No operational application/Sentinel process or state is selected. Optional CLI
+qualification compiles the existing nocctl and its read-only frozen dependencies.
 This SQL-only qualification does not authorize operational recovery or release.
 """
 import argparse
@@ -28,12 +29,15 @@ FREEZE = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(FREEZE)
 
 
-def sources(root):
+def sources(root, cli=False):
     files = [root / 'backend/go.mod', root / 'backend/go.sum', root / 'scripts/run-collector-commit-lab.py',
              root / 'scripts/run-pitr-recovery-lab.py', root / 'scripts/pitr-lab-files.py']
     for package in ('db', 'internal/dbschema', 'internal/evidence', 'internal/recovery'):
         files += list((root / 'backend' / package).rglob('*.go'))
     files += list((root / 'backend/db').rglob('*.sql'))
+    if cli:
+        for package in ('internal', 'cmd/nocctl'):
+            files += list((root / 'backend' / package).rglob('*.go'))
     return sorted(set(files))
 
 
@@ -51,16 +55,28 @@ def save(path, value):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--run', action='store_true')
+    parser.add_argument('--proofs', action='store_true', help='Also qualify signed physical reference/inspection against separate clones')
+    parser.add_argument('--cli', action='store_true', help='With --proofs, exercise the built nocctl against actual private clones')
+    parser.add_argument('--base', action='store_true', help='Capture the actual physical base through the product capture/publication library')
+    parser.add_argument('--archive', action='store_true', help='With --base, use product encrypted archive publication and verified extraction')
     parser.add_argument('--evidence', required=True, type=Path)
     args = parser.parse_args()
     if not args.run or os.geteuid() == 0:
         parser.error('--run and an ordinary non-root user required')
+    if args.cli and not args.proofs:
+        parser.error('--cli requires --proofs')
+    if args.archive and not args.base:
+        parser.error('--archive requires --base')
     evidence = args.evidence.resolve()
     if evidence.exists():
         parser.error('choose a new evidence directory')
     evidence.mkdir(parents=True, mode=0o700)
     old = os.umask(0o077)
     profile = {'format': 'physical-wal-recovery-lab-v1', 'production_release': False,
+               'physical_proofs': args.proofs,
+               'physical_cli': args.cli,
+               'physical_base_capture': args.base,
+               'physical_archive_publication': args.archive,
                'commands': [], 'cleanup_complete': False, 'runner_exit_code': None}
     folder, source, output = None, None, None
     cleanup_errors = []
@@ -95,7 +111,7 @@ def main():
         profile['tools']['go'] = {'version': run('tool-go', [GO, 'version']), 'sha256': FREEZE.digest(Path(GO))}
         folder = Path(tempfile.mkdtemp(prefix='noc-pitr-', dir='/var/tmp'))
         frozen = folder / 'source'
-        FREEZE.source_files = sources
+        FREEZE.source_files = lambda root: sources(root, cli=args.cli)
         manifest = FREEZE.freeze(ROOT, frozen)
         save(evidence / 'source-manifest.json', manifest)
         FREEZE.archive(frozen, manifest, evidence / 'source.tar.gz')
@@ -103,7 +119,17 @@ def main():
                'GOCACHE': str(ROOT / '.cache/go-build'), 'GOTMPDIR': str(ROOT / '.cache/roadmap-recovery-tmp')}
         run('frozen-compilation', [GO, 'test', './internal/recovery', '-run', '^$', '-count=1', '-json'],
             env=env, cwd=frozen / 'backend', timeout=120)
-        ports = {label: port() for label in ('source', 'exclusive', 'inclusive', 'named', 'after_c', 'missing', 'corrupt', 'unreachable')}
+        if args.cli:
+            cli = folder / 'nocctl'
+            run('frozen-cli-build', [GO, 'build', '-race', '-o', str(cli), './cmd/nocctl'], env=env, cwd=frozen / 'backend', timeout=180)
+            profile['tools']['nocctl'] = {'sha256': FREEZE.digest(cli), 'scope': 'frozen existing CLI, physical commands only'}
+            run('frozen-cli-race', [GO, 'test', '-race', './cmd/nocctl', '-run', '^TestPhysicalCLI', '-count=1', '-json', '-timeout=2m'], env=env, cwd=frozen / 'backend', timeout=150)
+            run('frozen-cli-vet', [GO, 'vet', './cmd/nocctl'], env=env, cwd=frozen / 'backend', timeout=120)
+        labels = ['source', 'exclusive', 'inclusive', 'named', 'after_c', 'missing', 'corrupt', 'unreachable']
+        if args.proofs:
+            labels += [name + '_comparison' for name in ('exclusive', 'inclusive', 'named', 'after_c')]
+            labels += ['manual']
+        ports = {label: port() for label in labels}
         if len(set(ports.values())) != len(ports):
             raise RuntimeError('private ports collided; use fresh evidence')
         password = secrets.token_hex(32)
@@ -130,11 +156,15 @@ def main():
         custody = ROOT / '.local/recovery-lab-key-custody' / folder.name
         custody.mkdir(parents=True, mode=0o700)
         settings = {'root': str(folder), 'evidence': str(evidence), 'ports': ports, 'helper': str(helper), 'pg_bin': PG,
-                    'custody_directory': str(custody)}
+                    'custody_directory': str(custody), 'base_capture': args.base, 'archive_publication': args.archive}
+        if args.cli:
+            settings['cli'] = str(cli)
         profile['private_test_key_custody'] = str(custody)
         settings_path = folder / 'settings.json'; settings_path.write_text(json.dumps(settings))
         env.update(NOC_TEST_PITR='disposable-lab', NOC_PITR_SETTINGS=str(settings_path),
                    NOC_TEST_ADMIN_URL=f'postgres://noc_pitr_lab:{password}@127.0.0.1:{ports["source"]}/noc_acceptance_lab?sslmode=disable&connect_timeout=5')
+        if args.proofs:
+            env['NOC_TEST_PHYSICAL_PROOFS'] = 'disposable-lab'
         run('installed-race', [GO, 'test', '-race', './internal/recovery', '-run', '^' + TEST + '$', '-count=1', '-json', '-timeout=8m'],
             env=env, cwd=frozen / 'backend', timeout=500)
         events = [json.loads(line) for line in (evidence / 'installed-race.log').read_text().splitlines() if line.startswith('{')]
