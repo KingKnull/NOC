@@ -1,5 +1,25 @@
 # Signed logical backups and complete installation manifests
 
+16 November [physical base capture/admission](reports/ROADMAP-PHYSICAL-PROOFS.md#physical-base-capture-and-migration-admission--installed013)
+adds a distinct vendor-verified physical-base domain, complete filesystem census,
+lock-before-current-schema admission and three protected operator commands.
+Installed013 qualifies actual product base capture and four target restores.
+Encrypted physical publication/extraction/current-authority review remains open;
+the logical workflow below retains its separate contracts and qualification.
+
+16 November [ADR-034 physical proof increment](reports/ROADMAP-PHYSICAL-PROOFS.md)
+adds distinct signed physical reference/inspection domains with complete
+fingerprints and actual local process/log/directory identity, including exact
+kernel boot/PID/start ticks and independently recorded startup clocks. Four separate
+restored targets and a manual early-pause denial pass. These proofs retain
+source cluster/database IDs; they are not admitted through this logical
+workflow. Full physical archive/current-authority/content/holds/review
+integration remains IN_PROGRESS; no proof releases quarantine.
+
+Six [physical proof CLI commands](PHYSICAL_RECOVERY_OPERATOR.md) now pass24
+actual positive commands/17 denials, three frozen component races and retained
+byte rechecks. Full archive and current-authority/review integration remains open.
+
 15 November [physical PostgreSQL/WAL acceptance](reports/ROADMAP-PITR-RECOVERY.md)
 executes actual checksummed17.11 basebackup/encrypted WAL recovery into isolated
 clones after source shutdown: four exact targets/full fingerprints, three

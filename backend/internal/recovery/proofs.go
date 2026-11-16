@@ -231,6 +231,14 @@ func verify(kind string, raw []byte, key ed25519.PublicKey, expected string, now
 		captured = source.Backup.CompletedAt
 	case *PreservationInspection:
 		captured = source.Inspection.CheckedAt
+	case *PhysicalReferenceSource:
+		captured = source.CheckedAt
+	case *PhysicalInspectionSource:
+		captured = source.CheckedAt
+	case *PhysicalBaseSource:
+		captured = source.CompletedAt
+	case *PhysicalArchiveSource:
+		captured = source.ProtectedAt
 	default:
 		return fmt.Errorf("unsupported recovery source")
 	}

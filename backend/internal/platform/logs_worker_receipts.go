@@ -11,6 +11,7 @@ import (
 )
 
 const logReceiptBatchSize = 20
+const logIndexCycleBatches = 4
 const logClaimDuration = 30 * time.Second
 const logIndexBatchBytes = 8 << 20
 

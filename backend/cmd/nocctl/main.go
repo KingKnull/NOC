@@ -17,6 +17,16 @@ import (
 )
 
 func main() {
+	// Physical proof commands take explicit protected inputs, independent of
+	// operational configuration and deployment-wide secret environment loading.
+	if len(os.Args) >= 2 && isPhysicalRecoveryCommand(os.Args[1]) {
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
+		defer cancel()
+		if err := physicalRecoveryCommand(ctx, os.Args[1], os.Args[2:]); err != nil {
+			fail(err.Error())
+		}
+		return
+	}
 	// Pure local planning needs no deployment secrets, network, database or
 	// live authorization context.
 	if len(os.Args) >= 2 && os.Args[1] == "telemetry-workload" {
@@ -36,7 +46,7 @@ func main() {
 		fail(err.Error())
 	}
 	if len(os.Args) < 2 {
-		fmt.Println("nocctl telemetry-workload | collector-repair-seal | collector-repair-verify | status | doctor | support-export | migrate | workspace-create | workspace-info | workspace-transition | member-enroll | backup | backup-capture | backup-seal | backup-verify | restore-check | restore-check-seal | restore-check-verify | backup-keygen | backup-key-info | backup-protect | backup-storage-seal | backup-storage-verify | backup-decrypt | installation-capture | installation-seal | installation-verify | evidence-seal | evidence-verify | recovery-plan | recovery-quarantine | recovery-access | recovery-evidence | recovery-review | recovery-review-seal | recovery-review-verify | recovery-review-check | preservation-capture | preservation-seal | preservation-verify | preservation-restore-check | preservation-restore-seal | preservation-restore-verify | bundle-keygen | bundle-seal | bundle-verify\nUse a command with -h for options. Secret values can use NOC_*_FILE configuration.")
+		fmt.Println("nocctl telemetry-workload | collector-repair-seal | collector-repair-verify | status | doctor | support-export | migrate | workspace-create | workspace-info | workspace-transition | member-enroll | backup | backup-capture | backup-seal | backup-verify | restore-check | physical-base-capture | physical-base-seal | physical-base-verify | physical-archive-publish | physical-archive-seal | physical-archive-verify | physical-archive-extract | physical-reference-capture | physical-reference-seal | physical-reference-verify | physical-target-check | physical-target-seal | physical-target-verify | restore-check-seal | restore-check-verify | backup-keygen | backup-key-info | backup-protect | backup-storage-seal | backup-storage-verify | backup-decrypt | installation-capture | installation-seal | installation-verify | evidence-seal | evidence-verify | recovery-plan | recovery-quarantine | recovery-access | recovery-evidence | recovery-review | recovery-review-seal | recovery-review-verify | recovery-review-check | preservation-capture | preservation-seal | preservation-verify | preservation-restore-check | preservation-restore-seal | preservation-restore-verify | bundle-keygen | bundle-seal | bundle-verify\nUse a command with -h for options. Secret values can use NOC_*_FILE configuration.")
 		return
 	}
 	timeout := 30 * time.Second

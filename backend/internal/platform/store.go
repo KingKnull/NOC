@@ -3,6 +3,7 @@ package platform
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"sort"
 	"strings"
@@ -10,6 +11,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -85,6 +87,13 @@ func (s *Store) With(ctx context.Context, ws string, fn func(*Tx) error) error {
 			return err
 		}
 		if _, err = tx.Exec(ctx, "INSERT INTO ui_cursors(workspace_id) VALUES($1) ON CONFLICT DO NOTHING", ws); err != nil {
+			// A native request can name an absent workspace before membership is
+			// resolved. Preserve transaction/serialization ordering and translate
+			// only this exact missing-scope constraint, not unrelated FK failures.
+			var pg *pgconn.PgError
+			if errors.As(err, &pg) && pg.Code == "23503" && pg.SchemaName == "public" && pg.TableName == "ui_cursors" && pg.ConstraintName == "ui_cursors_workspace_id_fkey" {
+				return ErrNotFound
+			}
 			return err
 		}
 		// Serialize one workspace's domain commits and cursor allocation; other workspaces proceed independently.

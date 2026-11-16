@@ -197,7 +197,7 @@ func (c *Client) SendLogs(ctx context.Context, events []logcollector.Event) ([]s
 	return accepted, nil
 }
 func (c *Client) DeliverLogs(ctx context.Context, store *logcollector.Store) (int, error) {
-	events, err := store.Pending(8)
+	events, err := store.PendingFair(8)
 	if err != nil || len(events) == 0 {
 		return 0, err
 	}

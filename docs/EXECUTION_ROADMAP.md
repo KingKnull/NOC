@@ -1,5 +1,36 @@
 # AETHER ATLAS — execution roadmap
 
+16 November [retained-WAL integrity](reports/ROADMAP-PHYSICAL-PROOFS.md#retained-wal-selection-and-record-integrity--installed014)
+adds exact authenticated-base-bound segment/header/record checks. Installed014
+passes actual12 segments/foreign-header/CRC/missing/unknown-member refusals,
+four targets/47 CLI outcomes,245 frozen Go passes/three live skips and cleanup.
+WAL observations are unsigned; requested targets and archive custody are separate.
+Full physical/G4/G0–G6 remains UNQUALIFIED. Next: encrypted archive publication/
+sealing/extraction and publication-bound current-authority review.
+
+16 November [physical base capture/admission](reports/ROADMAP-PHYSICAL-PROOFS.md#physical-base-capture-and-migration-admission--installed013)
+adds actual product vendor-verified capture, migration lock-before-admission
+ordering and capture/seal/verify CLI. Installed013 passes four recovery targets,
+2023 base entries, concurrent unsupported-migration refusal and47 CLI outcomes;
+225 frozen Go regressions/three skips and cleanup verify. Whole-tree wrapper
+rejection for unrelated concurrent Sentinel test drift is explicit. Bounded base
+PILOT_VALIDATED; full physical/G4/G0–G6 UNQUALIFIED. Next: retained-WAL integrity,
+encrypted archive publication/extraction and current-authority review.
+
+16 November [ROADMAP-PHYSICAL-007](reports/ROADMAP-PHYSICAL-PROOFS.md) implements
+separate signed physical reference/inspection and actual local process/log/
+directory checks with exact kernel boot/PID/start ticks and independent startup
+clocks. Four independently restored target comparisons, manual early-
+pause denial, existing WAL/RLS/quarantine, source/signature/artifact/race and
+cleanup scopes pass. Full physical archive/current-authority/content/holds/
+review integration remains IN_PROGRESS; full DEP-012/G4/G0–G6 is UNQUALIFIED.
+Next: product physical archive/current-
+authority/review integration, then HA/fencing and remaining roadmap gates.
+
+Six [physical proof CLI commands](PHYSICAL_RECOVERY_OPERATOR.md) now pass24
+actual positive commands/17 denials, three frozen component races and retained
+byte rechecks. Full archive and current-authority/review integration remains open.
+
 15 November [ROADMAP-PITR-006](reports/ROADMAP-PITR-RECOVERY.md) passes a bounded
 checksummed PostgreSQL17.11/schema030 physical backup/encrypted WAL drill after
 source shutdown. Four exact target fingerprints, three incomplete-target

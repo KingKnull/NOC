@@ -94,3 +94,14 @@ func (k StorageKey) authenticated() error {
 	}
 	return nil
 }
+
+// ParseStorageKey validates exact bytes already read from a protected descriptor.
+// The caller owns filesystem privacy/identity checks; this avoids reopening a
+// checked path when a command has already pinned its secret input.
+func ParseStorageKey(raw []byte) (StorageKey, error) {
+	id, err := keyID(raw)
+	if err != nil {
+		return StorageKey{}, err
+	}
+	return StorageKey{id: id, passphrase: append([]byte{}, raw...)}, nil
+}

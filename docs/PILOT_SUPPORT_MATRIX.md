@@ -1,6 +1,24 @@
 # AETHER ATLAS — pilot support and qualification matrix
 
-Updated: 4 November 2026. A fixed Telegraf template, generic SNMP response or code fixture is not a supported device claim. This matrix records candidates until actual models/versions, owners and evidence are supplied. No vendor-family row is production-qualified.
+Updated: 16 November 2026. A fixed Telegraf template, generic SNMP response or code fixture is not a supported device claim. This matrix records candidates until actual models/versions, owners and evidence are supplied. No vendor-family row is production-qualified.
+
+## Disposable qualification lab (G0 technical profile)
+
+OPS-BACKLOG-001 authorized disposable local-host drills. These rows record
+**already evidenced lab stack versions** from frozen technical reports. They do
+**not** commission Sanad production estate, independent review, or named devices.
+
+| Component | Exact version / identity | Evidence | Qualification |
+| --- | --- | --- | --- |
+| PostgreSQL | 17.11 / schema030, non-owner runtime role | ROADMAP-INSTALLED-003, IDENTITY-004, PITR/multistore pilots | PILOT_VALIDATED disposable SQL only |
+| Telegraf | 1.40.3 | MONITORING_LOOP / INSTALLED-003 | PILOT_VALIDATED controlled loop only |
+| VictoriaMetrics | 1.154.0 (multistore/loop labs) | ROADMAP-MULTISTORE / loop reports | PILOT_VALIDATED disposable store only |
+| VictoriaLogs | 1.54.0 | ROADMAP-MULTISTORE-005 | PILOT_VALIDATED disposable VL only |
+| Keycloak (OIDC lab) | 26.4.7 start-dev/H2, trusted HTTPS API | ROADMAP-IDENTITY-004 | PILOT_VALIDATED controlled IdP only; MFA/AD/LDAP open |
+| Browser | Chrome headless used in identity/ops checks | IDENTITY-004 / console live checks | Component/browser lab only |
+| Pilot owner/reviewer | Sanad (designated) | organizational assignment | Designation only; independent review open |
+| Linux/SNMP/vCenter/probe targets | Still to be supplied | candidate table below | Unqualified |
+| Paging gateway/recipients | Still to be supplied | candidate table below | Unqualified |
 
 Use this with [the execution roadmap](EXECUTION_ROADMAP.md), [collector enrollment](TELEGRAF_COLLECTION.md), [numeric condition semantics](METRIC_CONDITIONS.md), [selected-value evidence coverage](NUMERIC_EVIDENCE_COVERAGE.md) and [acceptance requirements](TESTING_AND_ACCEPTANCE.md).
 
@@ -73,7 +91,7 @@ The entries below are scope proposals. The organization must supply exact device
 | VMware | vCenter/ESXi versions to be supplied | Telegraf vSphere over local HTTPS | Basic VM/host CPU/memory/network sample template and explicit numeric rule scope | Full inventory/datastore/snapshot/HA/vMotion lifecycle absent | Host/VM saturation, API denial, vCenter outage, recovery and exact tags; no untested full-family claim | Unassigned | Template exists; real VMware/permissions matrix unqualified |
 | HTTP endpoint | Endpoint software/version to be supplied | Approved local HTTP/HTTPS probe | Timing/result fields and numeric rules with explicit semantics | No application discovery/APM | Unreachable/error/slow endpoint, certificate trust failure, sampled recovery from approved probe location | Unassigned | Probe template exists; real transaction/location semantics unqualified |
 | TCP endpoint | Endpoint software/version to be supplied | Approved literal-IP/port probe | Timing/result fields and numeric rules with explicit semantics | No protocol/business transaction proof | Connection refused/timeout/network loss and fresh successful probes | Unassigned | Probe template exists; full path unqualified |
-| Local identity | IdP build and directory source to be supplied | Local OIDC; directory federation if supported by selected IdP | OIDC client, sessions, workspace role/site authorization | Direct LDAP connector not implemented | Login/MFA, revoked role/user, expired token, IdP outage, offline recovery and RLS negatives | Unassigned | Live IdP/RLS qualification open |
+| Local identity | Sanad IdP/directory build still to be supplied; disposable Keycloak 26.4.7 evidenced separately | Local OIDC; directory federation if supported by selected IdP | OIDC client, sessions, workspace role/site authorization | Direct LDAP connector not implemented | Login/MFA, revoked role/user, expired token, IdP outage, offline recovery and RLS negatives | Sanad (designation); lab owner unassigned for production IdP | Controlled Keycloak lab PILOT_VALIDATED; commissioned Sanad IdP/AD/LDAP/RLS full path open |
 | Local paging | Gateway and version to be supplied | Authenticated HTTPS dispatch/callback contract; watchdog readiness requires `challenge-v1` | Primary/secondary/fallback intents, retries, delivery/engagement distinction | External destination is gateway-owned | Real SMS/voice/email destination, dedup, delivery failure, no acknowledgement, outage and independent fallback; replay/status-only/late health must not clear an outage | Unassigned | Domain/HTTP fixtures; real recipient/TLS/freshness proof open |
 
 Expand only for the selected estate: firewall HA/VPN, wireless, UPS/environment, storage, backups, directory services, databases, Hyper-V/Proxmox/Kubernetes and other families require their own records. Do not treat these candidates as committed support for every model from a vendor.

@@ -1,0 +1,150 @@
+{
+  "scope": "synthetic workload shaped after approved revision5; no operating source bytes, credentials or endpoint mutations",
+  "poll_milliseconds": 1000,
+  "files": [
+    {
+      "id": "aether-api-log-v1",
+      "max_lines": 1,
+      "assembly_timeout_seconds": 1,
+      "mode": "live_recovery"
+    },
+    {
+      "id": "host-file-79357f1151b79e9095286ed0",
+      "max_lines": 64,
+      "assembly_timeout_seconds": 1,
+      "mode": "live_recovery",
+      "start_pattern": "^Start-Date:"
+    },
+    {
+      "id": "host-file-edfef79ba7dc5dbc5642237c",
+      "max_lines": 1,
+      "assembly_timeout_seconds": 1,
+      "mode": "live_recovery"
+    },
+    {
+      "id": "host-file-8af8b21065ae5ada941a2482",
+      "max_lines": 1,
+      "assembly_timeout_seconds": 1,
+      "mode": "live_recovery"
+    },
+    {
+      "id": "host-file-9cbb728d8e763a9a23fb5c6a",
+      "max_lines": 1,
+      "assembly_timeout_seconds": 1,
+      "mode": "live_recovery",
+      "initial_offset": 413225164
+    },
+    {
+      "id": "host-file-e6c268c2e1c10c60b944f7ac",
+      "max_lines": 1,
+      "assembly_timeout_seconds": 1,
+      "mode": "live_recovery"
+    },
+    {
+      "id": "host-file-89fb4df9e8c27d8fe9a9ac58",
+      "max_lines": 1,
+      "assembly_timeout_seconds": 1,
+      "mode": "live_recovery"
+    },
+    {
+      "id": "host-file-8adc52f28a59eac4442b4e4b",
+      "max_lines": 1,
+      "assembly_timeout_seconds": 1,
+      "mode": "live_recovery"
+    },
+    {
+      "id": "host-file-981b9235201ecaffb77b3477",
+      "max_lines": 1,
+      "assembly_timeout_seconds": 1,
+      "mode": "live_recovery"
+    },
+    {
+      "id": "host-file-413cc3ce801116bbda0d24ea",
+      "max_lines": 1,
+      "assembly_timeout_seconds": 1,
+      "mode": "live_recovery"
+    },
+    {
+      "id": "host-file-018bd036f8f96186bc27f007",
+      "max_lines": 1,
+      "assembly_timeout_seconds": 1,
+      "mode": "live_recovery"
+    },
+    {
+      "id": "host-file-32d34ffbc65f9f95ac09417b",
+      "max_lines": 1,
+      "assembly_timeout_seconds": 1,
+      "mode": "live_recovery"
+    },
+    {
+      "id": "host-file-a3d5eae8877dc9111a6418a3",
+      "max_lines": 1,
+      "assembly_timeout_seconds": 1,
+      "mode": "live_recovery"
+    },
+    {
+      "id": "host-file-c7c0549d2dbc62b6eb22fd5e",
+      "max_lines": 1,
+      "assembly_timeout_seconds": 1,
+      "mode": "live_recovery"
+    },
+    {
+      "id": "host-file-2ba04e6e62c7784fe15761db",
+      "max_lines": 1,
+      "assembly_timeout_seconds": 1,
+      "mode": "live_recovery"
+    },
+    {
+      "id": "host-file-b89bcacf3e95c3a97d740e86",
+      "max_lines": 1,
+      "assembly_timeout_seconds": 1,
+      "mode": "live_recovery"
+    },
+    {
+      "id": "host-file-8e2617e8e376da8839d06484",
+      "max_lines": 1,
+      "assembly_timeout_seconds": 1,
+      "mode": "live_recovery"
+    },
+    {
+      "id": "host-file-ab6e310d54e2eab8fd847499",
+      "max_lines": 1,
+      "assembly_timeout_seconds": 1,
+      "mode": "live_recovery"
+    },
+    {
+      "id": "host-file-d8e877a1c0baf46bb24e8e86",
+      "max_lines": 1,
+      "assembly_timeout_seconds": 1,
+      "mode": "live_recovery"
+    },
+    {
+      "id": "host-file-659accc4e3accd7a270d86eb",
+      "max_lines": 1,
+      "assembly_timeout_seconds": 1,
+      "mode": "live_recovery"
+    },
+    {
+      "id": "host-file-d6f310cd81106a0789aaf6e2",
+      "max_lines": 1,
+      "assembly_timeout_seconds": 1,
+      "mode": "live_recovery"
+    },
+    {
+      "id": "host-file-b5426013fafc31375124c4d7",
+      "max_lines": 1,
+      "assembly_timeout_seconds": 1,
+      "mode": "live_recovery"
+    }
+  ],
+  "journals": [
+    {
+      "id": "host-journal-v1",
+      "units": [],
+      "all_units": true,
+      "since": "1970-01-01T00:00:00Z",
+      "mode": "live_recovery",
+      "journalctl_path": "/usr/bin/journalctl"
+    }
+  ]
+}

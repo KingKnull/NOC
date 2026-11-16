@@ -535,7 +535,7 @@ Existing increments to verify before implementation: counter rates (DET-008) alr
 
 - [ ] **DEP-012 — Point-in-time recovery** · missing · Production · effort XL
 
-  Build: [ROADMAP-PITR-006](docs/reports/ROADMAP-PITR-RECOVERY.md) passes a private PostgreSQL17.11/schema030 physical basebackup/encrypted WAL drill: four exact time/name targets, three unreached-target negatives, full fingerprints and timeline2 restart/RLS/SQL quarantine. Production physical artifact/current-authority/review integration, commissioned archive/custody/topology and accepted RPO/RTO remain absent; the production catalogue status stays missing.
+  Build: [ROADMAP-PITR-006](docs/reports/ROADMAP-PITR-RECOVERY.md) passes a private PostgreSQL17.11/schema030 physical basebackup/encrypted WAL drill: four exact time/name targets, three unreached-target negatives, full fingerprints and timeline2 restart/RLS/SQL quarantine. [ROADMAP-PHYSICAL-007](docs/reports/ROADMAP-PHYSICAL-PROOFS.md) implements separate signed physical reference/inspection and actual local process/log/directory checks; four separate targets/manual-pause denial pass. Full product physical CLI/archive/current-authority/content/holds/review integration, commissioned archive/custody/topology and accepted RPO/RTO remain unfinished; the production catalogue status stays missing.
 
   Acceptance: Restore to declared target times around committed operations and measure actual RPO/RTO.
 
@@ -3682,6 +3682,35 @@ archive/topology, fresh authority/review, HA/fencing/host loss and accepted
 RPO/RTO remain open. Next: physical artifact/isolation/current-authority/review
 ADR and acceptance, then isolated integration qualification and remaining gates.
 
+### ROADMAP-PHYSICAL-007 — physical archive and authority integration
+
+Implementation `IN_PROGRESS`, verification `PARTIAL`, qualification `UNQUALIFIED`
+for the complete physical archive/operator/current-authority/content/holds/
+quarantine/reference/review end state; blocker `NONE`. The proof-library/local
+inspector/operator-CLI component is `IMPLEMENTED / PASSED / PILOT_VALIDATED` for the
+controlled same-host PostgreSQL17.11/schema030 C/SQL_ASCII SQL-fixture scope.
+[ADR-034](docs/decisions/PHYSICAL_RECOVERY_PROOFS.md),
+[report](docs/reports/ROADMAP-PHYSICAL-PROOFS.md) and
+[aggregate](artifacts/verification/physical-proofs-20261116/summary.json) retain
+final frozen installed009 four separate signed target comparisons, real manual
+early-pause refusal and existing WAL/RLS/promotion/quarantine behavior. Eight
+installed pass events/zero skips or failures,194 frozen regression events/three
+declared live skips, compile/vet,264 hashes/515 inputs/16 signatures/16
+log-prefix hashes and cleanup pass. Six failed predecessors (001–005,007) stay failed.
+Logical admission remains strict; physical IDs stay unchanged. Temporary signers/
+private copies/source declarations/instantaneous refusal do not establish
+independent custody/fencing/production acceptance. No migration/dependency/new
+service/store/runtime permission/production or operational Sentinel change.
+Next: product physical archive/
+encryption publication and fresh all-workspace current authority/content/holds/
+reference review through existing quarantine, then full topology/custody/
+monitoring/RPO/RTO/HA/fencing and remaining deterministic capability gates.
+
+
+Six physical proof CLI commands now pass41 actual outcomes (24 positives/17
+denials), three frozen CLI races/vet/build and retained-byte checks. Protected
+inputs/exclusive outputs/reference authentication precede target credentials.
+[Operator runbook](docs/PHYSICAL_RECOVERY_OPERATOR.md). Passing008/193 events stays historical.
 
 ### SEN-HEALTH-033 — per-input observations and finite drain — 15–16 November2026
 
@@ -3724,3 +3753,70 @@ is still open.
   continuous selected workload, measuring per-input capture/ACK/backlog progression
   in a disposable actual-store lab. Preserve revision5 and all remaining estate/
   family/long/fleet/release/coordinated native recovery gates.
+
+ROADMAP-PHYSICAL-007 base increment: Implementation IMPLEMENTED for local PG17
+product base capture/seal/admission and three base commands; full archive/review
+IN_PROGRESS. Scoped verification PASSED for installed013 eight required race
+events/zero skips,2023 base entries, actual concurrent migration-lock refusal,
+four recovery targets/47 CLI outcomes,225 frozen Go passes/three live skips and
+owned cleanup. Full integration PARTIAL. Source wrapper exits1 on unrelated
+concurrent Sentinel test drift; owned recovery/CLI inputs match. Initial fixture/
+vendor-normalization/verifier failures are retained. Bounded SQL-fixture base
+PILOT_VALIDATED; full DEP-012/G4/production/Sanad UNQUALIFIED; blocker NONE.
+[Report](docs/reports/ROADMAP-PHYSICAL-PROOFS.md#physical-base-capture-and-migration-admission--installed013),
+[source-bound summary](artifacts/verification/physical-proofs-20261116/summary013.json),
+[plan](docs/plans/ROADMAP-PHYSICAL-ARCHIVE.md). No migration/store/dependency/
+production or operational Sentinel change. Next: retained-WAL integrity,
+encrypted archive publication/sealing/extraction and publication-bound physical
+current-authority/content/holds review. Production catalogue status remains missing.
+
+ROADMAP-PHYSICAL-007 retained-WAL increment: bounded library IMPLEMENTED/PASSED/
+PILOT_VALIDATED for installed014's12 complete segments and actual stopped-source
+foreign-header/CRC/missing/unknown-member denials. Four target restores/47 CLI
+outcomes,20 new component races/245 frozen Go passes/three named live skips,
+eight installed events/zero skips and cleanup pass;525 inputs match/283 artifacts
+verify. Full physical integration IN_PROGRESS/PARTIAL/UNQUALIFIED, blocker NONE.
+Unsigned observations do not prove requested targets or archive custody; no new
+WAL CLI exists. [Report](docs/reports/ROADMAP-PHYSICAL-PROOFS.md#retained-wal-selection-and-record-integrity--installed014),
+[summary](artifacts/verification/physical-proofs-20261116/summary014.json).
+No migration/store/dependency/runtime permission/production or operational
+Sentinel change. Next: encrypted physical publication/sealing/extraction and
+publication-bound current-authority/content/holds review. DEP-012 remains missing
+for its full commissioned scope; earlier013 failures stay retained.
+
+### SEN-DRAIN-035 — fair log attempts and full-queue measurement — 16 November2026
+
+Implementation: IMPLEMENTED — bounded input attempts and full/retained/standalone
+labs; ordered recovery/per-item durable receipt authority unchanged.
+Verification: PARTIAL —689 earlier scoped races/two skips/13 exclusions, vet/
+components and actual retained-dataset case pass. Three earlier native envelopes
+remain FAILED. Actual non-race standalone API/native/SQL/VL full finite case
+PASSED/zero skips in1042.81s:15,640 byte-exact originals/receipts/current authority/
+index IDs,680/input, tenant denials/restricted runtime; builds/vet/cleanup pass.
+Separate direct-denial scope FAILED for missing-workspace500 and syscall observer
+FAILED for zero selected calls after drain. Qualification: bounded PILOT_VALIDATED
+retained/finite synthetic data pipeline only; full Sentinel remains UNQUALIFIED.
+Blocker: NONE. Evidence: [fair report](docs/reports/SENTINEL-FAIR-DRAIN.md),
+[standalone report](docs/reports/SENTINEL-STANDALONE-INGEST.md),
+[source/results](artifacts/verification/sentinel-standalone-20261116/summary.json).
+Capture/drain429.732s;1852 eight-item requests median0.150333401s. Owned children/
+clusters/containers stopped; actual SQL dump/originals/keys/VL/source/failures
+retained. No migration/product dependency/operating endpoint change. Next:
+SEN-AUTH-036, then bounded indexing scheduling above its current nominal20/s
+workspace ceiling versus23/s producer, preserving all authority/claim/rule/
+durability budgets. Active-ingestion publication attribution and estate/fleet/
+family/release/coordinated recovery remain open. Goal stays active.
+
+### SEN-AUTH-036 — nonexistent native workspace returns500 — 16 November2026
+
+Implementation: NOT_STARTED. Verification: FAILED — actual standalone non-race
+API direct native request with the current certificate hits
+`ui_cursors_workspace_id_fkey` before native authorization. Four other direct
+denials pass; no probe accepts an original. Qualification: UNQUALIFIED.
+Blocker: NONE. Evidence:
+`artifacts/verification/sentinel-standalone-ingest-001-direct-denials.json` and
+its frozen source; private standalone API error log. This foreign UUID was absent,
+so it does not qualify an existing foreign-workspace RLS denial. Next: translate
+only the exact missing-workspace cursor constraint failure to not-found, keeping
+transaction/serialization/authority fences, and verify real SQL plus actual API
+missing/existing cross-workspace denials. No operating endpoint change.

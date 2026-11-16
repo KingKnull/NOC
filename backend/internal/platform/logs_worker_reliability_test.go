@@ -128,7 +128,7 @@ func TestLogWorkerBatchAndAmbiguousStorageRetry(t *testing.T) {
 	if err := f.s.logCycle(context.Background(), CoreWorkspace); err != nil {
 		t.Fatal(err)
 	}
-	if backend.writes != 1 || backend.batchSizes[0] != logReceiptBatchSize || len(base.events) != logReceiptBatchSize {
+	if backend.writes != 2 || backend.batchSizes[0] != logReceiptBatchSize || backend.batchSizes[1] != 5 || len(base.events) != 25 {
 		t.Fatal(backend.writes, backend.batchSizes, len(base.events))
 	}
 	for _, event := range base.events {
@@ -147,7 +147,7 @@ func TestLogWorkerBatchAndAmbiguousStorageRetry(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if backend.writes != 3 || len(base.events) != 25 || f.s.Logs.Indexed.Load() != 25 {
+	if backend.writes != 4 || len(base.events) != 25 || f.s.Logs.Indexed.Load() != 25 {
 		t.Fatal(backend.writes, len(base.events), f.s.Logs.Indexed.Load())
 	}
 }

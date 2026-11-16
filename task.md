@@ -1,5 +1,16 @@
 # AETHER ATLAS — project task status
 
+## OPS-BACKLOG-001 — operator/release backlog campaign — 16 November 2026
+
+| Field | Current record |
+| --- | --- |
+| Implementation | `IN_PROGRESS` — Phase 0 registry complete; Phase 1 OIDC/ops-browser and paging-evidence qualification started. Full lines 592–629 remain open. |
+| Verification | `NOT_RUN` for the campaign aggregate; prior IDENTITY-004 / INSTALLED-003 / paging-evidence fixture scopes stay as their own records |
+| Qualification | `UNQUALIFIED` for GOV-001 / G0–G6 / production; disposable lab only when Phase 1 slices pass |
+| Blocker | Named Sanad estate device/IdP/gateway/recipient versions still unsupplied for full G1; concurrent Sentinel/PITR dirty tree preserved and not modified by this campaign |
+| Evidence | [campaign plan](docs/plans/ROADMAP-OPS-BACKLOG.md); prior [OIDC](docs/reports/OIDC-INSTALLED-ACCEPTANCE.md), [installed loop](docs/reports/ROADMAP-INSTALLED-LOOP.md) |
+| Next action | Refresh disposable-lab G0 matrix rows; qualify installed OIDC/session on the operator ack→incident→close path; run `scripts/smoke-paging-evidence.mjs`; add URL history/reload/race tests and task-time evidence |
+
 ## SEN-RELEASE-001 — signed offline Debian lifecycle — 15 November 2026
 
 - Implementation: `IMPLEMENTED` for ADR-029 signed build/verify/install/update/
@@ -1709,6 +1720,110 @@ ROADMAP-MULTISTORE-005 documentation handoff: Python syntax/owned Go formatting/
   timings do not establish accepted RPO/RTO, independent custody or host loss.
 
 
+## ROADMAP-PHYSICAL-007 — physical proof and authority integration — 16 November2026
+
+- Implementation: `IN_PROGRESS` for full physical archive/operator/current-
+  authority/content/holds/quarantine/review integration. Proof-library/local-
+  inspector/operator-CLI component `IMPLEMENTED` under [ADR-034](docs/decisions/PHYSICAL_RECOVERY_PROOFS.md)
+  and [plan](docs/plans/ROADMAP-PHYSICAL-PROOFS.md); [report](docs/reports/ROADMAP-PHYSICAL-PROOFS.md).
+- Verification: `PARTIAL` for full integration; `PASSED` for final frozen
+  installed009/eight race pass events/zero skips/failures, four separate signed
+  targets/actual manual early-pause refusal, frozen compile/vet and194 recovery/
+  dbschema regression pass events/three explicit live-scope skips.264 artifact
+  hashes/515 source identities/16 signatures/16 live-log prefixes and
+  owned cleanup verify. Six installed predecessors (001–005,007) stay `FAILED`; default
+  /tmp ENOSPC and formatting-cwd mistakes are separately recorded.
+- Kernel correction: exact boot/PID/start-ticks and connected backend-parent
+  checks replace startup clock proximity. Passing006/171 events and failed007/
+  173 regression events remain retained historical scopes. Final194 events
+  include kernel parsing, integer precision, stale/exited identities and slow startup.
+- Operator CLI: six commands/41 installed outcomes (24 positives/17 denials),
+  three frozen CLI races/vet/build and actual retained-byte rechecks pass.
+  [Runbook](docs/PHYSICAL_RECOVERY_OPERATOR.md); private inputs, exclusive outputs
+  and authentication before target credential reads preserve no-release semantics.
+- Qualification: controlled same-host PostgreSQL17.11/schema030 C/SQL_ASCII
+  SQL-fixture proof scope `PILOT_VALIDATED`; full ROADMAP-PHYSICAL-007/DEP-012/G4/
+  production/Sanad acceptance `UNQUALIFIED`. Signers are temporary lab keys;
+  source origin/custody remain reviewed declarations, endpoint refusal an
+  instantaneous observation, and current-authority SQL quarantine hash a fixture.
+- Blocker: `NONE` for further safe roadmap implementation. Separate physical
+  domains preserve cluster/database identity and strict logical distinct-target
+  admission. Unsupported routing/logging/profile and false release fail.
+- Evidence: [aggregate](artifacts/verification/physical-proofs-20261116/summary.json),
+  exact final/failed source archives, encrypted base/WAL, signatures/raw server
+  logs/kernel boot-PID-start-ticks/independent start clocks/manual gate/failure outcomes and private keys outside bundles.
+  No migration/dependency/new service/store/runtime permission/production or
+  operational Sentinel source/state/process change.
+- Next executable action: product physical backup/
+  archive/encryption publication plus fresh authority/content/holds/independent
+  reference and physical review through existing quarantine transactions. Keep
+  full topology/custody/RPO/RTO/HA/fencing and remaining capability gates active.
+
+ROADMAP-PHYSICAL-007 base increment —16 November2026:
+
+- Implementation: `IMPLEMENTED` for checksummed normal local PG17 base capture,
+  complete filesystem/vendor admission and three protected base CLI commands;
+  full archive/current-authority/content/holds/physical review `IN_PROGRESS`.
+- Verification: scoped `PASSED`: final installed013 one required race test/eight
+  pass events/zero skips in257.64s, four separate recovery targets and actual
+  concurrent committed-migration refusal before capture files. Product base2023
+  entries/52,942,711 bytes; nine CLI commands/47 outcomes (27 positive/20 denials),
+  four CLI races/frozen compilation/vet,282 artifact hashes/522 source inputs/
+  17 signatures/16 log prefixes and complete owned cleanup verify. Frozen Go
+  recovery/dbschema/full-CLI225 passes/three named live skips. Full integration
+  `PARTIAL`. Whole-tree source wrapper exits1 for unrelated concurrent Sentinel
+  test drift; owned recovery/CLI inputs match. Failed initial missing deployment
+  JSON fixture, failed010 vendor directory normalization and initial verifier
+  helper-name failure are retained; passing011/012 remain pre-race-fix scope.
+- Qualification: controlled same-host PostgreSQL17.11/schema030 SQL-fixture base
+  `PILOT_VALIDATED`; full ROADMAP-PHYSICAL-007/DEP-012/G4/production/Sanad
+  commissioning `UNQUALIFIED`. No SQL snapshot/content or release claim.
+- Blocker: `NONE`. READ COMMITTED takes SHARE migration lock before admission
+  reads and holds it through final capture admission; actual unsupported031
+  ledger fixture is restored to030 before real backup. No product migration.
+- Evidence: [report](docs/reports/ROADMAP-PHYSICAL-PROOFS.md#physical-base-capture-and-migration-admission--installed013),
+  [source-bound summary](artifacts/verification/physical-proofs-20261116/summary013.json),
+  [archive plan](docs/plans/ROADMAP-PHYSICAL-ARCHIVE.md),
+  [operator commands](docs/PHYSICAL_RECOVERY_OPERATOR.md#physical-base-capture-and-admission).
+  Sources/artifacts/private key copies/failed history remain. No dependency,
+  new store/runtime permission/production or operational Sentinel source/state/
+  process change. Warm checkpoint timing is not accepted capacity/RPO/RTO.
+- Next: retained-WAL integrity, encrypted physical archive publication/sealing/
+  exclusive verified extraction and publication-bound reference/inspection/
+  current-authority/content/holds review. Full roadmap remains active.
+
+ROADMAP-PHYSICAL-007 retained-WAL increment —16 November2026:
+
+- Implementation: `IMPLEMENTED` for authenticated-base-bound, exact retained-WAL
+  selection/file/header/record integrity; full encryption/publication/extraction/
+  current-authority physical review remains `IN_PROGRESS`. Unsigned observations
+  and existing base/proof commands do not constitute the missing archive layer.
+- Verification: scoped `PASSED`: installed014 actual12 complete1MiB segments/
+  12,582,912 bytes with stopped source, foreign-system-header/CRC-corrupt-record/
+  missing-segment/unknown-member refusals and exact restored recheck. Same run
+  retains2023 base entries, migration refusal, four targets/47 CLI outcomes,
+  eight installed race events/zero skips in263.45s, four CLI races/vet/compile
+  and cleanup.20 new WAL component race events/zero skips and245 frozen recovery/
+  dbschema/full-CLI passes/three named live skips pass. Scoped driver exits0;
+  all525 captured inputs match,283 artifact hashes/17 signatures/16 log prefixes
+  verify. Earlier013 missing-fixture/source-wrapper failures remain retained.
+  Full integration `PARTIAL`.
+- Qualification: `PILOT_VALIDATED` for declared same-host PG17.11/schema030
+  SQL-fixture range only; full ROADMAP-PHYSICAL-007/DEP-012/G4/production/Sanad
+  commissioning `UNQUALIFIED`. No selected time/name target or release claim
+  follows from WAL integrity. No new WAL CLI exists.
+- Blocker: `NONE`. Exact start/end/segment/byte/metadata bounds, Linux-amd64 PG17
+  header layout and trusted matching pg_waldump remain supported-profile fences.
+- Evidence: [report](docs/reports/ROADMAP-PHYSICAL-PROOFS.md#retained-wal-selection-and-record-integrity--installed014),
+  [source-bound summary](artifacts/verification/physical-proofs-20261116/summary014.json),
+  frozen archives/raw outcomes/official header contracts and private test keys.
+  No migration/store/dependency/runtime permission/production or operational
+  Sentinel source/state/process change. Lab encryption/extraction stays fixture
+  behavior; original/retained evidence is preserved.
+- Next: encrypted physical archive publication/sealing/exclusive verified
+  extraction, then publication-bound reference/inspection/current-authority/
+  content/holds review. Full roadmap goal remains active and incomplete.
+
 ## SEN-HEALTH-033 — per-input observations and finite drain — 15–16 November2026
 
 - Implementation: `IMPLEMENTED` for pending/available/attention poll observations,
@@ -1746,3 +1861,21 @@ ROADMAP-MULTISTORE-005 documentation handoff: Python syntax/owned Go formatting/
   continuous selected workload, measuring per-input capture/ACK/backlog progression
   in a disposable actual-store lab. Preserve revision5 and all remaining estate/
   family/long/fleet/release/coordinated native recovery gates.
+
+## SEN-DRAIN-035 — bounded fair log attempts and continuous drain — 16 November2026
+
+- Implementation: `IMPLEMENTED` — bounded fair attempts in both transports, full/retained/standalone labs and measured observers. Ordered recovery, originals/checkpoints and per-item durable ACK authority remain. No new product runtime change in the standalone profiling increment.
+- Verification: `PARTIAL` overall. Earlier689 scoped races/two named skips/13 exclusions, scoped vet/component checks and actual retained15,640-original/SQL/current-authority/VL case PASSED. Three earlier full native/race-enabled envelopes remain FAILED. New actual non-race standalone API/native/SQL/VL full finite case PASSED in1042.81s/zero skips:15,640 byte-exact originals/receipts/current authority/index IDs,680/input, tenant denials/restricted runtime. All three builds/scoped vet/cleanup passed. Independent direct-denial scope FAILED on nonexistent-workspace500; filesystem-only trace FAILED with zero selected calls after capture/drain. These failures remain separate.
+- Qualification: bounded `PILOT_VALIDATED` retained-dataset reconciliation and complete finite synthetic standalone data pipeline only. Full Sentinel/Linux/platform, sustained/fleet/admission/estate/journald/release/recovery remain `UNQUALIFIED`; goal active. OIDC discovery fixture/SQL-created sessions/TLS relay are not installed identity/proxy qualification.
+- Blocker: `NONE` for safe engineering. No migration/product dependency/operating endpoint/source/profile/key/queue/process/production change. All owned native/API/VL/PG/container children stopped; protected originals/keys/SQL/VL/source/failures retained. Concurrent recovery modifications preserved.
+- Evidence: [fair plan/report](docs/reports/SENTINEL-FAIR-DRAIN.md), ADR-035, [historical11-file evidence](artifacts/verification/sentinel-drain-20261116/summary.json), [standalone plan](docs/plans/SENTINEL-STANDALONE-INGEST.md), [standalone report](docs/reports/SENTINEL-STANDALONE-INGEST.md), [standalone source/results](artifacts/verification/sentinel-standalone-20261116/summary.json). New capture/drain429.732s,1852 normal eight-item requests median0.150333401s/p95 0.225503222s. Native sampled RSS43,748/60,180KiB; API27,692KiB. Final5,482,227-byte private SQL dump retained/hash-verified. Frozen sources unchanged; only concurrent physical_backup_live_test.go differs from current tree. Earlier race-enabled timing is independent; stage/publication attribution remains incomplete.
+- Next executable action: SEN-AUTH-036 missing-workspace response and real SQL/updated API missing/existing foreign-workspace denials, then qualify bounded indexing scheduling above its current nominal20/workspace/s ceiling versus23/s producer without weakening claim/current-authority/rule/durability budgets. Publication-stage tracing must occur during active ingestion. Full Sentinel remains `IN_PROGRESS / PARTIAL / UNQUALIFIED`.
+
+## SEN-AUTH-036 — missing native workspace denial — 16 November2026
+
+- Implementation: `NOT_STARTED` — a current certificate targeting a nonexistent workspace reaches `Store.With` cursor initialization and returns500 on `ui_cursors_workspace_id_fkey` before native authorization.
+- Verification: `FAILED` — direct requests to the actual non-race owned API: anonymous/forged-header/foreign-source/operator-route denials pass; missing-workspace denial returns500 instead of a bounded authorization/not-found response. No original was accepted by these probes. This does not establish an authorization bypass.
+- Qualification: `UNQUALIFIED`.
+- Blocker: `NONE` for safe development. Existing full-profile API source/binaries remain frozen; operating endpoint unchanged.
+- Evidence: `artifacts/verification/sentinel-standalone-ingest-001-direct-denials.json`, frozen `-direct-denials-source.py`, private API error log and `backend/internal/platform/store.go` cursor insertion ordering. The target foreign UUID did not exist in the dedicated lab, so this case is a missing-workspace failure, not an existing-workspace RLS qualification.
+- Next executable action: map the exact cursor foreign-key failure to not-found without changing workspace serialization/authority, then verify missing and real existing foreign-workspace denials against restricted PostgreSQL and the actual updated API. Preserve the failed standalone001 artifact.
