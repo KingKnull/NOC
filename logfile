@@ -1,0 +1,8 @@
+2026-11-16 16:27:24.845 EET [2795105] LOG:  starting PostgreSQL 17.12 (Debian 17.12-0+deb13u1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+2026-11-16 16:27:24.846 EET [2795105] LOG:  could not bind IPv6 address "::1": Address already in use
+2026-11-16 16:27:24.846 EET [2795105] HINT:  Is another postmaster already running on port 5432? If not, wait a few seconds and retry.
+2026-11-16 16:27:24.846 EET [2795105] LOG:  could not bind IPv4 address "127.0.0.1": Address already in use
+2026-11-16 16:27:24.846 EET [2795105] HINT:  Is another postmaster already running on port 5432? If not, wait a few seconds and retry.
+2026-11-16 16:27:24.846 EET [2795105] WARNING:  could not create listen socket for "localhost"
+2026-11-16 16:27:24.846 EET [2795105] FATAL:  could not create any TCP/IP sockets
+2026-11-16 16:27:24.848 EET [2795105] LOG:  database system is shut down
