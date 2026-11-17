@@ -10,10 +10,13 @@ toolchain/browser are absent; the feature catalogue still lacks seven historical
 evidence artifacts. These are NOT product or production qualification. See the
 [scoped audit report](reports/REPOSITORY-AUDIT-2026-11-17.md). The next authorized
 local roadmap increment is the NET-TOPOLOGY-003 AF_PACKET accounting follow-up.
-Its implementation now reads per-socket `PACKET_STATISTICS` with explicit
-measured/unsupported/unknown states, but Go verification is pending because this
-checkout lacks Go; see the [plan](plans/TOPOLOGY-CAPTURE-LOSS-ACCOUNTING.md) and
-[task record](../task.md).
+Its implementation reads per-socket `PACKET_STATISTICS` with explicit
+measured/unsupported/unknown states. GitHub Actions run
+[44160161672](https://github.com/KingKnull/NOC/actions/runs/44160161672) passed
+scoped Go race tests, platform integration compilation, vet, and build. Its hosted
+runner denied the required isolated user/network namespace, so native saturation
+and PostgreSQL/API acceptance were explicitly `NOT_RUN` and remain unqualified.
+See the [plan](plans/TOPOLOGY-CAPTURE-LOSS-ACCOUNTING.md) and [task record](../task.md).
 The broader P0–P3 roadmap and installed/production gates remain open.
 
 ## Engineering policy
