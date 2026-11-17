@@ -127,6 +127,16 @@ time is collection end; age is conservatively rounded local delay since actual
 receipt, not a claimed remote-cache age. The graph retains its existing independent
 freshness/relation/completeness rules. Unsupported identity subtypes, malformed
 packets and resource/cancellation limits remain explicit capture statistics.
+On Linux, the command also reports the bound AF_PACKET socket's one-time
+`PACKET_STATISTICS` counters as `socket_packets` and `socket_drops`. The adjacent
+`socket_accounting` state is `measured`, `unsupported` or `unknown`; a measured
+zero is explicit, while unavailable values are not replaced with zero. The query
+runs once before socket close because Linux resets these counters when read.
+These are per-socket packet/drop counts only: they do not measure loss before the
+socket, other interfaces, or all network advertisements, and do not establish a
+lossless capture SLA. `unsupported` means the running kernel rejected the option;
+`unknown` means this run could not obtain a valid measurement. Old retained capture
+records without these fields remain readable as legacy unmeasured records.
 
 The source row ID scopes the exact typed protocol/chassis/port digest to its
 explicit approved observer asset, while

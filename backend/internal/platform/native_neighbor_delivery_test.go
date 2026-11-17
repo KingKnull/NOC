@@ -162,7 +162,7 @@ func runNativeNeighborDelivery(t *testing.T, store *Store, auth *Auth, server *S
 		return neighborcapture.Result{StartedAt: at, EndedAt: at,
 			Batch:  topology.Batch{SchemaVersion: 1, BatchID: opts.BatchID, ProfileHash: identity.ProfileHash, ObservedAt: at, Complete: false, Observations: []topology.Observation{parsed.Observation}},
 			Frames: []neighborcapture.FrameEvidence{{SHA256: parsed.SHA256, RawFrame: raw, SourceMAC: parsed.SourceMAC, ReceivedAt: at, SourceRowID: parsed.Observation.SourceRowID, Observation: parsed.Observation}},
-			Stats:  neighborcapture.Stats{FramesRead: 1, BytesCopied: len(raw), WireBytesSeen: int64(len(raw)), Observations: 1, StopReason: "frame_limit"}}
+			Stats:  neighborcapture.Stats{FramesRead: 1, BytesCopied: len(raw), WireBytesSeen: int64(len(raw)), Observations: 1, SocketAccounting: neighborcapture.SocketAccountingUnknown, SocketAccountReason: "reader_unavailable", StopReason: "frame_limit"}}
 	}
 	spoolOptions := neighbordelivery.SpoolOptions{Directory: filepath.Join(dir, "spool"), Identity: identity, MaxRecords: 10, MaxBytes: 2 << 20}
 	spool, err := neighbordelivery.OpenSpool(spoolOptions)

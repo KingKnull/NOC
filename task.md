@@ -2352,3 +2352,22 @@ collector configurations were not changed. AI features remain retired by ADR-011
 - Next action: continue NET-TOPOLOGY-003 measured AF_PACKET receive/kernel-drop
   accounting and isolated saturation/failure tests; complete remaining roadmap
   dependencies with full required toolchain and external qualification inputs.
+
+### NET-TOPOLOGY-003 follow-up — AF_PACKET socket receive/drop accounting
+
+- Owner: AETHER-PRINCIPAL-001. Scope: per-socket Linux receive accounting only;
+  no wire-wide or lossless capture claim.
+- Implementation: IN_PROGRESS. Added a one-time `PACKET_STATISTICS` query before
+  the finite AF_PACKET socket closes. Results distinguish measured (including an
+  explicit zero), unsupported, and unknown with bounded reason codes. Legacy
+  retained capture JSON remains readable as unmeasured. Added component state /
+  compatibility tests and isolated namespace saturation/counter-decoding tests.
+- Verification: NOT_RUN for Go in this checkout because no Go toolchain is present.
+  No Go test, race, vet, build or isolated namespace test is claimed.
+- Qualification: UNQUALIFIED. No device-estate or production claim.
+- Blocker: Go1.26.10 and the owned namespace lab are not available locally. Attempt
+  remote CI for compile and component tests; run isolated saturation acceptance only
+  in a host that satisfies the dedicated unshare/veth prerequisites.
+- Evidence: [plan](docs/plans/TOPOLOGY-CAPTURE-LOSS-ACCOUNTING.md) and updated
+  [operator interpretation](docs/TOPOLOGY_NATIVE_CAPTURE.md). No schema or
+  dependency change; passive admission/original/receipt bounds are unchanged.

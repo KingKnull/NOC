@@ -58,19 +58,29 @@ type FrameEvidence struct {
 	Observation          topology.Observation `json:"observation"`
 }
 
+const (
+	SocketAccountingMeasured    = "measured"
+	SocketAccountingUnsupported = "unsupported"
+	SocketAccountingUnknown     = "unknown"
+)
+
 type Stats struct {
-	FramesRead      int    `json:"frames_read"`
-	BytesCopied     int    `json:"bytes_copied"`
-	WireBytesSeen   int64  `json:"wire_bytes_seen"`
-	Ignored         int    `json:"ignored"`
-	Malformed       int    `json:"malformed"`
-	Unsupported     int    `json:"unsupported"`
-	Duplicates      int    `json:"duplicates"`
-	CollapsedRows   int    `json:"collapsed_rows"`
-	Outgoing        int    `json:"outgoing"`
-	TruncatedFrames int    `json:"truncated_frames"`
-	Observations    int    `json:"observations"`
-	StopReason      string `json:"stop_reason"`
+	FramesRead          int     `json:"frames_read"`
+	BytesCopied         int     `json:"bytes_copied"`
+	WireBytesSeen       int64   `json:"wire_bytes_seen"`
+	Ignored             int     `json:"ignored"`
+	Malformed           int     `json:"malformed"`
+	Unsupported         int     `json:"unsupported"`
+	Duplicates          int     `json:"duplicates"`
+	CollapsedRows       int     `json:"collapsed_rows"`
+	Outgoing            int     `json:"outgoing"`
+	TruncatedFrames     int     `json:"truncated_frames"`
+	Observations        int     `json:"observations"`
+	SocketAccounting    string  `json:"socket_accounting,omitempty"`
+	SocketPackets       *uint64 `json:"socket_packets,omitempty"`
+	SocketDrops         *uint64 `json:"socket_drops,omitempty"`
+	SocketAccountReason string  `json:"socket_account_reason,omitempty"`
+	StopReason          string  `json:"stop_reason"`
 }
 
 type Result struct {
@@ -104,6 +114,28 @@ func (r Result) Validate(o Options) error {
 	}
 	if s.FramesRead != s.Ignored+s.Malformed+s.Unsupported+s.Duplicates+s.CollapsedRows+s.Outgoing+s.TruncatedFrames+s.Observations || s.TruncatedFrames == 0 && s.WireBytesSeen != int64(s.BytesCopied) {
 		return fmt.Errorf("capture counters differ from bounded intake")
+	}
+	switch s.SocketAccounting {
+	case "":
+		// Captures persisted before socket accounting was introduced remain
+		// readable. Empty state is never emitted by the current capture path.
+		if s.SocketPackets != nil || s.SocketDrops != nil || s.SocketAccountReason != "" {
+			return fmt.Errorf("legacy capture contains partial socket accounting")
+		}
+	case SocketAccountingMeasured:
+		if s.SocketPackets == nil || s.SocketDrops == nil || s.SocketAccountReason != "" {
+			return fmt.Errorf("measured socket accounting is incomplete")
+		}
+	case SocketAccountingUnsupported:
+		if s.SocketPackets != nil || s.SocketDrops != nil || s.SocketAccountReason != "kernel_option_unsupported" {
+			return fmt.Errorf("unsupported socket accounting is inconsistent")
+		}
+	case SocketAccountingUnknown:
+		if s.SocketPackets != nil || s.SocketDrops != nil || s.SocketAccountReason != "reader_unavailable" && s.SocketAccountReason != "counter_query_failed" && s.SocketAccountReason != "counter_response_invalid" {
+			return fmt.Errorf("unknown socket accounting is inconsistent")
+		}
+	default:
+		return fmt.Errorf("invalid socket accounting state")
 	}
 	if s.StopReason != "duration" && s.StopReason != "frame_limit" && s.StopReason != "byte_limit" && s.StopReason != "observation_limit" {
 		return fmt.Errorf("capture did not finish with a supported finite boundary")
@@ -152,6 +184,39 @@ func (r Result) Validate(o Options) error {
 }
 
 var errCaptureDeadline = errors.New("finite capture window ended")
+var errPacketStatsUnsupported = errors.New("packet socket statistics unsupported")
+var errPacketStatsInvalid = errors.New("invalid packet socket statistics response")
+
+type packetStatsReader interface {
+	PacketSocketStats() (uint64, uint64, error)
+}
+
+func recordSocketAccounting(stats *Stats, reader packetReader) {
+	stats.SocketAccounting = SocketAccountingUnknown
+	stats.SocketAccountReason = "reader_unavailable"
+	provider, ok := reader.(packetStatsReader)
+	if !ok {
+		return
+	}
+	packets, drops, err := provider.PacketSocketStats()
+	if errors.Is(err, errPacketStatsUnsupported) {
+		stats.SocketAccounting = SocketAccountingUnsupported
+		stats.SocketAccountReason = "kernel_option_unsupported"
+		return
+	}
+	if errors.Is(err, errPacketStatsInvalid) {
+		stats.SocketAccountReason = "counter_response_invalid"
+		return
+	}
+	if err != nil {
+		stats.SocketAccountReason = "counter_query_failed"
+		return
+	}
+	stats.SocketAccounting = SocketAccountingMeasured
+	stats.SocketAccountReason = ""
+	stats.SocketPackets = &packets
+	stats.SocketDrops = &drops
+}
 
 // Reader is deliberately internal: production Capture always opens the exact
 // selected native interface; fixture readers cannot replace it through config.
@@ -272,6 +337,7 @@ func captureWithReader(ctx context.Context, o Options, reader packetReader) (res
 		}
 		seen[parsed.SHA256] = true
 	}
+	recordSocketAccounting(&result.Stats, reader)
 	end := time.Now()
 	result.EndedAt = end.UTC()
 	result.Batch.ObservedAt = result.EndedAt

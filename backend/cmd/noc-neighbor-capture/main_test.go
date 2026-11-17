@@ -43,7 +43,7 @@ func cliConfig(t *testing.T, origin string) (neighbordelivery.Config, string) {
 // main always supplies the native passive Capture, never a configurable fixture.
 func emptyCapture(_ context.Context, o neighborcapture.Options) (neighborcapture.Result, error) {
 	end := time.Now().UTC()
-	r := neighborcapture.Result{StartedAt: end.Add(-time.Millisecond), EndedAt: end, Batch: topology.Batch{SchemaVersion: 1, BatchID: o.BatchID, ProfileHash: o.ProfileHash, ObservedAt: end, Complete: false, Observations: []topology.Observation{}}, Frames: []neighborcapture.FrameEvidence{}, Stats: neighborcapture.Stats{StopReason: "duration"}}
+	r := neighborcapture.Result{StartedAt: end.Add(-time.Millisecond), EndedAt: end, Batch: topology.Batch{SchemaVersion: 1, BatchID: o.BatchID, ProfileHash: o.ProfileHash, ObservedAt: end, Complete: false, Observations: []topology.Observation{}}, Frames: []neighborcapture.FrameEvidence{}, Stats: neighborcapture.Stats{SocketAccounting: neighborcapture.SocketAccountingUnknown, SocketAccountReason: "reader_unavailable", StopReason: "duration"}}
 	return r, r.Validate(o)
 }
 

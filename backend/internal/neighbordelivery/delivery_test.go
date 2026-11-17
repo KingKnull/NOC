@@ -69,7 +69,7 @@ func fixtureResult(t *testing.T, identity Identity, id string, frames, padding i
 	o := neighborcapture.Options{Profile: identity.Profile, ProfileHash: identity.ProfileHash, BatchID: id, Binding: identity.Binding, Duration: time.Second, MaxFrames: 100, MaxBytes: neighborcapture.MaxCaptureBytes, MaxFrameBytes: neighborcapture.MaxEthernetFrameBytes}
 	end := time.Now().UTC()
 	received := end.Add(-100 * time.Millisecond)
-	r := neighborcapture.Result{StartedAt: end.Add(-500 * time.Millisecond), EndedAt: end, Frames: []neighborcapture.FrameEvidence{}, Batch: topology.Batch{SchemaVersion: 1, BatchID: id, ProfileHash: identity.ProfileHash, ObservedAt: end, Complete: false, Observations: []topology.Observation{}}, Stats: neighborcapture.Stats{StopReason: "duration"}}
+	r := neighborcapture.Result{StartedAt: end.Add(-500 * time.Millisecond), EndedAt: end, Frames: []neighborcapture.FrameEvidence{}, Batch: topology.Batch{SchemaVersion: 1, BatchID: id, ProfileHash: identity.ProfileHash, ObservedAt: end, Complete: false, Observations: []topology.Observation{}}, Stats: neighborcapture.Stats{SocketAccounting: neighborcapture.SocketAccountingUnknown, SocketAccountReason: "reader_unavailable", StopReason: "duration"}}
 	for n := 0; n < frames; n++ {
 		raw := rawFrame(n+1, padding)
 		p, err := neighborcapture.Parse(raw, identity.Binding)

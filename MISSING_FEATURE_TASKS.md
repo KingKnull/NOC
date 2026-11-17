@@ -4111,3 +4111,18 @@ Next action remains the authorized NET-TOPOLOGY-003 measured AF_PACKET receive/
 kernel-drop accounting and isolated saturation/failure tests, followed by the
 remaining dependency-ordered roadmap. Full Go/browser validation and exact
 historical artifact recovery require their missing environment/input prerequisites.
+
+### NET-TOPOLOGY-003 follow-up — AF_PACKET receive/drop accounting — 17 November 2026
+
+Implementation `IN_PROGRESS`; verification `NOT_RUN` for Go in the current
+checkout; qualification `UNQUALIFIED`. The finite Linux receiver now reads the
+bound socket's `PACKET_STATISTICS` once before close and exposes measured,
+unsupported and unknown states without converting unavailable data to zero.
+Legacy retained captures without this metadata remain readable. Component tests
+cover measured-zero and failure states; the dedicated owned-network-namespace
+suite adds a small receive-queue saturation case. No Go test/race/vet/build or
+live saturation result is claimed yet because the local Go toolchain is absent.
+See [plan](docs/plans/TOPOLOGY-CAPTURE-LOSS-ACCOUNTING.md) and [operator guide](docs/TOPOLOGY_NATIVE_CAPTURE.md).
+Next: run remote Go checks, then the owned isolated lab when its required host
+capabilities are available. This measures one AF_PACKET socket only, not network-
+wide loss or a lossless capture SLA.
