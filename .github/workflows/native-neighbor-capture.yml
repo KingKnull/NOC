@@ -52,6 +52,22 @@ jobs:
           python3 scripts/run-neighbor-capture-lab.py --run \
             --go "$(command -v go)" \
             --evidence "artifacts/verification/topology-capture-accounting-${GITHUB_RUN_ID}"
+      - name: Summarize failed lab phase
+        if: failure()
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          import sys
+          files = sorted(Path('artifacts/verification').glob('topology-capture-accounting-*/lab.json'))
+          if not files:
+              print('Lab summary unavailable; inspect the retained failure artifact.')
+              sys.exit(0)
+          record = json.loads(files[-1].read_text())
+          print(f"status={record.get('status')} cleanup_complete={record.get('cleanup_complete')} failure={record.get('failure', 'none')}")
+          for command in record.get('commands', []):
+              print(f"{command.get('name')}: exit={command.get('exit_code')}")
+          PY
       - name: Retain isolated-lab evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
