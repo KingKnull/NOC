@@ -2,14 +2,17 @@
 
 Updated: 17 November 2026. This is a navigation and continuity index, not a second implementation registry or a production certification. Read current source and the evidence relevant to the active task; historical summaries can lag ongoing development.
 
-17 November repository audit: the targeted centralized-typography lint violation in
-`topology.css` is fixed; current Node24 typecheck,256 frontend tests/build/font
-checks and Python443-test/184-skip baseline pass. The minified frontend bundle
-warning remains. Go and browser E2E checks could not run here because the matching
-toolchain/browser are absent; the feature catalogue still lacks seven historical
-evidence artifacts. These are NOT product or production qualification. See the
-[scoped audit report](reports/REPOSITORY-AUDIT-2026-11-17.md). The next authorized
-local roadmap increment is the NET-TOPOLOGY-003 AF_PACKET accounting follow-up.
+17 November repository audit: the targeted centralized-typography lint violation
+in `topology.css` is fixed. Node24 typecheck,256 frontend component tests, production
+build/font checks, Python443 tests/184 explicit prerequisite skips, and a local
+188/188 browser E2E run pass. The E2E run used a temporary Chromium153 package,
+not the pinned Playwright Chromium156; this does not qualify installed/production
+behavior. Lazy-loaded operator workspaces reduced the built entry chunk from
+961.62kB to352.54kB (106.64kB gzip); the largest deferred chunk is79.91kB and the
+Vite large-chunk warning is gone without raising its threshold. Go and local
+PostgreSQL17 remain unavailable. Feature-catalogue consistency remains blocked by
+seven absent historical evidence artifacts. None of these checks certify product
+or production readiness. See the [scoped audit report](reports/REPOSITORY-AUDIT-2026-11-17.md).
 Its implementation reads per-socket `PACKET_STATISTICS` with explicit
 measured/unsupported/unknown states. GitHub Actions run
 [44160161672](https://github.com/KingKnull/NOC/actions/runs/44160161672) passed
@@ -17,7 +20,9 @@ scoped Go race tests, platform integration compilation, vet, and build. Its host
 runner denied the required isolated user/network namespace, so native saturation
 and PostgreSQL/API acceptance were explicitly `NOT_RUN` and remain unqualified.
 See the [plan](plans/TOPOLOGY-CAPTURE-LOSS-ACCOUNTING.md) and [task record](../task.md).
-The broader P0–P3 roadmap and installed/production gates remain open.
+The Verify workflow now defers the strict catalogue check until after independent
+CI suites so its known missing-file blocker cannot mask their results. The broader
+P0–P3 roadmap and installed/production gates remain open.
 
 ## Engineering policy
 

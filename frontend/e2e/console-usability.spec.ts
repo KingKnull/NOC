@@ -122,7 +122,13 @@ test("reduced motion and forced colors retain an explicit keyboard focus indicat
   await page.emulateMedia({ reducedMotion: "reduce", forcedColors: "active" });
   await installation(page);
   const refresh = page.getByRole("button", { name: "Refresh", exact: true });
-  await refresh.focus();
+  // Drive keyboard navigation so the browser applies :focus-visible based on
+  // real keyboard modality rather than script-driven element.focus().
+  for (let tab = 0; tab < 40; tab++) {
+    await page.keyboard.press("Tab");
+    if (await refresh.evaluate((element) => element === document.activeElement)) break;
+  }
+  await expect(refresh).toBeFocused();
   const focus = await refresh.evaluate((element) => {
     const style = getComputedStyle(element);
     return { width: style.outlineWidth, style: style.outlineStyle, transition: style.transitionDuration };
