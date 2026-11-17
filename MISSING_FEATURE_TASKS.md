@@ -3115,16 +3115,14 @@ INT/REP measurement gaps and open G0–G6 gates. No broader roadmap execution.
 
 ### DASH-UI-001 / typography lint reconciliation follow-up
 
-Implementation `NOT_STARTED`; verification `FAILED` for `npm run check:ui-assets`
-(exit1); qualification `UNQUALIFIED`; blocker `NONE` for development. The unchanged
-checker rejects token-based `font: var(--type-body)` in existing
-`frontend/src/command-palette.css:7`; both are present in HEAD. Font-integrity and
-license checks occur after lint and were not reached. Evidence:
-`artifacts/dashboard-audit/roadmap-recheck-001/assets.log`. Next executable action:
-reconcile component typography with centralized roles, inspect all affected CSS
-consumers and rerun lint/font-packaging plus relevant visual regressions. Preserve
-the typography policy; this dashboard navigation correction does not refactor
-unrelated styles or waive the check.
+Historical state at the dashboard recheck: `npm run check:ui-assets` FAILED
+before reaching font-integrity/license checks because token-based `font:
+var(--type-body)` was in `command-palette.css`. The then-next action was to
+reconcile component typography with centralized roles. That follow-up has since
+been completed as part of REPO-AUDIT-001; the current lint and all29 font
+integrity/license/package checks pass. See [the repository audit](docs/reports/REPOSITORY-AUDIT-2026-11-17.md).
+The original failure evidence remains retained; the typography policy was not
+weakened.
 
 
 | Date | Task | State | Files / evidence |
@@ -4087,3 +4085,29 @@ NET-004/NET-008 are partial; generated catalogue output remains blocked by missi
 historical evidence rather than invented replacements. Next local work is measured
 kernel-drop accounting, then approved read-only SNMP/MIB and further topology
 dependencies; actual estates and production remain unqualified.
+
+### REPO-AUDIT-001 — automated repository baseline — 17 November 2026
+
+Implementation: `IMPLEMENTED` for the targeted frontend lint correction;
+`IN_PROGRESS` for the requested whole-project roadmap/audit program. Verification:
+`PASSED` for Node24 frontend typecheck, 256 frontend component tests, production
+build, typography lint and 29 local font/license/package checks; Python integration
+suite passes443 tests with184 explicit prerequisite skips. Verification is
+`PARTIAL` overall: Go checks and browser E2E were not run because this environment
+has no Go toolchain or browser executable. Catalogue consistency still fails at the
+first absent historical artifact (`telemetry-capacity-021.json`); existing records
+identify seven missing originals. Qualification: `UNQUALIFIED` for product,
+installed or production readiness.
+
+The audit found and fixed a centralized-typography violation: 22 semantic font
+rules had been left in `frontend/src/topology.css`; the rules now live in
+`typography.css` without changing selectors or token choices. The complete scoped
+record and exact findings are in [the audit report](docs/reports/REPOSITORY-AUDIT-2026-11-17.md).
+The 961.62 kB minified JS chunk remains an unsuppressed performance follow-up.
+No database migration, dependency change, live operation or generated historical
+evidence was introduced.
+
+Next action remains the authorized NET-TOPOLOGY-003 measured AF_PACKET receive/
+kernel-drop accounting and isolated saturation/failure tests, followed by the
+remaining dependency-ordered roadmap. Full Go/browser validation and exact
+historical artifact recovery require their missing environment/input prerequisites.

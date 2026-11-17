@@ -1,0 +1,59 @@
+# Repository audit — 17 November 2026
+
+## Scope and limits
+
+This is a repository-wide automated baseline and targeted follow-up, not a claim
+that every source file, deployment profile, live device, identity provider,
+production environment or historical artifact has been independently reviewed.
+The checkout contains 1,349 tracked files (1,004 under backend/frontend/scripts/
+tests). Existing source, migration, task and evidence records were inspected to
+select checks; no pre-existing working-tree changes were present.
+
+The current next roadmap task remains NET-TOPOLOGY-003 follow-up: measured Linux
+AF_PACKET receive/kernel-drop accounting. This audit did not silently mark that
+work or any other roadmap capability complete.
+
+## Checks and findings
+
+| Check | Result |
+| --- | --- |
+| Frontend TypeScript check | PASS using the declared Node 24 toolchain (v24.22.3) |
+| Frontend component tests | PASS: 256 passed, zero failures/skips |
+| Frontend production build | PASS; Vite reports a 961.62 kB minified JS chunk (264.46 kB gzip), retained as a performance follow-up rather than suppressed |
+| Typography and local font integrity | Initially FAIL: topology component CSS kept 22 semantic `font` declarations outside the centralized typography stylesheet. Moved these token-based declarations into `typography.css`; `check:ui-assets` now passes with all 29 local font integrity/license checks |
+| Production font packaging check | PASS: `check:ui-assets --dist` verifies production CSS and byte-identical font/license assets |
+| Python integration/schema suite | PASS: 443 tests, 184 explicit prerequisite skips |
+| Catalogue consistency | BLOCKED/FAIL at its first missing historical artifact, `artifacts/verification/telemetry-capacity-021.json`. No artifact or pass claim was fabricated. The project status ledger already records seven missing historical references. |
+| Go tests, vet and builds | NOT RUN: this environment has no Go executable/toolchain. No Go validation is inferred from frontend/Python checks. |
+| Browser E2E | NOT RUN: no browser executable is available in the environment. Component tests are not browser qualification. |
+
+The initial Node 22.22.3 test invocation did not support the repository's Node 24
+`--test-isolation=none` option. Re-running with Node 24.22.3 produced the passing
+256-test result; no project compatibility workaround was introduced. The Node 24
+runtime was obtained transiently from the npm registry and is not a repository
+dependency or tracked artifact.
+
+## Change made
+
+Moved 22 existing semantic typography declarations from `frontend/src/topology.css`
+to the centralized `frontend/src/typography.css`. The declarations retain the
+same selectors and design tokens; layout/color rules remain with topology. The
+existing lint now enforces the established typography boundary instead of
+exempting component styles or weakening the rule.
+
+## Remaining audit / roadmap blockers
+
+- Complete the approved measured AF_PACKET receive/drop accounting increment with
+  isolated saturation and failure tests; preserve passive capture, original,
+  receipt and current-authority boundaries.
+- Run Go test/vet/build and full browser checks in an environment with the
+  documented toolchains and browser; current local evidence cannot replace them.
+- Recover and verify the seven exact missing historical catalogue evidence files
+  from trusted retained copies before expecting the catalogue check to pass.
+- Continue the extensive P0–P3 roadmap in dependency order. Installed estate,
+  independent human acceptance, custody, production, capacity, HA and recovery
+  gates require their stated external evidence and cannot be declared complete
+  by a code-only audit.
+
+No database migration, dependency change, production operation or qualification
+claim was made by this audit.

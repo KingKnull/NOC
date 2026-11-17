@@ -399,3 +399,25 @@ td.numeric-value { font: var(--type-code); font-variant-numeric: tabular-nums; f
   font-variant-numeric: tabular-nums;
   font-feature-settings: "tnum" 1, "liga" 0, "calt" 0;
 }
+.topology-panel h2 { font:var(--type-section-title); }
+.topology-panel h3 { font:var(--type-subsection); }
+.topology-panel h4 { font:var(--type-component-title); }
+.topology-panel label { font:var(--type-secondary); }
+.topology-panel input,.topology-panel select,.topology-panel textarea { font:var(--type-body); }
+.topology-generation { font:var(--type-secondary); }
+.topology-limitations { font:var(--type-secondary); }
+.topology-edge text { font:var(--type-metadata); }
+.topology-node text { font:var(--type-secondary); }
+.topology-node text.topology-node-meta { font:var(--type-metadata); }
+.topology-legend { font:var(--type-secondary); }
+.topology-link-list button { font:var(--type-secondary); }
+.topology-link-endpoints { font:var(--type-body); }
+.topology-state { font:var(--type-body-emphasized); }
+.topology-panel .technical-value { font:var(--type-code); }
+.topology-panel dt { font:var(--type-secondary); }
+.topology-panel dd { font:var(--type-body); }
+.topology-original pre { font:var(--type-code); }
+.topology-pagination { font:var(--type-secondary); }
+.topology-sources > summary { font:var(--type-subsection); }
+.topology-profile-list > li > div > span { font:var(--type-secondary); }
+.topology-panel legend { font:var(--type-component-title); }
