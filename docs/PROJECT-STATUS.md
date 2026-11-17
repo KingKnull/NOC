@@ -9,9 +9,12 @@ warning remains. Go and browser E2E checks could not run here because the matchi
 toolchain/browser are absent; the feature catalogue still lacks seven historical
 evidence artifacts. These are NOT product or production qualification. See the
 [scoped audit report](reports/REPOSITORY-AUDIT-2026-11-17.md). The next authorized
-local roadmap increment remains measured AF_PACKET kernel-drop accounting under
-NET-TOPOLOGY-003; the broader P0–P3 roadmap and installed/production gates remain
-open.
+local roadmap increment is the NET-TOPOLOGY-003 AF_PACKET accounting follow-up.
+Its implementation now reads per-socket `PACKET_STATISTICS` with explicit
+measured/unsupported/unknown states, but Go verification is pending because this
+checkout lacks Go; see the [plan](plans/TOPOLOGY-CAPTURE-LOSS-ACCOUNTING.md) and
+[task record](../task.md).
+The broader P0–P3 roadmap and installed/production gates remain open.
 
 ## Engineering policy
 
