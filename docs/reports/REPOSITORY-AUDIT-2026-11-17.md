@@ -57,3 +57,25 @@ exempting component styles or weakening the rule.
 
 No database migration, dependency change, production operation or qualification
 claim was made by this audit.
+
+## Continuation addendum — AF_PACKET scoped verification
+
+After the baseline above, the per-socket accounting implementation and a dedicated
+GitHub Actions workflow were added. Run [44160161672](https://github.com/KingKnull/NOC/actions/runs/44160161672)
+passed Go 1.26.10 race tests for neighbor capture/delivery/CLI, platform integration
+test compilation, `go vet` for the affected packages and CLI build. The same run's
+preflight showed that the hosted runner denies unprivileged user/network namespaces;
+its isolated packet saturation and PostgreSQL/API/cleanup step was skipped and is
+`NOT_RUN`. An earlier isolated attempt failed with `/proc/self/uid_map: Operation
+not permitted`. Thus this is scoped source verification, not successful native
+packet acceptance or qualification. A full `Verify` run [44158144636](https://github.com/KingKnull/NOC/actions/runs/44158144636)
+failed at “Check source and generated assets”; log retrieval returned EOF, so its
+specific cause remains unknown. The full Verify workflow has not been demonstrated
+passing on the latest source.
+
+Next audit/roadmap blockers remain: rerun isolated acceptance on a runner with the
+required namespace capability; resolve the seven missing historical catalogue
+evidence references from trusted originals; recover the full Verify failure cause;
+run browser E2E in a browser-capable environment; and continue the large dependency-
+ordered roadmap and external installed/production gates. Overall roadmap and whole-
+project audit status remains `IN_PROGRESS` / `PARTIAL`.

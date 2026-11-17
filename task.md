@@ -2371,3 +2371,30 @@ collector configurations were not changed. AI features remain retired by ADR-011
 - Evidence: [plan](docs/plans/TOPOLOGY-CAPTURE-LOSS-ACCOUNTING.md) and updated
   [operator interpretation](docs/TOPOLOGY_NATIVE_CAPTURE.md). No schema or
   dependency change; passive admission/original/receipt bounds are unchanged.
+
+### NET-TOPOLOGY-003 follow-up verification — 17 November 2026
+
+- Implementation: IMPLEMENTED for the socket-accounting slice. Workflow changes
+  gate privileged namespace acceptance on an explicit hosted-runner capability
+  probe; they do not weaken or substitute the isolated saturation test.
+- Verification: PASSED for Go 1.26.10 race tests of capture/delivery/CLI packages,
+  platform integration test compilation, `go vet` on all affected packages, and
+  CLI build in GitHub Actions run [44160161672](https://github.com/KingKnull/NOC/actions/runs/44160161672).
+  The runner denied `unshare --user --map-root-user --net`; therefore native packet,
+  PostgreSQL/API, and cleanup acceptance were `NOT_RUN`, not passed. The earlier
+  lab failure [44159699393](https://github.com/KingKnull/NOC/actions/runs/44159699393)
+  was specifically `unshare: write failed /proc/self/uid_map: Operation not permitted`.
+- Qualification: UNQUALIFIED. No isolated saturation result, permitted target
+  device evidence, installed acceptance, or production claim.
+- Blocker: privileged user/network namespace runner is required for isolated
+  packet and PostgreSQL/API lab acceptance. Do not bypass isolation or convert its
+  absence into a passing acceptance result.
+- Evidence: [accounting plan](docs/plans/TOPOLOGY-CAPTURE-LOSS-ACCOUNTING.md),
+  [operator guide](docs/TOPOLOGY_NATIVE_CAPTURE.md), dedicated workflow
+  `.github/workflows/native-neighbor-capture.yml`. The run's retained-artifact
+  download returned EOF in this environment; step conclusions and runner
+  annotation are the available evidence.
+- Next: obtain an isolated Linux runner permitting the required user/network
+  namespaces; complete saturation, PostgreSQL/API and cleanup acceptance, then
+  continue dependency-ordered roadmap work and whole-project audit fixes. The
+  entire roadmap/audit request remains IN_PROGRESS.

@@ -4126,3 +4126,15 @@ See [plan](docs/plans/TOPOLOGY-CAPTURE-LOSS-ACCOUNTING.md) and [operator guide](
 Next: run remote Go checks, then the owned isolated lab when its required host
 capabilities are available. This measures one AF_PACKET socket only, not network-
 wide loss or a lossless capture SLA.
+
+### NET-TOPOLOGY-003 — AF_PACKET accounting verification update — 17 November 2026
+
+Implementation is complete for the bounded per-socket counter query. GitHub Actions
+run [44160161672](https://github.com/KingKnull/NOC/actions/runs/44160161672) passed
+Go 1.26.10 race tests for capture/delivery/CLI, platform integration compilation,
+`go vet`, and CLI build. Its explicit user/network namespace preflight found the
+hosted runner denied `unshare`; native packet saturation and PostgreSQL/API/cleanup
+acceptance were `NOT_RUN`. The previous lab run [44159699393](https://github.com/KingKnull/NOC/actions/runs/44159699393)
+confirmed `/proc/self/uid_map: Operation not permitted`. Qualification remains
+`UNQUALIFIED`; obtain a permitted isolated runner before claiming native acceptance.
+This scoped increment does not complete the full roadmap/audit program.
