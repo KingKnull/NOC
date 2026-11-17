@@ -43,9 +43,10 @@ exempting component styles or weakening the rule.
 
 ## Remaining audit / roadmap blockers
 
-- Complete the approved measured AF_PACKET receive/drop accounting increment with
-  isolated saturation and failure tests; preserve passive capture, original,
-  receipt and current-authority boundaries.
+- Complete isolated saturation and failure acceptance for measured AF_PACKET
+  receive/drop accounting; source implementation and scoped Go verification are
+  complete, but the hosted runner denied required namespaces. Preserve passive
+  capture, original, receipt and current-authority boundaries.
 - Run Go test/vet/build and full browser checks in an environment with the
   documented toolchains and browser; current local evidence cannot replace them.
 - Recover and verify the seven exact missing historical catalogue evidence files
@@ -68,14 +69,21 @@ preflight showed that the hosted runner denies unprivileged user/network namespa
 its isolated packet saturation and PostgreSQL/API/cleanup step was skipped and is
 `NOT_RUN`. An earlier isolated attempt failed with `/proc/self/uid_map: Operation
 not permitted`. Thus this is scoped source verification, not successful native
-packet acceptance or qualification. A full `Verify` run [44158144636](https://github.com/KingKnull/NOC/actions/runs/44158144636)
-failed at “Check source and generated assets”; log retrieval returned EOF, so its
-specific cause remains unknown. The full Verify workflow has not been demonstrated
-passing on the latest source.
+packet acceptance or qualification. A new full `Verify` run [44160931187](https://github.com/KingKnull/NOC/actions/runs/44160931187)
+failed at “Check source and generated assets”. The step groups several commands;
+its hosted log download returned EOF. Local reproduction established that TypeScript
+and UI asset checks pass, while `python3 scripts/generate-feature-register.py --check`
+blocks at the missing ignored historical input
+`artifacts/verification/telemetry-capacity-021.json`. This matches the seven absent
+historical evidence references already recorded in the repository. Do not fabricate
+a replacement: recover the trusted original or keep the consistency gate blocked.
+The older run [44158144636](https://github.com/KingKnull/NOC/actions/runs/44158144636)
+also failed at the combined step, with its specific command undetermined. Full Verify
+has not passed on latest source.
 
 Next audit/roadmap blockers remain: rerun isolated acceptance on a runner with the
 required namespace capability; resolve the seven missing historical catalogue
-evidence references from trusted originals; recover the full Verify failure cause;
-run browser E2E in a browser-capable environment; and continue the large dependency-
-ordered roadmap and external installed/production gates. Overall roadmap and whole-
+evidence references from trusted originals; run browser E2E in a browser-capable
+environment; and continue the large dependency-ordered roadmap and external
+installed/production gates. Overall roadmap and whole-
 project audit status remains `IN_PROGRESS` / `PARTIAL`.
