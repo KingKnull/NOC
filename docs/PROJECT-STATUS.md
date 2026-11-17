@@ -2,6 +2,17 @@
 
 Updated: 17 November 2026. This is a navigation and continuity index, not a second implementation registry or a production certification. Read current source and the evidence relevant to the active task; historical summaries can lag ongoing development.
 
+17 November repository audit: the targeted centralized-typography lint violation in
+`topology.css` is fixed; current Node24 typecheck,256 frontend tests/build/font
+checks and Python443-test/184-skip baseline pass. The minified frontend bundle
+warning remains. Go and browser E2E checks could not run here because the matching
+toolchain/browser are absent; the feature catalogue still lacks seven historical
+evidence artifacts. These are NOT product or production qualification. See the
+[scoped audit report](reports/REPOSITORY-AUDIT-2026-11-17.md). The next authorized
+local roadmap increment remains measured AF_PACKET kernel-drop accounting under
+NET-TOPOLOGY-003; the broader P0–P3 roadmap and installed/production gates remain
+open.
+
 ## Engineering policy
 
 Root [AGENTS.md](../AGENTS.md) and the [Principal Engineer charter](PRINCIPAL-ENGINEER-SPEC.md) govern repository work. The product is strictly AI-free under [ADR-011](ARCHITECTURE_DECISIONS.md#adr-011--ai-free-product-and-principal-engineering-guidance). Prior optional AI feature IDs remain historical records and are excluded from implementation. One primary agent works within the current user-authorized task.

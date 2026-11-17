@@ -2330,3 +2330,25 @@ collector configurations were not changed. AI features remain retired by ADR-011
   NET-004/TEL-004. Preserve original/receipt/authority bounds. Then extend approved
   read-only SNMP/MIB acquisition; ARP/FDB/interface/cable/circuit/VLAN/dependency
   and full automatic topology remain open alongside release/security/HA/recovery gates.
+
+### REPO-AUDIT-001 — automated repository baseline — 17 November 2026
+
+- Owner: AETHER-PRINCIPAL-001. Scope: current whole-repository automated baseline
+  and targeted UI lint correction; the multi-phase roadmap/audit request remains
+  in progress and is not represented as complete.
+- Implementation: IMPLEMENTED for moving22 existing topology semantic typography
+  declarations into the centralized stylesheet; no selector or token changes.
+- Verification: PASSED for Node24.22.3 frontend typecheck,256 component tests,
+  production build, typography/font integrity/package checks and Python443 tests/
+  184 explicit prerequisite skips. PARTIAL overall: Go test/vet/build and browser
+  E2E NOT_RUN because this environment has no Go toolchain or browser executable.
+  Catalogue consistency remains blocked by seven absent historical evidence files.
+- Qualification: UNQUALIFIED for product, installed or production readiness.
+- Findings: frontend build retains the 961.62kB minified JavaScript chunk warning;
+  no threshold was suppressed. Initial Node22 invocation lacked Node24's test
+  isolation option; the declared Node24 toolchain passed without source workaround.
+- Evidence: [repository audit report](docs/reports/REPOSITORY-AUDIT-2026-11-17.md).
+  No migration, dependency, production operation or synthetic historical evidence.
+- Next action: continue NET-TOPOLOGY-003 measured AF_PACKET receive/kernel-drop
+  accounting and isolated saturation/failure tests; complete remaining roadmap
+  dependencies with full required toolchain and external qualification inputs.
