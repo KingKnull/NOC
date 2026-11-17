@@ -47,11 +47,44 @@ jobs:
           sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
           sudo apt-get update
           sudo apt-get install -y postgresql-17 postgresql-client-17
-      - name: Run frozen component, packet namespace, PostgreSQL/API and build lab
+      - name: Test capture and delivery components with race detection
+        working-directory: backend
+        run: go test -race ./internal/neighborcapture ./internal/neighbordelivery ./cmd/noc-neighbor-capture -count=1
+      - name: Compile platform integration tests
+        working-directory: backend
+        run: go test -run '^$' ./internal/platform
+      - name: Vet affected Go packages
+        working-directory: backend
+        run: go vet ./internal/neighborcapture ./internal/neighbordelivery ./cmd/noc-neighbor-capture ./internal/platform
+      - name: Build neighbor capture CLI
+        working-directory: backend
+        run: go build -buildvcs=false -trimpath -o "$RUNNER_TEMP/noc-neighbor-capture" ./cmd/noc-neighbor-capture
+      - name: Check isolated user/network namespace support
+        id: namespace
+        run: |
+          if unshare --user --map-root-user --net true >/dev/null 2>&1; then
+            echo 'available=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'available=false' >> "$GITHUB_OUTPUT"
+            echo '::notice::Native packet acceptance is not run: this hosted runner denies the required isolated user/network namespace.'
+          fi
+      - name: Run isolated packet, PostgreSQL/API and cleanup acceptance
+        if: steps.namespace.outputs.available == 'true'
         run: |
           python3 scripts/run-neighbor-capture-lab.py --run \
             --go "$(command -v go)" \
             --evidence "artifacts/verification/topology-capture-accounting-${GITHUB_RUN_ID}"
+      - name: Record unavailable namespace prerequisite
+        if: steps.namespace.outputs.available != 'true'
+        run: |
+          mkdir -p "artifacts/verification/topology-capture-accounting-${GITHUB_RUN_ID}"
+          python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          path = Path('artifacts/verification/topology-capture-accounting-' + os.environ['GITHUB_RUN_ID']) / 'namespace-skip.json'
+          path.write_text(json.dumps({'status': 'NOT_RUN', 'reason': 'hosted runner denies unprivileged isolated user/network namespaces', 'production_ready': False}, indent=2) + chr(10))
+          PY
       - name: Summarize failed lab phase
         if: failure()
         run: |
