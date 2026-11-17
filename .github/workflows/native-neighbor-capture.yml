@@ -65,6 +65,12 @@ jobs:
               record = json.loads(files[-1].read_text())
               lines = [f"status={record.get('status')} cleanup_complete={record.get('cleanup_complete')} failure={record.get('failure', 'none')}"]
               lines.extend(f"{command.get('name')}: exit={command.get('exit_code')}" for command in record.get('commands', []))
+              failed = [command.get('name') for command in record.get('commands', []) if command.get('exit_code') not in (None, 0)]
+              for name in failed:
+                  if name == 'native-packet-socket':
+                      log = files[-1].parent / 'native-packet-socket.log'
+                      if log.is_file():
+                          lines.append('native_log_tail=' + ' | '.join(log.read_text(errors='replace').splitlines()[-24:]))
               print('; '.join(lines))
           PY
           )"
