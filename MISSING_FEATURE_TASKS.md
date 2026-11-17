@@ -4143,3 +4143,17 @@ known blocker as missing ignored historical evidence
 `artifacts/verification/telemetry-capacity-021.json`; the other six recorded missing
 references remain. No replacements were invented. This scoped increment does not
 complete the full roadmap/audit program.
+
+
+### REPO-AUDIT-001 — frontend bundle and E2E correction follow-up — 17 November 2026
+
+Implementation: `IMPLEMENTED` for loading large operator panels on demand and for
+clarifying browser test expectations. Verification: `PASSED` for Node24 typecheck,
+256 frontend tests, production build, 29 font/license checks, 443 Python tests with
+184 explicit skips, and 188 browser E2E tests using temporary Chromium153. The
+built entry is352.54kB/106.64kB gzip, reduced from961.62kB/264.46kB; largest
+deferred chunk79.91kB. The browser binary differs from pinned Chromium156.
+Qualification: `UNQUALIFIED`. Full Go and native capture acceptance remain pending;
+Verify's generated evidence gate stays strict and is moved after other checks so
+missing historical artifacts do not prevent them from running. Full roadmap remains
+active and incomplete. See [audit report](docs/reports/REPOSITORY-AUDIT-2026-11-17.md).

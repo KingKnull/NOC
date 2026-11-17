@@ -65,13 +65,13 @@ jobs:
           npx playwright install --with-deps chromium
           echo "NOC_NODE=$(command -v node)" >> "$GITHUB_ENV"
           node --input-type=module -e 'import { chromium } from "@playwright/test"; console.log(`NOC_CHROME_BIN=${chromium.executablePath()}`)' >> "$GITHUB_ENV"
-      - name: Check source and generated assets
+      - name: Check frontend source and generated font assets
         run: |
           npm run check
           npm run check:ui-assets
-          python3 scripts/generate-feature-register.py --check
-          cd backend
-          go vet ./...
+      - name: Vet backend
+        working-directory: backend
+        run: go vet ./...
       - name: Build application and console
         run: make build
       - name: Test console components
@@ -83,6 +83,11 @@ jobs:
         run: python3 -m unittest discover -s tests/integration -v
       - name: Test browser workflows
         run: npm run test:ui
+      # Keep the historical-evidence integrity gate, but run it last so missing
+      # ignored artifacts cannot mask independent build, Go, Python, and browser results.
+      - name: Check generated feature register evidence
+        if: ${{ !cancelled() }}
+        run: python3 scripts/generate-feature-register.py --check
       - name: Retain browser failure evidence
         if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

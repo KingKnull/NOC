@@ -2403,3 +2403,34 @@ collector configurations were not changed. AI features remain retired by ADR-011
   namespaces; complete saturation, PostgreSQL/API and cleanup acceptance, then
   continue dependency-ordered roadmap work and whole-project audit fixes. The
   entire roadmap/audit request remains IN_PROGRESS.
+
+
+### REPO-AUDIT-001 follow-up — 17 November 2026
+
+- Implementation: IMPLEMENTED for route/panel lazy loading and strict CI check
+  ordering; no route, data, authorization, or evidence semantics changed. Deferred
+  chunks retain the existing local CSS/font assets.
+- Verification: PASSED — Node24.22.3 typecheck,256/256 frontend component tests,
+  production build,29 local font/license checks, Python443 tests/184 explicit
+  prerequisite skips, and188/188 browser E2E in5.8 minutes. The local E2E browser
+  was Chromium153 from an npm package, not Playwright's pinned Chromium156.
+  Production entry is352.54kB/106.64kB gzip, down from961.62kB/264.46kB; largest
+  deferred chunk79.91kB; no chunk-warning threshold was changed. `git diff --check`
+  passes. Go full-suite and native AF_PACKET/PostgreSQL acceptance remain NOT_RUN
+  locally; the isolated hosted runner denied namespaces.
+- Audit fixes: browser typography check now treats HTTP304 as a valid cached font
+  response; forced-color focus E2E now uses real Tab navigation. `Verify` now runs
+  its strict generated-catalogue evidence gate last so that the known missing
+  historical artifact does not suppress independent verification suites.
+- Qualification: UNQUALIFIED for installed/product/production readiness.
+- Blocker: seven historical catalogue evidence artifacts and local Go/PG17 remain
+  unavailable; CI will establish full Go/browser outcome after workflow run. Native
+  packet acceptance still needs a runner allowing the isolated user/network namespace.
+- Evidence: [audit report](docs/reports/REPOSITORY-AUDIT-2026-11-17.md),
+  [project-status index](docs/PROJECT-STATUS.md), `.github/workflows/verify.yml`.
+  No dependency or migration change; temporary Node/Chromium/ffmpeg packages stayed
+  outside tracked dependency manifests.
+- Next: run updated full Verify workflow; recover the seven evidence files from
+  trusted originals; perform native lab on a permitted host; continue the
+  dependency-ordered P0–P3 roadmap. The user's broad roadmap/audit directive
+  remains IN_PROGRESS, not complete.

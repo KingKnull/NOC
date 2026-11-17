@@ -1,5 +1,7 @@
 import { SentinelFIMIncidentSource } from "./SentinelFIMIncident";
 import {
+  lazy,
+  Suspense,
   useCallback,
   useEffect,
   useId,
@@ -22,39 +24,13 @@ import {
   type Collection,
 } from "./api";
 import { Icon } from "./icons";
-import { RetentionPanel } from "./RetentionPanel";
-import { LifecyclePanel, ReportsPanel } from "./OperationalPanels";
-import { AssetCoveragePanel } from "./AssetCoveragePanel";
-import { CollectorPanel } from "./CollectorPanel";
-import { DiscoveryPanel } from "./DiscoveryPanel";
-import { SentinelPanel } from "./SentinelPanel";
 import { OperatorQueueTools, operatorFilterParameters } from "./OperatorQueueTools";
 import { IncidentTemplateLibrary, IncidentTemplatePicker } from "./IncidentTemplates";
-import { IncidentClosureSummary } from "./IncidentClosureSummary";
-import { InfrastructureMetrics } from "./InfrastructureMetrics";
-import { MetricExplorer } from "./MetricExplorer";
-import { LogIntelligence } from "./LogIntelligence";
-import { RetiredConditionValidation } from "./MetricConditions";
-import { ServiceCataloguePanel, ServiceRelationshipPanel, IncidentPriorityPanel } from "./ServiceContextPanel";
-import {
-  InventoryReviewPanel,
-} from "./InventoryPanels";
-import { IncidentLinksPanel, ProblemManagementPanel, type GroupReview } from "./ProblemManagementPanel";
-import { MajorIncidentPanel } from "./MajorIncidentPanel";
-import { InventoryBatchPanel } from "./InventoryBatchPanel";
-import { TopologyPanel } from "./TopologyPanel";
-import { MonitoringTemplateLibrary } from "./MonitoringTemplateLibrary";
-import { DutyCalendarSummary, OncallCalendarPanel, WeeklyDutyEditor } from "./OncallCalendarPanel";
+import type { GroupReview } from "./ProblemManagementPanel";
 import { OncallReplacementPanel, replacementDraftValues } from "./OncallReplacementPanel";
-import { PagingReconciliationPanel } from "./PagingReconciliationPanel";
 import { PRODUCT_NAME, PRODUCT_DESCRIPTOR, PRODUCT_TAGLINE } from "./brand";
-import { CommandCenter } from "./CommandCenter";
-import { DashboardWorkspace, type DashboardView } from "./DashboardWorkspace";
-import { CustomDashboards } from "./CustomDashboards";
+import type { DashboardView } from "./DashboardWorkspace";
 import { CommandPalette } from "./CommandPalette";
-import { OperationsWallboard } from "./OperationsWallboard";
-import { ResponseCockpit } from "./ResponseCockpit";
-import { IncidentOutcomePanel } from "./IncidentOutcomePanel";
 
 import { navigation, navigationModes, modeFor, visibleDestinations, canReadWorkspace, type View } from "./navigation";
 import { useConsoleLocation, recordCollection, consoleAuthorityKey, consolePageScope, type SortKey } from "./consoleLocation";
@@ -63,6 +39,41 @@ import { SharedQueueViews } from "./SharedQueueViews";
 import { BulkAlertTriage, selectTriagePage, toggleTriageSelection } from "./BulkAlertTriage";
 import { TriageJournal } from "./triageJournal";
 import { OperationalRefresh } from "./operationalRefresh";
+
+// Keep the initial operator shell small; load substantial workspaces only when
+// selected. The shared shell and navigation remain mounted while a view loads.
+const CommandCenter = lazy(() => import("./CommandCenter").then(({ CommandCenter }) => ({ default: CommandCenter })));
+const DashboardWorkspace = lazy(() => import("./DashboardWorkspace").then(({ DashboardWorkspace }) => ({ default: DashboardWorkspace })));
+const CustomDashboards = lazy(() => import("./CustomDashboards").then(({ CustomDashboards }) => ({ default: CustomDashboards })));
+const OperationsWallboard = lazy(() => import("./OperationsWallboard").then(({ OperationsWallboard }) => ({ default: OperationsWallboard })));
+const MetricExplorer = lazy(() => import("./MetricExplorer").then(({ MetricExplorer }) => ({ default: MetricExplorer })));
+const LogIntelligence = lazy(() => import("./LogIntelligence").then(({ LogIntelligence }) => ({ default: LogIntelligence })));
+const TopologyPanel = lazy(() => import("./TopologyPanel").then(({ TopologyPanel }) => ({ default: TopologyPanel })));
+const RetentionPanel = lazy(() => import("./RetentionPanel").then(({ RetentionPanel }) => ({ default: RetentionPanel })));
+const LifecyclePanel = lazy(() => import("./OperationalPanels").then(({ LifecyclePanel }) => ({ default: LifecyclePanel })));
+const ReportsPanel = lazy(() => import("./OperationalPanels").then(({ ReportsPanel }) => ({ default: ReportsPanel })));
+const AssetCoveragePanel = lazy(() => import("./AssetCoveragePanel").then(({ AssetCoveragePanel }) => ({ default: AssetCoveragePanel })));
+const CollectorPanel = lazy(() => import("./CollectorPanel").then(({ CollectorPanel }) => ({ default: CollectorPanel })));
+const DiscoveryPanel = lazy(() => import("./DiscoveryPanel").then(({ DiscoveryPanel }) => ({ default: DiscoveryPanel })));
+const SentinelPanel = lazy(() => import("./SentinelPanel").then(({ SentinelPanel }) => ({ default: SentinelPanel })));
+const IncidentClosureSummary = lazy(() => import("./IncidentClosureSummary").then(({ IncidentClosureSummary }) => ({ default: IncidentClosureSummary })));
+const InfrastructureMetrics = lazy(() => import("./InfrastructureMetrics").then(({ InfrastructureMetrics }) => ({ default: InfrastructureMetrics })));
+const RetiredConditionValidation = lazy(() => import("./MetricConditions").then(({ RetiredConditionValidation }) => ({ default: RetiredConditionValidation })));
+const ServiceCataloguePanel = lazy(() => import("./ServiceContextPanel").then(({ ServiceCataloguePanel }) => ({ default: ServiceCataloguePanel })));
+const ServiceRelationshipPanel = lazy(() => import("./ServiceContextPanel").then(({ ServiceRelationshipPanel }) => ({ default: ServiceRelationshipPanel })));
+const IncidentPriorityPanel = lazy(() => import("./ServiceContextPanel").then(({ IncidentPriorityPanel }) => ({ default: IncidentPriorityPanel })));
+const InventoryReviewPanel = lazy(() => import("./InventoryPanels").then(({ InventoryReviewPanel }) => ({ default: InventoryReviewPanel })));
+const IncidentLinksPanel = lazy(() => import("./ProblemManagementPanel").then(({ IncidentLinksPanel }) => ({ default: IncidentLinksPanel })));
+const ProblemManagementPanel = lazy(() => import("./ProblemManagementPanel").then(({ ProblemManagementPanel }) => ({ default: ProblemManagementPanel })));
+const MajorIncidentPanel = lazy(() => import("./MajorIncidentPanel").then(({ MajorIncidentPanel }) => ({ default: MajorIncidentPanel })));
+const InventoryBatchPanel = lazy(() => import("./InventoryBatchPanel").then(({ InventoryBatchPanel }) => ({ default: InventoryBatchPanel })));
+const MonitoringTemplateLibrary = lazy(() => import("./MonitoringTemplateLibrary").then(({ MonitoringTemplateLibrary }) => ({ default: MonitoringTemplateLibrary })));
+const DutyCalendarSummary = lazy(() => import("./OncallCalendarPanel").then(({ DutyCalendarSummary }) => ({ default: DutyCalendarSummary })));
+const OncallCalendarPanel = lazy(() => import("./OncallCalendarPanel").then(({ OncallCalendarPanel }) => ({ default: OncallCalendarPanel })));
+const WeeklyDutyEditor = lazy(() => import("./OncallCalendarPanel").then(({ WeeklyDutyEditor }) => ({ default: WeeklyDutyEditor })));
+const PagingReconciliationPanel = lazy(() => import("./PagingReconciliationPanel").then(({ PagingReconciliationPanel }) => ({ default: PagingReconciliationPanel })));
+const ResponseCockpit = lazy(() => import("./ResponseCockpit").then(({ ResponseCockpit }) => ({ default: ResponseCockpit })));
+const IncidentOutcomePanel = lazy(() => import("./IncidentOutcomePanel").then(({ IncidentOutcomePanel }) => ({ default: IncidentOutcomePanel })));
 
 type Dialog = { kind: Collection; values?: Record<string, string> } | null;
 function browserSetting(key: string): string | null {
@@ -1207,6 +1218,7 @@ function Workspace({
             </div>
           ) : (
             <>
+              <Suspense fallback={<div className="loading-panel" role="status" aria-label="Loading selected view"><div className="loading-line" /><p>Loading selected operational view…</p></div>}>
               {(view === "alerts" || view === "incidents") && <OperatorQueueTools key={authorityKey} view={view} base={base} filter={filter} onFilter={setFilter} refreshKey={data.cursor} />}
               {view === "incidents" && <IncidentClosureSummary key={authorityKey} base={base} sites={[...new Set([...(active?.sites || []), ...data.incidents.map(row => row.site || "")].filter(Boolean))]} refreshKey={data.cursor} />}
               {view === "incidents" && <IncidentTemplateLibrary key={authorityKey} base={base} user={principal} membership={active!} refreshKey={data.cursor} onChanged={load} />}
@@ -1578,6 +1590,7 @@ function Workspace({
                   )}
                 </div>
               )}
+              </Suspense>
             </>
           )}
         </main>
@@ -1659,7 +1672,7 @@ function Workspace({
         <CommandPalette destinations={visibleDestinations(navigation, active)} currentView={view} onNavigate={setView} onClose={() => setPalette(false)}
           actions={[{ id: "wallboard", label: "Open operations wallboard", icon: "grid", keywords: "screen dashboard display", onSelect: () => setWallboardOpen(true) }]} />
       )}
-      {wallboardOpen && <OperationsWallboard key={authorityKey} base={base} authorityKey={authorityKey} workspaceName={active?.name || "Operational workspace"} connection={connection} refreshKey={data?.cursor || ""} onExit={() => setWallboardOpen(false)} />}
+      {wallboardOpen && <Suspense fallback={<div className="loading-panel" role="status" aria-label="Loading operations wallboard"><div className="loading-line" /><p>Loading wallboard…</p></div>}><OperationsWallboard key={authorityKey} base={base} authorityKey={authorityKey} workspaceName={active?.name || "Operational workspace"} connection={connection} refreshKey={data?.cursor || ""} onExit={() => setWallboardOpen(false)} /></Suspense>}
     </div>
   );
 }

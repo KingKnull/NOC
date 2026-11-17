@@ -9,9 +9,9 @@ The checkout contains 1,349 tracked files (1,004 under backend/frontend/scripts/
 tests). Existing source, migration, task and evidence records were inspected to
 select checks; no pre-existing working-tree changes were present.
 
-The current next roadmap task remains NET-TOPOLOGY-003 follow-up: measured Linux
-AF_PACKET receive/kernel-drop accounting. This audit did not silently mark that
-work or any other roadmap capability complete.
+At the initial audit baseline, the next roadmap task was NET-TOPOLOGY-003 follow-up:
+measured Linux AF_PACKET receive/kernel-drop accounting. This audit does not
+silently mark the broader roadmap or any external qualification gate complete.
 
 ## Checks and findings
 
@@ -25,7 +25,7 @@ work or any other roadmap capability complete.
 | Python integration/schema suite | PASS: 443 tests, 184 explicit prerequisite skips |
 | Catalogue consistency | BLOCKED/FAIL at its first missing historical artifact, `artifacts/verification/telemetry-capacity-021.json`. No artifact or pass claim was fabricated. The project status ledger already records seven missing historical references. |
 | Go tests, vet and builds | NOT RUN: this environment has no Go executable/toolchain. No Go validation is inferred from frontend/Python checks. |
-| Browser E2E | NOT RUN: no browser executable is available in the environment. Component tests are not browser qualification. |
+| Browser E2E (initial baseline) | NOT RUN at the initial baseline because no browser executable was available. A later 188-test run is recorded in the continuation addendum; it used a non-pinned Chromium 153 package and is not installed/production qualification. |
 
 The initial Node 22.22.3 test invocation did not support the repository's Node 24
 `--test-isolation=none` option. Re-running with Node 24.22.3 produced the passing
@@ -47,8 +47,9 @@ exempting component styles or weakening the rule.
   receive/drop accounting; source implementation and scoped Go verification are
   complete, but the hosted runner denied required namespaces. Preserve passive
   capture, original, receipt and current-authority boundaries.
-- Run Go test/vet/build and full browser checks in an environment with the
-  documented toolchains and browser; current local evidence cannot replace them.
+- Run full Go test/vet/build and rerun browser acceptance against the repository's
+  pinned Playwright browser in CI; the local Go toolchain is absent and the local
+  Chromium package used for E2E did not match Playwright's pinned browser version.
 - Recover and verify the seven exact missing historical catalogue evidence files
   from trusted retained copies before expecting the catalogue check to pass.
 - Continue the extensive P0–P3 roadmap in dependency order. Installed estate,
@@ -87,3 +88,28 @@ evidence references from trusted originals; run browser E2E in a browser-capable
 environment; and continue the large dependency-ordered roadmap and external
 installed/production gates. Overall roadmap and whole-
 project audit status remains `IN_PROGRESS` / `PARTIAL`.
+
+## Continuation addendum — frontend performance, browser checks, and CI diagnostics
+
+To address the recorded 961.62 kB entry bundle, substantial workspaces and detail
+panels are now loaded on demand with React `lazy`/`Suspense` while the navigation
+shell remains mounted. The Node 24.22.3 production build now emits a 352.54 kB
+entry chunk (106.64 kB gzip); the largest deferred chunk is 79.91 kB. Vite no
+longer emits the >500 kB chunk warning; the warning threshold was not raised.
+
+The complete frontend component suite passes 256/256, TypeScript passes, font and
+typography checks pass (29 local font/license checks), and the production build
+passes. The Python integration/schema suite passes 443 tests with 184 explicit
+prerequisite skips. The full browser suite passes 188/188 in 5.8 minutes using a
+temporary Chromium 153 package and bundled ffmpeg from npm; this is broad browser
+verification, but not the pinned Playwright Chromium 156 run, and does not qualify
+installed/production behavior. Two test corrections were made: accept valid HTTP
+304 font-cache responses and use actual keyboard traversal for `:focus-visible`.
+
+The full `Verify` workflow was adjusted to keep the catalogue integrity gate strict
+but execute it last, after independent build, Go, Python, and browser checks. Its
+next CI run must establish those results. Catalogue consistency remains blocked
+by seven missing historical evidence files; no replacement is synthesized. The
+local environment still lacks Go and PostgreSQL 17, so full Go suite and isolated
+AF_PACKET/PostgreSQL acceptance remain incomplete. The broader roadmap remains
+`IN_PROGRESS`; this addendum is not a completion or release claim.
