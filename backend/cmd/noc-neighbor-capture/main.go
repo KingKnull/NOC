@@ -93,6 +93,21 @@ func execute(ctx context.Context, args []string, output io.Writer, capture captu
 		opts := cfg.CaptureOptions(id)
 		result, e := capture(ctx, opts)
 		if e != nil {
+			// Finalized diagnostics contain bounded local counters and fixed
+			// accounting reasons, never original frames or external errors.
+			// Pre-open failures have no finalized stats and keep empty output.
+			if result.Stats.StopReason != "" {
+				failed := struct {
+					State             string                `json:"state"`
+					Scope             string                `json:"scope"`
+					Capture           neighborcapture.Stats `json:"capture"`
+					APIConfirmed      bool                  `json:"api_confirmed"`
+					OriginalsRetained bool                  `json:"originals_retained"`
+				}{State: "failed", Scope: "failed_capture", Capture: result.Stats}
+				if encodeErr := encoder.Encode(failed); encodeErr != nil {
+					return errors.Join(errCapture, encodeErr)
+				}
+			}
 			return errCapture
 		}
 		record, e := spool.Enqueue(opts, result)

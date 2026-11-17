@@ -132,11 +132,13 @@ def render():
         'Original broad specification clauses and B-task details remain in their original '
         'registers; row-level mapping to those clauses must be reconciled before completion.', '',
         '## Active dependency order', '',
-        '1. Continue after native passive neighbor acquisition '
+        '1. Continue after reset-window kernel accounting and reauthorized '
+        'topology navigation (NET-TOPOLOGY-004, ADR-039), integrated with native passive neighbor acquisition '
         '(NET-TOPOLOGY-003, ADR-038), which feeds the existing governed '
         'reported-neighbor graph with durable exact HTTPS delivery, incomplete '
-        'coverage and observer-scoped stable rows. Actual device/fleet/SNMP, '
-        'loss accounting and full topology qualification remain open. Preserve '
+        'coverage and observer-scoped stable rows. Measured uint32 socket samples '
+        'have explicit unknown states and do not certify exhaustive network loss. '
+        'Actual device/fleet/SNMP and full topology qualification remain open. Preserve '
         'the bounded signed topology-profile recovery integration '
         '(NET-TOPOLOGY-002, ADR-037) on the implemented reported-neighbor slice '
         '(NET-TOPOLOGY-001, ADR-036): payload2 complete census, additive032, '
@@ -171,6 +173,7 @@ def render():
             tests = 'IN_PROGRESS'
             evidence += '; current reported-neighbor increment ' + link('task.md#net-topology-001--reported-neighbor-topology-vertical-slice', 'NET-TOPOLOGY-001')
             evidence += '; bounded native acquisition ' + link('docs/reports/TOPOLOGY-NATIVE-INTEGRATION.md', 'NET-TOPOLOGY-003')
+            evidence += '; socket accounting/current-page navigation ' + link('docs/reports/TOPOLOGY-KERNEL-INTEGRATION.md', 'NET-TOPOLOGY-004')
             todo = ('The task registry supersedes historical absence descriptions for the '
                     'reported-neighbor and finite Linux passive acquisition slices only. '
                     'Full device/fleet/SNMP acquisition, ARP/FDB and physical '

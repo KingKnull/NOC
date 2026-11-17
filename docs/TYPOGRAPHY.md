@@ -2,9 +2,10 @@
 
 The application now uses centralized typography roles, locally bundled Inter
 and JetBrains Mono, an 11px information floor, and isolated technical values.
-IBM Plex Sans Arabic and browser qualification remain incomplete. Cairo is a
-documented offline Arabic fallback, not a substitute claimed to satisfy the
-required family.
+The operator audit standardizes Arabic on bundled Cairo 400/500/600/700,
+without a machine-dependent installed-font preference. The console stays left-to-right after the user removed its RTL layout
+preference. Independent human/production qualification
+remains separate from local browser verification.
 
 ## Audit and architecture decision
 
@@ -22,11 +23,12 @@ rules, but the cascade still had conflicting definitions. Those declarations
 were consolidated into `typography.css`; `styles.css` retains layout, spacing,
 colors and its decorative zero line height.
 
-The existing graphite/mint design language, sidebar, navigation, interactions,
-comfortable/compact spacing, focus indicators, semantic badges and themes are
-preserved. Text-related wrapping now handles wider fonts without clipping.
-Light-theme foreground/surface overrides use the existing semantic palette to
-keep previously fixed dark-theme text legible.
+The current cool-slate console separates blue interactive controls from green
+healthy observations and includes critical, high, warning, info and suppressed
+foreground/background/border tokens in both themes. `console.css` declares the
+cascade layers before importing feature layouts, centralized typography and
+accessibility/density rules. Technical strings can wrap anywhere outside
+scrollable exact-value tables; prose uses normal word boundaries.
 
 ## Tokens and component roles
 
@@ -37,30 +39,31 @@ application does not set a reduced root size. Existing `--font`, `--mono` and
 
 | Role token | Default size | Weight | Leading |
 | --- | --- | --- | --- |
-| `--type-display` | 36px | 600 | 1.2 |
-| `--type-page-title` | 30px | 600 | 1.2 |
-| `--type-section-title` | 24px | 600 | 1.2 |
-| `--type-subsection` | 20px | 600 | 1.2 |
-| `--type-component-title` | 16px | 600 | 1.2 |
-| `--type-body` | 14px | 400 | 1.5 |
-| `--type-body-emphasized` | 14px | 500 | 1.5 |
+| `--type-display` | 36px | 600 | 1.25 |
+| `--type-page-title` | 24px | 600 | 1.25 |
+| `--type-section-title` | 18px | 600 | 1.25 |
+| `--type-subsection` | 15px | 600 | 1.25 |
+| `--type-component-title` | 14px | 600 | 1.25 |
+| `--type-body` | 13px | 400 | 1.5 |
+| `--type-body-emphasized` | 13px | 500 | 1.5 |
 | `--type-navigation` | 13px | 500 | 1.5 |
 | `--type-table` | 13px | 400 | 1.4 |
 | `--type-table-header` | 12px | 600 | 1.4 |
 | `--type-secondary` | 12px | 400 | 1.5 |
-| `--type-metadata` | 11px | 400 | 1.4 |
+| `--type-metadata` | 11px | 500 | 1.4 |
 | `--type-button` | 13px | 500 | 1.5 |
-| `--type-kpi` | 28–36px fluid | 600 | 1.2 |
-| `--type-code` | 13px | 400 | 1.6 |
+| `--type-kpi` | 28–36px fluid | 600 | 1.25 |
+| `--type-code` | 12px | 400 | 1.6 |
 
 Brand lettering retains its existing bold role. Component heading levels stay
 semantic: an h2 in a small panel uses the component-title role, rather than
-becoming a 24px page section. Technical content inside tables uses table leading;
+becoming an 18px page section. Technical content inside tables uses table leading;
 standalone code/diagnostic output uses 1.6. Arabic body, headings and tables use
 1.8, 1.5 and 1.7 respectively to allow shaping and diacritics.
 
-Inter serves UI text, report metrics and KPI values with tabular numerals.
-JetBrains Mono serves code, technical identifiers, IP addresses, measurement
+Inter serves descriptive UI text with tabular numerals and cv05/cv08 character
+disambiguation. JetBrains Mono serves KPI values, code, technical identifiers,
+IP addresses, measurement
 values, explicit time elements, numeric rules JSON and generated configuration.
 Code ligatures are disabled to keep operators and network syntax unambiguous.
 Table names, states, owners and descriptive columns stay sans serif. Runbook
@@ -156,7 +159,7 @@ Components without individual changes inherit the shared roles. Timestamp edits
 wrap existing rendered values in semantic bdi elements; formatting and backend
 business logic are unchanged.
 
-## Validation and remaining work
+## Historical initial verification (superseded by UI-UX-003)
 
 See [the verification result](../artifacts/verification/typography/results.json)
 for commands and actual outcomes, and [the font inventory](../frontend/public/fonts/README.md)
@@ -184,3 +187,13 @@ and actual browser qualification. The strict Arabic gate intentionally fails.
 Arabic localization, native-speaker review and a locale selection flow remain
 future integration work; this change prepares typography and bidi infrastructure.
 No full WCAG conformance or complete application-offline behavior is claimed.
+
+## Operator audit follow-up (UI-UX-003)
+
+Buttons use 13px medium text; table headers use 12px semibold text and subtle
+tracking. Dense desktop targets are 28–32px with 6px/10px cells; comfortable and
+coarse-pointer modes retain 44px targets. Touch inputs use at least 16px to avoid
+iOS focus zoom. Inline code/time remains inline. Wallboard KPI/title/metadata
+scales are 56–80px / 22–28px / 16–18px using clamp(). The production entry point
+preloads normal Latin Inter and JetBrains Mono. The existing backend no-store policy for WOFF2 remains a separately deferred
+backend follow-up. See [plan](plans/OPERATOR-UX-003.md) for acceptance scope.

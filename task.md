@@ -2330,3 +2330,87 @@ collector configurations were not changed. AI features remain retired by ADR-011
   NET-004/TEL-004. Preserve original/receipt/authority bounds. Then extend approved
   read-only SNMP/MIB acquisition; ARP/FDB/interface/cable/circuit/VLAN/dependency
   and full automatic topology remain open alongside release/security/HA/recovery gates.
+
+### NET-TOPOLOGY-004 — kernel drop accounting and topology navigation
+
+- Owner: AETHER-PRINCIPAL-001 coordinating explicitly requested backend,
+  database/delivery and frontend agents. P1; requirements NET-004/NET-008/TEL-004,
+  dependencies NET-TOPOLOGY-003 and existing signed-page/current-authority fences.
+- Implementation: IMPLEMENTED for actual kernel accounting, additive protected
+  originals, streaming retained status, bounded failed-capture diagnostics and
+  reauthorized Previous paging/zoom/keyboard controls. Full requirements remain open.
+- Verification: PASSED for the declared scopes. Root installed001 passes187 component race events/four
+  default native prerequisite skips, then five actual isolated native tests and
+  two actual API/restricted PostgreSQL races with zero skips. Independent608
+  current/source-archive identities/14 artifact hashes and owned cleanup pass.
+  Synthetic512-frame saturation measures512 received/509 dropped/buffer2304;
+  reset/queued-byte/cached-accounting/reopen/cancellation paths pass. Delivery165
+  races/zero skips and capture132 component races/four native prerequisites,
+  vet/build/compilation pass. `make verify` passes258 frontend units/zero skips,
+  type/build, full Go vet/default tests, Python445/134 explicit prerequisites and
+  all binaries, with no declared source deltas during the run. Final frontend
+  attempt004 passes21 scoped units/type/build/27 browsers/zero skips,855 inputs/
+  44 build/24 artifact identities. Actual installed001 normal/race each pass one
+  restricted PG/HTTPS test/eight browser phases/22 reads/zero API/page/axe errors,
+  1464 inputs/44 build/33 artifacts and cleanup. Previous is fixture-only for
+  installed three-edge data. Retained failed attempts preserve their actual scope.
+- Qualification: UNQUALIFIED; actual device/fleet/host-loss/production and
+  independent operator/screen-reader/security/HA/capacity/recovery gates remain.
+- Blocker: NONE for local work. MASTER-EVIDENCE-001 still blocks catalogue
+  generation on its seven unavailable original artifacts.
+- Evidence: [ADR-039](docs/decisions/TOPOLOGY_KERNEL_ACCOUNTING.md),
+  [plan](docs/plans/TOPOLOGY-KERNEL-ACCOUNTING.md),
+  [executed results and exact commands](docs/reports/TOPOLOGY-KERNEL-INTEGRATION.md).
+  Width/reset/modulo observations are not exhaustive network-loss measurements.
+  Legacy bytes/API/schema/receipts/authority remain intact; rollback preserves
+  new originals and requires a compatible reader. No new dependency/migration.
+- Next action: NET-TOPOLOGY-005 implements bounded retained-observation comparisons
+  from existing records while approved remote SNMP/MIB target/credential transport
+  remains in the queue. Preserve prior frozen evidence; no full history/native/
+  physical/release gate is closed by the completed bounded kernel slice.
+
+### NET-TOPOLOGY-005 — retained source-observation comparison
+
+- Owner: AETHER-PRINCIPAL-001 coordinating user-requested backend/database/frontend
+  agents. P2/v2 source requirement NET-007; bounded existing NET-008 substrate.
+  Full native/physical prerequisites and capability acceptance remain open.
+- Implementation: IN_PROGRESS. The current navigation browser source is frozen;
+  backend/database history coding proceeds under [ADR-040](docs/decisions/TOPOLOGY_OBSERVATION_HISTORY.md).
+  Interfaces alone do not complete this task.
+- Verification: NOT_RUN; read-only inspection is not executed behavior.
+- Qualification: UNQUALIFIED. Blocker: NONE for the bounded local slice.
+- Evidence: [plan](docs/plans/TOPOLOGY-OBSERVATION-HISTORY.md), existing031/032
+  retained link IDs/publication origins and current historical profile/batch
+  visibility. Snapshot records do not retain historical labels/physical validity;
+  recorded clocks can be nonmonotonic, so order by revision.
+- Next action: implement origin-gated list/direct snapshot lookup and separate
+  history-authority cursors, then stable-key observation/provenance comparison,
+  real lazy UI and current memory/SQL/browser/isolation verification.
+
+### DEV-BUILD-001 — development Go scratch filesystem — 17 November 2026
+
+- Implementation: IMPLEMENTED. `scripts/dev.mjs` defaults `GOTMPDIR` to private
+  `.cache/go-tmp` (0700), creates the directory before Go runs, and preserves an
+  explicit override. Both `make dev` and `npm run dev` use the same launcher.
+  [Development instructions](docs/DEVELOPMENT.md#local-development) document it.
+- Verification: PASSED for syntax, actual API compilation and affected diff
+  checks. Initial `df -hT` measured `/tmp` tmpfs at100%, only6.8MiB available;
+  workspace had16GiB available and inode exhaustion was absent. The API build
+  passed with `/tmp` still at100%/3.1MiB available and disk-backed scratch.
+  Node24 `--check scripts/dev.mjs` and scoped `git diff --check` exit0.
+- Qualification: NOT_APPLICABLE — development tooling, no product release gate.
+- Blocker: NONE for the fix. This session's `make dev` startup first hit sandbox
+  loopback EPERM, then correctly refused occupied ports outside the sandbox.
+  A concurrently started existing API/console was preserved; `/health/live`
+  returned `{"status":"ok","version":"0.1.0"}` and console HTTP200. A separate
+  complete launcher restart was not executed or claimed.
+- Evidence: base revision `ff6ea1fe086ead89318972ac2b147727aa47d4ce` with unrelated
+  working changes preserved; launcher SHA256
+  `ed33fe70fa4723cb1082b0f888a28938c7cb92189a611db2eb17cd2b34dc16cd`.
+  `/usr/local/go/bin/go build -buildvcs=false -o <root>/.cache/dev-enospc-check/noc-api
+  ./cmd/noc-api` ran from `backend` with `GOCACHE=<root>/.cache/go-build`,
+  `GOTMPDIR=<root>/.cache/go-tmp`, `GOTELEMETRY=off`; exit0, retained24MiB binary
+  SHA256 `d6dee596b832791ef631fcdc5fcbd2899a81233e1ae654ce03d0fcf6a7fba80c`.
+  No cleanup of shared `/tmp`, database/schema change or production operation.
+- Next action: use ordinary `make dev` at the next intended development restart;
+  existing local console remains available at `http://127.0.0.1:9258`.

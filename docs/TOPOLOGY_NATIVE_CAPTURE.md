@@ -128,6 +128,25 @@ receipt, not a claimed remote-cache age. The graph retains its existing independ
 freshness/relation/completeness rules. Unsupported identity subtypes, malformed
 packets and resource/cancellation limits remain explicit capture statistics.
 
+Native capture also reports `capture.kernel`, a schema1 socket-accounting sample
+with `counter_bits:32`, actual `receive_buffer_bytes` and separate
+`window_started_at`/`window_ended_at`. The accounting window encloses interface
+binding through the final statistics read; it can include packets queued outside
+the application processing window. `state:measured` includes `received` and
+`dropped`: Linux's receive counter includes drops, and both counters can wrap
+modulo2^32. Reading the kernel statistics resets that socket's counters; the tool
+samples once and opens a fresh socket for each finite capture. Do not subtract
+application reads to infer exact backlog, or turn these values into total network
+or LLDP/CDP loss. The socket also sees other traffic on the selected interface.
+
+`state:unsupported` omits counters and reports a fixed reason. Legacy retained
+captures with no `kernel` field have unknown accounting. Neither means zero loss.
+`state:unavailable` is a failed diagnostic; the capture exits nonzero and is not
+enqueued. Canceled/read/close/accounting failures can print `state:failed` statistics
+with `api_confirmed:false` and `originals_retained:false` for that failed capture.
+Earlier retained spool records remain independently accounted for. A pre-open
+failure has no finalized statistics. Investigate the failure code on stderr.
+
 The source row ID scopes the exact typed protocol/chassis/port digest to its
 explicit approved observer asset, while
 the frame digest binds raw bytes separately. Changed optional TLVs or lifetime
@@ -162,6 +181,15 @@ the original directory for diagnosis rather than editing receipts or identities.
 Explicit retention/archival and legal-hold lifecycle of this local spool remains
 future work; no deletion command is supplied by this increment.
 
+`status.kernel_accounting` aggregates fully validated pending and acknowledged
+originals in this local spool. `scope:retained_local_captures` and its counter
+semantics disclose the boundary. Record counts separate measured, unsupported,
+unavailable and legacy unknown; unavailable originals are rejected, so valid
+spools have zero unavailable records. `measured_socket_received` and
+`measured_socket_dropped` sum observed uint32 samples using uint64 arithmetic.
+They exclude unretained failed captures and cannot establish fleet coverage,
+exhaustive traffic loss, delivery guarantees or a measured capacity envelope.
+
 For a commissioned backup, stop the finite process and retain the whole protected
 spool, config/profile identity, executable version and trust/credential custody
 under the site's backup policy. Restore them to an isolated protected location,
@@ -169,6 +197,13 @@ inspect actual status and current server authority before delivery. File hashes
 and server receipts do not establish host-loss recovery or independently latest
 custody. Rollback stops collection and preserves pending/acknowledged originals;
 the existing API/schema and other collectors continue unchanged.
+
+The new reader accepts old original schema1 bytes and does not rewrite their
+digests, wire batches or receipts. Older strict readers cannot inspect new
+originals containing `stats.kernel`. Preserve the complete protected spool on
+rollback and retain a compatible new reader for inspection/draining. Never strip
+accounting fields or recalculate originals to force a downgrade. See
+[ADR-039](decisions/TOPOLOGY_KERNEL_ACCOUNTING.md).
 
 ## Verification
 

@@ -60,8 +60,8 @@ if (process.argv.includes("--dist")) {
   console.log("Production font assets and licenses match the source assets byte for byte.");
 }
 if (process.argv.includes("--require-arabic")) {
-  assert.equal(manifest.arabicPrimary.status, "bundled", "IBM Plex Sans Arabic remains unavailable; Cairo is the disclosed offline fallback.");
-  assert.ok(declared.has("IBM Plex Sans Arabic"), "IBM Plex Sans Arabic is not declared");
+  assert.equal(manifest.arabicPrimary.status, "bundled", "The selected Arabic UI face must be bundled.");
+  assert.ok(declared.has(manifest.arabicPrimary.family), "Selected Arabic UI face is not declared");
 }
 console.log(`Typography lint and ${manifest.assets.length} local WOFF2 integrity/license checks passed. No remote font services.`);
 if (manifest.arabicPrimary.status !== "bundled") console.log("Incomplete requirement: IBM Plex Sans Arabic is unavailable. Local Cairo Arabic 400/500/600 is bundled as fallback.");

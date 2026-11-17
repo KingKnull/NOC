@@ -1,3 +1,4 @@
+import { accountAction } from "./account-actions";
 import { expect, test, type Page, type Route } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
@@ -134,16 +135,16 @@ test("deep links, reload and history retain queue sort and investigation width",
   await signIn(page, "Alert queue");
   await expect(page.getByLabel("Sort records")).toHaveValue("deadline");
   await page.getByRole("button", { name: "Open WAN uplink loss", exact: true }).click();
-  await expect(page.getByLabel("Investigation panel width")).toHaveValue("640");
+  await expect(page.getByLabel("Investigation panel width")).toHaveAttribute("aria-valuenow", "640");
   const selectedURL = page.url();
   await page.reload();
   await expect(page.getByLabel("Sort records")).toHaveValue("deadline");
-  await expect(page.getByLabel("Investigation panel width")).toHaveValue("640");
+  await expect(page.getByLabel("Investigation panel width")).toHaveAttribute("aria-valuenow", "640");
   await page.getByRole("button", { name: "Next", exact: true }).click();
   await expect(page).toHaveURL(/cursor=q1/);
   await page.goBack();
   await expect(page).toHaveURL(selectedURL);
-  await expect(page.getByLabel("Investigation panel width")).toHaveValue("640");
+  await expect(page.getByLabel("Investigation panel width")).toHaveAttribute("aria-valuenow", "640");
   await page.goForward();
   await expect(page).toHaveURL(/cursor=q1/);
   await expect(page.getByRole("complementary", { name: "Investigation panel" })).toHaveCount(0);
@@ -307,7 +308,7 @@ test("uncertain delivery recovers across reload and reauthentication without sen
   await expect(page.getByRole("button", { name: "Retry same batch", exact: true })).toBeVisible();
   expect(attempts).toHaveLength(1);
   await expect(page.getByLabel("Select WAN uplink loss")).toBeDisabled();
-  await page.getByRole("button", { name: /Sign out$/ }).click();
+  await accountAction(page, /Sign out$/);
   await signIn(page, "Alert queue");
   await expect(page.getByRole("button", { name: "Retry same batch", exact: true })).toBeVisible();
   expect(attempts).toHaveLength(1);
@@ -418,14 +419,14 @@ test("dense inventory keeps IPv6 isolated in both themes and both density modes"
   await expect(page.locator("th").first()).toHaveCSS("font-size", "11px");
   await expect(page.locator(".record-link strong").first()).toHaveCSS("font-family", /Inter/);
   await expect(page.locator(".record-link strong").first()).toHaveCSS("white-space", "normal");
-  await page.getByRole("button", { name: /Switch theme/ }).click();
+  await accountAction(page, /Switch theme/);
   await expect(page.locator(".app-shell")).toHaveClass(/theme-light/);
   await expect(address).toHaveCSS("font-family", /JetBrains Mono/);
-  await page.getByRole("button", { name: /Switch table density/ }).click();
+  await accountAction(page, /Switch table density/);
   await expect(page.locator(".app-shell")).toHaveClass(/density-compact/);
   await expect(page.locator("td").first()).toHaveCSS("font-size", "13px");
   for (const theme of ["light", "dark"]) {
-    if (theme === "dark") await page.getByRole("button", { name: /Switch theme/ }).click();
+    if (theme === "dark") await accountAction(page, /Switch theme/);
     for (const [width, height] of [[1366,768], [1920,1080], [2560,1440]]) {
       await page.setViewportSize({width,height});
       await expect(address).toHaveCSS("white-space", "nowrap");
@@ -456,7 +457,7 @@ test("Arabic language boundaries preserve technical order and responsive type si
   await expect(page.locator('#arabic-type-probe [lang="en"]')).toHaveCSS("font-family", /Inter/);
   await expect(page.locator(".app-shell")).toHaveAttribute("dir", "ltr");
   await page.evaluate(() => { document.documentElement.lang = "ar"; });
-  await expect(page.locator(".app-shell")).toHaveAttribute("dir", "rtl");
+  await expect(page.locator(".app-shell")).toHaveAttribute("dir", "ltr");
   await page.evaluate(() => { document.documentElement.lang = "en"; });
   await expect(page.locator(".app-shell")).toHaveAttribute("dir", "ltr");
   for (const width of [1920, 1280, 768, 390, 320]) {
@@ -470,8 +471,7 @@ test("Arabic language boundaries preserve technical order and responsive type si
   await expect(page.locator(".page-heading h1")).toHaveCSS("font-size", "48px");
   await expect(page.locator(".page-heading h1")).toBeVisible();
   await page.setViewportSize({ width: 1366, height: 768 });
-  for (const direction of ["ltr", "rtl"]) {
-    if (direction === "rtl") await page.getByRole("button", { name: /Switch layout direction/ }).click();
+  for (const direction of ["ltr"]) {
     const scaled = await page.locator(".sidebar").evaluate(sidebar => {
       const bounds = sidebar.getBoundingClientRect();
       const brand = document.createRange(); brand.selectNodeContents(sidebar.querySelector(".brand-copy strong")!);

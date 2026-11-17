@@ -1,5 +1,20 @@
 import type { SVGProps } from "react";
 const paths: Record<string, string> = {
+  menu: "M3 6h18M3 12h18M3 18h18",
+  panel: "M3 3h18v18H3zM9 3v18M5 8h2M5 12h2",
+  wallboard: "M2 3h20v14H2zM8 21h8M12 17v4M5 7h5v6H5zM13 7h6M13 11h6",
+  directory: "M3 3h7v7H3zM14 4h7M14 8h7M3 14h7v7H3zM14 15h7M14 19h7",
+  dashboard: "M3 3h18v18H3zM7 16V9M12 16V6M17 16v-4",
+  template: "M4 3h16v18H4zM7 7h10M7 11h4M7 15h10",
+  classify: "M3 4h18M3 12h12M3 20h6M17 8l4 4-4 4",
+  report: "M5 2h10l4 4v16H5zM15 2v5h4M8 11h8M8 15h8M8 19h5",
+  quarantine: "M4 4h16v16H4zM8 8l8 8M16 8l-8 8",
+  audit: "M8 3h12v18H4V7M8 3v4H4M8 11h8M8 15h8M8 19h4",
+  archive: "M3 3h18v5H3zM5 8v13h14V8M9 12h6",
+  lifecycle: "M12 3a9 9 0 1 0 9 9M12 1v5M21 3v5h-5M8 12l3 3 5-6",
+  discover: "M10 3a7 7 0 1 0 0 14 7 7 0 0 0 0-14ZM15 15l6 6M10 6v8M6 10h8",
+  route: "M4 4h5v5H4zM15 15h5v5h-5zM9 6h8v9M6 9v8h9",
+  help: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM9 9a3 3 0 0 1 6 0c0 2-3 2-3 4M12 17v.1",
   grid: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",
   pulse: "M2 12h4l3-8 5 16 3-8h5",
   bell: "M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4",
@@ -44,7 +59,7 @@ export function Icon({
       aria-hidden="true"
       {...props}
     >
-      <path d={paths[name] || paths.grid} />
+      <path d={paths[name] || paths.help} />
     </svg>
   );
 }

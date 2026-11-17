@@ -14,6 +14,62 @@ fulfil the equivalent deliverables without duplicating them.
 
 ## Current continuation — native neighbor acquisition
 
+Latest NET-TOPOLOGY-004 supersedes the NET-TOPOLOGY-003 next-action text below.
+Read ADR-039, docs/plans/TOPOLOGY-KERNEL-ACCOUNTING.md and
+docs/reports/TOPOLOGY-KERNEL-INTEGRATION.md. Kernel/accounting/delivery and frontend
+navigation code are implemented; final UI/current combined acceptance is pending.
+Preserve all current dirty files and reserved agent ownership; no commit/reset or
+production operation occurred. Backend/database source is stable.
+
+Finished root installed001 exec5977, exit0/cleanup complete:187 component races/
+four explicit native prerequisite skips, five actual isolated native tests and
+two actual API/restricted PG races with zero skips. Independent608 source/archive
+identities/14 artifact hashes/current deltas0 pass. Synthetic512 burst observes
+512 received_mod32/509 dropped_mod32/SO_RCVBUF2304; cached read/reset/queued bytes/
+reopen/canceled finalization pass. Final originals/API/schema032/receipts are
+compatible; old strict binaries cannot read new stats.kernel originals. Do not
+rewrite them on downgrade. Recheck read-only with python3 artifacts/verification/
+topology-kernel-integration-20261117/verify-kernel-evidence.py.
+
+Root make verify001 exec54456 finished exit0; do not poll/restart. It passes258
+frontend units/zero skips/type/build, full Go vet/default tests, Python445/134
+explicit prerequisites and all binaries; declared source deltas0. Source/commands
+and deltas are recorded under
+artifacts/verification/topology-kernel-integration-20261117/. Root memory001
+exec22488 finished exit0 and is superseded by installed001. Private scratch
+metadata is retained there; never print/remove unrelated credentials or data.
+Agent backend finished132 component races/four native prerequisites, vet/four
+compile targets and source agreement; database final001165 races/zero skips,
+578 identities/eight artifacts/vet/build/help/cleanup pass. Frontend final fixture
+27 cases and actual browser continuation are running; wait for its actual report.
+
+Frontend attempt003 failed only a new status-selector ambiguity (Graph zoom's
+output also has implicit status role):26/27 passed; retain failure. Agent is
+correcting the named selector and rechecking all27 plus actual current controls.
+No product/security/ARIA control was weakened. Backend/database agents are now
+investigating NET-007 history readiness without source edits or migrations;
+current metadata references ui_changes publication origin and retained link IDs,
+not historical labels/resolution. Parent must coordinate an ADR before changes.
+
+Read-only NET-007 feasibility is complete. ADR-040 and docs/plans/TOPOLOGY-
+OBSERVATION-HISTORY.md are accepted for the bounded NET-TOPOLOGY-005 source-
+observation comparison; implementation is now IN_PROGRESS. Frontend confirmed
+current navigation installed001 source manifest/archive fully frozen; backend/
+database agents may implement independent new history code. Generation publication origin must be visible
+before list/direct-ID access; visible unchanged cohort rows do not authorize
+hidden-site timing. Historical visibility preserves permitted revoked evidence
+without live authority. Dedicated cursors bind role/site/history hash/pair and
+expire after issuance; do not reuse live latest-revision checks. Compare immutable
+typed keys/provenance, not reconstructed old labels/relations. as_of is pre-lock
+recorded time, so allow ties/regression and order by retained revision.
+
+Next: inspect final frontend outcomes, fix related failures, update
+task/report/status/tracker and owned cleanup, then implement approved read-only
+SNMP/MIB acquisition using existing target/credential/profile governance. Full
+roadmap/estate/fleet/network loss/host-loss/HA/security/operator/release acceptance
+and seven-artifact MASTER-EVIDENCE-001 remain open. UInt32 kernel observations
+do not establish exhaustive network loss or production capacity.
+
 NET-TOPOLOGY-003 supersedes the next-task text below. Read ADR-038,
 docs/plans/TOPOLOGY-NATIVE-CAPTURE.md and docs/reports/TOPOLOGY-NATIVE-INTEGRATION.md.
 The user-authorized backend/database/frontend agents completed capture,

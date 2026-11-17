@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { loadUI } from "./support/load-ui.mjs";
-const { parseTopologyGraph, parseTopologyDetail, parseTopologyProfile, parseTopologyProfilePage, parseTopologyBatch, layoutTopology, topologyGeometry, topologyLabelSize, topologyQuery, readConsoleLocation, recordCollection } = await loadUI("export * from './src/topology'; export { readConsoleLocation, recordCollection } from './src/consoleLocation';");
+const { parseTopologyGraph, parseTopologyDetail, parseTopologyProfile, parseTopologyProfilePage, parseTopologyBatch, layoutTopology, topologyGeometry, topologyLabelSize, topologyQuery, nextTopologyPosition, previousTopologyPosition, boundTopologyZoom, fitTopologyZoom, readConsoleLocation, recordCollection } = await loadUI("export * from './src/topology'; export { readConsoleLocation, recordCollection } from './src/consoleLocation';");
 const id = n => `81000000-0000-4000-8000-${String(n).padStart(12,"0")}`;
 const clock = "2026-11-17T12:00:00Z", digest = "a".repeat(64);
 const nodes = [{ id: id(1), kind:"asset", asset_id:id(1), site:"Core", label:"Fixture observer" }, { id:"opaque:observation", kind:"unresolved", label:"Fixture reported chassis" }];
@@ -69,6 +69,27 @@ test("self reports retain distinct bounded loops and visible spaced labels witho
 test("site, relation, freshness and opaque page cursors become real query parameters", () => {
   const params=new URLSearchParams(topologyQuery({site:"Core & transit",relation:"one_sided",freshness:"unknown"},"token+slash/value"));
   assert.equal(params.get("site"),"Core & transit");assert.equal(params.get("relation_state"),"one_sided");assert.equal(params.get("freshness"),"unknown");assert.equal(params.get("cursor"),"token+slash/value");assert.equal(params.get("limit"),"50");
+});
+test("back paging uses the signed first-page cursor and rejects cursor cycles or unbounded history", () => {
+  const first = parseTopologyGraph(graph()), initial = { cursor: "", previous: [] };
+  const second = nextTopologyPosition(initial, first);
+  assert.deepEqual(second, { cursor: first.next_cursor, previous: [first.generation_id] });
+  const back = previousTopologyPosition(second);
+  assert.deepEqual(back, { cursor: first.generation_id, previous: [] });
+  assert.deepEqual(nextTopologyPosition(back, first), second);
+  assert.throws(() => previousTopologyPosition(initial), /no previous/);
+  assert.throws(() => nextTopologyPosition(second, first), /does not advance/);
+  assert.throws(() => nextTopologyPosition(second, { ...first, next_cursor: first.generation_id }), /does not advance/);
+  assert.throws(() => nextTopologyPosition({ cursor: "last", previous: Array(999).fill("older") }, first), /does not advance/);
+  assert.throws(() => nextTopologyPosition(initial, { ...first, links: [] }), /does not advance/);
+  assert.deepEqual(initial, { cursor: "", previous: [] });
+});
+test("fit uses both unchanged geometry bounds and viewport dimensions with finite zoom limits", () => {
+  assert.equal(fitTopologyZoom({ width: 2000, height: 1000 }, { width: 800, height: 300 }), .3);
+  assert.equal(fitTopologyZoom({ width: 200, height: 100 }, { width: 800, height: 300 }), 1);
+  assert.equal(boundTopologyZoom(.0001), .02); assert.equal(boundTopologyZoom(100), 4);
+  assert.throws(() => boundTopologyZoom(Infinity), /finite/);
+  assert.throws(() => fitTopologyZoom({ width: 0, height: 100 }, { width: 800, height: 300 }), /positive finite/);
 });
 test("profile response validation preserves reviewed authority without treating a proposal as approval",()=>{
   assert.equal(parseTopologyProfile(profile()).state,"proposed");
