@@ -123,6 +123,7 @@ func TestBackupLivePGXExportedSnapshotRestoreAndTamper(t *testing.T) {
 		t.Fatal(err)
 	}
 	native := seedNativeBackupHistory(t, ctx, source, workspace)
+	topologyOriginals := seedTopologyBackupHistory(t, ctx, source, workspace)
 	bin := os.Getenv("NOC_PG_BIN")
 	if bin == "" {
 		bin = "/usr/lib/postgresql/17/bin"
@@ -237,6 +238,7 @@ func TestBackupLivePGXExportedSnapshotRestoreAndTamper(t *testing.T) {
 	}
 	t.Run("NativeCertificateHistoryAndReceipt", func(t *testing.T) {
 		native.checkRestored(t, ctx, target)
+		topologyOriginals.checkRestored(t, ctx, target)
 	})
 	t.Run("MigrationGapAtSameCountMaximum", func(t *testing.T) {
 		var appliedAt time.Time

@@ -616,6 +616,32 @@ func reviewReceiptCounts(a, e Object, plan evidence.Plan, p evidence.Payload) er
 			return err
 		}
 	}
+	if p.SchemaVersion == 2 {
+		connectors := map[string]bool{}
+		profiles := int64(0)
+		for _, action := range plan.Actions {
+			if action.Kind == "import_topology_profile" {
+				connectors[action.ConnectorID] = true
+				profiles++
+			}
+		}
+		for field, expected := range map[string]int64{"topology_connectors_updated": int64(len(connectors)), "topology_profiles_imported": profiles} {
+			count, err := reviewCount(e, field, int64(evidence.MaxRecords))
+			if err != nil || count != expected {
+				return fmt.Errorf("topology receipt count differs from original plan: %s", field)
+			}
+		}
+		history, err := reviewCount(e, "topology_history_entries_imported", profiles*3)
+		if err != nil || history < profiles {
+			return fmt.Errorf("topology receipt history count differs from imported profiles")
+		}
+	} else {
+		for _, field := range []string{"topology_connectors_updated", "topology_profiles_imported", "topology_history_entries_imported"} {
+			if _, exists := e[field]; exists {
+				return fmt.Errorf("legacy evidence receipt misstates topology scope")
+			}
+		}
+	}
 	batches, err := evidence.DeletedBatches(p)
 	if err != nil {
 		return err

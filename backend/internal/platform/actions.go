@@ -1252,6 +1252,10 @@ func (s *Server) ingest(w http.ResponseWriter, r *http.Request) {
 		failure(w, err)
 		return
 	}
+	if strings.HasSuffix(r.URL.Path, "/neighbors") {
+		s.ingestNeighbors(w, r, ws, connector, storedHash)
+		return
+	}
 	if Str(source, "kind") == "telegraf" {
 		if strings.HasSuffix(r.URL.Path, "/flows") {
 			s.ingestFlows(w, r, ws, source, storedHash)

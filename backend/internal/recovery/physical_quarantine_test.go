@@ -69,7 +69,7 @@ func TestPhysicalQuarantineAuthorityBeforeFilesOrConnection(t *testing.T) {
 	p := physicalAuthorityPayload(t, publication.Inspection.Payload.Origin.InstallationID, w)
 	p.Members = []evidence.Member{{UserID: p.CapturedBy, IdentityHash: evidence.Hash([]byte("unit administrator identity")), Active: true, Role: "admin", Sites: []string{}}}
 	inputs, _, _, _ := signPhysicalCurrentAuthority(t, publication, []evidence.Payload{p})
-	bound, err := authenticatePhysicalQuarantine(inputs)
+	bound, err := BindPhysicalQuarantine(inputs)
 	if err != nil || bound.ReleaseSupported || len(bound.Checkpoints) != 1 {
 		t.Fatal(bound, err)
 	}
@@ -123,5 +123,44 @@ func TestPhysicalQuarantineAuthorityBeforeFilesOrConnection(t *testing.T) {
 	raw, err = json.Marshal(bound)
 	if err != nil || !json.Valid(raw) {
 		t.Fatal(err)
+	}
+}
+
+func TestPhysicalQuarantineRetryPreservesObservationClockAndOriginIdentity(t *testing.T) {
+	publication, files := physicalAdmissionFixture(t)
+	w := publication.Inspection.Payload.Workspaces[0]
+	p := physicalAuthorityPayload(t, publication.Inspection.Payload.Origin.InstallationID, w)
+	p.Members = []evidence.Member{{UserID: p.CapturedBy, IdentityHash: evidence.Hash([]byte("unit administrator identity")), Active: true, Role: "admin", Sites: []string{}}}
+	inputs, _, _, _ := signPhysicalCurrentAuthority(t, publication, []evidence.Payload{p})
+	bound, err := BindPhysicalQuarantine(inputs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	bound.Publication, err = CheckPhysicalPublication(context.Background(), publication, files, files)
+	if err != nil {
+		t.Fatal(err)
+	}
+	current := bound
+	current.Publication.CheckedAt = time.Now().Add(time.Second).UTC().Format(time.RFC3339Nano)
+	if !samePhysicalQuarantineBinding(bound, current) {
+		t.Fatal("fresh artifact observation invalidated unchanged origin")
+	}
+	for name, mutate := range map[string]func(*PhysicalQuarantineBinding){
+		"publication":       func(v *PhysicalQuarantineBinding) { v.Publication.ArchiveManifestSHA256 = strings.Repeat("f", 64) },
+		"current authority": func(v *PhysicalQuarantineBinding) { v.InstallationManifestSHA256 = strings.Repeat("f", 64) },
+		"checkpoint": func(v *PhysicalQuarantineBinding) {
+			v.Checkpoints = append([]PhysicalCheckpointBinding(nil), v.Checkpoints...)
+			v.Checkpoints[0].SHA256 = strings.Repeat("f", 64)
+		},
+		"invalid observation clock": func(v *PhysicalQuarantineBinding) { v.Publication.CheckedAt = "invalid" },
+		"release":                   func(v *PhysicalQuarantineBinding) { v.ReleaseSupported = true },
+	} {
+		t.Run(name, func(t *testing.T) {
+			v := current
+			mutate(&v)
+			if samePhysicalQuarantineBinding(bound, v) {
+				t.Fatal("changed durable binding accepted")
+			}
+		})
 	}
 }

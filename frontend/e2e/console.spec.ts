@@ -397,7 +397,7 @@ test("local fonts load with external requests blocked and roles remain readable"
   expect(fonts).toEqual(expect.arrayContaining(["Inter", "JetBrains Mono", "Cairo"]));
   expect(remote).toEqual([]);
   await signIn(page);
-  await expect(page.locator(".page-heading h1")).toHaveCSS("font-size", "30px");
+  await expect(page.locator(".page-heading h1")).toHaveCSS("font-size", "24px");
   await expect(page.locator(".page-heading h1")).toHaveCSS("font-weight", "600");
   await expect(page.locator(".nav-item").first()).toHaveCSS("font-size", "13px");
   await expect(page.locator(".eyebrow").first()).toHaveCSS("font-size", "11px");
@@ -415,7 +415,7 @@ test("dense inventory keeps IPv6 isolated in both themes and both density modes"
   await expect(address).toHaveCSS("direction", "ltr");
   await expect(address).toHaveCSS("unicode-bidi", "isolate");
   await expect(address).toHaveCSS("font-family", /JetBrains Mono/);
-  await expect(page.locator("th").first()).toHaveCSS("font-size", "12px");
+  await expect(page.locator("th").first()).toHaveCSS("font-size", "11px");
   await expect(page.locator(".record-link strong").first()).toHaveCSS("font-family", /Inter/);
   await expect(page.locator(".record-link strong").first()).toHaveCSS("white-space", "normal");
   await page.getByRole("button", { name: /Switch theme/ }).click();
@@ -424,6 +424,18 @@ test("dense inventory keeps IPv6 isolated in both themes and both density modes"
   await page.getByRole("button", { name: /Switch table density/ }).click();
   await expect(page.locator(".app-shell")).toHaveClass(/density-compact/);
   await expect(page.locator("td").first()).toHaveCSS("font-size", "13px");
+  for (const theme of ["light", "dark"]) {
+    if (theme === "dark") await page.getByRole("button", { name: /Switch theme/ }).click();
+    for (const [width, height] of [[1366,768], [1920,1080], [2560,1440]]) {
+      await page.setViewportSize({width,height});
+      await expect(address).toHaveCSS("white-space", "nowrap");
+      await expect(address).toHaveCSS("font-size", "12px");
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+      await page.screenshot({path:`../artifacts/typography-20261116/after/inventory-populated-${theme}-${width}.png`,fullPage:true});
+    }
+    const result = await new AxeBuilder({page}).analyze();
+    expect(result.violations).toEqual([]);
+  }
 });
 
 test("Arabic language boundaries preserve technical order and responsive type sizes", async ({ page }) => {
@@ -449,14 +461,37 @@ test("Arabic language boundaries preserve technical order and responsive type si
   await expect(page.locator(".app-shell")).toHaveAttribute("dir", "ltr");
   for (const width of [1920, 1280, 768, 390, 320]) {
     await page.setViewportSize({ width, height: 900 });
-    await expect(page.locator(".page-heading h1")).toHaveCSS("font-size", "30px");
+    await expect(page.locator(".page-heading h1")).toHaveCSS("font-size", "24px");
     await expect(page.locator(".page-heading h1")).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
   }
   // Increasing the browser's preferred base size exercises rem scaling.
   await page.evaluate(() => { document.documentElement.style.fontSize = "32px"; });
-  await expect(page.locator(".page-heading h1")).toHaveCSS("font-size", "60px");
+  await expect(page.locator(".page-heading h1")).toHaveCSS("font-size", "48px");
   await expect(page.locator(".page-heading h1")).toBeVisible();
+  await page.setViewportSize({ width: 1366, height: 768 });
+  for (const direction of ["ltr", "rtl"]) {
+    if (direction === "rtl") await page.getByRole("button", { name: /Switch layout direction/ }).click();
+    const scaled = await page.locator(".sidebar").evaluate(sidebar => {
+      const bounds = sidebar.getBoundingClientRect();
+      const brand = document.createRange(); brand.selectNodeContents(sidebar.querySelector(".brand-copy strong")!);
+      const text = brand.getBoundingClientRect();
+      return { contained: text.left >= bounds.left && text.right <= bounds.right,
+        navigationHeight: sidebar.querySelector("nav")!.getBoundingClientRect().height,
+        controlHeight: sidebar.querySelector(".nav-item")!.getBoundingClientRect().height,
+        reflow: document.documentElement.scrollWidth <= innerWidth + 1 };
+    });
+    expect(scaled.contained).toBe(true);
+    expect(scaled.navigationHeight).toBeGreaterThanOrEqual(scaled.controlHeight + 24);
+    expect(scaled.reflow).toBe(true);
+  }
+  const wordRects = await page.locator(".command-counter > span").evaluateAll(labels => labels.flatMap(label =>
+    [...label.childNodes].filter(n => n.nodeType === Node.TEXT_NODE && n.textContent?.includes("acknowledgement")).map(node => {
+      const range = document.createRange(), start = node.textContent!.indexOf("acknowledgement");
+      range.setStart(node, start); range.setEnd(node, start + "acknowledgement".length);
+      return range.getClientRects().length;
+    })));
+  expect(wordRects).toEqual([1]);
 });
 
 test("human acknowledgement report preserves exact evidence and reauthorizes CSV", async ({ page }) => {

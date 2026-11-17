@@ -145,7 +145,7 @@ export function OncallCalendarPanel({ base, sites, scoped, refreshKey }: { base:
       <label>Site<select value={site} onChange={(event) => setSite(event.target.value)}>{!scoped && <option value="">Whole-workspace duty</option>}{sites.map((name) => <option key={name}>{name}</option>)}</select></label>
       <label>Seven days starting<input type="date" value={start} onChange={(event) => setStart(event.target.value)} /></label>
     </div>
-    <p className="form-note">Times shown in {Intl.DateTimeFormat().resolvedOptions().timeZone}. Site duty takes precedence over whole-workspace duty. Coverage reflects approved shifts and current responder access; paging routes are checked separately.</p>
+    <p className="form-note">Evidence timestamps shown in UTC. Site duty takes precedence over whole-workspace duty. Coverage reflects approved shifts and current responder access; paging routes are checked separately.</p>
     <div aria-live="polite" aria-busy={loading}>
       {loading && <p>Loading coverage…</p>}{error && <p role="alert" className="form-error">{error}</p>}
       {result && <><p className="form-note">Checked <bdi className="technical-value" dir="ltr">{dateLabel(result.as_of, true)}</bdi> · {result.segments.filter((segment) => segment.status !== "covered").length} periods need attention</p>

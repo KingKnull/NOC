@@ -15,7 +15,7 @@ export function investigationWidth(value: number): number { return Number.isFini
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const validCursor = (value: string) => value === "" || uuid.test(value) || /^q1\.[A-Za-z0-9_-]{1,4093}$/.test(value);
 const trailBudget = 6000;
-const noRecords: View[] = ["audit", "platform", "quarantine", "lifecycle", "retention", "reports", "monitoring_templates", "metrics", "logs", "dashboards", "service_dashboard", "collection_dashboard", "response_dashboard", "infrastructure", "custom_dashboards"];
+const noRecords: View[] = ["audit", "platform", "quarantine", "lifecycle", "retention", "reports", "monitoring_templates", "metrics", "logs", "dashboards", "service_dashboard", "collection_dashboard", "response_dashboard", "infrastructure", "custom_dashboards", "topology"];
 export const recordCollection = (view: View) => noRecords.includes(view) ? null : view === "overview" ? "alerts" : view;
 export function validSort(view: View, sort: string): SortKey {
   const choices = ["priority", "age", "owner", "updated", "id", ...(recordCollection(view) === "alerts" ? ["deadline"] : [])];

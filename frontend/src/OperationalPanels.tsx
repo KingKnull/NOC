@@ -81,7 +81,7 @@ export function LifecyclePanel({
   return (
     <div className="evidence-grid">
       <section className="queue-panel operational-panel">
-        <div className="eyebrow">WORKSPACE / CONTROL RECORD</div>
+        <div className="eyebrow">Workspace / control record</div>
         <h2>{data.name}</h2>
         <div
           className={`badge ${data.state === "active" ? "healthy" : "neutral"}`}
@@ -114,7 +114,7 @@ export function LifecyclePanel({
         </p>
       </section>
       <section className="queue-panel operational-panel">
-        <div className="eyebrow">AUTHORIZED / STATE TRANSITION</div>
+        <div className="eyebrow">Authorized / state transition</div>
         <h2>Lifecycle controls</h2>
         {blockers && (
           <dl className="evidence-facts">
@@ -302,7 +302,7 @@ export function ReportsPanel({
   }
   return (
     <section className="queue-panel operational-panel report-panel">
-      <div className="eyebrow">EVIDENCE / OPERATIONAL REPORTS</div>
+      <div className="eyebrow">Evidence / operational reports</div>
       <h2>Measure the recorded response</h2>
       <p className="measurement-copy">
         Reports use your current workspace and site permissions. Each run and
@@ -456,10 +456,10 @@ export function ReportsPanel({
                   <th>Site</th>
                   <th>State</th>
                   <th>{kind !== "coverage" ? "Measurement" : "Freshness"}</th>
-                  <th>
+                  <th className={kind !== "coverage" ? "numeric-value" : undefined}>
                     {kind !== "coverage" ? "Recorded seconds" : "Binding"}
                   </th>
-                  {kind === "incidents" && <><th>Closure measurement</th><th>Recorded closure seconds</th></>}
+                  {kind === "incidents" && <><th>Closure measurement</th><th className="numeric-value">Recorded closure seconds</th></>}
                 </tr>
               </thead>
               <tbody>
@@ -489,12 +489,12 @@ export function ReportsPanel({
                       ).replaceAll("_", " ")}
                       {report.kind === "acknowledgements" && value(row, "first_human_ack_at") && (
                         <small>
-                          {dateLabel(value(row, "first_human_ack_at"), true)} · {value(row, "first_human_ack_source")}
+                          <bdi className="technical-value" dir="ltr">{dateLabel(value(row, "first_human_ack_at"), true)}</bdi> · {value(row, "first_human_ack_source")}
                           {value(row, "first_human_ack_escalation_stage") && ` · stage ${value(row, "first_human_ack_escalation_stage")}`}
                         </small>
                       )}
                     </td>
-                    <td>
+                    <td className={kind !== "coverage" ? "numeric-value" : undefined}>
                       {kind !== "coverage"
                         ? (report.kind === "outcomes" ? row.approved_outcome_seconds : report.kind === "acknowledgements" ? row.recorded_acknowledgement_seconds : row.recorded_restoration_seconds) == null
                           ? "—"
@@ -502,7 +502,7 @@ export function ReportsPanel({
                         : value(row, "binding_status").replaceAll("_", " ") ||
                           "—"}
                     </td>
-                    {kind === "incidents" && <><td>{value(row, "closure_measurement_status").replaceAll("_", " ")}</td><td>{row.recorded_closure_seconds == null ? "—" : String(row.recorded_closure_seconds)}</td></>}
+                    {kind === "incidents" && <><td>{value(row, "closure_measurement_status").replaceAll("_", " ")}</td><td className="numeric-value">{row.recorded_closure_seconds == null ? "—" : String(row.recorded_closure_seconds)}</td></>}
                   </tr>
                 ))}
               </tbody>

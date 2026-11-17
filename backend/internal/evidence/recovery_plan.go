@@ -31,14 +31,17 @@ type Target struct {
 	Ledger                []Record            `json:"ledger"`
 	Batches               []Batch             `json:"batches"`
 	Targets               map[string][]string `json:"targets"`
+	TopologyConnectors    []TopologyConnector `json:"topology_connectors,omitempty"`
+	TopologyObservers     []TopologyObserver  `json:"topology_observers,omitempty"`
 }
 type Action struct {
-	Kind       string   `json:"kind"`
-	ID         string   `json:"id"`
-	SiteScope  []string `json:"site_scope,omitempty"`
-	Role       string   `json:"role,omitempty"`
-	RunID      string   `json:"run_id,omitempty"`
-	BatchIndex *int64   `json:"batch_index,omitempty"`
+	Kind        string   `json:"kind"`
+	ID          string   `json:"id"`
+	SiteScope   []string `json:"site_scope,omitempty"`
+	Role        string   `json:"role,omitempty"`
+	RunID       string   `json:"run_id,omitempty"`
+	BatchIndex  *int64   `json:"batch_index,omitempty"`
+	ConnectorID string   `json:"connector_id,omitempty"`
 }
 type Plan struct {
 	SchemaVersion           int      `json:"schema_version"`
@@ -86,6 +89,9 @@ func BuildPlan(v Verified, t Target) (Plan, error) {
 	}
 	if !in(t.WorkspaceState, "suspended", "archived") {
 		out.Blockers = append(out.Blockers, "target_workspace_is_not_inactive")
+	}
+	if err := planTopology(p, t, &out); err != nil {
+		return out, err
 	}
 	sourceControls := map[string][]Record{"policies": p.Policies, "holds": p.Holds, "runs": p.Runs}
 	targetControls := map[string][]Record{"policies": t.Policies, "holds": t.Holds, "runs": t.Runs}

@@ -27,7 +27,7 @@ func (t *Tx) captureEvidence(ctx context.Context, p Principal, reason string) (e
 	if err != nil {
 		return evidence.Source{}, err
 	}
-	payload := evidence.Payload{SchemaVersion: 1, DatabaseSchema: dbschema.Current, CaptureID: ID(), CapturedAt: Stamp(t.now.UTC().Truncate(time.Microsecond)), CapturedBy: p.ID, Reason: reason, Workspace: evidence.Workspace{ID: t.WS, Name: Str(ws, "name"), State: Str(ws, "state"), Version: Num(ws, "version"), ArchivedAt: Str(ws, "archived_at"), RetentionUntil: Str(ws, "retention_until")}, Members: []evidence.Member{}, Credentials: []evidence.Credential{}, Policies: []evidence.Record{}, Holds: []evidence.Record{}, Runs: []evidence.Record{}, History: []evidence.Record{}, Ledger: []evidence.Record{}}
+	payload := evidence.Payload{SchemaVersion: 2, DatabaseSchema: dbschema.Current, CaptureID: ID(), CapturedAt: Stamp(t.now.UTC().Truncate(time.Microsecond)), CapturedBy: p.ID, Reason: reason, Workspace: evidence.Workspace{ID: t.WS, Name: Str(ws, "name"), State: Str(ws, "state"), Version: Num(ws, "version"), ArchivedAt: Str(ws, "archived_at"), RetentionUntil: Str(ws, "retention_until")}, Members: []evidence.Member{}, Credentials: []evidence.Credential{}, Policies: []evidence.Record{}, Holds: []evidence.Record{}, Runs: []evidence.Record{}, History: []evidence.Record{}, Ledger: []evidence.Record{}}
 	if t.sql != nil {
 		var captured time.Time
 		if err = t.sql.QueryRow(ctx, "SELECT clock_timestamp(),max(version) FROM schema_migrations").Scan(&captured, &payload.DatabaseSchema); err != nil {
@@ -107,8 +107,13 @@ func (t *Tx) captureEvidence(ctx context.Context, p Principal, reason string) (e
 		}
 		sort.Slice(payload.Credentials, func(i, j int) bool { return payload.Credentials[i].ConnectorID < payload.Credentials[j].ConnectorID })
 	}
+	topology, err := t.readTopologyGovernance(ctx)
+	if err != nil {
+		return evidence.Source{}, err
+	}
+	payload.TopologyConnectors = &topology
 	targets := map[string]*[]evidence.Record{"policies": &payload.Policies, "holds": &payload.Holds, "runs": &payload.Runs, "history": &payload.History, "ledger": &payload.Ledger}
-	count := len(payload.Members) + len(payload.Credentials)
+	count := len(payload.Members) + len(payload.Credentials) + evidence.TopologyRecordCount(payload.TopologyConnectors)
 	for _, section := range []string{"policies", "holds", "runs", "history", "ledger"} {
 		rows, err := t.retentionRows(ctx, retentionSections[section], evidence.MaxRecords+1, 0, "")
 		if err != nil {

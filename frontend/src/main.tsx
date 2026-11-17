@@ -13,6 +13,7 @@ import "./dashboard-workspace.css";
 import "./flow-investigation.css";
 import "./discovery.css";
 import "./sentinel.css";
+import "./topology.css";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

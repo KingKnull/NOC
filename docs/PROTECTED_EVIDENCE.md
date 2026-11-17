@@ -1,6 +1,16 @@
 # Signed retention checkpoints and recovery inspection
 
-14 November compatibility check: the current migration set ends at 021, while Go backup/recovery checks still require 020 and updated SQL gates require 021. The workflow below describes its original schema-020 scope and cannot qualify current-schema recovery. See the [compatibility blocker](RECOVERY_SCHEMA_COMPATIBILITY.md) before using these procedures.
+17 November current schema032 extension: new captures use payload schema2 with
+required `topology_connectors`, the complete sorted connector/site/state/profile
+census with explicit empty arrays. Full immutable profile definitions and legal
+proposal/approval/revocation histories are included; connectors/profiles/history
+count toward the same20,000 records/16MiB complete-capture bound. Referenced actors
+retain signed membership identity hashes. Offline Source/Envelope schema1 and
+signing domain remain unchanged. Legacy payload schema1 bytes/signatures remain
+readable but cannot establish current governance of a profile-bearing restore.
+[ADR-037](decisions/TOPOLOGY_PROFILE_RECOVERY.md) defines exact owner-only quarantined
+import, original preservation, compatibility and rollback. The historical
+schema020/021 finding below is superseded by [current schema admission](RECOVERY_SCHEMA_COMPATIBILITY.md).
 
 Implementation 0.1.0 · schemas 018–020 · partial F-031/F-044. The platform now captures a complete bounded retention source, signs it offline with separately provisioned Ed25519 trust, verifies it against an independently expected digest and produces a read-only recovery plan. Schema 019 adds durable installation quarantine and restrictive access application; see [recovery quarantine](RECOVERY_QUARANTINE.md). Schema 020 adds [deletion/control reconciliation](RECOVERY_EVIDENCE.md). Operational release, protected external storage, full workspace removal and complete backup/PITR recovery remain implementation and qualification work. See [build status](BUILD_STATUS.md).
 

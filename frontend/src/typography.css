@@ -15,7 +15,7 @@
 .metric-collector-picker label, .metric-query label, .metric-range label { font-size: var(--font-size-xs); }
 .metric-summary strong { font-family: var(--font-mono); font-size: var(--font-size-base); }
 .metric-summary span { font-size: var(--font-size-xs); }
-.metric-series h3, .metric-series-detail h3 { font-size: var(--font-size-xs); }
+.metric-series h3, .metric-series-detail h3 { font: var(--type-component-title); }
 .metric-series > button span { font-size: var(--font-size-metadata); }
 .metric-series > button strong { font-family: var(--font-mono); font-size: var(--font-size-base); }
 .metric-chart svg text { font: var(--type-code); }
@@ -53,7 +53,7 @@
 .collector-options li { font-size: var(--font-size-sm); }.collector-options li span { font-size: var(--font-size-metadata); }
 
 /* Centralized roles from operator-exploration.css; source selector order retained. */
-.operator-queue-tools h2,.infrastructure-metrics h2,.incident-template-library h2,.log-query-histogram h3,.log-field-browser h3{font-size:var(--font-size-base)}
+.operator-queue-tools h2,.infrastructure-metrics h2,.incident-template-library h2,.log-query-histogram :is(h2,h3),.log-field-browser :is(h2,h3){font-size:var(--font-size-base)}
 .operator-queue-tools header>span,.log-query-histogram header>span{font-size:var(--font-size-xs)}
 .operator-rule-counts dt{font-size:var(--font-size-xs)}
 .operator-rule-counts dd{font-size:var(--font-size-2xl)}
@@ -244,7 +244,7 @@ pre { text-align: start; white-space: pre-wrap; overflow-wrap: anywhere; }
 /* Runbook content contains prose; diagnostic/code blocks keep the mono role. */
 .runbook-content { font: var(--type-body); direction: inherit; unicode-bidi: plaintext; }
 input[data-technical], textarea[data-technical], input[type="url"],
-input[type="email"], input[type="datetime-local"] { font: var(--type-code); direction: ltr; unicode-bidi: isolate; }
+input[type="email"], input[type="datetime-local"], input[type="number"], input[type="date"], input[type="time"] { font: var(--type-code); direction: ltr; unicode-bidi: isolate; }
 
 /* Arabic is selected by language, never by an English RTL layout preview.
    Explicit language boundaries recompute role tokens in tokens.css. */
@@ -283,13 +283,8 @@ body:lang(ar), :lang(ar):is(p, label, button, input, textarea, select, small,
   .command-alert-row, .command-signal-row, .command-service, .command-recent,
   .command-more, .identity, .palette-list button, .record-link, .service-item) { text-align: start; }
 [dir="rtl"] .detail-facts dd { text-align: start; }
-/* Override the existing 195px sidebar breakpoint in RTL as well. */
-@media (min-width: 721px) and (max-width: 1200px) {
-  [dir="rtl"] .main-shell { margin-right: 195px; }
-}
 @media (max-width: 720px) {
   .connection-state { max-width: none; overflow: visible; white-space: normal; }
-  .brand-copy strong { white-space: normal; }
 }
 
 .numeric-backtest-chart text { font: var(--type-metadata); }
@@ -390,3 +385,17 @@ td .technical-value, td time, .record-link small.technical-value {
 .page-heading { margin-block-end: var(--space-type-section); }
 .detail-section > h3, .operational-panel > h2 { margin-block-end: var(--space-type-heading); }
 h4, h5, h6 { margin-block: var(--space-type-heading); }
+
+.field-value-pivot > span:last-child { font: var(--type-code); white-space: nowrap; flex-shrink: 0; }
+th.numeric-value { font: var(--type-table-header); }
+td.numeric-value { font: var(--type-code); font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1, "liga" 0, "calt" 0; }
+.log-events-table td:is([data-field="source_ip"], [data-field="destination_ip"]) {
+  font: var(--type-code); white-space: nowrap;
+}
+
+.stat-card > strong, .command-counter strong, .report-metric > strong,
+.platform-measurement, .dashboard-metric > strong, .dashboard-panel > header > strong,
+.metric-tile > strong, .log-metrics dd, .flow-totals dd, .wallboard-count {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1, "liga" 0, "calt" 0;
+}

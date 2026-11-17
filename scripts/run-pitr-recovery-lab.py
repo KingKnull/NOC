@@ -60,6 +60,8 @@ def main():
     parser.add_argument('--base', action='store_true', help='Capture the actual physical base through the product capture/publication library')
     parser.add_argument('--archive', action='store_true', help='With --base, use product encrypted archive publication and verified extraction')
     parser.add_argument('--quarantine', action='store_true', help='With --proofs --base --archive, qualify publication/current-checkpoint-bound quarantine and actual gate-wait races')
+    parser.add_argument('--reconcile', action='store_true', help='With --quarantine --cli, qualify complete physical workspace access/evidence commits and partial failure/retry')
+    parser.add_argument('--review', action='store_true', help='With --reconcile, execute fresh original/reference review, independent signing and live tamper/refusal/resume')
     parser.add_argument('--pg-version', choices=('17.11', '17.12'), default='17.11', help='Explicit reviewed PostgreSQL patch profile; results qualify only this version')
     parser.add_argument('--evidence', required=True, type=Path)
     args = parser.parse_args()
@@ -71,6 +73,10 @@ def main():
         parser.error('--archive requires --base')
     if args.quarantine and not (args.proofs and args.base and args.archive):
         parser.error('--quarantine requires --proofs --base --archive')
+    if args.reconcile and not (args.quarantine and args.cli):
+        parser.error('--reconcile requires --quarantine --cli')
+    if args.review and not args.reconcile:
+        parser.error('--review requires --reconcile')
     evidence = args.evidence.resolve()
     if evidence.exists():
         parser.error('choose a new evidence directory')
@@ -82,6 +88,8 @@ def main():
                'physical_base_capture': args.base,
                'physical_archive_publication': args.archive,
                'physical_quarantine_admission': args.quarantine,
+               'physical_current_reconciliation': args.reconcile,
+               'physical_original_review': args.review,
                'postgresql_profile': args.pg_version,
                'commands': [], 'cleanup_complete': False, 'runner_exit_code': None}
     folder, source, output = None, None, None
@@ -174,8 +182,23 @@ def main():
             env['NOC_TEST_PHYSICAL_PROOFS'] = 'disposable-lab'
         if args.quarantine:
             env['NOC_TEST_PHYSICAL_QUARANTINE'] = 'disposable-lab'
-        run('installed-race', [GO, 'test', '-race', './internal/recovery', '-run', '^' + TEST + '$', '-count=1', '-json', '-timeout=8m'],
-            env=env, cwd=frozen / 'backend', timeout=500)
+        if args.reconcile:
+            env['NOC_TEST_PHYSICAL_RECONCILIATION'] = 'disposable-lab'
+            if args.review:
+                env['NOC_TEST_PHYSICAL_ORIGINAL_REVIEW'] = 'disposable-lab'
+            run('installed-reconciliation-transactions', [GO, 'test', '-race', './internal/platform',
+                '-run', '^TestRecoveryLivePGXQuarantineAccessRollbackAndRetry$', '-count=1', '-json', '-timeout=2m'],
+                env=env, cwd=frozen / 'backend', timeout=150)
+            events = [json.loads(line) for line in (evidence / 'installed-reconciliation-transactions.log').read_text().splitlines() if line.startswith('{')]
+            if any(row['Action'] in ('fail', 'skip', 'build-fail') for row in events) or not any(row['Action'] == 'pass' and row.get('Test') == 'TestRecoveryLivePGXQuarantineAccessRollbackAndRetry' for row in events):
+                raise RuntimeError('required actual reconciliation transaction test did not pass without skips')
+        # The complete four-target quarantine fixture has a twelve-minute
+        # context. Keep the process timeout outside it so ordinary failure
+        # reporting and owned cleanup can finish; no product limit changes.
+        race_budget = '21m' if args.review else '13m'
+        process_budget = 1280 if args.review else 800
+        run('installed-race', [GO, 'test', '-race', './internal/recovery', '-run', '^' + TEST + '$', '-count=1', '-json', '-timeout=' + race_budget],
+            env=env, cwd=frozen / 'backend', timeout=process_budget)
         events = [json.loads(line) for line in (evidence / 'installed-race.log').read_text().splitlines() if line.startswith('{')]
         if any(row['Action'] in ('fail', 'skip', 'build-fail') for row in events) or not any(row['Action'] == 'pass' and row.get('Test') == TEST for row in events):
             raise RuntimeError('required physical recovery test did not pass without skips')

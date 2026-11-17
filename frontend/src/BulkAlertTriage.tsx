@@ -103,7 +103,7 @@ export function BulkAlertTriage({ rows, base, csrf, actorId, authorityKey, initi
   }
   if (!rows.length && !attempt && !result && !error && !storageError) return null;
   return <section className="bulk-triage" aria-label="Bulk alert actions" aria-busy={busy}>
-    <header><span className="eyebrow">EXPLICIT ALERT SELECTION</span><strong>{attempt ? attempt.body.items.length : rows.length} / 50 selected</strong></header>
+    <header><span className="eyebrow">Explicit alert selection</span><strong>{attempt ? attempt.body.items.length : rows.length} / 50 selected</strong></header>
     {error && <p className="form-error" role="alert">{error}</p>}
     {storageError && <div className="triage-storage-error" role="alert"><p>{storageError}</p>
       <button type="button" className="button subtle" disabled={busy} onClick={() => {

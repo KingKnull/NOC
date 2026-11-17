@@ -227,6 +227,8 @@ func verify(kind string, raw []byte, key ed25519.PublicKey, expected string, now
 		captured = source.CheckedAt
 	case *ReviewSource:
 		captured = source.CapturedAt
+	case *PhysicalReviewSource:
+		captured = source.CapturedAt
 	case *PreservationSource:
 		captured = source.Backup.CompletedAt
 	case *PreservationInspection:

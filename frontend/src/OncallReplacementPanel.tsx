@@ -67,7 +67,7 @@ export function OncallReplacementPanel({ entity, base, refreshKey, canApprove, a
   const stale = Boolean(source && (source.version !== review.source_version || source.state !== "approved" || source.active_until || source.replaced_by_id));
   const allowed = canApprove && entity.requester_id !== actorId && entity.state === "requested";
   return <section className="duty-replacement-panel" aria-label="Duty replacement review">
-    <header><span className="eyebrow">REVIEWED HANDOFF</span><h3>Replace duty at one cutover</h3></header>
+    <header><span className="eyebrow">Reviewed handoff</span><h3>Replace duty at one cutover</h3></header>
     <p>Current duty stays in place while this request is reviewed. Approval ends the original duty and enables this replacement at <bdi className="technical-value" dir="ltr">{dateLabel(review.cutover_at, true)}</bdi>.</p>
     <div className="duty-replacement-pair">
       <div><span>Current duty · version {review.source_version}</span><strong>{review.source_name}</strong><p>{review.source_primary_name || "Primary"} / {review.source_secondary_name || "Secondary"}</p></div>

@@ -40,6 +40,7 @@ type Server struct {
 	mux                      *http.ServeMux
 	mu                       sync.Mutex
 	credential               map[string]struct{ WS, Hash string }
+	topologyCursorKey        []byte
 	logins                   map[string]struct {
 		Count int
 		At    time.Time
@@ -58,7 +59,7 @@ func NewServer(ctx context.Context, cfg Config, store *Store, auth *Auth) (*Serv
 	if err != nil || public.Host == "" || public.User != nil || public.RawQuery != "" || public.Fragment != "" || (public.Path != "" && public.Path != "/") || (!cfg.Dev && public.Scheme != "https") || (cfg.Dev && public.Scheme != "https" && public.Scheme != "http") {
 		return nil, fmt.Errorf("public URL must be an HTTPS origin (HTTP allowed in development)")
 	}
-	s := &Server{Config: cfg, Store: store, Auth: auth, instrumentation: newProcessMetrics(), credential: map[string]struct{ WS, Hash string }{}, logins: map[string]struct {
+	s := &Server{Config: cfg, Store: store, Auth: auth, instrumentation: newProcessMetrics(), topologyCursorKey: []byte(Token()), credential: map[string]struct{ WS, Hash string }{}, logins: map[string]struct {
 		Count int
 		At    time.Time
 	}{}}
@@ -100,6 +101,7 @@ func NewServer(ctx context.Context, cfg Config, store *Store, auth *Auth) (*Serv
 	s.mux = http.NewServeMux()
 	s.registerLogRoutes()
 	s.registerDiscoveryRoutes()
+	s.registerTopologyRoutes()
 	s.RegisterSentinelRoutes()
 	s.mux.HandleFunc("GET /health/live", func(w http.ResponseWriter, r *http.Request) {
 		respond(w, 200, Object{"status": "ok", "version": "0.1.0"})
@@ -748,8 +750,38 @@ func (s *Server) snapshot(w http.ResponseWriter, r *http.Request) {
 	}
 	respond(w, 200, out)
 }
+
+const operationalStreamTimeout = 10 * time.Second
+
+// A stream's HTTP scope is an initial authorization observation, not authority
+// for future frames. Recheck the same originating session after retrieval and
+// between emissions without retaining a database transaction across a write.
+func (s *Server) operationalStreamMembership(ctx context.Context, r *http.Request, originating Principal, workspace string) (Membership, error) {
+	if err := ctx.Err(); err != nil {
+		return Membership{}, err
+	}
+	cookie, err := r.Cookie("noc_session")
+	if err != nil {
+		return Membership{}, ErrNotFound
+	}
+	p, err := s.Auth.Principal(ctx, cookie.Value)
+	if err != nil {
+		return Membership{}, err
+	}
+	if p.ID != originating.ID {
+		return Membership{}, ErrNotFound
+	}
+	m, ok := membership(p, workspace)
+	if !ok || !allowed(m, "read") {
+		return Membership{}, ErrNotFound
+	}
+	return m, ctx.Err()
+}
+
 func (s *Server) stream(w http.ResponseWriter, r *http.Request) {
-	_, m, ok := s.scope(w, r, "read")
+	startup, stopStartup := context.WithTimeout(r.Context(), operationalStreamTimeout)
+	p, m, ok := s.scope(w, r.WithContext(startup), "read")
+	stopStartup()
 	if !ok {
 		return
 	}
@@ -757,8 +789,8 @@ func (s *Server) stream(w http.ResponseWriter, r *http.Request) {
 		problem(w, 409, "workspace_paused", "Live updates require an active workspace. Read retained evidence through snapshots.")
 		return
 	}
-	flusher, ok := w.(http.Flusher)
-	if !ok {
+	workspaceID := m.ID
+	if _, ok := w.(http.Flusher); !ok {
 		problem(w, 500, "unsupported", "Streaming is unavailable.")
 		return
 	}
@@ -780,23 +812,89 @@ func (s *Server) stream(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	controller := http.NewResponseController(w)
+	// Refuse streaming transports that cannot provide the required deadline.
+	// The controller unwraps middleware for the actual HTTP/1 or HTTP/2 writer.
+	if err := controller.SetWriteDeadline(time.Now().Add(operationalStreamTimeout)); err != nil {
+		problem(w, 500, "unsupported", "Bounded streaming is unavailable.")
+		return
+	}
+	defer func() {
+		if err := controller.SetWriteDeadline(time.Time{}); err != nil && r.Context().Err() == nil {
+			slog.Debug("operational stream deadline reset failed", "workspace", workspaceID)
+		}
+	}()
+	current := func() (Membership, error) {
+		ctx, cancel := context.WithTimeout(r.Context(), operationalStreamTimeout)
+		defer cancel()
+		return s.operationalStreamMembership(ctx, r, p, workspaceID)
+	}
+	write := func(frame string) error {
+		if err := r.Context().Err(); err != nil {
+			return err
+		}
+		if err := controller.SetWriteDeadline(time.Now().Add(operationalStreamTimeout)); err != nil {
+			return err
+		}
+		n, err := io.WriteString(w, frame)
+		if err != nil {
+			return err
+		}
+		if n != len(frame) {
+			return io.ErrShortWrite
+		}
+		return controller.Flush()
+	}
+	stopped := func(phase string, err error) {
+		if r.Context().Err() == nil {
+			// Do not log session values, resource IDs, frames or database errors.
+			slog.Debug("operational stream stopped", "workspace", workspaceID, "phase", phase, "cancelled", errors.Is(err, context.Canceled), "timeout", errors.Is(err, context.DeadlineExceeded))
+		}
+	}
+	var err error
+	if m, err = current(); err != nil {
+		stopped("authority", err)
+		failure(w, err)
+		return
+	}
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("X-Accel-Buffering", "no")
 	ticker := time.NewTicker(time.Second)
 	defer ticker.Stop()
-	_, _ = fmt.Fprint(w, "event: ready\ndata: {}\n\n")
-	flusher.Flush()
+	if err := write("event: ready\ndata: {}\n\n"); err != nil {
+		stopped("ready", err)
+		return
+	}
 	for {
-		changes, latest, err := s.Store.Changes(r.Context(), m.ID, after)
+		queryCtx, cancel := context.WithTimeout(r.Context(), operationalStreamTimeout)
+		m, err = s.operationalStreamMembership(queryCtx, r, p, workspaceID)
 		if err != nil {
+			cancel()
+			stopped("authority", err)
+			return
+		}
+		queryCtx = context.WithValue(queryCtx, workspaceAccessKey{}, workspaceAccess{Membership: m, ReadOnly: true})
+		changes, latest, err := s.Store.Changes(queryCtx, m.ID, after)
+		cancel()
+		if err != nil {
+			stopped("query", err)
 			return
 		}
 		if after > latest || latest-after > 10000 {
-			_, _ = fmt.Fprint(w, "event: resync\ndata: {}\n\n")
-			flusher.Flush()
+			if m, err = current(); err != nil {
+				stopped("authority", err)
+				return
+			}
+			if err := write("event: resync\ndata: {}\n\n"); err != nil {
+				stopped("resync", err)
+			}
 			return
 		}
 		for _, c := range changes {
+			if m, err = current(); err != nil {
+				stopped("authority", err)
+				return
+			}
 			after = c.Cursor
 			if len(m.Sites) > 0 && !(sharedReadTable(c.Kind) && c.Site == "") {
 				if c.Site == "" {
@@ -812,28 +910,28 @@ func (s *Server) stream(w http.ResponseWriter, r *http.Request) {
 					continue
 				}
 			}
-			data, _ := json.Marshal(c)
-			_, _ = fmt.Fprintf(w, "id: %s:%d\nevent: change\ndata: %s\n\n", m.ID, c.Cursor, data)
+			data, err := json.Marshal(c)
+			if err != nil {
+				stopped("encoding", err)
+				return
+			}
+			if err := write(fmt.Sprintf("id: %s:%d\nevent: change\ndata: %s\n\n", m.ID, c.Cursor, data)); err != nil {
+				stopped("change", err)
+				return
+			}
 		}
-		_, _ = fmt.Fprint(w, ": heartbeat\n\n")
-		flusher.Flush()
+		if m, err = current(); err != nil {
+			stopped("authority", err)
+			return
+		}
+		if err := write(": heartbeat\n\n"); err != nil {
+			stopped("heartbeat", err)
+			return
+		}
 		select {
 		case <-r.Context().Done():
 			return
 		case <-ticker.C:
-			cookie, err := r.Cookie("noc_session")
-			if err != nil {
-				return
-			}
-			p, err := s.Auth.Principal(r.Context(), cookie.Value)
-			if err != nil {
-				return
-			}
-			updated, exists := membership(p, m.ID)
-			if !exists {
-				return
-			}
-			m = updated
 		}
 	}
 }

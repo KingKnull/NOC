@@ -27,7 +27,7 @@ export function NumericBacktestReview({ result }: { result: NumericBacktest }) {
   const rejected = result.frames.filter((frame) => frame.status === "rejected_ingress");
   return <section className="numeric-backtest-review" aria-label="Historical numeric policy simulation">
     <strong>Historical simulation · operator-supplied evidence</strong><p>{result.measurement_note}</p>
-    <p>{dateLabel(result.starts_at, true)} → {dateLabel(result.ends_at, true)} · {result.frame_count} supplied frames · {result.supplied_numeric_fields} numeric fields · {rejected.length} rejected ingress frames.</p>
+    <p><bdi className="technical-value" dir="ltr">{dateLabel(result.starts_at, true)}</bdi> → <bdi className="technical-value" dir="ltr">{dateLabel(result.ends_at, true)}</bdi> · {result.frame_count} supplied frames · {result.supplied_numeric_fields} numeric fields · {rejected.length} rejected ingress frames.</p>
     {rejected.length > 0 && <p role="status">Some frames failed the current ingress contract. Their values did not advance threshold state; quiet-time missing-value evaluation still applies.</p>}
     {result.rules.map((row) => <article key={row.rule.key}>
       <h4>{row.rule.name}</h4><p><code>{row.rule.measurement}.{row.rule.field}</code> · {row.matching_points} matching values · {row.threshold_fires} simulated threshold firings / {row.threshold_clears} clears · {row.gap_fires} separate gap firings / {row.gap_clears} clears.</p>

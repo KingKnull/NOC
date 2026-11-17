@@ -1,5 +1,16 @@
 # Recovery schema compatibility and integrity
 
+17 November current source declares schema **032** under
+[ADR-037](decisions/TOPOLOGY_PROFILE_RECOVERY.md). New checkpoint payload schema2
+requires a complete signed connector/profile census; retained payload schema1
+bytes/signatures remain compatible for historical and topology-free scope.
+Schema1 cannot reconcile a profile-bearing target. Full backups still require
+their matching database release; a checkpoint bridge cannot upgrade or relabel an
+old archive. Additive032 extends the existing owner-only evidence transaction
+and exact ledger admission while preserving031, originals and quarantine.
+See [current SQL verification](reports/TOPOLOGY-RECOVERY-DATABASE.md).
+The earlier schema030/031 qualification records below retain their frozen scope.
+
 15 November [physical PostgreSQL/WAL drill](reports/ROADMAP-PITR-RECOVERY.md)
 passes actual checksummed17.11/schema001–030 basebackup/encrypted archive and
 four exact time/name target fingerprints over77 tables. Timeline2 restart,
@@ -9,7 +20,7 @@ change schema/proof admission or bypass the logical distinct-target check.
 Production physical artifact/current-authority/review integration, commissioned
 archive/custody and full DEP-012/G4 remain UNQUALIFIED.
 
-Current source declares schema **030**. The [FIM integration report](reports/SENTINEL-FILE-INTEGRITY.md)
+The earlier FIM source declared schema **030**. The [FIM integration report](reports/SENTINEL-FILE-INTEGRITY.md)
 records actual029→030 upgrade/replay and schema030 encrypted PostgreSQL archive/restore
 of FIM receipts, reviewed snapshots and baseline pointers alongside existing software
 and certificate history. Recovery001 passes19 race events/zero skips and restored

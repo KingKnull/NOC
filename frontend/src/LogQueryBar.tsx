@@ -34,7 +34,7 @@ export function LogQueryBar({ query, onQuery, events, filters, onRemove }: {
   }
   return <div className="log-command-bar">
     <div className="log-query-editor"><pre className="log-query-highlight" aria-hidden="true">{queryTokens(query).map((token, i) => <span key={i} className={`query-${token.kind}`}>{token.text}</span>)}{"\n"}</pre>
-      <textarea ref={input} aria-label="AETHER query" rows={2} role="combobox" aria-expanded={open && !!suggestions.length} aria-controls={`${id}-suggestions`} aria-autocomplete="list" aria-activedescendant={open && suggestions[active] ? `${id}-${active}` : undefined}
+      <textarea ref={input} aria-label="AETHER query" rows={2} aria-controls={open && suggestions.length ? `${id}-suggestions` : undefined} aria-autocomplete="list" aria-activedescendant={open && suggestions[active] ? `${id}-${active}` : undefined}
         value={query} maxLength={4096} placeholder="Search all logs, or type a field: · Ctrl+Enter to run" spellCheck={false}
         onScroll={event => { const mirror = event.currentTarget.previousElementSibling as HTMLElement; mirror.scrollTop = event.currentTarget.scrollTop; mirror.scrollLeft = event.currentTarget.scrollLeft; }}
         onChange={event => { onQuery(event.target.value); setCaret(event.target.selectionStart); setActive(0); setOpen(true); }}
@@ -46,7 +46,7 @@ export function LogQueryBar({ query, onQuery, events, filters, onRemove }: {
           else if (event.key === "ArrowUp" && open) { event.preventDefault(); setActive(value => (value + suggestions.length - 1) % suggestions.length); }
           else if (event.key === "Enter" && open && suggestions[active]) { event.preventDefault(); complete(suggestions[active]); }
         }} />
-      {open && !!suggestions.length && <ul id={`${id}-suggestions`} role="listbox" className="query-completions">{suggestions.map((value, i) => <li role="option" aria-selected={active === i} id={`${id}-${i}`} key={value}><button type="button" onMouseDown={event => event.preventDefault()} onClick={() => complete(value)}>{value}</button></li>)}</ul>}
+      {open && !!suggestions.length && <ul id={`${id}-suggestions`} role="listbox" aria-label="Query suggestions" className="query-completions">{suggestions.map((value, i) => <li role="option" aria-selected={active === i} id={`${id}-${i}`} key={value}><button type="button" onMouseDown={event => event.preventDefault()} onClick={() => complete(value)}>{value}</button></li>)}</ul>}
     </div>
     {!!Object.keys(filters).length && <div className="log-facet-pills" aria-label="Applied field filters">{Object.entries(filters).filter(([, value]) => value).map(([field, value]) => <button type="button" key={field} onClick={() => onRemove(field)} aria-label={`Remove filter ${field}: ${value}`}><span>{field}: <strong>{value}</strong></span><span aria-hidden="true">×</span></button>)}</div>}
   </div>;

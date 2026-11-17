@@ -56,7 +56,7 @@ export function FlowEvidenceView({ snapshot }: { snapshot: FlowSnapshot }) {
   return <div className="flow-evidence">
     <p className="flow-visibility" role="status">{visibility[snapshot.visibility as keyof typeof visibility]} · {snapshot.sampling_status === "unknown" ? "Sampling unknown" : "Declared unsampled"}</p>
     <dl className="flow-totals"><div><dt>Reported bytes</dt><dd>{exact(snapshot.bytes)}</dd></div><div><dt>Reported packets</dt><dd>{exact(snapshot.packets)}</dd></div><div><dt>Flow records</dt><dd>{snapshot.records.toLocaleString("en-US")}</dd></div></dl>
-    <p className="measurement-copy">Records ending between {dateLabel(snapshot.from, true)} and {dateLabel(snapshot.to, true)} · {snapshot.site}</p>
+    <p className="measurement-copy">Records ending between <bdi className="technical-value" dir="ltr">{dateLabel(snapshot.from, true)}</bdi> and <bdi className="technical-value" dir="ltr">{dateLabel(snapshot.to, true)}</bdi> · {snapshot.site}</p>
     {snapshot.records === 0 ? <p>No records match this time range and filter. This does not establish zero traffic.</p> : <>
       <h4>Top talkers · {groups[snapshot.group as keyof typeof groups]}</h4>
       <ol className="flow-talkers">{snapshot.top_talkers.map((g, index) => <li key={g.key}>
@@ -67,14 +67,14 @@ export function FlowEvidenceView({ snapshot }: { snapshot: FlowSnapshot }) {
         <p><bdi className="technical-value" dir="ltr">{r.src}:{r.src_port} → {r.dst}:{r.dst_port} / {r.protocol}</bdi></p>
         <p>{exact(r.in_bytes)} reported bytes · {exact(r.in_packets)} reported packets · ingress interface {r.in_snmp} / egress {r.out_snmp}</p>
         <p>Exporter <bdi className="technical-value" dir="ltr">{r.exporter_ip}</bdi> · declared domain {r.observation_domain_id} / template {r.template_id} · flow ID {r.flow_id}</p>
-        <p>Flow ended {dateLabel(new Date(Number(r.flow_end_ms)).toISOString(), true)} · decoded {dateLabel(r.observed_at, true)} · received {dateLabel(r.received_at, true)}</p>
+        <p>Flow ended <bdi className="technical-value" dir="ltr">{dateLabel(new Date(Number(r.flow_end_ms)).toISOString(), true)}</bdi> · decoded <bdi className="technical-value" dir="ltr">{dateLabel(r.observed_at, true)}</bdi> · received <bdi className="technical-value" dir="ltr">{dateLabel(r.received_at, true)}</bdi></p>
         <p>Receipt <code>{r.receipt_id}</code> · fingerprint <code>{r.sample_sha256}</code></p>
       </li>)}</ul></details>
     </>}
     {snapshot.more_available && <p role="status">Showing up to 50 ranked groups and 50 recent records. Totals include all {snapshot.records} matching records and {snapshot.groups_total} groups.</p>}
     <p className="measurement-copy">{snapshot.measurement_note}</p>
     {snapshot.baseline && <BaselineEvidence baseline={snapshot.baseline} />}
-    <p className="measurement-copy">{snapshot.retained_records} / {snapshot.record_limit} retained pilot records. Collection stops accepting new records when this budget is full. Snapshot {dateLabel(snapshot.as_of, true)}.</p>
+    <p className="measurement-copy">{snapshot.retained_records} / {snapshot.record_limit} retained pilot records. Collection stops accepting new records when this budget is full. Snapshot <bdi className="technical-value" dir="ltr">{dateLabel(snapshot.as_of, true)}</bdi>.</p>
   </div>;
 }
 
@@ -97,7 +97,7 @@ export function FlowInvestigation({ connector, base, authorityKey, onAsset }: { 
   }, [key]);
   useEffect(() => { const timer = setInterval(() => setCycle((v) => v + 1), 30_000); return () => clearInterval(timer); }, [base, authorityKey, connector.id]);
   return <section className="flow-investigation" aria-label="IPFIX traffic investigation">
-    <header className="coverage-heading"><div><span className="eyebrow">TRAFFIC INVESTIGATION</span><h3>Who used the network</h3></div><button className="button" type="button" onClick={() => setCycle((v) => v + 1)}>Refresh flows</button></header>
+    <header className="coverage-heading"><div><span className="eyebrow">Traffic investigation</span><h3>Who used the network</h3></div><button className="button" type="button" onClick={() => setCycle((v) => v + 1)}>Refresh flows</button></header>
     <form className="flow-filters" onSubmit={(e) => { e.preventDefault(); setFilters({ ...draft }); setCycle((v) => v + 1); }}>
       <label>Time range<select value={window} onChange={(e) => setWindow(e.target.value)}>{["15m","1h","6h","24h"].map((v) => <option key={v}>{v}</option>)}</select></label>
       <label>Group by<select value={group} onChange={(e) => setGroup(e.target.value)}>{Object.entries(groups).map(([v,label]) => <option value={v} key={v}>{label}</option>)}</select></label>
