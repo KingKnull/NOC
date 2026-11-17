@@ -42,7 +42,9 @@ type PhysicalQuarantineBinding struct {
 	ReleaseSupported           bool                        `json:"release_supported"`
 }
 
-func authenticatePhysicalQuarantine(inputs PhysicalQuarantineInputs) (PhysicalQuarantineBinding, error) {
+// BindPhysicalQuarantine authenticates every carried origin and checkpoint
+// without reading credentials, retained bytes or a database.
+func BindPhysicalQuarantine(inputs PhysicalQuarantineInputs) (PhysicalQuarantineBinding, error) {
 	var out PhysicalQuarantineBinding
 	publication, err := BindPhysicalPublication(inputs.Publication)
 	if err != nil {
@@ -83,7 +85,7 @@ func authenticatePhysicalQuarantine(inputs PhysicalQuarantineInputs) (PhysicalQu
 // through quarantine, publication/current checkpoint binding and audit commit.
 // Any refusal rolls back this phase. Later reconciliation failure retains it.
 func QuarantinePhysicalRecovery(ctx context.Context, dsn string, inputs PhysicalQuarantineInputs, referenceFiles, inspectionFiles PhysicalFiles, reason string) (json.RawMessage, error) {
-	bound, err := authenticatePhysicalQuarantine(inputs)
+	bound, err := BindPhysicalQuarantine(inputs)
 	if err != nil {
 		return nil, err
 	}
@@ -109,6 +111,13 @@ func QuarantinePhysicalRecovery(ctx context.Context, dsn string, inputs Physical
 		return nil, fmt.Errorf("local physical quarantine connection failed")
 	}
 	defer conn.Close(ctx)
+	var recovering bool
+	if err = conn.QueryRow(ctx, "SELECT pg_is_in_recovery()").Scan(&recovering); err != nil {
+		return nil, err
+	}
+	if recovering {
+		return nil, fmt.Errorf("promoted physical target required before quarantine locks")
+	}
 	tx, err := conn.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.ReadCommitted})
 	if err != nil {
 		return nil, err
@@ -138,22 +147,19 @@ func QuarantinePhysicalRecovery(ctx context.Context, dsn string, inputs Physical
 		var receipt struct {
 			Admission PhysicalQuarantineBinding `json:"physical_admission"`
 		}
-		if err = json.Unmarshal(previous, &receipt); err != nil || !reflect.DeepEqual(receipt.Admission, bound) {
+		if err = json.Unmarshal(previous, &receipt); err != nil || !samePhysicalQuarantineBinding(receipt.Admission, bound) {
 			return nil, fmt.Errorf("physical quarantine already bound to different publication/current authority")
 		}
+		// Fresh retained-byte checks have a new observation clock. Preserve the
+		// committed clock in the durable receipt/audit comparison; only signed
+		// origins and deterministic binding fields decide retry identity.
+		bound = receipt.Admission
+		if err = RequirePhysicalQuarantineReceiptTx(ctx, tx, json.RawMessage(previous), s.Origin.InstallationID, bound.Checkpoints[0].WorkspaceID, bound.Checkpoints[0].SHA256); err != nil {
+			return nil, err
+		}
 		var intact bool
-		if err = tx.QueryRow(ctx, `SELECT coalesce(
- receipt->>'state'=state AND receipt->>'recovery_id'=recovery_id::text
- AND receipt->>'installation_id'=installation_id::text AND installation_id=$1
- AND receipt->>'workspace_id'=workspace_id::text AND workspace_id=$2
- AND receipt->>'checkpoint_hash'=checkpoint_hash AND checkpoint_hash=$3
- AND (receipt->>'started_at')::timestamptz=started_at
- AND (receipt->>'workspaces')::integer=(SELECT count(*) FROM public.workspaces)
- AND receipt->'release_supported'='false'::jsonb
- AND (SELECT count(*) FROM public.audit_records a WHERE a.action='recovery.physical_admitted' AND a.resource_id=g.recovery_id::text)=(SELECT count(*) FROM public.workspaces)
- AND NOT EXISTS(SELECT 1 FROM public.workspaces w WHERE
- (SELECT count(*) FROM public.audit_records a WHERE a.workspace_id=w.id AND a.action='recovery.physical_admitted' AND a.resource_id=g.recovery_id::text AND a.actor='database.'||current_user AND a.data=$4::jsonb)<>1),false)
- FROM public.installation_recovery g WHERE singleton`, s.Origin.InstallationID, bound.Checkpoints[0].WorkspaceID, bound.Checkpoints[0].SHA256, mustPhysicalJSON(bound)).Scan(&intact); err != nil {
+		if err = tx.QueryRow(ctx, `SELECT coalesce((receipt->'physical_admission'->'publication'->>'checked_at')::timestamptz>=$1::timestamptz,false)
+ FROM public.installation_recovery WHERE singleton`, s.CheckedAt).Scan(&intact); err != nil {
 			return nil, err
 		}
 		if !intact {
@@ -212,6 +218,14 @@ func QuarantinePhysicalRecovery(ctx context.Context, dsn string, inputs Physical
 		return nil, fmt.Errorf("physical quarantine commit outcome requires inspection: %w", err)
 	}
 	return json.RawMessage(raw), nil
+}
+
+func samePhysicalQuarantineBinding(committed, current PhysicalQuarantineBinding) bool {
+	if !validClock(committed.Publication.CheckedAt) || !validClock(current.Publication.CheckedAt) {
+		return false
+	}
+	current.Publication.CheckedAt = committed.Publication.CheckedAt
+	return reflect.DeepEqual(committed, current)
 }
 
 func mustPhysicalJSON(v PhysicalQuarantineBinding) []byte {

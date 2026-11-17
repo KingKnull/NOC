@@ -110,7 +110,7 @@ Stop the launcher with `Ctrl+C`. See [development and commissioning](docs/DEVELO
 make build
 ```
 
-The build writes the API, worker, administration, log collection/evidence/WAL tools and `aether-sentinel` binaries to `bin/`, and the console bundle to `frontend/dist/`. Review the [Makefile](Makefile) for the exact targets.
+The build writes the API, worker, administration, log collection/evidence/WAL tools, `aether-sentinel` and `noc-neighbor-capture` binaries to `bin/`, and the console bundle to `frontend/dist/`. Review the [Makefile](Makefile) for the exact targets. The [neighbor capture guide](docs/TOPOLOGY_NATIVE_CAPTURE.md) covers finite read-only Linux LLDP/CDP collection, protected originals and exact HTTPS delivery; the tool is not automatically enabled.
 
 ## Deployment and commissioning
 

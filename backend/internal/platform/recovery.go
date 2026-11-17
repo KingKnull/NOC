@@ -49,10 +49,9 @@ func verifiedRecovery(v evidence.Verified) error {
 	if _, err := v.AuthenticatedCheckpoint(); err != nil {
 		return err
 	}
-	// Revalidate the exact bound payload. Only the CLI signature-verification
-	// path supplies this structure to the trusted commissioning functions.
-	_, err := evidence.BuildPlan(v, evidence.Target{DatabaseSchema: v.Payload.DatabaseSchema, InstallationID: v.Payload.InstallationID, WorkspaceID: v.Payload.Workspace.ID})
-	return err
+	// AuthenticatedCheckpoint rechecks the original signature, payload digest and
+	// exported metadata. Validation needs no fabricated recovery target census.
+	return v.Payload.Validate()
 }
 
 // QuarantineRecovery atomically fences an entire isolated restored installation.
@@ -84,6 +83,10 @@ func QuarantineRecovery(ctx context.Context, dsn string, v evidence.Verified, re
 // source/proposed deletion actions as retained evidence, without claiming that
 // compaction/holds/ledger reconciliation is complete or authorizing release.
 func ReconcileRecoveryAccess(ctx context.Context, dsn string, v evidence.Verified, reason string) (Object, error) {
+	return reconcileRecoveryAccess(ctx, dsn, v, reason, nil)
+}
+
+func reconcileRecoveryAccess(ctx context.Context, dsn string, v evidence.Verified, reason string, physicalReceipt json.RawMessage) (Object, error) {
 	if err := verifiedRecovery(v); err != nil {
 		return nil, err
 	}
@@ -113,6 +116,9 @@ func ReconcileRecoveryAccess(ctx context.Context, dsn string, v evidence.Verifie
 	}
 	if state != "quarantined" || installation != v.Payload.InstallationID {
 		return nil, fmt.Errorf("matching durable recovery quarantine required")
+	}
+	if err = requirePhysicalRecoveryReceipt(ctx, tx, physicalReceipt, v); err != nil {
+		return nil, err
 	}
 	ws := v.Payload.Workspace.ID
 	if ws == initialWorkspace && initialHash != v.EnvelopeSHA256 {

@@ -50,22 +50,23 @@ type Credential struct {
 	Active      bool   `json:"active"`
 }
 type Payload struct {
-	SchemaVersion  int          `json:"schema_version"`
-	DatabaseSchema int          `json:"database_schema"`
-	InstallationID string       `json:"installation_id"`
-	CaptureID      string       `json:"capture_id"`
-	CapturedAt     string       `json:"captured_at"`
-	CapturedBy     string       `json:"captured_by"`
-	Reason         string       `json:"reason"`
-	SourceCursor   int64        `json:"source_cursor"`
-	Workspace      Workspace    `json:"workspace"`
-	Members        []Member     `json:"members"`
-	Credentials    []Credential `json:"credentials"`
-	Policies       []Record     `json:"policies"`
-	Holds          []Record     `json:"holds"`
-	Runs           []Record     `json:"runs"`
-	History        []Record     `json:"history"`
-	Ledger         []Record     `json:"ledger"`
+	SchemaVersion      int                  `json:"schema_version"`
+	DatabaseSchema     int                  `json:"database_schema"`
+	InstallationID     string               `json:"installation_id"`
+	CaptureID          string               `json:"capture_id"`
+	CapturedAt         string               `json:"captured_at"`
+	CapturedBy         string               `json:"captured_by"`
+	Reason             string               `json:"reason"`
+	SourceCursor       int64                `json:"source_cursor"`
+	Workspace          Workspace            `json:"workspace"`
+	Members            []Member             `json:"members"`
+	Credentials        []Credential         `json:"credentials"`
+	Policies           []Record             `json:"policies"`
+	Holds              []Record             `json:"holds"`
+	Runs               []Record             `json:"runs"`
+	History            []Record             `json:"history"`
+	Ledger             []Record             `json:"ledger"`
+	TopologyConnectors *[]TopologyConnector `json:"topology_connectors,omitempty"`
 }
 type Source struct {
 	SchemaVersion int     `json:"schema_version"`
@@ -287,7 +288,7 @@ func in(value string, values ...string) bool {
 }
 func clock(value string) bool { _, err := time.Parse(time.RFC3339Nano, value); return err == nil }
 func (p Payload) Validate() error {
-	if p.SchemaVersion != 1 || !dbschema.CheckpointSupported(p.DatabaseSchema) || !UUID.MatchString(p.InstallationID) || !UUID.MatchString(p.CaptureID) || !UUID.MatchString(p.CapturedBy) || !clock(p.CapturedAt) || strings.TrimSpace(p.Reason) == "" || len(p.Reason) > 4000 || p.SourceCursor < 0 {
+	if (p.SchemaVersion != 1 && p.SchemaVersion != 2) || !dbschema.CheckpointSupported(p.DatabaseSchema) || !UUID.MatchString(p.InstallationID) || !UUID.MatchString(p.CaptureID) || !UUID.MatchString(p.CapturedBy) || !clock(p.CapturedAt) || strings.TrimSpace(p.Reason) == "" || len(p.Reason) > 4000 || p.SourceCursor < 0 {
 		return fmt.Errorf("invalid checkpoint identity/schema/time/reason")
 	}
 	if !UUID.MatchString(p.Workspace.ID) || p.Workspace.Version < 1 || !in(p.Workspace.State, "active", "suspended", "archived") || len(p.Workspace.Name) > 256 {
@@ -296,7 +297,7 @@ func (p Payload) Validate() error {
 	if p.Workspace.State == "archived" && (!clock(p.Workspace.ArchivedAt) || !clock(p.Workspace.RetentionUntil)) {
 		return fmt.Errorf("archived workspace requires retained floor")
 	}
-	count := len(p.Members) + len(p.Credentials) + len(p.Policies) + len(p.Holds) + len(p.Runs) + len(p.History) + len(p.Ledger)
+	count := len(p.Members) + len(p.Credentials) + len(p.Policies) + len(p.Holds) + len(p.Runs) + len(p.History) + len(p.Ledger) + TopologyRecordCount(p.TopologyConnectors)
 	if count > MaxRecords {
 		return fmt.Errorf("checkpoint exceeds 20000 records; complete export required")
 	}
@@ -322,6 +323,9 @@ func (p Payload) Validate() error {
 	}
 	if !captureAuthorized {
 		return fmt.Errorf("capture requires retained whole-workspace administrator baseline")
+	}
+	if err := validateTopologyPayload(p); err != nil {
+		return err
 	}
 	ids = map[string]bool{}
 	for _, c := range p.Credentials {

@@ -92,6 +92,27 @@ func TestJournalEnvironmentAndDescendantCancellation(t *testing.T) {
 		t.Fatal("fixture descendant did not start")
 	}
 	t.Cleanup(func() { _ = syscall.Kill(pid, syscall.SIGKILL) })
+	// The helper writes its child PID before printing the event. Process
+	// readiness does not establish durable admission; cancellation there can
+	// legitimately prevent Enqueue without advancing the journal cursor.
+	// Synchronize with the actual retained original before testing that
+	// descendant cancellation preserves an admitted event.
+	admitted := false
+	for time.Now().Before(deadline) {
+		if len(pending(t, s)) == 1 {
+			admitted = true
+			break
+		}
+		select {
+		case err := <-done:
+			t.Fatal("journal exited before original admission", err)
+		default:
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if !admitted {
+		t.Fatal("fixture original was not durably admitted")
+	}
 	cancel()
 	select {
 	case <-done:
@@ -101,7 +122,7 @@ func TestJournalEnvironmentAndDescendantCancellation(t *testing.T) {
 	// A killed orphan may briefly remain a zombie until the host reaps it.
 	if raw, e := os.ReadFile("/proc/" + strconv.Itoa(pid) + "/stat"); e == nil && !strings.Contains(string(raw), ") Z ") {
 		t.Fatal("journal descendant survived cancellation")
-	} else if e != nil && !errors.Is(e, os.ErrNotExist) {
+	} else if e != nil && !errors.Is(e, os.ErrNotExist) && !errors.Is(e, syscall.ESRCH) {
 		t.Fatal(e)
 	}
 	if len(pending(t, s)) != 1 {

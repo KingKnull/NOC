@@ -42,6 +42,7 @@ import {
 import { IncidentLinksPanel, ProblemManagementPanel, type GroupReview } from "./ProblemManagementPanel";
 import { MajorIncidentPanel } from "./MajorIncidentPanel";
 import { InventoryBatchPanel } from "./InventoryBatchPanel";
+import { TopologyPanel } from "./TopologyPanel";
 import { MonitoringTemplateLibrary } from "./MonitoringTemplateLibrary";
 import { DutyCalendarSummary, OncallCalendarPanel, WeeklyDutyEditor } from "./OncallCalendarPanel";
 import { OncallReplacementPanel, replacementDraftValues } from "./OncallReplacementPanel";
@@ -61,6 +62,7 @@ import { SavedQueueViews } from "./SavedQueueViews";
 import { SharedQueueViews } from "./SharedQueueViews";
 import { BulkAlertTriage, selectTriagePage, toggleTriageSelection } from "./BulkAlertTriage";
 import { TriageJournal } from "./triageJournal";
+import { OperationalRefresh } from "./operationalRefresh";
 
 type Dialog = { kind: Collection; values?: Record<string, string> } | null;
 function browserSetting(key: string): string | null {
@@ -102,6 +104,7 @@ const descriptions: Record<string, string> = {
   handovers: "Carry incident context and commitments into the next shift.",
   runbooks: "Versioned guidance for a consistent operational response.",
   connectors: "Locally owned signal sources and their collection boundaries.",
+  topology: "Reported neighbor relationships with retained source evidence and current authority.",
   notifications: "Durable notification intent and human acknowledgement.",
   audit: "A recorded history of operational changes and decisions.",
   platform: "Local dependencies and the readiness of this installation.",
@@ -381,6 +384,8 @@ function Workspace({
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const navigationPanel = useRef<HTMLElement>(null);
   const searchInput = useRef<HTMLInputElement>(null);
+  const investigationOrigin = useRef<{ element: HTMLElement | null; authority: string; view: View; record: string; control: string | null } | null>(null);
+  const investigationClosing = useRef(false);
   const [triageSelection, setTriageSelection] = useState<Map<string, Entity>>(new Map());
   const selectedRows = new Set(triageSelection.keys());
   const [bulkLocked, setBulkLocked] = useState(false);
@@ -400,7 +405,6 @@ function Workspace({
   const currentWorkspace = useRef(workspace);
   currentWorkspace.current = workspace;
   const requestGeneration = useRef(0);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const operational =
     active?.state === "active" && data?.workspace_state === "active";
   const canWrite =
@@ -412,6 +416,7 @@ function Workspace({
   const canConfigure =
     operational && !!active && ["admin", "lead"].includes(active.role);
   const canCreate =
+    view !== "topology" &&
     view !== "metrics" &&
     view !== "monitoring_templates" &&
     canWrite &&
@@ -452,6 +457,37 @@ function Workspace({
   const selectionKey = `${authorityKey}:${view}:${selectedID}`;
   const selected = selection?.key === selectionKey ? selection.entity : null;
   const selectedProblem = selectionError?.key === selectionKey ? selectionError.message : "";
+  function rememberInvestigationOrigin(record: string, destination = view) {
+    const element = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    // Pivots inside an investigation retain the original queue control.
+    if (element?.closest(".investigation-panel") && investigationOrigin.current?.authority === authorityKey) {
+      const origin = investigationOrigin.current;
+      if (origin.view !== destination) investigationOrigin.current = { ...origin, view: destination, record };
+      return;
+    }
+    investigationOrigin.current = {
+      element: element && element !== document.body ? element : null,
+      authority: authorityKey, view: destination, record,
+      control: element?.getAttribute("data-record-control") || null,
+    };
+  }
+  function openRecord(destination: View, record: string) {
+    rememberInvestigationOrigin(record, destination);
+    consoleLocation.open(destination, record);
+  }
+  useEffect(() => {
+    if (selectedID || !investigationClosing.current) return;
+    investigationClosing.current = false;
+    const origin = investigationOrigin.current;
+    investigationOrigin.current = null;
+    if (origin && (origin.authority !== authorityKey || origin.view !== view)) return;
+    const available = (element: HTMLElement | null): element is HTMLElement => !!element?.isConnected && !!element.getClientRects().length && !element.closest("[inert], [hidden], [aria-hidden='true']") && !element.matches(":disabled") && getComputedStyle(element).visibility !== "hidden";
+    // Refreshed queues may replace the original DOM node. Prefer the same
+    // record/control before falling back to this scope's table or search.
+    const replacement = origin ? document.querySelector<HTMLElement>(`.queue-panel [data-record-id="${CSS.escape(origin.record)}"]${origin.control ? `[data-record-control="${CSS.escape(origin.control)}"]` : ""}`) : null;
+    const targets = [origin?.element || null, replacement, document.querySelector<HTMLElement>(".queue-panel .table-scroll"), searchInput.current, document.getElementById("workspace-content")];
+    targets.find(available)?.focus();
+  }, [selectedID, authorityKey, view]);
   function setSelected(value: Entity | null | ((current: Entity | null) => Entity | null)) {
     const currentLocation = locationRef.current;
     if (currentLocation.workspace !== workspace || currentLocation.view !== view || authorityRef.current !== authorityKey) return;
@@ -460,7 +496,11 @@ function Workspace({
     const entity = typeof value === "function" ? value(current) : value;
     if (entity && current?.id === entity.id && current.version > entity.version) return;
     const id = entity?.id || "";
-    if (id !== currentLocation.record) consoleLocation.select(id);
+    if (id !== currentLocation.record) {
+      if (id) rememberInvestigationOrigin(id);
+      else if (currentLocation.record) investigationClosing.current = true;
+      consoleLocation.select(id);
+    }
     setSelection(entity ? { key: `${authorityKey}:${view}:${id}`, entity } : null);
   }
   useEffect(() => {
@@ -475,14 +515,14 @@ function Workspace({
     });
     return () => abort.abort();
   }, [selectedID, workspace, view, base, authorityKey, data?.cursor]);
-  const load = useCallback(async () => {
+  const load = useCallback(async (signal?: AbortSignal) => {
     if (!workspace) return;
     const generation = ++requestGeneration.current;
     setRefreshing(true);
     try {
       const [snapshot] = await Promise.all([
-        request<Snapshot>(`${base}/snapshot`),
-        request<User>("/api/v1/me").then((refreshed) => {
+        request<Snapshot>(`${base}/snapshot`, { signal }),
+        request<User>("/api/v1/me", { signal }).then((refreshed) => {
           if (
             workspace === currentWorkspace.current &&
             generation === requestGeneration.current
@@ -522,6 +562,7 @@ function Workspace({
   const pageScope = consolePageScope(authorityKey, collection, pageCursor, search, filter, sortKey);
   const pageScopeRef = useRef(pageScope); pageScopeRef.current = pageScope;
   const hasCollection = ![
+    "topology",
     "dashboards",
     "custom_dashboards",
     "service_dashboard",
@@ -616,11 +657,22 @@ function Workspace({
   }, [page]);
   const loadRef = useRef(load);
   loadRef.current = load;
+  const refreshStreamRef = useRef<() => Promise<unknown>>(load);
   useEffect(() => {
     let closed = false;
     let source: EventSource | undefined;
     let connectionGeneration = 0;
     let paused = false;
+    let refreshAbort: AbortController | null = null;
+    const refresh = new OperationalRefresh(async () => {
+      if (closed || authorityRef.current !== authorityKey) return undefined;
+      const abort = new AbortController();
+      refreshAbort = abort;
+      try { return await loadRef.current(abort.signal); }
+      finally { if (refreshAbort === abort) refreshAbort = null; }
+    }, cause => {
+      if (!closed && authorityRef.current === authorityKey) setError((cause as Error).message);
+    });
     setData(null);
     setQuarantined([]);
     setAudit([]);
@@ -632,14 +684,18 @@ function Workspace({
     setConnection("connecting");
     async function connect() {
       const generation = ++connectionGeneration;
+      refresh.cancel();
+      ++requestGeneration.current;
+      refreshAbort?.abort();
       source?.close();
       if (!navigator.onLine) {
         setConnection(paused ? "paused" : "disconnected");
         return;
       }
       setConnection("connecting");
-      const snapshot = await loadRef.current();
-      if (closed || generation !== connectionGeneration) return;
+      const snapshot = await refresh.refresh();
+      const current = () => !closed && generation === connectionGeneration && authorityRef.current === authorityKey;
+      if (!current()) return;
       if (!snapshot) {
         setConnection("disconnected");
         return;
@@ -653,18 +709,15 @@ function Workspace({
         `${base}/stream?cursor=${encodeURIComponent(snapshot.cursor)}`,
       );
       source.addEventListener("ready", () => {
-        if (!closed && generation === connectionGeneration) setConnection("live");
+        if (current()) setConnection("live");
       });
       source.addEventListener("change", () => {
-        if (closed || generation !== connectionGeneration) return;
+        if (!current()) return;
         setConnection("live");
-        if (timer.current) clearTimeout(timer.current);
-        timer.current = setTimeout(() => {
-          void loadRef.current();
-        }, 180);
+        refresh.notify();
       });
       source.addEventListener("resync", () => {
-        if (closed || generation !== connectionGeneration) return;
+        if (!current()) return;
         source?.close();
         if (!closed) {
           setConnection("connecting");
@@ -672,16 +725,26 @@ function Workspace({
         }
       });
       source.onerror = () => {
-        if (!closed && generation === connectionGeneration) {
+        if (current()) {
           setConnection("disconnected");
-          void loadRef.current();
+          refresh.notify();
         }
       };
     }
+    const manualRefresh = () => {
+      if (closed || authorityRef.current !== authorityKey) return Promise.resolve(undefined);
+      // Native CONNECTING streams already retry with Last-Event-ID. Explicit
+      // refresh reopens an absent/permanently CLOSED stream from a fresh snapshot.
+      return !source || source.readyState === 2 ? connect() : refresh.refresh();
+    };
+    refreshStreamRef.current = manualRefresh;
     const offline = () => {
       ++connectionGeneration;
+      ++requestGeneration.current;
+      refreshAbort?.abort();
       source?.close();
-      if (timer.current) clearTimeout(timer.current);
+      refresh.cancel();
+      setRefreshing(false);
       setConnection(paused ? "paused" : "disconnected");
     };
     const online = () => { if (!closed) void connect(); };
@@ -691,10 +754,13 @@ function Workspace({
     return () => {
       closed = true;
       ++connectionGeneration;
+      ++requestGeneration.current;
+      refreshAbort?.abort();
       source?.close();
       window.removeEventListener("offline", offline);
       window.removeEventListener("online", online);
-      if (timer.current) clearTimeout(timer.current);
+      refresh.cancel();
+      if (refreshStreamRef.current === manualRefresh) refreshStreamRef.current = async () => undefined;
     };
   }, [workspace, base, authorityKey]);
   useEffect(() => {
@@ -915,7 +981,7 @@ function Workspace({
         <Brand />
         <div className="deployment-label">
           <span className="status-dot" />
-          ON-PREMISES INSTALLATION
+          On-premises installation
         </div>
         <label className="workspace-picker">
           <span>Operational workspace</span>
@@ -1054,8 +1120,8 @@ function Workspace({
             <div>
               <div className="eyebrow">
                 {view === "overview"
-                  ? "OPERATIONS / LIVE WORKSPACE"
-                  : `OPERATIONS / ${heading.toUpperCase()}`}
+                  ? "Operations / live workspace"
+                  : `Operations / ${heading}`}
               </div>
               <h1>
                 {heading}
@@ -1066,7 +1132,7 @@ function Workspace({
             <div className="heading-actions">
               {view !== "logs" && <button
                 className={`button subtle ${refreshing ? "refreshing" : ""}`}
-                onClick={() => { setViewRefresh(value => value + 1); void loadRef.current(); }}
+                onClick={() => { setViewRefresh(value => value + 1); void refreshStreamRef.current(); }}
                 disabled={refreshing}
               >
                 <Icon name="refresh" />
@@ -1144,21 +1210,23 @@ function Workspace({
               {(view === "alerts" || view === "incidents") && <OperatorQueueTools key={authorityKey} view={view} base={base} filter={filter} onFilter={setFilter} refreshKey={data.cursor} />}
               {view === "incidents" && <IncidentClosureSummary key={authorityKey} base={base} sites={[...new Set([...(active?.sites || []), ...data.incidents.map(row => row.site || "")].filter(Boolean))]} refreshKey={data.cursor} />}
               {view === "incidents" && <IncidentTemplateLibrary key={authorityKey} base={base} user={principal} membership={active!} refreshKey={data.cursor} onChanged={load} />}
-              {view === "assets" && <InfrastructureMetrics key={authorityKey} base={base} refreshKey={data.cursor} onOpen={(id)=>consoleLocation.open("assets",id)} />}
+              {view === "assets" && <InfrastructureMetrics key={authorityKey} base={base} refreshKey={data.cursor} onOpen={(id)=>openRecord("assets",id)} />}
               {view === "overview" && (
-                <CommandCenter key={authorityKey} base={base} authorityKey={authorityKey} siteScope={active?.sites || []} connection={connection} refreshKey={`${data.cursor}:${data.workspace_version}:${viewRefresh}`} onNavigate={setView} onOpen={consoleLocation.open} />
+                <CommandCenter key={authorityKey} base={base} authorityKey={authorityKey} siteScope={active?.sites || []} connection={connection} refreshKey={`${data.cursor}:${data.workspace_version}:${viewRefresh}`} onNavigate={setView} onOpen={openRecord} />
               )}
               {["dashboards", "service_dashboard", "collection_dashboard", "response_dashboard"].includes(view) ? (
-                <DashboardWorkspace key={authorityKey} view={view as DashboardView} snapshot={data} base={base} authorityKey={authorityKey} refreshKey={`${data.cursor}:${data.workspace_version}:${viewRefresh}`} sites={active?.sites || []} connection={connection} onNavigate={setView} onOpen={consoleLocation.open} onWallboard={() => setWallboardOpen(true)} />
+                <DashboardWorkspace key={authorityKey} view={view as DashboardView} snapshot={data} base={base} authorityKey={authorityKey} refreshKey={`${data.cursor}:${data.workspace_version}:${viewRefresh}`} sites={active?.sites || []} connection={connection} onNavigate={setView} onOpen={openRecord} onWallboard={() => setWallboardOpen(true)} />
               ) : view === "custom_dashboards" && active ? (
-                <CustomDashboards key={authorityKey} base={base} member={active} csrf={principal.csrf_token} authorityKey={authorityKey} refreshKey={`${data.cursor}:${viewRefresh}`} dashboardId={consoleLocation.state.dashboard || ""} sites={[...new Set([...(active.sites || []), ...data.assets.map(row=>row.site || "")].filter(Boolean))]} onSelect={consoleLocation.selectDashboard} onNavigate={setView} onOpen={consoleLocation.open} />
+                <CustomDashboards key={authorityKey} base={base} member={active} csrf={principal.csrf_token} authorityKey={authorityKey} refreshKey={`${data.cursor}:${viewRefresh}`} dashboardId={consoleLocation.state.dashboard || ""} sites={[...new Set([...(active.sites || []), ...data.assets.map(row=>row.site || "")].filter(Boolean))]} onSelect={consoleLocation.selectDashboard} onNavigate={setView} onOpen={openRecord} />
               ) : view === "infrastructure" ? (
-                <InfrastructureMetrics key={authorityKey} base={base} refreshKey={`${data.cursor}:${viewRefresh}`} onOpen={(id) => consoleLocation.open("assets", id)} />
+                <InfrastructureMetrics key={authorityKey} base={base} refreshKey={`${data.cursor}:${viewRefresh}`} onOpen={(id) => openRecord("assets", id)} />
+              ) : view === "topology" && active ? (
+                <TopologyPanel key={authorityKey} base={base} user={principal} member={active} authorityKey={authorityKey} refreshKey={`${data.workspace_version}:${viewRefresh}`} revalidateKey={data.cursor} sites={[...new Set([...(active.sites || []), ...data.assets.map(row => row.site || "")].filter(Boolean))]} assets={data.assets} connectors={data.connectors} onOpenAsset={id => openRecord("assets", id)} />
               ) : view === "logs" && active ? (
                 <LogIntelligence key={authorityKey} base={base} user={principal} membership={active}
                   siteSuggestions={[...new Set(data.assets.map((row) => row.site || "").filter(Boolean))]}
                   incidents={data.incidents} initialQuery={search} onQueryChanged={setSearch}
-                  onOpenIncident={(id) => consoleLocation.open("incidents", id)} />
+                  onOpenIncident={(id) => openRecord("incidents", id)} />
               ) : view === "metrics" ? (
                 <MetricExplorer key={authorityKey} base={base} refreshKey={data.cursor} live={!!operational && connection === "live"} />
               ) : view === "monitoring_templates" ? (
@@ -1322,10 +1390,11 @@ function Workspace({
                     />}
                     {view === "inventory_candidates" && canEngineer && (
                       <InventoryBatchPanel
-                        key={`${workspace}:${pageCursor}:${search}:${filter}`}
+                        key={`${authorityKey}:${pageCursor}:${search}:${filter}`}
                         rows={visibleRows}
                         base={base}
-                        csrf={user.csrf_token}
+                        csrf={principal.csrf_token}
+                        authorityKey={authorityKey}
                         onChanged={load}
                       />
                     )}
@@ -1419,8 +1488,7 @@ function Workspace({
                     <footer className="table-footer">
                       <span>
                         <span className="status-dot" />
-                        Snapshot <bdi className="technical-value" dir="ltr">{dateLabel(data.server_time)}</bdi> ·{" "}
-                        {Intl.DateTimeFormat().resolvedOptions().timeZone}
+                        Snapshot <bdi className="technical-value" dir="ltr">{dateLabel(data.server_time)}</bdi>
                       </span>
                       <span>
                         {rows.length} loaded
@@ -1441,7 +1509,7 @@ function Workspace({
                           key={`${selected.id}:${active?.role || ""}:${active?.sites?.join("|") || ""}`}
                           actorId={user.id}
                           csrf={user.csrf_token} sites={active?.sites || []} onRefresh={load}
-                          authorityKey={authorityKey} onOpen={consoleLocation.open}
+                          authorityKey={authorityKey} onOpen={openRecord}
                           entity={selected}
                           kind={view === "overview" ? "alerts" : view}
                           data={data}
@@ -1479,7 +1547,7 @@ function Workspace({
                       ) : (
                         <div className="investigation-idle">
                           <span className="eyebrow">
-                            INVESTIGATION WORKSPACE
+                            Investigation workspace
                           </span>
                           <div className="signal-motif">
                             <div />
@@ -1516,7 +1584,7 @@ function Workspace({
         <footer className="main-footer">
           <span>
             <Icon name="lock" width="12" />
-            LOCAL CONTROL PLANE
+            Local control plane
           </span>
           <span>
             {PRODUCT_NAME} <span className="footer-divider">/</span>{" "}
@@ -1665,7 +1733,7 @@ export function ResourceTable({
             </th>
             <th scope="col">{kind === "audit" ? "Resource" : "State"}</th>
             <th scope="col">{kind === "audit" ? "Recorded" : "Owner / age"}</th>
-            <th scope="col" aria-label="Open record" />
+            <th scope="col"><span className="sr-only">Open record</span></th>
           </tr>
         </thead>
         <tbody>
@@ -1676,7 +1744,7 @@ export function ResourceTable({
             >
               {selectable && <td className="select-column"><input type="checkbox" disabled={selectionDisabled || (!selectedRows.has(row.id) && selectedRows.size >= selectionLimit)} checked={selectedRows.has(row.id)} onChange={() => onToggleRow?.(row.id)} aria-label={`Select ${row.summary || row.name || "record"}`} /></td>}
               <td>
-                <button type="button" className="record-link" onClick={() => onSelect(row)}>
+                <button type="button" className="record-link" data-record-id={row.id} data-record-control="record" onClick={() => onSelect(row)}>
                   <span className={`signal-indicator ${entityTone(row)}`} />
                   <span>
                     <strong dir="auto">
@@ -1708,7 +1776,7 @@ export function ResourceTable({
                   {kind === "assets"
                     ? row.ip ? <bdi className="technical-value" dir="ltr">{row.ip}</bdi> : "No address"
                     : kind === "maintenance"
-                      ? <bdi className="technical-value" dir="ltr">{dateLabel(row.starts_at)} → {dateLabel(row.ends_at)}</bdi>
+                      ? <bdi className="technical-value" dir="ltr">{dateLabel(row.starts_at)} → <bdi className="technical-value" dir="ltr">{dateLabel(row.ends_at)}</bdi></bdi>
                       : kind === "incidents"
                         ? row.priority
                         : kind === "connectors"
@@ -1752,6 +1820,7 @@ export function ResourceTable({
                   type="button"
                   className="icon-button"
                   aria-label={`Open ${row.summary || row.name || "record"}`}
+                  data-record-id={row.id} data-record-control="open"
                   onClick={() => onSelect(row)}
                 >
                   <Icon name="chevron" width="14" />
@@ -1885,7 +1954,9 @@ function Detail({
           <div>
             <dt>Management address</dt>
             <dd>
-              <code>{entity.ip}</code>
+              <span className="technical-address" tabIndex={0} role="region" aria-label="Management address · scroll to read">
+                <bdi className="technical-value" dir="ltr">{entity.ip}</bdi>
+              </span>
             </dd>
           </div>
         )}
@@ -2470,7 +2541,7 @@ function Detail({
         )}
         {kind === "assets" && data.training_data && canEngineer && (
           <>
-            <span className="eyebrow">TRAINING CONTROLS</span>
+            <span className="eyebrow">Training controls</span>
             <button
               className="button"
               disabled={busy}

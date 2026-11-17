@@ -28,3 +28,69 @@ The assessment identifies real unfinished enterprise capabilities but repeatedly
 | No unified verification exists | Overstated | CI exists in `.github/workflows/verify.yml`, alongside language-native suites and disposable qualification runners. Script maintenance remains a valid concern. Their number does not establish that implementation is absent. |
 
 Use [PROJECT_GAP_AUDIT.md](PROJECT_GAP_AUDIT.md) and [MISSING_FEATURE_TASKS.md](../MISSING_FEATURE_TASKS.md) for work planning. Prioritize absent operator capabilities and measured capacity; do not rebuild existing workflows based on filename guesses or remove local assets without checking deployment requirements.
+
+## Pasted “172 missing features” checklist — 17 November 2026
+
+The summary matches the editable catalogue's recorded `missing` states, but the
+pasted checklist does not match those rows. This is a metadata comparison and
+sampled source inspection, not a fresh whole-repository implementation audit.
+The catalogue's `last_updated` is 15 November 2026; later task/evidence records
+can supersede a row's implementation description without closing its full gate.
+
+| Priority | Catalogue rows marked missing | Actual pasted checklist entries |
+| --- | ---: | ---: |
+| P0 | 11 | 11 |
+| P1 | 103 | 148 |
+| P2 | 51 | 48 |
+| P3 | 7 | 7 |
+| Total | 172 | 214 |
+
+All 214 pasted IDs are distinct. Of those, 140 are catalogued as missing,
+36 as partial, 33 as implemented foundations and five are absent from the
+catalogue: `PROB-001`–`PROB-004` and `DET-018`. The checklist omits 32 actual
+missing catalogue IDs and assigns 68 known IDs a different priority. Several
+names also replace the meaning of existing stable IDs; examples follow.
+
+| ID | Pasted description | Actual catalogue feature | Catalogue state / priority |
+| --- | --- | --- | --- |
+| OPS-001 | Runbook and playbook library | Incident lifecycle and timeline | implemented / P0 |
+| PAG-001 | Multi-channel paging gateway | On-call schedules and eligible duty selection | implemented / P0 |
+| DET-008 | Correlation rule engine | Counter-rate calculations | missing / P1 |
+| NET-004 | Layer-3 topology and routing discovery | LLDP and CDP neighbor discovery | missing / P1 |
+| SEC-001 | Role-based access control matrix | Workspace membership, RBAC and site scoping | implemented / P0 |
+| UI-001 | Dense command-center layout | Priority command center | implemented / P0 |
+
+Existing source supports the finding that these are not uniformly absent
+workflows: [command center](../frontend/src/CommandCenter.tsx),
+[SQL summary counts](../backend/internal/platform/summary.go),
+[identity and current membership](../backend/internal/platform/auth.go) and
+[on-call operations](../backend/internal/platform/oncall.go) contain real
+implementations. This review does not newly verify their runtime or security
+behavior. The catalogue totals are 309 rows: 59 implemented, 78 partial and
+172 missing; these states do not establish production qualification.
+
+[ADR-011](ARCHITECTURE_DECISIONS.md#adr-011--ai-free-product-and-principal-engineering-guidance)
+excludes `AUT-011` and `AUT-012` from implementation while retaining historical
+IDs. Removing just those two from the catalogue's missing count gives 170
+(P3 becomes five), subject to remaining scope/applicability review. AI/model-based
+`AUT-013` is also forbidden; conventional deterministic statistics remain allowed
+within approved scope. `DEP-008` is conditional on an actual justified Redis
+role and does not authorize introducing Redis HA merely to close a checklist.
+
+The [current recovery report](reports/ROADMAP-PHYSICAL-PROOFS.md) already records
+bounded installed physical quarantine/current-authority implementation and
+qualification while full physical recovery/`DEP-012` remains unfinished. Thus
+the legacy `DEP-012` missing label does not mean no PITR implementation exists.
+
+Evidence: [dated comparison artifact](../artifacts/verification/pasted-missing-review-20261117.json)
+retains the transcribed IDs by priority, catalogue SHA-256, actual counts,
+unknown/omitted IDs and every priority discrepancy. Python JSON counting passed.
+`python3 scripts/generate-feature-register.py --check` was executed and FAILED
+(exit 1): missing historical `artifacts/verification/telemetry-capacity-021.json`.
+The independent count is valid for the inspected catalogue bytes; generated
+evidence consistency is not certified. No application tests were run for this
+review, and no product code, catalogue statuses or release gates were changed.
+
+Engineering planning must use the exact catalogue ID/name/priority/milestone,
+current task/evidence records and policy exclusions. The pasted checklist cannot
+serve as the complete missing-feature implementation tracker or planning export.

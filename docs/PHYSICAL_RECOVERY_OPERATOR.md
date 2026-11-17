@@ -1,11 +1,24 @@
 # Physical bases, encrypted archives and target proof commands
 
+Current schema032 / [ADR-037](decisions/TOPOLOGY_PROFILE_RECOVERY.md): provision
+independently retained latest schema2 checkpoints for every workspace. They carry
+the complete sorted connector/profile governance census, including empty arrays.
+Existing CLI flags/signing domains remain unchanged. Schema1 cannot prove current
+governance for a profile-bearing target. Reconciliation preserves unrelated
+connector fields and topology originals, imports valid signed history extensions
+and records exact topology counters in the existing evidence receipt. Source/site/
+identity/observer conflicts refuse; no normal-operation release is supported.
+Older complete backups require matching-release isolation and a separately
+reviewed upgrade with verified backup/recovery;032 has no destructive downgrade.
+
 ROADMAP-PHYSICAL-007 / [ADR-034](decisions/PHYSICAL_RECOVERY_PROOFS.md).
 The existing `nocctl` captures signed physical bases, publishes and extracts
 encrypted archives, and captures signed proofs over separately restored targets.
 Archive commands write new protected staging files; operators control later
-server startup and isolation. No command promotes a server, reconciles current
-authority or releases quarantine. Full current-authority/content/holds/physical
+server startup and isolation. `physical-quarantine` admits an already promoted
+signed inspection clone into durable quarantine. `physical-reconcile` applies
+the complete signed workspace access/evidence cohort while retaining quarantine.
+No command promotes a server or releases quarantine. Full current-authority/content/holds/physical
 review remains in progress; [logical recovery admission](BACKUP_AND_RESTORE_PROOFS.md) retains
 its distinct database/cluster contract.
 
@@ -315,3 +328,182 @@ valid signed observations outside authenticated publication bounds fail.
 Subsequent physical review must re-authenticate all carried source artifacts and
 perform the [fresh physical review](decisions/PHYSICAL_RECOVERY_REVIEW.md).
 That review/transaction integration remains unfinished.
+
+
+## Publication and current-checkpoint-bound quarantine
+
+`nocctl physical-quarantine` is a commissioning mutation. Production execution
+requires explicit approval under the root engineering instructions. Prepare the
+protected request and independently reviewed latest authorities first. Keep
+application/ingress/paging isolated; arrange source fencing independently.
+Promotion is an operator-controlled prerequisite and is never performed by this
+command. Preserve the signed pre-quarantine inspection's exact local directory,
+endpoint and postmaster generation; restarting that clone invalidates admission.
+
+The private schema1 `noc.physical-quarantine-request` contains:
+
+- `publication`: the complete schema1 `noc.physical-admission-request` documented
+  above, including four independently pinned manifest/key/digest origins and
+  the actual retained ciphertext/inventory/reference/inspection log paths.
+- `installation`: `{ "manifest": "/protected/current/installation.json",
+  "public_key": "/protected/current/installation-public.pem",
+  "expected_sha256": "INDEPENDENT_CURRENT_INSTALLATION_DIGEST" }`.
+- `checkpoints`: one object per current workspace, each with `workspace_id`,
+  `manifest`, `public_key` and `expected_sha256`. The independently signed
+  current installation must bind every checkpoint's exact raw digest/key,
+  installation/workspace/name/state/version/clocks/capture/cursor. Missing,
+  additional or duplicate domains are refused. Protect custody of the actual
+  latest checkpoints; a signature or timestamp alone does not prove recency.
+- `reason`: an accountable, nonempty reason of at most4000 bytes.
+
+All paths are canonical absolute private files, including the connection URL;
+protect the request as0600 and its output directory as0700. The request has a
+1MiB limit, each checkpoint retains its16MiB limit, the complete cohort is at
+most64MiB/1000 workspaces. This is a format description, not executable authority.
+
+```bash
+./bin/nocctl physical-quarantine   --request /protected/review/physical-quarantine-request.json   --connection-file /protected/credentials/promoted-inspection-url   --output /protected/review/committed-physical-quarantine.json
+```
+
+Authentication and complete cohort binding precede loading credentials. Retained
+publication bytes and both log prefixes are rechecked before connecting. The
+local server must be the exact promoted inspection clone with the same kernel
+boot/PID/start ticks, directory device/inode, independent start clocks, database,
+system ID, version and original replay end. The installation gate is locked
+before the complete schema/data/census comparison in READ COMMITTED, after the
+migration interlock. A normal writer completing during that wait is visible to
+comparison. Quarantine, current/publication binding and one physical admission
+audit per workspace commit under that same exclusive gate.
+
+The existing gate receipt carries `physical_admission` with kind
+`noc.physical-quarantine-binding`, the four publication hashes, current installation
+manifest hash and exact sorted checkpoint cohort. No schema migration or runtime
+permission grant is added. The ordinary quarantine/audit/session/credential/job/
+paging/workspace contracts remain. Retries require the same origins, unchanged
+host generation and intact gate/receipt/audit linkage, and return the committed
+receipt without claiming a new original-row review. A different current manifest
+cannot reuse an earlier binding, even when both signatures are valid.
+
+A refused admission rolls back quarantine and its audit. A later failed access,
+evidence or original-row review leaves the committed installation quarantined.
+If COMMIT fails, inspect the gate before retrying; its outcome may be ambiguous.
+If writing the private output fails after COMMIT, quarantine stays committed:
+inspect it and retry with a new output path. Existing outputs never overwrite.
+This phase proves pre-quarantine content admission only. The complete fresh
+physical review of all current restrictions/holds/deletion provenance and every
+original row remains required. No receipt authorizes operational release.
+
+## Complete workspace access and evidence phases
+
+`nocctl physical-reconcile` consumes the same complete private physical-quarantine
+request and connection profile. It commits or retries the physical quarantine,
+then applies each workspace's carried current checkpoint through the existing
+serializable restrictive-access and retention/evidence import transactions.
+Production execution requires explicit approval. It never promotes a server or
+releases normal operation.
+
+```bash
+./bin/nocctl physical-reconcile \
+  --request /protected/review/physical-quarantine-request.json \
+  --connection-file /protected/credentials/promoted-inspection-url \
+  --output /protected/review/physical-reconciliation-result.json
+```
+
+Every transaction locks the installation gate, compares the exact committed
+physical receipt and rechecks its relational identity/clock and per-workspace
+admission/quarantine audits before inspecting or changing workspace authority.
+The complete workspace/checkpoint census must contain every current domain
+exactly once; the selected signed checkpoint must belong to that cohort. Changed
+audit content, actor, resource or cardinality fails closed even when receipt bytes
+are unchanged. The existing `recovery-access` and `recovery-evidence` consumers
+also enforce these checks for physical gates, including retries. Removing the
+physical binding cannot downgrade a gate with retained physical admission audits
+to the logical path. Existing purely logical recoveries retain their contracts.
+
+The private schema1 `noc.physical-reconciliation-result` contains the original
+quarantine receipt and committed access/evidence receipts in sorted workspace
+order. `reconciliation_completed=true` means those phases committed; it does not
+certify current contents, originals, independent custody or service recovery.
+Every result retains `fresh_review_required=true` and `release_supported=false`.
+
+If a later phase fails, the command exits nonzero and writes incomplete progress
+when quarantine is known to have committed. `failed_workspace`/`failed_phase`
+identify the failure; previously committed receipts remain. A failed or ambiguous
+COMMIT is not represented as a committed phase. Inspect the actual gate and
+receipts before retrying with the same authorities and a new private output.
+Do not supply a different current manifest to an already-bound recovery.
+Existing outputs are refused before mutation. Output failure cannot undo earlier
+commits. Full fresh original/reference/current-authority review remains required.
+
+## Read-only original/reference review
+
+After complete reconciliation, keep the original reference paused and isolated
+in its independently signed directory/process. It must remain byte-equivalent
+to the original signed complete snapshot. Use the same independently current
+authority request; supply separate private target/reference connections.
+
+```bash
+./bin/nocctl physical-review \
+  --request /protected/review/physical-quarantine-request.json \
+  --connection-file /protected/credentials/promoted-inspection-url \
+  --reference-connection-file /protected/credentials/paused-reference-url \
+  --output /protected/review/physical-review-source.json
+
+# After the independent reviewer examines the actual source and origins:
+./bin/nocctl physical-review-seal \
+  --request /protected/review/physical-quarantine-request.json \
+  --source /protected/review/physical-review-source.json \
+  --key /offline/physical-review-private.pem \
+  --output /protected/review/physical-review-manifest.json
+
+./bin/nocctl physical-review-verify \
+  --request /protected/review/physical-quarantine-request.json \
+  --manifest /protected/review/physical-review-manifest.json \
+  --key /trust/physical-review-public.pem \
+  --expected-sha256 '<independently-recorded-review-digest>' \
+  --output /protected/review/physical-review-verified.json
+
+./bin/nocctl physical-review-check \
+  --request /protected/review/physical-quarantine-request.json \
+  --manifest /protected/review/physical-review-manifest.json \
+  --key /trust/physical-review-public.pem \
+  --expected-sha256 '<independently-recorded-review-digest>' \
+  --connection-file /protected/credentials/promoted-inspection-url \
+  --reference-connection-file /protected/credentials/paused-reference-url \
+  --output /protected/review/physical-review-fresh.json
+```
+
+The schema1 physical review source/manifest remains separate from logical
+backup/restore proofs. Capture and fresh checking inspect actual complete rows,
+current authority, receipts, controls, compaction and original prefixes in the
+same snapshots as reference validation; signatures alone cannot replace those
+reads. Offline sealing/verification reauthenticate every origin/checkpoint and
+retained artifact but do not connect or repeat live inspection. Fresh checking
+also requires unchanged signed gate, current data, prefixes and workspace census.
+
+Fresh checking returns an unsigned schema1 `noc.physical-recovery-review-check`
+observation with `review_sha256`, recovery/installation identities, a distinct
+`observation_id`, actual `checked_at`/`checked_by`, `target_snapshot_matches=true`
+and `release_supported=false`. It no longer returns the historical source's
+capture clock as if it were this check's clock. Offline verify still returns the
+authenticated source; signed source/manifest formats are unchanged. Consumers
+of the earlier development fresh-check output must switch to these explicit
+check fields; retained older outputs keep their original capture semantics.
+
+Every failure exits nonzero, publishes no successful review and leaves quarantine
+and earlier committed phases intact. Existing outputs/aliases/public credentials
+are refused. Unknown original fields must survive; a checkpoint that omits an
+original field cannot authorize its removal. Timestamp normalization applies to
+physical PostgreSQL columns, while original notification JSON clocks retain their
+serialized quarantine offset. No automatic promotion, content merge or release
+is supported. The report distinguishes component newer-control tests from the
+complete actual physical newer-hold/ledger acceptance still required.
+
+The current evidence importer refuses unknown original policy/hold/run JSON keys,
+including null-valued keys, before imports or compaction in the Go commissioning
+transaction. Preserve those originals and commission a compatible migrated
+preservation contract; omission from the signed projection does not authorize
+deletion. This guard does not add unknown-key reconciliation or change the trusted
+SQL function. Appended audit/lifecycle clocks must match their relational phase
+cohort; receipt JSON and gate clocks use a distinct SQL clock and retain their
+existing ordering checks.

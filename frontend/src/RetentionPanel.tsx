@@ -68,7 +68,7 @@ export function RetentionPanel({ base, csrf, userId, canAdminister, refreshKey }
   const memberName = (id?: string) => administrators.find((m) => m.id === id)?.name || id || "Unassigned";
   return <section className="retention-console" aria-label="Evidence retention controls">
     <div className="retention-status">
-      <div><span className="eyebrow">LOCAL EVIDENCE CONTROL</span><h2>Preserve first. Review every cleanup.</h2><p>Legal holds stay active until a different administrator approves release. Cleanup preserves live records and source replay evidence.</p></div>
+      <div><span className="eyebrow">Local evidence control</span><h2>Preserve first. Review every cleanup.</h2><p>Legal holds stay active until a different administrator approves release. Cleanup preserves live records and source replay evidence.</p></div>
       <dl className="detail-facts"><div><dt>Workspace</dt><dd>{status?.workspace_state || "Reading…"}</dd></div><div><dt>Archive retention floor</dt><dd>{status?.retention_until ? dateLabel(status.retention_until, true) : "No archive floor"}</dd></div><div><dt>Current reviewed policy</dt><dd>{status?.policy?.name || "No approved policy"}</dd></div></dl>
     </div>
     <p className="context-note">Cleanup currently covers inventory batch bodies. Monitoring, operational and audit evidence remain retained. Workspace removal and restore-time ledger reapplication require further implementation.</p>

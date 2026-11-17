@@ -16,6 +16,9 @@ func ReconciledMetadata(v Verified, t Target, membershipEnabled map[string]bool)
 	if t.InstallationID != p.InstallationID || t.DatabaseSchema != dbschema.Current || t.WorkspaceID != p.Workspace.ID || t.Cursor < 0 || t.Cursor > p.SourceCursor || (t.WorkspaceState != "suspended" && t.WorkspaceState != "archived") {
 		return fmt.Errorf("current recovery target identity/cursor/state differs")
 	}
+	if err := reconciledTopology(p, t); err != nil {
+		return err
+	}
 	for _, pair := range [][2][]Record{{p.Policies, t.Policies}, {p.Holds, t.Holds}, {p.Runs, t.Runs}, {p.History, t.History}, {p.Ledger, t.Ledger}} {
 		a, e1 := reconciledRecords(pair[0])
 		b, e2 := reconciledRecords(pair[1])

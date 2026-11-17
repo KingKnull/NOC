@@ -1,3 +1,4 @@
+import { writeFileSync, mkdirSync } from "node:fs";
 import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { navigation } from "../src/navigation";
@@ -133,6 +134,15 @@ for (const destination of navigation.filter(d => !typeBaseline || typeScreens.ha
     const errors: string[] = [], failedFonts: string[] = [];
     page.on("pageerror", error => errors.push(error.message));
     page.on("response", response => { if (response.url().includes("/fonts/") && !response.ok()) failedFonts.push(response.url()); });
+    await page.addInitScript(() => {
+      const w = window as Window & { typographyCLS: number };
+      w.typographyCLS = 0;
+      new PerformanceObserver(list => list.getEntries().forEach(entry => {
+        const shift = entry as PerformanceEntry & { hadRecentInput: boolean; value: number };
+        if (!shift.hadRecentInput) w.typographyCLS += shift.value;
+      })).observe({ type: "layout-shift", buffered: true });
+    });
+    const observations: unknown[] = [];
     await dashboardFixture(page);
     // Whole-workspace admin also exercises the actual retention destination.
     await page.route("**/api/v1/me", route => route.fulfill({ json: { id: actor, username: "fixture", name: "Typography fixture reviewer", csrf_token: "fixture", workspaces: [{ id: workspace, name: "Typography audit fixture", role: "admin", sites: null, state: "active" }] } }));
@@ -153,6 +163,12 @@ for (const destination of navigation.filter(d => !typeBaseline || typeScreens.ha
           const tiny = await page.locator("main").evaluate(el => [...el.querySelectorAll("*")].filter(n => n.childNodes.length && [...n.childNodes].some(c => c.nodeType === Node.TEXT_NODE && c.textContent?.trim()) && n.getBoundingClientRect().width > 0 && parseFloat(getComputedStyle(n).fontSize) < 11).map(n => n.className));
           expect(tiny).toEqual([]);
         }
+        observations.push(await page.evaluate(() => ({
+          theme: document.querySelector(".app-shell")?.className, width: innerWidth,
+          cls: (window as Window & { typographyCLS: number }).typographyCLS,
+          fontRequests: performance.getEntriesByType("resource").filter(e => e.name.includes("/fonts/")).map(e => e.name.split("/").at(-1)),
+          headings: [...document.querySelectorAll("main h1, main h2, main h3")].map(el => ({ text: el.textContent, size: getComputedStyle(el).fontSize, weight: getComputedStyle(el).fontWeight })),
+        })));
         if (typeScreens.has(destination.id)) await page.screenshot({ path: `${typeDir}/${typeBaseline ? "before" : "after"}/${destination.id}-${theme}-${width}.png`, fullPage: true });
       }
       if (!typeBaseline) {
@@ -160,6 +176,8 @@ for (const destination of navigation.filter(d => !typeBaseline || typeScreens.ha
         expect(a11y.violations).toEqual([]);
       }
     }
+    mkdirSync(`${typeDir}/measurements`, { recursive: true });
+    writeFileSync(`${typeDir}/measurements/${destination.id}.json`, JSON.stringify(observations, null, 2));
     expect(errors).toEqual([]); expect(failedFonts).toEqual([]);
   });
 }

@@ -58,6 +58,18 @@ test("log explorer executes scoped queries, escapes events and handles original 
   const calls = await installation(page);
   await page.getByRole("button", { name: "Log explorer", exact: true }).click();
   await expect(page.getByText("1 matching events · 5 ms · query complete")).toBeVisible();
+  await expect(page.locator('.log-events-table td[data-field="message"] .log-message-button')).toHaveCSS("font-family", /JetBrains Mono/);
+  await expect(page.locator('.log-events-table td[data-field="message"] .log-message-button')).toHaveCSS("font-size", "12px");
+  for (const theme of ["dark", "light"]) {
+    if (theme === "light") await page.getByRole("button", { name: /Switch theme/ }).click();
+    for (const [width, height] of [[1366,768], [1920,1080], [2560,1440]]) {
+      await page.setViewportSize({width,height});
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+      await page.screenshot({path:`../artifacts/typography-20261116/after/logs-populated-${theme}-${width}.png`,fullPage:true});
+    }
+    const result = await new AxeBuilder({page}).analyze();
+    expect(result.violations).toEqual([]);
+  }
   calls.length = 0; // The default explorer query has already completed.
   await page.getByLabel("AETHER query", { exact: true }).fill("application:sshd");
   await page.getByRole("button", { name: "Filter hostname: linux01", exact: true }).click();
@@ -66,6 +78,8 @@ test("log explorer executes scoped queries, escapes events and handles original 
   expect(new URL(`https://fixture${search?.path}`).searchParams.get("q")).toBe('(application:sshd) AND hostname:"linux01"');
   await page.getByRole("button", { name: event.message, exact: true }).click();
   await expect(page.getByRole("heading", { name: "Event detail" })).toBeVisible();
+  await expect(page.locator(".log-event-facts .technical-value").filter({ hasText: eventID })).toHaveCSS("font-family", /JetBrains Mono/);
+  await expect(page.locator(".log-event-facts .technical-value").filter({ hasText: eventID })).toHaveCSS("direction", "ltr");
   expect(await page.evaluate(() => (window as unknown as { pwned?: boolean }).pwned)).toBeUndefined();
   await page.getByRole("button", { name: "Load authorized original" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "Original evidence access revoked." })).toBeVisible();
@@ -97,6 +111,64 @@ test("automatic explorer updates slide relative windows and pause for historical
   await expect(page.getByText(/Automatic updates paused/)).toBeVisible();
   await page.clock.runFor(20_100);
   expect(calls.filter(c => c.path.includes('/logs/search?')).length).toBe(2);
+});
+
+test("log keyboard detail close and Escape restore the opening event control", async ({ page }) => {
+  await installation(page);
+  await page.getByLabel("Auto refresh · 10 seconds").uncheck();
+  const origin = page.getByRole("button", { name: `Open event ${eventID}`, exact: true });
+  const close = page.getByRole("button", { name: "Close event detail", exact: true });
+  await origin.focus(); await origin.press("Enter");
+  await expect(close).toBeFocused();
+  await close.press("Escape");
+  await expect(page.getByRole("complementary", { name: "Log event details" })).toHaveCount(0);
+  await expect(origin).toBeFocused();
+  await origin.press("Enter");
+  await expect(close).toBeFocused();
+  await close.press("Enter");
+  await expect(origin).toBeFocused();
+});
+
+test("log keyboard scrolling exposes a named region and contained focus indicator", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await installation(page);
+  const region = page.getByRole("region", { name: "Log event results · scroll to view all columns", exact: true });
+  await expect(region).toHaveAttribute("tabindex", "0");
+  await region.focus(); await expect(region).toBeFocused();
+  const before = await region.evaluate(node => node.scrollLeft);
+  await region.press("ArrowRight");
+  await expect.poll(() => region.evaluate(node => node.scrollLeft)).toBeGreaterThan(before);
+  const focus = await region.evaluate(node => { const s = getComputedStyle(node); return { style: s.outlineStyle, width: parseFloat(s.outlineWidth), offset: parseFloat(s.outlineOffset) }; });
+  expect(focus.style).toBe("solid"); expect(focus.width).toBeGreaterThanOrEqual(2); expect(focus.offset).toBeLessThanOrEqual(0);
+});
+
+test("log keyboard detail close falls back to the query when its source row disappears", async ({ page }) => {
+  await installation(page);
+  await page.getByLabel("Auto refresh · 10 seconds").uncheck();
+  const origin = page.getByRole("button", { name: `Open event ${eventID}`, exact: true });
+  await origin.focus(); await origin.press("Enter");
+  await expect(page.getByRole("button", { name: "Close event detail", exact: true })).toBeFocused();
+  await page.route("**/logs/search?*", route => route.fulfill({ json: { events: [], count: 0, count_exact: true, complete: true, as_of: event.received_timestamp, duration_ms: 5 } }));
+  await page.getByRole("button", { name: "Refresh", exact: true }).click();
+  await expect(page.locator(".log-events-table tbody tr")).toHaveCount(0);
+  await page.getByRole("button", { name: "Close event detail", exact: true }).click();
+  await expect(page.getByLabel("AETHER query", { exact: true })).toBeFocused();
+});
+
+test("log keyboard query replacement restores a visible control while new results are pending", async ({ page }) => {
+  await installation(page);
+  await page.getByLabel("Auto refresh · 10 seconds").uncheck();
+  const origin = page.getByRole("button", { name: `Open event ${eventID}`, exact: true });
+  await origin.focus(); await origin.press("Enter");
+  let release!: () => void;
+  const pending = new Promise<void>(resolve => { release = resolve; });
+  await page.route("**/logs/search?*", async route => { await pending; await route.fulfill({ json: { events: [], count: 0, count_exact: true, complete: true, as_of: event.received_timestamp, duration_ms: 5 } }); });
+  const query = page.getByLabel("AETHER query", { exact: true });
+  await query.fill("severity:debug");
+  await page.getByRole("button", { name: "Search stored logs", exact: true }).click();
+  await expect(page.getByRole("complementary", { name: "Log event details" })).toHaveCount(0);
+  await expect(query).toBeFocused();
+  release();
 });
 
 test("background updates keep log rows and edited controls mounted without page navigation", async ({ page }) => {

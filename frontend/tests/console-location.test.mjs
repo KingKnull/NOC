@@ -54,12 +54,13 @@ test("unreadable workspace and hostile lookup fields cannot restore foreign inve
 
 test("eight primary modes retain dashboard and contextual destinations exactly once", () => {
   assert.deepEqual(navigationModes.map((mode) => mode.label), ["Command center", "Alerts", "Incidents", "Services", "Infrastructure", "Response", "Knowledge", "Administration"]);
-  assert.equal(navigation.length, 30);
+  assert.equal(navigation.length, 31);
   assert.equal(new Set(navigation.map((item) => item.id)).size, navigation.length);
   assert.equal(modeFor("notifications").id, "response");
   assert.equal(modeFor("policies").id, "administration");
   assert.equal(modeFor("inventory_candidates").id, "assets");
   assert.equal(modeFor("logs").id, "assets");
+  assert.equal(modeFor("topology").id, "assets");
   for (const view of ["dashboards", "service_dashboard", "collection_dashboard", "response_dashboard", "infrastructure", "custom_dashboards"]) assert.equal(modeFor(view).id, "command");
   assert.equal(visibleDestinations(navigation, members[0]).some((item) => item.id === "retention"), false);
   assert.equal(visibleDestinations(navigation, { ...members[0], role: "admin", sites: [] }).some((item) => item.id === "retention"), true);

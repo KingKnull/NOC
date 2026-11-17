@@ -35,7 +35,17 @@ func TestPhysicalWALLiveEncryptedBaseTimeNameTargetsCorruptionAndQuarantine(t *t
 	if os.Getenv("NOC_TEST_PITR") != "disposable-lab" {
 		t.Skip("explicit private physical-WAL launcher absent")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 7*time.Minute)
+	// Four separately restored targets now each repeat authenticated quarantine,
+	// real gate-wait, CLI retry and receipt/audit tamper checks. This is the total
+	// disposable fixture budget; individual admission/lock budgets stay bounded.
+	budget := 12 * time.Minute
+	// Complete review adds four full-artifact hash/signature/capture/check
+	// cycles per physical target. This is an explicit total lab budget only;
+	// application, lock, connection and individual commissioning limits stay.
+	if os.Getenv("NOC_TEST_PHYSICAL_ORIGINAL_REVIEW") == "disposable-lab" {
+		budget = 20 * time.Minute
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), budget)
 	defer cancel()
 	activeTest := t
 	check := func(err error) {
@@ -213,6 +223,7 @@ func TestPhysicalWALLiveEncryptedBaseTimeNameTargetsCorruptionAndQuarantine(t *t
 		execSQL(source, "INSERT INTO connectors(workspace_id,id,data,version) VALUES($1,$2,'{\"name\":\"PITR SQL fixture connector\",\"site\":\"East\"}',1)", ws, connector)
 		execSQL(source, "INSERT INTO connector_credentials(connector_id,workspace_id,token_hash) VALUES($1,$2,$3)", connector, ws, evidence.Hash([]byte("disposable fixture credential "+ws)))
 	}
+	topologyOriginals := seedTopologyBackupHistory(t, ctx, source, workspaces[0])
 	execSQL(source, "INSERT INTO sessions(token_hash,user_id,csrf,expires_at) VALUES($1,$2,'PITR fixture CSRF',clock_timestamp()+interval '1 hour')", evidence.Hash([]byte("disposable session fixture")), owner)
 	runtimeName := "noc_pitr_runtime_" + hex.EncodeToString(suffix[:])
 	runtimeRole := pgx.Identifier{runtimeName}.Sanitize()
@@ -266,7 +277,7 @@ func TestPhysicalWALLiveEncryptedBaseTimeNameTargetsCorruptionAndQuarantine(t *t
 		check(err)
 		migration, err := migrator.Begin(ctx)
 		check(err)
-		_, err = migration.Exec(ctx, "UPDATE schema_migrations SET version=31 WHERE version=30")
+		_, err = migration.Exec(ctx, "UPDATE schema_migrations SET version=$1 WHERE version=$2", dbschema.Current+1, dbschema.Current)
 		check(err)
 		admissionCtx, admissionCancel := context.WithTimeout(ctx, 10*time.Second)
 		admissionDone := make(chan error, 1)
@@ -295,8 +306,9 @@ func TestPhysicalWALLiveEncryptedBaseTimeNameTargetsCorruptionAndQuarantine(t *t
 		check(migrator.Close(ctx))
 		admissionErr := <-admissionDone
 		admissionCancel()
-		execSQL(source, "UPDATE schema_migrations SET version=30 WHERE version=31")
-		if admissionErr == nil || !strings.Contains(admissionErr.Error(), "schema 030") {
+		_, err = source.Exec(ctx, "UPDATE schema_migrations SET version=$1 WHERE version=$2", dbschema.Current, dbschema.Current+1)
+		check(err)
+		if admissionErr == nil || !strings.Contains(admissionErr.Error(), fmt.Sprintf("schema %03d", dbschema.Current)) {
 			t.Fatal("migration committed during lock wait was not denied by fresh admission", admissionErr)
 		}
 		for _, p := range []string{deniedBase, deniedBase + ".tar.partial", deniedBase + ".source.json"} {
@@ -832,6 +844,7 @@ func TestPhysicalWALLiveEncryptedBaseTimeNameTargetsCorruptionAndQuarantine(t *t
 			if !reflect.DeepEqual(actual, tc.want) {
 				t.Fatal("actual recovered full schema/rows differ from declared committed target")
 			}
+			topologyOriginals.checkRestored(t, ctx, target)
 			var recoveredCluster string
 			check(target.QueryRow(ctx, "SELECT system_identifier::text FROM pg_control_system()").Scan(&recoveredCluster))
 			if recoveredCluster != cluster {
@@ -1174,8 +1187,10 @@ func TestPhysicalWALLiveEncryptedBaseTimeNameTargetsCorruptionAndQuarantine(t *t
 					if !settings.ArchivePublication {
 						t.Fatal("physical quarantine lab requires authenticated archive publication")
 					}
-					qualifyPhysicalQuarantine(activeTest, ctx, comparisonConn, comparisonDSN, settings.Evidence, tc.name,
+					currentGovernance := qualifyPhysicalQuarantine(activeTest, ctx, comparisonConn, comparisonDSN, settings.Evidence, tc.name, settings.CLI,
 						PhysicalAdmissionInputs{Base: productBase, Archive: archive, Reference: reference, Inspection: verifiedInspection}, proofFiles, comparisonFiles)
+					topologyOriginals.checkRestored(t, ctx, comparisonConn, currentGovernance)
+					stage("topology-"+tc.name+"-nonempty-originals-preserved", map[string]any{"schema": dbschema.Current, "nonempty_tables": []string{"topology_neighbor_batches", "topology_neighbor_links", "topology_graph_generations"}, "profile_definition_and_history_preserved": true, "after_physical_restore_quarantine_access_evidence": true, "signed_current_topology_governance_vector": true, "post_backup_governance_change": os.Getenv("NOC_TEST_PHYSICAL_RECONCILIATION") == "disposable-lab", "current_authority_is_explicit_fixture": true, "production_release": false})
 				}
 			}
 			if tc.name != "named" {
@@ -1241,6 +1256,7 @@ func TestPhysicalWALLiveEncryptedBaseTimeNameTargetsCorruptionAndQuarantine(t *t
 			if sessions != 0 || credentials != 0 {
 				t.Fatal("physical restore quarantine retained credentials/sessions")
 			}
+			topologyOriginals.checkRestored(t, ctx, target)
 			if _, err = runtime.Exec(ctx, "SELECT require_normal_installation()"); err == nil {
 				t.Fatal("quarantined physical runtime admitted")
 			}

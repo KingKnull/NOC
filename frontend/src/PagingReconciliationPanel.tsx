@@ -34,7 +34,7 @@ export function PagingReconciliationPanel({ entity, canEngineer, canApprove, act
     });
   };
   return <section className="paging-reconciliation-panel" aria-label="Reviewed fallback resend">
-    <header><span className="eyebrow">FALLBACK DELIVERY REVIEW</span><h3>Restore the paging path</h3></header>
+    <header><span className="eyebrow">Fallback delivery review</span><h3>Restore the paging path</h3></header>
     <p>A held final fallback can be resent after an independent review. The original page group and response deadline stay in place; the resend receives a separate delivery reference.</p>
     {entity.delivery_id && <div className="paging-delivery-reference"><span>Current delivery · revision {entity.delivery_revision}</span><code>{entity.delivery_id}</code></div>}
     {review ? <>

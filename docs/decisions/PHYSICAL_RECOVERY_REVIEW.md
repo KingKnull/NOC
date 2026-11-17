@@ -127,3 +127,135 @@ checkpoint/census, target/process, receipt/audit, original/unknown fields, lease
 and holds denied; unchanged retry/cleanup/quarantine persistence; actual gate-wait
 admission race. Same-host fixtures do not qualify independent human custody,
 commissioned estate, host/media/key loss, HA/fencing, capacity or production RPO/RTO.
+
+
+### Durable admission binding in the existing receipt —16 November2026
+
+The physical quarantine implementation retains schema1
+`noc.physical-quarantine-binding` as `physical_admission` inside the existing
+installation gate receipt, and emits one `recovery.physical_admitted` audit per
+workspace. Both commit with the ordinary quarantine function under the same
+exclusive gate. This supplies the persistent publication/current cohort fence
+without a new table or migration; it grants no runtime permission. Existing
+logical consumers retain their strict signed domains and quarantine remains.
+
+Binding fields are the recomputed four-origin publication check, independently
+signed current installation digest and sorted workspace/checkpoint raw digests.
+Credentials/keys/raw checkpoint bodies do not enter this binding. Later access/
+evidence receipts retain their complete raw signed checkpoint contracts. The
+physical retry verifies the nested binding plus relational gate/outer receipt/
+per-workspace audit linkage and live host generation; it returns the original
+receipt without asserting fresh transformed-content correctness. Full physical
+review must still carry/authenticate every origin/checkpoint and prove every
+permitted transformation. A receipt binding alone cannot close that review gate.
+
+Production rollout/operations are not approved. Rollback removes these new
+consumers, preserves nested receipt/audit data and quarantine, and retains all
+reference/publication/current authorities. No normal-operation release path is
+introduced. Verification/qualification follows the existing physical report.
+
+### Current authority phases —17 November 2026
+
+The [reconciliation implementation](../../backend/internal/platform/physical_recovery.go)
+and [plan](../plans/ROADMAP-PHYSICAL-RECONCILIATION.md) reuse the existing
+serializable access/evidence transactions. After their exclusive gate lock,
+each physical call compares the exact committed receipt and selected checkpoint
+cohort before any write or retry. Existing logical callers also honor that cohort
+when the actual gate carries physical admission; purely logical gates retain
+their original proof and transaction contracts. This closes the alternate
+non-initial-workspace checkpoint path without introducing logical-domain
+conversion, tables, permissions or new services.
+
+Workspace phases remain separate durable commits. The new commissioning command
+returns known committed progress on a later failure, exits nonzero and preserves
+quarantine. A complete phase result requires fresh original/current-authority
+review and cannot release operation. No untested newer physical holds/ledger or
+unknown-field transformation is claimed by this integration; those acceptance
+requirements above remain. Production approval and rollback conditions are
+unchanged.
+
+### Shared transaction-local gate and audit validator — 17 November 2026
+
+The current-authority fence includes relational recovery/installation/initial
+workspace/checkpoint/clock and complete per-workspace admission/quarantine audit
+linkage, beyond equality of receipt JSON. A shared recovery validator is called
+by quarantine retry and both serializable reconciliation transactions under their
+exclusive gate locks. It checks schema1/no-release metadata, complete unique
+workspace/checkpoint census, selected signed checkpoint and exact audit contents,
+actors, resource IDs and cardinality. Physical admission audits also prevent a
+removed nested binding from selecting the legacy logical path. Purely logical
+gates retain their original contracts. No new role, table, migration or API.
+
+This closes a reproduced same-owner SQL corruption/refusal gap; it does not
+protect against trusted host/database administrators rewriting all evidence.
+Full fresh original/reference/newer-control/unknown-field review remains open.
+The [reconciliation plan](../plans/ROADMAP-PHYSICAL-RECONCILIATION.md) records
+acceptance; the existing [report](../reports/ROADMAP-PHYSICAL-PROOFS.md) records
+actual evidence. Existing rollback and production-approval requirements apply.
+
+### Original-row comparison and separate proof commands — 17 November 2026
+
+The new read-only physical review uses complete original/current table hashes,
+original-baseline plan recomputation, exact row deltas and signed retention rows
+instead of converting a physical reference into a logical backup domain.
+Unknown original columns and unspecified control JSON fields survive expected
+row generation. Imported control/history/ledger identities and generated fields,
+original prefixes, exact append shape/linkage/cardinality and independent
+quarantine/import/compaction counts are checked. A supplied checkpoint cannot
+authorize erasing original unknown fields. Missing signed authority or failed
+original comparison leaves quarantine in place.
+
+The separate `noc.physical-recovery-review-source`/manifest carries authenticated
+origin/current cohort references, gate receipt hash, complete current data and
+workspace proofs, original/prefix census, fence and inspector clocks. The private
+authority request retains all independently signed raw origin/checkpoint files;
+offline seal/verify authenticate them again. Fresh checking reexecutes the
+actual paused original reference and promoted target identity/content comparison,
+then requires the signed current snapshot to remain exact. Offline signatures
+authenticate an assertion without replaying that database inspection.
+
+No table, migration, permission, service, dependency or operational-release path.
+The [plan](../plans/ROADMAP-PHYSICAL-RECONCILIATION.md#fresh-original-row-review--roadmap-physical-009)
+separates component newer-control/unknown-column tests, actual physical original
+review, and still-required combined newer physical hold/ledger acceptance. Existing
+production approval, rollback and independent qualification boundaries apply.
+
+### Unrepresented control JSON and transaction clocks — 17 November 2026
+
+Peer review found that the schema030 importer replaces a newer control's JSON
+with its signed projection. Unknown original keys can therefore be erased before
+the subsequent full-row review refuses the result. Until an explicitly migrated
+preservation contract exists, the gate-locked serializable Go evidence phase
+refuses original policy/hold/run JSON keys outside the signed schema before any
+import or compaction. Null-valued keys also require representation. This is a
+data-loss prevention guard, not support for reconciling such controls. The trusted
+SQL importer remains outside that Go guard; it has no runtime grant. Full unknown
+JSON preservation/reconciliation remains open and needs a migration, compatibility
+and recovery strategy. Existing unknown physical-column comparison is retained.
+
+Original-row review also requires exact transaction-clock linkage of appended
+audit/lifecycle records. Access and evidence audits match their relational
+receipt clocks; evidence lifecycle matches its receipt; all quarantine/admission
+audits and quarantine lifecycle share the quarantine transaction clock. SQL
+`DEFAULT now()` differs from the gate/receipt JSON's later `clock_timestamp()`;
+those different clocks cannot be compared for equality. Bounded ordering checks
+remain. Single-row clock corruption must be refused before sealing. This does
+not protect against a trusted administrator coherently rewriting all evidence.
+
+No schema/version, grant, API, service, dependency or release operation changes
+in this guard/comparison unit. Rollback would reopen the identified gaps; retain
+originals and quarantine. The task/report records actual verification and failed
+fixtures separately from these accepted implementation rules.
+
+### Distinct fresh-check observations
+
+The unsigned `noc.physical-recovery-review-check` result now retains the signed
+review digest, recovery/installation identity, actual new observation ID, check
+clock and inspector. Comparison normalizes only a copy's observation ID/capture
+clock; the completed check reports the actual live capture. It cannot release
+operations. Signed sources/manifests and offline verification remain unchanged.
+Consumers of the earlier development fresh-check source output must adopt the
+explicit check fields; historical outputs continue to mean their original
+capture. Failed live comparison publishes no result. Actual physical CLI check/
+tamper/refusal/resume must prove the new metadata before qualification. No
+database, grant or API migration is required.

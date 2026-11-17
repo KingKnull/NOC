@@ -1,6 +1,22 @@
 # Recovery evidence reconciliation
 
-14 November compatibility check: the current migration set ends at 021, while Go backup/recovery checks still require 020 and updated SQL gates require 021. The workflow below describes its original schema-020 scope and cannot qualify current-schema recovery. See the [compatibility blocker](RECOVERY_SCHEMA_COMPATIBILITY.md) before using these procedures.
+Current schema032 extension (17 November): checkpoint payload schema2 includes
+the complete signed connector/profile governance census. The existing
+`recovery-evidence` command imports only valid newer governance histories onto
+existing bound sources/observers, in the same quarantined retention transaction.
+Missing dependencies, newer/conflicting targets or changed original definitions
+fail closed. Schema2 receipts add `topology_connectors_updated`,
+`topology_profiles_imported` and `topology_history_entries_imported`; legacy
+schema1 bytes/receipts remain unchanged for topology-free recovery. Exact original
+connector fields and raw topology histories survive; no credential or operation
+is enabled. [Contract/rollback](decisions/TOPOLOGY_PROFILE_RECOVERY.md) and
+[schema compatibility](RECOVERY_SCHEMA_COMPATIBILITY.md) supersede the historical
+schema020 prerequisites below. Physical commissioning uses the
+[current operator procedure](PHYSICAL_RECOVERY_OPERATOR.md).
+
+Historical14 November compatibility finding: schema021 SQL and schema020 Go
+disagreed. That finding is preserved in the compatibility record; it is not a
+current source claim or instructions to migrate a present installation to020.
 
 Implementation 0.1.0 · schema 020 · partial F-044. The isolated recovery path now restores signed retention policies, holds, cleanup runs, history and deletion ledger, and reapplies exact historical inventory body compactions. The installation remains quarantined. **Independent operational release and complete backup/PITR verification are still required and are not implemented by this command.** See [quarantine and access](RECOVERY_QUARANTINE.md).
 

@@ -34,7 +34,7 @@ export function serviceDiagnosticsCurrent(value: ServiceDiagnostics, connector: 
 export function ServiceDiagnosticsView({ diagnostics, current = true }: { diagnostics: ServiceDiagnostics; current?: boolean }) {
   if (!serviceDiagnosticsWellFormed(diagnostics)) return <section className="service-diagnostics" role="alert">Service diagnostic evidence is malformed. Refresh the investigation.</section>;
   return <section className="service-diagnostics" aria-label={`Service diagnosis for ${diagnostics.asset_name}`}>
-    <header className="service-diagnostics-heading"><div><span className="eyebrow">SERVICE DIAGNOSIS</span><h3>{diagnostics.asset_name || "Monitored service path"}</h3></div><span>{diagnostics.site || "Collector site not recorded"}</span></header>
+    <header className="service-diagnostics-heading"><div><span className="eyebrow">Service diagnosis</span><h3>{diagnostics.asset_name || "Monitored service path"}</h3></div><span>{diagnostics.site || "Collector site not recorded"}</span></header>
     <p><bdi className="technical-value" dir="ltr">{diagnostics.settings.url}</bdi></p>
     <p className="measurement-copy">DNS resolver <bdi className="technical-value" dir="ltr">{diagnostics.settings.resolver}</bdi> · {diagnostics.settings.record_type} query. Connection, certificate and HTTPS probes use the collector’s system resolver.</p>
     {!current && <p role="status">Investigation context changed. Refresh before using these observations.</p>}

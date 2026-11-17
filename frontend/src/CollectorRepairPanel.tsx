@@ -76,7 +76,7 @@ function CollectorRepairContent({ connector, base, actorId, canEngineer, canAppr
     {error && <p role="alert">{error}</p>}
     {repair && <div className="context-note" role="status"><strong>{repair.admission_fenced ? "Telemetry admission is paused for repair" : repair.state === "post_release_streams_observed" ? "Post-release source streams were observed" : "Admission released; waiting for post-release source evidence"}</strong>
       <p>Local collector fencing, queue contents and device/service recovery remain unverified.</p>
-      {repair.released_at && <p>Released: {dateLabel(repair.released_at, true)}.</p>}
+      {repair.released_at && <p>Released: <bdi className="technical-value" dir="ltr">{dateLabel(repair.released_at, true)}</bdi>.</p>}
       {!bound && <p>The collection binding changed. Rebind and obtain a new plan approval before proceeding.</p>}
     </div>}
     {canEngineer && <label className="field">Review or action reason<textarea value={reason} maxLength={4000} onChange={(event) => setReason(event.target.value)} disabled={busy || submitting} /></label>}
@@ -97,7 +97,7 @@ function CollectorRepairContent({ connector, base, actorId, canEngineer, canAppr
       {savedPlan && <div className="context-note"><strong>Retained disposition proposal</strong><p>{savedPlan.quarantine_record_count} records proposed for quarantine; {savedPlan.replay_record_count} for reviewed replay. Custody reference: {savedPlan.custody_reference}. Counts and host evidence are operator reports.</p>
         {!proposalVerified && <p role="status">The retained plan has not been verified.</p>}
         {canApprove && actorId !== repair.proposal?.requested_by && bound && <button className="button" disabled={disabled || !proposalVerified} onClick={() => act("approve", { ...planBody, loss_acceptance: reason })}>Approve or renew the disposition review</button>}
-        {repair.approval && <p>Review expires: {dateLabel(repair.approval.expires_at, true)}. Approval does not execute quarantine or replay.</p>}
+        {repair.approval && <p>Review expires: <bdi className="technical-value" dir="ltr">{dateLabel(repair.approval.expires_at, true)}</bdi>. Approval does not execute quarantine or replay.</p>}
       </div>}
       {canEngineer && bound && proposalVerified && repair.approval && !repair.execution && <div className="coverage-form"><label className="field">Preserved execution report SHA256<input value={receipt} maxLength={64} onChange={(event) => setReceipt(event.target.value)} disabled={busy || submitting} /></label>
         <button className="button" disabled={disabled || !hash(receipt)} onClick={() => act("execution", { ...planBody, execution_sha256: receipt, execution_evidence: reason })}>Record the local execution report</button>

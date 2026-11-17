@@ -31,7 +31,7 @@ A functional task is complete when its stated behavior works through the applica
 
 ## Current work
 
-Execution preference: implementation only from the user’s latest instruction; new test writing and execution are deferred. Existing verification results remain historical and must not be treated as verification of subsequent changes.
+Historical preference for the earlier reporting/shared-view increment deferred test writing/execution. The current master-roadmap directive supersedes that preference and requires relevant verification; current scoped results are in task.md. Earlier verification never qualifies later source changes.
 
 - [x] Create this task file before new feature implementation; retain all 309 register IDs.
 - [x] REP-006 implementation: acknowledgement cohort API, exact intervals/durations, scoped metadata exports and console presentation are present. Full verification and installed qualification remain open.
@@ -761,9 +761,9 @@ Existing increments to verify before implementation: counter rates (DET-008) alr
 
   Prerequisites: NET-002, MON-002
 
-- [ ] **NET-004 — LLDP and CDP neighbor discovery** · missing · v1 · effort L
+- [ ] **NET-004 — LLDP and CDP neighbor discovery** · partial · v1 · effort L
 
-  Build: No neighbor acquisition or qualified chassis/port mapping.
+  Build: Governed normalized neighbors and bounded Linux passive LLDP/CDP acquisition with stable observer-scoped rows, protected durable exact HTTPS delivery and current-authority denials are implemented. Actual vendor/device estates, remote SNMP/MIB acquisition, kernel loss/fleet operations and production qualification remain open. [Executed bounded evidence](docs/reports/TOPOLOGY-NATIVE-INTEGRATION.md).
 
   Acceptance: Reconcile reciprocal and one-sided neighbor evidence; preserve age and conflicts without inventing links.
 
@@ -781,9 +781,9 @@ Existing increments to verify before implementation: counter rates (DET-008) alr
 
   Prerequisites: NET-004, NET-017
 
-- [ ] **NET-008 — Automatic network topology** · missing · v1 · effort XL
+- [ ] **NET-008 — Automatic network topology** · partial · v1 · effort XL
 
-  Build: Discovery observations are not reconciled into a qualified topology graph.
+  Build: Approved reported-neighbor graph generations, filters/list/detail/keyboard views, retained source/governance evidence and bounded passive producer integration are implemented. Complete ARP/FDB/interface/cable/circuit/VLAN/dependency discovery and commissioned automatic-topology acceptance remain open. [Current scope](docs/reports/TOPOLOGY-NATIVE-INTEGRATION.md).
 
   Acceptance: Build a reproducible graph from approved evidence; unknown links remain unknown and cycles are supported.
 
@@ -3908,3 +3908,182 @@ Implementation: IN_PROGRESS — frozen backend comparison implemented/run, produ
   reconciliation transactions. [Review format/transaction design](docs/decisions/PHYSICAL_RECOVERY_REVIEW.md)
   is accepted; its full implementation/qualification remain required. Full roadmap
   remains unfinished; no automatic release or logical-domain coercion.
+
+
+### DASH-UI-001 typography follow-up / UI-TYPE-002 — 16 November2026
+
+The historical failed lint record above is retained. The current starting source
+already passed the unchanged typography/29-font gate. UI-TYPE-002 now implements
+the requested enterprise typography across all30 destinations and passes build,
+223 frontend tests/zero skips, source/dist font/license checks and115 production-
+build browser tests/zero skips.180 workstation/theme observations,36 before/50
+after screenshots and140 unchanged inputs retain scope. Implementation
+`IMPLEMENTED`; verification `PASSED` in these scopes; qualification `UNQUALIFIED`
+for installed/production; blocker `NONE` for implementation. [Report](docs/reports/ENTERPRISE-TYPOGRAPHY.md)
+and [manifest](artifacts/typography-20261116/manifest.json) record failed attempts,
+contrast/reflow/ARIA corrections, legacy Arabic fallback and bundle warning.
+Next: independent installed operator/manual screen-reader review. This does not
+close missing topology/SLA/user-management capabilities or authorize deployment.
+
+
+### ENG-EVIDENCE-001 — unavailable historical catalogue evidence —17 November 2026
+
+Owner: AETHER-PRINCIPAL-001. Implementation: `NOT_STARTED` for recovering original
+artifact custody. Verification: `FAILED` — read-only
+`python3 scripts/generate-feature-register.py --check` exits1 because
+`artifacts/verification/telemetry-capacity-021.json` is absent on this mount.
+Qualification: `NOT_APPLICABLE` for evidence retrieval; no product gate changes.
+Blocker: original retained evidence/custody copy unavailable in repository
+`artifacts/`/`.local/`; later missing references have not yet been enumerated.
+Preserve source requirements and historical claims; do not create replacement
+bytes or weaken reference validation. Next executable action: recover the original
+artifact from actual custody and rerun the check; if unavailable, record that loss
+and qualify a new dated current-source capacity run with its own evidence.
+The master tracker's independent source census passes and does not substitute
+for the failed catalogue evidence check. Full roadmap aggregate remains open.
+
+### UI-TYPE-002 live acceptance prerequisites — 17 November2026
+
+Implementation: `IMPLEMENTED` for the shared typography and screenshot-discovered
+200% sidebar/counter reflow correction. Verification: `PASSED` for post-fix
+build/223 component/29 font checks/115 production-browser fixture tests and the
+real30-route/360 theme-size-scale/60 WCAG/48 focus empty/error observations;
+`PARTIAL` for populated operational-data acceptance. Qualification: `UNQUALIFIED`.
+Blocker: both authorized local workspaces have zero assets/collectors/alerts/
+incidents; the log store is unconfigured and returns503. No invented records or
+normal launcher restart was used to obtain a pass. Evidence: [live report](docs/reports/ENTERPRISE-TYPOGRAPHY.md#live-console-follow-up--17-november-2026)
+and [current source/commands/captures](artifacts/typography-live-20261117-manifest.json).
+Next: run the guarded review on already commissioned permitted records, then
+independent operator/screen-reader acceptance. Separate layout finding: the
+asynchronous command summary pushes the queue during startup (0.257907 on initial
+and cached-font repeat navigation; dominant0.246825 grid displacement). Stable
+loading geometry is `NOT_STARTED`/`NOT_RUN`/`UNQUALIFIED`, blocker `NONE`; resolve
+in a proportionate frontend loading-state follow-up without fabricating counts
+or changing authorization/data semantics. These records do not start roadmaps.
+
+
+### ROADMAP-PHYSICAL-009 — physical original/reference review continuation
+
+Separate physical capture/signature/fresh-check and exact original transformations
+are implemented; current source and component tests are in the
+[task registry](task.md#roadmap-physical-009--fresh-physical-original-row-review--17-november-2026).
+Frozen physical installed008 passed its bounded original/reference scope; final
+installed010 with exact phase clocks and distinct fresh-check output is pending.
+Combined actual newer physical control/hold/ledger qualification remains required. No parent DEP-012/G4 flag is
+completed from source presence, component clones, signatures or a partial run.
+Follow the [plan](docs/plans/ROADMAP-PHYSICAL-RECONCILIATION.md#fresh-original-row-review--roadmap-physical-009)
+and [handoff](planning/CODEX_HANDOFF.md). User authorized separate frontend,
+backend SSE and database runtime-admission agents; their scopes/evidence remain
+independent and are integrated by the primary engineer.
+
+
+### UI-TYPE-002 dependency — cached telemetry range boundaries — 17 November 2026
+
+Implementation: `NOT_STARTED` for a query-contract correction. Verification:
+`PASSED` for diagnosis in the owned actual-host typography lab; `NOT_RUN` for a
+fix. Qualification: `UNQUALIFIED`. Blocker: `NONE` for development; backend
+changes are outside the current typography brief.
+
+VictoriaMetrics cached range responses can begin before the exact requested
+interval. An observed 15-second evaluation grid returned 23:58:45 UTC for a
+requested start of 23:58:59.975 UTC,14.975 seconds outside the lower bound.
+The existing API timestamp fence correctly rejects the response as
+`telemetry_unavailable`/HTTP503. Authenticated metadata reads are current/200,
+and the real store contains33 CPU/one memory series; this is neither missing
+collection nor a site/identity or unsupported-collector fault. An identical
+read-only diagnostic with request-local `nocache=1` returned the exact requested
+bounds. No backend, store setting, validation criterion or sample was changed.
+
+Evidence: [diagnosis](artifacts/typography-acceptance-20261117-environment/telemetry-503-diagnosis-api.json),
+[raw summary](artifacts/typography-acceptance-20261117-environment/telemetry-503-diagnosis-raw-summary.json),
+[request-local cache diagnostic](artifacts/typography-acceptance-20261117-environment/telemetry-503-nocache-readonly-diagnosis.json).
+Next: within separately authorized telemetry query work, qualify cache/evaluation
+boundary semantics against the supported VictoriaMetrics version and retain
+strict workspace/asset/collector/time-window fences. Include populated histories,
+CPU/memory ranges, cache hits/misses and exact interval edge regressions. Current
+actual UI evidence retains503 states; no zero-resource-error or complete populated
+metric-grid acceptance is claimed. This finding does not start that backlog work.
+
+
+### Coordinated correctness and topology continuation — 17 November 2026
+
+User-authorized frontend/backend/database increments and independent evidence are
+recorded in [ROADMAP-TEAM-002](task.md#roadmap-team-002--scoped-subsystem-implementation-evidence).
+Import responses/retries/authority, current-session SSE transport, runtime role
+admission, pooled workspace isolation, original JSON pre-mutation refusal and
+phase-clock comparisons are implemented with their declared scoped verification.
+Frontend stream refresh recovery has current unit/browser evidence. None closes
+whole catalogue capabilities or installed/production gates.
+
+Latest dashboard inquiry was answered from source: command center/operational
+views, metrics and custom-dashboard UI exist; automatic topology remains missing.
+NET-003/004/005/008 retain their authoritative ARP/MAC, LLDP/CDP, link mapping and
+automatic topology meanings. The backend/database agents are inspecting the real
+observation-to-link prerequisite contract read-only while current frozen physical
+qualification finishes. No fabricated graph, IP-proximity inference or decorative
+topology page is accepted. Continue real acquisition/provenance/age/conflict/DB/
+RLS/API/graph integration in dependency order after the current safe unit.
+
+
+### UI-TYPE-002 full engineering continuation — 17 November 2026
+
+This supersedes the earlier open loading-geometry/empty-console prerequisites for
+frontend engineering. Implementation: `IMPLEMENTED`. Verification: `PASSED` for
+final227 frozen inputs/build/237 component/166 production-browser fixture tests/
+29 font checks,420 actual UI observations/70 scans/48 focus checks and peer11
+keyboard flows/32 scans/native005. Full operational acceptance remains `PARTIAL`:
+eight main/four peer telemetry503 responses are disclosed. Qualification:
+`UNQUALIFIED` for production and independent human acceptance.
+
+One actual host,112 real Telegraf output lines/all receipts indexed,100 returned
+logs and one labeled CPU threshold exercise support the local read-only UI review.
+No fleet/incident/service data were invented. Loading displacement falls to
+0.083096 first/0.095355 repeat; this is total guarded navigation displacement,
+not font or cache-isolated qualification. Source and final working dist match the
+frozen build. Scoped control/detail/IP/log-table/message/metric focus and contrast
+fixes close the screenshot/accessibility findings. Existing512-character previews
+retain full authorized event detail. Prior captures, sources and failures remain.
+
+Blocker: `NONE` for frontend implementation. Cached metric evaluation-boundary
+503 is the separately recorded dependency above; dense actual fleet/busy queue
+qualification remains unsupplied. Human operator/screen-reader worksheet12 tasks
+remain NOT_RUN because the user explicitly deferred participation. Next: preserve
+the [audit](docs/reports/ENTERPRISE-TYPOGRAPHY.md), [worksheet](docs/reports/ENTERPRISE-TYPOGRAPHY-ACCESSIBILITY.md)
+and [aggregate](artifacts/typography-acceptance-20261117-manifest.json), qualify
+telemetry query semantics within separately authorized work, then perform the
+human review later with representative permitted data. Owned lab cleanup is
+recorded; no backend product/schema/security/production change by this task.
+
+
+### Reported-neighbor topology implementation — 17 November 2026
+
+[NET-TOPOLOGY-001](task.md#net-topology-001--reported-neighbor-topology-vertical-slice)
+now implements the normalized approved-neighbor API/SQL/React slice. The graph,
+filters,paging,profile governance and original evidence controls use real
+workspace APIs and persistence; this supersedes earlier blanket graph/API absence
+statements for that bounded slice only.
+
+[Integrated results](docs/reports/TOPOLOGY-INTEGRATION.md) pass actual restricted
+PostgreSQL/HTTPS/browser,54 SQL races,8 encrypted logical-restore events,full
+backend/Python/frontend/browser regressions and build. Current physical003 independently passes
+all80-table/nonempty topology preservation,8 physical races/45 transaction events,
+current source/signatures and cleanup. Old/interrupted runs retain their limits.
+No full NET-004/005/008 checkbox is completed. Native LLDP/CDP acquisition,ARP/FDB,
+physical cables/circuits,complete history/impact and estates remain unfinished.
+Current signed profile authority/recovery is a local prerequisite before future
+operational recovery release. AI requirements remain retired under ADR-011.
+
+### Native acquisition reconciliation — NET-TOPOLOGY-003
+
+The preceding NET-TOPOLOGY-001 next-acquisition/profile-vector statements are
+historical. NET-TOPOLOGY-002 implements bounded signed schema032 profile governance
+recovery; NET-TOPOLOGY-003 implements finite read-only Linux packet acquisition,
+durable exact current-authority HTTPS delivery and truthful console originals.
+[Task/evidence](task.md#net-topology-003--native-passive-neighbor-acquisition)
+records implementation/verification/qualification independently. Actual isolated
+packet/API/PG/console acceptance and current check/test/build pass; no full
+NET-004/005/008 checkbox or release gate is completed. Editable catalogue source
+NET-004/NET-008 are partial; generated catalogue output remains blocked by missing
+historical evidence rather than invented replacements. Next local work is measured
+kernel-drop accounting, then approved read-only SNMP/MIB and further topology
+dependencies; actual estates and production remain unqualified.

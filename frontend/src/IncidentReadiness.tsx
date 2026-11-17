@@ -28,7 +28,7 @@ export function IncidentReadinessView({ readiness, retained, current }: { readin
     {!current && <p role="status">Previous response snapshot · reading current deadlines and recovery requirements.</p>}
     {retained && <p>Retained response commitments · historical deadlines, not active assignments.</p>}
     <div className={`response-deadline-rail ${commitments.overdue || commitments.invalid_deadlines ? "attention" : ""}`}>
-      <span className="eyebrow">NEXT KNOWN DEADLINE</span>
+      <span className="eyebrow">Next known deadline</span>
       {next ? <><strong>{next.name}</strong><time dateTime={next.due_at} title={next.due_at}>{commitmentDate(next.due_at)}</time><small>{next.owner.name || "No owner assigned"} · {retained ? "Historical deadline" : next.deadline_status === "overdue" ? "Deadline reached" : "Upcoming commitment"}</small></> : <strong>{commitments.total ? "No valid deadline recorded" : "No open commitment records"}</strong>}
       <dl className="response-deadline-counts"><div><dt>Overdue</dt><dd>{commitments.overdue}</dd></div><div><dt>Invalid deadlines</dt><dd>{commitments.invalid_deadlines}</dd></div><div><dt>Owners requiring review</dt><dd>{retained ? "Historical" : commitments.ineligible_owners}</dd></div></dl>
       {!commitments.scope_complete && <p>Your permitted commitments are shown. Full commitment scope requires an authorized reviewer.</p>}

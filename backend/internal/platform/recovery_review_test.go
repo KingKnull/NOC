@@ -342,13 +342,25 @@ func TestReviewUnchangedTablesExactCountsAndRetainedRows(t *testing.T) {
 }
 func TestReviewReceiptCountsCannotInventApplyScopeOrDeleteCensus(t *testing.T) {
 	a := Object{"evidence_reconciled": false, "memberships_revoked": 1, "memberships_restricted": 1}
-	e := Object{"controls_imported": 0, "history_entries_imported": 0, "ledger_entries_imported": 0, "batches_replayed": 0, "batches_absent": 0, "batches_already_compacted": 0, "items_compacted": 0}
+	e := Object{"controls_imported": 0, "history_entries_imported": 0, "ledger_entries_imported": 0, "batches_replayed": 0, "batches_absent": 0, "batches_already_compacted": 0, "items_compacted": 0, "topology_connectors_updated": 0, "topology_profiles_imported": 0, "topology_history_entries_imported": 0}
 	f := newFixture(t)
 	f.evidenceBaseline(t)
 	p := sourceResponse(t, f.keyed(retentionPath("checkpoints"), Object{"reason": "Receipt counts"}, 0, ID())).Payload
 	plan := evidence.Plan{Actions: []evidence.Action{{Kind: "revoke_membership"}, {Kind: "restrict_membership"}}}
 	if err := reviewReceiptCounts(a, e, plan, p); err != nil {
 		t.Fatal(err)
+	}
+	for _, field := range []string{"topology_connectors_updated", "topology_profiles_imported", "topology_history_entries_imported"} {
+		changed := Clone(e)
+		delete(changed, field)
+		if reviewReceiptCounts(a, changed, plan, p) == nil {
+			t.Fatal("omitted signed topology receipt census", field)
+		}
+		changed = Clone(e)
+		changed[field] = 1
+		if reviewReceiptCounts(a, changed, plan, p) == nil {
+			t.Fatal("invented topology import census", field)
+		}
 	}
 	for _, bad := range []any{nil, "0", -1, 0.5, 1e30} {
 		changed := Clone(e)

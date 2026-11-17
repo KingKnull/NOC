@@ -1,12 +1,138 @@
 # AETHER ATLAS — project-status index
 
-Updated: 16 November 2026. This is a navigation and continuity index, not a second implementation registry or a production certification. Read current source and the evidence relevant to the active task; historical summaries can lag ongoing development.
+Updated: 17 November 2026. This is a navigation and continuity index, not a second implementation registry or a production certification. Read current source and the evidence relevant to the active task; historical summaries can lag ongoing development.
 
 ## Engineering policy
 
 Root [AGENTS.md](../AGENTS.md) and the [Principal Engineer charter](PRINCIPAL-ENGINEER-SPEC.md) govern repository work. The product is strictly AI-free under [ADR-011](ARCHITECTURE_DECISIONS.md#adr-011--ai-free-product-and-principal-engineering-guidance). Prior optional AI feature IDs remain historical records and are excluded from implementation. One primary agent works within the current user-authorized task.
 
 ## Authoritative records and architecture entry points
+
+Current continuation: [NET-TOPOLOGY-003](../task.md#net-topology-003--native-passive-neighbor-acquisition)
+implements finite receive-only Linux LLDP/CDP acquisition, observer-scoped stable
+rows/latest withdrawals, protected durable exact HTTPS delivery and real topology
+original/intake views under [ADR-038](decisions/TOPOLOGY_NATIVE_CAPTURE.md).
+Scoped verification PASSED: actual isolated packet sockets/3 tests, actual API/
+restricted PostgreSQL/2 races, independent602 source/archive/13 artifact identities,
+current check/test/build, and actual normal/race console7 phases/22 reads each.
+NET-004/NET-008 source coverage is partial; device/fleet/loss/host-loss/production
+qualification remains UNQUALIFIED. [Evidence](reports/TOPOLOGY-NATIVE-INTEGRATION.md),
+[procedure](TOPOLOGY_NATIVE_CAPTURE.md), [handoff](../planning/CODEX_HANDOFF.md).
+Next local work: measured AF_PACKET kernel-drop/receive accounting and isolated
+saturation tests, then approved read-only SNMP/MIB acquisition. Historical complete
+capture/recovery labs below retain their frozen source scope and must not be rerun
+without a new justified change/failure. No production operation occurred.
+
+Previous continuation: [NET-TOPOLOGY-002](../task.md#net-topology-002--signed-profile-governance-recovery)
+implements the missing signed current-profile recovery vector under
+[ADR-037](decisions/TOPOLOGY_PROFILE_RECOVERY.md) and
+[the plan](plans/TOPOLOGY-PROFILE-RECOVERY.md). Payload schema2, additive032,
+same-transaction import and exact original-row review are IMPLEMENTED. Scoped
+verification PASSED:162 actual SQL races/8 logical-restore events,real HTTPS/React
+normal/race7 phases each,full backend2664 pass events/90 skips,Python443 tests/
+134 skips and vet. Physical001/independent verifier pass8 physical races/zero
+skips,45 SQL events,four target pairs/all80 tables/two workspaces,943.53s and
+574 sources/501 artifacts/34 signatures/16 prefixes with no source deltas or
+cleanup failures. It proves one explicitly signed synthetic later profile
+revocation per target pair,not independently latest-source custody.
+[Integrated evidence](reports/TOPOLOGY-RECOVERY-INTEGRATION.md).
+Next local work: native NET-004 read-only LLDP/CDP acquisition using the existing
+source/profile/credential boundaries. Existing schema031 results below
+remain historical evidence for their frozen sources. Normal recovery release,
+native discovery and production qualification remain open.
+
+Active next work: [NET-TOPOLOGY-001](../task.md#net-topology-001--reported-neighbor-topology-vertical-slice)
+implements real reported-neighbor admission, retained PostgreSQL links/generations
+and React topology/profile/governance views under [ADR-036](decisions/TOPOLOGY_NEIGHBOR_EVIDENCE.md)
+and [the accepted plan](plans/TOPOLOGY-NEIGHBORS.md). User explicitly requested
+subagents and asked about topology dashboards. Backend/database/frontend ownership
+and exact next checks are in [handoff](../planning/CODEX_HANDOFF.md). Implementation
+IMPLEMENTED for the bounded slice,verification PASSED for its declared scope,qualification UNQUALIFIED; no native acquisition,
+full automatic-topology or production claim. Existing inventory authority and
+schema030 evidence remain preserved. [Final integrated checks](reports/TOPOLOGY-INTEGRATION.md)
+pass actual restricted PostgreSQL/HTTPS/browser,54 SQL races,8 encrypted logical
+restore events,251 frontend units,183 full browser cases,full backend2625 pass
+events/77 skips,Python443 tests/136 skips and full build. Earlier approval/site/
+geometry/contrast/runner failures are retained. Current physical003 and its
+independent verifier pass8 physical races/45 transaction events,four target pairs/
+all80 tables,nonempty topology/profile preservation,566 source/501 artifact/
+34 signature/16 prefix checks and cleanup. Current source agrees. Physical002
+was interrupted/incomplete and physical001 covers frozen earlier DDL. Next local
+dependency: signed current-profile checkpoint/recovery authority; no normal
+recovery release or full automatic-topology qualification is claimed.
+
+17 November user-authorized frontend/backend/database increments: frontend
+fleet import validates whole response bindings, preserves exact retries and
+fences stale authority/session results; backend operational SSE rechecks current
+session/site authority and bounds transport; runtime PostgreSQL admission now
+rejects inherited/assumable administration/ownership/host/global-write powers.
+Separate actual pooled workspace isolation covers concurrent commits, blocking,
+rollback/error/cancel/reset and cross-scope denial. Reports:
+[import](reports/INVENTORY-IMPORT-RESPONSE-SAFETY.md),
+[stream](reports/OPERATIONAL-STREAM-HARDENING.md),
+[frontend stream](reports/OPERATIONAL-STREAM-FRONTEND.md),
+[admission](reports/RUNTIME-DATABASE-ADMISSION.md),
+[pool](reports/POOLED-WORKSPACE-ISOLATION.md).
+Their scoped tests pass with exact limitations; full catalogue capabilities and
+installed/production qualification stay open. Frontend sustained-stream refresh
+and CLOSED-stream recovery source is implemented with237 unit/15 browser passes;
+its165 captured/201 frozen inputs,277 artifacts and current scoped App/helper agreement independently verify. Earlier typography/inventory
+captures do not automatically qualify later shared frontend changes.
+
+[Recovery JSON/clock corrections](reports/RECOVERY-ORIGINAL-JSON-GUARD.md) pass135
+actual PG17.12/schema030 race events/zero skips/three repetitions plus vet,
+cleanup and independent verification. Retained old-code SQL reproduces actual
+unknown-key erasure; the Go evidence phase now refuses before mutation. Exact
+relational audit/lifecycle clocks are checked. Unknown-key reconciliation remains
+unsupported pending a migration; trusted SQL is outside this Go guard.
+Frozen physical installed008 independently passes four target pairs/all77 tables,
+eight race events/zero skips/980.04s and32 SQL events. Final physical installed010
+PASSED8 race events/zero skips/four targets/all77 tables/987.07s and45 actual
+SQL events. Independent555 source/497 artifact/34 signature/16 prefix verification
+and owned cleanup pass with no owned source deltas, including eight distinct
+unsigned actual check observations/digests. Full newer physical controls/holds/
+ledger/custody/DEP-012/G4 remain open.
+[Final aggregate](../artifacts/verification/physical-original-rows-20261117/summary-final.json).
+[Handoff](../planning/CODEX_HANDOFF.md) retains live handles/next action.
+
+Current full backend passes2614 events/69 named external skips; full vet and
+combined build pass. Python suite passes442 tests/136 declared skips. Final
+`make verify` passed (current local check/test/build scope). Earlier /tmp ENOSPC, noncanonical scratch paths and
+missing npm PATH failures are retained; no security/test requirement is relaxed.
+The catalogue consistency check still fails absent historical telemetry-capacity-021.json;
+no evidence is invented and no production readiness claim is made.
+
+17 November [transaction-local gate/audit integrity](reports/ROADMAP-PHYSICAL-PROOFS.md#transaction-local-gate-and-audit-integrity--17-november-2026)
+closes the reproduced unchanged-receipt tamper gap in physical quarantine retry
+and both access/evidence phases, including legacy consumers. Frozen installed001
+passes four target pairs/all77 tables,8 race events/0 skips/599.12s,27 actual SQL
+events/0 skips,545 scoped race events/15 named external skips, scoped vet and
+owned cleanup. [Verified aggregate](../artifacts/verification/physical-gate-integrity-20261117/summary.json)
+checks545 frozen source identities/441 hashes/30 signatures/16 log prefixes/
+retained receipts with no source deltas. Bounded IMPLEMENTED/PASSED/PILOT_VALIDATED;
+full physical/DEP-012/G4 stays IN_PROGRESS/PARTIAL/UNQUALIFIED. Failed before001
+is retained defect evidence. No migration, dependency, runtime grant or production
+change. Next: complete fresh physical original/reference/unknown-field/newer
+restriction/hold/ledger review; [handoff](../planning/CODEX_HANDOFF.md) records it.
+
+17 November [physical quarantine and current-authority phases](reports/ROADMAP-PHYSICAL-PROOFS.md#quarantine-and-current-authority-phases--installed007)
+pass frozen PG17.12/schema030 installed007: four target pairs/all77 tables,
+eight required race events/zero skips in591.70s, actual gate-wait/committed-field
+refusal/rollback, signed quarantine/current cohort, complete access/evidence,
+partial workspace failure/resume, stable retry and receipt/audit tamper denials.
+Three actual transaction events/zero skips,319 regressions/three live skips,
+2568 full backend events/70 explicit external skips, full vet and final20
+journal races pass. [Verified aggregate](../artifacts/verification/physical-quarantine-20261116/summary.json)
+checks544 source files/441 hashes/30 signatures/16 log prefixes/owned cleanup.
+Bounded IMPLEMENTED/PASSED/PILOT_VALIDATED; full physical/DEP-012/G4 IN_PROGRESS/
+PARTIAL/UNQUALIFIED. The sole later journal test delta has separate evidence.
+Next: complete fresh physical original/reference/unknown-field/newer access/
+hold/ledger review, then remaining deterministic roadmap requirements. No
+migration, new dependency/runtime grant, operational release or production change.
+Catalogue consistency separately FAILS on unavailable historical
+`telemetry-capacity-021.json`; [backlog](../MISSING_FEATURE_TASKS.md) preserves it.
+[Handoff](../planning/CODEX_HANDOFF.md) records commands, failures and next action.
+This supersedes the older quarantine next-action navigation below.
 
 16 November [publication-bound physical admission](reports/ROADMAP-PHYSICAL-PROOFS.md#publication-bound-admission--installed001)
 implements four-domain base/archive/reference/inspection binding and protected
@@ -841,3 +967,53 @@ family/release/coordinated recovery remain open.
 [Current report](reports/SENTINEL-WORKSPACE-INDEX-DRAIN.md) supersedes the standalone baseline's next action and denial/late-observer findings above. SEN-AUTH-036 is IMPLEMENTED/PASSED/bounded PILOT_VALIDATED: actual restricted PostgreSQL and six direct API denials pass, missing workspace404 and no accepted receipts/foreign cursor commits. Four bounded20-item indexing batches preserve all current-authority/claim/durability/global/rule limits. Frozen004 full finite actual non-race API/native/PG17/VL PASSED in1018.10s/zero skips for15640 originals/receipts/current authority/index IDs/680 per23 inputs,10000 backlog/180 ticks and required failures/tenant checks;24 scoped races/builds/vet/active syscall observer pass.547 sources/16160 private data files/SQL dump/cleanup independently verified. Earlier001–003 datasets/artifacts unavailable after runtime replacement; historical results cannot be rechecked here. Later WITH-query observer SQL/compile verification stays separate from frozen004.
 
 Capture/drain380.917s then446.144s index wait leaves overall capacity PARTIAL/full Sentinel UNQUALIFIED. SEN-INDEX-037 [backend comparison](../artifacts/verification/sentinel-index-visibility-001.json) now PASSED/zero skips: three20/80-item writes, medians1.005376/1.009788s,380 masked IDs/tenant/lost-reply/stable-retry checks and clean owned shutdown. IN_PROGRESS/PARTIAL/UNQUALIFIED; product change NOT_STARTED/changed SQL/full pipeline NOT_RUN, blocker NONE. Next executable work: [review80-item transaction occupancy/rule fairness](plans/SENTINEL-WORKSPACE-INDEX-DRAIN.md#measured-follow-up-sen-index-037), then justified bounded implementation/races/SQL/full unchanged23-input qualification. Operating services/configuration/keys/queues and concurrent recovery preserved; no migration/dependency/production change. Estate/families/admission/sustained/fleet/releases/coordinated actual recovery remain open.
+
+
+### Enterprise typography — 16 November2026
+
+[Audit and implementation](reports/ENTERPRISE-TYPOGRAPHY.md),
+[plan](plans/ENTERPRISE-TYPOGRAPHY.md) and UI-TYPE-002 in [task.md](../task.md)
+standardize all30 current React destinations around shared Inter/JetBrains Mono
+roles, readable operational data, UTC display, numerical alignment, contrast and
+responsive accessibility. Build/223 frontend tests/29 font checks/115 production-
+build browser tests pass with zero test skips;180 workstation/theme observations,
+36 before/50 after screenshots and140 unchanged frozen inputs retain fixture scope.
+IMPLEMENTED/PASSED; installed/production UNQUALIFIED. Legacy Cairo Arabic fallback,
+large JS bundle warning and independent manual/installed acceptance remain.
+No backend/API/schema/dependency/migration/production change. Next: independent
+operator review with representative installed data; unrelated roadmap not started.
+[Evidence](../artifacts/typography-20261116/manifest.json).
+
+17 November typography live follow-up: shared rem sidebar geometry and fluid
+command-counter columns fix200% brand overlap/navigation crowding. Build/223
+component/29 font checks/115 isolated production-browser tests pass/zero failures
+or test skips;141 frozen inputs remain unchanged. Actual local-auth30-route/360
+theme-size-scale observations,60 WCAG scans and48 focus checks pass their
+empty/error scope. [Live aggregate](../artifacts/typography-live-20261117-manifest.json)
+records final exit0/PARTIAL data acceptance,48 captures and retained attempts.
+Both active workspaces lack operational records; log service is unconfigured.
+Cached-font startup tracing also records command-summary queue displacement
+0.257907; independent loading-geometry follow-up remains open. Typography
+IMPLEMENTED; full requested populated acceptance PARTIAL/UNQUALIFIED. Next:
+already commissioned permitted assets/collectors/alerts/logs and independent
+screen-reader review. No backend/deployment/shared service operation.
+
+
+17 November typography full continuation (supersedes the preceding open steps):
+IMPLEMENTED; scoped verification PASSED; full operational acceptance PARTIAL and
+production/human UNQUALIFIED. Final227 frozen inputs, build/237 component/166
+production-browser tests/29 font checks pass; actual30-route plus five detail/
+CPU-memory matrices cover420 observations/70 scans/48 focus checks/88 captures.
+Peer11 flows/32 scans and native005 exact-table/message evidence pass. Summary
+loading, log/device focus, full IP/controls/drawer reflow and readable scrolling/
+light contrast are corrected. First/repeat startup0.083096/0.095355 replaces the
+previous0.257907 insertion defect, without font/cache-attributed claims.
+One actual host/112 actual log lines/one labeled exercise alert;8 main/4 peer
+telemetry503 resource errors retain their separately diagnosed cache/time-window
+boundary dependency. Human12-task worksheet explicitly deferred by user; busy
+fleet/queue and production qualification remain open. Owned lab stops after
+review; shared services/current concurrent inventory/stream work are preserved.
+[Current audit](reports/ENTERPRISE-TYPOGRAPHY.md), [accessibility worksheet](reports/ENTERPRISE-TYPOGRAPHY-ACCESSIBILITY.md),
+[final source/results/captures](../artifacts/typography-acceptance-20261117-manifest.json).
+Next: separately authorized telemetry-boundary qualification and later accountable
+human review with representative permitted data; no unrelated roadmap is started.

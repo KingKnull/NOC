@@ -7056,7 +7056,7 @@
     "/api/v1/workspaces/{ws}/retention/checkpoints": {
       "post": {
         "operationId": "captureEvidenceCheckpoint",
-        "description": "Current whole-workspace admin, including retained inactive domains. Dedicated capture lock freezes workspace lifecycle/enrollment, current member identities and domain source. Complete bounded checkpoint includes installation identity, source cursor, member role/site/active/identity fingerprints, credential active flags, retained policy/hold/run/history/deletion proofs. Structured credentials/source payloads/unknown top-level control fields are excluded; unsupported nested evidence and missing chain entries fail capture. Maximum 20000 records and 16 MiB; no partial export. Append-only source and audit/cache commit atomically; cached retries recheck current authority and retain original capture time. This is an unsigned source for separate offline signing; no API signing key, automatic upload, immutable storage or restore application is implemented. See docs/PROTECTED_EVIDENCE.md.",
+        "description": "Current whole-workspace admin, including retained inactive domains. Dedicated capture lock freezes workspace lifecycle/enrollment, current member identities and domain source. Complete bounded checkpoint includes installation identity, source cursor, member role/site/active/identity fingerprints, credential active flags, retained policy/hold/run/history/deletion proofs. Structured credentials/source payloads/unknown top-level control fields are excluded; unsupported nested evidence and missing chain entries fail capture. Maximum 20000 records and 16 MiB; no partial export. Append-only source and audit/cache commit atomically; cached retries recheck current authority and retain original capture time. This is an unsigned source for separate offline signing; no API signing key, automatic upload, immutable storage or restore application is implemented. See docs/PROTECTED_EVIDENCE.md. Current captures use payload schema2 with the complete sorted topology_connectors census (connector_id/site/state/profiles), including empty arrays and full retained governance histories. Legacy payload1 remains historical/topology-free and cannot establish latest profiles. See ADR-037 and docs/TOPOLOGY_NEIGHBORS_API.md.",
         "parameters": [
           {
             "name": "ws",
@@ -28807,6 +28807,1480 @@
           }
         }
       }
+    },
+    "/api/v1/workspaces/{ws}/topology/profiles": {
+      "get": {
+        "operationId": "topologyProfileList",
+        "description": "Current resource scopes and original profile site independently authorize retained history, including disabled/moved sources for operators permitted in both sites.50-row ID-order pages; unknown/repeated queries rejected.",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "ws",
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": false
+          },
+          {
+            "name": "connector_id",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Scoped successful operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TopologyProfilePage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid exact input/query/cursor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Current role/site/origin or independent-review refusal",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource unavailable under current scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Exact request bytes/key conflict or changed topology authority/revision",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Fixed-time generation expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Current profile/version/source authority changed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Bounded request exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Retained write capacity reached; originals/history preserved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Dependency or transaction failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "topologyProfilePropose",
+        "description": "Engineer/lead/admin proposal. Required exact Idempotency-Key. Observer asset must match connector/site; definition stays immutable.32KiB strict request, current authority, audit and cohort publication are atomic.",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "ws",
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "required": true
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Scoped successful operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TopologyProfile"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid exact input/query/cursor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Current role/site/origin or independent-review refusal",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource unavailable under current scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Exact request bytes/key conflict or changed topology authority/revision",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Fixed-time generation expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Current profile/version/source authority changed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Bounded request exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Retained write capacity reached; originals/history preserved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Dependency or transaction failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TopologyProfileProposal"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{ws}/topology/profiles/{id}/approve": {
+      "post": {
+        "operationId": "topologyProfileApprove",
+        "description": "Current lead/admin and exact If-Match version required; approval must be independent. Optional exact Idempotency-Key returns the original current transition without duplicate audit/cohort writes; key content includes original If-Match. Replay rechecks current actor/resource/profile/version/source/credential hash and never hides authority changes. Revocation preserves retained originals/history.",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "ws",
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "required": true
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "required": false
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 32
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Scoped successful operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TopologyProfile"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid exact input/query/cursor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Current role/site/origin or independent-review refusal",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource unavailable under current scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Exact request bytes/key conflict or changed topology authority/revision",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Fixed-time generation expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Current profile/version/source authority changed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Bounded request exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Retained write capacity reached; originals/history preserved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Dependency or transaction failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4000
+                  }
+                },
+                "required": [
+                  "reason"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{ws}/topology/profiles/{id}/revoke": {
+      "post": {
+        "operationId": "topologyProfileRevoke",
+        "description": "Current lead/admin and exact If-Match version required; approval must be independent. Optional exact Idempotency-Key returns the original current transition without duplicate audit/cohort writes; key content includes original If-Match. Replay rechecks current actor/resource/profile/version/source/credential hash and never hides authority changes. Revocation preserves retained originals/history.",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "ws",
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "required": true
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "required": false
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 32
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Scoped successful operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TopologyProfile"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid exact input/query/cursor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Current role/site/origin or independent-review refusal",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource unavailable under current scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Exact request bytes/key conflict or changed topology authority/revision",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Fixed-time generation expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Current profile/version/source authority changed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Bounded request exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Retained write capacity reached; originals/history preserved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Dependency or transaction failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4000
+                  }
+                },
+                "required": [
+                  "reason"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{ws}/topology/graph": {
+      "get": {
+        "operationId": "topologyGraph",
+        "description": "Read-only reported LLDP/CDP projection; shared original-row cohorts publish only on topology writes. Ordinary GET/Refresh consumes zero history quota. Fixed evaluation clock and HMAC pagination reauthorize actor/query/sites/source/credential/profile and both endpoints on every page. Site query selects returned observers AFTER reconciling all current-principal-authorized witnesses; permitted witnesses in another view site preserve reciprocity/conflict. Principal site permissions exclude forbidden sources BEFORE reconciliation, and view filters grant no authority.1000 current cohort links,10000 retained mutation cohorts/workspace; no fake nodes/cables/health/native acquisition. Initial empty graph has empty descriptor and revision0.",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "ws",
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true
+          },
+          {
+            "name": "site",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            },
+            "required": false
+          },
+          {
+            "name": "relation_state",
+            "in": "query",
+            "schema": {
+              "enum": [
+                "one_sided",
+                "reciprocal",
+                "conflict",
+                "unresolved"
+              ]
+            },
+            "required": false
+          },
+          {
+            "name": "freshness",
+            "in": "query",
+            "schema": {
+              "enum": [
+                "fresh",
+                "stale",
+                "unknown"
+              ]
+            },
+            "required": false
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            },
+            "required": false
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 4096,
+              "description": "Opaque HMAC descriptor; actor/workspace/current role/sites/query/source authority/topology mutation revision/fixed as_of and10minute expiry. Restart invalidates descriptors."
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Scoped successful operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TopologyGraphPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid exact input/query/cursor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Current role/site/origin or independent-review refusal",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource unavailable under current scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Exact request bytes/key conflict or changed topology authority/revision",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Fixed-time generation expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Current profile/version/source authority changed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Bounded request exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Retained write capacity reached; originals/history preserved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Dependency or transaction failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{ws}/topology/links/{id}": {
+      "get": {
+        "operationId": "topologyLinkDetail",
+        "description": "Current reauthorized fixed-time generation link/detail and scoped evidence references. Requires opaque generation_id; hidden endpoints and hidden corroborating sources remain opaque.",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "ws",
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true
+          },
+          {
+            "name": "generation_id",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 4096,
+              "description": "Opaque HMAC descriptor; actor/workspace/current role/sites/query/source authority/topology mutation revision/fixed as_of and10minute expiry. Restart invalidates descriptors."
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Scoped successful operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TopologyLinkDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid exact input/query/cursor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Current role/site/origin or independent-review refusal",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource unavailable under current scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Exact request bytes/key conflict or changed topology authority/revision",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Fixed-time generation expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Current profile/version/source authority changed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Bounded request exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Retained write capacity reached; originals/history preserved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Dependency or transaction failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{ws}/topology/batches": {
+      "get": {
+        "operationId": "topologyBatchList",
+        "description": "Most recent20 scoped immutable receipts; bounded metadata projection never scans full historical raw bodies.",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "ws",
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true
+          },
+          {
+            "name": "connector_id",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Scoped successful operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TopologyBatchList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid exact input/query/cursor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Current role/site/origin or independent-review refusal",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource unavailable under current scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Exact request bytes/key conflict or changed topology authority/revision",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Fixed-time generation expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Current profile/version/source authority changed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Bounded request exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Retained write capacity reached; originals/history preserved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Dependency or transaction failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{ws}/topology/batches/{id}": {
+      "get": {
+        "operationId": "topologyBatchDetail",
+        "description": "Indexed original/receipt read, current resource scope plus original site required; no raw wire text or hidden resolved asset metadata. Invalid UUID/any query returns400.",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "ws",
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Scoped successful operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TopologyBatchDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid exact input/query/cursor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Current role/site/origin or independent-review refusal",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource unavailable under current scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Exact request bytes/key conflict or changed topology authority/revision",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Fixed-time generation expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Current profile/version/source authority changed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Bounded request exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Retained write capacity reached; originals/history preserved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Dependency or transaction failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ingest/{connector}/neighbors": {
+      "post": {
+        "operationId": "ingestNeighbors",
+        "description": "Current bearer credential is locked and hash-checked transactionally; immutable independently approved profile/requester/reviewer/asset/site/protocol bindings fence admission.256KiB/100rows,500 retained batches/connector. Exact wire retry returns original202 receipt; changed bytes409. Original and every validated ordinal projection plus mutation cohort/audit commit atomically. No native acquisition or exactly-once delivery claim.",
+        "security": [
+          {
+            "connectorBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "connector",
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Scoped successful operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TopologyReceipt"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid exact input/query/cursor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Current role/site/origin or independent-review refusal",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource unavailable under current scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Exact request bytes/key conflict or changed topology authority/revision",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Fixed-time generation expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Current profile/version/source authority changed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Bounded request exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Retained write capacity reached; originals/history preserved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Dependency or transaction failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TopologyBatch"
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -30314,8 +31788,14 @@
             "pattern": "^[a-f0-9]{64}$"
           },
           "payload": {
-            "type": "object",
-            "additionalProperties": true
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/EvidenceCheckpointPayload1"
+              },
+              {
+                "$ref": "#/components/schemas/EvidenceCheckpointPayload2"
+              }
+            ]
           }
         },
         "additionalProperties": false
@@ -33329,7 +34809,7 @@
             "format": "uuid"
           },
           "database_schema": {
-            "const": 30
+            "const": 32
           },
           "operation": {
             "enum": [
@@ -40303,6 +41783,1427 @@
             "maxLength": 2000
           }
         }
+      },
+      "TopologyChassisIdentity": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "mac",
+              "network_address",
+              "local",
+              "chassis_component"
+            ]
+          },
+          "value": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          }
+        },
+        "required": [
+          "kind",
+          "value"
+        ],
+        "description": "Exact typed chassis alias. MAC is canonical lowercase colon-separated six octets; network_address is a valid IP. Other values compare exactly without guessing source IDs, names, IP proximity or port indexes. No control/whitespace-only values."
+      },
+      "TopologyPortIdentity": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "mac",
+              "network_address",
+              "local",
+              "chassis_component",
+              "interface_name",
+              "interface_alias",
+              "port_component"
+            ]
+          },
+          "value": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          }
+        },
+        "required": [
+          "kind",
+          "value"
+        ]
+      },
+      "TopologyObservation": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "source_row_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "protocol": {
+            "enum": [
+              "lldp",
+              "cdp"
+            ]
+          },
+          "local_chassis": {
+            "$ref": "#/components/schemas/TopologyChassisIdentity"
+          },
+          "local_port": {
+            "$ref": "#/components/schemas/TopologyPortIdentity"
+          },
+          "remote_chassis": {
+            "$ref": "#/components/schemas/TopologyChassisIdentity"
+          },
+          "remote_port": {
+            "$ref": "#/components/schemas/TopologyPortIdentity"
+          },
+          "ttl_seconds": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 604800
+          },
+          "age_seconds": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 604800
+          }
+        },
+        "required": [
+          "source_row_id",
+          "protocol",
+          "local_chassis",
+          "local_port",
+          "remote_chassis",
+          "remote_port"
+        ]
+      },
+      "TopologyBatch": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "schema_version": {
+            "const": 1
+          },
+          "batch_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "profile_hash": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "observed_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "complete": {
+            "type": "boolean"
+          },
+          "observations": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "$ref": "#/components/schemas/TopologyObservation"
+            }
+          }
+        },
+        "required": [
+          "schema_version",
+          "batch_id",
+          "profile_hash",
+          "observed_at",
+          "complete",
+          "observations"
+        ],
+        "description": "At most256KiB strict UTF-8 exact-key JSON, no duplicate fields/rows/null optional age or TTL. Current approved protocol/local identity/profile hash and maximum observation age are required. Future source clock allowance30s. Empty complete observations never assert device/link absence."
+      },
+      "TopologyProfileProposal": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "connector_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "observer_asset_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000
+          },
+          "local_chassis": {
+            "type": "array",
+            "maxItems": 8,
+            "items": {
+              "$ref": "#/components/schemas/TopologyChassisIdentity"
+            },
+            "minItems": 1,
+            "uniqueItems": true
+          },
+          "protocols": {
+            "type": "array",
+            "maxItems": 2,
+            "items": {
+              "enum": [
+                "lldp",
+                "cdp"
+              ]
+            },
+            "minItems": 1,
+            "uniqueItems": true
+          },
+          "freshness_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 86400
+          },
+          "max_observation_age_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 86400
+          }
+        },
+        "required": [
+          "connector_id",
+          "observer_asset_id",
+          "name",
+          "reason",
+          "local_chassis",
+          "protocols",
+          "freshness_seconds",
+          "max_observation_age_seconds"
+        ]
+      },
+      "TopologyProfile": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "connector_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "observer_asset_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000
+          },
+          "local_chassis": {
+            "type": "array",
+            "maxItems": 8,
+            "items": {
+              "$ref": "#/components/schemas/TopologyChassisIdentity"
+            },
+            "minItems": 1,
+            "uniqueItems": true
+          },
+          "protocols": {
+            "type": "array",
+            "maxItems": 2,
+            "items": {
+              "enum": [
+                "lldp",
+                "cdp"
+              ]
+            },
+            "minItems": 1,
+            "uniqueItems": true
+          },
+          "freshness_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 86400
+          },
+          "max_observation_age_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 86400
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "schema_version": {
+            "const": 1
+          },
+          "site": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "profile_hash": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "state": {
+            "enum": [
+              "proposed",
+              "approved",
+              "revoked"
+            ]
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 3
+          },
+          "requested_by": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "history": {
+            "type": "array",
+            "maxItems": 3,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "action": {
+                  "enum": [
+                    "proposed",
+                    "approved",
+                    "revoked"
+                  ]
+                },
+                "actor_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "reason": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 4000
+                }
+              },
+              "required": [
+                "action",
+                "actor_id",
+                "at",
+                "reason"
+              ]
+            },
+            "minItems": 1
+          },
+          "approved_by": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "approved_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "revoked_by": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "revoked_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "connector_id",
+          "observer_asset_id",
+          "name",
+          "reason",
+          "local_chassis",
+          "protocols",
+          "freshness_seconds",
+          "max_observation_age_seconds",
+          "id",
+          "schema_version",
+          "site",
+          "profile_hash",
+          "state",
+          "version",
+          "requested_by",
+          "created_at",
+          "history"
+        ],
+        "description": "Immutable observer definition with independent lead/admin approval and retained review history. Historical approval state does not assert current collection usability. Current source/asset/site/credential/requester/reviewer authority fences graph and new ingestion. Generic connector responses omit topology_profiles.50 profiles/connector and1000/workspace; no automatic history deletion."
+      },
+      "TopologyProfilePage": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "$ref": "#/components/schemas/TopologyProfile"
+            }
+          },
+          "limit": {
+            "const": 50
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "limit",
+          "total",
+          "next_cursor"
+        ]
+      },
+      "TopologyReceipt": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "batch_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "received_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "accepted_count": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "profile_hash": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "payload_hash": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          }
+        },
+        "required": [
+          "batch_id",
+          "received_at",
+          "accepted_count",
+          "profile_hash",
+          "payload_hash"
+        ]
+      },
+      "TopologyItemEvidence": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "batch_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "item_ordinal": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 99
+          }
+        },
+        "required": [
+          "batch_id",
+          "item_ordinal"
+        ]
+      },
+      "TopologyNode": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "kind": {
+            "enum": [
+              "asset",
+              "unresolved"
+            ]
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "asset_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "site": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "label"
+        ],
+        "description": "Unknown and forbidden remote assets return equivalent observation-derived opaque nodes, with no hidden UUID/name/site/open action."
+      },
+      "TopologyLink": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "local_node_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "remote_node_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "protocol": {
+            "enum": [
+              "lldp",
+              "cdp"
+            ]
+          },
+          "local_port": {
+            "$ref": "#/components/schemas/TopologyPortIdentity"
+          },
+          "remote_port": {
+            "$ref": "#/components/schemas/TopologyPortIdentity"
+          },
+          "remote_chassis": {
+            "$ref": "#/components/schemas/TopologyChassisIdentity"
+          },
+          "relation_state": {
+            "enum": [
+              "one_sided",
+              "reciprocal",
+              "conflict",
+              "unresolved"
+            ]
+          },
+          "freshness": {
+            "enum": [
+              "fresh",
+              "stale",
+              "unknown"
+            ]
+          },
+          "complete": {
+            "type": "boolean"
+          },
+          "observed_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "received_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "ttl_seconds": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 604800
+          },
+          "age_seconds": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 604800
+          },
+          "evidence": {
+            "$ref": "#/components/schemas/TopologyItemEvidence"
+          },
+          "corroboration": {
+            "$ref": "#/components/schemas/TopologyItemEvidence"
+          },
+          "resolution": {
+            "enum": [
+              "resolved",
+              "unresolved",
+              "ambiguous"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "local_node_id",
+          "remote_node_id",
+          "protocol",
+          "local_port",
+          "remote_port",
+          "remote_chassis",
+          "relation_state",
+          "freshness",
+          "complete",
+          "observed_at",
+          "received_at",
+          "evidence",
+          "resolution"
+        ],
+        "description": "Reported neighbor relationship, protocol age/poll freshness and completeness are independent. Missing TTL/age stays unknown; expired polling may be stale. Stale conflicting reports stay conflicting; no cable/device health assertion. Projection identities/ordinal reference exactly retained originals."
+      },
+      "TopologyGraphPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "generation_id": {
+            "type": "string",
+            "maxLength": 4096,
+            "description": "Opaque HMAC descriptor; actor/workspace/current role/sites/query/source authority/topology mutation revision/fixed as_of and10minute expiry. Restart invalidates descriptors."
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9223372036854775807
+          },
+          "as_of": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "nodes": {
+            "type": "array",
+            "maxItems": 200,
+            "items": {
+              "$ref": "#/components/schemas/TopologyNode"
+            }
+          },
+          "links": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "$ref": "#/components/schemas/TopologyLink"
+            }
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 4096,
+                "description": "Opaque HMAC descriptor; actor/workspace/current role/sites/query/source authority/topology mutation revision/fixed as_of and10minute expiry. Restart invalidates descriptors."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "limitations": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          }
+        },
+        "required": [
+          "generation_id",
+          "revision",
+          "as_of",
+          "expires_at",
+          "nodes",
+          "links",
+          "next_cursor",
+          "total",
+          "limitations"
+        ]
+      },
+      "TopologyLinkDetail": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "generation_id": {
+            "type": "string",
+            "maxLength": 4096,
+            "description": "Opaque HMAC descriptor; actor/workspace/current role/sites/query/source authority/topology mutation revision/fixed as_of and10minute expiry. Restart invalidates descriptors."
+          },
+          "as_of": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "nodes": {
+            "type": "array",
+            "maxItems": 2,
+            "items": {
+              "$ref": "#/components/schemas/TopologyNode"
+            }
+          },
+          "link": {
+            "$ref": "#/components/schemas/TopologyLink"
+          }
+        },
+        "required": [
+          "generation_id",
+          "as_of",
+          "nodes",
+          "link"
+        ]
+      },
+      "TopologyBatchSummary": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "connector_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "observer_asset_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "site": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "profile_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "profile_version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 3
+          },
+          "profile_hash": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "payload_hash": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "observed_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "received_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "complete": {
+            "type": "boolean"
+          },
+          "item_count": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "receipt": {
+            "$ref": "#/components/schemas/TopologyReceipt"
+          }
+        },
+        "required": [
+          "id",
+          "connector_id",
+          "observer_asset_id",
+          "site",
+          "profile_id",
+          "profile_version",
+          "profile_hash",
+          "payload_hash",
+          "observed_at",
+          "received_at",
+          "complete",
+          "item_count",
+          "receipt"
+        ]
+      },
+      "TopologyBatchDetail": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "connector_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "observer_asset_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "site": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "profile_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "profile_version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 3
+          },
+          "profile_hash": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "payload_hash": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "observed_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "received_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "complete": {
+            "type": "boolean"
+          },
+          "item_count": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "receipt": {
+            "$ref": "#/components/schemas/TopologyReceipt"
+          },
+          "original": {
+            "$ref": "#/components/schemas/TopologyBatch"
+          }
+        },
+        "required": [
+          "id",
+          "connector_id",
+          "observer_asset_id",
+          "site",
+          "profile_id",
+          "profile_version",
+          "profile_hash",
+          "payload_hash",
+          "observed_at",
+          "received_at",
+          "complete",
+          "item_count",
+          "receipt",
+          "original"
+        ]
+      },
+      "TopologyBatchList": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "maxItems": 20,
+            "items": {
+              "$ref": "#/components/schemas/TopologyBatchSummary"
+            }
+          },
+          "limit": {
+            "const": 20
+          }
+        },
+        "required": [
+          "items",
+          "limit"
+        ]
+      },
+      "EvidenceTopologyConnector": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "connector_id",
+          "site",
+          "state",
+          "profiles"
+        ],
+        "properties": {
+          "connector_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "site": {
+            "type": "string",
+            "maxLength": 256
+          },
+          "state": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "profiles": {
+            "type": "array",
+            "items": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/TopologyProfile"
+                },
+                {
+                  "properties": {
+                    "version": {
+                      "maximum": 3
+                    },
+                    "history": {
+                      "minItems": 1,
+                      "maxItems": 3
+                    }
+                  }
+                }
+              ]
+            },
+            "maxItems": 50
+          }
+        },
+        "description": "Complete connector-ID-sorted workspace census, including explicit empty profile arrays. Profile IDs are sorted; full immutable definition and legal governance history are retained. At most1000 profiles/workspace and3 history entries/profile. Source/site/state and historical actor identities must match existing restored dependencies; this is not a connector replacement or permission to restore credentials."
+      },
+      "EvidenceCheckpointPayload1": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "schema_version",
+          "database_schema",
+          "installation_id",
+          "capture_id",
+          "captured_at",
+          "captured_by",
+          "reason",
+          "source_cursor",
+          "workspace",
+          "members",
+          "credentials",
+          "policies",
+          "holds",
+          "runs",
+          "history",
+          "ledger"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": 1
+          },
+          "database_schema": {
+            "enum": [
+              18,
+              19,
+              20,
+              21,
+              22,
+              23,
+              24,
+              25,
+              26,
+              27,
+              28,
+              29,
+              30,
+              31,
+              32
+            ]
+          },
+          "installation_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "capture_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "captured_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "captured_by": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000
+          },
+          "source_cursor": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "workspace": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "name",
+              "state",
+              "version",
+              "archived_at",
+              "retention_until"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "type": "string",
+                "maxLength": 256
+              },
+              "state": {
+                "enum": [
+                  "active",
+                  "suspended",
+                  "archived"
+                ]
+              },
+              "version": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "archived_at": {
+                "type": "string"
+              },
+              "retention_until": {
+                "type": "string"
+              }
+            }
+          },
+          "members": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "user_id",
+                "identity_hash",
+                "active",
+                "role",
+                "sites"
+              ],
+              "properties": {
+                "user_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "identity_hash": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                },
+                "active": {
+                  "type": "boolean"
+                },
+                "role": {
+                  "enum": [
+                    "admin",
+                    "lead",
+                    "engineer",
+                    "operator",
+                    "auditor",
+                    "viewer"
+                  ]
+                },
+                "sites": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "maxLength": 256
+                  },
+                  "maxItems": 100
+                }
+              }
+            },
+            "maxItems": 20000
+          },
+          "credentials": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "connector_id",
+                    "active"
+                  ],
+                  "properties": {
+                    "connector_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "active": {
+                      "type": "boolean"
+                    }
+                  }
+                },
+                "maxItems": 20000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "policies": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                },
+                "maxItems": 20000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "holds": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                },
+                "maxItems": 20000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "runs": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                },
+                "maxItems": 20000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "history": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                },
+                "maxItems": 20000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ledger": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                },
+                "maxItems": 20000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "description": "Retained historical payload. topology_connectors must be absent, including null. Cannot reconcile a profile-bearing restored target. Canonical historical bytes and signatures remain unchanged."
+      },
+      "EvidenceCheckpointPayload2": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "schema_version",
+          "database_schema",
+          "installation_id",
+          "capture_id",
+          "captured_at",
+          "captured_by",
+          "reason",
+          "source_cursor",
+          "workspace",
+          "members",
+          "credentials",
+          "policies",
+          "holds",
+          "runs",
+          "history",
+          "ledger",
+          "topology_connectors"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": 2
+          },
+          "database_schema": {
+            "enum": [
+              31,
+              32
+            ]
+          },
+          "installation_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "capture_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "captured_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "captured_by": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000
+          },
+          "source_cursor": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "workspace": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "name",
+              "state",
+              "version",
+              "archived_at",
+              "retention_until"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "type": "string",
+                "maxLength": 256
+              },
+              "state": {
+                "enum": [
+                  "active",
+                  "suspended",
+                  "archived"
+                ]
+              },
+              "version": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "archived_at": {
+                "type": "string"
+              },
+              "retention_until": {
+                "type": "string"
+              }
+            }
+          },
+          "members": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "user_id",
+                "identity_hash",
+                "active",
+                "role",
+                "sites"
+              ],
+              "properties": {
+                "user_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "identity_hash": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                },
+                "active": {
+                  "type": "boolean"
+                },
+                "role": {
+                  "enum": [
+                    "admin",
+                    "lead",
+                    "engineer",
+                    "operator",
+                    "auditor",
+                    "viewer"
+                  ]
+                },
+                "sites": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "maxLength": 256
+                  },
+                  "maxItems": 100
+                }
+              }
+            },
+            "maxItems": 20000
+          },
+          "credentials": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "connector_id",
+                    "active"
+                  ],
+                  "properties": {
+                    "connector_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "active": {
+                      "type": "boolean"
+                    }
+                  }
+                },
+                "maxItems": 20000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "policies": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                },
+                "maxItems": 20000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "holds": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                },
+                "maxItems": 20000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "runs": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                },
+                "maxItems": 20000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "history": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                },
+                "maxItems": 20000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ledger": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                },
+                "maxItems": 20000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "topology_connectors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EvidenceTopologyConnector"
+            },
+            "maxItems": 20000
+          }
+        },
+        "description": "Current complete unsigned capture for separate offline signing. topology_connectors is required and non-null, including an explicit[] for an empty census. Existing source/envelope schemas and signing domain remain1. All sections combined, including connectors/profiles/history, must fit20000 records and16MiB; capture refuses partial export. Unsupported database versions, invalid definitions/hashes/history/chronology/dependencies fail server validation. No operational release."
       }
     }
   }

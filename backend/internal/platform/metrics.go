@@ -52,10 +52,13 @@ func (w *statusWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
 type flushStatusWriter struct{ *statusWriter }
 
 func (w *flushStatusWriter) Flush() {
+	_ = w.FlushError()
+}
+func (w *flushStatusWriter) FlushError() error {
 	if w.status == 0 {
 		w.WriteHeader(200)
 	}
-	w.ResponseWriter.(http.Flusher).Flush()
+	return http.NewResponseController(w.ResponseWriter).Flush()
 }
 func metricRoute(r *http.Request) string {
 	pattern := r.Pattern

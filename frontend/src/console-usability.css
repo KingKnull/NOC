@@ -192,3 +192,5 @@
     transition: none;
   }
 }
+
+.app-shell .topbar-actions > button { min-inline-size: 44px; flex-shrink: 0; }

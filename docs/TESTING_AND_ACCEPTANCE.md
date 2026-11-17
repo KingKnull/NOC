@@ -2,6 +2,23 @@
 
 Status: proposed v0.2 · 3 November 2026
 
+17 November NET-TOPOLOGY-002 / [ADR-037](decisions/TOPOLOGY_PROFILE_RECOVERY.md):
+current schema032 signed-profile recovery checks retain independent scopes.
+[Database evidence](reports/TOPOLOGY-RECOVERY-DATABASE.md) passes162 actual SQL
+race events/zero Go skips,8 encrypted logical-restore events,49 standalone checks
+with one explicit RLS skip,36 fixture checks and vet. Fresh frozen HTTPS/React
+normal/race checks each pass seven browser phases/22 actual API reads/zero axe
+violations, signed schema2 capture and quarantined topology API denials;
+[browser evidence](../artifacts/verification/topology-profile-recovery-ui-20261117/REPORT.md).
+Root full backend2664 pass events/90 explicit skips,vet and Python443 tests/
+134 explicit skips pass. Current physical later-profile-revocation CLI/fresh
+original-reference review passes8 physical races/zero skips,45 SQL events,four
+target pairs/all80 tables/two workspaces,943.53s and owned cleanup. Independent
+574 source/501 artifact/34 signature/16 prefix checks and no current-source
+deltas pass;[integrated report](reports/TOPOLOGY-RECOVERY-INTEGRATION.md).
+Native devices, latest independent custody, HA/capacity/RPO/RTO and production
+release remain UNQUALIFIED. Earlier schema030/031 evidence below is historical.
+
 15 November [ROADMAP-PITR-006](reports/ROADMAP-PITR-RECOVERY.md) adds bounded
 AC-19/AC-36 physical PostgreSQL17.11/schema030 evidence: checksummed encrypted
 base/WAL recovery after source shutdown, four precise time/name targets/full
@@ -23,6 +40,20 @@ Backend/domain/race, SQL standalone, adapter-spool and deployment-configuration 
 [Queue ordering and personal browser views](QUEUE_VIEWS.md) add model/native-SQL and frontend URL/query tests. AC-34 still requires a real large queue, scoped paging after live edits/role changes, hydrated saved-view restore/storage conflicts, keyboard/accessibility/history/reconnect tests and measured latency/memory. Personal browser definitions do not complete governed shared views or cross-device persistence. Original deadline evidence must remain distinct from later escalation history and actual paging delivery.
 
 [Explicit bulk response](BULK_ALERT_TRIAGE.md) implements selected-version capture, bounded acknowledgement/assignment, per-record commit/conflict/unavailable outcomes and atomic retry state. Domain/native function/TSX tests do not complete AC-34. Execute the dedicated non-owner pgx rollback/retry/revocation case and browser partial-outcome/uncertain-navigation cases on permitted local systems; qualify full reload recovery, live authority races, keyboard/accessibility and measured load before acceptance.
+
+17 November scoped integration evidence is indexed by
+[ROADMAP-TEAM-002](../task.md#roadmap-team-002--scoped-subsystem-implementation-evidence).
+Runtime role/pool isolation uses real disposable PG17.12/schema030 with restricted
+roles; frontend import/stream and backend SSE memory/browser/HTTP checks retain
+their separate component scope.135 recovery SQL races include six JSON keys
+(value/null across three control types), six one-second phase clock faults,
+full-database no-mutation fingerprints and an independently reproduced old-code
+JSON-erasure baseline. New unsigned physical fresh-check output must bind the
+signed digest and actual observation/check clock/inspector; frozen installed010
+runs the real four-target CLI matrix. These checks do not complete AC-02/AC-19/
+AC-36, independent identity/estate/current-key custody, HA/capacity or production.
+Use absolute canonical scratch paths and the documented Go1.26.10/Node24 tools;
+/tmp ENOSPC, noncanonical scratch and absent npm-PATH failures are retained.
 
 ## Verification layers
 
@@ -119,3 +150,73 @@ Encrypted storage progress adds standard-tool encryption/recovered-key handling,
 Recurring duty now has engine and domain/HTTP/race checks for timezone gaps/folds, half-hour changes, alternating weeks, exceptions, preview fingerprints, independent/concurrent approval, exact occurrence boundaries, later-week retry fencing, scoped current-authority projections and budget denial. See [the calendar runbook](ONCALL_CALENDARS.md). Strict TypeScript/Vite build and syntax coverage of the React editor/view do not establish AC-13/AC-29; actual pgx, browser, gateway delivery, mixed-build upgrade/rollback, operational replacement and capacity evidence remain required.
 
 Atomic replacement adds independently reviewed source-version/definition/coverage binding, explicit lost-duty acceptance, no-side-effect drafting, two-row cutover/withdrawal, stable original attempted routing identity and non-revival after cancellation. Seven domain/HTTP cases plus an explicitly skipped disposable non-owner pgx case cover the contract; see [replacement qualification](ONCALL_REPLACEMENTS.md). Strict UI compilation is not proof of actual SQL concurrency, browser interactions, operator/gateway handoff, failover or upgrade safety. AC-13/AC-29 and the full product acceptance register remain open.
+
+
+## Physical original review qualification runner
+
+The explicit disposable runner can execute separate physical review capture,
+independent sealing/verification, fresh checking and original-field tamper/resume
+against all four PG17.12 target pairs:
+
+```bash
+python3 scripts/run-pitr-recovery-lab.py --run --proofs --cli --base --archive --quarantine --reconcile --review --pg-version 17.12 --evidence artifacts/verification/physical-original-rows-20261117/installed008
+```
+
+Use a new private evidence directory for each attempt. The review profile has a
+20-minute total fixture context/21-minute Go/1280-second process budget because
+it repeatedly hashes complete encrypted artifacts; other profiles retain12m.
+Application/connection/lock/signature limits and assertions remain unchanged.
+The real SQL preflight separately tests older original data with newer controls,
+active snapshot hold, ledger compaction and unknown-column/original/receipt
+denials. Its TEMPLATE reference is a component fixture. Physical target pairs
+currently have no retained controls, so passing those cases cannot qualify the
+combined actual physical newer-hold/ledger acceptance or independent custody,
+HA/capacity, host/media/key loss, commissioned estate or production RPO/RTO.
+Inspect final runner/test exit, exact skips, owned cleanup and frozen sources;
+run the retained independent verifier before any scoped qualification claim.
+
+
+## Reported-neighbor topology verification — 17 November 2026
+
+NET-TOPOLOGY-001 has executed real PostgreSQL17.12/schema031,HTTPS API/browser,
+forced-RLS/current-role/site/provenance/concurrency and encrypted logical-restore
+checks,alongside current backend/Python/frontend/browser/build regressions.
+[Exact counts,commands,identities and retained failures](reports/TOPOLOGY-INTEGRATION.md)
+and [migration/recovery contract](reports/TOPOLOGY-DATABASE.md) define their scope.
+Current physical003 passes its required physical/transaction events,all80-table
+nonempty topology preservation,cleanup and independent signatures/originals.
+Its566-source/501-artifact/34-signature/16-prefix checks match current code.
+
+Broad fixtures do not qualify native acquisition,device estates,HA,capacity,
+independent operator/screen-reader acceptance or production recovery. Signed
+checkpoints do not contain current topology-profile governance; preserved old
+profiles do not establish post-backup revocation reconciliation. No acceptance
+checkbox or delivery gate is closed by this incremental verification.
+
+### Current native-neighbor scope — 17 November 2026
+
+The preceding frozen031 profile-absence limitation is superseded for the bounded
+schema032 signed governance vector by NET-TOPOLOGY-002; independently latest custody
+and full physical recovery remain separate open gates. NET-TOPOLOGY-003 now adds
+finite Linux passive acquisition and durable exact delivery to the existing
+normalized API, with no new migration. [Native acceptance evidence](reports/TOPOLOGY-NATIVE-INTEGRATION.md)
+records142 component race events/2 explicit default native prerequisites,3 actual
+isolated native tests and2 actual API races including restricted PostgreSQL with
+zero skips;602 source/archive identities/13 artifact hashes/current agreement and
+cleanup pass. Synthetic frames prove transport and normalization, not vendor estates.
+
+Current `make verify` passes frontend256 units/type/build, full Go tests/vet,
+Python443/134 prerequisite skips and all binaries. Scoped console19 unit/20 browser
+cases plus actual PostgreSQL/HTTPS/React normal/race7 phases/22 reads each pass.
+Named actual native/API tests cannot be skipped by the installed runner. Private
+receipt/source/namespace fences, current credential/profile denial, exact retry,
+TTL0 stable-row updates and stale original-switching behavior are exercised.
+Default full-Go output does not enumerate optional infrastructure skips and is
+not installed qualification. Failed attempts remain retained; no security,
+contrast, identity or evidence control was weakened.
+
+Run the documented [owned runner](TOPOLOGY_NATIVE_CAPTURE.md#verification) with a
+fresh evidence path for justified source changes. Kernel queue loss, device/fleet,
+local-spool host-loss recovery, HA/capacity/RPO/RTO and independent operator/
+screen-reader/security/production acceptance stay open. No complete capability
+checkbox or release gate closes on this bounded evidence.

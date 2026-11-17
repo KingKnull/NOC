@@ -62,6 +62,8 @@ GRANT EXECUTE ON FUNCTION require_normal_installation() TO NOC_RUNTIME_ROLE;
 GRANT SELECT ON recovery_evidence_receipts TO NOC_RUNTIME_ROLE;
 REVOKE INSERT,UPDATE,DELETE ON recovery_evidence_receipts FROM NOC_RUNTIME_ROLE;
 GRANT EXECUTE ON FUNCTION recovery_retention_write_allowed(uuid,text,uuid,jsonb) TO NOC_RUNTIME_ROLE;
+GRANT EXECUTE ON FUNCTION recovery_topology_write_allowed(uuid,uuid,jsonb,jsonb) TO NOC_RUNTIME_ROLE;
+REVOKE EXECUTE ON FUNCTION apply_recovery_topology(uuid,uuid,timestamptz),topology_recovery_json_string(text),topology_recovery_identity_hash(text,text),validate_recovery_topology_profile(uuid,uuid,jsonb,jsonb),recovery_topology_profiles_compatible(jsonb,jsonb),topology_recovery_sorted_profiles(jsonb) FROM NOC_RUNTIME_ROLE;
 
 GRANT SELECT,INSERT,UPDATE ON telemetry_admission_buckets TO NOC_RUNTIME_ROLE;
 GRANT SELECT,INSERT,UPDATE,DELETE ON telemetry_series_registry TO NOC_RUNTIME_ROLE;
@@ -89,3 +91,5 @@ GRANT SELECT,INSERT,UPDATE ON sentinel_software_snapshots,sentinel_software_publ
 REVOKE DELETE ON sentinel_software_snapshots,sentinel_software_publications FROM NOC_RUNTIME_ROLE;
 GRANT SELECT,INSERT,UPDATE ON sentinel_fim_snapshots,sentinel_fim_baselines TO NOC_RUNTIME_ROLE;
 REVOKE DELETE ON sentinel_fim_snapshots,sentinel_fim_baselines FROM NOC_RUNTIME_ROLE;
+GRANT SELECT,INSERT ON topology_neighbor_batches,topology_neighbor_links,topology_graph_generations TO NOC_RUNTIME_ROLE;
+REVOKE UPDATE,DELETE ON topology_neighbor_batches,topology_neighbor_links,topology_graph_generations FROM NOC_RUNTIME_ROLE;

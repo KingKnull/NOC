@@ -487,3 +487,37 @@ item-specific durable receipt authority. Bounded metadata heads avoid sorting
 the full queue for every eight-record attempt. Scheduling cursor is volatile;
 legacy ordered/recovery APIs and native/database formats remain unchanged.
 No global FIFO, admission or fleet fairness/production capacity claim.
+
+## ADR-036 — retained reported-neighbor topology
+
+Accepted for the user-authorized topology continuation. [Decision](decisions/TOPOLOGY_NEIGHBOR_EVIDENCE.md)
+and [plan](plans/TOPOLOGY-NEIGHBORS.md) keep strict device censuses unchanged and
+retain separately approved typed LLDP/CDP observations, exact receipts, links and
+graph generations in ordinary public PostgreSQL tables with forced RLS/provenance/
+current-authority checks. Native SVG/keyboard views extend the existing React
+console. No invented physical links/health, new store/broker/identity or AI.
+Migration031 preserves exact recovery admission and needs current-schema evidence;
+production execution is not authorized. Native acquisition and full automatic
+topology qualification remain open.
+
+## ADR-037 — signed topology profile governance recovery
+
+Accepted for the user-authorized continuation. [Decision](decisions/TOPOLOGY_PROFILE_RECOVERY.md)
+and [plan](plans/TOPOLOGY-PROFILE-RECOVERY.md) add payload schema2 with a complete
+bounded signed connector/profile census while retaining historical schema1 bytes.
+Additive032 imports only exact valid history extensions under the existing
+quarantined evidence transaction, checkpoint/owner fences and receipt/audit boundary.
+Missing dependencies or conflicting/newer/changed immutable state fail closed;
+raw connector content and topology originals survive exact original-row review.
+No normal-operation release, new store/service/dependency or AI functionality.
+Implementation, disposable checks and production qualification remain separate.
+
+## ADR-038 — read-only native neighbor acquisition
+
+Accepted for the authorized NET-004 continuation. [Decision](decisions/TOPOLOGY_NATIVE_CAPTURE.md)
+and [plan](plans/TOPOLOGY-NATIVE-CAPTURE.md) add bounded Linux passive Ethernet
+LLDP/CDP capture with exact approved local bindings, private durable original and
+receipt publication, and byte-identical retries through the existing HTTPS
+neighbor admission API. No device writes, broad collector privilege, automatic
+service, new database/dependency or AI. Passive silence remains incomplete;
+current server authority and actual estate qualification stay independent.

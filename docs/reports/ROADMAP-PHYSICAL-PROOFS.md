@@ -442,3 +442,201 @@ then publication-bound reference/inspection/current-authority/content/holds
 review. No migration/store/dependency/runtime permission/production or
 operational Sentinel source/state/process change. Earlier evidence retains its
 original source scope; lab encryption/extraction remains test-helper behavior.
+
+
+## Quarantine and current-authority phases — installed007
+
+17 November 2026. Bounded phase implementation **IMPLEMENTED**, verification
+**PASSED**, SQL-fixture qualification **PILOT_VALIDATED**; full physical/DEP-012/
+G4/production remain **IN_PROGRESS / PARTIAL / UNQUALIFIED**.
+[Verified evidence](../../artifacts/verification/physical-quarantine-20261116/summary.json),
+[independent verifier](../../artifacts/verification/physical-quarantine-20261116/verify-evidence.py),
+[actual check records](../../artifacts/verification/physical-quarantine-20261116/checks.json),
+[plan](../plans/ROADMAP-PHYSICAL-RECONCILIATION.md) and
+[operator contract](../PHYSICAL_RECOVERY_OPERATOR.md) retain the precise scope.
+
+The quarantine library authenticates all publication/current checkpoint origins,
+requires the exact promoted signed inspection process/directory/endpoint, and
+locks the installation gate before complete READ COMMITTED schema/data/census
+comparison. Actual normal writers finishing during that wait are visible. The
+quarantine/current binding and per-workspace audits commit together. Retries
+preserve the committed observation clock and verify receipt/gate/audit linkage;
+changed publication, current authority, receipt metadata or audit are denied.
+
+`physical-reconcile` consumes the same complete private request and reuses the
+existing serializable access/evidence transactions. Every transaction compares
+the exact physical gate receipt and selected checkpoint after its exclusive
+lock, before writes or retries. Existing recovery consumers also enforce a
+physical gate's checkpoint cohort; purely logical contracts remain. A failed
+second workspace leaves quarantine and the first workspace's committed phases
+intact, writes incomplete progress and exits nonzero. Stable retries resume and
+return original receipts; ambiguous COMMIT outputs are never reported committed.
+No command promotes a server or releases quarantine. No migration, runtime grant,
+service, store, dependency or production change was introduced.
+
+Frozen Go1.26.10/PG17.12/schema030 installed007 passes eight required race events/
+zero skips in591.70s: four exact time/name target pairs, all77 original tables,
+actual gate waits and post-wait committed user-field denials, exact original
+fingerprint restoration, durable quarantine, eight workspace access/evidence
+cohorts, partial second-workspace failures, stable retries, changed receipt/audit
+denials, and normal-operation refusal. Four targets each execute seven new CLI
+outcomes (quarantine commit/retry/output/trust checks and reconciliation failure/
+completion/retry). The separate actual SQL transaction preflight passes three
+events/zero skips, including exact receipt and legacy checkpoint-cohort refusal
+and retained control/deletion replay.
+
+Current scoped platform/physical CLI races pass13 events with one declared live
+skip; recovery/dbschema/CLI regressions pass319 events with three named live
+skips. Full backend tests pass2568 events/70 explicitly logged service-dependent
+skips, full vet passes. The final collector cancellation fixture passes20 races/
+zero skips and scoped vet; its later test-only ESRCH correction is independently
+verified and is the sole delta from the544-file installed007 capture.
+The independent verifier rechecks the complete source archive,441 artifact hashes,
+30 signatures,16 log prefixes, retained receipts/results and owned cleanup.
+No current whole-tree production qualification is inferred from these runs.
+
+Failed installed001/002 remain retained. Installed003 exceeded the former7m total
+fixture budget; interrupted004 cleaned up without completing. Installed005's
+second workspace legitimately lacked a cursor row; the test now inserts/removes
+its temporary row. Installed006 passed three targets then encountered the
+after-C fixture's intentionally absent notes; final007 uses retained users.name
+for every actual gate-wait original-content check. Both source bugs were in the
+fixture, not reasons to weaken admission. The fixture context is12m, outer Go
+13m/process800s; product limits remain. Default-/tmp compilation failed ENOSPC;
+disk-backed scratch passes. Initial full backend failed cancellation before
+original admission; the corrected test waits for real durable admission. Its
+first20-run repeat passed19 but saw a process disappear with ESRCH; final20 pass.
+All failed logs and cleanup records are retained.
+
+Full fresh original/reference/unknown-field verification of every permitted
+newer access/retention/hold/deletion transformation remains the next executable
+implementation. Physical fixtures have no retained policies/holds/runs; the
+separate SQL primitive replay is not physical newer-control qualification.
+Independent latest-key/checkpoint custody, commissioned estate/source fencing,
+host/media/key loss, HA, archive lifecycle, capacity and production RPO/RTO remain
+open. The catalogue consistency check independently fails on absent historical
+`telemetry-capacity-021.json`; no evidence or completion claim is fabricated.
+
+## Transaction-local gate and audit integrity — 17 November 2026
+
+The existing physical access/evidence phase guard formerly compared receipt JSON
+and the selected checkpoint without rechecking independent relational gate
+columns and admission/quarantine audit records. The disposable real pgx
+regression reproduced acceptance of changed gate clocks, reasons and audits while
+the carried receipt remained equal to the persisted JSON. Frozen `before001`
+fails25 test events (22 leaf failures plus their parent groups), passes two and
+skips zero; owned cleanup succeeds. This is retained defect evidence, not a
+passing qualification run.
+
+[Shared validator](../../backend/internal/recovery/physical_gate.go) now runs
+inside quarantine retry and both gate-locked reconciliation transactions. It
+checks schema1/no-release metadata, relational recovery/installation/initial
+workspace/checkpoint/clock, complete unique workspace/checkpoint census, selected
+signed checkpoint and exact per-workspace admission/quarantine audit content,
+actor, resource and cardinality. Retained physical admission audits prevent a
+removed binding from selecting the legacy logical path. Purely logical gates
+retain their contracts. Failed checks occur before workspace writes or retry
+success; restored gate/audit metadata retains the original receipts. No migration,
+runtime grant, service, store, dependency or production operation is introduced.
+
+Implementation `IMPLEMENTED`; verification `PASSED` and qualification
+`PILOT_VALIDATED` for the bounded frozen same-host PG17.12/schema030 scope.
+Installed001 passes eight required race events/zero skips in599.12s: four physical
+target pairs/all77 tables, gate-wait/content refusal, complete two-workspace
+access/evidence, partial failure/resume, stable retry, tamper denials and owned
+cleanup. Actual transaction regressions pass27 events/zero skips; scoped recovery/
+dbschema/platform/CLI races pass545 events/15 explicit external skips; scoped vet
+exit0. Independent verification checks545 source identities/441 artifact hashes/
+30 signatures/16 log prefixes, exact retained receipts and cleanup; no current
+source delta from the frozen capture. Full physical/DEP-012/G4 remains
+`IN_PROGRESS`/`PARTIAL`/`UNQUALIFIED` regardless of this component outcome.
+
+[Plan](../plans/ROADMAP-PHYSICAL-RECONCILIATION.md#transaction-local-gate-and-audit-integrity--17-november-2026),
+[operator contract](../PHYSICAL_RECOVERY_OPERATOR.md#complete-workspace-access-and-evidence-phases)
+and retained frozen inputs/logs under
+`artifacts/verification/physical-gate-integrity-20261117` record the exact scope.
+The [verified aggregate](../../artifacts/verification/physical-gate-integrity-20261117/summary.json)
+and [independent verifier](../../artifacts/verification/physical-gate-integrity-20261117/verify-evidence.py)
+retain the checks. Fixture signers are technical local actors; trusted host/
+database administrators remain outside the guarantee. Next: complete the accepted
+fresh physical original/reference/unknown-field/newer-authority/hold/ledger
+review. No automatic release or production readiness claim.
+
+
+## Fresh original/reference review and peer corrections — 17 November 2026
+
+ROADMAP-PHYSICAL-009 implements separate physical capture, offline signing/
+verification and live checking. It authenticates complete publication/current
+checkpoint cohorts, reads original and target in admitted repeatable read-only
+snapshots, recomputes the access plan from the actual original baseline, compares
+full unknown columns and untouched rows, and checks authorized retention/batch
+transformations, original history prefixes, appended cohort shape/cardinality
+and independently computed quarantine/import/compaction counts. It preserves
+logical proof domains and cannot release quarantine.
+
+Frozen installed008 passes8 required race events/zero skips, four exact target
+pairs/all77 tables and32 actual SQL transaction events/zero skips in980.04s.
+Actual CLI capture/seal/offline verify/fresh check, original tamper refusal,
+partial workspace failure/resume and stable receipts pass; cleanup completes.
+Independent verification checks553 frozen source identities,497 artifact hashes,
+34 signatures and16 log prefixes. This is bounded existing-authority physical
+fixture evidence. Later source deltas are explicitly reported; no current-tree
+or combined newer physical-control qualification is inherited. Private fixture
+key custody is intentionally retained separately with private permissions; the
+verifier checks modes without reading keys. It does not falsely infer removal
+from an unrelated /var/tmp path or establish independent production custody.
+
+Peer review reproduced unknown policy JSON erasure by the projected SQL importer.
+The Go evidence phase now refuses unknown original policy/hold/run keys before
+any import/compaction under its serializable gate/workspace locks, including null
+keys. Full unknown-key preservation/reconciliation still needs a migrated contract;
+direct trusted SQL is outside this guard. The original-row comparator binds
+appended audit/lifecycle clocks to their relational phase cohorts. SQL DEFAULT
+now() differs from later JSON/gate clock_timestamp(); exact equality is required
+within relational cohorts, with separate bounded ordering still enforced.
+[Guard report](RECOVERY-ORIGINAL-JSON-GUARD.md) and
+[actual aggregate](../../artifacts/verification/physical-original-rows-20261117/clock-json-transactions-summary.json)
+retain135 actual PG17.12/schema030 race passes/zero skips/three repetitions,
+whole-database no-mutation fingerprints, six clock and six JSON negative cases,
+vet/cleanup/independent source verification and decisive old-code SQL erasure.
+
+Fresh checks now publish a separate unsigned schema1 check result with the signed
+review digest, actual distinct observation ID/check clock/inspector and no release.
+Only a comparison copy is normalized to the old capture ID/clock; signed/offline
+formats remain unchanged. Final frozen installed010 is running the real physical
+CLI matrix with assertions for initial/resumed fresh-check output, original
+mutation refusal/no success publication and all prior reconciliation boundaries.
+Final installed010 PASSED8 race events/zero skips, four target pairs/all77 tables,
+45 actual SQL events/zero skips in987.07s. Owned cleanup and independent555 frozen
+source/497 artifact/34 signature/16 prefix verification pass with no owned source
+deltas. Eight initial/resumed fresh check observations preserve distinct actual
+IDs/check clocks/inspector and the signed digest.
+[Final aggregate](../../artifacts/verification/physical-original-rows-20261117/summary-final.json)
+uses `verify-evidence.py --installed installed010`; earlier installed008 summary
+remains retained. The independent verifier initially failed on an output-variable
+shadow in aggregation; only its distinct check-result local name was corrected,
+without relaxing signature/content checks. No production/schema/grant/dependency
+operation. Bounded scope is IMPLEMENTED/PASSED/PILOT_VALIDATED; full physical
+requirement/DEP-012/G4 remains IN_PROGRESS/PARTIAL/UNQUALIFIED.
+
+Failed earlier attempts remain retained: projection/SQL alias/timestamp/signing
+clock errors were fixed in their declared scope; installed006/007 exceeded the
+former12m fixture budget. The review lab uses20m/Go21m/process1280s without changing
+product limits. installed009 and clock-json001 failed on a nanosecond fixture
+retention floor that PostgreSQL stored in microseconds; only the signed fixture
+precision was corrected. clock-json002 passed its135 primary race cases but
+failed preparing its private read-only baseline copy;003 fixes only the temporary
+copy mode and completes corrected plus decisive baseline evidence.
+
+Current full backend passes2614 test events/69 named external skips, full vet and
+combined build pass. Python integration002 passes442 tests/136 declared skips;
+integration001 failed /tmp ENOSPC. backend-final001 failed temporary-path checks;
+canonical absolute scratch paths pass three focused cases and full backend002
+without weakening checks. First combined build failed missing npm PATH; documented
+Node24/npm11 PATH makes build002 pass. Final make verify passed (current local check/test/build scope). Exact logs
+remain under physical-original-rows-20261117.
+
+Full actual physical newer controls/terminal holds/ledger/unknown JSON, independent
+latest checkpoint/key custody, commissioned estate/source fencing, media/host loss,
+HA, capacity and production RPO/RTO remain unqualified. The missing historical
+telemetry-capacity-021.json still blocks catalogue consistency and is not fabricated.

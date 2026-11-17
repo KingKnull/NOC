@@ -42,6 +42,30 @@ test("an empty alert queue leaves estate health uncertain and retained state exp
   assert.doesNotMatch(html, /All systems operational|Everything is healthy/);
 });
 
+test("initial priorities preserve operational structure without inventing empty or healthy data", () => {
+  const html = renderToStaticMarkup(createElement(CommandCenterView, { summary: null, pending: true, onOpen() {}, onNavigate() {} }));
+  assert.match(html, /aria-busy="true"/);
+  assert.match(html, /Priorities not loaded/);
+  assert.match(html, /Reading active fault records/);
+  assert.match(html, /Reading service evidence/);
+  assert.match(html, /Reading recent updates/);
+  assert.equal((html.match(/<strong>—<\/strong>/g) || []).length, 6);
+  assert.match(html, /Response deadlines/);
+  assert.match(html, /Paging delivery/);
+  assert.match(html, /Collection gaps/);
+  assert.match(html, /Major response/);
+  assert.doesNotMatch(html, /<strong>0<\/strong>|No active fault records|No overdue acknowledgement records|No down, degraded|No alert or incident updates/);
+});
+
+test("unavailable priorities preserve categories with unknown values and no retained records", () => {
+  const html = markup(null);
+  assert.match(html, /aria-busy="false"/);
+  assert.match(html, /Active fault records unavailable/);
+  assert.match(html, /Current records are unavailable/);
+  assert.equal((html.match(/<strong>—<\/strong>/g) || []).length, 6);
+  assert.doesNotMatch(html, /Critical circuit failure|Reading…|<strong>0<\/strong>/);
+});
+
 test("response commitments and unknown service health remain visible", () => {
   const html = markup(summary({
     overdue_acknowledgements: group([row({ kind: "notifications", recipient_name: "Primary responder", ack_deadline_at: "2026-11-04T08:59:00Z" })]),

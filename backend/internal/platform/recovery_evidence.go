@@ -16,6 +16,10 @@ import (
 // original controls/history/ledger and performs only authenticated past
 // inventory body deletions. It never releases the installation fence.
 func ReconcileRecoveryEvidence(ctx context.Context, dsn string, v evidence.Verified, reason string) (Object, error) {
+	return reconcileRecoveryEvidence(ctx, dsn, v, reason, nil)
+}
+
+func reconcileRecoveryEvidence(ctx context.Context, dsn string, v evidence.Verified, reason string, physicalReceipt json.RawMessage) (Object, error) {
 	if err := verifiedRecovery(v); err != nil {
 		return nil, err
 	}
@@ -45,6 +49,9 @@ func ReconcileRecoveryEvidence(ctx context.Context, dsn string, v evidence.Verif
 	}
 	if state != "quarantined" || installation != v.Payload.InstallationID {
 		return nil, fmt.Errorf("matching durable recovery quarantine required")
+	}
+	if err = requirePhysicalRecoveryReceipt(ctx, tx, physicalReceipt, v); err != nil {
+		return nil, err
 	}
 	ws := v.Payload.Workspace.ID
 	if _, err = tx.Exec(ctx, "SELECT set_config('app.workspace_id',$1,true)", ws); err != nil {
@@ -88,6 +95,9 @@ func ReconcileRecoveryEvidence(ctx context.Context, dsn string, v evidence.Verif
 		if !plan.Compatible {
 			return nil, fmt.Errorf("recovery reconciliation blocked: %s", strings.Join(plan.Blockers, ", "))
 		}
+		if err = requireRepresentedRecoveryControlJSON(ctx, tx, ws); err != nil {
+			return nil, err
+		}
 		// SQL independently rechecks exact controls, sequence prefixes and locked
 		// snapshot/batch cohorts before any retained evidence can be committed.
 		if err = tx.QueryRow(ctx, "SELECT apply_recovery_evidence($1,$2,$3,$4)", ws, accessID, v.EnvelopeSHA256, reason).Scan(&raw); err != nil {
@@ -99,4 +109,26 @@ func ReconcileRecoveryEvidence(ctx context.Context, dsn string, v evidence.Verif
 		return nil, err
 	}
 	return receipt, tx.Commit(ctx)
+}
+
+// The existing SQL importer replaces a versioned control's entire JSON body
+// with its signed projection. That contract cannot preserve additional original
+// keys. Refuse before any import/compaction, rather than erase keys and discover
+// the loss during a later original-row review. A new preservation contract needs
+// its own SQL/trigger migration and qualification; this guard grants none.
+func requireRepresentedRecoveryControlJSON(ctx context.Context, tx pgx.Tx, workspace string) error {
+	for _, section := range []string{"policies", "holds", "runs"} {
+		table := map[string]string{"policies": "retention_policies", "holds": "retention_holds", "runs": "retention_runs"}[section]
+		var unrepresented bool
+		query := `SELECT EXISTS(SELECT 1 FROM public.` + pgx.Identifier{table}.Sanitize() + ` t
+ CROSS JOIN LATERAL jsonb_object_keys(t.data) AS original_key(name)
+ WHERE t.workspace_id=$1 AND NOT(original_key.name=ANY($2::text[])))`
+		if err := tx.QueryRow(ctx, query, workspace, evidence.Fields[section]).Scan(&unrepresented); err != nil {
+			return err
+		}
+		if unrepresented {
+			return fmt.Errorf("unrepresented original retention JSON in %s; preserve complete originals and commission a compatible recovery contract", table)
+		}
+	}
+	return nil
 }

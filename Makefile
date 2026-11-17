@@ -25,6 +25,7 @@ build:
 	cd backend && $(GO) build -buildvcs=false -trimpath -o ../bin/noc-log-collector ./cmd/noc-log-collector
 	cd backend && $(GO) build -buildvcs=false -trimpath -o ../bin/noc-wal-decode ./cmd/noc-wal-decode
 	cd backend && $(GO) build -buildvcs=false -trimpath -o ../bin/aether-sentinel ./cmd/aether-sentinel
+	cd backend && $(GO) build -buildvcs=false -trimpath -o ../bin/noc-neighbor-capture ./cmd/noc-neighbor-capture
 	npm --prefix frontend run build
 configure:
 	$(NODE) deployment/configure.mjs

@@ -147,6 +147,10 @@ func Open(ctx context.Context, cfg Config) (*Store, error) {
 			return nil, err
 		}
 		store := &Store{Pool: pool}
+		if err = store.RuntimeRoleReady(ctx); err != nil {
+			pool.Close()
+			return nil, err
+		}
 		if err = store.SchemaReady(ctx); err != nil {
 			pool.Close()
 			return nil, err
@@ -161,23 +165,57 @@ func Open(ctx context.Context, cfg Config) (*Store, error) {
 		pool.Close()
 		return nil, err
 	}
-	var elevated, owner bool
-	if err = pool.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM pg_roles WHERE (rolsuper OR rolbypassrls) AND pg_has_role(current_user,oid,'MEMBER'))").Scan(&elevated); err != nil {
-		pool.Close()
-		return nil, err
-	}
-	if err = pool.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relname='assets' AND pg_has_role(current_user,c.relowner,'MEMBER'))").Scan(&owner); err != nil {
-		pool.Close()
-		return nil, err
-	}
-	if elevated || owner {
-		pool.Close()
-		return nil, fmt.Errorf("runtime database role must be non-owner without superuser/BYPASSRLS")
-	}
 	store := &Store{Pool: pool}
+	if err = store.RuntimeRoleReady(ctx); err != nil {
+		pool.Close()
+		return nil, err
+	}
 	if err = store.SchemaReady(ctx); err != nil {
 		pool.Close()
 		return nil, err
 	}
 	return store, nil
+}
+
+// PostgreSQL role attributes are not inherited, but SET ROLE and ADMIN OPTION
+// can make them available. Both authenticated and effective identities matter:
+// a startup role override must not conceal a privileged session_user. Ordinary
+// inherited application grants remain supported; inaccessible membership alone
+// does not confer owner or role-attribute authority.
+const runtimeRoleAuthoritySQL = `WITH RECURSIVE reachable(oid) AS (
+ SELECT oid FROM pg_roles WHERE rolname IN (current_user,session_user)
+ UNION
+ SELECT m.roleid FROM pg_auth_members m JOIN reachable r ON m.member=r.oid
+ WHERE m.set_option OR m.admin_option
+)
+ SELECT
+ EXISTS(SELECT 1 FROM reachable r JOIN pg_roles p ON p.oid=r.oid
+  WHERE p.rolsuper OR p.rolbypassrls OR p.rolcreaterole OR p.rolcreatedb OR p.rolreplication),
+ EXISTS(SELECT 1 FROM reachable r JOIN pg_database d ON d.datname=current_database()
+  WHERE pg_has_role(r.oid,d.datdba,'USAGE')),
+ EXISTS(SELECT 1 FROM reachable r CROSS JOIN pg_namespace n WHERE n.nspname='public'
+  AND (pg_has_role(r.oid,n.nspowner,'USAGE') OR has_schema_privilege(r.oid,n.oid,'CREATE'))),
+ EXISTS(SELECT 1 FROM reachable r CROSS JOIN (
+  SELECT c.relowner owner FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public'
+  UNION SELECT p.proowner FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='public'
+  UNION SELECT t.typowner FROM pg_type t JOIN pg_namespace n ON n.oid=t.typnamespace WHERE n.nspname='public' AND t.typtype IN ('d','e')
+ ) object_owner WHERE pg_has_role(r.oid,object_owner.owner,'USAGE')),
+ EXISTS(SELECT 1 FROM reachable r CROSS JOIN pg_roles p WHERE p.rolname IN
+  ('pg_execute_server_program','pg_read_server_files','pg_write_server_files','pg_write_all_data')
+  AND pg_has_role(r.oid,p.oid,'USAGE'))`
+
+// RuntimeRoleReady is read-only admission, not a grant/role repair operation.
+// Trusted administration identities use separate commissioning connections.
+func (s *Store) RuntimeRoleReady(ctx context.Context) error {
+	if s.Pool == nil {
+		return nil
+	}
+	var administrative, databaseOwner, schemaWriter, objectOwner, unrestricted bool
+	if err := s.Pool.QueryRow(ctx, runtimeRoleAuthoritySQL).Scan(&administrative, &databaseOwner, &schemaWriter, &objectOwner, &unrestricted); err != nil {
+		return err
+	}
+	if administrative || databaseOwner || schemaWriter || objectOwner || unrestricted {
+		return fmt.Errorf("runtime database role must have no administrative, owner, schema CREATE, server-file/program or unrestricted-write authority")
+	}
+	return nil
 }

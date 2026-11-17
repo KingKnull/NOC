@@ -46,7 +46,7 @@ export function CommandPalette({ destinations, currentView, onNavigate, onClose,
   return <dialog ref={dialog} className="modal command-palette" aria-labelledby={titleID}
     onCancel={(event) => { event.preventDefault(); close.current(); }}
     onClick={(event) => { if (event.target === dialog.current) onClose(); }}>
-    <header><div><span className="eyebrow">WORKSPACE NAVIGATION</span><h2 id={titleID}>Go to an operations view</h2></div>
+    <header><div><span className="eyebrow">Workspace navigation</span><h2 id={titleID}>Go to an operations view</h2></div>
       <button type="button" className="icon-button" aria-label="Close navigation palette" onClick={onClose}><Icon name="close" /></button></header>
     <label className="palette-search"><Icon name="search" /><span className="sr-only">Search views and actions</span>
       <input ref={search} type="search" value={query} maxLength={128} placeholder="Search views and actions…" aria-controls={resultsID} aria-describedby={instructionsID}

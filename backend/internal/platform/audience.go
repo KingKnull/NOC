@@ -4,6 +4,9 @@ package platform
 // handover snapshots. Persisted incident histories remain complete.
 func filterAudience(o Object, membership Membership) Object {
 	out := Clone(o)
+	// Observer profiles contain historical asset/site/identity bindings. Only the
+	// topology endpoints can reauthorize each binding, including after moves.
+	delete(out, "topology_profiles")
 	if !allowed(membership, "configure") {
 		for _, outcome := range []string{"restoration", "resolution"} {
 			if Str(out, outcomeField(outcome, "audience")) == "restricted" {

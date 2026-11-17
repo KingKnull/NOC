@@ -104,7 +104,7 @@ export function ResponseCockpitView({ entity, context, editable, busy, actorId, 
     void runNextResponse({ entity, context, editable, busy, actorId, onAction, onOpen, onIncident }, openAssignment);
   }
   return <section className="response-cockpit" aria-label="Response cockpit">
-    <div className={`response-next ${overdue ? "overdue" : ""}`}><span className="eyebrow">NEXT RESPONSE</span><strong>{next.label}</strong>
+    <div className={`response-next ${overdue ? "overdue" : ""}`}><span className="eyebrow">Next response</span><strong>{next.label}</strong>
       {next.action === "review" ? <a className="button primary" href={`#${next.id}`}>{next.label}<Icon name="arrow" /></a> : next.action !== "none" && <button type="button" className="button primary" disabled={busy || (next.action !== "open" && !canMutate)} onClick={act}><Icon name={next.action === "acknowledge" ? "check" : "arrow"} />{next.label}</button>}
       {!editable && !["open", "review", "none"].includes(next.action) && <small>Your current role can inspect this response; it cannot change it.</small>}
       {!current && <small role="status">Record changed · refreshing response context before actions.</small>}

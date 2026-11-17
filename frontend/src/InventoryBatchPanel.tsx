@@ -1,37 +1,33 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { request, value, type Entity } from "./api";
-
-type ReviewedDevice = {
-  candidate_id: string;
-  version: number;
-  name: string;
-  ip: string;
-  type: string;
-  owner: string;
-  service: string;
-};
-type BatchAttempt = {
-  key: string;
-  body: { items: ReviewedDevice[]; reason: string };
-};
+import { createInventoryImportAttempt, parseInventoryImportResult, type InventoryImportAttempt, type InventoryReview } from "./inventoryImportResult";
 
 export function InventoryBatchPanel({
   rows,
   base,
   csrf,
+  authorityKey,
   onChanged,
 }: {
   rows: Entity[];
   base: string;
   csrf: string;
+  authorityKey: string;
   onChanged: () => Promise<unknown>;
 }) {
-  const [devices, setDevices] = useState<ReviewedDevice[]>([]);
+  const [devices, setDevices] = useState<InventoryReview[]>([]);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
-  const [attempt, setAttempt] = useState<BatchAttempt | null>(null);
+  const [attempt, setAttempt] = useState<InventoryImportAttempt | null>(null);
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
+  const submitting = useRef(false);
+  const mounted = useRef(true);
+  const currentScope = useRef({ authorityKey, base, csrf });
+  currentScope.current = { authorityKey, base, csrf };
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
+  const authorityCurrent = () => mounted.current && currentScope.current.authorityKey === authorityKey && currentScope.current.base === base;
+  const responseCurrent = () => authorityCurrent() && currentScope.current.csrf === csrf;
   const eligible = rows.filter(
     (row) => row.state === "awaiting_review" &&
       value(row, "source_status") === "present" && !row.asset_id,
@@ -50,6 +46,7 @@ export function InventoryBatchPanel({
         type: value(row, "source_type"),
         owner: "",
         service: "",
+        site: value(row, "site"),
       }];
     });
     setStatus("");
@@ -65,37 +62,47 @@ export function InventoryBatchPanel({
   }
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (busy || !devices.length) return;
-    const next = attempt || {
-      key: crypto.randomUUID(), body: { items: devices, reason },
-    };
+    if (submitting.current || !devices.length) return;
+    let next = attempt;
+    try { next ||= createInventoryImportAttempt(devices, reason, crypto.randomUUID()); }
+    catch (cause) { setError((cause as Error).message); return; }
+    // React's pending render is not a synchronous duplicate-submission fence.
+    submitting.current = true;
     setAttempt(next);
     setBusy(true);
     setError("");
     setStatus("");
+    let confirmed = false;
     try {
-      const result = await request<{ imported: number }>(
+      const response = await request<unknown>(
         `${base}/inventory_candidates/bulk-import`,
         { method: "POST", body: next.body, csrf, idempotencyKey: next.key },
       );
+      if (!responseCurrent()) return;
+      const result = parseInventoryImportResult(response, next);
+      confirmed = true;
       setStatus(`${result.imported} reviewed devices imported. Assign approved expected checks before commissioning monitoring.`);
       setDevices([]);
       setReason("");
       setAttempt(null);
       // An unsuccessful refresh must not make a committed import look failed.
       try {
-        await onChanged();
+        if (!await onChanged() && responseCurrent()) setError("Import succeeded. Refresh the discovery queue to read the current records.");
       } catch {
-        setError("Import succeeded. Refresh the discovery queue to read the current records.");
+        if (responseCurrent()) setError("Import succeeded. Refresh the discovery queue to read the current records.");
       }
     } catch (cause) {
-      setError(`${(cause as Error).message} The submitted review is retained; retry uses the same device versions and batch identity.`);
+      if (responseCurrent()) setError(`${(cause as Error).message} The submitted review is retained; retry uses the same device versions and batch identity.`);
     } finally {
-      setBusy(false);
+      submitting.current = false;
+      if (authorityCurrent()) {
+        setBusy(false);
+        if (!confirmed && !responseCurrent()) setError("The session context changed while the import was pending. The submitted review is retained; retry uses the same device versions and batch identity.");
+      }
     }
   }
   return (
-    <details className="inventory-batch">
+    <details className="inventory-batch" aria-busy={busy}>
       <summary>
         Review a device batch <span>{devices.length} / 50 selected</span>
       </summary>
@@ -167,10 +174,11 @@ export function InventoryBatchPanel({
             <button
               type="button" className="button" disabled={busy}
               onClick={() => {
-                setDevices([]); setReason(""); setAttempt(null); setError("");
+                setDevices([]); setReason(""); setAttempt(null); setStatus("");
+                setError(attempt ? "Local review released. A previous import may already have committed; refresh and inspect the discovery records before submitting a new batch." : "");
               }}
             >
-              Reset review
+              {attempt ? "Release review and inspect records" : "Reset review"}
             </button>
           </div>
         </form>

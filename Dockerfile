@@ -14,6 +14,7 @@ COPY backend/ ./
 RUN CGO_ENABLED=0 go build -buildvcs=false -trimpath -o /out/noc-api ./cmd/noc-api
 RUN CGO_ENABLED=0 go build -buildvcs=false -trimpath -o /out/noc-worker ./cmd/noc-worker
 RUN CGO_ENABLED=0 go build -buildvcs=false -trimpath -o /out/nocctl ./cmd/nocctl
+RUN CGO_ENABLED=0 go build -buildvcs=false -trimpath -o /out/noc-neighbor-capture ./cmd/noc-neighbor-capture
 
 FROM debian:trixie-slim AS runtime
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates postgresql-client-17 gnupg && rm -rf /var/lib/apt/lists/*

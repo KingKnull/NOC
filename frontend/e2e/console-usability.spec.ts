@@ -49,12 +49,13 @@ async function expectViewportContainsControls(page: Page) {
   const geometry = await page.locator(".topbar").evaluate((header) => ({
     viewport: innerWidth,
     document: document.documentElement.scrollWidth,
+    outside: [...document.querySelectorAll("main *")].filter(el => el.getBoundingClientRect().right > innerWidth + 1).slice(0, 12).map(el => ({tag: el.tagName, cls: el.className, right: el.getBoundingClientRect().right, width: el.getBoundingClientRect().width, overflow: getComputedStyle(el).overflow, minWidth: getComputedStyle(el).minWidth})),
     controls: [...header.querySelectorAll("button")].map((button) => {
       const bounds = button.getBoundingClientRect();
       return { visible: bounds.width > 0 && bounds.height > 0, x: bounds.x, right: bounds.right, width: bounds.width, height: bounds.height };
     }),
   }));
-  expect(geometry.document).toBeLessThanOrEqual(geometry.viewport + 1);
+  expect(geometry.document, JSON.stringify(geometry.outside)).toBeLessThanOrEqual(geometry.viewport + 1);
   for (const target of geometry.controls.filter((control) => control.visible)) {
     expect(target.x).toBeGreaterThanOrEqual(-1);
     expect(target.right).toBeLessThanOrEqual(geometry.viewport + 1);

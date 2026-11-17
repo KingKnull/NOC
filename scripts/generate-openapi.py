@@ -634,6 +634,12 @@ from sentinel_openapi import add_sentinel_api
 add_sentinel_api(contract)
 from operator_openapi import add_operator_api
 add_operator_api(contract)
+from dashboard_openapi import add_dashboard_api
+add_dashboard_api(contract)
+from topology_openapi import add_topology_api
+from evidence_openapi import add_checkpoint_payloads
+add_topology_api(contract)
+add_checkpoint_payloads(contract, CURRENT_SCHEMA)
 output.write_text(json.dumps(contract, indent=2) + "\n")
 print("Updated api/openapi.json from implemented endpoints")
 

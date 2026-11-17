@@ -125,6 +125,16 @@ func inspectRecoveryTargetTx(ctx context.Context, tx pgx.Tx, source evidence.Pay
 		return out, fmt.Errorf("recovery credential budget exceeded")
 	}
 	scoped := &Tx{sql: tx, WS: workspace}
+	if out.DatabaseSchema >= 31 {
+		out.TopologyConnectors, err = scoped.readTopologyGovernance(ctx)
+		if err != nil {
+			return out, err
+		}
+		out.TopologyObservers, err = readRecoveryTopologyObservers(ctx, tx, workspace, source, out.TopologyConnectors)
+		if err != nil {
+			return out, err
+		}
+	}
 	for _, table := range []string{"retention_policies", "retention_holds", "retention_runs", "retention_entries", "deletion_ledger"} {
 		rs, err := scoped.retentionRows(ctx, table, evidence.MaxRecords+1, 0, "")
 		if err != nil {

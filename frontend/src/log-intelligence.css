@@ -56,9 +56,11 @@
 .log-secret { border-color: var(--warning); }
 .log-secret textarea { margin: 12px 0; min-height: 70px; }
 .log-explorer-layout { min-width: 0; }
-.log-explorer-layout.with-detail { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 40%); gap: 18px; align-items: start; }
+.log-explorer-layout.with-detail { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: 18px; align-items: start; }
 .log-table-container, .log-table-scroll { min-width: 0; }
-.log-table-scroll { overflow-x: auto; border: 1px solid var(--border); border-radius: 6px; }
+/* Keep complete result pages in one keyboard-scrollable operational region. */
+.log-table-scroll { overflow: auto; max-block-size: 65vh; max-block-size: 65dvh; scroll-padding-block-start: calc(var(--font-size-metadata) * var(--line-height-data) + 24px); border: 1px solid var(--border); border-radius: 6px; }
+.log-events-table th { position: sticky; inset-block-start: 0; z-index: 1; background: var(--surface); }
 .log-events-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
 .log-events-table th, .log-events-table td { padding: 11px 12px; vertical-align: top; border-bottom: 1px solid var(--border); text-align: left; overflow-wrap: anywhere; }
 .log-events-table th:first-child { width: 68px; }
@@ -71,6 +73,7 @@
 .log-message-button:hover { color: var(--accent); background: transparent; }
 .log-event-drawer { position: sticky; top: 16px; max-height: calc(100vh - 40px); overflow-y: auto; }
 .log-event-drawer > header { margin-bottom: 14px; }
+.log-event-drawer .log-pivot-actions .button { max-inline-size: 100%; min-inline-size: 0; white-space: normal; overflow-wrap: anywhere; }
 .log-event-message { margin: 16px 0; }
 .log-intelligence pre { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--surface-deep); border: 1px solid var(--border); padding: 12px; max-height: 460px; overflow: auto; }
 .log-event-facts { display: grid; gap: 12px; }
@@ -92,7 +95,7 @@
 .log-intelligence > *, .log-field-workspace, .log-field-workspace > *, .log-tabs { min-width: 0; }
 .log-subnavigation { display: flex; align-items: center; gap: 16px; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
 .log-subnavigation .log-tabs { flex: 1; min-inline-size: 0; max-inline-size: 100%; border: 0; }
-.log-navigation-actions { display: flex; align-items: center; gap: 12px; }
+.log-navigation-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; min-inline-size: 0; }
 .log-intelligence .log-checkbox { display: inline-flex !important; flex-direction: row !important; align-items: center; white-space: nowrap; }
 .log-intelligence .log-checkbox input { width: 16px; height: 16px; min-height: 16px; flex: 0 0 16px; margin: 0; padding: 0; accent-color: var(--accent); }
 .log-runtime-status { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; color: var(--muted); }

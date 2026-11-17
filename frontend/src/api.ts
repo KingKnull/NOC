@@ -1,3 +1,4 @@
+import { operationalTimestamp } from "./operationalFormatting";
 export type Membership = {
   id: string;
   name: string;
@@ -419,18 +420,9 @@ export async function request<T>(
 }
 export const value = (entity: Entity, key: string): string =>
   String(entity[key] ?? "");
-export function dateLabel(input?: string, full = false): string {
-  if (!input) return "Not observed";
-  const date = new Date(input);
-  return Number.isNaN(date.getTime())
-    ? "Unknown"
-    : date.toLocaleString(
-        undefined,
-        full
-          ? { dateStyle: "medium", timeStyle: "short" }
-          : { hour: "2-digit", minute: "2-digit", hour12: false },
-      );
-}
+// Shared UTC presentation; missing/invalid evidence remains explicit.
+export const dateLabel = operationalTimestamp;
+
 export function age(input?: string, now = Date.now()): string {
   if (!input) return "—";
   const observed = new Date(input).getTime();
