@@ -2,9 +2,9 @@
    Load after typography.css; typography tokens and table density stay shared. */
 
 .app-shell .topbar {
-  column-gap: 20px;
-  row-gap: 8px;
-  padding-block: 8px;
+  column-gap: var(--space-5);
+  row-gap: var(--space-2);
+  padding-block: var(--space-2);
 }
 
 .app-shell .breadcrumb {
@@ -25,7 +25,7 @@
 
 .app-shell .topbar-actions {
   min-inline-size: 0;
-  gap: 8px;
+  gap: var(--space-2);
   justify-content: flex-end;
 }
 
@@ -41,8 +41,8 @@
 
 .app-shell .sidebar nav {
   min-block-size: 0;
-  padding: 4px;
-  margin-inline: -4px;
+  padding: var(--space-1);
+  margin-inline: -var(--space-1);
   overscroll-behavior: contain;
 }
 
@@ -99,7 +99,7 @@
 }
 
 .app-shell .modal > header {
-  gap: 16px;
+  gap: var(--space-4);
   align-items: flex-start;
 }
 
@@ -129,7 +129,7 @@
 
 @media (max-width: 720px) {
   .app-shell .topbar {
-    padding-inline: 14px;
+    padding-inline: var(--space-4);
   }
 
   .app-shell .breadcrumb {
@@ -142,7 +142,7 @@
   }
 
   .app-shell .page-heading {
-    gap: 16px;
+    gap: var(--space-4);
   }
 
   .app-shell .page-heading > div:first-child {
@@ -159,7 +159,7 @@
   }
 
   .app-shell .modal {
-    padding: 16px;
+    padding: var(--space-4);
     inline-size: calc(100% - 24px);
     max-inline-size: 640px;
     max-block-size: calc(100dvh - 24px);
@@ -194,3 +194,46 @@
 }
 
 .app-shell .topbar-actions > button { min-inline-size: 44px; flex-shrink: 0; }
+
+/* Desktop queues and account controls share bounded, visible targets. */
+.app-shell { --target-size: 44px; --control-height: 44px; }
+.app-shell.density-compact { --target-size: 28px; --control-height: 32px; }
+.app-shell.density-compact :is(button, a, input, select, textarea, summary) { min-height: var(--target-size); min-block-size: var(--target-size); }
+.app-shell.density-compact :is(input, select, .button, .preference-button, .command-trigger) { min-height: var(--control-height); min-block-size: var(--control-height); padding-block: var(--space-1); }
+.app-shell.density-compact td { padding: var(--space-2) var(--space-3); }
+.app-shell.density-compact .record-link { padding: 0; display: flex; gap: var(--space-2); align-items: center; flex-wrap: wrap; }
+.app-shell.density-compact :is(.nav-item, .nav-subitem) { padding-block: var(--space-2); }
+.app-shell.density-compact :is(.panel-heading, .table-controls) { padding-block: var(--space-2); }
+.app-shell .table-search { flex: 1 1 18rem; inline-size: min(100%, 22.5rem); max-width: 360px; min-width: min(280px, 100%); }
+.app-shell .table-search input { min-inline-size: 0; }
+.app-shell .account-popover { position: fixed; inset: auto; inset-inline-start: var(--space-3); inset-block-end: 4.5rem; margin: 0; inline-size: min(20rem, calc(100vw - 24px)); padding: var(--space-4); border: 1px solid var(--border-strong); border-radius: var(--radius-lg); background: var(--surface); color: var(--text); box-shadow: var(--elevation-popover); }
+.account-popover:popover-open { display: grid; gap: var(--space-3); }
+.account-popover p { margin: 0; color: var(--muted); }
+.account-popover .button { width: 100%; justify-content: flex-start; }
+.sidebar-collapse { margin-block: var(--space-2); }
+.nav-subitem { display: flex; align-items: center; gap: var(--space-2); }
+.oncall-status { color: var(--muted); max-inline-size: 24ch; overflow-wrap: break-word; }
+.oncall-status.healthy { color: var(--status-ok); }
+.shortcut-help dl > div { display: grid; grid-template-columns: 8rem 1fr; gap: var(--space-3); padding-block: var(--space-2); }
+.shortcut-help dd { margin: 0; }
+.investigation-panel { position: relative; }
+.investigation-splitter { position: absolute; inset-inline-start: -16px; inset-block: 0; width: 14px; min-height: 120px; cursor: col-resize; touch-action: none; }
+.investigation-splitter::after { content: ""; position: absolute; inset-block: var(--space-3); inset-inline-start: 6px; width: 2px; background: var(--border-strong); border-radius: var(--radius-sm); }
+.investigation-splitter:hover::after, .investigation-splitter.dragging::after, .investigation-splitter:focus-visible::after { background: var(--accent); width: 4px; }
+.queue-panel tbody tr:focus-within { background: var(--accent-bg); }
+@media (min-width: 961px) {
+  .app-shell.sidebar-rail { --sidebar-width: 4.5rem; }
+  .sidebar-rail .sidebar { padding-inline: var(--space-2); }
+  .sidebar-rail .sidebar :is(.brand-copy, .deployment-label, .workspace-picker, .sidebar-version, .identity-copy, .nav-count, .nav-mode-arrow), .sidebar-rail .sidebar-collapse > span { display: none; }
+  .sidebar-rail .sidebar :is(.nav-item, .nav-subitem, .identity, .sidebar-collapse) { justify-content: center; min-inline-size: 44px; }
+  .sidebar-rail :is(.nav-item, .nav-subitem) > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .sidebar-rail .nav-subitems { padding-inline: 0; margin-inline: 0; border-inline-start: 0; }
+  .sidebar-rail .nav-subitem.active { background: var(--accent-bg); color: var(--accent); }
+}
+@media (max-width: 1100px) { .investigation-splitter { display: none; } }
+@media (pointer: coarse) {
+  .app-shell.density-compact :is(button, a, input, select, textarea, summary) { min-height: 44px; min-block-size: 44px; }
+  .app-shell .table-search-clear { min-inline-size: 44px; }
+}
+.app-shell.density-compact .record-link > span:last-child { display: flex; align-items: baseline; column-gap: var(--space-2); flex-wrap: wrap; }
+.app-shell .table-search, .app-shell .command-trigger { border-color: var(--border-strong); }

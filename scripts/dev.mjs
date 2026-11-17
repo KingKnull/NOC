@@ -22,6 +22,7 @@ const children = [];
 const env = {
   ...process.env,
   GOCACHE: resolve(root, ".cache/go-build"),
+  GOTMPDIR: process.env.GOTMPDIR || resolve(root, ".cache/go-tmp"),
   GOTELEMETRY: "off",
 };
 // The local collector setup persists these fixed loopback settings so later
@@ -78,6 +79,10 @@ process.on("SIGINT", () => shutdown());
 process.on("SIGTERM", () => shutdown());
 
 try {
+  // Go's link output and intermediate objects can exceed a small /tmp tmpfs.
+  // Keep build scratch on disk while preserving an explicit GOTMPDIR override.
+  mkdirSync(env.GOTMPDIR, { recursive: true, mode: 0o700 });
+  if (!process.env.GOTMPDIR) chmodSync(env.GOTMPDIR, 0o700);
   const logsPath = resolve(local, "logs-dev/runtime.json");
   const sentinelPath = resolve(local, "sentinel-dev/runtime.json");
   const sentinel = existsSync(sentinelPath) && !env.NOC_SENTINEL_ADDR ? loadLocalSentinel(local) : null;

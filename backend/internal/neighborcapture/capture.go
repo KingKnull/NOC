@@ -65,22 +65,23 @@ const (
 )
 
 type Stats struct {
-	FramesRead          int     `json:"frames_read"`
-	BytesCopied         int     `json:"bytes_copied"`
-	WireBytesSeen       int64   `json:"wire_bytes_seen"`
-	Ignored             int     `json:"ignored"`
-	Malformed           int     `json:"malformed"`
-	Unsupported         int     `json:"unsupported"`
-	Duplicates          int     `json:"duplicates"`
-	CollapsedRows       int     `json:"collapsed_rows"`
-	Outgoing            int     `json:"outgoing"`
-	TruncatedFrames     int     `json:"truncated_frames"`
-	Observations        int     `json:"observations"`
-	SocketAccounting    string  `json:"socket_accounting,omitempty"`
-	SocketPackets       *uint64 `json:"socket_packets,omitempty"`
-	SocketDrops         *uint64 `json:"socket_drops,omitempty"`
-	SocketAccountReason string  `json:"socket_account_reason,omitempty"`
-	StopReason          string  `json:"stop_reason"`
+	Kernel              *KernelStats `json:"kernel,omitempty"`
+	FramesRead          int          `json:"frames_read"`
+	BytesCopied         int          `json:"bytes_copied"`
+	WireBytesSeen       int64        `json:"wire_bytes_seen"`
+	Ignored             int          `json:"ignored"`
+	Malformed           int          `json:"malformed"`
+	Unsupported         int          `json:"unsupported"`
+	Duplicates          int          `json:"duplicates"`
+	CollapsedRows       int          `json:"collapsed_rows"`
+	Outgoing            int          `json:"outgoing"`
+	TruncatedFrames     int          `json:"truncated_frames"`
+	Observations        int          `json:"observations"`
+	SocketAccounting    string       `json:"socket_accounting,omitempty"`
+	SocketPackets       *uint64      `json:"socket_packets,omitempty"`
+	SocketDrops         *uint64      `json:"socket_drops,omitempty"`
+	SocketAccountReason string       `json:"socket_account_reason,omitempty"`
+	StopReason          string       `json:"stop_reason"`
 }
 
 type Result struct {
@@ -104,6 +105,14 @@ func (r Result) Validate(o Options) error {
 		return fmt.Errorf("invalid capture window/batch/provenance binding")
 	}
 	s := r.Stats
+	if s.Kernel != nil {
+		if err := s.Kernel.validate(r, o); err != nil {
+			return err
+		}
+		if s.Kernel.State == "unavailable" {
+			return fmt.Errorf("failed kernel accounting is not a successful deliverable")
+		}
+	}
 	if s.FramesRead < 0 || s.FramesRead > o.MaxFrames || s.BytesCopied < 0 || s.BytesCopied > o.MaxBytes || s.BytesCopied > s.FramesRead*o.MaxFrameBytes || s.WireBytesSeen < int64(s.BytesCopied) || s.Observations != len(r.Frames) {
 		return fmt.Errorf("invalid bounded capture counters")
 	}
@@ -218,6 +227,30 @@ func recordSocketAccounting(stats *Stats, reader packetReader) {
 	stats.SocketDrops = &drops
 }
 
+// The legacy fields are a compatibility view of the same kernel sample, not a
+// second PACKET_STATISTICS call: that socket option resets its counters on read.
+func recordLegacySocketAccounting(stats *Stats, kernel KernelStats) {
+	switch kernel.State {
+	case "measured":
+		stats.SocketAccounting = SocketAccountingMeasured
+		stats.SocketPackets = kernel.Received
+		stats.SocketDrops = kernel.Dropped
+	case "unsupported":
+		stats.SocketAccounting = SocketAccountingUnsupported
+		stats.SocketAccountReason = "kernel_option_unsupported"
+	case "unavailable":
+		stats.SocketAccounting = SocketAccountingUnknown
+		if kernel.Reason == "packet_statistics_invalid_length" {
+			stats.SocketAccountReason = "counter_response_invalid"
+		} else {
+			stats.SocketAccountReason = "counter_query_failed"
+		}
+	default:
+		stats.SocketAccounting = SocketAccountingUnknown
+		stats.SocketAccountReason = "reader_unavailable"
+	}
+}
+
 // Reader is deliberately internal: production Capture always opens the exact
 // selected native interface; fixture readers cannot replace it through config.
 type packetReader interface {
@@ -227,8 +260,26 @@ type packetReader interface {
 
 func captureWithReader(ctx context.Context, o Options, reader packetReader) (result Result, err error) {
 	defer func() {
+		if accountant, ok := reader.(packetAccountant); ok {
+			kernel, accountingErr := accountant.Accounting()
+			result.Stats.Kernel = &kernel
+			recordLegacySocketAccounting(&result.Stats, kernel)
+			if accountingErr == nil {
+				accountingErr = kernel.validate(result, o)
+			}
+			if accountingErr != nil {
+				err = errors.Join(err, fmt.Errorf("finalize kernel packet accounting: %w", accountingErr))
+				result.Stats.StopReason = "accounting_error"
+			}
+		} else {
+			recordSocketAccounting(&result.Stats, reader)
+		}
 		if closeErr := reader.Close(); closeErr != nil {
 			err = errors.Join(err, fmt.Errorf("close passive capture socket: %w", closeErr))
+			result.Stats.StopReason = "close_error"
+		}
+		if err == nil {
+			err = result.Validate(o)
 		}
 	}()
 	start := time.Now()
@@ -337,7 +388,6 @@ func captureWithReader(ctx context.Context, o Options, reader packetReader) (res
 		}
 		seen[parsed.SHA256] = true
 	}
-	recordSocketAccounting(&result.Stats, reader)
 	end := time.Now()
 	result.EndedAt = end.UTC()
 	result.Batch.ObservedAt = result.EndedAt
@@ -351,9 +401,6 @@ func captureWithReader(ctx context.Context, o Options, reader packetReader) (res
 		age := ceilSeconds(delay)
 		result.Frames[i].Observation.AgeSeconds = &age
 		result.Batch.Observations = append(result.Batch.Observations, result.Frames[i].Observation)
-	}
-	if err == nil {
-		err = result.Validate(o)
 	}
 	return result, err
 }

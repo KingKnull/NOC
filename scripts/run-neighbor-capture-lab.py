@@ -11,6 +11,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import signal
 import socket
@@ -20,6 +21,19 @@ import tempfile
 import time
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def native_acceptance(listing, output):
+    """Require every listed top-level native test, not merely one pass line."""
+    expected = [line for line in listing.splitlines()
+                if re.fullmatch(r'TestNative[A-Za-z0-9_]+', line)]
+    actual = re.findall(r'^--- PASS: (TestNative[A-Za-z0-9_]+) \(', output, re.M)
+    if (not expected or len(expected) != len(set(expected))
+            or len(actual) != len(set(actual)) or set(actual) != set(expected)
+            or '--- SKIP:' in output or '--- FAIL:' in output
+            or not re.search(r'^PASS\s*$', output, re.M)):
+        raise RuntimeError('native acceptance missing, failed, skipped or duplicated')
+    return sorted(actual)
 
 
 def sha(path):
@@ -142,6 +156,7 @@ def main():
             run('native-test-build', [args.go, 'test', '-race', '-c', '-o',
                                      scratch / 'capture.test', './internal/neighborcapture'],
                 cwd=frozen / 'backend')
+            run('native-test-list', [scratch / 'capture.test', '-test.list=^TestNative'])
             # veth is created only inside this fresh, unprivileged user/network
             # namespace. The native test sends explicitly synthetic fixture frames.
             namespace = ('set -eu\n'
@@ -206,7 +221,9 @@ def main():
                     if line.startswith('{')]
             passes = [event.get('Test') for event in live if event.get('Action') == 'pass' and event.get('Test')]
             skips = [event.get('Test') for event in live if event.get('Action') == 'skip']
-            if '--- PASS: TestNative' not in native or '--- SKIP:' in native or not passes or skips:
+            record['native_passes'] = native_acceptance(
+                (evidence / 'native-test-list.log').read_text(), native)
+            if not passes or skips:
                 raise RuntimeError('native or installed acceptance absent/skipped')
             record['installed_passes'], record['installed_skips'] = passes, skips
             record['status'], code = 'PASSED', 0
