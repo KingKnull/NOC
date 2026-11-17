@@ -22,6 +22,8 @@ func (s *Server) registerTopologyRoutes() {
 	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/topology/links/{id}", s.topologyLinkDetail)
 	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/topology/batches", s.topologyBatchList)
 	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/topology/batches/{id}", s.topologyBatchDetail)
+	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/topology/history/snapshots", s.topologyHistorySnapshots)
+	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/topology/history/compare", s.topologyHistoryCompare)
 	s.mux.HandleFunc("POST /api/v1/ingest/{connector}/neighbors", s.ingest)
 }
 func topologyFailure(w http.ResponseWriter, e error) {

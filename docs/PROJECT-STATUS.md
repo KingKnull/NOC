@@ -8,7 +8,20 @@ Root [AGENTS.md](../AGENTS.md) and the [Principal Engineer charter](PRINCIPAL-EN
 
 ## Authoritative records and architecture entry points
 
-Current continuation: [NET-TOPOLOGY-003](../task.md#net-topology-003--native-passive-neighbor-acquisition)
+Current continuation: [NET-TOPOLOGY-004](../task.md#net-topology-004--kernel-drop-accounting-and-topology-navigation)
+adds real reset-window socket observations, validated local retained summaries,
+failure-only diagnostics and reauthorized Previous/zoom/keyboard topology controls
+under [ADR-039](decisions/TOPOLOGY_KERNEL_ACCOUNTING.md).
+Actual native/API/PG/delivery/project and final fixture/actual console verification
+pass for their declared scope. [Evidence](reports/TOPOLOGY-KERNEL-INTEGRATION.md) and
+[handoff](../planning/CODEX_HANDOFF.md) retain exact commands/live handles.
+Full NET-004/TEL-004/NET-008 and production/estate qualification remain open;
+active next increment is [NET-TOPOLOGY-005](../task.md#net-topology-005--retained-source-observation-comparison)
+under [ADR-040](decisions/TOPOLOGY_OBSERVATION_HISTORY.md): publication-origin-
+authorized retained source comparisons, IN_PROGRESS with its own verification.
+Approved read-only SNMP/MIB acquisition remains in the executable queue.
+
+Previous continuation: [NET-TOPOLOGY-003](../task.md#net-topology-003--native-passive-neighbor-acquisition)
 implements finite receive-only Linux LLDP/CDP acquisition, observer-scoped stable
 rows/latest withdrawals, protected durable exact HTTPS delivery and real topology
 original/intake views under [ADR-038](decisions/TOPOLOGY_NATIVE_CAPTURE.md).

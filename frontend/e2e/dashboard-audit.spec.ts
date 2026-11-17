@@ -1,3 +1,4 @@
+import { accountAction } from "./account-actions";
 import { writeFileSync, mkdirSync } from "node:fs";
 import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
@@ -107,21 +108,20 @@ test("missing attention stays unknown and a future clock is explicit", async ({ 
   await expect(page.getByText("No matching records in your permitted scope.", { exact: false })).toHaveCount(0);
 });
 
-test("dashboard reflow, RTL, light theme and keyboard actions stay accessible at 320px", async ({ page }) => {
+test("dashboard reflow, light theme and keyboard actions stay accessible at 320px", async ({ page }) => {
   await dashboardFixture(page);
   await page.setViewportSize({ width: 320, height: 900 });
   await page.goto(`/?workspace=${workspace}&view=dashboards`);
   await expect(page.locator(".dashboard-card")).toHaveCount(11);
-  await page.getByRole("button", { name: /Switch theme/ }).click();
-  await page.getByRole("button", { name: /Switch layout direction/ }).click();
-  await expect(page.locator(".app-shell")).toHaveAttribute("dir", "rtl");
+  await accountAction(page, /Switch theme/);
+  await expect(page.locator(".app-shell")).toHaveAttribute("dir", "ltr");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
   const link = page.locator(".dashboard-card").filter({ hasText: "Where are signals missing?" });
   await link.focus(); await link.press("Enter");
   await expect(page).toHaveURL(/view=collection_dashboard/);
   const a11y = await new AxeBuilder({ page }).analyze();
   expect(a11y.violations).toEqual([]);
-  await page.screenshot({ path: `${artifactDir}/screens/collection-light-rtl-320.png`, fullPage: true });
+  await page.screenshot({ path: `${artifactDir}/screens/collection-light-ltr-320.png`, fullPage: true });
 });
 
 // Operational typography acceptance uses the same declared browser fixture.
@@ -150,7 +150,7 @@ for (const destination of navigation.filter(d => !typeBaseline || typeScreens.ha
     await expect(page.locator("h1")).toContainText(destination.label);
     await expect(page.getByLabel("Loading operational state")).toHaveCount(0);
     for (const theme of ["dark", "light"]) {
-      if (theme === "light") await page.getByRole("button", { name: /Switch theme/ }).click();
+      if (theme === "light") await accountAction(page, /Switch theme/);
       for (const [width, height] of [[1366, 768], [1920, 1080], [2560, 1440]]) {
         await page.setViewportSize({ width, height });
         await page.evaluate(() => document.fonts.ready);

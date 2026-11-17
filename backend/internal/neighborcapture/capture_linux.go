@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"net"
 	"runtime"
+	"sync"
 	"syscall"
 	"time"
 	"unsafe"
@@ -38,8 +39,13 @@ func multicastGroups(protocols []string) [][]byte {
 }
 
 type linuxPacketReader struct {
-	fd    int
-	local net.Interface
+	fd                 int
+	local              net.Interface
+	boundAt            time.Time
+	receiveBufferBytes int
+	accountOnce        sync.Once
+	account            KernelStats
+	accountErr         error
 }
 
 func validEthernetInterface(iface net.Interface) bool {
@@ -62,6 +68,7 @@ func openPacketReader(o Options) (*linuxPacketReader, error) {
 		}
 		return nil, cause
 	}
+	boundAt := time.Now().UTC()
 	if err = syscall.Bind(fd, &syscall.SockaddrLinklayer{Protocol: uint16(kernelPacketProtocol(etherAll)), Ifindex: iface.Index}); err != nil {
 		return fail(fmt.Errorf("bind exact passive interface: %w", err))
 	}
@@ -71,6 +78,10 @@ func openPacketReader(o Options) (*linuxPacketReader, error) {
 	}
 	if err = syscall.SetsockoptInt(fd, syscall.SOL_SOCKET, syscall.SO_RCVBUF, budget); err != nil {
 		return fail(fmt.Errorf("bound passive socket receive buffer: %w", err))
+	}
+	receiveBuffer, err := syscall.GetsockoptInt(fd, syscall.SOL_SOCKET, syscall.SO_RCVBUF)
+	if err != nil || receiveBuffer < 1 || receiveBuffer > 512<<10 {
+		return fail(fmt.Errorf("inspect bounded passive socket receive buffer: value=%d error=%v", receiveBuffer, err))
 	}
 	for _, group := range multicastGroups(o.Profile.Protocols) {
 		// Linux packet_mreq is exactly int32,uint16,uint16,address[8].
@@ -85,7 +96,7 @@ func openPacketReader(o Options) (*linuxPacketReader, error) {
 			return fail(fmt.Errorf("join selected passive multicast group: %w", err))
 		}
 	}
-	return &linuxPacketReader{fd: fd, local: *iface}, nil
+	return &linuxPacketReader{fd: fd, local: *iface, boundAt: boundAt, receiveBufferBytes: receiveBuffer}, nil
 }
 
 func (r *linuxPacketReader) Close() error { return syscall.Close(r.fd) }
@@ -162,6 +173,7 @@ func Capture(ctx context.Context, o Options) (Result, error) {
 	result, err := captureWithReader(ctx, o, reader)
 	current, e := net.InterfaceByName(o.Binding.InterfaceName)
 	if e != nil || current.Name != reader.local.Name || current.Index != reader.local.Index || !validEthernetInterface(*current) || !bytes.Equal(current.HardwareAddr, reader.local.HardwareAddr) {
+		result.Stats.StopReason = "interface_error"
 		return result, errors.Join(err, fmt.Errorf("selected Ethernet interface identity/state changed during capture"))
 	}
 	return result, err

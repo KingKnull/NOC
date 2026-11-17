@@ -185,7 +185,7 @@ func TestCaptureContextReadCloseErrorsRemainErrors(t *testing.T) {
 			if name == "read" && (!errors.Is(e, sentinel) || !errors.Is(e, closeErr)) {
 				t.Fatal("joined errors lost", e)
 			}
-			if name != "close" && r.Validate(testOptions()) == nil {
+			if r.Validate(testOptions()) == nil {
 				t.Fatal("failed read can be delivered")
 			}
 		})

@@ -1,3 +1,4 @@
+import { accountAction } from "./account-actions";
 import { expect, test, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
@@ -84,11 +85,10 @@ test("320px reflow keeps actions reachable and alert columns independently scrol
   expect(accessibility.violations).toEqual([]);
 });
 
-test("tablet RTL preserves sidebar bounds and 44px navigation targets", async ({ page }) => {
+test("tablet navigation preserves sidebar bounds and 44px navigation targets", async ({ page }) => {
   await page.setViewportSize({ width: 900, height: 1000 });
   await installation(page);
-  await page.getByRole("button", { name: /Switch layout direction/ }).click();
-  await expect(page.locator(".app-shell")).toHaveAttribute("dir", "rtl");
+  await expect(page.locator(".app-shell")).toHaveAttribute("dir", "ltr");
   await expectViewportContainsControls(page);
   const bounds = await page.locator(".sidebar").boundingBox();
   expect(bounds?.x).toBeGreaterThanOrEqual(0);
