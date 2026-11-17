@@ -2393,7 +2393,12 @@ collector configurations were not changed. AI features remain retired by ADR-011
   [operator guide](docs/TOPOLOGY_NATIVE_CAPTURE.md), dedicated workflow
   `.github/workflows/native-neighbor-capture.yml`. The run's retained-artifact
   download returned EOF in this environment; step conclusions and runner
-  annotation are the available evidence.
+  annotation are the available evidence. Full `Verify` run
+  [44160931187](https://github.com/KingKnull/NOC/actions/runs/44160931187) also
+  failed at the grouped source/generated-assets step. Local reproduction passed
+  TypeScript and UI asset checks but confirmed the register check is blocked by
+  missing ignored historical evidence `artifacts/verification/telemetry-capacity-021.json`.
+  No synthetic file was added; all seven missing historical references remain.
 - Next: obtain an isolated Linux runner permitting the required user/network
   namespaces; complete saturation, PostgreSQL/API and cleanup acceptance, then
   continue dependency-ordered roadmap work and whole-project audit fixes. The

@@ -4137,4 +4137,9 @@ hosted runner denied `unshare`; native packet saturation and PostgreSQL/API/clea
 acceptance were `NOT_RUN`. The previous lab run [44159699393](https://github.com/KingKnull/NOC/actions/runs/44159699393)
 confirmed `/proc/self/uid_map: Operation not permitted`. Qualification remains
 `UNQUALIFIED`; obtain a permitted isolated runner before claiming native acceptance.
-This scoped increment does not complete the full roadmap/audit program.
+The contemporaneous full `Verify` run [44160931187](https://github.com/KingKnull/NOC/actions/runs/44160931187)
+failed in its grouped source/generated-assets step. Local reproduction isolates the
+known blocker as missing ignored historical evidence
+`artifacts/verification/telemetry-capacity-021.json`; the other six recorded missing
+references remain. No replacements were invented. This scoped increment does not
+complete the full roadmap/audit program.
