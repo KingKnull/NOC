@@ -763,7 +763,7 @@ Existing increments to verify before implementation: counter rates (DET-008) alr
 
 - [ ] **NET-004 — LLDP and CDP neighbor discovery** · partial · v1 · effort L
 
-  Build: Governed normalized neighbors and bounded Linux passive LLDP/CDP acquisition with stable observer-scoped rows, protected durable exact HTTPS delivery and current-authority denials are implemented. Actual vendor/device estates, remote SNMP/MIB acquisition, kernel loss/fleet operations and production qualification remain open. [Executed bounded evidence](docs/reports/TOPOLOGY-NATIVE-INTEGRATION.md).
+  Build: Governed normalized neighbors and bounded Linux passive LLDP/CDP acquisition with stable observer-scoped rows, protected durable exact HTTPS delivery and current-authority denials are implemented. NET-TOPOLOGY-004 adds measured unsigned32 socket samples with explicit unknown/failure states and validated retained summaries. Actual vendor/device estates, remote SNMP/MIB acquisition, exhaustive network-loss/fleet operations and production qualification remain open. [Executed bounded evidence](docs/reports/TOPOLOGY-KERNEL-INTEGRATION.md).
 
   Acceptance: Reconcile reciprocal and one-sided neighbor evidence; preserve age and conflicts without inventing links.
 
@@ -783,7 +783,7 @@ Existing increments to verify before implementation: counter rates (DET-008) alr
 
 - [ ] **NET-008 — Automatic network topology** · partial · v1 · effort XL
 
-  Build: Approved reported-neighbor graph generations, filters/list/detail/keyboard views, retained source/governance evidence and bounded passive producer integration are implemented. Complete ARP/FDB/interface/cable/circuit/VLAN/dependency discovery and commissioned automatic-topology acceptance remain open. [Current scope](docs/reports/TOPOLOGY-NATIVE-INTEGRATION.md).
+  Build: Approved reported-neighbor graph generations, filters/list/detail/keyboard views, retained source/governance evidence and bounded passive producer integration are implemented. NET-TOPOLOGY-004 adds fresh-authorized Previous paging and bounded zoom/fit/reset with graph/list keyboard access. Complete ARP/FDB/interface/cable/circuit/VLAN/dependency discovery and commissioned automatic-topology acceptance remain open. [Current scope](docs/reports/TOPOLOGY-KERNEL-INTEGRATION.md).
 
   Acceptance: Build a reproducible graph from approved evidence; unknown links remain unknown and cycles are supported.
 

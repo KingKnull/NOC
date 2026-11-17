@@ -15,7 +15,7 @@
 .metric-collector-picker label, .metric-query label, .metric-range label { font-size: var(--font-size-xs); }
 .metric-summary strong { font-family: var(--font-mono); font-size: var(--font-size-base); }
 .metric-summary span { font-size: var(--font-size-xs); }
-.metric-series h3, .metric-series-detail h3 { font: var(--type-component-title); }
+.metric-series h2, .metric-series-detail h3 { font: var(--type-component-title); }
 .metric-series > button span { font-size: var(--font-size-metadata); }
 .metric-series > button strong { font-family: var(--font-mono); font-size: var(--font-size-base); }
 .metric-chart svg text { font: var(--type-code); }
@@ -81,7 +81,7 @@
 body {
   font: var(--type-body);
   font-variant-numeric: tabular-nums;
-  text-rendering: optimizeLegibility;
+  font-feature-settings: "cv05" 1, "cv08" 1;
 }
 button, input, select, textarea { font: inherit; }
 strong, b { font-weight: var(--font-weight-semibold); }
@@ -120,7 +120,7 @@ button, .button, .button.primary, .preference-button, .palette-list button,
   font: var(--type-button);
 }
 .nav-item, .nav-subitem, .breadcrumb { font: var(--type-navigation); }
-.nav-item, .nav-subitem { white-space: normal; overflow-wrap: anywhere; }
+.nav-item, .nav-subitem { white-space: normal; overflow-wrap: break-word; }
 .identity strong, .service-item strong, .service-strip-label strong,
 .response-link strong, .command-row-main strong, .command-signal-row strong,
 .command-recent strong { font: var(--type-navigation); }
@@ -142,7 +142,7 @@ label, legend, .modal label, .resource-form label,
 /* Data is sans by default. Technical spans opt into monospace below. */
 table, td, .report-table, .cell-primary { font: var(--type-table); }
 th, .report-table th, .priority-matrix th { font: var(--type-table-header); }
-th { letter-spacing: var(--tracking-normal); text-transform: none; }
+th { letter-spacing: var(--tracking-label); text-transform: none; color: var(--subtle); }
 .record-link strong { font: var(--type-table); font-weight: var(--font-weight-medium); }
 .record-link small, .cell-secondary { font: var(--type-secondary); }
 .badge, .status-badge, .condition-evidence .status-badge,
@@ -220,7 +220,7 @@ th { letter-spacing: var(--tracking-normal); text-transform: none; }
 .command-secondary header > span { font: var(--type-metadata); font-variant-numeric: tabular-nums; }
 .response-deadline-counts dd { font: var(--type-body-emphasized); }
 .detail-facts dt, .evidence-facts dt { font: var(--type-secondary); }
-.detail-facts dd, .evidence-facts dd { font: var(--type-body); min-width: 0; overflow-wrap: anywhere; }
+.detail-facts dd, .evidence-facts dd { font: var(--type-body); min-width: 0; overflow-wrap: break-word; }
 
 /* Isolation keeps punctuation, IPv6, URLs, hashes and dates in source order.
    Code ligatures are disabled so operational symbols remain unambiguous. */
@@ -235,7 +235,7 @@ time, .credential-block, .evidence-block, .pre-wrap,
   unicode-bidi: isolate;
   letter-spacing: var(--tracking-normal);
 }
-.technical-value, code, kbd, samp, time { display: inline-block; max-inline-size: 100%; }
+.technical-value, code, kbd, samp, time { max-inline-size: 100%; }
 .technical-value, code, time, .resource-id { overflow-wrap: anywhere; }
 /* Technical content in table cells remains readable and uses table leading. */
 td :is(.technical-value, code, time, .resource-id) { line-height: var(--line-height-data); }
@@ -267,22 +267,18 @@ body:lang(ar), :lang(ar):is(p, label, button, input, textarea, select, small,
 :lang(ar).runbook-content { font: var(--type-body); direction: inherit; }
 
 /* Type-related reflow only: retain original spacing and scrollable tables. */
-.record-link strong, .record-link small { white-space: normal; overflow-wrap: anywhere; overflow: visible; text-overflow: clip; }
-.brand-copy small, .panel-meta { overflow-wrap: anywhere; }
+.record-link strong, .record-link small { white-space: normal; overflow-wrap: break-word; overflow: visible; text-overflow: clip; }
+.brand-copy small, .panel-meta { overflow-wrap: break-word; }
 .panel-heading, .table-controls, .page-heading, .main-footer { flex-wrap: wrap; }
 .panel-heading > div, .heading-actions { flex-wrap: wrap; }
 .topbar { min-height: 61px; height: auto; flex-wrap: wrap; }
 .topbar-actions { flex-wrap: wrap; }
 .service-item small { flex-wrap: wrap; }
-.detail-content > h2, .modal h2 { overflow-wrap: anywhere; }
+.detail-content > h2, .modal h2 { overflow-wrap: break-word; }
 .command-signal header, .command-secondary header { flex-wrap: wrap; }
-.command-counter > span, .command-status, .breadcrumb { overflow-wrap: anywhere; }
+.command-counter > span, .command-status, .breadcrumb { overflow-wrap: break-word; }
 .detail-identity { flex-wrap: wrap; }
 .brand-copy { min-width: 0; }
-[dir="rtl"] :is(table, .nav-item, .nav-subitem, .command-focus,
-  .command-alert-row, .command-signal-row, .command-service, .command-recent,
-  .command-more, .identity, .palette-list button, .record-link, .service-item) { text-align: start; }
-[dir="rtl"] .detail-facts dd { text-align: start; }
 @media (max-width: 720px) {
   .connection-state { max-width: none; overflow: visible; white-space: normal; }
 }
@@ -310,18 +306,18 @@ body:lang(ar), :lang(ar):is(p, label, button, input, textarea, select, small,
 .operations-wallboard {
   font: var(--type-body);
 }
-.wallboard-header h2 { font: var(--type-page-title); }
+.wallboard-header h2 { font: var(--type-section-title); font-size: var(--font-size-wallboard-title); }
 .wallboard-header p { font-size: var(--font-size-lg); }
 .wallboard-key { font-size: var(--font-size-xs); }
-.wallboard-freshness { font-size: var(--font-size-sm); }
-.wallboard-panel h3 { font: var(--type-component-title); }
-.wallboard-count { font: var(--type-kpi); }
+.wallboard-freshness { font-size: var(--font-size-wallboard-meta); }
+.wallboard-panel h3 { font: var(--type-component-title); font-size: var(--font-size-wallboard-title); }
+.wallboard-count { font: var(--type-kpi); font-size: var(--font-size-wallboard-kpi); }
 .wallboard-record-heading strong { font-size: var(--font-size-lg); line-height: var(--line-height-data); }
-.wallboard-record-state { font-size: var(--font-size-xs); }
-.wallboard-records .wallboard-evidence { font-size: var(--font-size-sm); }
+.wallboard-record-state { font-size: var(--font-size-wallboard-meta); }
+.wallboard-records .wallboard-evidence { font-size: var(--font-size-wallboard-meta); }
 .wallboard-no-records, .wallboard-more { line-height: var(--line-height-ui); }
-.wallboard-more { font-size: var(--font-size-sm); }
-.wallboard-scope-note { font-size: var(--font-size-sm); line-height: var(--line-height-ui); }
+.wallboard-more { font-size: var(--font-size-wallboard-meta); }
+.wallboard-scope-note { font-size: var(--font-size-wallboard-meta); line-height: var(--line-height-ui); }
 .wallboard-empty-state h3 { font: var(--type-subsection); }
 @media (min-width: 1800px) {
   .wallboard-record-heading strong { font-size: var(--font-size-xl); }
@@ -399,13 +395,18 @@ td.numeric-value { font: var(--type-code); font-variant-numeric: tabular-nums; f
   font-variant-numeric: tabular-nums;
   font-feature-settings: "tnum" 1, "liga" 0, "calt" 0;
 }
+
+/* Topology roles; layout and interaction styles remain in topology.css. */
 .topology-panel h2 { font:var(--type-section-title); }
 .topology-panel h3 { font:var(--type-subsection); }
 .topology-panel h4 { font:var(--type-component-title); }
+.topology-panel p { line-height:var(--line-height-ui); }
 .topology-panel label { font:var(--type-secondary); }
 .topology-panel input,.topology-panel select,.topology-panel textarea { font:var(--type-body); }
 .topology-generation { font:var(--type-secondary); }
 .topology-limitations { font:var(--type-secondary); }
+.topology-graph-controls output { font:var(--type-code); }
+.topology-panel p.topology-graph-help { font:var(--type-secondary); }
 .topology-edge text { font:var(--type-metadata); }
 .topology-node text { font:var(--type-secondary); }
 .topology-node text.topology-node-meta { font:var(--type-metadata); }
@@ -421,3 +422,12 @@ td.numeric-value { font: var(--type-code); font-variant-numeric: tabular-nums; f
 .topology-sources > summary { font:var(--type-subsection); }
 .topology-profile-list > li > div > span { font:var(--type-secondary); }
 .topology-panel legend { font:var(--type-component-title); }
+
+/* Inputs stay at 16px on touch devices to avoid Safari focus zoom. */
+@media (pointer: coarse) { input, select, textarea, input[data-technical], input[type], .table-search input, .log-query-editor textarea { font-size: var(--font-size-lg); } }
+.account-popover, .shortcut-help { font: var(--type-body); }
+.account-popover h2 { font: var(--type-component-title); }
+.operator-clock { font: var(--type-code); }
+.topology-node-label { font: var(--type-table); }
+.log-message-button, .log-hash, .log-code-editor { overflow-wrap: anywhere; }
+@media (pointer: coarse) { .topology-panel input, .topology-panel select, .topology-panel textarea { font-size: var(--font-size-lg); } }

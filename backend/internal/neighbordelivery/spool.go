@@ -46,14 +46,50 @@ type receiptArchive struct {
 	ConfirmedAt   time.Time `json:"confirmed_at"`
 }
 
+// KernelAccounting describes only validated captures retained in this local
+// spool, including acknowledged originals. Samples are observed uint32 modulo
+// socket windows; sums are not exhaustive network/protocol loss totals.
+type KernelAccounting struct {
+	Scope                  string `json:"scope"`
+	CounterSemantics       string `json:"counter_semantics"`
+	MeasuredRecords        int    `json:"measured_records"`
+	UnsupportedRecords     int    `json:"unsupported_records"`
+	UnavailableRecords     int    `json:"unavailable_records"`
+	LegacyUnknownRecords   int    `json:"legacy_unknown_records"`
+	MeasuredSocketReceived uint64 `json:"measured_socket_received"`
+	MeasuredSocketDropped  uint64 `json:"measured_socket_dropped"`
+}
+
+func (k *KernelAccounting) add(sample *neighborcapture.KernelStats) {
+	if sample == nil {
+		k.LegacyUnknownRecords++
+		return
+	}
+	switch sample.State {
+	case "measured":
+		k.MeasuredRecords++
+		// Validated originals bound each sample to uint32 and this namespace
+		// to500 records, so these aggregate uint64 additions cannot overflow.
+		k.MeasuredSocketReceived += *sample.Received
+		k.MeasuredSocketDropped += *sample.Dropped
+	case "unsupported":
+		k.UnsupportedRecords++
+	case "unavailable":
+		// Current validation refuses failed accounting as an original. Keep
+		// this category explicit without reclassifying failure as measured.
+		k.UnavailableRecords++
+	}
+}
+
 type Stats struct {
-	Pending           int   `json:"pending"`
-	Acknowledged      int   `json:"acknowledged"`
-	Records           int   `json:"records"`
-	RetainedBytes     int64 `json:"retained_bytes"`
-	MaxRecords        int   `json:"max_records"`
-	MaxBytes          int64 `json:"max_bytes"`
-	OriginalsRetained bool  `json:"originals_retained"`
+	Pending           int              `json:"pending"`
+	Acknowledged      int              `json:"acknowledged"`
+	Records           int              `json:"records"`
+	RetainedBytes     int64            `json:"retained_bytes"`
+	MaxRecords        int              `json:"max_records"`
+	MaxBytes          int64            `json:"max_bytes"`
+	OriginalsRetained bool             `json:"originals_retained"`
+	KernelAccounting  KernelAccounting `json:"kernel_accounting"`
 }
 
 type Spool struct {
@@ -228,21 +264,28 @@ func (s *Spool) names() ([]string, error) {
 }
 
 func (r Record) Validate(identity Identity) error {
+	_, err := r.validatedOriginal(identity)
+	return err
+}
+
+// validatedOriginal returns only fully validated retained capture data. Scanning
+// can derive summaries without decoding or retaining a second full original.
+func (r Record) validatedOriginal(identity Identity) (neighborcapture.Result, error) {
+	var original neighborcapture.Result
 	if r.SchemaVersion != 1 || !uuid.MatchString(r.BatchID) || r.Options.BatchID != r.BatchID || !same(r.Identity, identity) || !same(r.Options.Profile, identity.Profile) || !same(r.Options.Binding, identity.Binding) || r.Options.ProfileHash != identity.ProfileHash || r.Options.Validate() != nil || len(r.WirePayload) < 1 || len(r.WirePayload) > MaxWireBytes || len(r.OriginalCapture) < 1 || len(r.OriginalCapture) > MaxOriginalBytes || evidence.Hash(r.WirePayload) != r.WireSHA256 || evidence.Hash(r.OriginalCapture) != r.OriginalSHA256 {
-		return ErrIntegrity
+		return original, ErrIntegrity
 	}
 	var batch topology.Batch
-	var original neighborcapture.Result
 	if evidence.Strict(r.WirePayload, &batch) != nil || evidence.Strict(r.OriginalCapture, &original) != nil || !same(batch, original.Batch) || batch.BatchID != r.BatchID || batch.ProfileHash != identity.ProfileHash || batch.Complete || original.Validate(r.Options) != nil {
-		return ErrIntegrity
+		return neighborcapture.Result{}, ErrIntegrity
 	}
-	return nil
+	return original, nil
 }
 
 // scan validates the complete namespace while retaining only the requested
 // pending prefix. Acknowledged originals are never accumulated in memory.
 func (s *Spool) scan(pendingLimit int) ([]Record, Stats, error) {
-	stats := Stats{MaxRecords: s.opts.MaxRecords, MaxBytes: s.opts.MaxBytes, OriginalsRetained: true, RetainedBytes: 64}
+	stats := Stats{MaxRecords: s.opts.MaxRecords, MaxBytes: s.opts.MaxBytes, OriginalsRetained: true, RetainedBytes: 64, KernelAccounting: KernelAccounting{Scope: "retained_local_captures", CounterSemantics: "observed_uint32_modulo_socket_samples_may_wrap"}}
 	if s.closed || s.fence() != nil {
 		return nil, stats, ErrIntegrity
 	}
@@ -301,9 +344,14 @@ func (s *Spool) scan(pendingLimit int) ([]Record, Stats, error) {
 			return nil, stats, err
 		}
 		var r Record
-		if evidence.Strict(raw, &r) != nil || r.Validate(s.opts.Identity) != nil || name != r.BatchID+".record" {
+		if evidence.Strict(raw, &r) != nil || name != r.BatchID+".record" {
 			return nil, stats, ErrIntegrity
 		}
+		original, err := r.validatedOriginal(s.opts.Identity)
+		if err != nil {
+			return nil, stats, err
+		}
+		stats.KernelAccounting.add(original.Stats.Kernel)
 		if !receiptNames[r.BatchID] {
 			stats.Pending++
 			if len(pending) < pendingLimit {

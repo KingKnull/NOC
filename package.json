@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "node scripts/dev.mjs",
     "check": "npm --prefix frontend run check",
+    "check:ui-colors": "node scripts/check-console-colors.mjs",
     "check:ui-assets": "node scripts/check-console-assets.mjs",
     "lint:typography": "node scripts/check-console-assets.mjs",
     "test:ui": "npm --prefix frontend run e2e",

@@ -1,3 +1,4 @@
+import { accountAction } from "./account-actions";
 import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
@@ -61,7 +62,7 @@ test("log explorer executes scoped queries, escapes events and handles original 
   await expect(page.locator('.log-events-table td[data-field="message"] .log-message-button')).toHaveCSS("font-family", /JetBrains Mono/);
   await expect(page.locator('.log-events-table td[data-field="message"] .log-message-button')).toHaveCSS("font-size", "12px");
   for (const theme of ["dark", "light"]) {
-    if (theme === "light") await page.getByRole("button", { name: /Switch theme/ }).click();
+    if (theme === "light") await accountAction(page, /Switch theme/);
     for (const [width, height] of [[1366,768], [1920,1080], [2560,1440]]) {
       await page.setViewportSize({width,height});
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
