@@ -349,11 +349,11 @@ func snmpNoSecrets(t *testing.T, label, body string) {
 func snmpFakeRow(agent string) topology.Observation {
 	ttl, age := 120, 0
 	return topology.Observation{SourceRowID: "snmp-lldp-0.10.2-" + agent, Protocol: "lldp",
-		LocalChassis: topology.Identity{Kind: "local", Value: "observer-a"},
-		LocalPort:    topology.Identity{Kind: "interface_name", Value: "Eth10"},
+		LocalChassis:  topology.Identity{Kind: "local", Value: "observer-a"},
+		LocalPort:     topology.Identity{Kind: "interface_name", Value: "Eth10"},
 		RemoteChassis: topology.Identity{Kind: "mac", Value: "00:11:22:33:44:55"},
 		RemotePort:    topology.Identity{Kind: "interface_name", Value: agent},
-		TTLSeconds: &ttl, AgeSeconds: &age}
+		TTLSeconds:    &ttl, AgeSeconds: &age}
 }
 
 func snmpObject(t *testing.T, v any) Object {

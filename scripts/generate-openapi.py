@@ -640,6 +640,8 @@ from topology_openapi import add_topology_api
 from evidence_openapi import add_checkpoint_payloads
 add_topology_api(contract)
 add_checkpoint_payloads(contract, CURRENT_SCHEMA)
+from snmp_openapi import add_snmp_api
+add_snmp_api(contract)
 output.write_text(json.dumps(contract, indent=2) + "\n")
 print("Updated api/openapi.json from implemented endpoints")
 

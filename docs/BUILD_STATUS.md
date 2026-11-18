@@ -1,5 +1,26 @@
 # AETHER ATLAS implementation and verification status
 
+17 November 2026 — NET-SNMP-002 approved SNMP plan/approve/run workflow with
+protected credential transport: IMPLEMENTED/PARTIAL PASS for the bounded
+workflow slice; UNQUALIFIED for estate, production or device operation.
+Schema 33 adds `snmp_plans`/`snmp_runs` with state machines, approval
+separation, immutability/revocation fences, RLS, capacity caps and a
+regenerated recovery bridge. Secrets travel only as operator-provisioned
+`NOC_SNMP_CREDENTIALS[_FILE]` profiles referenced by `credential_ref`; they
+never enter requests, store, audit/changes or responses and working copies are
+zeroized. Plan → independent approve → revoke/run workflows carry immutable
+finite targets, profile-hash/binding verification and idempotent run receipts;
+collected LLDP neighbor rows are admitted only as ordinary `topology.Batch`
+through the governed pipeline with provenance and generation publication.
+Mid-run revocation suppresses admission (authorization_changed, zero rows);
+max_rows truncation is explicit; completed evidence is immutable. Four
+platform workflow tests pass (governance/secret-exclusion with store-wide leak
+scan, mid-run revocation + truncation, real UDP loopback engine/agent
+publication, secret bounds); snmp engine tests remain green; frontend tsc +
+266 tests pass; OpenAPI regeneration is additive. Full-suite reconciliation
+pending this environment's final record. No vendor estate, device or
+production operation.
+
 17 November 2026 — NET-SNMP-001 bounded read-only SNMP/MIB acquisition:
 IMPLEMENTED/PARTIAL PASS for the engine slice; UNQUALIFIED for estate,
 production or device operation. `backend/internal/snmp` is read-only by
