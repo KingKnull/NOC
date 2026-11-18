@@ -123,14 +123,18 @@ func TestOperatorInstalledStoresAndConsole(t *testing.T) {
 	event.Hostname = "Operator pilot fixture host"
 	event.StructuredFields = map[string]any{"process.name": "sshd", "exit_code": 0}
 
-	for attempt:=0;attempt<3;attempt++ {
-        err=vl.Write(ctx,[]logintel.Event{event})
-        if err==nil {break}
-        if attempt==2 {t.Fatal(err)}
-        // Retry the identical fixture identity/payload after ambiguous visibility.
-        // Exact indexed hashes and count_uniq still have to pass.
-        time.Sleep(500*time.Millisecond)
-    }
+	for attempt := 0; attempt < 3; attempt++ {
+		err = vl.Write(ctx, []logintel.Event{event})
+		if err == nil {
+			break
+		}
+		if attempt == 2 {
+			t.Fatal(err)
+		}
+		// Retry the identical fixture identity/payload after ambiguous visibility.
+		// Exact indexed hashes and count_uniq still have to pass.
+		time.Sleep(500 * time.Millisecond)
+	}
 	if err = store.With(ctx, CoreWorkspace, func(tx *Tx) error {
 		return tx.logPut(ctx, "rule", NewObject(now, Object{"name": "Operator pilot unevaluated error fixture", "site": "Operator pilot", "state": "enabled", "execution_state": "incomplete"}), 0)
 	}); err != nil {
@@ -162,7 +166,9 @@ func TestOperatorInstalledStoresAndConsole(t *testing.T) {
 				break
 			}
 			if time.Now().After(deadline) {
-				raw,e:=vm.Query(ctx,metric,now.Add(-time.Minute),time.Now().Add(time.Second),1);t.Log("isolated direct metric diagnostic",string(raw),e);t.Fatal("actual metric visibility missing", metric,reading)
+				raw, e := vm.Query(ctx, metric, now.Add(-time.Minute), time.Now().Add(time.Second), 1)
+				t.Log("isolated direct metric diagnostic", string(raw), e)
+				t.Fatal("actual metric visibility missing", metric, reading)
 			}
 			time.Sleep(100 * time.Millisecond)
 		}

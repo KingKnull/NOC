@@ -38,10 +38,20 @@ Actual native/API/PG/delivery/project and final fixture/actual console verificat
 pass for their declared scope. [Evidence](reports/TOPOLOGY-KERNEL-INTEGRATION.md) and
 [handoff](../planning/CODEX_HANDOFF.md) retain exact commands/live handles.
 Full NET-004/TEL-004/NET-008 and production/estate qualification remain open;
-active next increment is [NET-TOPOLOGY-005](../task.md#net-topology-005--retained-source-observation-comparison)
+active increment is [NET-TOPOLOGY-005](../task.md#net-topology-005--retained-source-observation-comparison)
 under [ADR-040](decisions/TOPOLOGY_OBSERVATION_HISTORY.md): publication-origin-
-authorized retained source comparisons, IN_PROGRESS with its own verification.
-Approved read-only SNMP/MIB acquisition remains in the executable queue.
+authorized retained source comparisons. The lazy UI/API contract increment and
+frontend verification pass (262 component tests, all 28 topology E2Es); backend
+gofmt/vet and focused topology/history tests pass with `-race` against the memory
+store and disposable restricted PostgreSQL 17.9 after bootstrapping go1.26.11
+from official sources in this restricted network. The full backend race suite
+passes 23 of 25 packages, including every topology, history, recovery and
+logcollector test; the two failing packages predate this increment and lie
+outside its code (one signed fixture review drift case in internal/platform;
+three internal/sentinel mutation cases needing finer stat timestamp resolution
+than this sandbox kernel provides). The task remains
+IN_PROGRESS/PARTIAL/UNQUALIFIED pending independent acceptance. Approved
+read-only SNMP/MIB acquisition remains in the executable queue.
 
 Previous continuation: [NET-TOPOLOGY-003](../task.md#net-topology-003--native-passive-neighbor-acquisition)
 implements finite receive-only Linux LLDP/CDP acquisition, observer-scoped stable

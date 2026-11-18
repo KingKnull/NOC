@@ -491,3 +491,40 @@ test("topology API error text and severity borders retain contrast in dark and l
     const a11y = await new AxeBuilder({ page }).include(".topology-panel").analyze(); expect(a11y.violations).toEqual([]);
   }
 });
+
+test("retained observation history lazy-loads, selects authorized snapshots and compares original evidence", async ({ page }) => {
+  const state = await installation(page), fromID = id(71), toID = id(72);
+  state.hook = async (url, route) => {
+    if (url.pathname.endsWith("/topology/history/snapshots")) {
+      const continuation = url.searchParams.get("cursor") === "history-next";
+      await route.fulfill({ json: { schema_version: 1, items: continuation ? [] : [
+        { snapshot_id: toID, revision: 12, recorded_at: state.clock, origin: { kind: "batch", resource_id: id(42), site: "Core" } },
+        { snapshot_id: fromID, revision: 9, recorded_at: state.clock, origin: { kind: "profile", resource_id: id(20), site: "Core" } },
+      ], limit: 50, as_of: state.clock, expires_at: state.expire, next_cursor: continuation ? null : "history-next", limitations: "Fixture snapshots are retained observations, not a historical graph." } }); return true;
+    }
+    if (url.pathname.endsWith("/topology/history/compare")) {
+      const observation = { source_row_id: "fixture-row-a", protocol: "lldp", local_chassis: { kind: "local", value: "observer" }, local_port: { kind: "interface_name", value: "eth0" }, remote_chassis: { kind: "local", value: "peer" }, remote_port: { kind: "interface_name", value: "eth1" }, ttl_seconds: 600 };
+      const after = { link_id: id(51), connector_id: id(10), observer_asset_id: id(1), profile_id: id(20), profile_version: 2, profile_hash: digest, payload_hash: digest, batch_id: id(42), item_ordinal: 0, site: "Core", observed_at: state.clock, received_at: state.clock, complete: true, observation };
+      await new Promise(resolve => setTimeout(resolve, 300));
+      await route.fulfill({ json: { schema_version: 1, from_snapshot: { snapshot_id: fromID, revision: 9, recorded_at: state.clock, origin: { kind: "profile", resource_id: id(20), site: "Core" } }, to_snapshot: { snapshot_id: toID, revision: 12, recorded_at: state.clock, origin: { kind: "batch", resource_id: id(42), site: "Core" } }, items: [{ profile_id: id(20), source_row_id: "fixture-row-a", kind: "added", before: null, after, changed_fields: [] }], counts: { added: 1, no_longer_selected: 0, observation_changed: 0, evidence_refreshed: 0, unchanged: 3 }, limit: 50, as_of: state.clock, expires_at: state.expire, next_cursor: null, limitations: "Only authorized fixture rows are counted." } }); return true;
+    }
+    return false;
+  };
+  const panel = await open(page);
+  expect(state.reads.some(url => url.pathname.endsWith("/topology/history/snapshots"))).toBe(false);
+  const disclosure = panel.locator(".topology-history-disclosure"); await disclosure.locator(":scope > summary").click();
+  await expect(disclosure.getByRole("list", { name: "Authorized retained topology snapshots" })).toBeVisible();
+  await expect.poll(() => state.reads.some(url => url.pathname.endsWith("/topology/history/snapshots"))).toBe(true);
+  await disclosure.getByRole("button", { name: "Use as earlier snapshot" }).nth(1).click();
+  await disclosure.getByRole("button", { name: "Use as later snapshot" }).nth(0).click();
+  await disclosure.getByRole("button", { name: "Compare selected snapshots" }).click();
+  await expect(disclosure.getByRole("status")).toContainText("Comparing retained authorized observations");
+  await disclosure.getByRole("button", { name: "More snapshots", exact: true }).click();
+  await expect.poll(() => state.reads.some(url => url.pathname.endsWith("/topology/history/snapshots") && url.searchParams.get("cursor") === "history-next")).toBe(true);
+  await expect(disclosure).toContainText("1 added"); await expect(disclosure).toContainText("fixture-row-a");
+  await expect.poll(() => state.reads.some(url => url.pathname.endsWith("/topology/history/compare") && url.searchParams.get("from_snapshot_id") === fromID && url.searchParams.get("to_snapshot_id") === toID)).toBe(true);
+  expect(state.mutations).toHaveLength(0);
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  const a11y = await new AxeBuilder({ page }).include(".topology-panel").analyze(); expect(a11y.violations).toEqual([]);
+});

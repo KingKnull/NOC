@@ -34,7 +34,9 @@ type queryParser struct {
 func queryError(reason string) error { return fmt.Errorf("%w: %s", ErrInvalidQuery, reason) }
 
 func queryTokens(input string) ([]queryToken, error) {
-	if !utf8.ValidString(input) { return nil,queryError("invalid UTF-8 query") }
+	if !utf8.ValidString(input) {
+		return nil, queryError("invalid UTF-8 query")
+	}
 	if len(input) > MaxQueryBytes {
 		return nil, queryError("query exceeds 4096 bytes")
 	}
