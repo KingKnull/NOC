@@ -2478,18 +2478,44 @@ collector configurations were not changed. AI features remain retired by ADR-011
 - Owner: AETHER-PRINCIPAL-001 coordinating user-requested backend/database/frontend
   agents. P2/v2 source requirement NET-007; bounded existing NET-008 substrate.
   Full native/physical prerequisites and capability acceptance remain open.
-- Implementation: IN_PROGRESS. The current navigation browser source is frozen;
-  backend/database history coding proceeds under [ADR-040](docs/decisions/TOPOLOGY_OBSERVATION_HISTORY.md).
-  Interfaces alone do not complete this task.
-- Verification: NOT_RUN; read-only inspection is not executed behavior.
-- Qualification: UNQUALIFIED. Blocker: NONE for the bounded local slice.
-- Evidence: [plan](docs/plans/TOPOLOGY-OBSERVATION-HISTORY.md), existing031/032
-  retained link IDs/publication origins and current historical profile/batch
-  visibility. Snapshot records do not retain historical labels/physical validity;
-  recorded clocks can be nonmonotonic, so order by revision.
-- Next action: implement origin-gated list/direct snapshot lookup and separate
-  history-authority cursors, then stable-key observation/provenance comparison,
-  real lazy UI and current memory/SQL/browser/isolation verification.
+- Implementation: IMPLEMENTED for the bounded slice. Origin-gated snapshot
+  list/direct lookup, authority-bound cursors and stable-key comparison are in
+  `backend/internal/platform/topology_history*.go`; this increment adds the
+  lazy authorized history/comparison UI, strict response contracts, additive
+  OpenAPI operations and focused regression coverage. Fixed a comparison-page
+  offset bug that returned empty rows whenever a continuation existed. Existing
+  navigation/browser source and retained topology storage remain unchanged.
+- Verification: PARTIAL PASS. Frontend typecheck/production build and all 262
+  component tests pass; all 28 topology E2Es pass, including lazy loading,
+  snapshot selection, comparison paging, responsive overflow and axe checks.
+  OpenAPI generation/check, JSON parsing, typography/assets/colors and diff
+  checks pass. E2E used temporary Sparticuz Chromium 153 with video disabled,
+  not pinned Playwright Chromium 156. Backend: real go1.26.11 bootstrapped from
+  official sources; gofmt/vet pass; focused topology/history tests pass with
+  `-race` against the memory store and disposable restricted PostgreSQL 17.9,
+  including descending keyset paging, changed rows across comparison cursor
+  pages, hidden-origin filtering before disclosure and refused hidden direct
+  lookups. Regression fixes outside this slice: duplicate test type name in
+  neighborcapture; bounded mid-exit settle window in the logcollector journal
+  cancellation test. Full `go test -race ./...` (with pg_dump client tools and
+  the `noc_acceptance_lab` database) passes 23 of 25 packages, including every
+  topology, history, recovery and logcollector test; the two failing packages
+  predate this slice and lie outside its code (one signed fixture review drift
+  case in internal/platform; three internal/sentinel mutation cases needing
+  finer stat timestamp resolution than this sandbox kernel provides).
+- Qualification: UNQUALIFIED for production/native/physical/estate operation.
+  Blocker: NONE for this bounded local slice; independent acceptance and the
+  full native/physical capability remain open.
+- Evidence: [plan](docs/plans/TOPOLOGY-OBSERVATION-HISTORY.md),
+  [ADR-040](docs/decisions/TOPOLOGY_OBSERVATION_HISTORY.md), generated
+  `api/openapi.json`; existing031/032 retained link IDs/publication origins and
+  current historical profile/batch visibility. Snapshot records do not retain
+  historical labels/physical validity; recorded clocks can be nonmonotonic, so
+  order by revision.
+- Next action: track the pre-existing signed fixture review drift case and the
+  stat-timestamp-sensitive sentinel cases as separate defects, then keep
+  NET-007/native/physical qualification and approved read-only SNMP/MIB
+  acquisition queued.
 
 ### DEV-BUILD-001 — development Go scratch filesystem — 17 November 2026
 

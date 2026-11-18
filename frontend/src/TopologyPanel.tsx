@@ -1,6 +1,8 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { lazy, Suspense, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { APIError, dateLabel, request, type Entity, type Membership, type User } from "./api";
 import { TopologySources } from "./TopologySources";
+
+const TopologyHistory = lazy(() => import("./TopologyHistory").then(module => ({ default: module.TopologyHistory })));
 import { boundTopologyZoom, fitTopologyZoom, identityLabel, nextTopologyPosition, previousTopologyPosition, topologyGeometry, topologyLabelSize, topologyZoomBounds, parseTopologyBatch, parseTopologyDetail, parseTopologyGraph, relationLabel, topologyLifetimeNote, topologyQuery, type TopologyBatch, type TopologyDetail, type TopologyFilters, type TopologyGraph, type TopologyLink, type TopologyPosition } from "./topology";
 
 export function TopologyPanel({ base, user, member, authorityKey, sites, assets, connectors, refreshKey, revalidateKey, onOpenAsset }: {
@@ -27,6 +29,7 @@ export function TopologyPanel({ base, user, member, authorityKey, sites, assets,
   const [zoom, setZoom] = useState(1);
   const [expired, setExpired] = useState(false);
   const [nodeSearch, setNodeSearch] = useState("");
+  const [historyOpen, setHistoryOpen] = useState(false);
   const pan = useRef<{ pointer: number; x: number; y: number; left: number; top: number } | null>(null);
   const [focusedEdge, setFocusedEdge] = useState("");
   const canvas = useRef<HTMLDivElement>(null);
@@ -214,6 +217,12 @@ export function TopologyPanel({ base, user, member, authorityKey, sites, assets,
       </div>}
       <div className="topology-pagination"><span>Page {page} · {graph.links.length} of {graph.total} reported relationships</span><button className="button" disabled={expired || !position.previous.length || busy || authorityBusy || !!authorityError} onClick={() => navigate("previous")}>Previous evidence page</button><button className="button" disabled={expired || !graph.next_cursor || busy || authorityBusy || !!authorityError} onClick={() => navigate("next")}>Next evidence page</button><span>Paging rereads authorized evidence in this generation. Refresh starts a new snapshot.</span></div>
     </>}
+    <details className="topology-history-disclosure" onToggle={event => setHistoryOpen((event.target as HTMLDetailsElement).open)}>
+      <summary>Retained source-observation history</summary>
+      {historyOpen && <Suspense fallback={<p role="status">Loading retained history…</p>}>
+        <TopologyHistory base={base} authorityKey={authorityKey} refreshKey={refreshKey} sites={sites} connectors={connectors} />
+      </Suspense>}
+    </details>
     <TopologySources key={authorityKey} base={base} user={user} member={member} authorityKey={authorityKey} assets={assets} connectors={connectors} revalidateKey={revalidateKey} onChanged={refresh} />
   </section>;
 }

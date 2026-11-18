@@ -1,0 +1,75 @@
+.topology-history {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3, 0.75rem);
+  max-width: 100%;
+}
+
+.topology-history-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3, 0.75rem);
+}
+
+.topology-history-filters label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+  flex: 1 1 14rem;
+  max-width: 100%;
+}
+
+.topology-history-list,
+.topology-history-changes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2, 0.5rem);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-width: 100%;
+}
+
+.topology-history-snapshot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2, 0.5rem);
+  max-width: 100%;
+}
+
+.topology-history-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2, 0.5rem);
+}
+
+.topology-history-provenance,
+.topology-history-change {
+  max-width: 100%;
+}
+
+.topology-history-provenance dl,
+.topology-history-row {
+  margin: 0.25rem 0;
+}
+
+.topology-history-result,
+.topology-history-compare {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2, 0.5rem);
+  max-width: 100%;
+}
+
+.topology-history-limitations {
+  overflow-wrap: anywhere;
+}
+
+.topology-history .technical-value,
+.topology-history bdi {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}

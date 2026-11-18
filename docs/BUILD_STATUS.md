@@ -1,5 +1,27 @@
 # AETHER ATLAS implementation and verification status
 
+17 November 2026 — NET-TOPOLOGY-005 retained source-observation UI/contracts:
+IN_PROGRESS / PARTIAL / UNQUALIFIED. Added the lazy authorized snapshot-history
+and comparison view, strict API response validators, additive OpenAPI operations,
+and focused backend regression cases. Fixed backend comparison continuation
+slicing so nonterminal pages return their actual changed rows. Frontend
+typecheck, production build, 262 component tests and all 28 topology browser
+tests pass. Browser runs used temporary Sparticuz Chromium 153 with video
+disabled, not the pinned Playwright Chromium 156. OpenAPI regeneration/check,
+typography/assets/colors and diff checks pass. Backend go1.26.11 was bootstrapped
+from official sources (goproxy/CDN blocked); gofmt/vet and focused history tests
+pass with `-race` against the memory store and disposable restricted
+PostgreSQL 17.9. The full backend race suite passes 23 of 25 packages, including
+every topology, history, recovery and logcollector test. The two failing
+packages predate this increment and lie outside its code: one pre-existing
+signed fixture review drift case in internal/platform
+(topology_connector_binding_differs), and three internal/sentinel mutation cases
+that need finer stat timestamp resolution than this sandbox kernel provides
+(same-tick mutations are invisible to stat comparison here). Remaining
+environment-dependent acceptance is tracked in
+[task](../task.md#net-topology-005--retained-source-observation-comparison).
+No production/native/physical qualification or device operation.
+
 17 November2026 — NET-TOPOLOGY-004 kernel accounting/navigation:
 IMPLEMENTED/PASSED for bounded declared scope; estates/fleet/production remain
 UNQUALIFIED. [ADR-039](decisions/TOPOLOGY_KERNEL_ACCOUNTING.md) adds actual once-read
