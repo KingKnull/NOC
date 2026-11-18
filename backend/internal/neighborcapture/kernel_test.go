@@ -132,7 +132,7 @@ func TestKernelTamperedBoundsStatesAndFailureDenial(t *testing.T) {
 	}
 }
 
-type accountingFixtureReader struct {
+type kernelAccountingFixtureReader struct {
 	fixtureReader
 	started              time.Time
 	state, reason        string
@@ -141,7 +141,7 @@ type accountingFixtureReader struct {
 	accountedBeforeClose bool
 }
 
-func (r *accountingFixtureReader) Accounting() (KernelStats, error) {
+func (r *kernelAccountingFixtureReader) Accounting() (KernelStats, error) {
 	r.calls++
 	r.accountedBeforeClose = r.closed == 0
 	k := KernelStats{SchemaVersion: 1, State: r.state, CounterBits: 32, WindowStartedAt: r.started, WindowEndedAt: time.Now().UTC(), ReceiveBufferBytes: 2304, Reason: r.reason}
@@ -159,7 +159,7 @@ func TestKernelFinalizationOccursBeforeCloseAndFailuresStayFailed(t *testing.T) 
 		t.Run(state, func(t *testing.T) {
 			o := testOptions()
 			o.MaxFrames = 1
-			reader := &accountingFixtureReader{fixtureReader: fixtureReader{packets: []fixturePacket{{raw: testLLDP(120)}}}, started: time.Now().UTC(), state: state}
+			reader := &kernelAccountingFixtureReader{fixtureReader: fixtureReader{packets: []fixturePacket{{raw: testLLDP(120)}}}, started: time.Now().UTC(), state: state}
 			if state == "unsupported" {
 				reader.reason = "packet_statistics_unsupported"
 			}
@@ -181,7 +181,7 @@ func TestKernelFinalizationOccursBeforeCloseAndFailuresStayFailed(t *testing.T) 
 		})
 	}
 	t.Run("joined_read_account_close", func(t *testing.T) {
-		reader := &accountingFixtureReader{fixtureReader: fixtureReader{packets: []fixturePacket{{err: readErr}}, closeErr: closeErr}, started: time.Now().UTC(), state: "unavailable", reason: "packet_statistics_read_failed", failure: accountErr}
+		reader := &kernelAccountingFixtureReader{fixtureReader: fixtureReader{packets: []fixturePacket{{err: readErr}}, closeErr: closeErr}, started: time.Now().UTC(), state: "unavailable", reason: "packet_statistics_read_failed", failure: accountErr}
 		r, e := captureWithReader(context.Background(), testOptions(), reader)
 		if !errors.Is(e, readErr) || !errors.Is(e, accountErr) || !errors.Is(e, closeErr) || reader.calls != 1 || reader.closed != 1 || r.Validate(testOptions()) == nil {
 			t.Fatal("joined failure context lost", e)
@@ -190,7 +190,7 @@ func TestKernelFinalizationOccursBeforeCloseAndFailuresStayFailed(t *testing.T) 
 	t.Run("cancel_measured", func(t *testing.T) {
 		ctx, cancel := context.WithCancel(context.Background())
 		cancel()
-		reader := &accountingFixtureReader{started: time.Now().UTC(), state: "measured"}
+		reader := &kernelAccountingFixtureReader{started: time.Now().UTC(), state: "measured"}
 		r, e := captureWithReader(ctx, testOptions(), reader)
 		if !errors.Is(e, context.Canceled) || reader.calls != 1 || r.Stats.Kernel == nil || r.Stats.Kernel.State != "measured" || r.Validate(testOptions()) == nil {
 			t.Fatal("cancellation omitted statistics or became success", e)

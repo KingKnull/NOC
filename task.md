@@ -2478,18 +2478,88 @@ collector configurations were not changed. AI features remain retired by ADR-011
 - Owner: AETHER-PRINCIPAL-001 coordinating user-requested backend/database/frontend
   agents. P2/v2 source requirement NET-007; bounded existing NET-008 substrate.
   Full native/physical prerequisites and capability acceptance remain open.
-- Implementation: IN_PROGRESS. The current navigation browser source is frozen;
-  backend/database history coding proceeds under [ADR-040](docs/decisions/TOPOLOGY_OBSERVATION_HISTORY.md).
-  Interfaces alone do not complete this task.
-- Verification: NOT_RUN; read-only inspection is not executed behavior.
-- Qualification: UNQUALIFIED. Blocker: NONE for the bounded local slice.
-- Evidence: [plan](docs/plans/TOPOLOGY-OBSERVATION-HISTORY.md), existing031/032
-  retained link IDs/publication origins and current historical profile/batch
-  visibility. Snapshot records do not retain historical labels/physical validity;
-  recorded clocks can be nonmonotonic, so order by revision.
-- Next action: implement origin-gated list/direct snapshot lookup and separate
-  history-authority cursors, then stable-key observation/provenance comparison,
-  real lazy UI and current memory/SQL/browser/isolation verification.
+- Implementation: IMPLEMENTED for the bounded slice. Origin-gated snapshot
+  list/direct lookup, authority-bound cursors and stable-key comparison are in
+  `backend/internal/platform/topology_history*.go`; this increment adds the
+  lazy authorized history/comparison UI, strict response contracts, additive
+  OpenAPI operations and focused regression coverage. Fixed a comparison-page
+  offset bug that returned empty rows whenever a continuation existed. Existing
+  navigation/browser source and retained topology storage remain unchanged.
+- Verification: PARTIAL PASS. Frontend typecheck/production build and all 262
+  component tests pass; all 28 topology E2Es pass, including lazy loading,
+  snapshot selection, comparison paging, responsive overflow and axe checks.
+  OpenAPI generation/check, JSON parsing, typography/assets/colors and diff
+  checks pass. E2E used temporary Sparticuz Chromium 153 with video disabled,
+  not pinned Playwright Chromium 156. Backend: real go1.26.11 bootstrapped from
+  official sources; gofmt/vet pass; focused topology/history tests pass with
+  `-race` against the memory store and disposable restricted PostgreSQL 17.9,
+  including descending keyset paging, changed rows across comparison cursor
+  pages, hidden-origin filtering before disclosure and refused hidden direct
+  lookups. Regression fixes outside this slice: duplicate test type name in
+  neighborcapture; bounded mid-exit settle window in the logcollector journal
+  cancellation test. Full `go test -race ./...` (with pg_dump client tools and
+  the `noc_acceptance_lab` database) passes 23 of 25 packages, including every
+  topology, history, recovery and logcollector test; the two failing packages
+  predate this slice and lie outside its code (one signed fixture review drift
+  case in internal/platform; three internal/sentinel mutation cases needing
+  finer stat timestamp resolution than this sandbox kernel provides).
+- Qualification: UNQUALIFIED for production/native/physical/estate operation.
+  Blocker: NONE for this bounded local slice; independent acceptance and the
+  full native/physical capability remain open.
+- Evidence: [plan](docs/plans/TOPOLOGY-OBSERVATION-HISTORY.md),
+  [ADR-040](docs/decisions/TOPOLOGY_OBSERVATION_HISTORY.md), generated
+  `api/openapi.json`; existing031/032 retained link IDs/publication origins and
+  current historical profile/batch visibility. Snapshot records do not retain
+  historical labels/physical validity; recorded clocks can be nonmonotonic, so
+  order by revision.
+- Next action: track the pre-existing signed fixture review drift case and the
+  stat-timestamp-sensitive sentinel cases as separate defects, then keep
+  NET-007/native/physical qualification and approved read-only SNMP/MIB
+  acquisition queued.
+
+### NET-SNMP-001 — bounded read-only SNMP/MIB acquisition — 17 November 2026
+
+- Owner: AETHER-PRINCIPAL-001 coordinating user-requested backend agents.
+  P1; requirement NET-004 remote neighbor evidence under
+  [ADR-041](docs/decisions/TOPOLOGY_SNMP_ACQUISITION.md); bounded approved
+  scope. Estate/production qualification and full automatic topology remain
+  open.
+- Implementation: IMPLEMENTED for the engine slice in `backend/internal/snmp`.
+  Read-only by construction: the BER codec and request builders can only
+  produce GET, GETNEXT and GETBULK; SET/TRAP/INFORM transmission is
+  unconstructible and any write PDU received in a response position fails
+  closed. SNMPv2c and SNMPv3 authPriv (SHA-1 HMAC-SHA1-96, AES-128-CFB,
+  RFC 3414 key localization and secret zeroization; bounded authoritative
+  engine discovery and time-drift report retry). Finite approved budgets: 1–4
+  explicit host:port agents, 1–32 allowlisted OIDs, 100–5000 ms timeout, 0–1
+  retries, 1–256 rows per walk, 512–65535 byte responses, 1–60 s wall budget.
+  Bounded IEEE 802.1AB LLDP-MIB decoding (lldpRemEntry columns 4–10 and
+  lldpLocPortId) into the existing governed neighbor contract
+  (protocol/chassis/port identities and freshness) with explicit unmapped
+  states; raw values that cannot be represented as contract-valid Identities
+  are reported, never coerced. Protected target/credential transport, API/UI
+  plan-approve-run workflow integration and ARP/FDB/interface/cable/circuit/
+  VLAN/dependency discovery remain queued and are not claimed.
+- Verification: PARTIAL PASS. gofmt/vet/build pass; `go test ./internal/snmp`
+  passes 20 tests including actual loopback UDP integration against a scripted
+  read-only agent (v2c and v3 authPriv walks, engine discovery, wrong-key and
+  allowlist refusals, truncation/budget states), strict codec bounds,
+  write-PDU refusal at construction and receipt, and USM
+  localization/authentication/privacy tamper rejection; `-count=3` and
+  `-race` pass. Focused Topology/History regression passes against the
+  restricted PostgreSQL 17.9 lab. Full-suite reconciliation pending this
+  environment's final record. No vendor estate, device or production
+  operation.
+- Qualification: UNQUALIFIED for estate, production or device operation.
+  Blocker: NONE for this bounded engine slice; approved target/credential
+  transport and estate acceptance remain open.
+- Evidence: [plan](docs/plans/TOPOLOGY-SNMP-ACQUISITION.md),
+  [ADR-041](docs/decisions/TOPOLOGY_SNMP_ACQUISITION.md); tests in
+  `backend/internal/snmp/{ber_pdu,usm,agent}_test.go`.
+- Next action: approved read-only SNMP/MIB target/credential transport and the
+  API/UI approve-run workflow, then remote neighbor rows into the governed
+  pipeline; ARP/FDB/interface/cable/circuit/VLAN/dependency discovery and
+  estate qualification stay queued.
 
 ### DEV-BUILD-001 — development Go scratch filesystem — 17 November 2026
 

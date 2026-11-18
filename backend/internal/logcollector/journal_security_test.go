@@ -119,11 +119,25 @@ func TestJournalEnvironmentAndDescendantCancellation(t *testing.T) {
 	case <-time.After(2 * time.Second):
 		t.Fatal("journal cancellation did not reap helper")
 	}
-	// A killed orphan may briefly remain a zombie until the host reaps it.
-	if raw, e := os.ReadFile("/proc/" + strconv.Itoa(pid) + "/stat"); e == nil && !strings.Contains(string(raw), ") Z ") {
-		t.Fatal("journal descendant survived cancellation")
-	} else if e != nil && !errors.Is(e, os.ErrNotExist) && !errors.Is(e, syscall.ESRCH) {
-		t.Fatal(e)
+	// A killed orphan may briefly remain a zombie until the host reaps it, and
+	// the sampled /proc entry can show a mid-exit run state for a few
+	// milliseconds; require death or zombie within a bounded settle window.
+	deadline = time.Now().Add(2 * time.Second)
+	for {
+		raw, e := os.ReadFile("/proc/" + strconv.Itoa(pid) + "/stat")
+		if e != nil {
+			if !errors.Is(e, os.ErrNotExist) && !errors.Is(e, syscall.ESRCH) {
+				t.Fatal(e)
+			}
+			break
+		}
+		if strings.Contains(string(raw), ") Z ") {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("journal descendant survived cancellation: %s", strings.TrimSpace(string(raw)))
+		}
+		time.Sleep(10 * time.Millisecond)
 	}
 	if len(pending(t, s)) != 1 {
 		t.Fatal("original lost during cancellation")

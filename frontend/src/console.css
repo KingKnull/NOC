@@ -12,5 +12,6 @@
 @import url("./discovery.css") layer(components);
 @import url("./sentinel.css") layer(components);
 @import url("./topology.css") layer(components);
+@import url("./topology-history.css") layer(components);
 @import url("./typography.css") layer(typography);
 @import url("./console-usability.css") layer(utilities);
