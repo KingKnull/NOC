@@ -1,3 +1,4 @@
+import { accountAction } from "./account-actions";
 import { expect, test, type Page, type Route } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
@@ -216,6 +217,151 @@ test("paging keeps the signed generation, refuses drift and explicit refresh rea
   state.hook = undefined; state.generation = "tg1.new-retained-snapshot"; await panel.getByRole("button", { name: "Refresh topology", exact: true }).click(); await expect(panel.getByRole("list", { name: "Reported relationships" })).toBeVisible();
 });
 
+test("previous rereads the exact offset-zero cursor and repeated next preserves generation and page history", async ({ page }) => {
+  const state = await installation(page); state.paged = true; const panel = await open(page);
+  const reads = () => state.reads.filter(url => url.pathname.endsWith("/topology/graph"));
+  await expect(panel.getByRole("button", { name: "Previous evidence page", exact: true })).toBeDisabled();
+  await panel.getByRole("button", { name: "Next evidence page", exact: true }).click(); await expect(panel).toContainText("Page 2 · 1 of 3");
+  const before = reads().length;
+  await panel.getByRole("button", { name: "Previous evidence page", exact: true }).click(); await expect(panel).toContainText("Page 1 · 2 of 3");
+  expect(reads()).toHaveLength(before + 1); expect(reads().at(-1)?.searchParams.get("cursor")).toBe(state.generation);
+  await expect(panel.getByRole("button", { name: "Previous evidence page", exact: true })).toBeDisabled();
+  await panel.getByRole("button", { name: "Next evidence page", exact: true }).click(); await expect(panel).toContainText("Page 2 · 1 of 3");
+  expect(reads().at(-1)?.searchParams.get("cursor")).toBe("tg1.fixture.next+opaque/value");
+  await expect(panel.locator(".topology-generation")).toContainText("revision 4");
+  await panel.getByLabel("Topology site", { exact: true }).selectOption("Core"); await expect(panel).toContainText("Page 1 · 2 of 3");
+  expect(reads().at(-1)?.searchParams.has("cursor")).toBe(false);
+  await expect(panel.getByRole("button", { name: "Previous evidence page", exact: true })).toBeDisabled();
+  expect(state.mutations).toHaveLength(0);
+});
+
+test("double activation cannot issue duplicate next requests or corrupt the previous cursor", async ({ page }) => {
+  const state = await installation(page); state.paged = true; const panel = await open(page);
+  let release: (() => void) | undefined; const waiting = new Promise<void>(resolve => { release = resolve; });
+  state.hook = async (url, route) => { if (url.pathname.endsWith("/topology/graph") && url.searchParams.get("cursor") === "tg1.fixture.next+opaque/value") { await waiting; await route.fulfill({ json: graph(state, url) }); return true; } return false; };
+  const count = state.reads.filter(url => url.pathname.endsWith("/topology/graph")).length;
+  await panel.getByRole("button", { name: "Next evidence page", exact: true }).evaluate(button => { (button as HTMLButtonElement).click(); (button as HTMLButtonElement).click(); });
+  await expect(panel.getByRole("status")).toContainText("Reading authorized topology evidence");
+  release!(); await expect(panel).toContainText("Page 2 · 1 of 3");
+  expect(state.reads.filter(url => url.pathname.endsWith("/topology/graph"))).toHaveLength(count + 1);
+  state.hook = undefined; await panel.getByRole("button", { name: "Previous evidence page", exact: true }).click(); await expect(panel).toContainText("Page 1 · 2 of 3");
+  expect(state.reads.filter(url => url.pathname.endsWith("/topology/graph")).at(-1)?.searchParams.get("cursor")).toBe(state.generation);
+});
+
+test("revoked or changed previous-page evidence retires the graph until explicit refresh", async ({ page }) => {
+  const state = await installation(page); state.paged = true; const panel = await open(page);
+  for (const mode of ["revoked", "changed"]) {
+    await panel.getByRole("button", { name: "Next evidence page", exact: true }).click(); await expect(panel).toContainText("Page 2 · 1 of 3");
+    state.hook = async (url, route) => {
+      if (url.pathname.endsWith("/topology/graph") && url.searchParams.get("cursor") === state.generation) {
+        if (mode === "revoked") await route.fulfill({ status: 403, json: { message: "Fixture previous-page authority revoked" } });
+        else await route.fulfill({ json: { ...graph(state, url), as_of: new Date(Date.parse(state.clock) + 1000).toISOString() } });
+        return true;
+      } return false;
+    };
+    await panel.getByRole("button", { name: "Previous evidence page", exact: true }).click();
+    await expect(panel.getByRole("alert")).toContainText(mode === "revoked" ? "authority revoked" : "retained topology generation changed");
+    await expect(panel.getByRole("list", { name: "Reported relationships" })).toHaveCount(0);
+    await expect(panel.getByRole("button", { name: "Previous evidence page", exact: true })).toHaveCount(0);
+    const count = state.reads.filter(url => url.pathname.endsWith("/topology/graph")).length;
+    state.hook = undefined; await panel.getByRole("button", { name: "Refresh topology", exact: true }).click(); await expect(panel).toContainText("Page 1 · 2 of 3");
+    expect(state.reads.filter(url => url.pathname.endsWith("/topology/graph"))).toHaveLength(count + 1);
+    await expect(panel.getByRole("button", { name: "Previous evidence page", exact: true })).toBeDisabled();
+  }
+});
+
+test("obsolete previous-page responses cannot restore evidence after filters change", async ({ page }) => {
+  const state = await installation(page); state.paged = true; const panel = await open(page);
+  await panel.getByRole("button", { name: "Next evidence page", exact: true }).click(); await expect(panel).toContainText("Page 2 · 1 of 3");
+  let release: (() => void) | undefined; const waiting = new Promise<void>(resolve => { release = resolve; });
+  let delivered!: () => void; const completed = new Promise<void>(resolve => { delivered = resolve; });
+  state.hook = async (url, route) => { if (url.pathname.endsWith("/topology/graph") && url.searchParams.get("cursor") === state.generation) { await waiting; await route.fulfill({ json: graph(state, url) }); delivered(); return true; } return false; };
+  await panel.getByRole("button", { name: "Previous evidence page", exact: true }).click(); await expect(panel.getByRole("status")).toContainText("Reading authorized topology evidence");
+  await panel.getByLabel("Relationship", { exact: true }).selectOption("unresolved");
+  await expect(panel.getByRole("list", { name: "Reported relationships" }).getByRole("button")).toHaveCount(1);
+  release!(); await completed; await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => resolve()))); await expect(panel).toContainText("Page 1 · 1 of 1");
+  await expect(panel.getByRole("list", { name: "Reported relationships" }).getByRole("button").first()).toContainText("Unresolved");
+  await expect(panel.getByRole("button", { name: "Previous evidence page", exact: true })).toBeDisabled();
+});
+
+test("a changed session clears previous-page history and fences the pending back read", async ({ page }) => {
+  const state = await installation(page); state.paged = true; const panel = await open(page);
+  await panel.getByRole("button", { name: "Next evidence page", exact: true }).click(); await expect(panel).toContainText("Page 2 · 1 of 3");
+  let release!: () => void; const waiting = new Promise<void>(resolve => { release = resolve; });
+  let delivered!: () => void; const completed = new Promise<void>(resolve => { delivered = resolve; });
+  state.hook = async (url, route) => { if (url.pathname.endsWith("/topology/graph") && url.searchParams.get("cursor") === state.generation) { const old = graph(state, url); await waiting; await route.fulfill({ json: old }); delivered(); return true; } return false; };
+  await panel.getByRole("button", { name: "Previous evidence page", exact: true }).click(); await expect(panel.getByRole("status")).toContainText("Reading authorized topology evidence");
+  state.role = "viewer"; state.generation = "tg1.fixture.changed-session";
+  await page.getByRole("button", { name: "Refresh", exact: true }).click(); await expect(panel.locator(".topology-generation")).toContainText("tg1.fixture.changed-session");
+  release(); await completed; await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => resolve()))); await expect(panel).toContainText("Page 1 · 2 of 3"); await expect(panel.getByRole("button", { name: "Previous evidence page", exact: true })).toBeDisabled();
+  await expect(panel.locator(".topology-generation")).toContainText("tg1.fixture.changed-session");
+  expect(state.reads.filter(url => url.pathname.endsWith("/topology/graph")).at(-1)?.searchParams.has("cursor")).toBe(false);
+});
+
+test("expiry retains a stale graph and delayed rechecks cannot restore generation actions", async ({ page }) => {
+  await page.clock.install({ time: new Date() }); const state = await installation(page); state.paged = true; state.expire = new Date(Date.now() + 3000).toISOString(); const panel = await open(page);
+  await panel.getByRole("button", { name: "Next evidence page", exact: true }).click(); await expect(panel).toContainText("Page 2 · 1 of 3");
+  let release!: () => void; const waiting = new Promise<void>(resolve => { release = resolve; });
+  state.hook = async (url, route) => { if (url.pathname.endsWith("/topology/graph") && url.searchParams.get("cursor")) { const old = graph(state, url); await waiting; await route.fulfill({ json: old }); return true; } return false; };
+  await page.evaluate(() => (window as unknown as { topologyFixtureChange?: () => void }).topologyFixtureChange?.()); await expect(panel.getByText("Rechecking retained source authority…", { exact: true })).toBeVisible();
+  await expect(panel.getByRole("button", { name: "Previous evidence page", exact: true })).toBeDisabled();
+  await page.clock.fastForward(4000); await expect(panel.getByRole("alert")).toContainText("generation has expired");
+  await page.evaluate(() => {
+    const observed = { republished: false }; (window as unknown as { retiredTopology: typeof observed }).retiredTopology = observed;
+    new MutationObserver(records => { if (records.some(record => [...record.addedNodes].some(node => node instanceof Element && (node.matches(".topology-canvas") || node.querySelector(".topology-canvas"))))) observed.republished = true; }).observe(document.querySelector(".topology-panel")!, { subtree: true, childList: true });
+  });
+  const response = page.waitForResponse(reply => new URL(reply.url()).pathname.endsWith("/topology/graph") && new URL(reply.url()).searchParams.has("cursor"));
+  release(); await (await response).finished(); await page.clock.runFor(30);
+  expect(await page.evaluate(() => (window as unknown as { retiredTopology: { republished: boolean } }).retiredTopology.republished)).toBe(false);
+  await expect(panel.getByRole("list", { name: "Reported relationships" })).toHaveCount(1); await expect(panel.getByRole("button", { name: "Previous evidence page", exact: true })).toBeDisabled();
+  state.hook = undefined; state.expire = new Date(Date.now() + 600000).toISOString(); await panel.getByRole("button", { name: "Refresh topology", exact: true }).click(); await expect(panel).toContainText("Page 1 · 2 of 3");
+  await expect(panel.getByRole("button", { name: "Previous evidence page", exact: true })).toBeDisabled();
+});
+
+test("graph fit zoom reset and keyboard focus operate on unchanged geometry with a readable list", async ({ page }) => {
+  const state = await installation(page);
+  state.hook = async (url, route) => {
+    if (url.pathname.endsWith("/topology/graph")) { const row = graph(state, url); row.links = Array.from({ length: 50 }, (_, n) => ({ ...links(state)[0], id: id(200 + n) })); row.total = 50; row.nodes = nodes().filter(node => node.kind === "asset"); await route.fulfill({ json: row }); return true; }
+    if (url.pathname.includes("/topology/links/")) { const link = { ...links(state)[0], id: url.pathname.split("/").at(-1)! }; await route.fulfill({ json: { generation_id: state.generation, as_of: state.clock, link, nodes: nodes().filter(node => node.kind === "asset") } }); return true; } return false;
+  };
+  const panel = await open(page), viewport = panel.getByRole("region", { name: "Scrollable reported neighbor graph", exact: true }), svg = viewport.locator("svg"), list = panel.getByRole("list", { name: "Reported relationships" });
+  const original = await svg.evaluate(element => ({ width: element.getAttribute("width"), height: element.getAttribute("height"), box: element.getAttribute("viewBox") }));
+  const listFont = await list.getByRole("button").first().evaluate(element => getComputedStyle(element).fontSize);
+  await panel.getByRole("button", { name: "Fit graph", exact: true }).click();
+  const fit = await viewport.evaluate(element => ({ width: element.clientWidth, height: element.clientHeight, scrollWidth: element.scrollWidth, scrollHeight: element.scrollHeight }));
+  expect(fit.scrollWidth).toBeLessThanOrEqual(fit.width + 1); expect(fit.scrollHeight).toBeLessThanOrEqual(fit.height + 1);
+  expect(await svg.getAttribute("viewBox")).toBe(original.box);
+  expect(await list.getByRole("button").first().evaluate(element => getComputedStyle(element).fontSize)).toBe(listFont);
+  await panel.getByRole("button", { name: "Zoom graph in", exact: true }).click();
+  expect(Number(await svg.getAttribute("width"))).toBeGreaterThan(Number(original.width) * .02);
+  await panel.getByRole("button", { name: "Reset graph", exact: true }).click();
+  await expect(panel.getByLabel("Graph zoom", { exact: true })).toHaveText("100%"); await expect(svg).toHaveAttribute("width", original.width!); await expect(svg).toHaveAttribute("height", original.height!);
+  await viewport.focus(); await page.keyboard.press("ArrowDown"); expect(await viewport.evaluate(element => element.scrollTop)).toBeGreaterThan(0);
+  await page.keyboard.press("+"); await expect(panel.getByLabel("Graph zoom", { exact: true })).toHaveText("125%");
+  for (let n = 0; n < 8; n++) await page.keyboard.press("+");
+  await expect(panel.getByLabel("Graph zoom", { exact: true })).toHaveText("400%"); await expect(panel.getByRole("button", { name: "Zoom graph in", exact: true })).toBeDisabled();
+  for (let n = 0; n < 30; n++) await page.keyboard.press("-");
+  await expect(panel.getByLabel("Graph zoom", { exact: true })).toHaveText("2%"); await expect(panel.getByRole("button", { name: "Zoom graph out", exact: true })).toBeDisabled();
+  await page.keyboard.press("0"); await expect(panel.getByLabel("Graph zoom", { exact: true })).toHaveText("100%"); expect(await viewport.evaluate(element => element.scrollTop)).toBe(0);
+  await page.keyboard.press("Tab"); await expect(panel.locator(".topology-edge").first()).toBeFocused();
+  await page.keyboard.press("End"); await expect(panel.locator(".topology-edge").last()).toBeFocused();
+  expect(await viewport.evaluate(element => element.scrollTop)).toBeGreaterThan(0);
+  const focusedLabel = await panel.locator(".topology-edge").last().locator("rect").boundingBox(), visibleViewport = await viewport.boundingBox();
+  expect(focusedLabel!.y).toBeGreaterThanOrEqual(visibleViewport!.y); expect(focusedLabel!.y + focusedLabel!.height).toBeLessThanOrEqual(visibleViewport!.y + visibleViewport!.height);
+  await page.keyboard.press("Home"); await page.keyboard.press("ArrowRight"); await expect(panel.locator(".topology-edge").nth(1)).toBeFocused();
+  expect(await panel.locator('.topology-edge[tabindex="0"]').count()).toBe(1);
+  await page.keyboard.press("Space"); await expect(list.getByRole("button").nth(1)).toHaveAttribute("aria-pressed", "true");
+  await panel.getByRole("button", { name: "Focus relationships", exact: true }).click(); await expect(list.getByRole("button").nth(1)).toBeFocused();
+  await page.keyboard.press("Enter"); await expect(list.getByRole("button").nth(1)).toBeFocused();
+  await panel.getByRole("button", { name: "Fit graph", exact: true }).click();
+  await page.screenshot({ path: "../artifacts/playwright-topology-navigation-desktop.png", fullPage: true });
+  await page.setViewportSize({ width: 390, height: 844 }); await panel.getByRole("button", { name: "Fit graph", exact: true }).click();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  for (const button of await panel.getByRole("group", { name: "Graph viewport controls" }).getByRole("button").all()) { const box = await button.boundingBox(); expect(box!.height).toBeGreaterThanOrEqual(44); }
+  const a11y = await new AxeBuilder({ page }).include(".topology-panel").analyze(); expect(a11y.violations).toEqual([]);
+  await page.screenshot({ path: "../artifacts/playwright-topology-navigation-mobile.png", fullPage: true });
+});
+
 test("unrelated operational events preserve topology pages while observed source authority changes retire them", async ({ page }) => {
   const state = await installation(page); state.paged = true; const panel = await open(page);
   await panel.getByRole("button", { name: "Next evidence page", exact: true }).click(); await expect(panel).toContainText("Page 2 · 1 of 3");
@@ -298,7 +444,8 @@ test("expiry retires a displayed generation and mobile graph/list layout remains
   const a11y = await new AxeBuilder({ page }).include(".topology-panel").analyze(); expect(a11y.violations).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.screenshot({ path: "../artifacts/playwright-topology-mobile.png", fullPage: true });
-  await page.clock.fastForward(4000); await expect(panel.getByRole("alert")).toContainText("generation has expired"); await expect(panel.getByRole("list", { name: "Reported relationships" })).toHaveCount(0);
+  await page.clock.fastForward(4000); await expect(panel.getByRole("alert")).toContainText("generation has expired"); await expect(panel.getByRole("list", { name: "Reported relationships" })).toHaveCount(1);
+  await expect(panel.getByRole("button", { name: "Next evidence page", exact: true })).toBeDisabled();
 });
 
 test("parallel reciprocal and self-report labels do not overlap and each remains keyboard selectable", async ({ page }) => {
@@ -332,7 +479,7 @@ test("topology API error text and severity borders retain contrast in dark and l
   await page.goto(`/?workspace=${workspace}&view=topology`); const panel = page.getByRole("region", { name: "Reported neighbor topology", exact: true });
   await expect(panel.getByRole("alert")).toContainText("Fixture source unavailable");
   for (const theme of ["dark", "light"]) {
-    if (theme === "light") await page.getByRole("button", { name: /Switch theme/ }).click();
+    if (theme === "light") await accountAction(page, /Switch theme/);
     expect(await panel.getByRole("alert").evaluate(element => getComputedStyle(element).borderInlineStartWidth)).toBe("3px");
     // Inspect the completed theme rather than transient mixed colors, without
     // suppressing transitions or any axe rule. Read the current token values.

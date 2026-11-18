@@ -10,12 +10,16 @@ import (
 	"fmt"
 	"net"
 	"runtime"
+	"sync"
 	"syscall"
 	"time"
 	"unsafe"
 )
 
-const etherAll = uint16(3)
+const (
+	etherAll        = uint16(3)
+	packetStatistics = 6 // Linux PACKET_STATISTICS from UAPI linux/if_packet.h.
+)
 
 // kernelPacketProtocol expresses the EtherType in native integer/network byte
 // order without assuming the CPU's endianness.
@@ -38,8 +42,13 @@ func multicastGroups(protocols []string) [][]byte {
 }
 
 type linuxPacketReader struct {
-	fd    int
-	local net.Interface
+	fd                 int
+	local              net.Interface
+	boundAt            time.Time
+	receiveBufferBytes int
+	accountOnce        sync.Once
+	account            KernelStats
+	accountErr         error
 }
 
 func validEthernetInterface(iface net.Interface) bool {
@@ -62,6 +71,7 @@ func openPacketReader(o Options) (*linuxPacketReader, error) {
 		}
 		return nil, cause
 	}
+	boundAt := time.Now().UTC()
 	if err = syscall.Bind(fd, &syscall.SockaddrLinklayer{Protocol: uint16(kernelPacketProtocol(etherAll)), Ifindex: iface.Index}); err != nil {
 		return fail(fmt.Errorf("bind exact passive interface: %w", err))
 	}
@@ -71,6 +81,10 @@ func openPacketReader(o Options) (*linuxPacketReader, error) {
 	}
 	if err = syscall.SetsockoptInt(fd, syscall.SOL_SOCKET, syscall.SO_RCVBUF, budget); err != nil {
 		return fail(fmt.Errorf("bound passive socket receive buffer: %w", err))
+	}
+	receiveBuffer, err := syscall.GetsockoptInt(fd, syscall.SOL_SOCKET, syscall.SO_RCVBUF)
+	if err != nil || receiveBuffer < 1 || receiveBuffer > 512<<10 {
+		return fail(fmt.Errorf("inspect bounded passive socket receive buffer: value=%d error=%v", receiveBuffer, err))
 	}
 	for _, group := range multicastGroups(o.Profile.Protocols) {
 		// Linux packet_mreq is exactly int32,uint16,uint16,address[8].
@@ -85,7 +99,35 @@ func openPacketReader(o Options) (*linuxPacketReader, error) {
 			return fail(fmt.Errorf("join selected passive multicast group: %w", err))
 		}
 	}
-	return &linuxPacketReader{fd: fd, local: *iface}, nil
+	return &linuxPacketReader{fd: fd, local: *iface, boundAt: boundAt, receiveBufferBytes: receiveBuffer}, nil
+}
+
+func decodePacketStatistics(raw []byte, length uint32) (uint64, uint64, error) {
+	if length != 8 && length != 12 || uint64(length) > uint64(len(raw)) {
+		return 0, 0, fmt.Errorf("%w: length %d", errPacketStatsInvalid, length)
+	}
+	return uint64(binary.NativeEndian.Uint32(raw[:4])), uint64(binary.NativeEndian.Uint32(raw[4:8])), nil
+}
+
+func (r *linuxPacketReader) PacketSocketStats() (uint64, uint64, error) {
+	// PACKET_STATISTICS returns the packet/drop pair and resets those socket
+	// counters. Read it only once, after capture, before closing this socket.
+	var raw [12]byte
+	length := uint32(len(raw))
+	_, _, errno := syscall.Syscall6(syscall.SYS_GETSOCKOPT, uintptr(r.fd), uintptr(syscall.SOL_PACKET), uintptr(packetStatistics), uintptr(unsafe.Pointer(&raw[0])), uintptr(unsafe.Pointer(&length)), 0)
+	runtime.KeepAlive(&raw)
+	runtime.KeepAlive(&length)
+	if errno == syscall.ENOPROTOOPT || errno == syscall.EOPNOTSUPP {
+		return 0, 0, fmt.Errorf("%w: %v", errPacketStatsUnsupported, errno)
+	}
+	if errno != 0 {
+		return 0, 0, errno
+	}
+	packets, drops, err := decodePacketStatistics(raw[:], length)
+	if err != nil {
+		return 0, 0, err
+	}
+	return packets, drops, nil
 }
 
 func (r *linuxPacketReader) Close() error { return syscall.Close(r.fd) }
@@ -162,6 +204,7 @@ func Capture(ctx context.Context, o Options) (Result, error) {
 	result, err := captureWithReader(ctx, o, reader)
 	current, e := net.InterfaceByName(o.Binding.InterfaceName)
 	if e != nil || current.Name != reader.local.Name || current.Index != reader.local.Index || !validEthernetInterface(*current) || !bytes.Equal(current.HardwareAddr, reader.local.HardwareAddr) {
+		result.Stats.StopReason = "interface_error"
 		return result, errors.Join(err, fmt.Errorf("selected Ethernet interface identity/state changed during capture"))
 	}
 	return result, err

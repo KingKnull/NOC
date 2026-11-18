@@ -220,3 +220,28 @@ fresh evidence path for justified source changes. Kernel queue loss, device/flee
 local-spool host-loss recovery, HA/capacity/RPO/RTO and independent operator/
 screen-reader/security/production acceptance stay open. No complete capability
 checkbox or release gate closes on this bounded evidence.
+
+### Kernel accounting and topology navigation — 17 November 2026
+
+NET-TOPOLOGY-004 supersedes the preceding kernel-unmeasured limitation only for
+actual bounded unsigned32 reset-window socket observations. [Executed evidence](reports/TOPOLOGY-KERNEL-INTEGRATION.md)
+passes187 component races/four explicit default native prerequisites, then five
+actual isolated native cases/two actual API/restricted PostgreSQL races with zero
+skips,608 source/archive/14 artifact identities and cleanup. Synthetic512 burst
+records512 received_mod32/509 dropped_mod32/buffer2304; reset/cached/queued/reopen/
+cancellation behavior passes. Unknown/unsupported counters remain absent; failed
+captures cannot become validated originals, API successes or queued records.
+
+Current combined checks pass258 frontend units/zero skips/type/build, full Go
+vet/default tests, Python445/134 explicit prerequisite skips and all binaries.
+Final frontend21 scoped units/27 browser cases and actual normal/race eight
+phases/22 API reads each pass with recorded source/build/artifact identities and
+cleanup. Previous paging is fixture-tested; the actual three-edge dataset covers
+real viewport/keyboard/original/current-API operations, not paged estate acceptance.
+No test skip, failed selector attempt or broader qualification is relabeled passed.
+
+These counters may wrap and include unrelated/dropped/queued traffic; they do not
+prove device/NIC/network loss, capacity or lossless collection. Independent estate,
+operator/screen-reader/security/HA/RPO/RTO/production gates and local host-loss
+recovery remain open. New NET-TOPOLOGY-005 history code needs its own current
+verification and cannot borrow these freezes as whole-platform proof.

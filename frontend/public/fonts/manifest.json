@@ -1,9 +1,9 @@
 {
   "arabicPrimary": {
-    "family": "IBM Plex Sans Arabic",
-    "status": "unavailable",
+    "family": "Cairo",
+    "status": "bundled",
     "fallback": "Cairo",
-    "reason": "No local asset; external DNS/downloads unavailable."
+    "reason": "Deterministic bundled Arabic UI face; RTL preference is an English layout preview."
   },
   "assets": [
     {
@@ -77,76 +77,6 @@
       "sourcePackage": "@fontsource-variable/inter@5.2.8"
     },
     {
-      "file": "inter-cyrillic-ext-wght-italic.woff2",
-      "family": "Inter",
-      "style": "italic",
-      "weight": "100 900",
-      "bytes": 27380,
-      "sha256": "39689184132e9fba8fb1066f429125d14445352a566f47f4edcae7c3c90e486d",
-      "license": "inter-OFL.txt",
-      "sourcePackage": "@fontsource-variable/inter@5.2.8"
-    },
-    {
-      "file": "inter-cyrillic-wght-italic.woff2",
-      "family": "Inter",
-      "style": "italic",
-      "weight": "100 900",
-      "bytes": 19980,
-      "sha256": "47d42151dff6d13f1c2b9a1f278290f625593c1f01c89612ee4ae7f063167f7a",
-      "license": "inter-OFL.txt",
-      "sourcePackage": "@fontsource-variable/inter@5.2.8"
-    },
-    {
-      "file": "inter-greek-ext-wght-italic.woff2",
-      "family": "Inter",
-      "style": "italic",
-      "weight": "100 900",
-      "bytes": 12096,
-      "sha256": "787fc783f35c913334445a7c4502bb272f94a8328426578776eac5e4ebd03ba1",
-      "license": "inter-OFL.txt",
-      "sourcePackage": "@fontsource-variable/inter@5.2.8"
-    },
-    {
-      "file": "inter-greek-wght-italic.woff2",
-      "family": "Inter",
-      "style": "italic",
-      "weight": "100 900",
-      "bytes": 20484,
-      "sha256": "29e273a42cac8240f37fbdd94c684f8a255e61c8076942d9b8f18a0e2c014991",
-      "license": "inter-OFL.txt",
-      "sourcePackage": "@fontsource-variable/inter@5.2.8"
-    },
-    {
-      "file": "inter-vietnamese-wght-italic.woff2",
-      "family": "Inter",
-      "style": "italic",
-      "weight": "100 900",
-      "bytes": 10596,
-      "sha256": "1991ed5832eb07f7523f22a843ca9a8aa83c51c8e87062ce77794855d2f5dee8",
-      "license": "inter-OFL.txt",
-      "sourcePackage": "@fontsource-variable/inter@5.2.8"
-    },
-    {
-      "file": "inter-latin-ext-wght-italic.woff2",
-      "family": "Inter",
-      "style": "italic",
-      "weight": "100 900",
-      "bytes": 91900,
-      "sha256": "71254244ccb1ec21e14db3480fef6f6826d1136dc4aca1c7d3ca7ce31294fcce",
-      "license": "inter-OFL.txt",
-      "sourcePackage": "@fontsource-variable/inter@5.2.8"
-    },
-    {
-      "file": "inter-latin-wght-italic.woff2",
-      "family": "Inter",
-      "style": "italic",
-      "weight": "100 900",
-      "bytes": 51832,
-      "sha256": "7291b5970da2237441273c03b424a504b70b18f09791473fab99687dcc314720",
-      "license": "inter-OFL.txt",
-      "sourcePackage": "@fontsource-variable/inter@5.2.8"
-    },
-    {
       "file": "jetbrains-mono-cyrillic-ext-wght-normal.woff2",
       "family": "JetBrains Mono",
       "style": "normal",
@@ -207,66 +137,6 @@
       "sourcePackage": "@fontsource-variable/jetbrains-mono@5.2.8"
     },
     {
-      "file": "jetbrains-mono-cyrillic-ext-wght-italic.woff2",
-      "family": "JetBrains Mono",
-      "style": "italic",
-      "weight": "100 800",
-      "bytes": 2180,
-      "sha256": "1b53536573e8f2e886848fee9a53c278a8f92b02ac794a83437ad9277120df47",
-      "license": "jetbrains-mono-OFL.txt",
-      "sourcePackage": "@fontsource-variable/jetbrains-mono@5.2.8"
-    },
-    {
-      "file": "jetbrains-mono-cyrillic-wght-italic.woff2",
-      "family": "JetBrains Mono",
-      "style": "italic",
-      "weight": "100 800",
-      "bytes": 13352,
-      "sha256": "8df3ca627bd8e1cb0e5414f7429fe7a2cf82732b0fc43f2d05bc2c471b64fcfc",
-      "license": "jetbrains-mono-OFL.txt",
-      "sourcePackage": "@fontsource-variable/jetbrains-mono@5.2.8"
-    },
-    {
-      "file": "jetbrains-mono-greek-wght-italic.woff2",
-      "family": "JetBrains Mono",
-      "style": "italic",
-      "weight": "100 800",
-      "bytes": 9548,
-      "sha256": "9e1c1dd086c8aac0cdaee04d370711ad062750250fbf249b8b4b83ede5bb839a",
-      "license": "jetbrains-mono-OFL.txt",
-      "sourcePackage": "@fontsource-variable/jetbrains-mono@5.2.8"
-    },
-    {
-      "file": "jetbrains-mono-vietnamese-wght-italic.woff2",
-      "family": "JetBrains Mono",
-      "style": "italic",
-      "weight": "100 800",
-      "bytes": 8056,
-      "sha256": "b156cfa6a1ae7f2a55d324d859f6e6054fcf4655282f0478fcca56cc404324e5",
-      "license": "jetbrains-mono-OFL.txt",
-      "sourcePackage": "@fontsource-variable/jetbrains-mono@5.2.8"
-    },
-    {
-      "file": "jetbrains-mono-latin-ext-wght-italic.woff2",
-      "family": "JetBrains Mono",
-      "style": "italic",
-      "weight": "100 800",
-      "bytes": 16520,
-      "sha256": "60652c78382d7e5021ce4c3ed8985fc41d8f3d1b1a3bedcec2a44ed8979fe5eb",
-      "license": "jetbrains-mono-OFL.txt",
-      "sourcePackage": "@fontsource-variable/jetbrains-mono@5.2.8"
-    },
-    {
-      "file": "jetbrains-mono-latin-wght-italic.woff2",
-      "family": "JetBrains Mono",
-      "style": "italic",
-      "weight": "100 800",
-      "bytes": 42964,
-      "sha256": "a8afa085e9ca5e53434e2ee918ba6b65c7dd4dda56509976b36591478c99d62e",
-      "license": "jetbrains-mono-OFL.txt",
-      "sourcePackage": "@fontsource-variable/jetbrains-mono@5.2.8"
-    },
-    {
       "file": "cairo-arabic-400-normal.woff2",
       "family": "Cairo",
       "style": "normal",
@@ -293,6 +163,16 @@
       "weight": "600",
       "bytes": 13896,
       "sha256": "621909d2e4c8720d3af3a74028556956d343baaa5be48c47a0ad406607fc6515",
+      "license": "cairo-OFL.txt",
+      "sourcePackage": "@fontsource/cairo@5.3.0"
+    },
+    {
+      "file": "cairo-arabic-700-normal.woff2",
+      "family": "Cairo",
+      "style": "normal",
+      "weight": "700",
+      "bytes": 13952,
+      "sha256": "673212b4908a9a6366ad6beb8a8a58c91bc3cb7e6cc4802b315a240c2dd80eb9",
       "license": "cairo-OFL.txt",
       "sourcePackage": "@fontsource/cairo@5.3.0"
     }

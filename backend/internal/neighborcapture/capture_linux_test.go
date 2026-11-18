@@ -5,6 +5,7 @@ package neighborcapture
 import (
 	"bytes"
 	"context"
+	"encoding/binary"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -52,6 +53,24 @@ func TestLinuxInterfaceAndSelectedMulticastValidation(t *testing.T) {
 	cancel()
 	if _, e := Capture(ctx, testOptions()); !errors.Is(e, context.Canceled) {
 		t.Fatal("pre-cancel opens interface", e)
+	}
+}
+
+func TestDecodePacketStatisticsAcceptsKernelLayoutsAndRejectsInvalidLength(t *testing.T) {
+	raw := make([]byte, 12)
+	binary.NativeEndian.PutUint32(raw[0:4], 31)
+	binary.NativeEndian.PutUint32(raw[4:8], 9)
+	binary.NativeEndian.PutUint32(raw[8:12], 2)
+	for _, length := range []uint32{8, 12} {
+		packets, drops, err := decodePacketStatistics(raw, length)
+		if err != nil || packets != 31 || drops != 9 {
+			t.Fatalf("counter layout %d decoded as %d/%d: %v", length, packets, drops, err)
+		}
+	}
+	for _, length := range []uint32{0, 7, 9, 13, ^uint32(0)} {
+		if _, _, err := decodePacketStatistics(raw, length); err == nil {
+			t.Fatalf("invalid statistics length accepted: %d", length)
+		}
 	}
 }
 
@@ -257,7 +276,7 @@ func TestNativeFiniteLLDPCDPAndPacketProvenance(t *testing.T) {
 	if e = r.Validate(o); e != nil {
 		t.Fatal(e)
 	}
-	if r.Stats.StopReason != "duration" || r.Stats.Outgoing < 1 || r.Stats.Duplicates < 1 || len(r.Frames) != 2 || r.Batch.Complete {
+	if r.Stats.StopReason != "duration" || r.Stats.Outgoing < 1 || r.Stats.Duplicates < 1 || len(r.Frames) != 2 || r.Batch.Complete || r.Stats.SocketAccounting != SocketAccountingMeasured || r.Stats.SocketPackets == nil || r.Stats.SocketDrops == nil {
 		t.Fatalf("actual passive capture counters/coverage: %+v", r.Stats)
 	}
 	expected := map[string][]byte{Hash(lldp): lldp, Hash(cdp): cdp}
@@ -309,5 +328,38 @@ func TestNativeSelectedProtocolAndCancellation(t *testing.T) {
 	r, e = Capture(ctx, o)
 	if !errors.Is(e, context.DeadlineExceeded) || time.Since(started) > 250*time.Millisecond || r.Validate(o) == nil {
 		t.Fatal("native cancellation failed or could be delivered", e, r.Stats)
+	}
+}
+
+func TestNativePacketSocketDropAccountingUnderSaturation(t *testing.T) {
+	capture, peer := requireOwnedNativeLab(t)
+	o := testOptions()
+	o.Binding.InterfaceName = capture.Name
+	reader, err := openPacketReader(o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := reader.Close(); err != nil {
+			t.Errorf("close saturated test socket: %v", err)
+		}
+	}()
+	if err := syscall.SetsockoptInt(reader.fd, syscall.SOL_SOCKET, syscall.SO_RCVBUF, 1024); err != nil {
+		t.Fatal("set bounded isolated receive buffer", err)
+	}
+	sender := newNativeTestSender(t, peer)
+	frame := testLLDP(120)
+	copy(frame[6:12], peer.HardwareAddr)
+	for i := 0; i < 50000; i++ {
+		if err := sender.send(frame); err != nil {
+			t.Fatalf("send bounded saturation frame %d: %v", i, err)
+		}
+	}
+	packets, drops, err := reader.PacketSocketStats()
+	if err != nil {
+		t.Fatal("read isolated packet socket statistics", err)
+	}
+	if packets == 0 || drops == 0 {
+		t.Fatalf("isolated receive-queue saturation not measured: packets=%d drops=%d", packets, drops)
 	}
 }

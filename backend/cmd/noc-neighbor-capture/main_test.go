@@ -43,7 +43,7 @@ func cliConfig(t *testing.T, origin string) (neighbordelivery.Config, string) {
 // main always supplies the native passive Capture, never a configurable fixture.
 func emptyCapture(_ context.Context, o neighborcapture.Options) (neighborcapture.Result, error) {
 	end := time.Now().UTC()
-	r := neighborcapture.Result{StartedAt: end.Add(-time.Millisecond), EndedAt: end, Batch: topology.Batch{SchemaVersion: 1, BatchID: o.BatchID, ProfileHash: o.ProfileHash, ObservedAt: end, Complete: false, Observations: []topology.Observation{}}, Frames: []neighborcapture.FrameEvidence{}, Stats: neighborcapture.Stats{StopReason: "duration"}}
+	r := neighborcapture.Result{StartedAt: end.Add(-time.Millisecond), EndedAt: end, Batch: topology.Batch{SchemaVersion: 1, BatchID: o.BatchID, ProfileHash: o.ProfileHash, ObservedAt: end, Complete: false, Observations: []topology.Observation{}}, Frames: []neighborcapture.FrameEvidence{}, Stats: neighborcapture.Stats{SocketAccounting: neighborcapture.SocketAccountingUnknown, SocketAccountReason: "reader_unavailable", StopReason: "duration"}}
 	return r, r.Validate(o)
 }
 
@@ -140,5 +140,122 @@ func TestCaptureErrorIsRedactedAndReleasesSpool(t *testing.T) {
 	stats, err := spool.Stats()
 	if err != nil || stats.Records != 0 {
 		t.Fatal("failed capture published false batch", err)
+	}
+}
+
+func diagnosticKernel(result neighborcapture.Result, state string) *neighborcapture.KernelStats {
+	received, dropped := uint64(17), uint64(3)
+	k := &neighborcapture.KernelStats{SchemaVersion: 1, State: state, CounterBits: 32, WindowStartedAt: result.StartedAt, WindowEndedAt: result.EndedAt, ReceiveBufferBytes: 262144}
+	switch state {
+	case "measured":
+		k.Received, k.Dropped = &received, &dropped
+	case "unsupported":
+		k.Reason = "packet_statistics_unsupported"
+	case "unavailable":
+		k.Reason = "packet_statistics_read_failed"
+	}
+	return k
+}
+
+func TestStatusSummarizesRetainedLegacyAndKernelWithoutNetwork(t *testing.T) {
+	c, path := cliConfig(t, "https://atlas.example")
+	raw, _ := json.Marshal(c)
+	if err := os.WriteFile(path, raw, 0600); err != nil {
+		t.Fatal(err)
+	}
+	for _, state := range []string{"legacy", "measured", "unsupported"} {
+		var output bytes.Buffer
+		capture := func(ctx context.Context, o neighborcapture.Options) (neighborcapture.Result, error) {
+			result, err := emptyCapture(ctx, o)
+			if err != nil {
+				return result, err
+			}
+			if state != "legacy" {
+				result.Stats.Kernel = diagnosticKernel(result, state)
+			}
+			return result, result.Validate(o)
+		}
+		if err := execute(context.Background(), []string{"capture", "--config", path}, &output, capture); err != nil || !strings.Contains(output.String(), `"api_confirmed":false`) {
+			t.Fatal("finite capture failed or falsely claimed receipt", state, err)
+		}
+		if state != "legacy" && !strings.Contains(output.String(), `"state":"`+state+`"`) {
+			t.Fatal("capture output lost measured/unknown kernel state", output.String())
+		}
+	}
+	never := func(context.Context, neighborcapture.Options) (neighborcapture.Result, error) {
+		t.Fatal("status attempted capture")
+		return neighborcapture.Result{}, nil
+	}
+	var output bytes.Buffer
+	if err := execute(context.Background(), []string{"status", "--config", path}, &output, never); err != nil {
+		t.Fatal("private status required absent credentials/network", err)
+	}
+	var stats neighbordelivery.Stats
+	if err := json.Unmarshal(output.Bytes(), &stats); err != nil || stats.Records != 3 || stats.Pending != 3 || stats.KernelAccounting.MeasuredRecords != 1 || stats.KernelAccounting.UnsupportedRecords != 1 || stats.KernelAccounting.LegacyUnknownRecords != 1 || stats.KernelAccounting.UnavailableRecords != 0 || stats.KernelAccounting.MeasuredSocketReceived != 17 || stats.KernelAccounting.MeasuredSocketDropped != 3 {
+		t.Fatal("CLI status fabricated or omitted retained accounting", stats, err)
+	}
+	if stats.KernelAccounting.Scope != "retained_local_captures" || stats.KernelAccounting.CounterSemantics != "observed_uint32_modulo_socket_samples_may_wrap" {
+		t.Fatal("CLI status omitted sample scope and modulo uncertainty", stats)
+	}
+}
+
+func TestFailedCaptureRevealsKernelDiagnosticsWithoutEnqueueOrFalseSuccess(t *testing.T) {
+	for _, scenario := range []struct{ name, state, stop, command string }{
+		{"canceled-measured", "measured", "context", "capture"},
+		{"read-failure-unsupported", "unsupported", "error", "run"},
+		{"accounting-failure-unavailable", "unavailable", "accounting_error", "run"},
+		{"legacy-failed-unknown", "legacy", "error", "capture"},
+	} {
+		t.Run(scenario.name, func(t *testing.T) {
+			c, path := cliConfig(t, "https://atlas.example")
+			raw, _ := json.Marshal(c)
+			if err := os.WriteFile(path, raw, 0600); err != nil {
+				t.Fatal(err)
+			}
+			var output bytes.Buffer
+			var captureAttempts int
+			capture := func(ctx context.Context, o neighborcapture.Options) (neighborcapture.Result, error) {
+				captureAttempts++
+				result, err := emptyCapture(ctx, o)
+				if err != nil {
+					return result, err
+				}
+				if scenario.state != "legacy" {
+					result.Stats.Kernel = diagnosticKernel(result, scenario.state)
+				}
+				result.Stats.StopReason = scenario.stop
+				result.Frames = []neighborcapture.FrameEvidence{{RawFrame: []byte("untrusted-secret-frame")}}
+				return result, errors.New("untrusted-secret-error-and-token")
+			}
+			if err := execute(context.Background(), []string{scenario.command, "--config", path}, &output, capture); !errors.Is(err, errCapture) || strings.Contains(err.Error(), "secret") || captureAttempts != 1 {
+				t.Fatal("failed capture reported success or leaked error", err)
+			}
+			var failed struct {
+				State             string                `json:"state"`
+				Scope             string                `json:"scope"`
+				Capture           neighborcapture.Stats `json:"capture"`
+				APIConfirmed      bool                  `json:"api_confirmed"`
+				OriginalsRetained bool                  `json:"originals_retained"`
+			}
+			if err := json.Unmarshal(output.Bytes(), &failed); err != nil || failed.State != "failed" || failed.Scope != "failed_capture" || failed.APIConfirmed || failed.OriginalsRetained || failed.Capture.StopReason != scenario.stop || strings.Contains(output.String(), "secret") || strings.Contains(output.String(), "raw_frame") || strings.Contains(output.String(), "workspace_id") {
+				t.Fatal("failed diagnostic leaked data or claimed retention/receipt", output.String(), err)
+			}
+			if scenario.state == "legacy" {
+				if failed.Capture.Kernel != nil {
+					t.Fatal("legacy failed accounting was fabricated")
+				}
+			} else if failed.Capture.Kernel == nil || failed.Capture.Kernel.State != scenario.state {
+				t.Fatal("failed capture lost explicit accounting state", failed.Capture)
+			}
+			spool, err := neighbordelivery.OpenSpool(c.SpoolOptions())
+			if err != nil {
+				t.Fatal("failed capture leaked spool lock", err)
+			}
+			defer spool.Close()
+			stats, err := spool.Stats()
+			if err != nil || stats.Records != 0 || stats.Pending != 0 || stats.KernelAccounting.MeasuredRecords != 0 || stats.KernelAccounting.UnavailableRecords != 0 {
+				t.Fatal("failed capture contributed retained accounting", stats, err)
+			}
+		})
 	}
 }
