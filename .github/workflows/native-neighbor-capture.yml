@@ -1,0 +1,119 @@
+name: Native Neighbor Capture
+
+on:
+  push:
+    paths:
+      - backend/cmd/noc-neighbor-capture/**
+      - backend/internal/neighborcapture/**
+      - backend/internal/neighbordelivery/**
+      - backend/internal/platform/native_neighbor_delivery*
+      - backend/go.mod
+      - backend/go.sum
+      - scripts/run-neighbor-capture-lab.py
+      - .github/workflows/native-neighbor-capture.yml
+  pull_request:
+    paths:
+      - backend/cmd/noc-neighbor-capture/**
+      - backend/internal/neighborcapture/**
+      - backend/internal/neighbordelivery/**
+      - backend/internal/platform/native_neighbor_delivery*
+      - backend/go.mod
+      - backend/go.sum
+      - scripts/run-neighbor-capture-lab.py
+      - .github/workflows/native-neighbor-capture.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: native-neighbor-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  isolated-capture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
+      - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5
+        with:
+          go-version: '1.26.10'
+          cache-dependency-path: backend/go.sum
+      - name: Install isolated-lab prerequisites and PostgreSQL 17
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-common gnupg iproute2 util-linux
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get update
+          sudo apt-get install -y postgresql-17 postgresql-client-17
+      - name: Test capture and delivery components with race detection
+        working-directory: backend
+        run: go test -race ./internal/neighborcapture ./internal/neighbordelivery ./cmd/noc-neighbor-capture -count=1
+      - name: Compile platform integration tests
+        working-directory: backend
+        run: go test -run '^$' ./internal/platform
+      - name: Vet affected Go packages
+        working-directory: backend
+        run: go vet ./internal/neighborcapture ./internal/neighbordelivery ./cmd/noc-neighbor-capture ./internal/platform
+      - name: Build neighbor capture CLI
+        working-directory: backend
+        run: go build -buildvcs=false -trimpath -o "$RUNNER_TEMP/noc-neighbor-capture" ./cmd/noc-neighbor-capture
+      - name: Check isolated user/network namespace support
+        id: namespace
+        run: |
+          if unshare --user --map-root-user --net true >/dev/null 2>&1; then
+            echo 'available=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'available=false' >> "$GITHUB_OUTPUT"
+            echo '::notice::Native packet acceptance is not run: this hosted runner denies the required isolated user/network namespace.'
+          fi
+      - name: Run isolated packet, PostgreSQL/API and cleanup acceptance
+        if: steps.namespace.outputs.available == 'true'
+        run: |
+          python3 scripts/run-neighbor-capture-lab.py --run \
+            --go "$(command -v go)" \
+            --evidence "artifacts/verification/topology-capture-accounting-${GITHUB_RUN_ID}"
+      - name: Record unavailable namespace prerequisite
+        if: steps.namespace.outputs.available != 'true'
+        run: |
+          mkdir -p "artifacts/verification/topology-capture-accounting-${GITHUB_RUN_ID}"
+          python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          path = Path('artifacts/verification/topology-capture-accounting-' + os.environ['GITHUB_RUN_ID']) / 'namespace-skip.json'
+          path.write_text(json.dumps({'status': 'NOT_RUN', 'reason': 'hosted runner denies unprivileged isolated user/network namespaces', 'production_ready': False}, indent=2) + chr(10))
+          PY
+      - name: Summarize failed lab phase
+        if: failure()
+        run: |
+          summary="$(python3 - <<'PY'
+          import json
+          from pathlib import Path
+          files = sorted(Path('artifacts/verification').glob('topology-capture-accounting-*/lab.json'))
+          if not files:
+              print('Lab summary unavailable; inspect the retained failure artifact.')
+          else:
+              record = json.loads(files[-1].read_text())
+              lines = [f"status={record.get('status')} cleanup_complete={record.get('cleanup_complete')} failure={record.get('failure', 'none')}"]
+              lines.extend(f"{command.get('name')}: exit={command.get('exit_code')}" for command in record.get('commands', []))
+              failed = [command.get('name') for command in record.get('commands', []) if command.get('exit_code') not in (None, 0)]
+              for name in failed:
+                  if name == 'native-packet-socket':
+                      log = files[-1].parent / 'native-packet-socket.log'
+                      if log.is_file():
+                          lines.append('native_log_tail=' + ' | '.join(log.read_text(errors='replace').splitlines()[-24:]))
+              print('; '.join(lines))
+          PY
+          )"
+          echo "$summary"
+          echo "::error title=Isolated neighbor capture lab::$summary"
+      - name: Retain isolated-lab evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: native-neighbor-capture-${{ github.run_id }}
+          path: artifacts/verification/topology-capture-accounting-${{ github.run_id }}
+          if-no-files-found: ignore
+          retention-days: 7

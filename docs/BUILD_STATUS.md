@@ -1,5 +1,37 @@
 # AETHER ATLAS implementation and verification status
 
+17 November2026 — NET-TOPOLOGY-004 kernel accounting/navigation:
+IMPLEMENTED/PASSED for bounded declared scope; estates/fleet/production remain
+UNQUALIFIED. [ADR-039](decisions/TOPOLOGY_KERNEL_ACCOUNTING.md) adds actual once-read
+unsigned32 packet/drop observations, explicit unknown/failure states, validated
+retained-spool summaries and stats-only failed-capture output. Schema032/API/
+wire/receipts remain compatible; older strict readers require a compatible new
+reader for new original metadata on rollback. Reauthorized Previous paging and
+bounded graph zoom/fit/reset/roving/list focus preserve the existing React design.
+
+[Integration evidence](reports/TOPOLOGY-KERNEL-INTEGRATION.md):187 component races/
+four explicit native prerequisites, then five real isolated native cases and two
+actual API/restricted PostgreSQL races/zero skips; synthetic512 received_mod32/
+509 dropped_mod32/buffer2304, reset/queued/cancellation/reopen checks pass.608
+source/archive/14 artifact identities and cleanup pass. Capture132 scoped races/
+four default native prerequisites/vet/four compilation targets; delivery165
+races/zero skips/578 sources/eight artifacts pass. `make verify` exits0:258
+frontend units/zero skips/type/build, full Go vet/default tests, Python445/134
+explicit prerequisites and all binaries. Final browser fixtures21 scoped units/
+27 cases and actual normal/race each eight phases/22 API reads pass;855/1464
+source and44 build identities,24/33 artifacts, current agreement and cleanup
+pass at their respective freezes. Actual three-edge fixture does not qualify
+Previous paging; that flow has explicit fixture coverage. Failed selector/expiry
+race attempts retain results; product authority/ARIA/error checks stay intact.
+
+No total-network-loss/SLA/physical/production claim or device/credential/deployment
+operation. Existing bundle warning and seven missing historical evidence files
+remain; catalogue generation still fails. Read-only Git/retained-file searches
+found no exact missing originals; no fabricated replacements. Next locally
+actionable existing-module increment NET-TOPOLOGY-005 is IN_PROGRESS under
+[ADR-040](decisions/TOPOLOGY_OBSERVATION_HISTORY.md), separate from this frozen
+scope; remote approved SNMP/MIB work and full roadmap/release gates remain open.
+
 17 November2026 — NET-TOPOLOGY-002 signed profile governance recovery:
 IMPLEMENTED/PASSED for bounded local scope;production/native/independent custody
 UNQUALIFIED. [ADR-037](decisions/TOPOLOGY_PROFILE_RECOVERY.md) adds strict payload2
@@ -1619,3 +1651,16 @@ store/dependency/migration. Historical catalogue artifacts are still missing;
 no evidence is fabricated. Next: measured kernel drop accounting, then approved
 read-only SNMP/MIB and further topology dependencies. Full roadmap/release gates
 remain open; finished recovery labs must not be repeated without a new reason.
+
+## 17 November 2026 — development build scratch on disk
+
+[DEV-BUILD-001](../task.md#dev-build-001--development-go-scratch-filesystem--17-november-2026)
+fixes the API linker ENOSPC when the6.7GiB `/tmp` tmpfs is full. The development
+launcher creates private `.cache/go-tmp` and defaults `GOTMPDIR` there, preserving
+explicit overrides. Syntax/diff checks and the actual API build pass with `/tmp`
+still full; the existing API live check and console HTTP200 pass. A separate
+launcher startup was refused by its occupied-port guard and was not claimed.
+Implementation IMPLEMENTED; scoped verification PASSED; qualification
+NOT_APPLICABLE. [Runbook](DEVELOPMENT.md#local-development) includes scratch
+overrides and byte/inode checks. Shared temporary files, running services,
+unrelated work and database contracts were preserved; no production operation.

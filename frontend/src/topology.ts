@@ -47,6 +47,27 @@ export type TopologyBatch = {
   original?: TopologyBatchOriginal;
 };
 export type TopologyFilters = { site: string; relation: RelationState | ""; freshness: Freshness | "" };
+export type TopologyPosition = { cursor: string; previous: string[] };
+export function nextTopologyPosition(position: TopologyPosition, graph: TopologyGraph): TopologyPosition {
+  const current = position.cursor || graph.generation_id, next = graph.next_cursor;
+  if (!current || !next || !graph.links.length || position.previous.length >= 999 || next === current || position.previous.includes(next)) throw new Error("The topology page cursor does not advance within the retained generation.");
+  // generation_id is the server's signed offset-zero cursor. An omitted cursor
+  // would create a new snapshot instead of rereading the first evidence page.
+  return { cursor: next, previous: [...position.previous, current] };
+}
+export function previousTopologyPosition(position: TopologyPosition): TopologyPosition {
+  if (!position.previous.length) throw new Error("There is no previous topology evidence page.");
+  return { cursor: position.previous.at(-1)!, previous: position.previous.slice(0, -1) };
+}
+export const topologyZoomBounds = { min: .02, max: 4 };
+export function boundTopologyZoom(value: number): number {
+  if (!Number.isFinite(value)) throw new Error("The graph zoom must be finite.");
+  return Math.max(topologyZoomBounds.min, Math.min(topologyZoomBounds.max, value));
+}
+export function fitTopologyZoom(bounds: { width: number; height: number }, viewport: { width: number; height: number }): number {
+  if (![bounds.width, bounds.height, viewport.width, viewport.height].every(value => Number.isFinite(value) && value > 0)) throw new Error("The graph viewport must have positive finite dimensions.");
+  return boundTopologyZoom(Math.min(viewport.width / bounds.width, viewport.height / bounds.height, 1));
+}
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const hash = /^[0-9a-f]{64}$/i;
 function object(input: unknown): Record<string, unknown> {
@@ -167,19 +188,37 @@ export function topologyLifetimeNote(ttl?: number, age?: number): string {
   if (ttl === undefined || age === undefined) return "Missing TTL or observation age stays unknown. The server may still mark the observation stale when the approved profile freshness budget is exceeded.";
   return "TTL and age are source assertions. Server freshness also includes elapsed time since observation and the approved profile freshness budget; expiry does not establish a device or link failure.";
 }
-export function layoutTopology(nodes: TopologyNode[]): Map<string, { x: number; y: number }> {
-  // Stable sorting keeps the same input independent of response ordering.
-  // No graph inference: all actual edges are rendered directly from the API.
-  const sorted = [...nodes].sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
-  const columns = Math.max(1, Math.ceil(Math.sqrt(sorted.length)));
-  return new Map(sorted.map((node, index) => [node.id, { x: 120 + index % columns * 240, y: 75 + Math.floor(index / columns) * 140 }]));
+export function layoutTopology(nodes: TopologyNode[], links: TopologyLink[] = []): Map<string, { x: number; y: number }> {
+  // Deterministic breadth-first tiers group reported connected components.
+  // Layout never creates edges or assigns operational meaning to position.
+  const sorted = [...nodes].sort((a, b) => a.id.localeCompare(b.id));
+  const neighbors = new Map(sorted.map(node => [node.id, new Set<string>()]));
+  for (const link of links) if (link.local_node_id !== link.remote_node_id && neighbors.has(link.local_node_id) && neighbors.has(link.remote_node_id)) {
+    neighbors.get(link.local_node_id)!.add(link.remote_node_id); neighbors.get(link.remote_node_id)!.add(link.local_node_id);
+  }
+  const remaining = new Set(sorted.map(node => node.id)), positions = new Map<string, { x: number; y: number }>();
+  let rowOffset = 0;
+  while (remaining.size) {
+    const root = [...remaining].sort((a, b) => neighbors.get(b)!.size - neighbors.get(a)!.size || a.localeCompare(b))[0];
+    const tiers: string[][] = [[root]]; remaining.delete(root);
+    for (let depth = 0; depth < tiers.length; depth++) {
+      const next = new Set<string>();
+      for (const id of tiers[depth]) for (const neighbor of neighbors.get(id)!) if (remaining.has(neighbor)) next.add(neighbor);
+      const tier = [...next].sort();
+      if (tier.length) { tier.forEach(id => remaining.delete(id)); tiers.push(tier); }
+    }
+    const height = Math.max(...tiers.map(tier => tier.length));
+    tiers.forEach((tier, depth) => tier.forEach((id, index) => positions.set(id, { x: 120 + depth * 300, y: 75 + (rowOffset + index + (height - tier.length) / 2) * 140 })));
+    rowOffset += height + 1;
+  }
+  return positions;
 }
 
 export const topologyLabelSize = { width: 152, height: 24 };
 type Point = { x: number; y: number };
 export type TopologyEdgeGeometry = { path: string; label: Point };
 export function topologyGeometry(nodes: TopologyNode[], links: TopologyLink[]) {
-  const positions = layoutTopology(nodes), edges = new Map<string, TopologyEdgeGeometry>();
+  const positions = layoutTopology(nodes, links), edges = new Map<string, TopologyEdgeGeometry>();
   const groups = new Map<string, TopologyLink[]>(), points: Point[] = [];
   for (const point of positions.values()) points.push({ x: point.x - 92, y: point.y - 24 }, { x: point.x + 92, y: point.y + 24 });
   for (const link of links) {

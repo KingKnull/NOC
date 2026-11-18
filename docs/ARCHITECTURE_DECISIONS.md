@@ -521,3 +521,24 @@ receipt publication, and byte-identical retries through the existing HTTPS
 neighbor admission API. No device writes, broad collector privilege, automatic
 service, new database/dependency or AI. Passive silence remains incomplete;
 current server authority and actual estate qualification stay independent.
+
+## ADR-039 — native socket accounting and original compatibility
+
+[Decision](decisions/TOPOLOGY_KERNEL_ACCOUNTING.md) and
+[plan](plans/TOPOLOGY-KERNEL-ACCOUNTING.md) extend finite native capture with
+explicit measured/unknown unsigned32 reset-window packet/drop observations,
+validated retained-capture summaries and truthful failure diagnostics. Optional
+original metadata preserves legacy bytes, normalized API/schema/receipts and
+requires a compatible reader for new originals on rollback. Existing topology
+pages gain reauthorized Previous navigation and bounded graph zoom. No new
+store/service/dependency, device operation, total-loss SLA or qualification claim.
+
+## ADR-040 — retained topology source-observation history
+
+[Decision](decisions/TOPOLOGY_OBSERVATION_HISTORY.md) and
+[plan](plans/TOPOLOGY-OBSERVATION-HISTORY.md) add schema-neutral, publication-origin-
+authorized history APIs and deterministic retained-observation comparisons.
+Dedicated current-authority cursors and stable source keys preserve exact original
+provenance; hidden publication timing and past inventory/physical claims are
+excluded. Existing live topology and recovery contracts stay compatible. Full
+NET-007/native/physical estate acceptance remains open.

@@ -32,37 +32,60 @@ export function verifyReading(value: Reading, connector: Entity, definition: Def
   return true;
 }
 
-function MetricChart({ series, reading }: { series: Series; reading: Reading }) {
+function MetricChart({ series, overlays = [], reading }: { series: Series; overlays?: Series[]; reading: Reading }) {
   const [point, setPoint] = useState(series.values.length - 1);
+  const [viewport, setViewport] = useState<[number, number] | null>(null);
+  const [drag, setDrag] = useState<[number, number] | null>(null);
   const title = useId();
-  const start = Date.parse(reading.query.start) / 1000, end = Date.parse(reading.query.end) / 1000;
-  const samples = series.values.map(([at, text]) => ({ at, value: Number(text), text }));
-  const low = Math.min(...samples.map((p) => p.value)), high = Math.max(...samples.map((p) => p.value));
-  // Divide before subtracting so two finite opposite-extreme values never
-  // create an infinite chart span. Raw values remain in the readings table.
+  const fullStart = Date.parse(reading.query.start) / 1000, fullEnd = Date.parse(reading.query.end) / 1000;
+  const [start, end] = viewport || [fullStart, fullEnd];
+  const selected = [series, ...overlays];
+  const datasets = selected.map(item => item.values.map(([at, text]) => ({ at, value: Number(text), text })));
+  const samples = datasets[0], visible = datasets.flat().filter(sample => sample.at >= start && sample.at <= end);
+  const values = visible.length ? visible : datasets.flat();
+  const low = Math.min(...values.map(p => p.value)), high = Math.max(...values.map(p => p.value));
   const scale = Math.max(Math.abs(low), Math.abs(high), 1), lo = low / scale, hi = high / scale;
   const x = (at: number) => 76 + (at - start) * 674 / (end - start);
-  const y = (value: number) => hi === lo ? 130 : 214 - (value/scale - lo) * 170 / (hi - lo);
-  const lines: string[][] = [[]];
-  samples.forEach((sample, index) => {
-    if (index && sample.at - samples[index-1].at > reading.query.step_seconds * 1.5) lines.push([]);
-    lines.at(-1)!.push(`${x(sample.at)},${y(sample.value)}`);
+  const y = (value: number) => hi === lo ? 130 : 214 - (value / scale - lo) * 170 / (hi - lo);
+  const paths = datasets.map(data => {
+    const lines: string[][] = [[]];
+    data.filter(sample => sample.at >= start && sample.at <= end).forEach((sample, index, rows) => {
+      if (index && sample.at - rows[index - 1].at > reading.query.step_seconds * 1.5) lines.push([]);
+      lines.at(-1)!.push(`${x(sample.at)},${y(sample.value)}`);
+    });
+    return lines.filter(line => line.length > 1);
   });
-  const gaps = Math.max(0, Math.floor((end-start)/reading.query.step_seconds)+1-samples.length);
-  const focused = samples[Math.min(point, samples.length-1)];
+  const focused = samples[Math.min(point, samples.length - 1)];
+  const gaps = Math.max(0, Math.floor((fullEnd - fullStart) / reading.query.step_seconds) + 1 - samples.length);
+  const pointerTime = (event: React.PointerEvent<SVGSVGElement>) => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    return start + Math.max(0, Math.min(1, ((event.clientX - rect.left) / rect.width * 780 - 76) / 674)) * (end - start);
+  };
   return <div className="metric-chart">
-    <svg viewBox="0 0 780 262" role="img" aria-labelledby={title}>
-      <title id={title}>{reading.query.metric} in {reading.unit}; {samples.length} readings from {dateLabel(reading.query.start, true)} to {dateLabel(reading.query.end, true)}. {gaps} evaluation slots have no returned reading. Use the readings table for exact values.</title>
-      {[0,1,2].map((i) => <g key={i}><line x1="76" x2="750" y1={44+i*85} y2={44+i*85} className="metric-gridline" /><text x="66" y={48+i*85} textAnchor="end">{low !== high || i === 1 ? metricNumber(i === 0 ? high : i === 2 ? low : (low/2 + high/2), reading.unit) : ""}</text></g>)}
+    <div className="metric-zoom-controls"><span>{viewport ? "Zoomed chart" : "Full query window"} · Move pointer to inspect; drag to zoom</span>{viewport && <button type="button" className="button" onClick={() => setViewport(null)}>Reset chart zoom</button>}</div>
+    <svg viewBox="0 0 780 262" role="img" aria-labelledby={title}
+      onPointerDown={event => { if (event.button !== 0) return; event.currentTarget.setPointerCapture(event.pointerId); const at = pointerTime(event); setDrag([at, at]); }}
+      onPointerMove={event => { const at = pointerTime(event); let nearest = 0; samples.forEach((sample, index) => { if (Math.abs(sample.at - at) < Math.abs(samples[nearest].at - at)) nearest = index; }); setPoint(nearest); if (drag) setDrag([drag[0], at]); }}
+      onPointerUp={event => { if (drag) { const at = pointerTime(event), from = Math.min(at, drag[0]), to = Math.max(at, drag[0]); if (to - from >= reading.query.step_seconds * 2) setViewport([from, to]); setDrag(null); event.currentTarget.releasePointerCapture(event.pointerId); } }}
+      onLostPointerCapture={() => setDrag(null)}>
+      <title id={title}>{reading.query.metric} in {reading.unit}; {selected.length} overlaid series; {samples.length} readings from {dateLabel(reading.query.start, true)} to {dateLabel(reading.query.end, true)}. {gaps} evaluation slots have no returned reading. Exact values and keyboard inspection are below.</title>
+      {[0, 1, 2].map(i => <g key={i}><line x1="76" x2="750" y1={44 + i * 85} y2={44 + i * 85} className="metric-gridline" /><text x="66" y={48 + i * 85} textAnchor="end">{low !== high || i === 1 ? metricNumber(i === 0 ? high : i === 2 ? low : low / 2 + high / 2, reading.unit) : ""}</text></g>)}
       <line x1="76" x2="750" y1="215" y2="215" className="metric-axis" />
-      {[start, start+(end-start)/2, end].map((at, i) => <text key={i} x={x(at)} y="243" textAnchor={i === 0 ? "start" : i === 2 ? "end" : "middle"}>{dateLabel(new Date(at*1000).toISOString())}</text>)}
-      {lines.filter((line) => line.length > 1).map((line, i) => <polyline key={i} points={line.join(" ")} className="metric-line" />)}
-      {samples.map((sample, i) => <circle key={sample.at} cx={x(sample.at)} cy={y(sample.value)} r={i === point ? 4 : 2} className="metric-point" onPointerEnter={() => setPoint(i)}><title>{dateLabel(new Date(sample.at*1000).toISOString(), true)} · {sample.text} {reading.unit}</title></circle>)}
-      <line x1={x(focused.at)} x2={x(focused.at)} y1="32" y2="215" className="metric-crosshair" />
+      {[start, start + (end - start) / 2, end].map((at, i) => <text key={i} x={x(at)} y="243" textAnchor={i === 0 ? "start" : i === 2 ? "end" : "middle"}>{dateLabel(new Date(at * 1000).toISOString())}</text>)}
+      {paths.map((lines, index) => <g key={index} className={`metric-overlay series-${index}`}>{lines.map((line, i) => <polyline key={i} points={line.join(" ")} className="metric-line" />)}{datasets[index].filter(sample => sample.at >= start && sample.at <= end).map(sample => <circle key={sample.at} cx={x(sample.at)} cy={y(sample.value)} r={sample.at === focused.at ? 4 : 2} className="metric-point"><title>{label(selected[index])} · {dateLabel(new Date(sample.at * 1000).toISOString(), true)} · {sample.text} {reading.unit}</title></circle>)}</g>)}
+      {focused.at >= start && focused.at <= end && <line x1={x(focused.at)} x2={x(focused.at)} y1="32" y2="215" className="metric-crosshair" />}
+      {drag && <rect className="metric-zoom-selection" x={x(Math.min(...drag))} y="32" width={Math.abs(x(drag[1]) - x(drag[0]))} height="183" />}
     </svg>
-    <div className="metric-readout"><label>Inspect reading<input type="range" min={0} max={samples.length-1} value={point} onChange={(event) => setPoint(Number(event.target.value))} /></label><output title={`Exact reading: ${focused.text} ${reading.unit}`}><bdi className="technical-value" dir="ltr">{metricNumber(focused.value, reading.unit)}</bdi> {reading.unit} · <bdi className="technical-value" dir="ltr">{dateLabel(new Date(focused.at*1000).toISOString(), true)}</bdi></output></div>
-    <p className="measurement-copy">{samples.length} returned readings · {gaps} slots without a returned reading. Lines break across missing slots. Store evaluation clocks and resolution do not establish source sampling intervals or availability.</p>
-    <details className="metric-readings"><summary>Exact readings</summary><div className="table-scroll metric-table-scroll" tabIndex={0} role="region" aria-label="Exact metric readings · scroll to view all columns"><table aria-label="Exact metric readings"><thead><tr><th>Evaluation clock (UTC)</th><th className="numeric-value">Raw value</th><th>Unit</th></tr></thead><tbody>{samples.map((sample) => <tr key={sample.at}><td><bdi className="technical-value" dir="ltr">{new Date(sample.at*1000).toISOString()}</bdi></td><td className="numeric-value"><bdi className="technical-value" dir="ltr">{sample.text}</bdi></td><td>{reading.unit}</td></tr>)}</tbody></table></div></details>
+    <div className="metric-readout"><label>Inspect reading<input type="range" min={0} max={samples.length - 1} value={point} onChange={event => setPoint(Number(event.target.value))} /></label>
+      <div className="metric-overlay-readouts">{selected.map((item, index) => {
+        const nearest = datasets[index].reduce((best, sample) => Math.abs(sample.at - focused.at) < Math.abs(best.at - focused.at) ? sample : best);
+        const present = Math.abs(nearest.at - focused.at) <= reading.query.step_seconds / 2;
+        return <output key={index} className={`series-${index}`} title={present ? `Exact reading: ${nearest.text} ${reading.unit}` : "No returned reading at this evaluation clock"}><span>{label(item)}</span><bdi className="technical-value" dir="ltr">{present ? metricNumber(nearest.value, reading.unit) : "No returned reading"}</bdi> {present ? reading.unit : ""} · <bdi className="technical-value" dir="ltr">{dateLabel(new Date((present ? nearest.at : focused.at) * 1000).toISOString(), true)}</bdi></output>;
+      })}</div>
+    </div>
+    <p className="measurement-copy">{samples.length} returned readings · {gaps} slots without a returned reading in the primary series.</p>
+    <details className="measurement-copy"><summary>Reading methodology</summary>Lines break across missing slots. Store clocks and resolution do not establish source sampling intervals or availability. Overlays share this metric and unit; chart zoom does not issue a new query.</details>
+    <details className="metric-readings"><summary>Exact readings</summary><div className="table-scroll metric-table-scroll" tabIndex={0} role="region" aria-label="Exact metric readings · scroll to view all columns"><table aria-label="Exact metric readings"><thead><tr><th>Series</th><th>Evaluation clock (UTC)</th><th className="numeric-value">Raw value</th><th>Unit</th></tr></thead><tbody>{selected.flatMap((item, index) => datasets[index].map(sample => <tr key={`${index}:${sample.at}`}><td>{label(item)}</td><td><bdi className="technical-value" dir="ltr">{new Date(sample.at * 1000).toISOString()}</bdi></td><td className="numeric-value"><bdi className="technical-value" dir="ltr">{sample.text}</bdi></td><td>{reading.unit}</td></tr>))}</tbody></table></div></details>
   </div>;
 }
 
@@ -71,7 +94,7 @@ export function CollectorMetricExplorer({ connector, base, live }: { connector: 
   const initial: Query = { metric: defaults[definition.template] || suggestions[0], window: "1h", start: "", end: "" };
   const [draft, setDraft] = useState(initial), [query, setQuery] = useState<Query | null>(null);
   const [reading, setReading] = useState<Reading | null>(null), [error, setError] = useState("");
-  const [refresh, setRefresh] = useState(0), [interval, setIntervalSeconds] = useState(0), [pending, setPending] = useState(false), [seriesIndex, setSeriesIndex] = useState(0), [seriesPage, setSeriesPage] = useState(0);
+  const [refresh, setRefresh] = useState(0), [interval, setIntervalSeconds] = useState(0), [pending, setPending] = useState(false), [seriesIndex, setSeriesIndex] = useState(0), [overlayIndices, setOverlayIndices] = useState<number[]>([0]), [seriesPage, setSeriesPage] = useState(0);
   const [online, setOnline] = useState(navigator.onLine), [foreground, setForeground] = useState(document.visibilityState === "visible");
   const [completed, setCompleted] = useState(0), [clock, setClock] = useState(Date.now());
   const datalist = useId();
@@ -88,7 +111,7 @@ export function CollectorMetricExplorer({ connector, base, live }: { connector: 
     const params = new URLSearchParams({metric:query.metric});
     if (query.window === "custom") { params.set("start",query.start); params.set("end",query.end); } else params.set("window",query.window);
     request<Reading>(`${base}/connectors/${connector.id}/telemetry?${params}`, {signal:abort.signal})
-      .then((value) => { if (abort.signal.aborted || ticket !== generation.current) return; if (!verifyReading(value, connector, definition, query, base.split("/").at(-1) || "")) throw new Error("The returned query does not match the current collector and time window. Refresh the collector."); setReading(value); setSeriesIndex(0); setSeriesPage(0); })
+      .then((value) => { if (abort.signal.aborted || ticket !== generation.current) return; if (!verifyReading(value, connector, definition, query, base.split("/").at(-1) || "")) throw new Error("The returned query does not match the current collector and time window. Refresh the collector."); setReading(value); setSeriesIndex(0); setOverlayIndices([0]); setSeriesPage(0); })
       .catch((cause: Error) => { if (!abort.signal.aborted && ticket === generation.current) { setReading(null); setError(cause.message); } })
       .finally(() => { if (!abort.signal.aborted && ticket === generation.current) { setPending(false); setCompleted(Date.now()); } });
     return () => { abort.abort(); generation.current++; };
@@ -121,10 +144,10 @@ export function CollectorMetricExplorer({ connector, base, live }: { connector: 
   return <section className="metric-explorer" aria-label="Metric explorer">
     <form className="metric-query" onSubmit={submit}>
       <label>Metric<input data-technical dir="ltr" list={datalist} required maxLength={140} value={draft.metric} onChange={(event) => setDraft({...draft, metric:event.target.value})} /><datalist id={datalist}>{suggestions.map((name) => <option key={name} value={name} />)}</datalist></label>
-      <label>Time window<select value={draft.window} onChange={(event) => setDraft({...draft,window:event.target.value})}><option value="15m">Last 15 minutes</option><option value="1h">Last hour</option><option value="6h">Last 6 hours</option><option value="24h">Last 24 hours</option><option value="custom">Historical interval</option></select></label>
+      <label>Time window<select value={draft.window} onChange={(event) => setDraft({...draft, window:event.target.value, ...(event.target.value === "custom" ? { start: new Date(Date.now() - 3600000).toISOString(), end: new Date(Date.now() - 60000).toISOString() } : {})})}><option value="15m">Last 15 minutes</option><option value="1h">Last hour</option><option value="6h">Last 6 hours</option><option value="24h">Last 24 hours</option><option value="custom">Historical interval</option></select></label>
       <label>Refresh<select value={interval} disabled={!live || draft.window === "custom"} onChange={(event) => setIntervalSeconds(Number(event.target.value))}><option value={0}>Manual</option><option value={30}>Every 30 seconds</option><option value={60}>Every minute</option><option value={300}>Every 5 minutes</option></select></label>
       <button className="button primary" disabled={pending || !online || !foreground}>{pending ? "Reading…" : "Run query"}</button>
-      {draft.window === "custom" && <div className="metric-range"><label>Start with timezone<input data-technical dir="ltr" required placeholder="2026-11-14T08:00:00Z" value={draft.start} onChange={(event) => setDraft({...draft,start:event.target.value})} /></label><label>End with timezone<input data-technical dir="ltr" required placeholder="2026-11-14T09:00:00Z" value={draft.end} onChange={(event) => setDraft({...draft,end:event.target.value})} /></label></div>}
+      {draft.window === "custom" && <div className="metric-range"><label>Start (UTC)<input type="datetime-local" data-technical dir="ltr" required value={draft.start.slice(0,16)} onChange={event => setDraft({...draft, start:event.target.value ? `${event.target.value}:00Z` : ""})} /></label><label>End (UTC)<input type="datetime-local" data-technical dir="ltr" required value={draft.end.slice(0,16)} onChange={event => setDraft({...draft, end:event.target.value ? `${event.target.value}:00Z` : ""})} /></label><p className="form-note">UTC · 5 minutes to 24 hours, within the past 30 days.</p></div>}
     </form>
     {error && <p className="error-banner" role="alert">{error}</p>}
     {(!online || !foreground) && <p className="warning-banner" role="status">Queries paused while {online ? "this console is in the background" : "the browser is offline"}. Displayed readings are retained snapshots.</p>}
@@ -132,8 +155,8 @@ export function CollectorMetricExplorer({ connector, base, live }: { connector: 
     {query && pending && <p role="status">Reading the selected time window…</p>}
     {reading && <>
       <div className="metric-summary"><div><strong><bdi className="technical-value" dir="ltr">{reading.query.metric}</bdi></strong><span>{series.length} series · {reading.unit === "unspecified" ? "Unit unverified; raw values" : reading.unit} · {reading.query.step_seconds}s evaluation step</span></div><span className={expired || !online ? "metric-snapshot-stale" : "measurement-copy"}>{expired ? "Aging snapshot" : "Query snapshot"} · <bdi className="technical-value" dir="ltr">{dateLabel(reading.as_of, true)}</bdi></span></div>
-      <p className="measurement-copy"><bdi className="technical-value" dir="ltr">{dateLabel(reading.query.start, true)}</bdi> → <bdi className="technical-value" dir="ltr">{dateLabel(reading.query.end, true)}</bdi> · Current collector source freshness: {reading.sample_freshness.status.replaceAll("_"," ")}. Historical readings do not verify current device health. Raw counters have no rate/reset conversion.</p>
-      {series.length ? <div className="metric-body"><aside className="metric-series" aria-label="Metric series"><h3>Series</h3>{series.slice(seriesPage*8,seriesPage*8+8).map((item,i) => <button type="button" className={seriesIndex === seriesPage*8+i ? "is-selected" : ""} aria-pressed={seriesIndex === seriesPage*8+i} key={JSON.stringify(item.metric)} onClick={() => setSeriesIndex(seriesPage*8+i)}><span>{label(item)}</span><strong><bdi className="technical-value" dir="ltr">{metricNumber(Number(item.values.at(-1)?.[1]), reading.unit)}</bdi></strong></button>)}{series.length > 8 && <div className="report-actions"><button type="button" className="button subtle" disabled={!seriesPage} onClick={() => setSeriesPage((value) => value-1)}>Previous</button><button type="button" className="button subtle" disabled={(seriesPage+1)*8 >= series.length} onClick={() => setSeriesPage((value) => value+1)}>Next</button></div>}<p className="measurement-copy">{Math.min(seriesPage*8+1,series.length)}–{Math.min((seriesPage+1)*8,series.length)} of {series.length}</p></aside><div className="metric-series-detail"><h3>{label(series[seriesIndex])}</h3><MetricChart key={`${reading.as_of}:${seriesIndex}`} series={series[seriesIndex]} reading={reading} /></div></div> : <div className="metric-empty" role="status"><strong>No returned readings in this time window.</strong><p>Missing data remains unknown. A zero reading would appear as a measured value.</p></div>}
+      <p className="measurement-copy"><bdi className="technical-value" dir="ltr">{dateLabel(reading.query.start, true)}</bdi> → <bdi className="technical-value" dir="ltr">{dateLabel(reading.query.end, true)}</bdi> · Current collector source freshness: {reading.sample_freshness.status.replaceAll("_"," ")}. </p>
+      {series.length ? <div className="metric-body"><aside className="metric-series" aria-label="Metric series"><h2>Series · overlay up to four</h2>{series.slice(seriesPage*8,seriesPage*8+8).map((item,i) => <button type="button" className={overlayIndices.includes(seriesPage*8+i) ? "is-selected" : ""} aria-pressed={overlayIndices.includes(seriesPage*8+i)} disabled={overlayIndices.length >= 4 && !overlayIndices.includes(seriesPage*8+i)} key={JSON.stringify(item.metric)} onClick={() => { const index = seriesPage*8+i; const next = overlayIndices.includes(index) ? overlayIndices.length > 1 ? overlayIndices.filter(value => value !== index) : overlayIndices : [...overlayIndices, index]; setOverlayIndices(next); setSeriesIndex(next[0]); }}><span>{label(item)}</span><strong><bdi className="technical-value" dir="ltr">{metricNumber(Number(item.values.at(-1)?.[1]), reading.unit)}</bdi></strong></button>)}{series.length > 8 && <div className="report-actions"><button type="button" className="button subtle" disabled={!seriesPage} onClick={() => setSeriesPage((value) => value-1)}>Previous</button><button type="button" className="button subtle" disabled={(seriesPage+1)*8 >= series.length} onClick={() => setSeriesPage((value) => value+1)}>Next</button></div>}<p className="measurement-copy">{Math.min(seriesPage*8+1,series.length)}–{Math.min((seriesPage+1)*8,series.length)} of {series.length}</p></aside><div className="metric-series-detail"><h3>{label(series[seriesIndex])}</h3><MetricChart key={`${reading.as_of}:${seriesIndex}`} series={series[seriesIndex]} overlays={overlayIndices.filter(index => index !== seriesIndex).map(index => series[index])} reading={reading} /></div></div> : <div className="metric-empty" role="status"><strong>No returned readings in this time window.</strong><p>Missing data remains unknown. A zero reading would appear as a measured value.</p></div>}
     </>}
   </section>;
 }

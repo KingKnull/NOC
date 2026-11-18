@@ -1,3 +1,4 @@
+import { accountAction } from "./account-actions";
 import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
@@ -49,7 +50,7 @@ test("long field distributions remain readable without nested keyboard-inaccessi
  await expect(pivot).toHaveAttribute("title",`Filter structured.process.name: ${value}`);
  await page.evaluate(()=>document.documentElement.style.fontSize="32px");
  for(const theme of ["dark","light"]){
-  if(theme==="light")await page.getByRole("button",{name:/Switch theme/}).click();
+  if(theme==="light")await accountAction(page, /Switch theme/);
   await page.waitForTimeout(250);
   const accessibility=await new AxeBuilder({page}).include(".log-field-browser").analyze();
   expect(accessibility.violations).toEqual([]);
@@ -71,7 +72,7 @@ test("infrastructure grid and table use the same verified percentage",async({pag
  await page.screenshot({path:"../artifacts/typography-20261116/after/metrics-populated-dark.png",fullPage:true,animations:"disabled"});await page.getByLabel("Inventory view",{exact:true}).selectOption("table");await expect(page.locator(".infrastructure-metrics tbody")).toContainText("2.0");await page.getByLabel("Inventory metric",{exact:true}).selectOption("memory");await expect(page.locator(".infrastructure-metrics tbody")).toContainText("98.0");
  await expect(page.locator(".infrastructure-metrics td.numeric-value")).toHaveCSS("text-align","end");
  await expect(page.locator(".infrastructure-metrics td.numeric-value")).toHaveCSS("font-family",/JetBrains Mono/);
- await page.getByRole("button",{name:/Switch theme/}).click();
+ await accountAction(page, /Switch theme/);
  await page.screenshot({path:"../artifacts/typography-20261116/after/metrics-table-light.png",fullPage:true,animations:"disabled"});
  const accessibility=await new AxeBuilder({page}).include(".infrastructure-metrics").analyze();expect(accessibility.violations).toEqual([]);await page.setViewportSize({width:390,height:844});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
  const readings=page.getByRole("region",{name:"Infrastructure metric readings · scroll to view all columns",exact:true});
@@ -85,7 +86,7 @@ test("inventory controls retain the complete selected metric and unit at enlarge
  await page.setViewportSize({width:1366,height:768});
  for(const scale of [1,2]) for(const theme of ["dark","light"]){
   await page.evaluate(scale=>document.documentElement.style.fontSize=`${16*scale}px`,scale);
-  if(!(await page.locator(".app-shell").getAttribute("class"))!.includes(`theme-${theme}`))await page.getByRole("button",{name:/Switch theme/}).click();
+  if(!(await page.locator(".app-shell").getAttribute("class"))!.includes(`theme-${theme}`))await accountAction(page, /Switch theme/);
   await page.evaluate(()=>document.fonts.ready);
   for(const metric of ["cpu","memory"]){
    await page.getByLabel("Inventory metric",{exact:true}).selectOption(metric);

@@ -1,5 +1,7 @@
 import { SentinelFIMIncidentSource } from "./SentinelFIMIncident";
 import {
+  lazy,
+  Suspense,
   useCallback,
   useEffect,
   useId,
@@ -22,39 +24,14 @@ import {
   type Collection,
 } from "./api";
 import { Icon } from "./icons";
-import { RetentionPanel } from "./RetentionPanel";
-import { LifecyclePanel, ReportsPanel } from "./OperationalPanels";
-import { AssetCoveragePanel } from "./AssetCoveragePanel";
-import { CollectorPanel } from "./CollectorPanel";
-import { DiscoveryPanel } from "./DiscoveryPanel";
-import { SentinelPanel } from "./SentinelPanel";
 import { OperatorQueueTools, operatorFilterParameters } from "./OperatorQueueTools";
 import { IncidentTemplateLibrary, IncidentTemplatePicker } from "./IncidentTemplates";
-import { IncidentClosureSummary } from "./IncidentClosureSummary";
-import { InfrastructureMetrics } from "./InfrastructureMetrics";
-import { MetricExplorer } from "./MetricExplorer";
-import { LogIntelligence } from "./LogIntelligence";
-import { RetiredConditionValidation } from "./MetricConditions";
-import { ServiceCataloguePanel, ServiceRelationshipPanel, IncidentPriorityPanel } from "./ServiceContextPanel";
-import {
-  InventoryReviewPanel,
-} from "./InventoryPanels";
-import { IncidentLinksPanel, ProblemManagementPanel, type GroupReview } from "./ProblemManagementPanel";
-import { MajorIncidentPanel } from "./MajorIncidentPanel";
-import { InventoryBatchPanel } from "./InventoryBatchPanel";
-import { TopologyPanel } from "./TopologyPanel";
-import { MonitoringTemplateLibrary } from "./MonitoringTemplateLibrary";
-import { DutyCalendarSummary, OncallCalendarPanel, WeeklyDutyEditor } from "./OncallCalendarPanel";
+import type { GroupReview } from "./ProblemManagementPanel";
 import { OncallReplacementPanel, replacementDraftValues } from "./OncallReplacementPanel";
-import { PagingReconciliationPanel } from "./PagingReconciliationPanel";
 import { PRODUCT_NAME, PRODUCT_DESCRIPTOR, PRODUCT_TAGLINE } from "./brand";
-import { CommandCenter } from "./CommandCenter";
-import { DashboardWorkspace, type DashboardView } from "./DashboardWorkspace";
-import { CustomDashboards } from "./CustomDashboards";
+import type { DashboardView } from "./DashboardWorkspace";
 import { CommandPalette } from "./CommandPalette";
-import { OperationsWallboard } from "./OperationsWallboard";
-import { ResponseCockpit } from "./ResponseCockpit";
-import { IncidentOutcomePanel } from "./IncidentOutcomePanel";
+import { AccountPreferences, InvestigationSplitter, OncallStatus, OperatorClock, ShortcutHelp } from "./OperatorPreferences";
 
 import { navigation, navigationModes, modeFor, visibleDestinations, canReadWorkspace, type View } from "./navigation";
 import { useConsoleLocation, recordCollection, consoleAuthorityKey, consolePageScope, type SortKey } from "./consoleLocation";
@@ -63,6 +40,41 @@ import { SharedQueueViews } from "./SharedQueueViews";
 import { BulkAlertTriage, selectTriagePage, toggleTriageSelection } from "./BulkAlertTriage";
 import { TriageJournal } from "./triageJournal";
 import { OperationalRefresh } from "./operationalRefresh";
+
+// Keep the initial operator shell small; load substantial workspaces only when
+// selected. The shared shell and navigation remain mounted while a view loads.
+const CommandCenter = lazy(() => import("./CommandCenter").then(({ CommandCenter }) => ({ default: CommandCenter })));
+const DashboardWorkspace = lazy(() => import("./DashboardWorkspace").then(({ DashboardWorkspace }) => ({ default: DashboardWorkspace })));
+const CustomDashboards = lazy(() => import("./CustomDashboards").then(({ CustomDashboards }) => ({ default: CustomDashboards })));
+const OperationsWallboard = lazy(() => import("./OperationsWallboard").then(({ OperationsWallboard }) => ({ default: OperationsWallboard })));
+const MetricExplorer = lazy(() => import("./MetricExplorer").then(({ MetricExplorer }) => ({ default: MetricExplorer })));
+const LogIntelligence = lazy(() => import("./LogIntelligence").then(({ LogIntelligence }) => ({ default: LogIntelligence })));
+const TopologyPanel = lazy(() => import("./TopologyPanel").then(({ TopologyPanel }) => ({ default: TopologyPanel })));
+const RetentionPanel = lazy(() => import("./RetentionPanel").then(({ RetentionPanel }) => ({ default: RetentionPanel })));
+const LifecyclePanel = lazy(() => import("./OperationalPanels").then(({ LifecyclePanel }) => ({ default: LifecyclePanel })));
+const ReportsPanel = lazy(() => import("./OperationalPanels").then(({ ReportsPanel }) => ({ default: ReportsPanel })));
+const AssetCoveragePanel = lazy(() => import("./AssetCoveragePanel").then(({ AssetCoveragePanel }) => ({ default: AssetCoveragePanel })));
+const CollectorPanel = lazy(() => import("./CollectorPanel").then(({ CollectorPanel }) => ({ default: CollectorPanel })));
+const DiscoveryPanel = lazy(() => import("./DiscoveryPanel").then(({ DiscoveryPanel }) => ({ default: DiscoveryPanel })));
+const SentinelPanel = lazy(() => import("./SentinelPanel").then(({ SentinelPanel }) => ({ default: SentinelPanel })));
+const IncidentClosureSummary = lazy(() => import("./IncidentClosureSummary").then(({ IncidentClosureSummary }) => ({ default: IncidentClosureSummary })));
+const InfrastructureMetrics = lazy(() => import("./InfrastructureMetrics").then(({ InfrastructureMetrics }) => ({ default: InfrastructureMetrics })));
+const RetiredConditionValidation = lazy(() => import("./MetricConditions").then(({ RetiredConditionValidation }) => ({ default: RetiredConditionValidation })));
+const ServiceCataloguePanel = lazy(() => import("./ServiceContextPanel").then(({ ServiceCataloguePanel }) => ({ default: ServiceCataloguePanel })));
+const ServiceRelationshipPanel = lazy(() => import("./ServiceContextPanel").then(({ ServiceRelationshipPanel }) => ({ default: ServiceRelationshipPanel })));
+const IncidentPriorityPanel = lazy(() => import("./ServiceContextPanel").then(({ IncidentPriorityPanel }) => ({ default: IncidentPriorityPanel })));
+const InventoryReviewPanel = lazy(() => import("./InventoryPanels").then(({ InventoryReviewPanel }) => ({ default: InventoryReviewPanel })));
+const IncidentLinksPanel = lazy(() => import("./ProblemManagementPanel").then(({ IncidentLinksPanel }) => ({ default: IncidentLinksPanel })));
+const ProblemManagementPanel = lazy(() => import("./ProblemManagementPanel").then(({ ProblemManagementPanel }) => ({ default: ProblemManagementPanel })));
+const MajorIncidentPanel = lazy(() => import("./MajorIncidentPanel").then(({ MajorIncidentPanel }) => ({ default: MajorIncidentPanel })));
+const InventoryBatchPanel = lazy(() => import("./InventoryBatchPanel").then(({ InventoryBatchPanel }) => ({ default: InventoryBatchPanel })));
+const MonitoringTemplateLibrary = lazy(() => import("./MonitoringTemplateLibrary").then(({ MonitoringTemplateLibrary }) => ({ default: MonitoringTemplateLibrary })));
+const DutyCalendarSummary = lazy(() => import("./OncallCalendarPanel").then(({ DutyCalendarSummary }) => ({ default: DutyCalendarSummary })));
+const OncallCalendarPanel = lazy(() => import("./OncallCalendarPanel").then(({ OncallCalendarPanel }) => ({ default: OncallCalendarPanel })));
+const WeeklyDutyEditor = lazy(() => import("./OncallCalendarPanel").then(({ WeeklyDutyEditor }) => ({ default: WeeklyDutyEditor })));
+const PagingReconciliationPanel = lazy(() => import("./PagingReconciliationPanel").then(({ PagingReconciliationPanel }) => ({ default: PagingReconciliationPanel })));
+const ResponseCockpit = lazy(() => import("./ResponseCockpit").then(({ ResponseCockpit }) => ({ default: ResponseCockpit })));
+const IncidentOutcomePanel = lazy(() => import("./IncidentOutcomePanel").then(({ IncidentOutcomePanel }) => ({ default: IncidentOutcomePanel })));
 
 type Dialog = { kind: Collection; values?: Record<string, string> } | null;
 function browserSetting(key: string): string | null {
@@ -137,6 +149,12 @@ function entityTone(e: Entity) {
     ? "healthy"
     : e.severity === "critical" || e.priority === "P1" || e.state === "down"
       ? "critical"
+      : e.severity === "major" || e.severity === "high" || e.priority === "P2"
+        ? "high"
+      : e.state === "suppressed" || e.state === "maintenance"
+        ? "suppressed"
+      : e.severity === "info"
+        ? "info"
       : e.state === "unknown" || e.freshness === "stale"
         ? "neutral"
         : "warning";
@@ -382,6 +400,13 @@ function Workspace({
   const [rotatedCredential, setRotatedCredential] = useState("");
   const [busy, setBusy] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => browserSetting("aether-atlas:sidebar") === "rail");
+  const [expandedModes, setExpandedModes] = useState<Record<string, boolean>>({ [modeFor(view)?.id || "command"]: true });
+  const [shortcutHelp, setShortcutHelp] = useState(false);
+  const [clockZone, setClockZone] = useState<"UTC" | "local">("UTC");
+  const queueRowsRef = useRef<Entity[]>([]);
+  useEffect(() => { setExpandedModes(current => ({ ...current, [modeFor(view)?.id || "command"]: true })); }, [view]);
+  useEffect(() => { try { localStorage.setItem("aether-atlas:sidebar", sidebarCollapsed ? "rail" : "expanded"); } catch { /* Session preference remains usable. */ } }, [sidebarCollapsed]);
   const navigationPanel = useRef<HTMLElement>(null);
   const searchInput = useRef<HTMLInputElement>(null);
   const investigationOrigin = useRef<{ element: HTMLElement | null; authority: string; view: View; record: string; control: string | null } | null>(null);
@@ -397,10 +422,7 @@ function Workspace({
     triageJournals.current.set(authorityKey, triageJournal);
   }
   const currentJournal = triageJournal;
-  const [theme, setTheme] = useState<"dark" | "light">(() => (browserSetting("aether-atlas:theme") === "light" ? "light" : "dark"));
-  const [direction, setDirection] = useState<"ltr" | "rtl">(() =>
-    document.documentElement.lang.toLowerCase().split("-")[0] === "ar" || browserSetting("aether-atlas:direction") === "rtl" ? "rtl" : "ltr",
-  );
+  const [theme, setTheme] = useState<"dark" | "light">(() => { const saved = browserSetting("aether-atlas:theme"); return saved === "light" || saved === "dark" ? saved : matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark"; });
   const [density, setDensity] = useState<"comfortable" | "compact">(() => (browserSetting("aether-atlas:density") === "compact" ? "compact" : "comfortable"));
   const currentWorkspace = useRef(workspace);
   currentWorkspace.current = workspace;
@@ -437,19 +459,16 @@ function Workspace({
   useEffect(() => {
     try {
       localStorage.setItem("aether-atlas:theme", theme);
-      localStorage.setItem("aether-atlas:direction", direction);
+      localStorage.removeItem("aether-atlas:direction");
       localStorage.setItem("aether-atlas:density", density);
     } catch { /* Presentation choices remain usable for this session. */ }
-  }, [theme, direction, density]);
+  }, [theme, density]);
   useEffect(() => {
-    // Locale integration owns document language; keep the existing layout
-    // preference in sync when that language changes after initial rendering.
-    const observer = new MutationObserver(() => {
-      setDirection(document.documentElement.lang.toLowerCase().split("-")[0] === "ar" ? "rtl" : "ltr");
-    });
-    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] });
-    return () => observer.disconnect();
-  }, []);
+    document.documentElement.classList.toggle("theme-light", theme === "light");
+    document.documentElement.classList.toggle("theme-dark", theme === "dark");
+    const shell = document.querySelector(".app-shell");
+    if (shell) document.querySelector('meta[name="theme-color"]')?.setAttribute("content", getComputedStyle(shell).getPropertyValue("--bg").trim());
+  }, [theme]);
   useEffect(() => {
     setTriageSelection(new Map());
   }, [workspace, view, search, filter, sortKey, pageCursor, authorityKey]);
@@ -805,7 +824,20 @@ function Workspace({
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
-      const editing = target?.matches("input, textarea, select, [contenteditable='true']");
+      const editing = target?.closest("input, textarea, select, [contenteditable]:not([contenteditable='false'])");
+      const popup = target?.closest("dialog[open], [popover]:popover-open");
+      if (!editing && !popup && !event.altKey && !event.ctrlKey && !event.metaKey) {
+        if (event.key === "?") { event.preventDefault(); setShortcutHelp(true); return; }
+        if (["j", "k", "x", "a"].includes(event.key) && !pageLoading && !busy && !bulkLocked && !dialog && !wallboardOpen && !sidebarOpen && !shortcutHelp) {
+          const buttons = [...document.querySelectorAll<HTMLButtonElement>(".queue-panel .record-link[data-record-id]")];
+          const row = target?.closest("tr"), focused = row?.querySelector<HTMLButtonElement>(".record-link[data-record-id]");
+          if (event.key === "j" || event.key === "k") { if (!buttons.length) return; event.preventDefault(); const index = focused ? buttons.indexOf(focused) : -1; buttons[index < 0 ? (event.key === "j" ? 0 : buttons.length - 1) : Math.max(0, Math.min(buttons.length - 1, index + (event.key === "j" ? 1 : -1)))]?.focus(); return; }
+          if (!focused) return;
+          if (event.key === "x" && view === "alerts" && canWrite) { event.preventDefault(); row?.querySelector<HTMLInputElement>("input[type=checkbox]:not(:disabled)")?.click(); return; }
+          const entity = queueRowsRef.current.find(item => item.id === focused.dataset.recordId);
+          if (event.key === "a" && ["alerts", "overview"].includes(view) && canWrite && entity?.state === "firing" && !entity.acknowledged) { event.preventDefault(); void action(entity, "acknowledge"); return; }
+        }
+      }
       if ((event.ctrlKey || event.metaKey) && event.key === "k") {
         event.preventDefault();
         setPalette((value) => !value);
@@ -819,6 +851,7 @@ function Workspace({
       if (event.key === "Escape") {
         // Native dialogs own cancellation and restore their opening control.
         if (event.defaultPrevented || target?.closest("dialog[open]")) return;
+        if (shortcutHelp) { setShortcutHelp(false); return; }
         if (palette) { setPalette(false); return; }
         if (dialog) { setDialog(null); return; }
         if (wallboardOpen) { setWallboardOpen(false); return; }
@@ -828,7 +861,7 @@ function Workspace({
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [workspace, view, authorityKey, palette, dialog, wallboardOpen, sidebarOpen]);
+  }, [workspace, view, authorityKey, palette, dialog, wallboardOpen, sidebarOpen, shortcutHelp, pageLoading, busy, bulkLocked, canWrite]);
   useEffect(() => {
     if (data && selected) {
       const table = view === "overview" ? "alerts" : view;
@@ -841,6 +874,7 @@ function Workspace({
     }
   }, [data]);
   async function perform(path: string, body: unknown, version?: number) {
+    const actionAuthority = authorityKey;
     setBusy(true);
     setError("");
     try {
@@ -855,7 +889,10 @@ function Workspace({
         const result = await request<{ items: Entity[] }>(`${base}/quarantine`);
         setQuarantined(result.items);
       }
-      setToast("Operational change recorded.");
+      if (authorityRef.current === actionAuthority) {
+        const operation = path.split("/").at(-1)?.replaceAll("-", " ").replaceAll("_", " ") || "Change";
+        setToast(`${operation.charAt(0).toUpperCase()}${operation.slice(1)} recorded${result.name || result.number ? ` for ${result.name || result.number}` : ""}.`);
+      }
       return result;
     } catch (error) {
       setError((error as Error).message);
@@ -948,6 +985,7 @@ function Workspace({
         )),
   );
   const sortedRows = visibleRows;
+  queueRowsRef.current = sortedRows;
   const activeAlerts =
     data?.alerts.filter((row) => row.state === "firing") || [];
   const openIncidents =
@@ -968,7 +1006,7 @@ function Workspace({
       </div>
     );
   return (
-    <div className={`app-shell theme-${theme} density-${density}`} dir={direction}>
+    <div className={`app-shell theme-${theme} density-${density} ${sidebarCollapsed ? "sidebar-rail" : ""}`} dir="ltr">
       <a className="skip-link" href="#workspace-content" onClick={() => document.getElementById("workspace-content")?.focus()}>Skip to content</a>
       <aside ref={navigationPanel} className={`sidebar ${sidebarOpen ? "mobile-open" : ""}`} aria-label="Primary navigation" onKeyDown={(event) => {
         if (!sidebarOpen || event.key !== "Tab") return;
@@ -979,6 +1017,7 @@ function Workspace({
       }}>
         {sidebarOpen && <button type="button" className="button subtle sidebar-close" onClick={() => setSidebarOpen(false)}><Icon name="close" />Close navigation</button>}
         <Brand />
+        <button type="button" className="button sidebar-collapse" aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"} aria-expanded={!sidebarCollapsed} onClick={() => setSidebarCollapsed(value => !value)}><Icon name="panel" /><span>{sidebarCollapsed ? "Expand" : "Collapse"}</span></button>
         <div className="deployment-label">
           <span className="status-dot" />
           On-premises installation
@@ -1002,39 +1041,29 @@ function Workspace({
             const items = visibleDestinations(mode.destinations, active);
             if (!items.length) return null;
             const isActive = modeFor(view)?.id === mode.id;
+            const expanded = !!expandedModes[mode.id];
             return <div className="nav-mode" key={mode.id}>
               <button type="button" className={`nav-item ${isActive ? "active" : ""}`}
                 aria-current={isActive && items.length === 1 ? "page" : undefined}
-                aria-expanded={items.length > 1 ? isActive : undefined}
+                aria-expanded={items.length > 1 ? expanded : undefined}
                 aria-controls={items.length > 1 ? `mode-${mode.id}` : undefined}
-                onClick={() => setView(items[0].id)}>
+                title={mode.label} onClick={() => items.length > 1 ? setExpandedModes(current => ({ ...current, [mode.id]: !current[mode.id] })) : setView(items[0].id)}>
                 <Icon name={mode.icon} /><span>{mode.label}</span>
                 {mode.id === "alerts" && activeAlerts.length > 0 && <span className="nav-count" aria-label={`${activeAlerts.length} active alerts`}>{activeAlerts.length}</span>}
                 {mode.id === "incidents" && openIncidents.length > 0 && <span className="nav-count muted" aria-label={`${openIncidents.length} open incidents`}>{openIncidents.length}</span>}
-                {items.length > 1 && <Icon name="chevron" width="12" height="12" className={`nav-mode-arrow ${isActive ? "open" : ""}`} />}
+                {items.length > 1 && <Icon name="chevron" width="12" height="12" className={`nav-mode-arrow ${expanded ? "open" : ""}`} />}
               </button>
-              {items.length > 1 && isActive && <div className="nav-subitems" id={`mode-${mode.id}`}>
-                {items.map((item) => <button type="button" key={item.id} className={`nav-subitem ${view === item.id ? "active" : ""}`} aria-current={view === item.id ? "page" : undefined} onClick={() => setView(item.id)}><span>{item.label}</span></button>)}
+              {items.length > 1 && expanded && <div className="nav-subitems" id={`mode-${mode.id}`}>
+                {items.map((item) => <button type="button" key={item.id} className={`nav-subitem ${view === item.id ? "active" : ""}`} aria-current={view === item.id ? "page" : undefined} title={item.label} onClick={() => { setView(item.id); setSidebarOpen(false); }}><Icon name={item.icon} /><span>{item.label}</span></button>)}
               </div>}
             </div>;
           })}
         </nav>
         <div className="sidebar-footer">
-          <button className="identity" onClick={signOut} title="Sign out">
-            <span className="avatar">
-              {user.name
-                .split(" ")
-                .map((word) => word[0])
-                .slice(0, 2)
-                .join("")}
-            </span>
-            <span>
-              <strong>{user.name}</strong>
-              <small>{active?.role} · Local identity</small>
-            </span>
-            <span className="sr-only">Sign out</span>
-            <Icon name="logout" />
-          </button>
+          <AccountPreferences name={user.name} role={active?.role || ""} theme={theme} density={density}
+            onTheme={() => setTheme(value => value === "dark" ? "light" : "dark")}
+            onDensity={() => setDensity(value => value === "comfortable" ? "compact" : "comfortable")}
+            onSignOut={() => void signOut()} />
           <div className="sidebar-version">
             <span>{PRODUCT_NAME} / v{config.version}</span>
             <Icon name="shield" width="12" height="12" />
@@ -1058,7 +1087,7 @@ function Workspace({
               aria-expanded={sidebarOpen}
               onClick={() => setSidebarOpen((value) => !value)}
             >
-              <Icon name="grid" />
+              <Icon name="menu" />
             </button>
             <Icon name="network" />
             <span>{active?.name}</span>
@@ -1076,41 +1105,16 @@ function Workspace({
                     ? "Retained evidence"
                     : "Updates disconnected"}
             </span>
-            <button type="button" className="preference-button wallboard-trigger" onClick={() => { setPalette(false); setSidebarOpen(false); setWallboardOpen(true); }} aria-label="Open operations wallboard" title="Open operations wallboard"><Icon name="grid" />Wallboard</button>
-            <button
-              type="button"
-              className="preference-button"
-              onClick={() => setTheme((value) => value === "dark" ? "light" : "dark")}
-              aria-label={`${theme === "dark" ? "Light" : "Dark"}. Switch theme`}
-              title={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}
-            >
-              {theme === "dark" ? "Light" : "Dark"}
-            </button>
-            <button
-              type="button"
-              className="preference-button"
-              onClick={() => setDirection((value) => value === "ltr" ? "rtl" : "ltr")}
-              aria-label={`${direction === "ltr" ? "RTL" : "LTR"}. Switch layout direction`}
-              title="Toggle layout direction"
-            >
-              {direction === "ltr" ? "RTL" : "LTR"}
-            </button>
-            <button
-              type="button"
-              className="preference-button"
-              onClick={() => setDensity((value) => value === "comfortable" ? "compact" : "comfortable")}
-              aria-label={`${density === "comfortable" ? "Dense" : "Roomy"}. Switch table density`}
-              title="Toggle table density"
-            >
-              {density === "comfortable" ? "Dense" : "Roomy"}
-            </button>
+            <button type="button" className="preference-button wallboard-trigger" onClick={() => { setPalette(false); setSidebarOpen(false); setWallboardOpen(true); }} aria-label="Open operations wallboard" title="Open operations wallboard"><Icon name="wallboard" />Wallboard</button>
+            <OperatorClock zone={clockZone} onChange={() => setClockZone(value => value === "UTC" ? "local" : "UTC")} />
+            {operational && <OncallStatus key={authorityKey} base={base} site={active?.sites?.length ? active.sites.length === 1 ? active.sites[0] : null : ""} refreshKey={String(data?.cursor || "")} />}
             <button
               className="command-trigger"
-              title="Go to operations view"
+              title="Search operations"
               onClick={() => setPalette(true)}
             >
               <Icon name="search" />
-              <span>Go to…</span>
+              <span>Search…</span>
               <kbd>{typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘ K" : "Ctrl K"}</kbd>
             </button>
           </div>
@@ -1207,6 +1211,7 @@ function Workspace({
             </div>
           ) : (
             <>
+              <Suspense fallback={<div className="loading-panel" role="status" aria-label="Loading selected view"><div className="loading-line" /><p>Loading selected operational view…</p></div>}>
               {(view === "alerts" || view === "incidents") && <OperatorQueueTools key={authorityKey} view={view} base={base} filter={filter} onFilter={setFilter} refreshKey={data.cursor} />}
               {view === "incidents" && <IncidentClosureSummary key={authorityKey} base={base} sites={[...new Set([...(active?.sites || []), ...data.incidents.map(row => row.site || "")].filter(Boolean))]} refreshKey={data.cursor} />}
               {view === "incidents" && <IncidentTemplateLibrary key={authorityKey} base={base} user={principal} membership={active!} refreshKey={data.cursor} onChanged={load} />}
@@ -1503,7 +1508,7 @@ function Workspace({
                   </section>
                   {(view === "overview" || selected || selectedID) && (
                     <aside className="investigation-panel" aria-label="Investigation panel">
-                      <label className="investigation-size"><span>Investigation width</span><input type="range" min="300" max="760" step="20" value={panelWidth} onChange={(event) => consoleLocation.setPanelWidth(Number(event.target.value))} aria-label="Investigation panel width" aria-valuetext={`${panelWidth} pixels, constrained by available space`} /></label>
+                      <InvestigationSplitter width={panelWidth} onChange={consoleLocation.setPanelWidth} />
                       {selected ? (
                         <Detail
                           key={`${selected.id}:${active?.role || ""}:${active?.sites?.join("|") || ""}`}
@@ -1578,6 +1583,7 @@ function Workspace({
                   )}
                 </div>
               )}
+              </Suspense>
             </>
           )}
         </main>
@@ -1655,11 +1661,12 @@ function Workspace({
           </button>
         </Modal>
       )}
+      {shortcutHelp && <ShortcutHelp onClose={() => setShortcutHelp(false)} />}
       {palette && (
-        <CommandPalette destinations={visibleDestinations(navigation, active)} currentView={view} onNavigate={setView} onClose={() => setPalette(false)}
-          actions={[{ id: "wallboard", label: "Open operations wallboard", icon: "grid", keywords: "screen dashboard display", onSelect: () => setWallboardOpen(true) }]} />
+        <CommandPalette key={authorityKey} base={base} onOpenRecord={(kind, id) => openRecord(kind, id)} destinations={visibleDestinations(navigation, active)} currentView={view} onNavigate={setView} onClose={() => setPalette(false)}
+          actions={[{ id: "wallboard", label: "Open operations wallboard", icon: "wallboard", keywords: "screen dashboard display", onSelect: () => setWallboardOpen(true) }, { id: "refresh", label: "Refresh current view", icon: "refresh", onSelect: () => { setViewRefresh(value => value + 1); void refreshStreamRef.current(); } }, { id: "shortcuts", label: "Keyboard shortcut help", icon: "help", onSelect: () => setShortcutHelp(true) }, ...(canCreate && createLabels[view] ? [{ id: "create", label: createLabels[view]!, icon: "plus", onSelect: () => setDialog({ kind: view as Collection }) }] : []), ...(selected && canWrite && ["alerts", "overview"].includes(view) && selected.state === "firing" && !selected.acknowledged && !busy && !bulkLocked ? [{ id: "acknowledge", label: "Acknowledge selected alert", icon: "check", onSelect: () => { void action(selected, "acknowledge"); } }] : [])]} />
       )}
-      {wallboardOpen && <OperationsWallboard key={authorityKey} base={base} authorityKey={authorityKey} workspaceName={active?.name || "Operational workspace"} connection={connection} refreshKey={data?.cursor || ""} onExit={() => setWallboardOpen(false)} />}
+      {wallboardOpen && <Suspense fallback={<div className="loading-panel" role="status" aria-label="Loading operations wallboard"><div className="loading-line" /><p>Loading wallboard…</p></div>}><OperationsWallboard key={authorityKey} base={base} authorityKey={authorityKey} workspaceName={active?.name || "Operational workspace"} connection={connection} refreshKey={data?.cursor || ""} onExit={() => setWallboardOpen(false)} /></Suspense>}
     </div>
   );
 }
