@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"noc.local/platform/internal/dbschema"
 	"noc.local/platform/internal/evidence"
 )
 
@@ -43,7 +44,7 @@ func newTopologyRecoverySQLFixture(t *testing.T) *topologyRecoverySQLFixture {
 		members = append(members, Object{"user_id": user, "identity_hash": evidence.IdentityHash("topology-schema", fmt.Sprint(i)+user)})
 	}
 	r := &topologyRecoverySQLFixture{f: f, checkpoint: evidence.Hash([]byte("Explicit owner SQL fixture; not signature qualification")), access: ID()}
-	r.payload = Object{"schema_version": 2, "database_schema": 32, "installation_id": installation, "workspace": Object{"id": f.lab.scope[0], "state": "active", "version": 1, "retention_until": "", "archived_at": ""}, "captured_at": Stamp(time.Now().UTC()), "source_cursor": 1000,
+	r.payload = Object{"schema_version": 2, "database_schema": dbschema.Current, "installation_id": installation, "workspace": Object{"id": f.lab.scope[0], "state": "active", "version": 1, "retention_until": "", "archived_at": ""}, "captured_at": Stamp(time.Now().UTC()), "source_cursor": 1000,
 		"members": members, "topology_connectors": []Object{{"connector_id": f.connector, "site": "Core", "state": "connected", "profiles": connector["topology_profiles"]}}, "policies": []Object{}, "holds": []Object{}, "runs": []Object{}, "history": []Object{}, "ledger": []Object{}}
 	return r
 }
