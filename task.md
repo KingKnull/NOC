@@ -2517,6 +2517,50 @@ collector configurations were not changed. AI features remain retired by ADR-011
   NET-007/native/physical qualification and approved read-only SNMP/MIB
   acquisition queued.
 
+### NET-SNMP-001 — bounded read-only SNMP/MIB acquisition — 17 November 2026
+
+- Owner: AETHER-PRINCIPAL-001 coordinating user-requested backend agents.
+  P1; requirement NET-004 remote neighbor evidence under
+  [ADR-041](docs/decisions/TOPOLOGY_SNMP_ACQUISITION.md); bounded approved
+  scope. Estate/production qualification and full automatic topology remain
+  open.
+- Implementation: IMPLEMENTED for the engine slice in `backend/internal/snmp`.
+  Read-only by construction: the BER codec and request builders can only
+  produce GET, GETNEXT and GETBULK; SET/TRAP/INFORM transmission is
+  unconstructible and any write PDU received in a response position fails
+  closed. SNMPv2c and SNMPv3 authPriv (SHA-1 HMAC-SHA1-96, AES-128-CFB,
+  RFC 3414 key localization and secret zeroization; bounded authoritative
+  engine discovery and time-drift report retry). Finite approved budgets: 1–4
+  explicit host:port agents, 1–32 allowlisted OIDs, 100–5000 ms timeout, 0–1
+  retries, 1–256 rows per walk, 512–65535 byte responses, 1–60 s wall budget.
+  Bounded IEEE 802.1AB LLDP-MIB decoding (lldpRemEntry columns 4–10 and
+  lldpLocPortId) into the existing governed neighbor contract
+  (protocol/chassis/port identities and freshness) with explicit unmapped
+  states; raw values that cannot be represented as contract-valid Identities
+  are reported, never coerced. Protected target/credential transport, API/UI
+  plan-approve-run workflow integration and ARP/FDB/interface/cable/circuit/
+  VLAN/dependency discovery remain queued and are not claimed.
+- Verification: PARTIAL PASS. gofmt/vet/build pass; `go test ./internal/snmp`
+  passes 20 tests including actual loopback UDP integration against a scripted
+  read-only agent (v2c and v3 authPriv walks, engine discovery, wrong-key and
+  allowlist refusals, truncation/budget states), strict codec bounds,
+  write-PDU refusal at construction and receipt, and USM
+  localization/authentication/privacy tamper rejection; `-count=3` and
+  `-race` pass. Focused Topology/History regression passes against the
+  restricted PostgreSQL 17.9 lab. Full-suite reconciliation pending this
+  environment's final record. No vendor estate, device or production
+  operation.
+- Qualification: UNQUALIFIED for estate, production or device operation.
+  Blocker: NONE for this bounded engine slice; approved target/credential
+  transport and estate acceptance remain open.
+- Evidence: [plan](docs/plans/TOPOLOGY-SNMP-ACQUISITION.md),
+  [ADR-041](docs/decisions/TOPOLOGY_SNMP_ACQUISITION.md); tests in
+  `backend/internal/snmp/{ber_pdu,usm,agent}_test.go`.
+- Next action: approved read-only SNMP/MIB target/credential transport and the
+  API/UI approve-run workflow, then remote neighbor rows into the governed
+  pipeline; ARP/FDB/interface/cable/circuit/VLAN/dependency discovery and
+  estate qualification stay queued.
+
 ### DEV-BUILD-001 — development Go scratch filesystem — 17 November 2026
 
 - Implementation: IMPLEMENTED. `scripts/dev.mjs` defaults `GOTMPDIR` to private

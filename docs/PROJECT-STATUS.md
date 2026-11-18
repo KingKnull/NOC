@@ -30,7 +30,24 @@ Root [AGENTS.md](../AGENTS.md) and the [Principal Engineer charter](PRINCIPAL-EN
 
 ## Authoritative records and architecture entry points
 
-Current continuation: [NET-TOPOLOGY-004](../task.md#net-topology-004--kernel-drop-accounting-and-topology-navigation)
+Current continuation: [NET-SNMP-001](../task.md#net-snmp-001--bounded-read-only-snmpmib-acquisition)
+adds the bounded read-only SNMP/MIB acquisition engine under
+[ADR-041](decisions/TOPOLOGY_SNMP_ACQUISITION.md): `backend/internal/snmp` is
+read-only by construction (GET/GETNEXT/GETBULK only; write PDUs unconstructible
+and refused at receipt), supports SNMPv2c and SNMPv3 authPriv with bounded
+approved budgets and bounded LLDP-MIB identity decoding into the existing
+neighbor contract with explicit unmapped states. All 20 package tests pass
+including actual loopback UDP integration for both protocol variants; `-count=3`
+and `-race` pass; gofmt/vet and focused Topology/History regression against the
+restricted PostgreSQL 17.9 lab pass. Frontend typecheck, 262 component tests,
+production build, typography/assets and all 80 contrast checks pass; all 28
+topology E2Es pass under a temporary Chromium 153. The full backend race suite
+is executing and its reconciliation follows in the next record. The increment
+is IN_PROGRESS/PARTIAL/UNQUALIFIED pending independent acceptance; protected
+target/credential transport, API/UI workflow integration and ARP/FDB/
+interface/cable/circuit/VLAN/dependency discovery remain queued.
+
+Previous continuation: [NET-TOPOLOGY-004](../task.md#net-topology-004--kernel-drop-accounting-and-topology-navigation)
 adds real reset-window socket observations, validated local retained summaries,
 failure-only diagnostics and reauthorized Previous/zoom/keyboard topology controls
 under [ADR-039](decisions/TOPOLOGY_KERNEL_ACCOUNTING.md).

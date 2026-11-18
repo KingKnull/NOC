@@ -1,5 +1,23 @@
 # AETHER ATLAS implementation and verification status
 
+17 November 2026 — NET-SNMP-001 bounded read-only SNMP/MIB acquisition:
+IMPLEMENTED/PARTIAL PASS for the engine slice; UNQUALIFIED for estate,
+production or device operation. `backend/internal/snmp` is read-only by
+construction (GET/GETNEXT/GETBULK only; write PDUs unconstructible and refused
+at decode), supports SNMPv2c and SNMPv3 authPriv with bounded budgets and
+bounded LLDP-MIB identity decoding into the existing neighbor contract with
+explicit unmapped states. All 20 package tests pass including actual loopback
+UDP integration against a scripted read-only agent for both protocol variants;
+`-count=3` and `-race` pass; gofmt/vet/build and focused Topology/History
+regression against the restricted PostgreSQL 17.9 lab pass. Frontend typecheck,
+262 component tests, production build, typography/assets and all 80 dark/light
+contrast checks pass; all 28 topology E2Es pass (temporary Sparticuz Chromium
+153, video disabled). The full backend race suite is executing and its
+reconciliation follows in the next record; protected target/credential
+transport, API/UI workflow integration and
+ARP/FDB/interface/cable/circuit/VLAN/dependency discovery remain queued. No
+production/native/physical qualification or device operation.
+
 17 November 2026 — NET-TOPOLOGY-005 retained source-observation UI/contracts:
 IN_PROGRESS / PARTIAL / UNQUALIFIED. Added the lazy authorized snapshot-history
 and comparison view, strict API response validators, additive OpenAPI operations,
