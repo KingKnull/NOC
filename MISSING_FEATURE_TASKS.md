@@ -763,7 +763,7 @@ Existing increments to verify before implementation: counter rates (DET-008) alr
 
 - [ ] **NET-004 — LLDP and CDP neighbor discovery** · partial · v1 · effort L
 
-  Build: Governed normalized neighbors and bounded Linux passive LLDP/CDP acquisition with stable observer-scoped rows, protected durable exact HTTPS delivery and current-authority denials are implemented. NET-TOPOLOGY-004 adds measured unsigned32 socket samples with explicit unknown/failure states and validated retained summaries. Actual vendor/device estates, remote SNMP/MIB acquisition, exhaustive network-loss/fleet operations and production qualification remain open. [Executed bounded evidence](docs/reports/TOPOLOGY-KERNEL-INTEGRATION.md).
+  Build: Governed normalized neighbors and bounded Linux passive LLDP/CDP acquisition with stable observer-scoped rows, protected durable exact HTTPS delivery and current-authority denials are implemented. NET-TOPOLOGY-004 adds measured unsigned32 socket samples with explicit unknown/failure states and validated retained summaries. NET-SNMP-001/002 add bounded read-only SNMP/MIB remote LLDP neighbor acquisition (GET/GETNEXT/GETBULK only) and the approved plan/approve/run workflow with protected credential transport, admitting rows only through the governed topology pipeline. ARP/FDB/interface/cable/circuit/VLAN/dependency discovery, exhaustive network-loss/fleet operations, actual vendor/device estates and production qualification remain open. [Executed bounded evidence](docs/reports/TOPOLOGY-KERNEL-INTEGRATION.md).
 
   Acceptance: Reconcile reciprocal and one-sided neighbor evidence; preserve age and conflicts without inventing links.
 
@@ -4082,9 +4082,11 @@ records implementation/verification/qualification independently. Actual isolated
 packet/API/PG/console acceptance and current check/test/build pass; no full
 NET-004/005/008 checkbox or release gate is completed. Editable catalogue source
 NET-004/NET-008 are partial; generated catalogue output remains blocked by missing
-historical evidence rather than invented replacements. Next local work is measured
-kernel-drop accounting, then approved read-only SNMP/MIB and further topology
-dependencies; actual estates and production remain unqualified.
+historical evidence rather than invented replacements. NET-SNMP-001/002
+implemented approved read-only SNMP/MIB remote neighbor acquisition and its
+governed plan/approve/run workflow; further topology dependencies
+(ARP/FDB/interface/cable/circuit/VLAN), actual estates and production remain
+unqualified.
 
 ### REPO-AUDIT-001 — automated repository baseline — 17 November 2026
 

@@ -56,6 +56,7 @@ const ReportsPanel = lazy(() => import("./OperationalPanels").then(({ ReportsPan
 const AssetCoveragePanel = lazy(() => import("./AssetCoveragePanel").then(({ AssetCoveragePanel }) => ({ default: AssetCoveragePanel })));
 const CollectorPanel = lazy(() => import("./CollectorPanel").then(({ CollectorPanel }) => ({ default: CollectorPanel })));
 const DiscoveryPanel = lazy(() => import("./DiscoveryPanel").then(({ DiscoveryPanel }) => ({ default: DiscoveryPanel })));
+const SnmpPanel = lazy(() => import("./SnmpPanel").then(({ SnmpPanel }) => ({ default: SnmpPanel })));
 const SentinelPanel = lazy(() => import("./SentinelPanel").then(({ SentinelPanel }) => ({ default: SentinelPanel })));
 const IncidentClosureSummary = lazy(() => import("./IncidentClosureSummary").then(({ IncidentClosureSummary }) => ({ default: IncidentClosureSummary })));
 const InfrastructureMetrics = lazy(() => import("./InfrastructureMetrics").then(({ InfrastructureMetrics }) => ({ default: InfrastructureMetrics })));
@@ -1430,6 +1431,21 @@ function Workspace({
                           canApprove={canConfigure}
                           sites={[...new Set([...(active?.sites || []), ...data.assets.map((row) => row.site || "")].filter(Boolean))]}
                           onInventory={() => { setView("inventory_candidates"); setSearch(""); setFilter("all"); void load(); }}
+                        />
+                      </details>
+                    )}
+                    {view === "connectors" && (
+                      <details className="snmp-integration">
+                        <summary>SNMP collection workflow</summary>
+                        <SnmpPanel
+                          key={`${authorityKey}-snmp`}
+                          base={base}
+                          authorityKey={authorityKey}
+                          actorId={principal.id}
+                          csrf={principal.csrf_token}
+                          canEngineer={canEngineer}
+                          canApprove={canConfigure}
+                          sites={[...new Set([...(active?.sites || []), ...data.assets.map((row) => row.site || "")].filter(Boolean))]}
                         />
                       </details>
                     )}

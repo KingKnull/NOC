@@ -2561,6 +2561,55 @@ collector configurations were not changed. AI features remain retired by ADR-011
   pipeline; ARP/FDB/interface/cable/circuit/VLAN/dependency discovery and
   estate qualification stay queued.
 
+### NET-SNMP-002 — approved SNMP plan/approve/run workflow with protected credential transport — 17 November 2026
+
+- Owner: AETHER-PRINCIPAL-001 coordinating user-requested backend agents.
+  P1; requirement NET-004 orchestration under
+  [ADR-042](docs/decisions/SNMP_PLAN_WORKFLOW.md); rebuild of the lost
+  workflow layer over the ADR-041 engine. ARP/FDB/interface/cable/circuit/
+  VLAN/dependency discovery and estate/production qualification remain open.
+- Implementation: IMPLEMENTED. Schema 33 (`snmp_plans`/`snmp_runs`) with
+  proposal/approval/revocation and run state machines, approval separation,
+  immutability and revocation fences, workspace RLS, capacity limits (50 plans,
+  100 runs/plan), and the recovery bridge regenerated through 33. Protected
+  credential transport is operator-provisioned
+  `NOC_SNMP_CREDENTIALS[_FILE]` profiles (≤16 strict-JSON references,
+  v2c/v3-authPriv), referenced only by `credential_ref` + public
+  `credential_kind`; secrets never enter requests, store, audit/changes history
+  or responses, and in-memory working copies are zeroized. Workflow: propose
+  (immutable literal targets/profile/budgets/reason/validity), independent
+  approve (review reason, bounded expiry 1–1440 min), permanent revoke,
+  idempotent bounded runs with retained leases, immutable run evidence with
+  per-agent outcomes and exact rows expected/acquired/published accounting.
+  Collected LLDP neighbor rows are admitted only as ordinary `topology.Batch`
+  through the governed ingestion pipeline with profile-hash and binding
+  verification, idempotent receipts, plan/run provenance metadata and topology
+  generation publication; mid-run revocation suppresses admission
+  (`authorization_changed`, zero published); `max_rows` truncation is explicit.
+  API: 7 secret-free endpoints under `/snmp` (OpenAPI
+  `scripts/snmp_openapi.py`); UI: `SnmpPanel` plan/approve/revoke/run with
+  secret-rejecting evidence validators.
+- Verification: PARTIAL PASS. gofmt/vet/build pass; four workflow tests in
+  `backend/internal/platform/snmp_workflow_test.go` pass: governance/secret
+  exclusion and publication (including a store-wide secret-leak scan), mid-run
+  revocation and truncation accounting, a real UDP loopback engine/agent
+  collection published through the governed pipeline, and secret provisioning
+  bounds. `backend/internal/snmp` engine tests remain green. Frontend `tsc`
+  plus 266 tests (including 4 new SNMP evidence tests) pass. OpenAPI
+  regeneration diff is additive (snmp paths/schemas plus schema-33 enum
+  bumps). Full-suite reconciliation pending this environment's final record.
+  No vendor estate, device or production operation.
+- Qualification: UNQUALIFIED for estate, production or device operation.
+  Blocker: NONE for this bounded workflow slice; estate acceptance and the
+  queued discovery families remain open.
+- Evidence: [plan](docs/plans/SNMP-PLAN-WORKFLOW.md),
+  [ADR-042](docs/decisions/SNMP_PLAN_WORKFLOW.md); migration
+  `backend/db/migrations/033_snmp_workflow.sql`; tests in
+  `backend/internal/platform/snmp_workflow_test.go` and
+  `frontend/tests/snmp-workflow.test.mjs`.
+- Next action: ARP/FDB/interface/cable/circuit/VLAN/dependency discovery
+  families and estate qualification stay queued; continue the roadmap queue.
+
 ### DEV-BUILD-001 — development Go scratch filesystem — 17 November 2026
 
 - Implementation: IMPLEMENTED. `scripts/dev.mjs` defaults `GOTMPDIR` to private
