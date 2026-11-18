@@ -15,6 +15,40 @@ func testKernel(r Result) KernelStats {
 	return KernelStats{SchemaVersion: 1, State: "measured", CounterBits: 32, Received: &received, Dropped: &dropped, WindowStartedAt: r.StartedAt, WindowEndedAt: r.EndedAt, ReceiveBufferBytes: 262144}
 }
 
+type combinedAccountingFixtureReader struct {
+	*fixtureReader
+	accountingCalls int
+	legacyCalls     int
+}
+
+func (r *combinedAccountingFixtureReader) Accounting() (KernelStats, error) {
+	r.accountingCalls++
+	received, dropped := uint64(19), uint64(7)
+	return KernelStats{SchemaVersion: 1, State: "measured", CounterBits: 32, Received: &received, Dropped: &dropped,
+		WindowStartedAt: time.Now().Add(-100 * time.Millisecond), WindowEndedAt: time.Now().Add(100 * time.Millisecond), ReceiveBufferBytes: 4096}, nil
+}
+
+func (r *combinedAccountingFixtureReader) PacketSocketStats() (uint64, uint64, error) {
+	r.legacyCalls++
+	return 19, 7, nil
+}
+
+func TestCombinedAccountingUsesOneResetOnReadSampleForBothSchemas(t *testing.T) {
+	o := testOptions()
+	o.MaxFrames = 1
+	reader := &combinedAccountingFixtureReader{fixtureReader: &fixtureReader{packets: []fixturePacket{{raw: testLLDP(120)}}}}
+	result, err := captureWithReader(context.Background(), o, reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if reader.accountingCalls != 1 || reader.legacyCalls != 0 {
+		t.Fatalf("reset-on-read socket accounting was sampled more than once: kernel=%d legacy=%d", reader.accountingCalls, reader.legacyCalls)
+	}
+	if result.Stats.Kernel == nil || result.Stats.Kernel.State != "measured" || result.Stats.SocketAccounting != SocketAccountingMeasured || result.Stats.SocketPackets == nil || result.Stats.SocketDrops == nil || *result.Stats.SocketPackets != 19 || *result.Stats.SocketDrops != 7 {
+		t.Fatalf("compatibility fields differ from the one kernel sample: %+v", result.Stats)
+	}
+}
+
 func TestKernelLegacyUnknownAndExactBatchCompatibility(t *testing.T) {
 	o := testOptions()
 	o.MaxFrames = 1

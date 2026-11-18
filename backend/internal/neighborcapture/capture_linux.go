@@ -16,7 +16,10 @@ import (
 	"unsafe"
 )
 
-const etherAll = uint16(3)
+const (
+	etherAll        = uint16(3)
+	packetStatistics = 6 // Linux PACKET_STATISTICS from UAPI linux/if_packet.h.
+)
 
 // kernelPacketProtocol expresses the EtherType in native integer/network byte
 // order without assuming the CPU's endianness.
@@ -97,6 +100,34 @@ func openPacketReader(o Options) (*linuxPacketReader, error) {
 		}
 	}
 	return &linuxPacketReader{fd: fd, local: *iface, boundAt: boundAt, receiveBufferBytes: receiveBuffer}, nil
+}
+
+func decodePacketStatistics(raw []byte, length uint32) (uint64, uint64, error) {
+	if length != 8 && length != 12 || uint64(length) > uint64(len(raw)) {
+		return 0, 0, fmt.Errorf("%w: length %d", errPacketStatsInvalid, length)
+	}
+	return uint64(binary.NativeEndian.Uint32(raw[:4])), uint64(binary.NativeEndian.Uint32(raw[4:8])), nil
+}
+
+func (r *linuxPacketReader) PacketSocketStats() (uint64, uint64, error) {
+	// PACKET_STATISTICS returns the packet/drop pair and resets those socket
+	// counters. Read it only once, after capture, before closing this socket.
+	var raw [12]byte
+	length := uint32(len(raw))
+	_, _, errno := syscall.Syscall6(syscall.SYS_GETSOCKOPT, uintptr(r.fd), uintptr(syscall.SOL_PACKET), uintptr(packetStatistics), uintptr(unsafe.Pointer(&raw[0])), uintptr(unsafe.Pointer(&length)), 0)
+	runtime.KeepAlive(&raw)
+	runtime.KeepAlive(&length)
+	if errno == syscall.ENOPROTOOPT || errno == syscall.EOPNOTSUPP {
+		return 0, 0, fmt.Errorf("%w: %v", errPacketStatsUnsupported, errno)
+	}
+	if errno != 0 {
+		return 0, 0, errno
+	}
+	packets, drops, err := decodePacketStatistics(raw[:], length)
+	if err != nil {
+		return 0, 0, err
+	}
+	return packets, drops, nil
 }
 
 func (r *linuxPacketReader) Close() error { return syscall.Close(r.fd) }

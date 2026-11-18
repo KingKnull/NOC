@@ -30,6 +30,16 @@ type fixtureReader struct {
 	closeErr   error
 }
 
+type accountingFixtureReader struct {
+	*fixtureReader
+	packets, drops uint64
+	statsErr       error
+}
+
+func (r *accountingFixtureReader) PacketSocketStats() (uint64, uint64, error) {
+	return r.packets, r.drops, r.statsErr
+}
+
 func (r *fixtureReader) Read(ctx context.Context, deadline time.Time, buf []byte) (int, bool, error) {
 	if r.at == len(r.packets) {
 		select {
@@ -119,6 +129,44 @@ func TestCaptureFiniteClassificationDuplicateAndLocalHoldAge(t *testing.T) {
 	// Buffer reuse never overwrites retained originals.
 	if !bytes.Equal(r.Frames[0].RawFrame, testLLDP(0)) || r.Frames[0].SHA256 != Hash(testLLDP(0)) {
 		t.Fatal("retained bytes alias receive buffer")
+	}
+}
+
+func TestCaptureRecordsSocketAccountingStatesAndZeroIsMeasured(t *testing.T) {
+	cases := []struct {
+		name, state, reason string
+		packets, drops      uint64
+		statsErr            error
+		wantPackets         bool
+	}{
+		{name: "measured_zero", state: SocketAccountingMeasured, packets: 0, drops: 0, wantPackets: true},
+		{name: "measured_counts", state: SocketAccountingMeasured, packets: 19, drops: 7, wantPackets: true},
+		{name: "unsupported", state: SocketAccountingUnsupported, reason: "kernel_option_unsupported", statsErr: errPacketStatsUnsupported},
+		{name: "query_failure", state: SocketAccountingUnknown, reason: "counter_query_failed", statsErr: errors.New("private syscall detail")},
+		{name: "invalid_response", state: SocketAccountingUnknown, reason: "counter_response_invalid", statsErr: errPacketStatsInvalid},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			o := testOptions()
+			reader := &accountingFixtureReader{fixtureReader: &fixtureReader{packets: []fixturePacket{{raw: testLLDP(120)}}}, packets: tc.packets, drops: tc.drops, statsErr: tc.statsErr}
+			result, err := captureWithReader(context.Background(), o, reader)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if result.Stats.SocketAccounting != tc.state || result.Stats.SocketAccountReason != tc.reason || reader.closed != 1 {
+				t.Fatalf("socket accounting state/close differs: %+v closed=%d", result.Stats, reader.closed)
+			}
+			if tc.wantPackets {
+				if result.Stats.SocketPackets == nil || result.Stats.SocketDrops == nil || *result.Stats.SocketPackets != tc.packets || *result.Stats.SocketDrops != tc.drops {
+					t.Fatalf("socket counters differ: %+v", result.Stats)
+				}
+			} else if result.Stats.SocketPackets != nil || result.Stats.SocketDrops != nil {
+				t.Fatalf("unavailable counters became numeric: %+v", result.Stats)
+			}
+			if err := result.Validate(o); err != nil {
+				t.Fatal("valid accounting state rejected", err)
+			}
+		})
 	}
 }
 
@@ -225,6 +273,37 @@ func cloneResult(t *testing.T, r Result) Result {
 	}
 	return out
 }
+func TestResultSocketAccountingValidationAndLegacyCompatibility(t *testing.T) {
+	o := testOptions()
+	o.MaxFrames = 1
+	baseline := captureFixture(t, o, []fixturePacket{{raw: testLLDP(120)}})
+	zero := uint64(0)
+	cases := []struct {
+		name  string
+		mutate func(*Result)
+		valid bool
+	}{
+		{name: "measured_zero_is_present", mutate: func(r *Result) { r.Stats.SocketAccounting = SocketAccountingMeasured; r.Stats.SocketAccountReason = ""; r.Stats.SocketPackets = &zero; r.Stats.SocketDrops = &zero }, valid: true},
+		{name: "unsupported_explicit", mutate: func(r *Result) { r.Stats.SocketAccounting = SocketAccountingUnsupported; r.Stats.SocketAccountReason = "kernel_option_unsupported"; r.Stats.SocketPackets = nil; r.Stats.SocketDrops = nil }, valid: true},
+		{name: "unknown_explicit", mutate: func(r *Result) { r.Stats.SocketAccounting = SocketAccountingUnknown; r.Stats.SocketAccountReason = "counter_query_failed"; r.Stats.SocketPackets = nil; r.Stats.SocketDrops = nil }, valid: true},
+		{name: "legacy_unmeasured", mutate: func(r *Result) { r.Stats.SocketAccounting = ""; r.Stats.SocketAccountReason = ""; r.Stats.SocketPackets = nil; r.Stats.SocketDrops = nil }, valid: true},
+		{name: "measured_missing_drop", mutate: func(r *Result) { r.Stats.SocketAccounting = SocketAccountingMeasured; r.Stats.SocketAccountReason = ""; r.Stats.SocketPackets = &zero; r.Stats.SocketDrops = nil }},
+		{name: "unknown_with_zero", mutate: func(r *Result) { r.Stats.SocketAccounting = SocketAccountingUnknown; r.Stats.SocketAccountReason = "counter_query_failed"; r.Stats.SocketPackets = &zero; r.Stats.SocketDrops = nil }},
+		{name: "unsupported_wrong_reason", mutate: func(r *Result) { r.Stats.SocketAccounting = SocketAccountingUnsupported; r.Stats.SocketAccountReason = "counter_query_failed"; r.Stats.SocketPackets = nil; r.Stats.SocketDrops = nil }},
+		{name: "unknown_arbitrary_reason", mutate: func(r *Result) { r.Stats.SocketAccounting = SocketAccountingUnknown; r.Stats.SocketAccountReason = "arbitrary"; r.Stats.SocketPackets = nil; r.Stats.SocketDrops = nil }},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			result := cloneResult(t, baseline)
+			tc.mutate(&result)
+			err := result.Validate(o)
+			if (err == nil) != tc.valid {
+				t.Fatalf("validation result mismatch: valid=%t err=%v", tc.valid, err)
+			}
+		})
+	}
+}
+
 func TestResultRestartExactProvenanceAndTamperDenial(t *testing.T) {
 	o := testOptions()
 	o.MaxFrames = 1

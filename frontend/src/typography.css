@@ -15,7 +15,7 @@
 .metric-collector-picker label, .metric-query label, .metric-range label { font-size: var(--font-size-xs); }
 .metric-summary strong { font-family: var(--font-mono); font-size: var(--font-size-base); }
 .metric-summary span { font-size: var(--font-size-xs); }
-.metric-series h3, .metric-series-detail h3 { font: var(--type-component-title); }
+.metric-series h2, .metric-series-detail h3 { font: var(--type-component-title); }
 .metric-series > button span { font-size: var(--font-size-metadata); }
 .metric-series > button strong { font-family: var(--font-mono); font-size: var(--font-size-base); }
 .metric-chart svg text { font: var(--type-code); }

@@ -15,7 +15,7 @@ export function AccountPreferences({ name, role, theme, density, onTheme, onDens
 }) {
   const id = useId(), title = useId();
   return <>
-    <button type="button" className="identity" popoverTarget={id} aria-label={`Account preferences for ${name}. ${role} · Local identity`} title="Account preferences">
+    <button type="button" className="identity" popoverTarget={id} title="Account preferences">
       <span className="avatar" aria-hidden="true">{name.split(" ").map(word => word[0]).slice(0, 2).join("")}</span>
       <span className="identity-copy"><strong>{name}</strong><small>{role} · Local identity</small></span><Icon name="settings" />
     </button>

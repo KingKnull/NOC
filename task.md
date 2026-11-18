@@ -2331,6 +2331,110 @@ collector configurations were not changed. AI features remain retired by ADR-011
   read-only SNMP/MIB acquisition; ARP/FDB/interface/cable/circuit/VLAN/dependency
   and full automatic topology remain open alongside release/security/HA/recovery gates.
 
+### REPO-AUDIT-001 — automated repository baseline — 17 November 2026
+
+- Owner: AETHER-PRINCIPAL-001. Scope: current whole-repository automated baseline
+  and targeted UI lint correction; the multi-phase roadmap/audit request remains
+  in progress and is not represented as complete.
+- Implementation: IMPLEMENTED for moving22 existing topology semantic typography
+  declarations into the centralized stylesheet; no selector or token changes.
+- Verification: PASSED for Node24.22.3 frontend typecheck,256 component tests,
+  production build, typography/font integrity/package checks and Python443 tests/
+  184 explicit prerequisite skips. PARTIAL overall: Go test/vet/build and browser
+  E2E NOT_RUN because this environment has no Go toolchain or browser executable.
+  Catalogue consistency remains blocked by seven absent historical evidence files.
+- Qualification: UNQUALIFIED for product, installed or production readiness.
+- Findings: frontend build retains the 961.62kB minified JavaScript chunk warning;
+  no threshold was suppressed. Initial Node22 invocation lacked Node24's test
+  isolation option; the declared Node24 toolchain passed without source workaround.
+- Evidence: [repository audit report](docs/reports/REPOSITORY-AUDIT-2026-11-17.md).
+  No migration, dependency, production operation or synthetic historical evidence.
+- Next action: continue NET-TOPOLOGY-003 measured AF_PACKET receive/kernel-drop
+  accounting and isolated saturation/failure tests; complete remaining roadmap
+  dependencies with full required toolchain and external qualification inputs.
+
+### NET-TOPOLOGY-003 follow-up — AF_PACKET socket receive/drop accounting
+
+- Owner: AETHER-PRINCIPAL-001. Scope: per-socket Linux receive accounting only;
+  no wire-wide or lossless capture claim.
+- Implementation: IN_PROGRESS. Added a one-time `PACKET_STATISTICS` query before
+  the finite AF_PACKET socket closes. Results distinguish measured (including an
+  explicit zero), unsupported, and unknown with bounded reason codes. Legacy
+  retained capture JSON remains readable as unmeasured. Added component state /
+  compatibility tests and isolated namespace saturation/counter-decoding tests.
+- Verification: NOT_RUN for Go in this checkout because no Go toolchain is present.
+  No Go test, race, vet, build or isolated namespace test is claimed.
+- Qualification: UNQUALIFIED. No device-estate or production claim.
+- Blocker: Go1.26.10 and the owned namespace lab are not available locally. Attempt
+  remote CI for compile and component tests; run isolated saturation acceptance only
+  in a host that satisfies the dedicated unshare/veth prerequisites.
+- Evidence: [plan](docs/plans/TOPOLOGY-CAPTURE-LOSS-ACCOUNTING.md) and updated
+  [operator interpretation](docs/TOPOLOGY_NATIVE_CAPTURE.md). No schema or
+  dependency change; passive admission/original/receipt bounds are unchanged.
+
+### NET-TOPOLOGY-003 follow-up verification — 17 November 2026
+
+- Implementation: IMPLEMENTED for the socket-accounting slice. Workflow changes
+  gate privileged namespace acceptance on an explicit hosted-runner capability
+  probe; they do not weaken or substitute the isolated saturation test.
+- Verification: PASSED for Go 1.26.10 race tests of capture/delivery/CLI packages,
+  platform integration test compilation, `go vet` on all affected packages, and
+  CLI build in GitHub Actions run [44160161672](https://github.com/KingKnull/NOC/actions/runs/44160161672).
+  The runner denied `unshare --user --map-root-user --net`; therefore native packet,
+  PostgreSQL/API, and cleanup acceptance were `NOT_RUN`, not passed. The earlier
+  lab failure [44159699393](https://github.com/KingKnull/NOC/actions/runs/44159699393)
+  was specifically `unshare: write failed /proc/self/uid_map: Operation not permitted`.
+- Qualification: UNQUALIFIED. No isolated saturation result, permitted target
+  device evidence, installed acceptance, or production claim.
+- Blocker: privileged user/network namespace runner is required for isolated
+  packet and PostgreSQL/API lab acceptance. Do not bypass isolation or convert its
+  absence into a passing acceptance result.
+- Evidence: [accounting plan](docs/plans/TOPOLOGY-CAPTURE-LOSS-ACCOUNTING.md),
+  [operator guide](docs/TOPOLOGY_NATIVE_CAPTURE.md), dedicated workflow
+  `.github/workflows/native-neighbor-capture.yml`. The run's retained-artifact
+  download returned EOF in this environment; step conclusions and runner
+  annotation are the available evidence. Full `Verify` run
+  [44160931187](https://github.com/KingKnull/NOC/actions/runs/44160931187) also
+  failed at the grouped source/generated-assets step. Local reproduction passed
+  TypeScript and UI asset checks but confirmed the register check is blocked by
+  missing ignored historical evidence `artifacts/verification/telemetry-capacity-021.json`.
+  No synthetic file was added; all seven missing historical references remain.
+- Next: obtain an isolated Linux runner permitting the required user/network
+  namespaces; complete saturation, PostgreSQL/API and cleanup acceptance, then
+  continue dependency-ordered roadmap work and whole-project audit fixes. The
+  entire roadmap/audit request remains IN_PROGRESS.
+
+
+### REPO-AUDIT-001 follow-up — 17 November 2026
+
+- Implementation: IMPLEMENTED for route/panel lazy loading and strict CI check
+  ordering; no route, data, authorization, or evidence semantics changed. Deferred
+  chunks retain the existing local CSS/font assets.
+- Verification: PASSED — Node24.22.3 typecheck,256/256 frontend component tests,
+  production build,29 local font/license checks, Python443 tests/184 explicit
+  prerequisite skips, and188/188 browser E2E in5.8 minutes. The local E2E browser
+  was Chromium153 from an npm package, not Playwright's pinned Chromium156.
+  Production entry is352.54kB/106.64kB gzip, down from961.62kB/264.46kB; largest
+  deferred chunk79.91kB; no chunk-warning threshold was changed. `git diff --check`
+  passes. Go full-suite and native AF_PACKET/PostgreSQL acceptance remain NOT_RUN
+  locally; the isolated hosted runner denied namespaces.
+- Audit fixes: browser typography check now treats HTTP304 as a valid cached font
+  response; forced-color focus E2E now uses real Tab navigation. `Verify` now runs
+  its strict generated-catalogue evidence gate last so that the known missing
+  historical artifact does not suppress independent verification suites.
+- Qualification: UNQUALIFIED for installed/product/production readiness.
+- Blocker: seven historical catalogue evidence artifacts and local Go/PG17 remain
+  unavailable; CI will establish full Go/browser outcome after workflow run. Native
+  packet acceptance still needs a runner allowing the isolated user/network namespace.
+- Evidence: [audit report](docs/reports/REPOSITORY-AUDIT-2026-11-17.md),
+  [project-status index](docs/PROJECT-STATUS.md), `.github/workflows/verify.yml`.
+  No dependency or migration change; temporary Node/Chromium/ffmpeg packages stayed
+  outside tracked dependency manifests.
+- Next: run updated full Verify workflow; recover the seven evidence files from
+  trusted originals; perform native lab on a permitted host; continue the
+  dependency-ordered P0–P3 roadmap. The user's broad roadmap/audit directive
+  remains IN_PROGRESS, not complete.
+
 ### NET-TOPOLOGY-004 — kernel drop accounting and topology navigation
 
 - Owner: AETHER-PRINCIPAL-001 coordinating explicitly requested backend,
