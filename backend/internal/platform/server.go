@@ -41,6 +41,8 @@ type Server struct {
 	mu                       sync.Mutex
 	credential               map[string]struct{ WS, Hash string }
 	topologyCursorKey        []byte
+	snmpSecrets              snmpSecrets
+	collectSNMP              snmpCollectFunc
 	logins                   map[string]struct {
 		Count int
 		At    time.Time
@@ -98,9 +100,15 @@ func NewServer(ctx context.Context, cfg Config, store *Store, auth *Auth) (*Serv
 	if err != nil {
 		return nil, err
 	}
+	s.snmpSecrets, err = snmpSecretsFromEnv()
+	if err != nil {
+		return nil, err
+	}
+	s.collectSNMP = collectSNMPLive
 	s.mux = http.NewServeMux()
 	s.registerLogRoutes()
 	s.registerDiscoveryRoutes()
+	s.registerSnmpRoutes()
 	s.registerTopologyRoutes()
 	s.RegisterSentinelRoutes()
 	s.mux.HandleFunc("GET /health/live", func(w http.ResponseWriter, r *http.Request) {
