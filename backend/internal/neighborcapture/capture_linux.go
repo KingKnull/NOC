@@ -17,7 +17,7 @@ import (
 )
 
 const (
-	etherAll        = uint16(3)
+	etherAll         = uint16(3)
 	packetStatistics = 6 // Linux PACKET_STATISTICS from UAPI linux/if_packet.h.
 )
 

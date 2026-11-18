@@ -279,18 +279,58 @@ func TestResultSocketAccountingValidationAndLegacyCompatibility(t *testing.T) {
 	baseline := captureFixture(t, o, []fixturePacket{{raw: testLLDP(120)}})
 	zero := uint64(0)
 	cases := []struct {
-		name  string
+		name   string
 		mutate func(*Result)
-		valid bool
+		valid  bool
 	}{
-		{name: "measured_zero_is_present", mutate: func(r *Result) { r.Stats.SocketAccounting = SocketAccountingMeasured; r.Stats.SocketAccountReason = ""; r.Stats.SocketPackets = &zero; r.Stats.SocketDrops = &zero }, valid: true},
-		{name: "unsupported_explicit", mutate: func(r *Result) { r.Stats.SocketAccounting = SocketAccountingUnsupported; r.Stats.SocketAccountReason = "kernel_option_unsupported"; r.Stats.SocketPackets = nil; r.Stats.SocketDrops = nil }, valid: true},
-		{name: "unknown_explicit", mutate: func(r *Result) { r.Stats.SocketAccounting = SocketAccountingUnknown; r.Stats.SocketAccountReason = "counter_query_failed"; r.Stats.SocketPackets = nil; r.Stats.SocketDrops = nil }, valid: true},
-		{name: "legacy_unmeasured", mutate: func(r *Result) { r.Stats.SocketAccounting = ""; r.Stats.SocketAccountReason = ""; r.Stats.SocketPackets = nil; r.Stats.SocketDrops = nil }, valid: true},
-		{name: "measured_missing_drop", mutate: func(r *Result) { r.Stats.SocketAccounting = SocketAccountingMeasured; r.Stats.SocketAccountReason = ""; r.Stats.SocketPackets = &zero; r.Stats.SocketDrops = nil }},
-		{name: "unknown_with_zero", mutate: func(r *Result) { r.Stats.SocketAccounting = SocketAccountingUnknown; r.Stats.SocketAccountReason = "counter_query_failed"; r.Stats.SocketPackets = &zero; r.Stats.SocketDrops = nil }},
-		{name: "unsupported_wrong_reason", mutate: func(r *Result) { r.Stats.SocketAccounting = SocketAccountingUnsupported; r.Stats.SocketAccountReason = "counter_query_failed"; r.Stats.SocketPackets = nil; r.Stats.SocketDrops = nil }},
-		{name: "unknown_arbitrary_reason", mutate: func(r *Result) { r.Stats.SocketAccounting = SocketAccountingUnknown; r.Stats.SocketAccountReason = "arbitrary"; r.Stats.SocketPackets = nil; r.Stats.SocketDrops = nil }},
+		{name: "measured_zero_is_present", mutate: func(r *Result) {
+			r.Stats.SocketAccounting = SocketAccountingMeasured
+			r.Stats.SocketAccountReason = ""
+			r.Stats.SocketPackets = &zero
+			r.Stats.SocketDrops = &zero
+		}, valid: true},
+		{name: "unsupported_explicit", mutate: func(r *Result) {
+			r.Stats.SocketAccounting = SocketAccountingUnsupported
+			r.Stats.SocketAccountReason = "kernel_option_unsupported"
+			r.Stats.SocketPackets = nil
+			r.Stats.SocketDrops = nil
+		}, valid: true},
+		{name: "unknown_explicit", mutate: func(r *Result) {
+			r.Stats.SocketAccounting = SocketAccountingUnknown
+			r.Stats.SocketAccountReason = "counter_query_failed"
+			r.Stats.SocketPackets = nil
+			r.Stats.SocketDrops = nil
+		}, valid: true},
+		{name: "legacy_unmeasured", mutate: func(r *Result) {
+			r.Stats.SocketAccounting = ""
+			r.Stats.SocketAccountReason = ""
+			r.Stats.SocketPackets = nil
+			r.Stats.SocketDrops = nil
+		}, valid: true},
+		{name: "measured_missing_drop", mutate: func(r *Result) {
+			r.Stats.SocketAccounting = SocketAccountingMeasured
+			r.Stats.SocketAccountReason = ""
+			r.Stats.SocketPackets = &zero
+			r.Stats.SocketDrops = nil
+		}},
+		{name: "unknown_with_zero", mutate: func(r *Result) {
+			r.Stats.SocketAccounting = SocketAccountingUnknown
+			r.Stats.SocketAccountReason = "counter_query_failed"
+			r.Stats.SocketPackets = &zero
+			r.Stats.SocketDrops = nil
+		}},
+		{name: "unsupported_wrong_reason", mutate: func(r *Result) {
+			r.Stats.SocketAccounting = SocketAccountingUnsupported
+			r.Stats.SocketAccountReason = "counter_query_failed"
+			r.Stats.SocketPackets = nil
+			r.Stats.SocketDrops = nil
+		}},
+		{name: "unknown_arbitrary_reason", mutate: func(r *Result) {
+			r.Stats.SocketAccounting = SocketAccountingUnknown
+			r.Stats.SocketAccountReason = "arbitrary"
+			r.Stats.SocketPackets = nil
+			r.Stats.SocketDrops = nil
+		}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

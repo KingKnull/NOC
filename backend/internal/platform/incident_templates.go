@@ -98,7 +98,9 @@ func (t *Tx) reviewIncidentTemplate(ctx context.Context, p Principal, m Membersh
 		return fmt.Errorf("invalid review reason")
 	}
 	if action == "template-approve" {
-		if p.ID == Str(o,"created_by") {return ErrSeparation}
+		if p.ID == Str(o, "created_by") {
+			return ErrSeparation
+		}
 		if !allowed(m, "approve") {
 			return ErrNotFound
 		}

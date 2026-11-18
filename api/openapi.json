@@ -30138,6 +30138,370 @@
         }
       }
     },
+    "/api/v1/workspaces/{ws}/topology/history/snapshots": {
+      "get": {
+        "operationId": "topologyHistorySnapshots",
+        "description": "Origin-gated retained publication snapshots for the current requester and history authority. Current workspace/session/role/site authorization and source visibility apply on every page; hidden-site-only publications are filtered before limit with no hidden timestamps, counts or cursors. Keyset pages are bounded and ordered by descending publication revision; signed10-minute cursors are actor, workspace, authority and query bound and expire. Direct snapshot lookup and paging never grant retained revoked or disabled evidence any live ingest authority.",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "ws",
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true
+          },
+          {
+            "name": "site",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            },
+            "required": false
+          },
+          {
+            "name": "connector_id",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": false
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            },
+            "required": false
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 4096,
+              "description": "Opaque HMAC descriptor; actor/workspace/current role/sites/query/source authority/topology mutation revision/fixed as_of and10minute expiry. Restart invalidates descriptors."
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Scoped successful operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TopologyHistorySnapshotPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid exact input/query/cursor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Current role/site/origin or independent-review refusal",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource unavailable under current scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Exact request bytes/key conflict or changed topology authority/revision",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Fixed-time generation expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Current profile/version/source authority changed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Bounded request exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Retained write capacity reached; originals/history preserved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Dependency or transaction failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{ws}/topology/history/compare": {
+      "get": {
+        "operationId": "topologyHistoryCompare",
+        "description": "Separate history-authority comparison of two authorized snapshots by stable profile/source-row keys, paginated by bounded data offset. Classifies exact material observation change, provenance-only evidence refresh, rows no longer selected and additions; preserves and references raw originals without rewriting them. Counts include currently authorized observations only; ordering is by publication revision with recorded-time limits. Missing selected rows, TTL zero, age and incomplete batches do not prove physical link removal, device failure or neighbor absence. Stale or tampered cursors fail closed.",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "ws",
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true
+          },
+          {
+            "name": "from_snapshot_id",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true
+          },
+          {
+            "name": "to_snapshot_id",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true
+          },
+          {
+            "name": "site",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            },
+            "required": false
+          },
+          {
+            "name": "connector_id",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": false
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            },
+            "required": false
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 4096,
+              "description": "Opaque HMAC descriptor; actor/workspace/current role/sites/query/source authority/topology mutation revision/fixed as_of and10minute expiry. Restart invalidates descriptors."
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Scoped successful operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TopologyHistoryComparePage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid exact input/query/cursor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Current role/site/origin or independent-review refusal",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource unavailable under current scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Exact request bytes/key conflict or changed topology authority/revision",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Fixed-time generation expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Current profile/version/source authority changed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Bounded request exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Retained write capacity reached; originals/history preserved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Dependency or transaction failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/ingest/{connector}/neighbors": {
       "post": {
         "operationId": "ingestNeighbors",
@@ -42651,6 +43015,360 @@
         "required": [
           "items",
           "limit"
+        ]
+      },
+      "TopologyHistoryOrigin": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "batch",
+              "profile"
+            ]
+          },
+          "resource_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "site": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        },
+        "required": [
+          "kind",
+          "resource_id",
+          "site"
+        ],
+        "description": "Publication origin of a retained observation cohort. Hidden-site-only publications are absent from every history response, including when their cohort contains an unchanged visible row; origin filters run before limit and no hidden timestamps, counts or cursors are exposed."
+      },
+      "TopologyHistorySnapshot": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "snapshot_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9223372036854775807
+          },
+          "recorded_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "origin": {
+            "$ref": "#/components/schemas/TopologyHistoryOrigin"
+          }
+        },
+        "required": [
+          "snapshot_id",
+          "revision",
+          "recorded_at",
+          "origin"
+        ],
+        "description": "Publication revision orders snapshots; recorded timestamps may tie or regress and are not exact commit or network times."
+      },
+      "TopologyHistoryRow": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "link_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "connector_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "observer_asset_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "profile_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "profile_version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 3
+          },
+          "profile_hash": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "payload_hash": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "batch_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "item_ordinal": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 99
+          },
+          "site": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "observed_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "received_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "complete": {
+            "type": "boolean"
+          },
+          "observation": {
+            "$ref": "#/components/schemas/TopologyObservation"
+          }
+        },
+        "required": [
+          "link_id",
+          "connector_id",
+          "observer_asset_id",
+          "profile_id",
+          "profile_version",
+          "profile_hash",
+          "payload_hash",
+          "batch_id",
+          "item_ordinal",
+          "site",
+          "observed_at",
+          "received_at",
+          "complete",
+          "observation"
+        ]
+      },
+      "TopologyHistoryChange": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "profile_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "source_row_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "kind": {
+            "enum": [
+              "added",
+              "no_longer_selected",
+              "observation_changed",
+              "evidence_refreshed",
+              "unchanged"
+            ]
+          },
+          "before": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TopologyHistoryRow"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "after": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TopologyHistoryRow"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "changed_fields": {
+            "type": "array",
+            "maxItems": 8,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 32
+            }
+          }
+        },
+        "required": [
+          "profile_id",
+          "source_row_id",
+          "kind",
+          "before",
+          "after",
+          "changed_fields"
+        ],
+        "description": "Stable-key comparison classifies exact material observation change and provenance-only refresh separately. Raw originals are preserved and referenced. Missing rows, TTL zero, age and incomplete batches never prove physical link removal, device failure or neighbor absence; no link removal or health fact is invented."
+      },
+      "TopologyHistorySnapshotPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "schema_version": {
+            "const": 1
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "as_of": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 4096,
+                "description": "Opaque HMAC descriptor; actor/workspace/current role/sites/query/source authority/topology mutation revision/fixed as_of and10minute expiry. Restart invalidates descriptors."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "limitations": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "items": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "$ref": "#/components/schemas/TopologyHistorySnapshot"
+            }
+          }
+        },
+        "required": [
+          "schema_version",
+          "limit",
+          "as_of",
+          "expires_at",
+          "next_cursor",
+          "limitations",
+          "items"
+        ]
+      },
+      "TopologyHistoryComparePage": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "schema_version": {
+            "const": 1
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "as_of": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 4096,
+                "description": "Opaque HMAC descriptor; actor/workspace/current role/sites/query/source authority/topology mutation revision/fixed as_of and10minute expiry. Restart invalidates descriptors."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "limitations": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "from_snapshot": {
+            "$ref": "#/components/schemas/TopologyHistorySnapshot"
+          },
+          "to_snapshot": {
+            "$ref": "#/components/schemas/TopologyHistorySnapshot"
+          },
+          "items": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "$ref": "#/components/schemas/TopologyHistoryChange"
+            }
+          },
+          "counts": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "added": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100
+              },
+              "no_longer_selected": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100
+              },
+              "observation_changed": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100
+              },
+              "evidence_refreshed": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100
+              },
+              "unchanged": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000
+              }
+            },
+            "required": [
+              "added",
+              "no_longer_selected",
+              "observation_changed",
+              "evidence_refreshed",
+              "unchanged"
+            ]
+          }
+        },
+        "required": [
+          "schema_version",
+          "limit",
+          "as_of",
+          "expires_at",
+          "next_cursor",
+          "limitations",
+          "from_snapshot",
+          "to_snapshot",
+          "items",
+          "counts"
         ]
       },
       "EvidenceTopologyConnector": {
