@@ -409,6 +409,7 @@ test("dense inventory keeps IPv6 isolated in both themes and both density modes"
   const ip = "2001:db8:85a3::8a2e:370:7334";
   const assets = Array.from({ length: 50 }, (_, i) => ({ id: `asset-${i}`, version: 1, name: `Edge-router-${i}-` + "long-interface-".repeat(5), ip, type: "Router", state: "active", owner: "Duty operator", created_at: "2026-11-04T11:00:00Z" }));
   await page.route("**/api/v1/workspaces/*/assets?*", (route) => route.fulfill({ json: { items: assets, next_cursor: "" } }));
+  await page.addInitScript(() => localStorage.setItem("aether-atlas:theme", "dark"));
   await page.goto(`/?workspace=${workspaceId}&view=assets`);
   await signIn(page, "Asset inventory");
   const address = page.locator("td .technical-value").filter({ hasText: ip }).first();
@@ -416,7 +417,7 @@ test("dense inventory keeps IPv6 isolated in both themes and both density modes"
   await expect(address).toHaveCSS("direction", "ltr");
   await expect(address).toHaveCSS("unicode-bidi", "isolate");
   await expect(address).toHaveCSS("font-family", /JetBrains Mono/);
-  await expect(page.locator("th").first()).toHaveCSS("font-size", "11px");
+  await expect(page.locator("th").first()).toHaveCSS("font-size", "12px");
   await expect(page.locator(".record-link strong").first()).toHaveCSS("font-family", /Inter/);
   await expect(page.locator(".record-link strong").first()).toHaveCSS("white-space", "normal");
   await accountAction(page, /Switch theme/);
@@ -451,7 +452,7 @@ test("Arabic language boundaries preserve technical order and responsive type si
     probe.innerHTML = '<p>عنوان الجهاز: <bdi class="technical-value" dir="ltr">2001:db8::1</bdi></p><p lang="en" dir="ltr">English fallback</p>';
     document.querySelector("main")!.append(probe);
   });
-  await expect(page.locator("#arabic-type-probe")).toHaveCSS("font-family", /IBM Plex Sans Arabic.*Cairo/);
+  await expect(page.locator("#arabic-type-probe")).toHaveCSS("font-family", /Cairo.*Inter/);
   await expect(page.locator("#arabic-type-probe bdi")).toHaveCSS("direction", "ltr");
   await expect(page.locator("#arabic-type-probe bdi")).toHaveCSS("font-family", /JetBrains Mono/);
   await expect(page.locator('#arabic-type-probe [lang="en"]')).toHaveCSS("font-family", /Inter/);

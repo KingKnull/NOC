@@ -102,10 +102,11 @@
 .log-runtime-status > span:last-child { margin-inline-start: auto; }
 .log-live-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); }
 .log-live-dot.is-live { background: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb,var(--accent) 12%,transparent); }
-.log-query-workbench { gap: var(--space-3); padding: var(--space-3); }
-.log-query-actions { align-items: center; gap: var(--space-4); }
+.log-query-workbench { grid-template-columns: minmax(0, 1fr); gap: var(--space-3); padding: var(--space-3); }
+.log-query-actions { min-width: 0; align-items: center; gap: var(--space-4); }
 .log-query-actions > label:not(.log-checkbox) { display: flex; align-items: center; gap: var(--space-2); }
 .log-query-actions select { width: auto; min-height: 34px; }
+.log-query-actions .button { min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
 .log-query-help summary { padding: 0; }
 .log-command-bar { min-width: 0; }
 .log-query-editor { position: relative; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); }

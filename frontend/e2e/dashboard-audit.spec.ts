@@ -133,8 +133,9 @@ for (const destination of navigation.filter(d => !typeBaseline || typeScreens.ha
     test.setTimeout(90_000);
     const errors: string[] = [], failedFonts: string[] = [];
     page.on("pageerror", error => errors.push(error.message));
-    page.on("response", response => { if (response.url().includes("/fonts/") && !response.ok()) failedFonts.push(response.url()); });
+    page.on("response", response => { if (response.url().includes("/fonts/") && !response.ok() && response.status() !== 304) failedFonts.push(response.url()); });
     await page.addInitScript(() => {
+      localStorage.setItem("aether-atlas:theme", "dark");
       const w = window as Window & { typographyCLS: number };
       w.typographyCLS = 0;
       new PerformanceObserver(list => list.getEntries().forEach(entry => {

@@ -24,6 +24,7 @@ async function fixture(page: Page, view = "alerts", role = "lead") {
       const updated = { ...row, version: 8, acknowledged: true }; alerts = alerts.map(row => row.id === updated.id ? updated : row); return route.fulfill({ json: updated });
     }
     if (path.endsWith("/alerts/rule-health")) return route.fulfill({ json: { items: [], counts: { total: 0, enabled: 0, disabled: 0, errors: 0, unknown_or_stale: 0 }, complete: true, as_of: new Date().toISOString(), measurement_note: "Fixture" } });
+    if (path.endsWith("/response")) return route.fulfill({ status: 403, json: { message: "Fixture response context is excluded" } });
     if (path.endsWith("/connectors")) return route.fulfill({ json: { items: [source] } });
     if (path.endsWith(`/connectors/${sourceID}`)) return route.fulfill({ json: source });
     if (path.endsWith("/telemetry")) {
@@ -45,7 +46,7 @@ test("account popover, system theme and sidebar rail preserve the active route",
   await expect(page.locator(".app-shell")).toHaveAttribute("dir", "ltr");
   await expect.poll(() => page.evaluate(() => localStorage.getItem("aether-atlas:direction"))).toBeNull();
   await expect(page.locator(".app-shell")).toHaveClass(/theme-light/);
-  await page.getByRole("button", { name: "Account preferences for Fixture Operator" }).click();
+  await page.locator(".identity").click();
   await expect(page.getByRole("region", { name: "Account preferences" })).toBeVisible();
   await expect(page.getByRole("button", { name: /Switch layout direction|RTL layout|LTR layout/ })).toHaveCount(0);
   await expect(page).toHaveURL(/view=alerts/); await expect(page.getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
