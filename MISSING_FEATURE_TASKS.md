@@ -773,13 +773,15 @@ Existing increments to verify before implementation: counter rates (DET-008) alr
 
   Prerequisites: NET-002, MON-002
 
-- [ ] **NET-005 — Physical and logical link mapping** · missing · v1 · effort L
+- [ ] **NET-005 — Physical and logical link mapping** · partial · v1 · effort L
 
   Build: Ports, circuits, VLANs and logical links lack native graph representation.
 
   Acceptance: Represent distinct physical/logical relationships with endpoints, provenance and conflicts.
 
   Data/API: Versioned interface/link/circuit entities and scoped graph queries.
+
+  Build note (19 November 2026): M1 IMPLEMENTED (ADR-044; schema 35 `link_claims`): versioned cable/circuit claims with exactly two interface endpoints, mandatory provenance and verbatim clocks, with conflicts represented - disagreeing active claims surface each other on every read and only explicit retraction resolves a disagreement. Governed create/list/retract routes plus the LinkClaim contract. Scoped graph queries and VLAN/interface entities remain open.
 
   Prerequisites: NET-004, NET-017
 
