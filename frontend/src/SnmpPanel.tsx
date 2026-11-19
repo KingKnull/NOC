@@ -159,6 +159,68 @@ export function snmpCandidateListCurrent(value: unknown, workspace: string): val
   });
 }
 
+export type SnmpEndpointGroupBinding = {
+  source_id: string; agent: string; if_index: number; if_name: string | null;
+  table_sources: ("arp" | "fdb")[]; network_addresses: string[];
+  observed_at: string; oldest_evidence_at: string; presence: "recent" | "stale";
+};
+export type SnmpEndpointGroup = {
+  group_id: string; physical: string; network_addresses: string[]; table_sources: ("arp" | "fdb")[];
+  bindings: SnmpEndpointGroupBinding[]; observed_at: string; oldest_evidence_at: string;
+  presence: "recent" | "stale"; binding_count: number; agent_count: number;
+};
+
+export function snmpGroupListCurrent(value: unknown, workspace: string): value is { workspace_id: string; items: SnmpEndpointGroup[]; limit: number; fresh_seconds: number; limitations: string } {
+  if (!object(value) || value.workspace_id !== workspace || !bounded(value.limit, 1, 100) || !bounded(value.fresh_seconds, 1, 86400) || !text(value.limitations, 512) || !Array.isArray(value.items) || value.items.length > value.limit) return false;
+  const mac = /^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/;
+  const sources = (raw: unknown) => Array.isArray(raw) && raw.length >= 1 && raw.length <= 2 && raw.every((source) => ["arp", "fdb"].includes(String(source))) && new Set(raw).size === raw.length;
+  const addresses = (raw: unknown) => Array.isArray(raw) && raw.length <= 100 && raw.every((address) => typeof address === "string" && address.length > 0 && address.length <= 45);
+  const clocks = (raw: Record<string, unknown>) => stamp(raw.observed_at) && stamp(raw.oldest_evidence_at) && Date.parse(String(raw.oldest_evidence_at)) <= Date.parse(String(raw.observed_at));
+  const seen = new Set<string>();
+  return (value.items as unknown[]).every((raw) => {
+    if (!object(raw) || !noSecrets(raw)) return false;
+    if (!text(raw.group_id, 128) || seen.has(String(raw.group_id))) return false;
+    seen.add(String(raw.group_id));
+    if (!mac.test(String(raw.physical)) || !sources(raw.table_sources) || !addresses(raw.network_addresses) || !clocks(raw)) return false;
+    if (!["recent", "stale"].includes(String(raw.presence)) || !Array.isArray(raw.bindings) || raw.bindings.length < 1 || raw.bindings.length > 100) return false;
+    if (!bounded(raw.binding_count, 1, 100) || raw.binding_count !== raw.bindings.length || !bounded(raw.agent_count, 1, 100)) return false;
+    const agents = new Set<string>();
+    const rows = new Set<string>();
+    let anyRecent = false;
+    for (const binding of raw.bindings as unknown[]) {
+      if (!object(binding) || !noSecrets(binding)) return false;
+      if (!text(binding.source_id, 128) || rows.has(String(binding.source_id))) return false;
+      rows.add(String(binding.source_id));
+      if (!text(binding.agent, 64) || !bounded(binding.if_index, 1, 2147483647) || (binding.if_name !== null && !text(binding.if_name, 255))) return false;
+      agents.add(String(binding.agent));
+      if (!sources(binding.table_sources) || !addresses(binding.network_addresses) || !clocks(binding)) return false;
+      if (!["recent", "stale"].includes(String(binding.presence))) return false;
+      if (binding.presence === "recent") anyRecent = true;
+    }
+    if (agents.size !== raw.agent_count) return false;
+    // Conservative presence: a group is recent exactly when at least one
+    // member binding is recent; all-stale groups can never claim recency.
+    return raw.presence === (anyRecent ? "recent" : "stale");
+  });
+}
+
+export function SnmpGroupEvidence({ evidence }: { evidence: unknown }) {
+  if (!object(evidence) || !Array.isArray(evidence.items)) return <p className="snmp-invalid">The grouped identity evidence could not be verified.</p>;
+  return <div className="snmp-groups">
+    <p className="snmp-limitation">{String(evidence.limitations || "")}</p>
+    <table><thead><tr><th>Endpoint identity</th><th>Presence</th><th>Interface bindings</th><th>Evidence</th></tr></thead><tbody>
+      {(evidence.items as SnmpEndpointGroup[]).map((row) => <tr key={row.group_id}>
+        <td>{row.physical}{row.network_addresses.length ? ` · ${row.network_addresses.join(" ")}` : ""} · {row.table_sources.join("+")}</td>
+        <td>{row.presence === "stale" ? "stale — cannot establish live presence" : "recent"}</td>
+        <td>{row.bindings.map((binding) => <span className="snmp-group-binding" key={binding.source_id}>
+          {binding.agent} · if#{binding.if_index}{binding.if_name ? ` (${binding.if_name})` : ""} · {binding.presence} · <time dateTime={binding.observed_at}>{binding.observed_at}</time>
+        </span>)}</td>
+        <td>{row.binding_count} binding(s) · {row.agent_count} agent(s) · since <time dateTime={row.oldest_evidence_at}>{row.oldest_evidence_at}</time></td>
+      </tr>)}
+    </tbody></table>
+  </div>;
+}
+
 export function SnmpCandidateEvidence({ evidence }: { evidence: unknown }) {
   if (!object(evidence) || !Array.isArray(evidence.items)) return <p className="snmp-invalid">The identity candidates could not be verified.</p>;
   return <div className="snmp-candidates">
@@ -217,6 +279,7 @@ export function SnmpPanel({ base, authorityKey, actorId, csrf, canEngineer, canA
   const [detail, setDetail] = useState<{ key: string; id: string; runs: SnmpRun[] } | null>(null);
   const [endpoints, setEndpoints] = useState<{ key: string; runId: string; value: unknown } | null>(null);
   const [candidates, setCandidates] = useState<{ key: string; value: unknown } | null>(null);
+  const [groups, setGroups] = useState<{ key: string; value: unknown } | null>(null);
   const [error, setError] = useState<{ key: string; message: string } | null>(null);
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [draftState, setDraftState] = useState<Draft>(() => blankDraft(identity));
@@ -238,7 +301,8 @@ export function SnmpPanel({ base, authorityKey, actorId, csrf, canEngineer, canA
       request<{ credentials: unknown[] }>(`${base}/snmp/credentials`, { signal: abort.signal }),
       request<{ items: unknown[] }>(`${base}/topology/profiles?limit=50`, { signal: abort.signal }),
       request<unknown>(`${base}/snmp/endpoint-candidates?fresh_seconds=86400`, { signal: abort.signal }),
-    ]).then(([plansValue, credentialValue, profileValue, candidateValue]) => {
+      request<unknown>(`${base}/snmp/endpoint-groups?fresh_seconds=86400`, { signal: abort.signal }),
+    ]).then(([plansValue, credentialValue, profileValue, candidateValue, groupValue]) => {
       if (current.current !== identity || serial.current !== ticket) return;
       if (plansValue.workspace_id !== workspace || !Array.isArray(plansValue.items) || plansValue.items.length > 50 || !plansValue.items.every((row) => snmpPlanCurrent(row, workspace)) || new Set(plansValue.items.map((row) => (row as SnmpPlan).id)).size !== plansValue.items.length) throw new Error("SNMP plan response could not be verified. Refresh the current workspace.");
       if (!Array.isArray(credentialValue.credentials) || credentialValue.credentials.length > 16 || !credentialValue.credentials.every((row) => object(row) && credentialRef.test(String(row.credential_ref)) && ["v2c", "v3-authPriv"].includes(String(row.credential_kind)) && Object.keys(row).length === 2) || !noSecrets(credentialValue)) throw new Error("SNMP credential references could not be verified.");
@@ -247,9 +311,11 @@ export function SnmpPanel({ base, authorityKey, actorId, csrf, canEngineer, canA
         return { connector_id: String(row.connector_id), profile_hash: String(row.profile_hash), name: String(row.name || ""), site: String(row.site || "") };
       });
       if (!snmpCandidateListCurrent(candidateValue, workspace)) throw new Error("The identity candidates could not be verified.");
+      if (!snmpGroupListCurrent(groupValue, workspace)) throw new Error("The grouped identity evidence could not be verified.");
       setSnapshot({ key: identity, plans: plansValue.items as SnmpPlan[] });
       setCatalog({ key: identity, credentials: credentialValue.credentials as SnmpCredential[], profiles });
       setCandidates({ key: identity, value: candidateValue });
+      setGroups({ key: identity, value: groupValue });
     }).catch((cause) => { if (!abort.signal.aborted && current.current === identity && serial.current === ticket) setError({ key: identity, message: (cause as Error).message }); });
     return () => abort.abort();
   }, [base, identity, workspace, refresh]);
@@ -321,6 +387,11 @@ export function SnmpPanel({ base, authorityKey, actorId, csrf, canEngineer, canA
       <h3>Reconciled identity candidates</h3>
       <p>Joined from retained ARP/FDB evidence with aging and preserved multi-interface ambiguity. Candidates feed inventory review; adoption stays an explicit operator action.</p>
       {candidates?.key === identity ? <SnmpCandidateEvidence evidence={candidates.value} /> : <p>Loading identity candidates…</p>}
+    </section>
+    <section className="snmp-groups-section">
+      <h3>Endpoint identity groups</h3>
+      <p>Joined bindings aggregated by physical identity: every interface binding with its own presence and verbatim clocks. A group of only stale bindings is stale and can never establish live presence.</p>
+      {groups?.key === identity ? <SnmpGroupEvidence evidence={groups.value} /> : <p>Loading identity groups…</p>}
     </section>
     {canEngineer && <section className="snmp-propose">
       <h3>Request SNMP collection</h3>

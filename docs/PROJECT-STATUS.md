@@ -521,10 +521,10 @@ evidence validators and the OpenAPI contract in this increment. Five platform
 workflow tests, the engine decode suite, the focused topology/discovery
 regression and 267 frontend tests are green. Verification is PARTIAL PASS;
 qualification remains UNQUALIFIED and independent acceptance is pending. Next
-executable action: the grouped endpoint view UI (GET /snmp/endpoint-groups
-  is implemented with conservative group presence and verbatim clocks),
-  then cable circuits, VLANs, dependency discovery and estate
-  qualification, on top of the implemented NET-003
+executable action: cable circuits and VLANs (NET-005), dependency
+  discovery and estate qualification, on top of the completed NET-003
+  (acquisition, reconciliation, routing and the grouped endpoint view with
+  conservative group presence and verbatim clocks)
 reconciliation and routing (`backend/internal/endpoint` join, GET
 /snmp/endpoint-candidates, and candidate publication into the governed
 inventory review channel with untouched adoption contracts - stale entries
