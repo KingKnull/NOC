@@ -521,13 +521,14 @@ evidence validators and the OpenAPI contract in this increment. Five platform
 workflow tests, the engine decode suite, the focused topology/discovery
 regression and 267 frontend tests are green. Verification is PARTIAL PASS;
 qualification remains UNQUALIFIED and independent acceptance is pending. Next
-executable action: NET-003 identity-candidate routing into inventory review
-(explicit operator adoption contracts unchanged) and the candidate UI, on
-top of the implemented reconciliation (`backend/internal/endpoint` join plus
-GET /snmp/endpoint-candidates with per-agent binding scope, aging and
-preserved multi-interface ambiguity; stale entries cannot establish live
-presence), then endpoint groups, cable circuits, VLANs, dependency discovery
-and estate qualification.
+executable action: endpoint groups, cable circuits, VLANs, dependency
+  discovery and estate qualification, on top of the implemented NET-003
+reconciliation and routing (`backend/internal/endpoint` join, GET
+/snmp/endpoint-candidates, and candidate publication into the governed
+inventory review channel with untouched adoption contracts - stale entries
+cannot establish live presence and cannot import as positively observed),
+then endpoint groups, cable circuits, VLANs, dependency discovery and estate
+qualification.
 
 [Approved configuration recovery](reports/SENTINEL-APPROVED-CONFIGURATION.md)
 now completes ADR-028's component increment: signed native responses, online
