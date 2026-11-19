@@ -1,5 +1,21 @@
 # AETHER ATLAS implementation and verification status
 
+19 November 2026 (d) — Grouped endpoint view UI IMPLEMENTED, completing the
+slice: SnmpGroupEvidence renders one row per physical endpoint identity
+with every interface binding (per-binding presence and verbatim
+machine-anchored clocks) and the conservative group presence (stale groups
+labelled "cannot establish live presence"), fetched from
+`GET /snmp/endpoint-groups` beside the plan snapshot under strict
+end-to-end validators (snmpGroupListCurrent enforces the conservative
+presence invariant - a group is recent exactly when at least one member
+binding is recent - plus unique identities, binding/agent counts, shaped
+MACs, prescribed table sources, ordered verbatim clocks and no secrets
+under any key). Verification: frontend tsc clean, suite 269/269 (new
+grouped-evidence test with accept/reject cases). The NET-003 continuation
+is complete end to end with its recorded boundaries; next register work is
+cable circuits and VLANs (NET-005). UNQUALIFIED for estate, production or
+device operation.
+
 19 November 2026 (c) — Grouped endpoint view IMPLEMENTED (NET-003
 continuation): `GET /snmp/endpoint-groups?fresh_seconds=N` aggregates the
 reconciled identity candidates by physical endpoint identity (pure

@@ -2682,10 +2682,12 @@ collector configurations were not changed. AI features remain retired by ADR-011
 - Grouped endpoint view (19 November 2026): `GET /snmp/endpoint-groups`
   IMPLEMENTED (pure `endpoint.GroupBy`; conservative group presence; stale
   groups can never establish live presence; verbatim clocks; OpenAPI
-  SnmpEndpointGroup[Binding/List]; endpoint 7/7, TestSNMP 8/8). The
-  grouped view UI remains open.
-- Next action: grouped endpoint view UI, then cable circuits and VLANs
-  (NET-005), dependency discovery and estate qualification.
+  SnmpEndpointGroup[Binding/List]; endpoint 7/7, TestSNMP 8/8) and the
+  grouped view UI IMPLEMENTED (SnmpGroupEvidence with per-binding presence
+  and verbatim clocks under conservative-presence validators; frontend
+  suite 269/269).
+- Next action: cable circuits and VLANs (NET-005), dependency discovery
+  and estate qualification.
 
 ### DEV-BUILD-001 — development Go scratch filesystem — 17 November 2026
 

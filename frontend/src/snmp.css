@@ -38,3 +38,13 @@
   .snmp-evidence > div { grid-template-columns: 1fr; }
   .snmp-candidates table, .snmp-endpoints table, .snmp-runs { display: block; overflow-x: auto; }
 }
+
+.snmp-groups-section { display: grid; gap: var(--space-3); padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-lg); }
+.snmp-groups-section > h3 { margin-block: 0; }
+.snmp-groups-section > p { margin: 0; color: var(--subtle); }
+.snmp-groups { display: grid; gap: var(--space-2); }
+.snmp-groups table { inline-size: 100%; border-collapse: collapse; }
+.snmp-groups th, .snmp-groups td { padding: var(--space-3) var(--space-2); text-align: start; vertical-align: top; border-block-end: 1px solid var(--border); overflow-wrap: anywhere; }
+.snmp-groups tbody tr:last-child td { border-block-end: 0; }
+.snmp-group-binding { display: block; padding-block: var(--space-1); }
+@media (max-width: 640px) { .snmp-groups table { display: block; overflow-x: auto; } }
