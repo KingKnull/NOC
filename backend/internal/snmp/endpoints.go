@@ -11,12 +11,13 @@ import (
 // Retrieval stays read-only (GET/GETNEXT/GETBULK) under the same finite
 // budgets as the LLDP identity columns. Entry type/status columns are not
 // acquired: retained rows record exactly what the device table reported.
-var EndpointColumns = struct{ ARPMac, ARPNet, FDBAddress, FDBPort, IfName OID }{
-	ARPMac:     mustOID("1.3.6.1.2.1.4.22.1.2"),   // ipNetToMediaPhysAddress
-	ARPNet:     mustOID("1.3.6.1.2.1.4.22.1.3"),   // ipNetToMediaNetAddress
-	FDBAddress: mustOID("1.3.6.1.2.1.17.4.3.1.1"), // dot1dTpFdbAddress
-	FDBPort:    mustOID("1.3.6.1.2.1.17.4.3.1.2"), // dot1dTpFdbPort
-	IfName:     mustOID("1.3.6.1.2.1.31.1.1.1.1"), // ifName
+var EndpointColumns = struct{ ARPMac, ARPNet, FDBAddress, FDBPort, FdbPortIfIndex, IfName OID }{
+	ARPMac:         mustOID("1.3.6.1.2.1.4.22.1.2"),   // ipNetToMediaPhysAddress
+	ARPNet:         mustOID("1.3.6.1.2.1.4.22.1.3"),   // ipNetToMediaNetAddress
+	FDBAddress:     mustOID("1.3.6.1.2.1.17.4.3.1.1"), // dot1dTpFdbAddress
+	FDBPort:        mustOID("1.3.6.1.2.1.17.4.3.1.2"), // dot1dTpFdbPort
+	FdbPortIfIndex: mustOID("1.3.6.1.2.1.17.1.4.1.2"), // dot1dBasePortIfIndex
+	IfName:         mustOID("1.3.6.1.2.1.31.1.1.1.1"), // ifName
 }
 
 // ArpColumns returns the ARP-cache column roots shared-indexed by
@@ -26,6 +27,10 @@ func ArpColumns() []OID { return []OID{EndpointColumns.ARPMac, EndpointColumns.A
 // FdbColumns returns the bridge-forwarding column roots shared-indexed by
 // MAC address.
 func FdbColumns() []OID { return []OID{EndpointColumns.FDBAddress, EndpointColumns.FDBPort} }
+
+// FdbPortIfIndexColumn returns the bridge-port to interface-index mapping
+// column used to resolve FDB bindings to interface names.
+func FdbPortIfIndexColumn() OID { return EndpointColumns.FdbPortIfIndex }
 
 // IfNameColumn returns the interface-name column used for interface binding.
 func IfNameColumn() OID { return EndpointColumns.IfName }
@@ -294,6 +299,25 @@ func DecodeIfNames(rows []Observation) (map[uint32]string, error) {
 			continue
 		}
 		out[arcs[0]] = name
+	}
+	return out, nil
+}
+
+// DecodeFdbPortIfIndex decodes walked dot1dBasePortIfIndex rows into the
+// bridge-port to interface-index binding map. Unrepresentable rows fail
+// closed; the map only ever carries both-sided validated bindings.
+func DecodeFdbPortIfIndex(rows []Observation) (map[uint32]uint32, error) {
+	out := map[uint32]uint32{}
+	for _, row := range rows {
+		arcs, hit := endpointClassify(row.OID, string(EndpointColumns.FdbPortIfIndex))
+		if !hit || len(arcs) != 1 || arcs[0] == 0 || arcs[0] > 65535 {
+			return nil, fmt.Errorf("%w: unexpected dot1dBasePortIfIndex %s", ErrUnexpected, row.OID)
+		}
+		v, err := strconv.ParseUint(strings.TrimSpace(row.Value), 10, 32)
+		if err != nil || v == 0 {
+			return nil, fmt.Errorf("%w: unexpected dot1dBasePortIfIndex value %s", ErrUnexpected, row.OID)
+		}
+		out[arcs[0]] = uint32(v)
 	}
 	return out, nil
 }

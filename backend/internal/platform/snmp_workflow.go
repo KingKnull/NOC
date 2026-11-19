@@ -15,6 +15,7 @@ import (
 	"net/netip"
 	"os"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -145,6 +146,7 @@ func (s snmpSecrets) workingCopy(ref string) (snmpSecret, bool) {
 type snmpPlanConfig struct {
 	SchemaVersion    int      `json:"schema_version"`
 	Targets          []string `json:"targets"`
+	Tables           []string `json:"tables,omitempty"`
 	CredentialRef    string   `json:"credential_ref"`
 	ConnectorID      string   `json:"connector_id"`
 	ProfileHash      string   `json:"profile_hash"`
@@ -184,7 +186,28 @@ func (c snmpPlanConfig) validate() error {
 	if c.TimeoutMS < 100 || c.TimeoutMS > 5000 || c.Retries < 0 || c.Retries > 1 || c.BudgetSeconds < 1 || c.BudgetSeconds > 60 || c.MaxRows < 1 || c.MaxRows > 100 || c.MaxResponseBytes < 512 || c.MaxResponseBytes > 65535 {
 		return errSNMPInput
 	}
+	if c.Tables != nil {
+		if len(c.Tables) < 1 || len(c.Tables) > 3 {
+			return errSNMPInput
+		}
+		seenTables := map[string]bool{}
+		for _, table := range c.Tables {
+			if (table != "lldp" && table != "arp" && table != "fdb") || seenTables[table] {
+				return errSNMPInput
+			}
+			seenTables[table] = true
+		}
+	}
 	return nil
+}
+
+// tables returns the immutable fact-family set of the plan. Stored plans from
+// before the tables key existed retain their original single lldp behavior.
+func (c snmpPlanConfig) tables() []string {
+	if c.Tables == nil {
+		return []string{"lldp"}
+	}
+	return c.Tables
 }
 
 var digestRe = regexp.MustCompile(`^[a-f0-9]{64}$`)
@@ -222,6 +245,7 @@ func (s *Server) registerSnmpRoutes() {
 	s.mux.HandleFunc("POST /api/v1/workspaces/{ws}/snmp/plans/{id}/revoke", s.snmpRevoke)
 	s.mux.HandleFunc("POST /api/v1/workspaces/{ws}/snmp/plans/{id}/runs", s.snmpRun)
 	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/snmp/runs/{id}", s.snmpRunRead)
+	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/snmp/runs/{id}/endpoints", s.snmpRunEndpoints)
 }
 
 // snmpCredentials lists provisioned references and kinds only. Secret
@@ -232,7 +256,7 @@ func (s *Server) snmpCredentials(w http.ResponseWriter, r *http.Request) {
 	}
 	items := []Object{}
 	for ref, secret := range s.snmpSecrets {
-		items = append(items, Object{"ref": ref, "kind": secret.Kind})
+		items = append(items, Object{"credential_ref": ref, "credential_kind": secret.Kind})
 	}
 	respond(w, 200, Object{"credentials": items})
 }
@@ -367,7 +391,7 @@ func (s *Server) snmpPropose(w http.ResponseWriter, r *http.Request) {
 		snmpFailure(w, errSNMPInput)
 		return
 	}
-	if body.Config.validate() != nil {
+	if body.Config.validate() != nil || body.Config.Tables == nil {
 		snmpFailure(w, errSNMPInput)
 		return
 	}
@@ -545,8 +569,23 @@ func (t *Tx) snmpRunAuthority(ctx context.Context, p Principal, plan, run Object
 	return nil
 }
 
+// snmpEndpointRow is one decoded ARP/FDB endpoint binding. IfIndex is the
+// source table's port index (ARP: ifIndex; FDB: bridge port number). IfName
+// is the resolved interface name when the binding chain resolves; it is left
+// empty rather than invented. Multi-interface ambiguity is preserved: the
+// same physical address behind several indexes stays several rows.
+type snmpEndpointRow struct {
+	Table       string
+	SourceRowID string
+	IfIndex     uint32
+	IfName      string
+	Network     string
+	Physical    string
+}
+
 // snmpAgentResult is one agent's bounded collection outcome. Found counts
-// decoded remote-neighbor records; Observed carries contract-valid rows.
+// decoded records across the selected fact families; Observed carries
+// contract-valid neighbor rows and Endpoints validated endpoint bindings.
 type snmpAgentResult struct {
 	Agent     string
 	State     string // "collected" | "failed"
@@ -554,6 +593,7 @@ type snmpAgentResult struct {
 	Truncated bool
 	Found     int
 	Observed  []topology.Observation
+	Endpoints []snmpEndpointRow
 }
 
 // snmpCollection is the bounded collection outcome of all approved agents.
@@ -566,6 +606,7 @@ type snmpCollection struct {
 
 type snmpRunConfig struct {
 	Targets          []string
+	Tables           []string
 	Secret           snmpSecret
 	TimeoutMS        int
 	Retries          int
@@ -581,8 +622,26 @@ type snmpCollectFunc func(ctx context.Context, config snmpRunConfig) snmpCollect
 // zeroizable community/credential pair.
 func engineConfig(rc snmpRunConfig, agent string) (snmp.Config, func()) {
 	oids := []string{}
-	for _, root := range append(snmp.RemoteColumns(), snmp.LocalPortColumn()) {
-		oids = append(oids, string(root))
+	seen := map[string]bool{}
+	add := func(roots ...snmp.OID) {
+		for _, root := range roots {
+			if !seen[string(root)] {
+				seen[string(root)] = true
+				oids = append(oids, string(root))
+			}
+		}
+	}
+	for _, table := range rc.Tables {
+		switch table {
+		case "lldp":
+			add(append(snmp.RemoteColumns(), snmp.LocalPortColumn())...)
+		case "arp":
+			add(snmp.ArpColumns()...)
+			add(snmp.IfNameColumn())
+		case "fdb":
+			add(snmp.FdbColumns()...)
+			add(snmp.IfNameColumn(), snmp.FdbPortIfIndexColumn())
+		}
 	}
 	cfg := snmp.Config{Agents: []string{agent}, OIDs: oids, TimeoutMS: rc.TimeoutMS, Retries: rc.Retries, BudgetSeconds: rc.BudgetSeconds, MaxRows: rc.MaxRows, MaxResponseBytes: rc.MaxResponseBytes}
 	zero := func() {}
@@ -610,10 +669,10 @@ func collectSNMPLive(ctx context.Context, rc snmpRunConfig) snmpCollection {
 			collection.Agents = append(collection.Agents, result)
 			continue
 		}
-		observed, found, truncated, err := walkAgent(ctx, rc, agent)
-		result.Found, result.Observed, result.Truncated = found, observed, truncated
+		walk, err := walkAgent(ctx, rc, agent)
+		result.Found, result.Observed, result.Endpoints, result.Truncated = walk.Found, walk.Observed, walk.Endpoints, walk.Truncated
 		if err != nil {
-			result.State, result.Error, result.Observed, result.Found = "failed", err.Error(), nil, 0
+			result.State, result.Error, result.Observed, result.Endpoints, result.Found = "failed", err.Error(), nil, nil, 0
 		}
 		collection.Agents = append(collection.Agents, result)
 	}
@@ -621,52 +680,136 @@ func collectSNMPLive(ctx context.Context, rc snmpRunConfig) snmpCollection {
 	return collection
 }
 
-func walkAgent(ctx context.Context, rc snmpRunConfig, agent string) ([]topology.Observation, int, bool, error) {
+// agentWalk is one agent's decoded multi-table collection outcome.
+type agentWalk struct {
+	Observed  []topology.Observation
+	Endpoints []snmpEndpointRow
+	Found     int
+	Truncated bool
+}
+
+func walkAgent(ctx context.Context, rc snmpRunConfig, agent string) (agentWalk, error) {
+	out := agentWalk{}
 	cfg, zero := engineConfig(rc, agent)
 	defer zero()
 	client, err := snmp.Open(ctx, cfg, agent)
 	if err != nil {
-		return nil, 0, false, err
+		return out, err
 	}
 	defer client.Close()
-	rows := []snmp.Observation{}
-	truncated := false
-	for _, root := range append(snmp.RemoteColumns(), snmp.LocalPortColumn()) {
+	tables := map[string]bool{}
+	for _, table := range rc.Tables {
+		tables[table] = true
+	}
+	rows := map[string][]snmp.Observation{}
+	walk := func(kind string, root snmp.OID) error {
 		result, err := client.Walk(ctx, root)
 		if err != nil {
-			return nil, 0, truncated, err
+			return err
 		}
-		rows = append(rows, result.Rows...)
+		rows[kind] = append(rows[kind], result.Rows...)
 		if result.Truncated {
-			truncated = true
+			out.Truncated = true
 		}
+		return nil
 	}
-	records, err := snmp.DecodeLLDP(rows)
-	if err != nil {
-		return nil, 0, truncated, err
-	}
-	locPorts := map[uint32]topology.Identity{}
-	for _, record := range records {
-		if record.ChassisIDSubtype == 0 && record.PortIDSubtype == 0 {
-			if record.LocalPortID != "" {
-				locPorts[record.Index.LocalPortNum] = topology.Identity{Kind: "interface_name", Value: record.LocalPortID}
+	if tables["lldp"] {
+		for _, root := range append(snmp.RemoteColumns(), snmp.LocalPortColumn()) {
+			if err := walk("lldp", root); err != nil {
+				return out, err
 			}
 		}
 	}
-	observed := []topology.Observation{}
-	found := 0
-	for _, record := range records {
-		if record.ChassisIDSubtype == 0 && record.PortIDSubtype == 0 {
-			continue
+	if tables["arp"] || tables["fdb"] {
+		if err := walk("ifname", snmp.IfNameColumn()); err != nil {
+			return out, err
 		}
-		found++
-		row, err := record.Observation(rc.LocalChassis, locPorts[record.Index.LocalPortNum])
-		if err != nil {
-			continue // reported unmapped: never coerced into the contract
-		}
-		observed = append(observed, row)
 	}
-	return observed, found, truncated, nil
+	if tables["arp"] {
+		for _, root := range snmp.ArpColumns() {
+			if err := walk("arp", root); err != nil {
+				return out, err
+			}
+		}
+	}
+	if tables["fdb"] {
+		for _, root := range snmp.FdbColumns() {
+			if err := walk("fdb", root); err != nil {
+				return out, err
+			}
+		}
+		if err := walk("fdbif", snmp.FdbPortIfIndexColumn()); err != nil {
+			return out, err
+		}
+	}
+	if tables["lldp"] {
+		records, err := snmp.DecodeLLDP(rows["lldp"])
+		if err != nil {
+			return out, err
+		}
+		locPorts := map[uint32]topology.Identity{}
+		for _, record := range records {
+			if record.ChassisIDSubtype == 0 && record.PortIDSubtype == 0 {
+				if record.LocalPortID != "" {
+					locPorts[record.Index.LocalPortNum] = topology.Identity{Kind: "interface_name", Value: record.LocalPortID}
+				}
+			}
+		}
+		for _, record := range records {
+			if record.ChassisIDSubtype == 0 && record.PortIDSubtype == 0 {
+				continue
+			}
+			out.Found++
+			row, err := record.Observation(rc.LocalChassis, locPorts[record.Index.LocalPortNum])
+			if err != nil {
+				continue // reported unmapped: never coerced into the contract
+			}
+			out.Observed = append(out.Observed, row)
+		}
+	}
+	if tables["arp"] || tables["fdb"] {
+		ifNames, err := snmp.DecodeIfNames(rows["ifname"])
+		if err != nil {
+			return out, err
+		}
+		portIfIndex := map[uint32]uint32{}
+		if tables["fdb"] {
+			if portIfIndex, err = snmp.DecodeFdbPortIfIndex(rows["fdbif"]); err != nil {
+				return out, err
+			}
+		}
+		if tables["arp"] {
+			records, err := snmp.DecodeARP(rows["arp"])
+			if err != nil {
+				return out, err
+			}
+			for _, record := range records {
+				out.Found++
+				if !record.Valid {
+					continue // counted as unmapped evidence, never coerced
+				}
+				out.Endpoints = append(out.Endpoints, snmpEndpointRow{Table: "arp", SourceRowID: "snmp-arp-" + record.Key, IfIndex: record.IfIndex, IfName: ifNames[record.IfIndex], Network: record.Network, Physical: record.Physical})
+			}
+		}
+		if tables["fdb"] {
+			records, err := snmp.DecodeFDB(rows["fdb"])
+			if err != nil {
+				return out, err
+			}
+			for _, record := range records {
+				out.Found++
+				if !record.Valid {
+					continue
+				}
+				name := ""
+				if ifIndex := portIfIndex[record.Port]; ifIndex != 0 {
+					name = ifNames[ifIndex]
+				}
+				out.Endpoints = append(out.Endpoints, snmpEndpointRow{Table: "fdb", SourceRowID: "snmp-fdb-" + record.Key, IfIndex: record.Port, IfName: name, Physical: record.Physical})
+			}
+		}
+	}
+	return out, nil
 }
 
 func (s *Server) snmpRun(w http.ResponseWriter, r *http.Request) {
@@ -773,7 +916,7 @@ func (s *Server) snmpRun(w http.ResponseWriter, r *http.Request) {
 		snmpFailure(w, errSNMPInput)
 		return
 	}
-	rc := snmpRunConfig{Targets: config.Targets, Secret: secret, TimeoutMS: config.TimeoutMS, Retries: config.Retries, BudgetSeconds: config.BudgetSeconds, MaxRows: config.MaxRows, MaxResponseBytes: config.MaxResponseBytes, LocalChassis: localChassis}
+	rc := snmpRunConfig{Targets: config.Targets, Tables: config.tables(), Secret: secret, TimeoutMS: config.TimeoutMS, Retries: config.Retries, BudgetSeconds: config.BudgetSeconds, MaxRows: config.MaxRows, MaxResponseBytes: config.MaxResponseBytes, LocalChassis: localChassis}
 	collection := s.collectSNMP(r.Context(), rc)
 	secret.zero()
 	// Retain the result even after the browser disconnects. A short
@@ -801,12 +944,19 @@ func (s *Server) snmpRun(w http.ResponseWriter, r *http.Request) {
 			result.fields["rows_published"] = 0
 		}
 		if state == "completed" || state == "completed_truncated" {
-			batch := topology.Batch{SchemaVersion: 1, BatchID: ID(), ProfileHash: Str(plan, "profile_hash"), ObservedAt: collection.CompletedAt, Complete: state == "completed", Observations: result.kept}
-			receipt, err := t.admitTopologyBatch(commitCtx, Str(plan, "connector_id"), string(Marshal(batch)), p.Name, "snmp.batch.admitted", Object{"plan_id": plan["id"], "run_id": current["id"]})
-			if err != nil {
-				return err
+			if len(result.kept) > 0 {
+				batch := topology.Batch{SchemaVersion: 1, BatchID: ID(), ProfileHash: Str(plan, "profile_hash"), ObservedAt: collection.CompletedAt, Complete: state == "completed", Observations: result.kept}
+				receipt, err := t.admitTopologyBatch(commitCtx, Str(plan, "connector_id"), string(Marshal(batch)), p.Name, "snmp.batch.admitted", Object{"plan_id": plan["id"], "run_id": current["id"]})
+				if err != nil {
+					return err
+				}
+				result.fields["batch"] = Object{"id": batch.BatchID, "receipt": Str(receipt, "payload_hash"), "profile_hash": batch.ProfileHash, "connector_id": Str(plan, "connector_id")}
 			}
-			result.fields["batch"] = Object{"id": batch.BatchID, "receipt": Str(receipt, "payload_hash"), "profile_hash": batch.ProfileHash, "connector_id": Str(plan, "connector_id")}
+			if len(result.keptEndpoints) > 0 {
+				if err := admitEndpointObservations(commitCtx, t, plan, current, collection.CompletedAt, p.Name, result.keptEndpoints); err != nil {
+					return err
+				}
+			}
 		}
 		current["state"], current["result"], current["completed_at"] = state, result.object(), Stamp(t.now)
 		if err = t.discoveryPut(commitCtx, "snmp_runs", current, Num(current, "version")); err != nil {
@@ -840,6 +990,7 @@ func (s *Server) snmpRun(w http.ResponseWriter, r *http.Request) {
 type snmpRunResult struct {
 	fields        Object
 	kept          []topology.Observation
+	keptEndpoints []snmpEndpointRow
 	agentEvidence []Object
 }
 
@@ -861,7 +1012,7 @@ func snmpAssembleResult(plan Object, collection snmpCollection) (snmpRunResult, 
 	}
 	if expected == 0 {
 		for _, agent := range collection.Agents {
-			expected += len(agent.Observed)
+			expected += len(agent.Observed) + len(agent.Endpoints)
 		}
 	}
 	truncated := false
@@ -871,15 +1022,22 @@ func snmpAssembleResult(plan Object, collection snmpCollection) (snmpRunResult, 
 		}
 	}
 	kept := []topology.Observation{}
+	keptEndpoints := []snmpEndpointRow{}
 	perAgent := []int{}
 	for _, agent := range collection.Agents {
 		rows := agent.Observed
-		if len(kept)+len(rows) > config.MaxRows {
-			rows = rows[:max(0, config.MaxRows-len(kept))]
+		endpoints := agent.Endpoints
+		if len(kept)+len(keptEndpoints)+len(rows) > config.MaxRows {
+			rows = rows[:max(0, config.MaxRows-len(kept)-len(keptEndpoints))]
 			truncated = true
 		}
 		kept = append(kept, rows...)
-		perAgent = append(perAgent, len(rows))
+		if len(kept)+len(keptEndpoints)+len(endpoints) > config.MaxRows {
+			endpoints = endpoints[:max(0, config.MaxRows-len(kept)-len(keptEndpoints))]
+			truncated = true
+		}
+		keptEndpoints = append(keptEndpoints, endpoints...)
+		perAgent = append(perAgent, len(rows)+len(endpoints))
 	}
 	agentEvidence := []Object{}
 	collected := 0
@@ -904,15 +1062,15 @@ func snmpAssembleResult(plan Object, collection snmpCollection) (snmpRunResult, 
 	if collected == 0 {
 		state = "failed"
 	}
-	fields := Object{"state": state, "started_at": Stamp(collection.StartedAt), "completed_at": Stamp(collection.CompletedAt), "rows_expected": expected, "rows_acquired": len(kept), "rows_published": len(kept)}
+	fields := Object{"state": state, "started_at": Stamp(collection.StartedAt), "completed_at": Stamp(collection.CompletedAt), "rows_expected": expected, "rows_acquired": len(kept) + len(keptEndpoints), "rows_published": len(kept) + len(keptEndpoints), "endpoint_rows": len(keptEndpoints)}
 	if state == "failed" {
-		fields["rows_acquired"], fields["rows_published"] = 0, 0
-		kept = nil
+		fields["rows_acquired"], fields["rows_published"], fields["endpoint_rows"] = 0, 0, 0
+		kept, keptEndpoints = nil, nil
 	}
 	if truncated {
 		fields["truncation_reason"] = "max_rows"
 	}
-	return snmpRunResult{fields: fields, kept: kept, agentEvidence: agentEvidence}, state
+	return snmpRunResult{fields: fields, kept: kept, keptEndpoints: keptEndpoints, agentEvidence: agentEvidence}, state
 }
 
 func (s *Server) snmpRunRead(w http.ResponseWriter, r *http.Request) {
@@ -930,6 +1088,159 @@ func (s *Server) snmpRunRead(w http.ResponseWriter, r *http.Request) {
 			return err
 		}
 		out = Clone(row)
+		return nil
+	})
+	if err != nil {
+		snmpFailure(w, err)
+		return
+	}
+	respond(w, 200, out)
+}
+
+const (
+	snmpEndpointLimit    = 5000 // retained endpoint bindings per workspace
+	snmpEndpointRunLimit = 100  // per run, mirrors the migration fence
+)
+
+// snmpEndpointInsert retains one immutable endpoint binding row.
+func (t *Tx) snmpEndpointInsert(ctx context.Context, row Object) error {
+	if t.sql != nil {
+		_, err := t.sql.Exec(ctx, `INSERT INTO snmp_endpoint_observations(workspace_id,id,data,version) VALUES($1,$2,$3,1)`, t.WS, row["id"], Marshal(row))
+		return err
+	}
+	if t.mem.Rows[t.WS] == nil {
+		t.mem.Rows[t.WS] = map[string]map[string]Object{}
+	}
+	if t.mem.Rows[t.WS]["snmp_endpoint_observations"] == nil {
+		t.mem.Rows[t.WS]["snmp_endpoint_observations"] = map[string]Object{}
+	}
+	if t.mem.Rows[t.WS]["snmp_endpoint_observations"][Str(row, "id")] != nil {
+		return ErrIdempotency
+	}
+	t.mem.Rows[t.WS]["snmp_endpoint_observations"][Str(row, "id")] = Clone(row)
+	return nil
+}
+
+func (t *Tx) snmpEndpointCount(ctx context.Context) (int, error) {
+	if t.sql != nil {
+		var n int
+		err := t.sql.QueryRow(ctx, "SELECT count(*) FROM snmp_endpoint_observations WHERE workspace_id=$1", t.WS).Scan(&n)
+		return n, err
+	}
+	return len(t.mem.Rows[t.WS]["snmp_endpoint_observations"]), nil
+}
+
+func (t *Tx) snmpEndpointRows(ctx context.Context, runID string) ([]Object, error) {
+	if t.sql != nil {
+		return t.topologyQueryRows(ctx, "SELECT data FROM snmp_endpoint_observations WHERE workspace_id=$1 AND run_id=$2::uuid ORDER BY id LIMIT 1001", t.WS, runID)
+	}
+	out := []Object{}
+	for _, row := range t.mem.Rows[t.WS]["snmp_endpoint_observations"] {
+		if Str(row, "run_id") == runID {
+			out = append(out, Clone(row))
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return Str(out[i], "id") < Str(out[j], "id") })
+	return out, nil
+}
+
+// admitEndpointObservations retains decoded ARP/FDB endpoint bindings as
+// immutable timestamped evidence beside the ordinary topology batch. Rows are
+// never aggregated or merged: the same physical address behind several
+// interfaces stays several observations, preserving exactly the reported
+// multi-interface ambiguity. Staleness is a join-time rule; these rows are
+// device-table evidence at observed_at and never live-presence evidence.
+func admitEndpointObservations(ctx context.Context, t *Tx, plan, run Object, observedAt time.Time, actor string, rows []snmpEndpointRow) error {
+	if len(rows) > snmpEndpointRunLimit {
+		return errSNMPBudget
+	}
+	count, err := t.snmpEndpointCount(ctx)
+	if err != nil {
+		return err
+	}
+	if count+len(rows) > snmpEndpointLimit {
+		return errSNMPBudget
+	}
+	tables := map[string]bool{}
+	for _, row := range rows {
+		var ifName any
+		if row.IfName != "" {
+			ifName = row.IfName
+		}
+		var network any
+		if row.Table == "arp" {
+			network = row.Network
+		}
+		record := Object{
+			"id": ID(), "workspace_id": t.WS, "version": 1,
+			"schema_version": 1, "record_type": "snmp_endpoint_observation",
+			"run_id": Str(run, "id"), "plan_id": Str(plan, "id"),
+			"connector_id": Str(plan, "connector_id"), "site": Str(plan, "site"),
+			"observed_at": Stamp(observedAt), "table_source": row.Table,
+			"source_row_id": row.SourceRowID, "if_index": int(row.IfIndex),
+			"if_name": ifName, "network_address": network,
+			"phys_address": row.Physical,
+			"config_hash":  Str(plan, "config_hash"), "profile_hash": Str(plan, "profile_hash"),
+		}
+		if err := t.snmpEndpointInsert(ctx, record); err != nil {
+			return err
+		}
+		tables[row.Table] = true
+	}
+	kinds := []string{}
+	for _, kind := range []string{"arp", "fdb"} {
+		if tables[kind] {
+			kinds = append(kinds, kind)
+		}
+	}
+	return t.Audit(ctx, actor, "snmp.endpoints.admitted", Str(run, "id"), Object{"plan_id": Str(plan, "id"), "rows": len(rows), "tables": kinds})
+}
+
+// snmpRunEndpoints serves immutable retained endpoint binding evidence with
+// an optional freshness filter. A row is evidence that the polled device
+// reported the binding at observed_at; it can never establish live presence
+// for the endpoint, and absence of a row can never establish absence of an
+// endpoint.
+func (s *Server) snmpRunEndpoints(w http.ResponseWriter, r *http.Request) {
+	p, m, ok := s.scope(w, r, "read")
+	if !ok {
+		return
+	}
+	fresh := 0
+	if raw := r.URL.Query().Get("fresh_seconds"); raw != "" {
+		v, err := strconv.Atoi(raw)
+		if err != nil || v < 1 || v > 86400 {
+			snmpFailure(w, errSNMPInput)
+			return
+		}
+		fresh = v
+	}
+	var out Object
+	err := s.Store.With(r.Context(), m.ID, func(t *Tx) error {
+		run, err := t.discoveryGet(r.Context(), "snmp_runs", r.PathValue("id"))
+		if err != nil {
+			return err
+		}
+		if _, err = t.discoveryAuthority(r.Context(), p, run, "read"); err != nil {
+			return err
+		}
+		rows, err := t.snmpEndpointRows(r.Context(), Str(run, "id"))
+		if err != nil {
+			return err
+		}
+		items := []Object{}
+		cutoff := t.now.Add(-time.Duration(fresh) * time.Second)
+		for _, row := range rows {
+			if fresh > 0 {
+				at, parseErr := time.Parse(time.RFC3339Nano, Str(row, "observed_at"))
+				if parseErr != nil || at.Before(cutoff) {
+					continue
+				}
+			}
+			items = append(items, row)
+		}
+		out = Object{"workspace_id": t.WS, "run_id": Str(run, "id"), "items": items, "limit": snmpEndpointRunLimit,
+			"limitations": "Device-table endpoint bindings reported at observed_at only: stale rows cannot establish live presence, and absence of a row cannot establish absence of an endpoint."}
 		return nil
 	})
 	if err != nil {
