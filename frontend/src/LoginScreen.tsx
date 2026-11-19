@@ -171,6 +171,14 @@ export function LoginScreen({
             </div>
           </div>
         </div>
+        <div className="login-capabilities" aria-hidden="true">
+          <span>Metrics</span>
+          <span>Log Intelligence</span>
+          <span>Topology</span>
+          <span>Flow Analytics</span>
+          <span>Sentinel Fleet</span>
+          <span>Zero Cloud Dependency</span>
+        </div>
         <p className="visual-foot">
           An on-premises operating platform
           <br />

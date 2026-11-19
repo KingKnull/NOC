@@ -261,7 +261,7 @@ test("all stylesheets keep color hex literals inside tokens.css and meet WCAG 2.
     ["light", light],
   ]) {
     for (const fg of ["--text", "--subtle", "--muted", "--dim", "--accent", "--critical", "--warning", "--status-ok", "--info"]) {
-      for (const bg of ["--bg", "--surface", "--surface-deep"]) {
+      for (const bg of ["--bg", "--shell-bg", "--surface-deep", "--surface", "--surface-raised", "--hover"]) {
         assert.ok(
           ratio(palette[fg], palette[bg]) >= 4.5,
           `${mode} ${fg} (${palette[fg]}) on ${bg} (${palette[bg]}) must be >= 4.5:1`,
@@ -270,6 +270,42 @@ test("all stylesheets keep color hex literals inside tokens.css and meet WCAG 2.
     }
     const accentFill = palette["--accent-fill"] || palette["--accent"];
     assert.ok(ratio(palette["--on-accent"], accentFill) >= 4.5, `${mode} --on-accent on --accent-fill >= 4.5:1`);
-    assert.ok(ratio(palette["--border-strong"], palette["--surface"]) >= 3.0, `${mode} --border-strong >= 3:1`);
+    assert.ok(ratio(palette["--border-strong"], palette["--surface-raised"]) >= 3.0, `${mode} --border-strong >= 3:1`);
+    assert.notEqual(palette["--bg"], palette["--surface-deep"], `${mode} separates canvas from recessed wells`);
+    assert.notEqual(palette["--surface"], palette["--surface-raised"], `${mode} separates cards from elevated surfaces`);
   }
 });
+
+test("unified design system keeps semantic indicators visible and preserves query editor transparency", () => {
+  const styles = fs.readFileSync(path.join(srcDir, "styles.css"), "utf8");
+  const exploration = fs.readFileSync(path.join(srcDir, "operator-exploration.css"), "utf8");
+  const designSystem = fs.readFileSync(path.join(srcDir, "design-system.css"), "utf8");
+
+  assert.match(styles, /\.signal-indicator\.critical\s*\{[^}]*background:\s*var\(--critical\)/);
+  assert.match(styles, /\.signal-indicator\.warning\s*\{[^}]*background:\s*var\(--warning\)/);
+  assert.match(styles, /\.stat-rail i\.lit\s*\{[^}]*background:\s*var\(--accent-fill\)/);
+  assert.match(styles, /\.table-footer \.status-dot\s*\{[^}]*background:\s*var\(--status-ok\)/);
+  assert.match(styles, /\.evidence-block,\s*\.runbook-content\s*\{[^}]*color:\s*var\(--text\)/);
+  assert.match(styles, /\.nav-item\s*\{[^}]*position:\s*relative/);
+  assert.doesNotMatch(styles, /\.evidence-form textarea\s*\{[^}]*color-scheme:\s*dark/);
+  assert.match(exploration, /\.metric-tile meter::-webkit-meter-optimum-value\{background:var\(--accent-fill\)/);
+
+  for (const selector of [
+    ".topbar",
+    ".sidebar-brand-row",
+    ".nav-group-label",
+    ".command-counters",
+    ".command-priority",
+    ".command-focus",
+    ".command-response-board",
+    ".command-bottom-grid",
+    ".queue-kpi-strip",
+    ".filter-tabs button.selected",
+    ".fleet-table-scroll",
+    ".log-query-editor textarea",
+  ]) {
+    assert.ok(designSystem.includes(selector), `design-system.css defines ${selector}`);
+  }
+  assert.match(designSystem, /\.log-query-editor textarea[^{]*\{[^}]*color:\s*transparent/);
+});
+
