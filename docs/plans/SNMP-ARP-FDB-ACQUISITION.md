@@ -79,6 +79,8 @@ continuation work; nothing here approves those outcomes.
    discovery candidates (awaiting_review, per observing connector, verbatim
    clocks) and the untouched adoption contracts keep enforcing the aging
    rule - stale bindings carry `unobserved` and can never import as positively
-   observed. The candidate UI remains open.
+   observed. The candidate UI is implemented (the
+reconciled-candidates section renders bindings with aging and preserved
+ambiguity under strict validators).
 2. **Estate qualification** — nothing here approves vendor estate, device or
    production operation.
