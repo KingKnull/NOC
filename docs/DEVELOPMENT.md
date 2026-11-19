@@ -58,6 +58,8 @@ docker compose --env-file .local/deployment/compose.env -f deployment/compose.ya
 make migrate
 ```
 
+After pulling later source updates into a running Docker Compose commissioning profile, rebuild and recreate the application containers with `make redeploy` (equivalent to `make images` followed by recreating `api` and `worker`). Running `make build` alone updates local `bin/*` binaries and `frontend/dist/` on the host without updating the running container image.
+
 The generator refuses to overwrite an existing deployment directory. The generated secrets and Keycloak realm are protected by enclosing `0700` host directories. Some bind-mounted files have mode `0644` so the unprivileged containers can read their assigned files; the enclosing directories restrict host access. Back up this installation configuration securely. The root signing key for the commissioning CA is never mounted into application containers.
 
 Set local DNS for both hostnames to the gateway address, and trust `.local/deployment/secrets/root.crt` on the commissioning workstation. This CA is a commissioning convenience: replace its certificates with your organization’s approved local PKI before a pilot. The generated leaf certificate expires after 90 days. API outbound TLS uses this CA for local identity discovery; add approved trust roots when adding other local gateways.

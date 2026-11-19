@@ -1778,7 +1778,9 @@ function Workspace({
 function Empty({ title, detail }: { title: string; detail: string }) {
   return (
     <div className="empty-state">
-      <Icon name="network" width="30" height="30" />
+      <span className="empty-icon-ring" aria-hidden="true">
+        <Icon name="network" width="24" height="24" />
+      </span>
       <h3>{title}</h3>
       <p>{detail}</p>
     </div>
@@ -1995,6 +1997,8 @@ function Detail({
   const [evidence, setEvidence] = useState("");
   const [note, setNote] = useState("");
   const [audience, setAudience] = useState("operational");
+  const [copiedId, setCopiedId] = useState(false);
+  useEffect(() => { setCopiedId(false); }, [entity.id]);
   const nextStates: Record<string, string> = {
     open: "investigating",
     investigating: "monitoring",
@@ -2022,7 +2026,25 @@ function Detail({
           text={entity.severity || entity.priority || kind}
           tone={entityTone(entity)}
         />
-        <span>v{entity.version}</span>
+        <span className="detail-version-pill">v{entity.version}</span>
+        {entity.id && (
+          <button
+            type="button"
+            className="detail-copy-id"
+            onClick={() => {
+              void copyText(entity.id).then((ok) => {
+                if (!ok) return;
+                setCopiedId(true);
+                window.setTimeout(() => setCopiedId(false), 1800);
+              });
+            }}
+            aria-label={`Copy record identifier ${entity.id}`}
+            title={`Copy ID: ${entity.id}`}
+          >
+            <Icon name={copiedId ? "check" : "copy"} width="12" height="12" />
+            <span>{copiedId ? "Copied" : "Copy ID"}</span>
+          </button>
+        )}
       </div>
       <h2>
         {entity.summary ||
@@ -2053,7 +2075,7 @@ function Detail({
           <dt>Service context</dt>
           <dd>{entity.service || "Not assigned"}</dd>
         </div>
-        <div>
+        <div className={!entity.owner ? "detail-fact-warning" : undefined}>
           <dt>Response owner</dt>
           <dd>{entity.owner || "Unassigned"}</dd>
         </div>

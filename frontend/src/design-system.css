@@ -44,7 +44,8 @@ body {
   gap: var(--space-2);
   border-radius: var(--radius-md);
   border: 1px solid var(--border-card);
-  background: linear-gradient(180deg, var(--surface-raised), var(--surface));
+  background-color: var(--surface);
+  background-image: linear-gradient(180deg, var(--surface-raised), var(--surface));
   color: var(--text);
   box-shadow: 0 1px 0 var(--surface-sheen) inset, 0 1px 2px var(--shadow-soft);
   transition:
@@ -71,7 +72,8 @@ body {
 }
 
 .button.primary {
-  background: linear-gradient(180deg, var(--accent-hover), var(--accent-fill));
+  background-color: var(--accent-fill);
+  background-image: linear-gradient(180deg, var(--accent-hover), var(--accent-fill));
   border-color: var(--accent-fill);
   color: var(--on-accent);
   box-shadow: 0 1px 0 var(--surface-sheen-strong) inset, 0 4px 14px var(--accent-glow);
@@ -85,7 +87,8 @@ body {
 }
 
 .button.secondary {
-  background: linear-gradient(180deg, var(--surface-raised), var(--surface));
+  background-color: var(--surface);
+  background-image: linear-gradient(180deg, var(--surface-raised), var(--surface));
   border-color: var(--border-strong);
   color: var(--text);
 }
@@ -2780,5 +2783,930 @@ textarea:focus-visible {
   border-color: var(--border-highlight);
   transform: translateY(-1px);
 }
+
+/* --------------------------------------------------------------------------
+   15. Specialized Workspaces, Deep Investigation Inspector, Log Intelligence,
+       Sentinel Fleet, Topology, Metric Explorer, Flow, Wallboard & Spotlight
+   -------------------------------------------------------------------------- */
+
+/* Empty States & Resource Table Polish */
+.empty-state {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+  padding: var(--space-8) var(--space-5);
+  text-align: center;
+}
+
+.empty-icon-ring {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 52px;
+  block-size: 52px;
+  margin-block-end: var(--space-2);
+  border-radius: var(--radius-xl);
+  border: 1px solid var(--border-highlight);
+  background: radial-gradient(circle at 30% 25%, var(--accent-soft), var(--surface-deep));
+  color: var(--accent);
+  box-shadow: 0 0 0 4px var(--accent-bg), var(--elevation-card);
+}
+
+.queue-panel thead th {
+  background: color-mix(in srgb, var(--surface-deep) 82%, var(--surface));
+  border-block-end: 1px solid var(--border-card);
+  color: var(--muted);
+}
+
+.queue-panel tbody tr {
+  transition: background 120ms var(--ease-out);
+}
+
+.queue-panel tbody tr:hover {
+  background: color-mix(in srgb, var(--surface-hover) 68%, transparent);
+}
+
+.queue-panel tbody tr.row-selected {
+  background: linear-gradient(90deg, var(--accent-soft), var(--accent-bg) 55%, transparent);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.signal-indicator.critical {
+  box-shadow: 0 0 0 3px var(--critical-bg);
+}
+
+.signal-indicator.warning,
+.signal-indicator.high {
+  box-shadow: 0 0 0 3px var(--warning-bg);
+}
+
+.signal-indicator.healthy {
+  box-shadow: 0 0 0 3px var(--healthy-bg);
+}
+
+.resource-id {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-card);
+  background: var(--surface-deep);
+  color: var(--subtle);
+}
+
+.page-controls {
+  background: color-mix(in srgb, var(--surface-raised) 42%, var(--surface));
+  border-block-start: 1px solid var(--border-subtle);
+}
+
+.table-footer {
+  background: var(--surface-deep);
+  border-block-start: 1px solid var(--border-card);
+}
+
+/* Deep Investigation Drawer & Bento Metadata Grid */
+.investigation-panel {
+  border-radius: var(--radius-xl);
+  border: 1px solid var(--border-card);
+  background:
+    radial-gradient(120% 45% at 100% 0%, var(--accent-bg), transparent 62%),
+    linear-gradient(175deg, var(--surface-raised), var(--surface));
+  box-shadow: var(--elevation-card);
+}
+
+.detail-header {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 2;
+  padding-block-end: var(--space-3);
+  margin-block-end: var(--space-3);
+  border-block-end: 1px solid var(--border-subtle);
+  background: color-mix(in srgb, var(--surface-raised) 88%, transparent);
+  backdrop-filter: blur(12px);
+}
+
+.detail-tags {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.detail-version-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-card);
+  background: var(--surface-deep);
+  color: var(--muted);
+}
+
+.detail-copy-id {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-block-size: 26px;
+  margin-inline-start: auto;
+  padding: 2px 9px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-card);
+  background: var(--surface-deep);
+  color: var(--subtle);
+  cursor: pointer;
+  transition: border-color 140ms var(--ease-out), color 140ms var(--ease-out), background 140ms var(--ease-out);
+}
+
+.detail-copy-id:hover {
+  color: var(--accent);
+  border-color: var(--border-highlight);
+  background: var(--accent-bg);
+}
+
+@media (max-width: 960px), (pointer: coarse) {
+  .detail-copy-id {
+    min-block-size: 44px;
+    padding-inline: 12px;
+  }
+}
+
+.detail-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(10.5rem, 100%), 1fr));
+  gap: var(--space-2);
+  margin-block: var(--space-4);
+}
+
+.detail-facts > div:has(.technical-address) {
+  grid-column: 1 / -1;
+}
+
+.detail-facts > div {
+  min-inline-size: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  background: color-mix(in srgb, var(--surface-deep) 74%, var(--surface));
+}
+
+.detail-facts > div.detail-fact-warning {
+  border-color: var(--warning-border);
+  background: var(--warning-bg);
+}
+
+.detail-facts > div.detail-fact-warning dd {
+  color: var(--warning-fg);
+}
+
+.detail-facts dt {
+  color: var(--muted);
+  margin-block-end: 2px;
+}
+
+.detail-facts dd {
+  margin: 0;
+  color: var(--text);
+  overflow-wrap: break-word;
+}
+
+@media (max-width: 480px) {
+  .detail-facts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.investigation-steps > span {
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-card);
+  background: color-mix(in srgb, var(--surface-deep) 72%, var(--surface));
+}
+
+.investigation-steps > span b {
+  color: var(--accent);
+}
+
+/* Sentinel Fleet & Endpoint Management Studio 3.0 */
+.fleet-tabs,
+.log-subnavigation .log-tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px;
+  border: 1px solid var(--border-card);
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--surface-deep) 80%, var(--surface));
+  box-shadow: var(--inset-well);
+}
+
+.fleet-tabs button,
+.log-tabs button {
+  min-block-size: 34px;
+  padding: 5px 12px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition: background 140ms var(--ease-out), color 140ms var(--ease-out), border-color 140ms var(--ease-out);
+}
+
+.fleet-tabs button:hover,
+.log-tabs button:hover {
+  color: var(--text);
+  background: color-mix(in srgb, var(--surface-hover) 70%, transparent);
+}
+
+.fleet-tabs button[aria-current="page"],
+.log-tabs button.active {
+  color: var(--text);
+  background: linear-gradient(180deg, var(--surface-raised), var(--surface));
+  border-color: var(--border-highlight);
+  box-shadow: inset 0 -2px 0 var(--accent), var(--elevation-card);
+}
+
+@media (max-width: 960px), (pointer: coarse) {
+  .fleet-tabs button,
+  .log-tabs button {
+    min-block-size: 44px;
+  }
+}
+
+.log-subnavigation {
+  padding-block-end: var(--space-3);
+  border-block-end: 1px solid var(--border-subtle);
+}
+
+.fleet-command-bar {
+  padding: var(--space-4);
+  border-radius: var(--radius-xl);
+  border: 1px solid var(--border-card);
+  background: linear-gradient(175deg, var(--surface-raised), var(--surface));
+  box-shadow: var(--elevation-card);
+}
+
+.fleet-count {
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-card);
+  background: var(--surface);
+  color: var(--subtle);
+  cursor: pointer;
+  transition: border-color 140ms var(--ease-out), background 140ms var(--ease-out), color 140ms var(--ease-out);
+}
+
+.fleet-count:hover {
+  border-color: var(--border-highlight);
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.fleet-count[aria-pressed="true"] {
+  text-decoration: none;
+  color: var(--text);
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: 0 0 0 1px var(--accent-bg);
+}
+
+.fleet-count strong {
+  border-radius: var(--radius-pill);
+  padding: 1px 7px;
+  background: var(--surface-deep);
+  border-color: var(--border-subtle);
+}
+
+.fleet-status-strip {
+  block-size: 8px;
+  gap: 3px;
+  padding: 1px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-deep);
+  border: 1px solid var(--border-subtle);
+  overflow: hidden;
+}
+
+.fleet-status-strip span {
+  border-radius: var(--radius-pill);
+}
+
+.fleet-table-scroll {
+  border: 1px solid var(--border-card);
+  border-radius: var(--radius-xl);
+  background: var(--surface);
+  box-shadow: var(--elevation-card);
+}
+
+.fleet-table thead th {
+  background: var(--surface-deep);
+  border-block-end: 1px solid var(--border-card);
+}
+
+.fleet-table tbody tr:hover {
+  background: color-mix(in srgb, var(--surface-hover) 68%, transparent);
+}
+
+.fleet-table tr.is-selected {
+  background: linear-gradient(90deg, var(--accent-soft), var(--accent-bg) 55%, transparent);
+}
+
+.fleet-table :is(th, td):first-child {
+  background: var(--surface-deep);
+  box-shadow: 1px 0 0 var(--border-card);
+}
+
+.fleet-badge {
+  border-radius: var(--radius-pill);
+  border: 1px solid color-mix(in srgb, var(--fleet-color) 36%, transparent);
+  background: color-mix(in srgb, var(--fleet-color) 14%, transparent);
+  padding: 2px 10px;
+}
+
+.sentinel-fleet-drawer {
+  border-radius: var(--radius-xl);
+  border: 1px solid var(--border-highlight);
+  background: linear-gradient(170deg, var(--surface-raised), var(--surface));
+  box-shadow: var(--elevation-drawer);
+}
+
+.sentinel-agent-detail,
+.sentinel-token,
+.sentinel-config {
+  border-radius: var(--radius-xl);
+  border-color: var(--border-card);
+  background: linear-gradient(175deg, var(--surface-raised), var(--surface));
+  box-shadow: var(--elevation-card);
+}
+
+.sentinel-facts > div {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-deep);
+}
+
+/* Log Intelligence Observability Studio 3.0 */
+.log-query-workbench {
+  padding: var(--space-4);
+  border-radius: var(--radius-xl);
+  border: 1px solid var(--border-card);
+  border-block-start: 2px solid var(--accent);
+  background:
+    radial-gradient(90% 60% at 0% 0%, var(--accent-bg), transparent 60%),
+    linear-gradient(175deg, var(--surface-raised), var(--surface));
+  box-shadow: var(--elevation-card);
+}
+
+.log-query-editor {
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-card);
+  background: var(--surface-deep);
+  box-shadow: var(--inset-well);
+  transition: border-color 140ms var(--ease-out), box-shadow 140ms var(--ease-out);
+}
+
+.log-query-editor:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft), var(--inset-well);
+}
+
+.query-completions {
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-highlight);
+  background: linear-gradient(170deg, var(--surface-raised), var(--surface));
+  box-shadow: var(--elevation-popover);
+}
+
+.query-completions button {
+  border-radius: var(--radius-sm);
+}
+
+.query-completions button:hover,
+.query-completions button:focus-visible {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.log-metrics {
+  gap: var(--space-3);
+  border: 0;
+  background: transparent;
+}
+
+.log-metrics > div {
+  border-radius: var(--radius-xl);
+  border: 1px solid var(--border-card);
+  background: linear-gradient(165deg, var(--surface-raised), var(--surface));
+  box-shadow: var(--elevation-card);
+}
+
+.log-card,
+.log-record,
+.log-breakdown,
+.log-query-histogram,
+.log-field-browser,
+.log-event-drawer {
+  border-radius: var(--radius-xl);
+  border: 1px solid var(--border-card);
+  background: linear-gradient(175deg, var(--surface-raised), var(--surface));
+  box-shadow: var(--elevation-card);
+}
+
+.log-field-list > div {
+  border-radius: var(--radius-sm);
+  transition: background 120ms var(--ease-out);
+}
+
+.log-field-list > div:hover {
+  background: var(--surface-hover);
+}
+
+.log-table-scroll {
+  border-radius: var(--radius-xl);
+  border: 1px solid var(--border-card);
+  background: var(--surface);
+  box-shadow: var(--elevation-card);
+}
+
+.app-shell .log-table-scroll:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: -3px;
+}
+
+.log-events-table th {
+  background: var(--surface-deep);
+  border-block-end: 1px solid var(--border-card);
+}
+
+.log-events-table tbody tr:hover {
+  background: color-mix(in srgb, var(--surface-hover) 68%, transparent);
+}
+
+.log-selection-bar {
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-highlight);
+  background: linear-gradient(90deg, var(--accent-soft), var(--surface-raised));
+  box-shadow: var(--elevation-card);
+}
+
+.log-status {
+  border-radius: var(--radius-pill);
+  padding: 2px 10px;
+  background: var(--surface-deep);
+}
+
+.log-status.log-critical {
+  background: var(--critical-bg);
+  border-color: var(--critical-border);
+  color: var(--critical-fg);
+}
+
+.log-status.log-warning {
+  background: var(--warning-bg);
+  border-color: var(--warning-border);
+  color: var(--warning-fg);
+}
+
+.log-investigation-timeline li::before {
+  inline-size: 8px;
+  block-size: 8px;
+  inset-inline-start: -5px;
+  background: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+/* Interactive Network Topology Studio 3.0 */
+.topology-filters {
+  padding: var(--space-4);
+  border-radius: var(--radius-xl);
+  border: 1px solid var(--border-card);
+  background: linear-gradient(175deg, var(--surface-raised), var(--surface));
+  box-shadow: var(--elevation-card);
+}
+
+.topology-graph-controls {
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-card);
+  background: color-mix(in srgb, var(--surface-raised) 90%, var(--surface));
+  box-shadow: var(--elevation-card);
+}
+
+.topology-graph-controls output {
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-deep);
+}
+
+.topology-canvas {
+  border-radius: var(--radius-xl);
+  border: 1px solid var(--border-card);
+  background-color: var(--surface-deep);
+  background-image: radial-gradient(color-mix(in srgb, var(--border-strong) 38%, transparent) 1px, transparent 1px);
+  background-size: 22px 22px;
+  box-shadow: var(--inset-well);
+}
+
+.topology-node rect {
+  rx: 8px;
+  ry: 8px;
+  fill: var(--surface-raised);
+  stroke: var(--border-highlight);
+}
+
+.topology-edge.reciprocal path:not(.topology-edge-hit) {
+  stroke: var(--status-ok);
+}
+
+.topology-link-list button {
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-card);
+  background: linear-gradient(175deg, var(--surface-raised), var(--surface));
+  transition: border-color 140ms var(--ease-out), background 140ms var(--ease-out);
+}
+
+.topology-link-list button:hover {
+  border-color: var(--border-highlight);
+  background: var(--surface-hover);
+}
+
+.topology-link-list button.selected {
+  border-color: var(--accent);
+  border-inline-start: 3px solid var(--accent);
+  background: linear-gradient(90deg, var(--accent-soft), var(--surface-raised));
+}
+
+.topology-detail,
+.topology-sources,
+.topology-profile-list > li,
+.topology-proposal,
+.topology-confirmation {
+  border-radius: var(--radius-xl);
+  border-color: var(--border-card);
+  background: linear-gradient(175deg, var(--surface-raised), var(--surface));
+  box-shadow: var(--elevation-card);
+}
+
+/* Metric Explorer, Flow Analytics & Network Security 3.0 */
+.metric-collector-picker,
+.metric-explorer {
+  border-radius: var(--radius-xl);
+  border: 1px solid var(--border-card);
+  background: linear-gradient(175deg, var(--surface-raised), var(--surface));
+  box-shadow: var(--elevation-card);
+}
+
+.collector-options {
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-highlight);
+  background: linear-gradient(170deg, var(--surface-raised), var(--surface));
+  box-shadow: var(--elevation-popover);
+}
+
+.collector-options li[aria-selected="true"] {
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+.metric-series > button {
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-deep);
+  transition: border-color 140ms var(--ease-out), background 140ms var(--ease-out);
+}
+
+.metric-series > button:hover:not(:disabled) {
+  border-color: var(--border-highlight);
+  background: var(--surface-hover);
+}
+
+.metric-series > button.is-selected {
+  border-color: var(--accent);
+  background: linear-gradient(90deg, var(--accent-soft), var(--surface));
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.metric-chart {
+  padding: var(--space-4);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-card);
+  background: var(--surface-deep);
+  box-shadow: var(--inset-well);
+}
+
+.flow-investigation {
+  padding: var(--space-5);
+  border-radius: var(--radius-xl);
+  border: 1px solid var(--border-card);
+  background: linear-gradient(175deg, var(--surface-raised), var(--surface));
+  box-shadow: var(--elevation-card);
+}
+
+.flow-totals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr));
+  gap: var(--space-3);
+}
+
+.flow-totals > div {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-card);
+  background: var(--surface-deep);
+}
+
+.flow-rank {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 26px;
+  block-size: 26px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-card);
+  background: var(--surface-deep);
+  color: var(--accent);
+}
+
+.flow-rail {
+  block-size: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-deep);
+  overflow: hidden;
+}
+
+.flow-rail > span {
+  border-radius: var(--radius-pill);
+  background: linear-gradient(90deg, var(--accent-fill), var(--info));
+}
+
+.network-investigation,
+.network-sensor,
+.network-finding {
+  border-radius: var(--radius-xl);
+  border: 1px solid var(--border-card);
+  background: linear-gradient(175deg, var(--surface-raised), var(--surface));
+  box-shadow: var(--elevation-card);
+}
+
+.network-facts > div,
+.backout-evidence-pair > div {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-deep);
+}
+
+.network-kind {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-highlight);
+  background: var(--accent-bg);
+  color: var(--accent);
+}
+
+.network-uncertain {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--warning-border);
+  background: var(--warning-bg);
+  color: var(--warning-fg);
+}
+
+.bulk-triage {
+  border-radius: var(--radius-lg);
+  border-color: var(--border-highlight);
+  background: linear-gradient(90deg, var(--accent-soft), var(--surface-raised));
+  box-shadow: var(--elevation-card);
+}
+
+.triage-results,
+.coverage-panel,
+.coverage-history,
+.problem-evidence {
+  border-radius: var(--radius-lg);
+  border-color: var(--border-card);
+  background: color-mix(in srgb, var(--surface-deep) 68%, var(--surface));
+}
+
+.detail-section {
+  border-block-start: 1px solid var(--border-subtle);
+}
+
+.knowledge-card {
+  border-radius: var(--radius-xl);
+  border: 1px solid var(--border-card);
+  background:
+    radial-gradient(110% 70% at 100% 0%, var(--accent-bg), transparent 62%),
+    linear-gradient(165deg, var(--surface-raised), var(--surface));
+  box-shadow: var(--elevation-card);
+  transition: border-color 150ms var(--ease-out), transform 150ms var(--ease-out), box-shadow 150ms var(--ease-out);
+}
+
+.knowledge-card:hover {
+  border-color: var(--border-highlight);
+  box-shadow: var(--elevation-hover);
+  transform: translateY(-2px);
+}
+
+.knowledge-symbol {
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-highlight);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+/* Discovery, SNMP & Platform Control Plane Bento Studio */
+.discovery-plan-detail,
+.snmp-candidates-section,
+.snmp-propose,
+.snmp-plans,
+.snmp-groups-section {
+  border-radius: var(--radius-xl);
+  border-color: var(--border-card);
+  background: linear-gradient(175deg, var(--surface), var(--surface-deep));
+}
+
+.platform-workspace {
+  display: grid;
+  gap: var(--space-6);
+}
+
+.platform-section {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.platform-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding-block-end: var(--space-2);
+  border-block-end: 1px solid var(--border-subtle);
+}
+
+.platform-card {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+  border-radius: var(--radius-xl);
+  border: 1px solid var(--border-card);
+  background:
+    radial-gradient(110% 70% at 100% 0%, var(--accent-bg), transparent 62%),
+    linear-gradient(165deg, var(--surface-raised), var(--surface));
+  box-shadow: var(--elevation-card);
+  transition: border-color 150ms var(--ease-out), transform 150ms var(--ease-out);
+}
+
+.platform-card:hover {
+  border-color: var(--border-highlight);
+  transform: translateY(-1px);
+}
+
+.platform-card.is-ready {
+  border-block-start: 2px solid var(--status-ok);
+}
+
+.platform-card.is-warning {
+  border-block-start: 2px solid var(--warning);
+}
+
+.platform-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-block-end: var(--space-1);
+}
+
+.stat-icon-tile.is-healthy {
+  background: var(--healthy-bg);
+  border-color: var(--healthy-border);
+  color: var(--healthy-fg);
+}
+
+/* 10-Foot Operations Wallboard & Spotlight Command Palette 3.0 */
+.operations-wallboard {
+  background:
+    radial-gradient(70% 45% at 50% 0%, var(--accent-bg), transparent 65%),
+    var(--bg);
+}
+
+.operations-wallboard::before {
+  content: "";
+  position: fixed;
+  inset-block-start: 0;
+  inset-inline: 0;
+  block-size: 3px;
+  background: linear-gradient(90deg, var(--accent), var(--info) 55%, transparent);
+  pointer-events: none;
+}
+
+.wallboard-freshness {
+  border-radius: var(--radius-lg);
+  border-color: var(--border-card);
+  background: linear-gradient(90deg, var(--surface-raised), var(--surface));
+  box-shadow: var(--elevation-card);
+}
+
+.wallboard-freshness-dot {
+  box-shadow: 0 0 0 4px var(--healthy-bg);
+}
+
+.wallboard-panel {
+  border-radius: var(--radius-xl);
+  border-color: var(--border-card);
+  border-block-start: 3px solid var(--border-highlight);
+  background: linear-gradient(170deg, var(--surface-raised), var(--surface));
+  box-shadow: var(--elevation-card);
+}
+
+.wallboard-panel.critical {
+  border-block-start-color: var(--critical);
+  background:
+    radial-gradient(90% 60% at 100% 0%, var(--critical-bg), transparent 65%),
+    linear-gradient(170deg, var(--surface-raised), var(--surface));
+}
+
+.wallboard-panel.warning {
+  border-block-start-color: var(--warning);
+  background:
+    radial-gradient(90% 60% at 100% 0%, var(--warning-bg), transparent 65%),
+    linear-gradient(170deg, var(--surface-raised), var(--surface));
+}
+
+.wallboard-record-state {
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-subtle);
+  padding: 2px 10px;
+}
+
+.command-palette::backdrop,
+.modal-backdrop {
+  backdrop-filter: blur(8px);
+}
+
+.palette-search {
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-card);
+  background: var(--surface-deep);
+  box-shadow: var(--inset-well);
+}
+
+.palette-search:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.palette-entry-icon {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 30px;
+  block-size: 30px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-card);
+  background: var(--surface-deep);
+  color: var(--muted);
+  flex-shrink: 0;
+  transition: color 120ms var(--ease-out), border-color 120ms var(--ease-out), background 120ms var(--ease-out);
+}
+
+.command-palette .palette-list > button:hover .palette-entry-icon,
+.command-palette .palette-list > button:focus-visible .palette-entry-icon,
+.command-palette .palette-list > button[aria-current="page"] .palette-entry-icon {
+  color: var(--accent);
+  border-color: var(--border-highlight);
+  background: var(--accent-soft);
+}
+
+.command-palette .palette-list > button[aria-current="page"] {
+  background: var(--accent-bg);
+  border: 1px solid var(--border-highlight);
+}
+
+.palette-current-pill {
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-highlight);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.palette-entry-arrow {
+  margin-inline-start: auto;
+  color: var(--dim);
+  opacity: 0.65;
+  transition: transform 130ms var(--ease-out), color 130ms var(--ease-out), opacity 130ms var(--ease-out);
+}
+
+.command-palette .palette-list > button:hover .palette-entry-arrow,
+.command-palette .palette-list > button:focus-visible .palette-entry-arrow {
+  color: var(--accent);
+  opacity: 1;
+  transform: translateX(2px);
+}
+
 
 

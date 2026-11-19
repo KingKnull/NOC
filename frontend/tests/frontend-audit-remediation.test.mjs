@@ -306,12 +306,26 @@ test("unified design system keeps semantic indicators visible and preserves quer
     ".table-controls-end",
     ".active-filter-bar",
     ".filter-tabs button.selected",
+    ".detail-copy-id",
+    ".detail-fact-warning",
+    ".empty-icon-ring",
+    ".fleet-tabs",
     ".fleet-table-scroll",
+    ".log-query-workbench",
     ".log-query-editor textarea",
+    ".topology-canvas",
+    ".flow-rail",
+    ".network-investigation",
+    ".platform-workspace",
+    ".palette-entry-icon",
+    ".wallboard-panel",
   ]) {
     assert.ok(designSystem.includes(selector), `design-system.css defines ${selector}`);
   }
   assert.match(designSystem, /\.log-query-editor textarea[^{]*\{[^}]*color:\s*transparent/);
+  assert.match(designSystem, /\.app-shell \.log-table-scroll:focus-visible\s*\{[^}]*outline-offset:\s*-3px/);
+  assert.match(designSystem, /background-color:\s*var\(--surface\);\s*background-image:\s*linear-gradient/);
+  assert.match(designSystem, /\.detail-facts > div:has\(\.technical-address\)\s*\{\s*grid-column:\s*1\s*\/\s*-1/);
 
   const usability = fs.readFileSync(path.join(srcDir, "console-usability.css"), "utf8");
   assert.match(usability, /\.app-shell\s*\{\s*--target-size:\s*36px;\s*--control-height:\s*36px;/);

@@ -92,7 +92,7 @@ export function CommandPalette({ destinations, currentView, onNavigate, onClose,
       if (event.key === "Home" || event.key === "End") { event.preventDefault(); moveResult(1, event.key === "Home" ? "first" : "last"); }
     }}>
       {filtered.map((entry) => <button type="button" key={entry.id} aria-current={entry.current ? "page" : undefined} onClick={() => choose(entry)}>
-        <Icon name={entry.icon} /><span>{entry.label}</span>{entry.current ? <small>Current view</small> : <Icon name="arrow" />}
+        <i className="palette-entry-icon" aria-hidden="true"><Icon name={entry.icon} width="15" height="15" /></i><span>{entry.label}</span>{entry.current ? <small className="palette-current-pill">Current view</small> : <Icon name="arrow" width="14" height="14" className="palette-entry-arrow" />}
       </button>)}
       {!filtered.length && <div className="palette-empty"><h3>No matching views</h3><p>Try a shorter name or clear the search to browse your workspace.</p>
         <button type="button" className="button" onClick={() => { setQuery(""); search.current?.focus(); }}>Clear search</button></div>}
