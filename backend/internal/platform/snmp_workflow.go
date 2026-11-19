@@ -248,6 +248,7 @@ func (s *Server) registerSnmpRoutes() {
 	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/snmp/runs/{id}", s.snmpRunRead)
 	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/snmp/runs/{id}/endpoints", s.snmpRunEndpoints)
 	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/snmp/endpoint-candidates", s.snmpEndpointCandidates)
+	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/snmp/endpoint-groups", s.snmpEndpointGroups)
 }
 
 // snmpCredentials lists provisioned references and kinds only. Secret
@@ -1479,6 +1480,88 @@ func (s *Server) snmpRunEndpoints(w http.ResponseWriter, r *http.Request) {
 		}
 		out = Object{"workspace_id": t.WS, "run_id": Str(run, "id"), "items": items, "limit": snmpEndpointRunLimit,
 			"limitations": "Device-table endpoint bindings reported at observed_at only: stale rows cannot establish live presence, and absence of a row cannot establish absence of an endpoint."}
+		return nil
+	})
+	if err != nil {
+		snmpFailure(w, err)
+		return
+	}
+	respond(w, 200, out)
+}
+
+// snmpEndpointGroups serves the reconciled identity candidates aggregated
+// by physical endpoint identity: one item per ambiguity group with every
+// interface binding, its per-binding presence and verbatim clocks. The
+// grouping is a view of evidence only - groups never adopt inventory, a
+// group of only stale bindings is stale and can never establish live
+// presence, and absence of groups cannot establish absence of endpoints.
+func (s *Server) snmpEndpointGroups(w http.ResponseWriter, r *http.Request) {
+	p, m, ok := s.scope(w, r, "read")
+	if !ok {
+		return
+	}
+	fresh := 86400
+	if raw := r.URL.Query().Get("fresh_seconds"); raw != "" {
+		v, err := strconv.Atoi(raw)
+		if err != nil || v < 1 || v > 86400 {
+			snmpFailure(w, errSNMPInput)
+			return
+		}
+		fresh = v
+	}
+	var out Object
+	err := s.Store.With(r.Context(), m.ID, func(t *Tx) error {
+		if _, err := t.discoveryAuthority(r.Context(), p, nil, "read"); err != nil {
+			return err
+		}
+		rows, err := t.snmpEndpointWorkspaceRows(r.Context())
+		if err != nil {
+			return err
+		}
+		observations := make([]endpoint.Observation, 0, len(rows))
+		for _, row := range rows {
+			observation, err := snmpEndpointObservation(row)
+			if err != nil {
+				return err
+			}
+			observations = append(observations, observation)
+		}
+		candidates, err := endpoint.Join(observations, t.now, time.Duration(fresh)*time.Second)
+		if err != nil {
+			return err
+		}
+		groups, err := endpoint.GroupBy(candidates)
+		if err != nil {
+			return err
+		}
+		items := []Object{}
+		for _, group := range groups {
+			if len(items) == 100 {
+				break
+			}
+			bindings := []Object{}
+			for _, b := range group.Bindings {
+				var ifName any
+				if b.IfName != "" {
+					ifName = b.IfName
+				}
+				bindings = append(bindings, Object{
+					"source_id": b.SourceID, "agent": b.Agent, "if_index": b.IfIndex, "if_name": ifName,
+					"table_sources": b.TableSources, "network_addresses": b.NetworkAddresses,
+					"observed_at": Stamp(b.ObservedAt), "oldest_evidence_at": Stamp(b.OldestEvidenceAt),
+					"presence": b.Presence,
+				})
+			}
+			items = append(items, Object{
+				"group_id": group.GroupID, "physical": group.Physical,
+				"network_addresses": group.NetworkAddresses, "table_sources": group.TableSources,
+				"bindings":    bindings,
+				"observed_at": Stamp(group.ObservedAt), "oldest_evidence_at": Stamp(group.OldestEvidenceAt),
+				"presence": group.Presence, "binding_count": group.BindingCount, "agent_count": group.AgentCount,
+			})
+		}
+		out = Object{"workspace_id": t.WS, "items": items, "limit": 100, "fresh_seconds": fresh,
+			"limitations": "Grouped identity evidence only: stale groups cannot establish live presence; absence of groups cannot establish absence of endpoints; groups never adopt inventory."}
 		return nil
 	})
 	if err != nil {

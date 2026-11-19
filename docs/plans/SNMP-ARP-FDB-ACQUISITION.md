@@ -82,7 +82,9 @@ continuation work; nothing here approves those outcomes.
    observed. The candidate UI is implemented (the
 reconciled-candidates section renders bindings with aging and preserved
 ambiguity under strict validators).
-2. **Grouped endpoint view (next slice)** — aggregate the reconciled
+2. **Grouped endpoint view — route IMPLEMENTED (19 November 2026)**
+   (`GET /snmp/endpoint-groups`, pure `endpoint.GroupBy`; the grouped view
+   UI remains open) — aggregate the reconciled
    candidates by identity (`ambiguity_group`) into endpoint groups behind
    `GET /snmp/endpoint-groups?fresh_seconds=N`: one item per physical
    identity carrying the union of its network addresses, every interface

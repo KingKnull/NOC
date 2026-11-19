@@ -2,6 +2,8 @@ package endpoint
 
 import (
 	"errors"
+	"reflect"
+	"strings"
 	"testing"
 	"time"
 )
@@ -197,5 +199,86 @@ func TestJoinIsDeterministicAcrossInputOrder(t *testing.T) {
 		if a[i].SourceID != b[i].SourceID || a[i].Presence != b[i].Presence {
 			t.Fatal("join must be deterministic across input order")
 		}
+	}
+}
+
+func TestGroupByAggregatesBindingsAcrossInterfacesAndAgents(t *testing.T) {
+	ref := time.Date(2026, 11, 19, 12, 0, 0, 0, time.UTC)
+	window := 24 * time.Hour
+	mac := "00:11:22:33:44:5a"
+	other := "00:11:22:33:44:5b"
+	a1 := obs("arp", "snmp-arp-1", 10, "Gi0/1", "192.0.2.1", mac, ref.Add(-time.Hour))
+	a2 := obs("arp", "snmp-arp-2", 11, "Gi0/2", "192.0.2.2", mac, ref.Add(-2*time.Hour))
+	a3 := obs("fdb", "snmp-fdb-3", 10, "Gi0/1", "", mac, ref.Add(-30*time.Minute))
+	b1 := obs("arp", "snmp-arp-4", 5, "Eth0", "192.0.2.9", mac, ref.Add(-3*time.Hour))
+	b1.Agent = "192.0.2.11:161"
+	stale := obs("arp", "snmp-arp-5", 7, "Gi0/7", "192.0.2.99", other, ref.Add(-48*time.Hour))
+	candidates, err := Join([]Observation{stale, a3, b1, a2, a1}, ref, window)
+	if err != nil {
+		t.Fatal(err)
+	}
+	groups, err := GroupBy(candidates)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(groups) != 2 {
+		t.Fatalf("one group per physical identity, got %d", len(groups))
+	}
+	// Deterministic ordering by group id; the fresh group holds three
+	// bindings across two agents with unioned evidence.
+	var fresh, aged *Group
+	for i := range groups {
+		if groups[i].Physical == mac {
+			fresh = &groups[i]
+		}
+		if groups[i].Physical == other {
+			aged = &groups[i]
+		}
+	}
+	if fresh == nil || aged == nil {
+		t.Fatal("grouping must keep identities apart", groups)
+	}
+	if fresh.BindingCount != 3 || fresh.AgentCount != 2 || fresh.Presence != PresenceRecent {
+		t.Fatal("multi-interface identity must group conservatively", fresh)
+	}
+	if aged.BindingCount != 1 || aged.Presence != PresenceStale {
+		t.Fatal("a group of only stale bindings must stay stale", aged)
+	}
+	if !fresh.ObservedAt.Equal(ref.Add(-30*time.Minute)) || !fresh.OldestEvidenceAt.Equal(ref.Add(-3*time.Hour)) {
+		t.Fatal("group clocks must ride along verbatim", fresh.ObservedAt, fresh.OldestEvidenceAt)
+	}
+	if strings.Join(fresh.NetworkAddresses, ",") != "192.0.2.1,192.0.2.2,192.0.2.9" {
+		t.Fatal("network union must be sorted and complete", fresh.NetworkAddresses)
+	}
+	if strings.Join(fresh.TableSources, ",") != "arp,fdb" {
+		t.Fatal("table-source union must be sorted and complete", fresh.TableSources)
+	}
+	for i := 1; i < len(fresh.Bindings); i++ {
+		prev, cur := fresh.Bindings[i-1], fresh.Bindings[i]
+		if prev.Agent > cur.Agent || (prev.Agent == cur.Agent && prev.IfIndex > cur.IfIndex) {
+			t.Fatal("bindings must sort by agent then if_index", fresh.Bindings)
+		}
+	}
+	if fresh.GroupID == aged.GroupID || !strings.HasPrefix(fresh.GroupID, "snmp-epg-") {
+		t.Fatal("group identities must be stable and distinct", fresh.GroupID, aged.GroupID)
+	}
+	// Shuffled input yields byte-identical grouping.
+	groups2, err := GroupBy([]Candidate{candidates[1], candidates[0], candidates[3], candidates[2]})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(groups, groups2) {
+		t.Fatal("grouping must be deterministic across input order")
+	}
+	// Fail closed on wrong-shaped candidates.
+	bad := candidates[0]
+	bad.Presence = "live"
+	if _, err := GroupBy([]Candidate{bad}); !errors.Is(err, ErrInvalidObservation) {
+		t.Fatal("invented presence must fail closed")
+	}
+	bad = candidates[0]
+	bad.SourceID = ""
+	if _, err := GroupBy([]Candidate{bad}); !errors.Is(err, ErrInvalidObservation) {
+		t.Fatal("unidentified candidates must fail closed")
 	}
 }
