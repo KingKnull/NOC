@@ -759,6 +759,8 @@ Existing increments to verify before implementation: counter rates (DET-008) alr
 
   Data/API: Timestamped ARP/FDB observations, interface binding and identity candidates.
 
+  Build note (17 November 2026): bounded acquisition IMPLEMENTED as NET-SNMP-001/002/003 (ADR-043; schema 34 `snmp_endpoint_observations`; per-table walks; `GET /snmp/runs/{id}/endpoints`; commits `4037743`, `7fd6bc8`). The reconciliation join with aging and multi-interface ambiguity and the identity-candidate routing remain OPEN; stale entries still cannot establish live presence.
+
   Prerequisites: NET-002, MON-002
 
 - [ ] **NET-004 — LLDP and CDP neighbor discovery** · partial · v1 · effort L

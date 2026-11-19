@@ -31807,6 +31807,149 @@
           }
         }
       }
+    },
+    "/api/v1/workspaces/{ws}/snmp/runs/{id}/endpoints": {
+      "get": {
+        "operationId": "getSnmpRunEndpoints",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "description": "Current read authority returns the immutable timestamped ARP/FDB endpoint observations of one run with interface bindings and provenance; the optional fresh_seconds query bounds the observation window. Stale rows cannot establish live presence and absence of rows cannot establish absence of endpoints. No network work.",
+        "parameters": [
+          {
+            "name": "ws",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "fresh_seconds",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 86400
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Scoped retained result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SnmpEndpointList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid bounded plan, config or reason",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role/origin/CSRF or self-approval denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unavailable under current workspace/site/audience authority",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Changed idempotency content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Current version, approval, expiry, connector, binding or lease conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Retained plan/run capacity full; prior evidence preserved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Dependency failure; inspect retained state before repeating a collection",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Installation recovery quarantine or inactive workspace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -36335,7 +36478,7 @@
             "format": "uuid"
           },
           "database_schema": {
-            "const": 33
+            "const": 34
           },
           "operation": {
             "enum": [
@@ -44622,7 +44765,8 @@
               30,
               31,
               32,
-              33
+              33,
+              34
             ]
           },
           "installation_id": {
@@ -44866,7 +45010,8 @@
             "enum": [
               31,
               32,
-              33
+              33,
+              34
             ]
           },
           "installation_id": {
@@ -45092,6 +45237,7 @@
         "additionalProperties": false,
         "required": [
           "schema_version",
+          "tables",
           "targets",
           "credential_ref",
           "connector_id",
@@ -45105,6 +45251,20 @@
         "properties": {
           "schema_version": {
             "const": 1
+          },
+          "tables": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 3,
+            "items": {
+              "enum": [
+                "lldp",
+                "arp",
+                "fdb"
+              ]
+            },
+            "uniqueItems": true,
+            "description": "Immutable fact families for the plan; absent means single-table lldp. Proposals state the set explicitly."
           },
           "targets": {
             "type": "array",
@@ -45436,6 +45596,7 @@
           "rows_expected",
           "rows_acquired",
           "rows_published",
+          "endpoint_rows",
           "agents"
         ],
         "properties": {
@@ -45470,6 +45631,11 @@
             "minimum": 0,
             "maximum": 100
           },
+          "endpoint_rows": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          },
           "truncation_reason": {
             "const": "max_rows"
           },
@@ -45485,7 +45651,158 @@
             "$ref": "#/components/schemas/SnmpBatchReceipt"
           }
         },
-        "description": "Actual outcome only: rows_acquired equals the sum of agent rows; completed publishes every acquired row, completed_truncated publishes max_rows rows with truncation_reason=max_rows, and failed/authorization_changed publish zero rows and carry no batch. Partial agent failures are preserved. No discovery beyond LLDP neighbor identity; no absence, health or coverage claims."
+        "description": "Actual outcome only: rows_acquired equals the sum of agent rows; completed publishes every acquired row, completed_truncated publishes max_rows rows with truncation_reason=max_rows, and failed/authorization_changed publish zero rows and carry no batch. endpoint_rows counts retained endpoint binding rows; the topology batch is present exactly when rows_published exceeds endpoint_rows. Partial agent failures are preserved. No absence, health or coverage claims."
+      },
+      "SnmpEndpointObservation": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "workspace_id",
+          "version",
+          "schema_version",
+          "record_type",
+          "run_id",
+          "plan_id",
+          "connector_id",
+          "site",
+          "observed_at",
+          "table_source",
+          "source_row_id",
+          "if_index",
+          "if_name",
+          "network_address",
+          "phys_address",
+          "config_hash",
+          "profile_hash"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "workspace_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9223372036854775807,
+            "const": 1
+          },
+          "schema_version": {
+            "const": 1
+          },
+          "record_type": {
+            "const": "snmp_endpoint_observation"
+          },
+          "run_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "plan_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "connector_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "site": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "observed_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "table_source": {
+            "enum": [
+              "arp",
+              "fdb"
+            ]
+          },
+          "source_row_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "if_index": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "if_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 255
+          },
+          "network_address": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 45
+          },
+          "phys_address": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{2}(:[0-9a-f]{2}){5}$"
+          },
+          "config_hash": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "profile_hash": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          }
+        },
+        "description": "One timestamped, interface-bound ARP or FDB endpoint observation exactly as reported by the device, with source-row provenance (plan/run/config/profile hashes). Rows are never aggregated or merged: the same address behind several interfaces stays several rows, preserving multi-interface ambiguity. Stale rows cannot establish live presence."
+      },
+      "SnmpEndpointList": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "workspace_id",
+          "run_id",
+          "items",
+          "limit",
+          "limitations"
+        ],
+        "properties": {
+          "workspace_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "run_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "items": {
+            "type": "array",
+            "minItems": 0,
+            "maxItems": 100,
+            "items": {
+              "$ref": "#/components/schemas/SnmpEndpointObservation"
+            }
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "const": 100
+          },
+          "limitations": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          }
+        },
+        "description": "Immutable endpoint evidence for one run, optionally bounded by freshness: absent rows cannot establish absence of an endpoint and stale rows cannot establish live presence."
       },
       "SnmpRun": {
         "type": "object",

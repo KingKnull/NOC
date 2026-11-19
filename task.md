@@ -2610,6 +2610,64 @@ collector configurations were not changed. AI features remain retired by ADR-011
 - Next action: ARP/FDB/interface/cable/circuit/VLAN/dependency discovery
   families and estate qualification stay queued; continue the roadmap queue.
 
+### NET-SNMP-003 — ARP and MAC discovery (bounded acquisition slice) — 17 November 2026
+
+- Build: PARTIAL. Protocol-derived ARP/MAC **acquisition** is implemented as
+  bounded slices NET-SNMP-001 (engine), NET-SNMP-002 (workflow) and this slice;
+  **endpoint reconciliation is not implemented** and remains the open NET-003
+  continuation.
+- Implementation: IMPLEMENTED for acquisition/retention under ADR-043. Schema
+  34 adds immutable `snmp_endpoint_observations` (insert-only grants, RLS,
+  per-workspace 5000 / per-run 100 capacity fences, recovery bridge through
+  34). Plan configs select an immutable table set (1-3 of lldp/arp/fdb; absent
+  means single-table lldp). Collection walks and decodes only the selected
+  families with strict fail-closed decoders; FDB bindings resolve bridge ports
+  through dot1dBasePortIfIndex and ifName only when observed, never invented.
+  Publication admits endpoint rows beside the topology batch under one
+  commit-time authority recheck (mid-run revocation publishes nothing); the
+  shared max_rows budget governs; no neighbor or graph rows are invented.
+  Rows preserve multi-interface ambiguity exactly with source-row identifiers
+  and full provenance. `GET /snmp/runs/{id}/endpoints` serves immutable
+  evidence with a bounded freshness filter and the standing limitation that
+  stale rows cannot establish live presence.
+- Acceptance: PARTIAL PASS for acquisition. Observations are timestamped,
+  interface-bound and ambiguity-preserving; the approved-join with aging that
+  produces endpoint records ("stale entries cannot establish live presence") is
+  the explicit continuation slice and is NOT claimed here.
+- Data/API: `snmp_endpoint_observations` rows (table_source, source_row_id,
+  if_index/if_name, network/phys addresses, observed_at, plan/run/config/profile
+  provenance) and `GET /snmp/runs/{id}/endpoints` (contract
+  `SnmpEndpointObservation`/`SnmpEndpointList`).
+- Verification: PARTIAL PASS. gofmt/vet/build clean; all 34 migrations apply
+  cleanly to a scratch database; five platform workflow tests pass (endpoint
+  tests asserting 3 rows retained with zero topology rows published, duplicate
+  MAC across two interfaces preserved as two rows, evidence provenance and
+  freshness bounds); engine decode suite green; focused
+  Topology/History/Discovery/SNMP/Ingest/Recovery/Physical regression passes;
+  frontend tsc clean and 267/267 tests pass (endpoint evidence validators);
+  OpenAPI regeneration check passes. No vendor estate, device or production
+  operation.
+- Qualification: UNQUALIFIED for estate, production or device operation.
+  Blocker: NONE for this acquisition slice; the reconciliation join and
+  queued families remain open.
+- Evidence: [plan](docs/plans/SNMP-ARP-FDB-ACQUISITION.md),
+  [ADR-043](docs/decisions/SNMP_ARP_FDB_ACQUISITION.md); migration
+  `backend/db/migrations/034_snmp_endpoint_observations.sql`; tests in
+  `backend/internal/snmp/endpoints_test.go`,
+  `backend/internal/platform/snmp_workflow_test.go` and
+  `frontend/tests/snmp-workflow.test.mjs`.
+- Reconciliation join (NET-003 continuation, 17 November 2026): M1
+  IMPLEMENTED — pure deterministic join in `backend/internal/endpoint`
+  (binding-identity candidates with ambiguity groups, verbatim evidence
+  clocks, recent/stale presence bounded by the caller's freshness window,
+  fail-closed validation; five green unit tests; semantics recorded in
+  ADR-043). Workflow route and identity-candidate routing into inventory
+  review remain open.
+- Next action: NET-003 reconciliation workflow slice (evidence route +
+  identity-candidate routing with aging and multi-interface ambiguity; stale
+  entries cannot establish live presence); then endpoint groups, cable
+  circuits, VLANs, dependency discovery and estate qualification.
+
 ### DEV-BUILD-001 — development Go scratch filesystem — 17 November 2026
 
 - Implementation: IMPLEMENTED. `scripts/dev.mjs` defaults `GOTMPDIR` to private
