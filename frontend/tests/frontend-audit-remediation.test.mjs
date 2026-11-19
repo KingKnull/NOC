@@ -294,12 +294,17 @@ test("unified design system keeps semantic indicators visible and preserves quer
     ".topbar",
     ".sidebar-brand-row",
     ".nav-group-label",
+    ".mode-tab-strip",
     ".command-counters",
+    ".command-counter-icon",
+    ".command-posture",
     ".command-priority",
     ".command-focus",
     ".command-response-board",
     ".command-bottom-grid",
     ".queue-kpi-strip",
+    ".table-controls-end",
+    ".active-filter-bar",
     ".filter-tabs button.selected",
     ".fleet-table-scroll",
     ".log-query-editor textarea",
@@ -307,5 +312,9 @@ test("unified design system keeps semantic indicators visible and preserves quer
     assert.ok(designSystem.includes(selector), `design-system.css defines ${selector}`);
   }
   assert.match(designSystem, /\.log-query-editor textarea[^{]*\{[^}]*color:\s*transparent/);
+
+  const usability = fs.readFileSync(path.join(srcDir, "console-usability.css"), "utf8");
+  assert.match(usability, /\.app-shell\s*\{\s*--target-size:\s*36px;\s*--control-height:\s*36px;/);
+  assert.match(usability, /@media\s*\(max-width:\s*960px\),\s*\(pointer:\s*coarse\)/);
 });
 

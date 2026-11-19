@@ -79,11 +79,43 @@ export function CommandCenterView({ summary, onOpen, onNavigate, refreshing = fa
     { key: "stale_collectors", title: "Collection gaps", empty: "No stale or unseen enabled collector records", icon: "link" },
     { key: "major_incidents", title: "Major response", empty: "No active major-incident command", icon: "incident" },
   ];
+  const postureSegments = counters
+    .map((counter) => ({ ...counter, total: count(summary, counter.key) ?? 0 }))
+    .filter((segment) => segment.total > 0);
+  const postureSum = postureSegments.reduce((sum, segment) => sum + segment.total, 0);
+  const allLoaded = counters.every((counter) => count(summary, counter.key) !== undefined);
   return <section className="command-center" aria-label="Operational command center" aria-busy={pending}>
     <div className="command-status"><span className="eyebrow">{!summary ? "Priorities not loaded" : summary.workspace_state === "active" ? "ATTENTION / NOW" : "RETAINED OPERATIONS"}</span><span aria-live="polite">{refreshing ? "Refreshing priorities · " : ""}As of <bdi className="technical-value" dir="ltr">{dateLabel(asOf, true)}</bdi></span></div>
-    <div className="command-counters">{counters.map((counter) => <button type="button" key={counter.key} className={`command-counter ${count(summary, counter.key) ? counter.tone : "quiet"}`} onClick={() => onNavigate(counter.view)} title={`Open ${counter.view}`}>
-      <span><Icon name={counter.icon} width="14" height="14" />{counter.label}</span><strong>{countLabel(summary, counter.key)}</strong>{count(summary, counter.key) === undefined && <small>{pending ? "Reading…" : "Unavailable"}</small>}
-    </button>)}</div>
+    <div className="command-counters">{counters.map((counter) => {
+      const value = count(summary, counter.key);
+      return <button type="button" key={counter.key} className={`command-counter ${value ? counter.tone : "quiet"}`} onClick={() => onNavigate(counter.view)} title={`Open ${counter.view}`}>
+        <span className="command-counter-label"><i className="command-counter-icon" aria-hidden="true"><Icon name={counter.icon} width="15" height="15" /></i>{counter.label}</span><strong>{countLabel(summary, counter.key)}</strong>
+        {value === undefined && <small>{pending ? "Reading…" : "Unavailable"}</small>}
+      </button>;
+    })}</div>
+    {summary && (postureSum > 0 || allLoaded) && (
+      <div className="command-posture" aria-hidden="true">
+        <div className={`command-posture-track ${postureSum === 0 ? "is-quiet" : ""}`}>
+          {postureSegments.map((segment) => (
+            <span
+              key={segment.key}
+              className={`command-posture-segment seg-${segment.key}`}
+              style={{ flexGrow: segment.total }}
+            />
+          ))}
+        </div>
+        {postureSum > 0 && (
+          <div className="command-posture-legend">
+            {postureSegments.map((segment) => (
+              <span key={segment.key}>
+                <i className={`seg-${segment.key}`} />
+                {segment.label} <b>{segment.total.toLocaleString()}</b>
+              </span>
+            ))}
+          </div>
+        )}
+      </div>
+    )}
     <div className="command-main-grid">
       <div className="command-priority">
         <header><div><span className="eyebrow">Next response</span><h2>{focus ? "Start with the highest priority fault" : count(summary, "priority_alerts") === undefined ? pending ? "Reading active fault records" : "Active fault records unavailable" : priority.total ? "Open the queue to review active faults" : "No active fault records"}</h2></div><button type="button" className="button subtle" onClick={() => onNavigate("alerts")}>Alert queue <Icon name="arrow" width="14" height="14" /></button></header>

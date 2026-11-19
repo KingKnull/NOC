@@ -1040,6 +1040,15 @@ function Workspace({
             <OperatorClock zone={clockZone} onChange={() => setClockZone(value => value === "UTC" ? "local" : "UTC")} />
             {operational && <OncallStatus key={authorityKey} base={base} site={active?.sites?.length ? active.sites.length === 1 ? active.sites[0] : null : ""} refreshKey={String(data?.cursor || "")} />}
             <button
+              type="button"
+              className="icon-button shortcut-trigger"
+              onClick={() => setShortcutHelp(true)}
+              aria-label="Open keyboard shortcut guide"
+              title="Keyboard shortcuts (?)"
+            >
+              <Icon name="keyboard" width="16" height="16" />
+            </button>
+            <button
               className="command-trigger"
               title="Search operations"
               onClick={() => setPalette(true)}
@@ -1056,7 +1065,7 @@ function Workspace({
               <div className="eyebrow">
                 {view === "overview"
                   ? "Operations / live workspace"
-                  : `Operations / ${heading}`}
+                  : `${modeFor(view)?.label || "Operations"} / ${heading}`}
               </div>
               <h1>
                 {heading}
@@ -1084,6 +1093,28 @@ function Workspace({
               )}
             </div>
           </div>
+          {(() => {
+            const currentMode = modeFor(view);
+            const siblingViews = currentMode ? visibleDestinations(currentMode.destinations, active) : [];
+            if (!currentMode || siblingViews.length <= 1) return null;
+            return (
+              <div className="mode-tab-strip" role="tablist" aria-label={`${currentMode.label} views`}>
+                {siblingViews.map((item) => (
+                  <button
+                    type="button"
+                    role="tab"
+                    key={item.id}
+                    className={`mode-tab ${view === item.id ? "active" : ""}`}
+                    aria-selected={view === item.id}
+                    onClick={() => setView(item.id)}
+                  >
+                    <Icon name={item.icon} width="14" height="14" />
+                    <span>{item.label}</span>
+                  </button>
+                ))}
+              </div>
+            );
+          })()}
           {config.training_data && (
             <div className="training-banner">
               <Icon name="terminal" />
@@ -1188,7 +1219,7 @@ function Workspace({
                         <div className={`stat-card ${kpi.tone || ""}`} key={kpi.label}>
                           <div className="stat-label">
                             <span>{kpi.label}</span>
-                            <Icon name={kpi.icon} />
+                            <i className="stat-icon-tile" aria-hidden="true"><Icon name={kpi.icon} width="15" height="15" /></i>
                           </div>
                           <strong>{kpi.value.toLocaleString()}</strong>
                           <div className="stat-note">
@@ -1384,36 +1415,59 @@ function Workspace({
                           </button>
                         ))}
                       </div>
-                      <label className="table-search">
-                        <Icon name="search" />
-                        <input
-                          ref={searchInput}
-                          value={search}
-                          onChange={(event) => setSearch(event.target.value)}
-                          placeholder={
-                            hasCollection
-                              ? "Search workspace records…"
-                              : "Filter loaded records…"
-                          }
-                          aria-label="Search operational records"
-                        />
-                        {search && <button type="button" className="table-search-clear" onClick={() => setSearch("")} aria-label="Clear search"><Icon name="close" width="12" height="12" /></button>}
-                        <kbd>/</kbd>
-                      </label>
+                      <div className="table-controls-end">
+                        <label className="sort-control"><span>Sort</span>
+                          <select value={sortKey} onChange={(event) => setSortKey(event.target.value as SortKey)} aria-label="Sort records">
+                            <option value="priority">Response priority</option>
+                            <option value="age">Oldest first</option>
+                            <option value="owner">Owner</option>
+                            <option value="updated">Recently updated</option>
+                            {collection === "alerts" && <option value="deadline">Acknowledgement deadline</option>}
+                            <option value="id">Record identifier</option>
+                          </select>
+                        </label>
+                        <label className="table-search">
+                          <Icon name="search" />
+                          <input
+                            ref={searchInput}
+                            value={search}
+                            onChange={(event) => setSearch(event.target.value)}
+                            placeholder={
+                              hasCollection
+                                ? "Search workspace records…"
+                                : "Filter loaded records…"
+                            }
+                            aria-label="Search operational records"
+                          />
+                          {search && <button type="button" className="table-search-clear" onClick={() => setSearch("")} aria-label="Clear search"><Icon name="close" width="12" height="12" /></button>}
+                          <kbd>/</kbd>
+                        </label>
+                      </div>
                     </div>
+                    {(filter !== "all" || search.trim() !== "") && (
+                      <div className="active-filter-bar" role="region" aria-label="Active queue filters">
+                        <span className="active-filter-label">Filtered by</span>
+                        {filter !== "all" && (
+                          <button type="button" className="filter-chip" onClick={() => setFilter("all")} aria-label={`Remove ${filter} filter`}>
+                            <span>{filter.replaceAll("-", " ").replaceAll("_", " ")}</span>
+                            <Icon name="close" width="11" height="11" />
+                          </button>
+                        )}
+                        {search.trim() !== "" && (
+                          <button type="button" className="filter-chip" onClick={() => setSearch("")} aria-label="Remove search query filter">
+                            <span>&ldquo;{search.trim().slice(0, 36)}&rdquo;</span>
+                            <Icon name="close" width="11" height="11" />
+                          </button>
+                        )}
+                        <button type="button" className="filter-reset-link" onClick={() => { setFilter("all"); setSearch(""); }}>
+                          Reset view
+                        </button>
+                      </div>
+                    )}
                     <div className="queue-tools">
+                      <span className="queue-tools-label" aria-hidden="true"><Icon name="layers" width="13" height="13" />Saved views</span>
                       <SavedQueueViews actorId={principal.id} member={active} state={consoleLocation.state} onRestore={(query) => { const restored = consoleLocation.restoreQuery(query); if (restored) setTriageSelection(new Map()); return restored; }} onMessage={setToast} />
                       <SharedQueueViews key={authorityKey} base={base} csrf={principal.csrf_token} member={active} state={consoleLocation.state} density={density} sites={[...new Set([...(active?.sites || []), ...data.assets.map((item) => item.site || "")].filter(Boolean))]} refreshKey={data.cursor} onRestore={(query, nextDensity) => { const restored = consoleLocation.restoreSharedQuery(query); if (restored) { setTriageSelection(new Map()); setDensity(nextDensity); } return restored; }} onMessage={setToast} />
-                      <label className="sort-control">Sort by
-                        <select value={sortKey} onChange={(event) => setSortKey(event.target.value as SortKey)} aria-label="Sort records">
-                          <option value="priority">Response priority</option>
-                          <option value="age">Oldest first</option>
-                          <option value="owner">Owner</option>
-                          <option value="updated">Recently updated</option>
-                          {collection === "alerts" && <option value="deadline">Acknowledgement deadline</option>}
-                          <option value="id">Record identifier</option>
-                        </select>
-                      </label>
                     </div>
                     {view === "alerts" && canWrite && <BulkAlertTriage
                       key={authorityKey} rows={[...triageSelection.values()]} base={base} csrf={principal.csrf_token}
