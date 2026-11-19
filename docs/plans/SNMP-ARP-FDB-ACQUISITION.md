@@ -82,5 +82,14 @@ continuation work; nothing here approves those outcomes.
    observed. The candidate UI is implemented (the
 reconciled-candidates section renders bindings with aging and preserved
 ambiguity under strict validators).
-2. **Estate qualification** — nothing here approves vendor estate, device or
+2. **Grouped endpoint view (next slice)** — aggregate the reconciled
+   candidates by identity (`ambiguity_group`) into endpoint groups behind
+   `GET /snmp/endpoint-groups?fresh_seconds=N`: one item per physical
+   identity carrying the union of its network addresses, every interface
+   binding with per-binding presence and verbatim clocks, and the group's
+   conservative presence (a group is recent only when its freshest binding
+   is recent; stale groups stay stale and can never establish live
+   presence). Presentation and routing contracts stay untouched; grouped
+   rows remain candidates.
+3. **Estate qualification** — nothing here approves vendor estate, device or
    production operation.
