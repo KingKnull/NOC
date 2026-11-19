@@ -31,8 +31,15 @@ func (s *Server) registerDiscoveryRoutes() {
 	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/discovery/runs/{id}", s.discoveryRunRead)
 }
 
+// discoveryTable bounds the tables sharing the discovery-style versioned
+// records workflow: native discovery, the approved SNMP workflow and link
+// claims (ADR-044).
+func discoveryTable(table string) bool {
+	return table == "discovery_plans" || table == "discovery_runs" || table == "snmp_plans" || table == "snmp_runs" || table == "link_claims"
+}
+
 func (t *Tx) discoveryGet(ctx context.Context, table, id string) (Object, error) {
-	if (table != "discovery_plans" && table != "discovery_runs") || !validID.MatchString(id) {
+	if !discoveryTable(table) || !validID.MatchString(id) {
 		return nil, ErrNotFound
 	}
 	if t.sql != nil {
@@ -58,7 +65,7 @@ func (t *Tx) discoveryGet(ctx context.Context, table, id string) (Object, error)
 }
 
 func (t *Tx) discoveryRows(ctx context.Context, table string) ([]Object, error) {
-	if table != "discovery_plans" && table != "discovery_runs" {
+	if !discoveryTable(table) {
 		return nil, ErrNotFound
 	}
 	result := []Object{}
@@ -90,7 +97,7 @@ func (t *Tx) discoveryRows(ctx context.Context, table string) ([]Object, error) 
 }
 
 func (t *Tx) discoveryPut(ctx context.Context, table string, row Object, expected int64) error {
-	if table != "discovery_plans" && table != "discovery_runs" || !validID.MatchString(Str(row, "id")) {
+	if !discoveryTable(table) || !validID.MatchString(Str(row, "id")) {
 		return ErrNotFound
 	}
 	row["workspace_id"], row["updated_at"], row["version"] = t.WS, Stamp(t.now), expected+1

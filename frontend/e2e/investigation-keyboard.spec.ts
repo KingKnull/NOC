@@ -1,3 +1,4 @@
+import { accountAction } from "./account-actions";
 import { expect, test, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
@@ -68,15 +69,14 @@ test("investigation keyboard deep link Escape falls back to the named current ta
   await expect(page.getByRole("region", { name: "assets records · scroll to view all columns", exact: true })).toBeFocused();
 });
 
-test("populated monitoring coverage remains readable in both themes and directions at enlarged text", async ({ page }) => {
+test("populated monitoring coverage remains readable in both themes at enlarged text", async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
   await installation(page, "assets", false, true);
   await page.locator(".table-scroll .record-link").press("Enter");
   await expect(page.locator(".coverage-total")).toContainText("2 / 2");
   await page.evaluate(() => document.documentElement.style.fontSize = "32px");
-  for (const direction of ["ltr", "rtl"]) for (const theme of ["dark", "light"]) {
-    if (await page.locator(".app-shell").getAttribute("dir") !== direction) await page.getByRole("button", { name: /Switch layout direction/ }).click();
-    if (!(await page.locator(".app-shell").getAttribute("class"))!.includes(`theme-${theme}`)) await page.getByRole("button", { name: /Switch theme/ }).click();
+  for (const direction of ["ltr"]) for (const theme of ["dark", "light"]) {
+    if (!(await page.locator(".app-shell").getAttribute("class"))!.includes(`theme-${theme}`)) await accountAction(page, /Switch theme/);
     await page.waitForTimeout(250);
     const address = page.getByRole("region", { name: "Management address · scroll to read", exact: true });
     const addressGeometry = await address.evaluate(node => {

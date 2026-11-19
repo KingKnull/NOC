@@ -135,6 +135,17 @@ export function ResponseCockpitView({ entity, context, editable, busy, actorId, 
   </section>;
 }
 
+function validResponseContext(data: unknown, expected: { workspaceId: string; entity: Entity; kind: "alerts" | "incidents" }): data is ResponseContext {
+  if (!data || typeof data !== "object") return false;
+  const context = data as Partial<ResponseContext>;
+  const object = (value: unknown): value is Record<string, unknown> => !!value && typeof value === "object" && !Array.isArray(value);
+  if (context.workspace_id !== expected.workspaceId || context.record_id !== expected.entity.id || context.record_version !== expected.entity.version || context.kind !== expected.kind || typeof context.workspace_state !== "string" || !Number.isFinite(Date.parse(context.as_of || "")) || !object(context.owner) || typeof context.owner.status !== "string" || typeof context.owner.name !== "string" || typeof context.can_assign !== "boolean" || typeof context.can_claim_self !== "boolean" || !object(context.eligible_members) || !Array.isArray(context.eligible_members.items) || !Number.isSafeInteger(context.eligible_members.limit) || typeof context.eligible_members.more_available !== "boolean" || !object(context.groups)) return false;
+  for (const group of Object.values(context.groups)) {
+    if (!object(group) || !Array.isArray(group.items) || !Number.isSafeInteger(group.total) || !Number.isSafeInteger(group.limit) || typeof group.more_available !== "boolean" || group.items.some(item => !object(item) || typeof item.id !== "string")) return false;
+  }
+  return Object.hasOwn(context.groups, "paging") && typeof context.measurement_note === "string";
+}
+
 export function ResponseCockpit({ entity, kind, base, authorityKey, refreshKey, ...props }: Omit<Props, "context"> & { kind: "alerts" | "incidents"; base: string; authorityKey: string; refreshKey: string }) {
   const [loaded, setLoaded] = useState<{ key: string; requestKey: string; data: ResponseContext } | null>(null);
   const [error, setError] = useState("");
@@ -144,7 +155,12 @@ export function ResponseCockpit({ entity, kind, base, authorityKey, refreshKey, 
   useEffect(() => { const timer = setInterval(() => { if (typeof document === "undefined" || document.visibilityState !== "hidden") setCycle((old) => old + 1); }, 30_000); return () => clearInterval(timer); }, [key]);
   useEffect(() => {
     const abort = new AbortController(); setError("");
-    request<ResponseContext>(`${base}/${kind}/${entity.id}/response`, { signal: abort.signal }).then((data) => { if (!abort.signal.aborted) setLoaded({ key, requestKey, data }); }).catch((cause: Error) => { if (!abort.signal.aborted) { if (cause instanceof APIError && [401, 403, 404].includes(cause.status)) setLoaded(null); setError(cause.message); } });
+    request<ResponseContext>(`${base}/${kind}/${entity.id}/response`, { signal: abort.signal }).then((data) => {
+      if (abort.signal.aborted) return;
+      const workspaceId = base.slice(base.lastIndexOf("/") + 1);
+      if (!validResponseContext(data, { workspaceId, entity, kind })) throw new Error("The returned response context is incomplete or does not match the current workspace record.");
+      setLoaded({ key, requestKey, data });
+    }).catch((cause: Error) => { if (!abort.signal.aborted) { if (cause instanceof APIError && [401, 403, 404].includes(cause.status)) setLoaded(null); setError(cause.message); } });
     return () => abort.abort();
   }, [base, key, entity.version, refreshKey, cycle]);
   const unavailable = error ? <section className="response-cockpit" role="alert"><h3>Response context unavailable</h3><p>{error}</p><button type="button" className="button" onClick={() => setCycle((old) => old + 1)}>Retry response context</button></section> : null;

@@ -4,32 +4,28 @@
      Keep the root size untouched so browser text preferences and zoom work. */
   --font-sans: "Inter", "Inter Fallback", "IBM Plex Sans Arabic", "Cairo", "Segoe UI", Arial, sans-serif;
   --font-mono: "JetBrains Mono", "JetBrains Mono Fallback", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
-  --font-arabic: "IBM Plex Sans Arabic", "Cairo", "Inter", "Inter Fallback", sans-serif;
-
-  /* Non-overlapping typographic scale (11px floor enforced by check-console-assets.mjs). */
-  --font-size-metadata: 0.6875rem; /* 11px */
-  --font-size-xs: 0.75rem;         /* 12px */
-  --font-size-sm: 0.8125rem;       /* 13px */
-  --font-size-base: 0.875rem;      /* 14px */
-  --font-size-md: 0.9375rem;       /* 15px */
-  --font-size-subsection: 1.0625rem; /* 17px */
-  --font-size-lg: 1.125rem;        /* 18px */
-  --font-size-xl: 1.25rem;         /* 20px */
-  --font-size-2xl: 1.5rem;         /* 24px */
-  --font-size-3xl: 1.875rem;       /* 30px */
-  --font-size-display: clamp(1.75rem, 2.5vw, 2.25rem); /* 28px–36px */
-  --font-size-kpi: clamp(1.75rem, 2.2vw, 2.25rem);     /* 28px–36px */
-
-  /* 10-foot NOC Operations Wallboard fluid scale. */
-  --font-size-wallboard-title: clamp(1.5rem, 2vw, 2.25rem);
-  --font-size-wallboard-panel: clamp(1rem, 1.2vw, 1.375rem);
-  --font-size-wallboard-kpi: clamp(2.25rem, 3.8vw, 4.25rem);
-  --font-size-wallboard-record: clamp(1.125rem, 1.35vw, 1.625rem);
-  --font-size-wallboard-body: clamp(0.875rem, 1vw, 1.125rem);
-
+  --font-arabic: "IBM Plex Sans Arabic", "Cairo", "Inter", sans-serif;
+  --font-size-metadata: 0.6875rem;
+  --font-size-xs: 0.75rem;
+  --font-size-sm: 0.8125rem;
+  --font-size-base: 0.8125rem;
+  --font-size-md: 0.875rem;
+  --font-size-subsection: 0.9375rem;
+  --font-size-lg: 1rem;
+  --font-size-xl: 1.125rem;
+  --font-size-2xl: 1.5rem;
+  --font-size-3xl: 1.875rem;
+  --font-size-display: 2.25rem;
+  --font-size-kpi: clamp(1.75rem, 2vw, 2.25rem);
+  --font-size-wallboard-kpi: clamp(3.5rem, 4.2vw, 5rem);
+  --font-size-wallboard-title: clamp(1.375rem, 1.6vw, 1.75rem);
+  --font-size-wallboard-meta: clamp(1rem, 1.1vw, 1.125rem);
   --tracking-normal: 0;
   --tracking-heading: -0.012em;
   --tracking-brand: 0.035em;
+  --tracking-label: 0.025em;
+  --space-type-heading: 0.375rem;
+  --space-type-section: 1rem;
   --font-weight-normal: 400;
   --font-weight-medium: 500;
   --font-weight-semibold: 600;
@@ -43,177 +39,160 @@
   --line-height-arabic-heading: 1.5;
   --line-height-arabic-table: 1.7;
 
-  /* Spacing, radius, layering, and layout geometry tokens. */
-  --space-1: 0.25rem;
-  --space-2: 0.5rem;
-  --space-3: 0.75rem;
-  --space-4: 1rem;
-  --space-5: 1.25rem;
-  --space-6: 1.5rem;
-  --space-8: 2rem;
-  --space-type-heading: 0.375rem;
-  --space-type-section: 1rem;
-
-  --radius-xs: 3px;
-  --radius-sm: 5px;
-  --radius-md: 8px;
-  --radius-lg: 10px;
-  --radius-pill: 999px;
-
-  --z-base: 1;
-  --z-sticky: 15;
-  --z-topbar: 20;
-  --z-backdrop: 30;
-  --z-sidebar: 40;
-  --z-drawer: 50;
-  --z-toast: 60;
-  --z-modal: 100;
-
-  --investigation-width: 420px;
-  --sidebar-width: 248px;
-  --control-height: 44px;
-  --control-height-compact: 32px;
-
-  /* Dark theme surfaces, borders, foregrounds, and semantic states (WCAG 2.2 AA/AAA). */
   --bg: #0b1015;
-  --surface-deep: #0d161d;
   --surface: #131c25;
-  --surface-raised: #18232e;
-  --hover: #1d2b36;
-  --active: #223440;
-  --border: #2a3845;
-  --border-strong: #62788c; /* >= 3.16:1 on --hover, 3.74:1 on --surface (WCAG 1.4.11) */
-
+  --surface-deep: #0d161d;
+  --hover: #19262f;
+  --border-subtle: #28343f;
+  --border-strong: #6a7c8c;
+  --border: var(--border-subtle);
   --text: #e4ebef;
   --subtle: #bbc6d0;
   --muted: #99a8b7;
-  --dim: #8fa0ae;
-
-  --accent: #72ddc5;
-  --accent-hover: #8ee9d3;
-  --on-accent: #071915;
-  --accent-muted: #16312b;
-  --accent-border: #2c6d5f;
-
-  --critical: #f08a9b;
-  --critical-bg: #2a1820;
-  --critical-border: #873d4c;
-
-  --major: #f0a068;
-  --major-bg: #291c13;
-  --major-border: #855028;
-
-  --warning: #e4ba6e;
-  --warning-bg: #261f13;
-  --warning-border: #7c6029;
-
-  --info: #7ab8f5;
-  --info-bg: #132233;
-  --info-border: #325e8c;
-
-  --success: #64d59a;
-  --success-bg: #132920;
-  --success-border: #2b6e4c;
-
-  --neutral-bg: #1c2732;
-  --neutral-border: #394a59;
-
-  --shadow-elevated: 0 14px 36px rgb(0 0 0 / 0.42);
-  --scrim: rgb(5 9 13 / 0.68);
-
-  /* Syntax highlighting, multi-series chart, and severity histogram tokens. */
-  --syntax-string: #76d4c2;
-  --syntax-operator: #c8aef2;
-  --syntax-keyword: #7ab8f5;
-  --syntax-marker: #d4aef5;
-
-  --chart-1: #72ddc5;
-  --chart-2: #7ab8f5;
-  --chart-3: #e4ba6e;
-  --chart-4: #d4aef5;
-  --chart-5: #f08a9b;
-
-  --hist-emergency: #c44a62;
-  --hist-alert: #d45b72;
-  --hist-critical: #e06d82;
-  --hist-error: #e89554;
-  --hist-warning: #e0bc5c;
-  --hist-notice: #54b89e;
-  --hist-info: #6298c8;
-  --hist-debug: #7d90a3;
-  --hist-unknown: #6b7d8f;
+  --dim: #899aa9;
+  --accent: #80caff;
+  --accent-fg: var(--accent);
+  --accent-bg: #142e43;
+  --accent-border: var(--accent);
+  --accent-fill: var(--accent);
+  --accent-hover: #adddff;
+  --on-accent: #0b1015;
+  --status-ok: #72ddb2;
+  --status-ok-fg: var(--status-ok);
+  --status-ok-bg: #142f26;
+  --status-ok-border: #508773;
+  --critical: #ff8c94;
+  --critical-fg: var(--critical);
+  --critical-bg: #391d27;
+  --critical-border: #c26375;
+  --high: #ffb17a;
+  --high-fg: var(--high);
+  --high-bg: #352418;
+  --high-border: #aa7448;
+  --warning: #e0b46d;
+  --warning-fg: var(--warning);
+  --warning-bg: #302717;
+  --warning-border: #9d803f;
+  --info: #94bdff;
+  --info-fg: var(--info);
+  --info-bg: #172c42;
+  --info-border: #608bb8;
+  --suppressed: #c5afff;
+  --suppressed-fg: var(--suppressed);
+  --suppressed-bg: #2a233f;
+  --suppressed-border: #9278b9;
+  --maintenance: var(--suppressed);
+  --neutral-fg: var(--subtle);
+  --neutral-bg: var(--surface-deep);
+  --neutral-border: var(--border-strong);
+  --shell: var(--surface-deep);
+  --backdrop: #03080cb3;
+  --shadow-color: #00000066;
+  --mask-solid: #000000;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-7: 28px;
+  --space-8: 32px;
+  --radius-xs: 3px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-pill: 999px;
+  --elevation-popover: 0 10px 24px var(--shadow-color);
+  --elevation-dialog: 0 24px 80px var(--shadow-color);
+  --elevation-drawer: 0 12px 40px var(--shadow-color);
+  --control-height: 36px;
+  --control-height-compact: 32px;
+  --target-size: 32px;
+  --syntax-key: #7dd3fc;
+  --syntax-operator: #fbbf24;
+  --syntax-value: #86efac;
+  --syntax-wildcard: #f472b6;
+  --syntax-invalid: #ff8c94;
+  --hist-bar: #38bdf8;
+  --hist-bar-error: #ff8c94;
+  --hist-bar-warn: #e0b46d;
+  --chart-1: #80caff;
+  --chart-2: #72ddb2;
+  --chart-3: #e0b46d;
+  --chart-4: #c5afff;
+  --chart-5: #ffb17a;
 }
 
-/* Light theme tokens apply at both document root and .app-shell scope. */
-:root.theme-light,
 .theme-light {
   color-scheme: light;
-  --bg: #f1f5f8;
-  --surface-deep: #e8eef3;
+  --bg: #f3f6f8;
   --surface: #ffffff;
-  --surface-raised: #f7fafc;
-  --hover: #e3ebf1;
-  --active: #d5e2eb;
-  --border: #c5d1dc;
-  --border-strong: #6b7d8e; /* >= 4.20:1 on --surface, 3.31:1 on --hover (WCAG 1.4.11) */
-
-  --text: #122029;
-  --subtle: #2e404d;
-  --muted: #4b5f6e;
-  --dim: #586c7b;
-
-  --accent: #067064;
-  --accent-hover: #055b51;
+  --surface-deep: #eef2f4;
+  --hover: #e3ebf0;
+  --border-subtle: #c8d3d9;
+  --border-strong: #70818e;
+  --text: #14212a;
+  --subtle: #30424d;
+  --muted: #536773;
+  --dim: #5b6b76;
+  --accent: #075e99;
+  --accent-bg: #e3effb;
+  --accent-fill: #086da9;
+  --accent-hover: #075c91;
   --on-accent: #ffffff;
-  --accent-muted: #e3f4f1;
-  --accent-border: #5daea3;
+  --status-ok: #146a49;
+  --status-ok-bg: #e0f3e9;
+  --status-ok-border: #54846c;
+  --critical: #b42337;
+  --critical-bg: #fde6ea;
+  --critical-border: #be5b6b;
+  --high: #a34513;
+  --high-bg: #fff0e5;
+  --high-border: #b57544;
+  --warning: #805408;
+  --warning-bg: #fff3d8;
+  --warning-border: #9b7a30;
+  --info: #155fa0;
+  --info-bg: #e6f0fd;
+  --info-border: #6584a7;
+  --suppressed: #7045a1;
+  --suppressed-bg: #f1eafb;
+  --suppressed-border: #9275ae;
+  --shadow-color: #18334d26;
+  --syntax-key: #075e99;
+  --syntax-operator: #805408;
+  --syntax-value: #146a49;
+  --syntax-wildcard: #7045a1;
+  --syntax-invalid: #b42337;
+  --hist-bar: #075e99;
+  --hist-bar-error: #b42337;
+  --hist-bar-warn: #805408;
+  --chart-1: #075e99;
+  --chart-2: #146a49;
+  --chart-3: #805408;
+  --chart-4: #7045a1;
+  --chart-5: #a34513;
+}
 
-  --critical: #b0253c;
-  --critical-bg: #fdedf0;
-  --critical-border: #dfa0ac;
-
-  --major: #9e470c;
-  --major-bg: #fef2e8;
-  --major-border: #e0b08a;
-
-  --warning: #875908;
-  --warning-bg: #fdf5e4;
-  --warning-border: #dcc082;
-
-  --info: #16599e;
-  --info-bg: #eaf3fc;
-  --info-border: #96bee6;
-
-  --success: #136e42;
-  --success-bg: #e7f6ee;
-  --success-border: #8ac9a8;
-
-  --neutral-bg: #e8eef3;
-  --neutral-border: #b6c5d2;
-
-  --shadow-elevated: 0 14px 34px rgb(15 28 38 / 0.16);
-  --scrim: rgb(15 28 38 / 0.45);
-
-  --syntax-string: #0a6e61;
-  --syntax-operator: #673ab7;
-  --syntax-keyword: #16599e;
-  --syntax-marker: #7b3fc4;
-
-  --chart-1: #087a6d;
-  --chart-2: #16599e;
-  --chart-3: #9e5a08;
-  --chart-4: #7b3fc4;
-  --chart-5: #b82943;
-
-  --hist-emergency: #9e1c34;
-  --hist-alert: #b82943;
-  --hist-critical: #cf3a55;
-  --hist-error: #bf5613;
-  --hist-warning: #9e6c08;
-  --hist-notice: #0f7a64;
-  --hist-info: #1f66ad;
-  --hist-debug: #54687a;
-  --hist-unknown: #647788;
+/* Recompute aliases at theme boundaries rather than inheriting resolved dark colors. */
+:root, .theme-light, .theme-dark {
+  --border: var(--border-subtle);
+  --accent-fg: var(--accent);
+  --accent-border: var(--accent);
+  --status-ok-fg: var(--status-ok);
+  --critical-fg: var(--critical);
+  --high-fg: var(--high);
+  --warning-fg: var(--warning);
+  --info-fg: var(--info);
+  --suppressed-fg: var(--suppressed);
+  --maintenance: var(--suppressed);
+  --neutral-fg: var(--subtle);
+  --neutral-bg: var(--surface-deep);
+  --neutral-border: var(--border-strong);
+  --shell: var(--surface-deep);
+  --elevation-popover: 0 10px 24px var(--shadow-color);
+  --elevation-dialog: 0 24px 80px var(--shadow-color);
+  --elevation-drawer: 0 12px 40px var(--shadow-color);
 }
 
 /* Recompute semantic shorthand tokens at explicit language boundaries.
@@ -224,8 +203,7 @@
   --line-height-title: var(--line-height-heading);
   --line-height-data: var(--line-height-table);
   --line-height-detail: var(--line-height-metadata);
-
-  /* Semantic roles shared by every console module. */
+  /* Semantic roles, shared by every module. */
   --type-display: var(--font-weight-semibold) var(--font-size-display)/var(--line-height-title) var(--font-ui);
   --type-page-title: var(--font-weight-semibold) var(--font-size-2xl)/var(--line-height-title) var(--font-ui);
   --type-section-title: var(--font-weight-semibold) var(--font-size-xl)/var(--line-height-title) var(--font-ui);
@@ -238,22 +216,14 @@
   --type-table-header: var(--font-weight-semibold) var(--font-size-xs)/var(--line-height-data) var(--font-ui);
   --type-secondary: var(--font-weight-normal) var(--font-size-xs)/var(--line-height-ui) var(--font-ui);
   --type-metadata: var(--font-weight-medium) var(--font-size-metadata)/var(--line-height-detail) var(--font-ui);
-  --type-button: var(--font-weight-semibold) var(--font-size-xs)/var(--line-height-ui) var(--font-ui);
+  --type-button: var(--font-weight-medium) var(--font-size-sm)/var(--line-height-ui) var(--font-ui);
   --type-kpi: var(--font-weight-semibold) var(--font-size-kpi)/var(--line-height-title) var(--font-mono);
   --type-metric: var(--font-weight-semibold) var(--font-size-2xl)/var(--line-height-title) var(--font-mono);
   --type-code: var(--font-weight-normal) var(--font-size-xs)/var(--line-height-code) var(--font-mono);
 
-  /* Wallboard 10-foot viewing roles. */
-  --type-wallboard-title: var(--font-weight-semibold) var(--font-size-wallboard-title)/var(--line-height-title) var(--font-ui);
-  --type-wallboard-panel: var(--font-weight-semibold) var(--font-size-wallboard-panel)/var(--line-height-title) var(--font-ui);
-  --type-wallboard-kpi: var(--font-weight-bold) var(--font-size-wallboard-kpi)/var(--line-height-title) var(--font-mono);
-  --type-wallboard-record: var(--font-weight-semibold) var(--font-size-wallboard-record)/var(--line-height-data) var(--font-ui);
-  --type-wallboard-body: var(--font-weight-normal) var(--font-size-wallboard-body)/var(--line-height-ui) var(--font-ui);
-
-  /* Compatibility aliases. */
+  /* Compatibility aliases: extend the existing architecture, do not fork it. */
   --font: var(--font-ui);
   --mono: var(--font-mono);
-  --text-muted: var(--muted);
   --text-xs: var(--font-size-xs);
   --text-sm: var(--font-size-sm);
   --text-md: var(--font-size-base);
@@ -261,7 +231,6 @@
   --text-xl: var(--font-size-xl);
   --text-2xl: var(--font-size-3xl);
 }
-
 [lang|="ar"] {
   --font-ui: var(--font-arabic);
   --line-height-ui: var(--line-height-arabic-body);

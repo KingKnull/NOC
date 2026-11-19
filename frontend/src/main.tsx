@@ -1,39 +1,20 @@
-import React from "react";
-import ReactDOM from "react-dom/client";
-
-/* Authoritative CSS cascade order:
-   1. tokens.css + fonts.css + base shell styles (styles.css)
-   2. Feature workspace modules
-   3. Centralized semantic typography (typography.css)
-   4. Accessibility, focus, touch-target, density & design-system rules */
-import "./styles.css";
-import "./metric-explorer.css";
-import "./command-palette.css";
-import "./dashboard-workspace.css";
-import "./discovery.css";
-import "./sentinel.css";
-import "./flow-investigation.css";
-import "./network-investigation.css";
-import "./log-intelligence.css";
-import "./operator-exploration.css";
-import "./operations-wallboard.css";
-import "./topology.css";
-import "./typography.css";
-import "./console-usability.css";
-import "./design-system.css";
-
+import "./console.css";
+import { StrictMode } from "react";
+import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import { ErrorBoundary } from "./ErrorBoundary";
-import { readInitialDirection, readInitialTheme, readInitialTimezone, syncDocumentPreferences } from "./consolePreferences";
 
-// Apply stored or OS-preferred theme, direction, and clock mode immediately before first paint.
-readInitialTimezone();
-syncDocumentPreferences(readInitialTheme(), readInitialDirection());
+// Apply the saved or system theme before the first React paint, including login.
+let initialTheme: string | null = null;
+try { initialTheme = localStorage.getItem("aether-atlas:theme"); } catch { /* Browser setting unavailable. */ }
+const light = initialTheme === "light" || (initialTheme !== "dark" && matchMedia("(prefers-color-scheme: light)").matches);
+document.documentElement.classList.add(light ? "theme-light" : "theme-dark");
+document.querySelector('meta[name="theme-color"]')?.setAttribute("content", getComputedStyle(document.documentElement).getPropertyValue("--bg").trim());
 
-ReactDOM.createRoot(document.getElementById("root")!).render(
-  <React.StrictMode>
+createRoot(document.getElementById("root")!).render(
+  <StrictMode>
     <ErrorBoundary label="AETHER ATLAS console">
       <App />
     </ErrorBoundary>
-  </React.StrictMode>,
+  </StrictMode>,
 );

@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { request, type AuthConfig, type User } from "./api";
 import { PRODUCT_DESCRIPTOR, PRODUCT_NAME } from "./brand";
-import type { DirectionMode, ThemeMode } from "./consolePreferences";
+import type { ThemeMode } from "./consolePreferences";
 import { Icon } from "./icons";
 
 export function Brand() {
@@ -32,17 +32,13 @@ export function LoginScreen({
   config,
   onLogin,
   theme,
-  direction,
   onToggleTheme,
-  onToggleDirection,
   sessionNotice,
 }: {
   config: AuthConfig;
   onLogin: (user: User) => void;
   theme: ThemeMode;
-  direction: DirectionMode;
   onToggleTheme: () => void;
-  onToggleDirection: () => void;
   sessionNotice?: string;
 }) {
   const [error, setError] = useState("");
@@ -71,7 +67,7 @@ export function LoginScreen({
   }
 
   return (
-    <main className={`login-page theme-${theme}`} dir={direction}>
+    <main className={`login-page theme-${theme}`} dir="ltr">
       <section className="login-form">
         <div className="login-preferences">
           <button
@@ -79,20 +75,10 @@ export function LoginScreen({
             className="preference-button"
             aria-pressed={theme === "light"}
             onClick={onToggleTheme}
-            aria-label={`Theme: ${theme === "dark" ? "Dark" : "Light"}. Switch theme`}
+            aria-label={`${theme === "dark" ? "Light" : "Dark"}. Switch theme`}
             title={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}
           >
-            Theme: {theme === "dark" ? "Dark" : "Light"}
-          </button>
-          <button
-            type="button"
-            className="preference-button"
-            aria-pressed={direction === "rtl"}
-            onClick={onToggleDirection}
-            aria-label={`Direction: ${direction.toUpperCase()}. Switch layout direction`}
-            title="Toggle layout direction"
-          >
-            Dir: {direction.toUpperCase()}
+            {theme === "dark" ? "Light" : "Dark"} theme
           </button>
         </div>
         <Brand />

@@ -69,7 +69,7 @@ func fixtureResult(t *testing.T, identity Identity, id string, frames, padding i
 	o := neighborcapture.Options{Profile: identity.Profile, ProfileHash: identity.ProfileHash, BatchID: id, Binding: identity.Binding, Duration: time.Second, MaxFrames: 100, MaxBytes: neighborcapture.MaxCaptureBytes, MaxFrameBytes: neighborcapture.MaxEthernetFrameBytes}
 	end := time.Now().UTC()
 	received := end.Add(-100 * time.Millisecond)
-	r := neighborcapture.Result{StartedAt: end.Add(-500 * time.Millisecond), EndedAt: end, Frames: []neighborcapture.FrameEvidence{}, Batch: topology.Batch{SchemaVersion: 1, BatchID: id, ProfileHash: identity.ProfileHash, ObservedAt: end, Complete: false, Observations: []topology.Observation{}}, Stats: neighborcapture.Stats{StopReason: "duration"}}
+	r := neighborcapture.Result{StartedAt: end.Add(-500 * time.Millisecond), EndedAt: end, Frames: []neighborcapture.FrameEvidence{}, Batch: topology.Batch{SchemaVersion: 1, BatchID: id, ProfileHash: identity.ProfileHash, ObservedAt: end, Complete: false, Observations: []topology.Observation{}}, Stats: neighborcapture.Stats{SocketAccounting: neighborcapture.SocketAccountingUnknown, SocketAccountReason: "reader_unavailable", StopReason: "duration"}}
 	for n := 0; n < frames; n++ {
 		raw := rawFrame(n+1, padding)
 		p, err := neighborcapture.Parse(raw, identity.Binding)
@@ -549,6 +549,224 @@ func TestLimitedPendingValidatesCompleteArchiveAndSortedCensus(t *testing.T) {
 			}
 			if preserved, err := os.ReadFile(path); err != nil || !bytes.Equal(preserved, damaged) {
 				t.Fatal("inspection removed corrupt evidence", err)
+			}
+		})
+	}
+}
+
+func fixtureKernel(result neighborcapture.Result, state string, received, dropped uint64) *neighborcapture.KernelStats {
+	k := &neighborcapture.KernelStats{SchemaVersion: 1, State: state, CounterBits: 32, WindowStartedAt: result.StartedAt, WindowEndedAt: result.EndedAt, ReceiveBufferBytes: 262144}
+	switch state {
+	case "measured":
+		k.Received, k.Dropped = &received, &dropped
+	case "unsupported":
+		k.Reason = "packet_statistics_unsupported"
+	case "unavailable":
+		k.Reason = "packet_statistics_read_failed"
+	}
+	return k
+}
+
+func TestMixedKernelLegacyRestartExactRetryAndRetainedSummary(t *testing.T) {
+	var attempts atomic.Int32
+	var expectedMu sync.RWMutex
+	expected := map[string][]byte{}
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, request *http.Request) {
+		wire, err := io.ReadAll(request.Body)
+		var batch topology.Batch
+		decodeErr := json.Unmarshal(wire, &batch)
+		expectedMu.RLock()
+		expectedWire := expected[batch.BatchID]
+		expectedMu.RUnlock()
+		if err != nil || decodeErr != nil || !bytes.Equal(wire, expectedWire) || strings.Contains(string(wire), `"kernel"`) {
+			t.Error("kernel summary changed existing normalized wire bytes", err)
+		}
+		if attempts.Add(1) == 1 {
+			conn, _, err := w.(http.Hijacker).Hijack()
+			if err != nil {
+				t.Error(err)
+				return
+			}
+			_ = conn.Close()
+			return
+		}
+		writeReceipt(w, wire)
+	}))
+	defer server.Close()
+	identity := fixtureIdentity(server.URL)
+	s, opts := openFixtureSpool(t, identity, 10, 8<<20)
+	originals := map[string][]byte{}
+	for n, state := range []string{"legacy", "measured", "unsupported"} {
+		id := fmt.Sprintf("70000000-0000-4000-8000-%012d", n+1)
+		o, result := fixtureResult(t, identity, id, 1, 128)
+		if state != "legacy" {
+			// Drop and receive samples have independent uint32 wrap, so their
+			// relationship is deliberately not inferred from numerical order.
+			result.Stats.Kernel = fixtureKernel(result, state, 5, 9)
+		}
+		record, err := s.Enqueue(o, result)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if state == "legacy" && bytes.Contains(record.OriginalCapture, []byte(`"kernel"`)) {
+			t.Fatal("legacy original was rewritten with accounting")
+		}
+		expectedMu.Lock()
+		expected[id] = append([]byte(nil), record.WirePayload...)
+		expectedMu.Unlock()
+		originals[id], err = os.ReadFile(filepath.Join(opts.Directory, id+".record"))
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	sender, err := NewSender(tlsDestination(t, server), identity)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer sender.Close()
+	if status, err := sender.Deliver(context.Background(), s, 10); !errors.Is(err, ErrUnconfirmed) || status.Confirmed != 0 || status.Pending != 3 {
+		t.Fatal("ambiguous mixed delivery lost an original", status, err)
+	}
+	if err = s.Close(); err != nil {
+		t.Fatal(err)
+	}
+	s, err = OpenSpool(opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	if status, err := sender.Deliver(context.Background(), s, 10); err != nil || status.Confirmed != 3 || status.Pending != 0 {
+		t.Fatal("mixed originals could not retry exact bytes", status, err)
+	}
+	stats, err := s.Stats()
+	k := stats.KernelAccounting
+	if err != nil || stats.Acknowledged != 3 || k.Scope != "retained_local_captures" || k.CounterSemantics != "observed_uint32_modulo_socket_samples_may_wrap" || k.MeasuredRecords != 1 || k.UnsupportedRecords != 1 || k.LegacyUnknownRecords != 1 || k.UnavailableRecords != 0 || k.MeasuredSocketReceived != 5 || k.MeasuredSocketDropped != 9 {
+		t.Fatal("retained accounting reclassified unknown or lost modulo samples", stats, err)
+	}
+	for id, before := range originals {
+		after, err := os.ReadFile(filepath.Join(opts.Directory, id+".record"))
+		if err != nil || !bytes.Equal(before, after) {
+			t.Fatal("restart/ack changed exact legacy or kernel original", id, err)
+		}
+	}
+	receipts := map[string][]byte{}
+	for id := range originals {
+		receipts[id], err = os.ReadFile(filepath.Join(opts.Directory, id+".receipt"))
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err = s.Close(); err != nil {
+		t.Fatal(err)
+	}
+	s, err = OpenSpool(opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	for id, before := range receipts {
+		after, err := os.ReadFile(filepath.Join(opts.Directory, id+".receipt"))
+		if err != nil || !bytes.Equal(before, after) {
+			t.Fatal("kernel status/restart changed exact receiver receipt", id, err)
+		}
+	}
+	if restarted, err := s.Stats(); err != nil || restarted.KernelAccounting != k || restarted.Acknowledged != 3 {
+		t.Fatal("acknowledged accounting was not durable", restarted, err)
+	}
+}
+
+func TestKernelSummaryUsesUint64AndRetainedRecordQuota(t *testing.T) {
+	identity := fixtureIdentity("https://atlas.example")
+	s, _ := openFixtureSpool(t, identity, 25, 8<<20)
+	const sample = uint64(1<<32 - 1)
+	for n := 1; n <= 25; n++ {
+		id := fmt.Sprintf("71000000-0000-4000-8000-%012d", n)
+		o, result := fixtureResult(t, identity, id, 0, 0)
+		result.Stats.Kernel = fixtureKernel(result, "measured", sample, sample)
+		if _, err := s.Enqueue(o, result); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for n := 0; n < 2; n++ {
+		pending, err := s.Pending(1)
+		if err != nil || len(pending) != 1 || pending[0].BatchID != "71000000-0000-4000-8000-000000000001" {
+			t.Fatal("bounded pending prefix changed", err)
+		}
+		stats, err := s.Stats()
+		if err != nil || stats.Records != 25 || stats.Pending != 25 || stats.KernelAccounting.MeasuredRecords != 25 || stats.KernelAccounting.MeasuredSocketReceived != 25*sample || stats.KernelAccounting.MeasuredSocketDropped != 25*sample {
+			t.Fatal("summary overflowed uint32, hid later records or double counted rescan", stats, err)
+		}
+	}
+	o, result := fixtureResult(t, identity, "71000000-0000-4000-8000-000000000026", 0, 0)
+	result.Stats.Kernel = fixtureKernel(result, "measured", sample, sample)
+	if _, err := s.Enqueue(o, result); !errors.Is(err, ErrCapacity) {
+		t.Fatal("accounting increment bypassed retained record quota", err)
+	}
+}
+
+func TestInvalidKernelOriginalEnqueueAndRecomputedHashTamperDenied(t *testing.T) {
+	cases := map[string]func(*neighborcapture.KernelStats){
+		"failed-unavailable-original": func(k *neighborcapture.KernelStats) {
+			k.State = "unavailable"
+			k.Received = nil
+			k.Dropped = nil
+			k.Reason = "packet_statistics_read_failed"
+		},
+		"missing-measured-counter": func(k *neighborcapture.KernelStats) { k.Dropped = nil },
+		"uint32-overflow":          func(k *neighborcapture.KernelStats) { overflow := uint64(1 << 32); k.Received = &overflow },
+		"unsupported-with-counters": func(k *neighborcapture.KernelStats) {
+			k.State = "unsupported"
+			k.Reason = "packet_statistics_unsupported"
+		},
+		"untrusted-reason": func(k *neighborcapture.KernelStats) { k.Reason = "untrusted secret external socket error" },
+		"changed-window":   func(k *neighborcapture.KernelStats) { k.WindowEndedAt = k.WindowStartedAt.Add(time.Hour) },
+	}
+	for name, damage := range cases {
+		t.Run(name, func(t *testing.T) {
+			identity := fixtureIdentity("https://atlas.example")
+			s, opts := openFixtureSpool(t, identity, 10, 8<<20)
+			o, result := fixtureResult(t, identity, "72000000-0000-4000-8000-000000000001", 1, 128)
+			result.Stats.Kernel = fixtureKernel(result, "measured", 10, 2)
+			record, err := s.Enqueue(o, result)
+			if err != nil {
+				t.Fatal(err)
+			}
+			damage(result.Stats.Kernel)
+			if _, err := s.Enqueue(o, result); !errors.Is(err, ErrIntegrity) {
+				t.Fatal("invalid accounting capture gained enqueue authority", err)
+			}
+			// Recompute all local hashes to prove the semantic original
+			// validator, rather than only a stale digest, refuses this state.
+			record.OriginalCapture, err = json.Marshal(result)
+			if err != nil {
+				t.Fatal(err)
+			}
+			record.OriginalSHA256 = evidence.Hash(record.OriginalCapture)
+			raw, err := json.Marshal(record)
+			if err != nil {
+				t.Fatal(err)
+			}
+			path := filepath.Join(opts.Directory, record.BatchID+".record")
+			if err = os.WriteFile(path, raw, 0600); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := s.Stats(); !errors.Is(err, ErrIntegrity) {
+				t.Fatal("recomputed hash bypassed accounting validation", err)
+			}
+			if pending, err := s.Pending(1); !errors.Is(err, ErrIntegrity) || len(pending) != 0 {
+				t.Fatal("invalid accounting original reached delivery", err)
+			}
+			if err = s.Close(); err != nil {
+				t.Fatal(err)
+			}
+			if reopened, err := OpenSpool(opts); !errors.Is(err, ErrIntegrity) {
+				if reopened != nil {
+					_ = reopened.Close()
+				}
+				t.Fatal("restart accepted semantically invalid accounting", err)
+			}
+			if preserved, err := os.ReadFile(path); err != nil || !bytes.Equal(preserved, raw) {
+				t.Fatal("invalid original was erased during denial", err)
 			}
 		})
 	}

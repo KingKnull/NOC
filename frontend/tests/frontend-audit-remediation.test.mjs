@@ -208,22 +208,18 @@ test("UI components expose compliant combobox, sort buttons, OIDC/dev auth label
       config: { mode: "local", development: false, training_data: false, version: "1.0.0", login_url: "" },
       onLogin() {},
       theme: "light",
-      direction: "rtl",
       onToggleTheme() {},
-      onToggleDirection() {},
     }),
   );
   assert.doesNotMatch(prodLogin, /Development credentials/);
-  assert.match(prodLogin, /class="login-page theme-light" dir="rtl"/);
+  assert.match(prodLogin, /class="login-page theme-light" dir="ltr"/);
 
   const oidcLogin = renderToStaticMarkup(
     createElement(LoginScreen, {
       config: { mode: "oidc", development: false, training_data: false, version: "1.0.0", login_url: "/auth/oidc" },
       onLogin() {},
       theme: "dark",
-      direction: "ltr",
       onToggleTheme() {},
-      onToggleDirection() {},
     }),
   );
   assert.match(oidcLogin, /Sign in with identity provider \(OIDC\)/);
@@ -244,14 +240,14 @@ test("all stylesheets keep color hex literals inside tokens.css and meet WCAG 2.
   const tokens = fs.readFileSync(path.join(srcDir, "tokens.css"), "utf8");
   const parseBlock = (section) =>
     Object.fromEntries([...section.matchAll(/(--[\w-]+):\s*(#[0-9a-fA-F]{6})\b/g)].map((m) => [m[1], m[2]]));
-  const [darkSection, lightSection] = tokens.split(".theme-light,");
+  const [darkSection, lightSection] = tokens.split(".theme-light {");
   const dark = parseBlock(darkSection);
-  const light = parseBlock(lightSection);
+  const light = { ...dark, ...parseBlock(lightSection) };
 
   const lum = (hex) => {
     const channels = [1, 3, 5].map((i) => {
       const c = parseInt(hex.slice(i, i + 2), 16) / 255;
-      return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+      return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
     });
     return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
   };
@@ -264,7 +260,7 @@ test("all stylesheets keep color hex literals inside tokens.css and meet WCAG 2.
     ["dark", dark],
     ["light", light],
   ]) {
-    for (const fg of ["--text", "--subtle", "--muted", "--dim", "--accent", "--critical", "--warning", "--success", "--info"]) {
+    for (const fg of ["--text", "--subtle", "--muted", "--dim", "--accent", "--critical", "--warning", "--status-ok", "--info"]) {
       for (const bg of ["--bg", "--surface", "--surface-deep"]) {
         assert.ok(
           ratio(palette[fg], palette[bg]) >= 4.5,
@@ -272,7 +268,8 @@ test("all stylesheets keep color hex literals inside tokens.css and meet WCAG 2.
         );
       }
     }
-    assert.ok(ratio(palette["--on-accent"], palette["--accent"]) >= 4.5, `${mode} --on-accent on --accent >= 4.5:1`);
+    const accentFill = palette["--accent-fill"] || palette["--accent"];
+    assert.ok(ratio(palette["--on-accent"], accentFill) >= 4.5, `${mode} --on-accent on --accent-fill >= 4.5:1`);
     assert.ok(ratio(palette["--border-strong"], palette["--surface"]) >= 3.0, `${mode} --border-strong >= 3:1`);
   }
 });

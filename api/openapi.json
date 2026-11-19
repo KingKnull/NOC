@@ -22541,6 +22541,466 @@
         }
       }
     },
+    "/api/v1/workspaces/{ws}/link-claims": {
+      "get": {
+        "operationId": "listLinkClaims",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "description": "Current read authority lists at most 100 retained link claims (kind/state filters optional) with conflict annotation computed over active claims: disagreeing assertions surface each other and are never merged or silently resolved. Absence of claims cannot establish absence of links. No network work.",
+        "parameters": [
+          {
+            "name": "ws",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "cable",
+                "circuit"
+              ]
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "active",
+                "retracted"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Scoped retained result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LinkClaimList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid bounded claim or reason",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role/origin/CSRF denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unavailable under current workspace authority",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Changed idempotency content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Current version conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Retained claim capacity full; prior evidence preserved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Dependency failure; inspect retained state before repeating",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Installation recovery quarantine or inactive workspace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "createLinkClaim",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "description": "Current engineer authority records one source assertion of a cable or circuit between exactly two distinct interface endpoints with verbatim observed_at and mandatory provenance (manual, or a named run/observer reference). Required reason and Idempotency-Key; same body/key returns the retained claim without re-publishing. Conflicts with existing active claims surface on the response. No discovery or inference.",
+        "parameters": [
+          {
+            "name": "ws",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Scoped retained result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LinkClaim"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid bounded claim or reason",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role/origin/CSRF denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unavailable under current workspace authority",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Changed idempotency content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Current version conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Retained claim capacity full; prior evidence preserved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Dependency failure; inspect retained state before repeating",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Installation recovery quarantine or inactive workspace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LinkClaimProposal"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{ws}/link-claims/{id}/retract": {
+      "post": {
+        "operationId": "retractLinkClaim",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "description": "Current engineer authority retracts one active claim with exact If-Match version and reason. Retraction resolves conflicts the claim took part in; retracted claims are retained as provenance history and never deleted.",
+        "parameters": [
+          {
+            "name": "ws",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]*$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Scoped retained result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LinkClaim"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid bounded claim or reason",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role/origin/CSRF denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unavailable under current workspace authority",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Changed idempotency content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Current version conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Retained claim capacity full; prior evidence preserved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Dependency failure; inspect retained state before repeating",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Installation recovery quarantine or inactive workspace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LinkClaimReason"
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/workspaces/{ws}/sentinel": {
       "get": {
         "operationId": "sentinelList",
@@ -30138,6 +30598,370 @@
         }
       }
     },
+    "/api/v1/workspaces/{ws}/topology/history/snapshots": {
+      "get": {
+        "operationId": "topologyHistorySnapshots",
+        "description": "Origin-gated retained publication snapshots for the current requester and history authority. Current workspace/session/role/site authorization and source visibility apply on every page; hidden-site-only publications are filtered before limit with no hidden timestamps, counts or cursors. Keyset pages are bounded and ordered by descending publication revision; signed10-minute cursors are actor, workspace, authority and query bound and expire. Direct snapshot lookup and paging never grant retained revoked or disabled evidence any live ingest authority.",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "ws",
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true
+          },
+          {
+            "name": "site",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            },
+            "required": false
+          },
+          {
+            "name": "connector_id",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": false
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            },
+            "required": false
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 4096,
+              "description": "Opaque HMAC descriptor; actor/workspace/current role/sites/query/source authority/topology mutation revision/fixed as_of and10minute expiry. Restart invalidates descriptors."
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Scoped successful operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TopologyHistorySnapshotPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid exact input/query/cursor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Current role/site/origin or independent-review refusal",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource unavailable under current scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Exact request bytes/key conflict or changed topology authority/revision",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Fixed-time generation expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Current profile/version/source authority changed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Bounded request exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Retained write capacity reached; originals/history preserved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Dependency or transaction failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{ws}/topology/history/compare": {
+      "get": {
+        "operationId": "topologyHistoryCompare",
+        "description": "Separate history-authority comparison of two authorized snapshots by stable profile/source-row keys, paginated by bounded data offset. Classifies exact material observation change, provenance-only evidence refresh, rows no longer selected and additions; preserves and references raw originals without rewriting them. Counts include currently authorized observations only; ordering is by publication revision with recorded-time limits. Missing selected rows, TTL zero, age and incomplete batches do not prove physical link removal, device failure or neighbor absence. Stale or tampered cursors fail closed.",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "ws",
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true
+          },
+          {
+            "name": "from_snapshot_id",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true
+          },
+          {
+            "name": "to_snapshot_id",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true
+          },
+          {
+            "name": "site",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            },
+            "required": false
+          },
+          {
+            "name": "connector_id",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": false
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            },
+            "required": false
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 4096,
+              "description": "Opaque HMAC descriptor; actor/workspace/current role/sites/query/source authority/topology mutation revision/fixed as_of and10minute expiry. Restart invalidates descriptors."
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Scoped successful operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TopologyHistoryComparePage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid exact input/query/cursor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Current role/site/origin or independent-review refusal",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource unavailable under current scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Exact request bytes/key conflict or changed topology authority/revision",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Fixed-time generation expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Current profile/version/source authority changed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Bounded request exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Retained write capacity reached; originals/history preserved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Dependency or transaction failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/ingest/{connector}/neighbors": {
       "post": {
         "operationId": "ingestNeighbors",
@@ -30276,6 +31100,1579 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/TopologyBatch"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{ws}/snmp/credentials": {
+      "get": {
+        "operationId": "snmpCredentials",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "description": "List at most 16 provisioned credential references and public kinds. Secrets are never returned; requests never carry them.",
+        "parameters": [
+          {
+            "name": "ws",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Scoped retained result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SnmpCredentialList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid bounded plan, config or reason",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role/origin/CSRF or self-approval denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unavailable under current workspace/site/audience authority",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Changed idempotency content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Current version, approval, expiry, connector, binding or lease conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Retained plan/run capacity full; prior evidence preserved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Dependency failure; inspect retained state before repeating a collection",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Installation recovery quarantine or inactive workspace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{ws}/snmp/plans": {
+      "get": {
+        "operationId": "snmpPlans",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "description": "List at most 50 current-authority visible retained plans; no network work.",
+        "parameters": [
+          {
+            "name": "ws",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Scoped retained result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SnmpPlanList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid bounded plan, config or reason",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role/origin/CSRF or self-approval denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unavailable under current workspace/site/audience authority",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Changed idempotency content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Current version, approval, expiry, connector, binding or lease conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Retained plan/run capacity full; prior evidence preserved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Dependency failure; inspect retained state before repeating a collection",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Installation recovery quarantine or inactive workspace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "proposeSnmpPlan",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "description": "Current engineer authority for the exact site. Immutable finite targets, credential reference, destination profile, budgets and validity. Idempotent same-body/key proposal; changed content conflicts. No packets sent.",
+        "parameters": [
+          {
+            "name": "ws",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Scoped retained result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SnmpPlan"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid bounded plan, config or reason",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role/origin/CSRF or self-approval denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unavailable under current workspace/site/audience authority",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Changed idempotency content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Current version, approval, expiry, connector, binding or lease conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Retained plan/run capacity full; prior evidence preserved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Dependency failure; inspect retained state before repeating a collection",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Installation recovery quarantine or inactive workspace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SnmpProposal"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{ws}/snmp/plans/{id}": {
+      "get": {
+        "operationId": "snmpPlanDetail",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "description": "Current read authority; immutable plan plus at most 100 retained scoped runs, newest first. No network work.",
+        "parameters": [
+          {
+            "name": "ws",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Scoped retained result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SnmpPlanDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid bounded plan, config or reason",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role/origin/CSRF or self-approval denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unavailable under current workspace/site/audience authority",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Changed idempotency content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Current version, approval, expiry, connector, binding or lease conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Retained plan/run capacity full; prior evidence preserved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Dependency failure; inspect retained state before repeating a collection",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Installation recovery quarantine or inactive workspace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{ws}/snmp/plans/{id}/approve": {
+      "post": {
+        "operationId": "approveSnmpPlan",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "description": "A different current lead/admin approves the original proposer's still-authorized plan with an explicit review reason; exact If-Match required. Sets expires_at from validity_minutes. No packets sent.",
+        "parameters": [
+          {
+            "name": "ws",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]*$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Scoped retained result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SnmpPlan"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid bounded plan, config or reason",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role/origin/CSRF or self-approval denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unavailable under current workspace/site/audience authority",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Changed idempotency content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Current version, approval, expiry, connector, binding or lease conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Retained plan/run capacity full; prior evidence preserved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Dependency failure; inspect retained state before repeating a collection",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Installation recovery quarantine or inactive workspace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SnmpReason"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{ws}/snmp/plans/{id}/revoke": {
+      "post": {
+        "operationId": "revokeSnmpPlan",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "description": "Current lead/admin revokes the plan; exact If-Match and reason required. Blocks new runs and suppresses admission of an in-flight run. Revoked authority cannot be revived.",
+        "parameters": [
+          {
+            "name": "ws",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]*$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Scoped retained result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SnmpPlan"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid bounded plan, config or reason",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role/origin/CSRF or self-approval denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unavailable under current workspace/site/audience authority",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Changed idempotency content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Current version, approval, expiry, connector, binding or lease conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Retained plan/run capacity full; prior evidence preserved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Dependency failure; inspect retained state before repeating a collection",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Installation recovery quarantine or inactive workspace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SnmpReason"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{ws}/snmp/plans/{id}/runs": {
+      "post": {
+        "operationId": "runSnmpPlan",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "description": "Current engineer authority starts a synchronous bounded read-only collection under independent current approval. Required exact plan version, reason and Idempotency-Key; same body/key returns the original retained run without recollecting. Rows are admitted only as ordinary topology.Batch records through the governed pipeline with profile-hash and binding verification and idempotent receipts.",
+        "parameters": [
+          {
+            "name": "ws",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]*$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Scoped retained result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SnmpRun"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid bounded plan, config or reason",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role/origin/CSRF or self-approval denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unavailable under current workspace/site/audience authority",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Changed idempotency content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Current version, approval, expiry, connector, binding or lease conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Retained plan/run capacity full; prior evidence preserved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Dependency failure; inspect retained state before repeating a collection",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Installation recovery quarantine or inactive workspace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SnmpReason"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{ws}/snmp/runs/{id}": {
+      "get": {
+        "operationId": "snmpRunEvidence",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "description": "Current read authority returns immutable retained evidence: per-agent outcomes, exact publication accounting and the topology batch receipt. No network work.",
+        "parameters": [
+          {
+            "name": "ws",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Scoped retained result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SnmpRun"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid bounded plan, config or reason",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role/origin/CSRF or self-approval denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unavailable under current workspace/site/audience authority",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Changed idempotency content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Current version, approval, expiry, connector, binding or lease conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Retained plan/run capacity full; prior evidence preserved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Dependency failure; inspect retained state before repeating a collection",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Installation recovery quarantine or inactive workspace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{ws}/snmp/runs/{id}/endpoints": {
+      "get": {
+        "operationId": "getSnmpRunEndpoints",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "description": "Current read authority returns the immutable timestamped ARP/FDB endpoint observations of one run with interface bindings and provenance; the optional fresh_seconds query bounds the observation window. Stale rows cannot establish live presence and absence of rows cannot establish absence of endpoints. No network work.",
+        "parameters": [
+          {
+            "name": "ws",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "fresh_seconds",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 86400
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Scoped retained result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SnmpEndpointList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid bounded plan, config or reason",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role/origin/CSRF or self-approval denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unavailable under current workspace/site/audience authority",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Changed idempotency content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Current version, approval, expiry, connector, binding or lease conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Retained plan/run capacity full; prior evidence preserved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Dependency failure; inspect retained state before repeating a collection",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Installation recovery quarantine or inactive workspace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{ws}/snmp/endpoint-candidates": {
+      "get": {
+        "operationId": "getSnmpEndpointCandidates",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "description": "Current read authority reconciles the workspace's retained ARP/FDB endpoint observations into identity candidates with aging and preserved multi-interface ambiguity; bindings join only within one agent's table namespace and a shared physical address stays an explicit ambiguity group. fresh_seconds (default 86400) classifies presence: stale entries cannot establish live presence and absence of candidates cannot establish absence of endpoints. No network work.",
+        "parameters": [
+          {
+            "name": "ws",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "fresh_seconds",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 86400
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Scoped retained result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SnmpEndpointCandidateList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid bounded plan, config or reason",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role/origin/CSRF or self-approval denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unavailable under current workspace/site/audience authority",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Changed idempotency content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Current version, approval, expiry, connector, binding or lease conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Retained plan/run capacity full; prior evidence preserved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Dependency failure; inspect retained state before repeating a collection",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Installation recovery quarantine or inactive workspace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{ws}/snmp/endpoint-groups": {
+      "get": {
+        "operationId": "getSnmpEndpointGroups",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "description": "Current read authority aggregates the reconciled identity candidates by physical endpoint identity: one item per ambiguity group with every interface binding, per-binding presence and verbatim evidence clocks. Group presence is conservative - recent only when at least one member binding is recent inside the requested freshness window (default 86400 seconds). A group of only stale bindings is stale and can never establish live presence; absence of groups cannot establish absence of endpoints; groups never adopt inventory. No network work.",
+        "parameters": [
+          {
+            "name": "ws",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "fresh_seconds",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 86400
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Scoped retained result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SnmpEndpointGroupList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid bounded plan, config or reason",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role/origin/CSRF or self-approval denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unavailable under current workspace/site/audience authority",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Changed idempotency content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Current version, approval, expiry, connector, binding or lease conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Retained plan/run capacity full; prior evidence preserved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Dependency failure; inspect retained state before repeating a collection",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Installation recovery quarantine or inactive workspace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
               }
             }
           }
@@ -34809,7 +37206,7 @@
             "format": "uuid"
           },
           "database_schema": {
-            "const": 32
+            "const": 35
           },
           "operation": {
             "enum": [
@@ -37270,6 +39667,255 @@
             }
           }
         }
+      },
+      "LinkClaimEndpoint": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "device",
+          "if_index",
+          "if_name"
+        ],
+        "properties": {
+          "device": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "if_index": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "if_name": {
+            "type": "string",
+            "maxLength": 255
+          }
+        },
+        "description": "One interface endpoint of a claim: a device label plus an interface identity. At least one of if_index or if_name must identify the interface."
+      },
+      "LinkClaimProposal": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "name",
+          "provider",
+          "endpoint_a",
+          "endpoint_b",
+          "source",
+          "source_ref",
+          "observed_at",
+          "reason"
+        ],
+        "properties": {
+          "kind": {
+            "enum": [
+              "cable",
+              "circuit"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "provider": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "endpoint_a": {
+            "$ref": "#/components/schemas/LinkClaimEndpoint"
+          },
+          "endpoint_b": {
+            "$ref": "#/components/schemas/LinkClaimEndpoint"
+          },
+          "source": {
+            "enum": [
+              "manual",
+              "snmp_run",
+              "lldp_observer"
+            ]
+          },
+          "source_ref": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "observed_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000
+          }
+        }
+      },
+      "LinkClaimReason": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "reason"
+        ],
+        "properties": {
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000
+          }
+        }
+      },
+      "LinkClaim": {
+        "type": "object",
+        "additionalProperties": true,
+        "required": [
+          "id",
+          "workspace_id",
+          "version",
+          "schema_version",
+          "record_type",
+          "kind",
+          "name",
+          "provider",
+          "endpoint_a",
+          "endpoint_b",
+          "source",
+          "source_ref",
+          "observed_at",
+          "reason",
+          "state",
+          "conflict",
+          "conflicting_ids",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "workspace_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9223372036854775807
+          },
+          "schema_version": {
+            "const": 1
+          },
+          "record_type": {
+            "const": "link_claim"
+          },
+          "kind": {
+            "enum": [
+              "cable",
+              "circuit"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "provider": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "endpoint_a": {
+            "$ref": "#/components/schemas/LinkClaimEndpoint"
+          },
+          "endpoint_b": {
+            "$ref": "#/components/schemas/LinkClaimEndpoint"
+          },
+          "source": {
+            "enum": [
+              "manual",
+              "snmp_run",
+              "lldp_observer"
+            ]
+          },
+          "source_ref": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "observed_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000
+          },
+          "state": {
+            "enum": [
+              "active",
+              "retracted"
+            ]
+          },
+          "conflict": {
+            "type": "boolean"
+          },
+          "conflicting_ids": {
+            "type": "array",
+            "minItems": 0,
+            "maxItems": 100,
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "description": "One source assertion that a cable or circuit exists between exactly two interface endpoints, with a verbatim observed_at clock. Claims are never merged or inferred; two active claims of one kind binding the same endpoint to different link names carry conflict=true with each other's ids, and only explicit retraction resolves a disagreement. Absence of claims cannot establish absence of links."
+      },
+      "LinkClaimList": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "workspace_id",
+          "items",
+          "limit",
+          "limitations"
+        ],
+        "properties": {
+          "workspace_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "items": {
+            "type": "array",
+            "minItems": 0,
+            "maxItems": 100,
+            "items": {
+              "$ref": "#/components/schemas/LinkClaim"
+            }
+          },
+          "limit": {
+            "type": "integer",
+            "const": 100
+          },
+          "limitations": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          }
+        },
+        "description": "Versioned link claims visible to the current read authority with conflict annotation computed over active claims. Conflicts are surfaced, never silently resolved."
       },
       "NetworkProfile": {
         "type": "object",
@@ -42653,6 +45299,360 @@
           "limit"
         ]
       },
+      "TopologyHistoryOrigin": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "batch",
+              "profile"
+            ]
+          },
+          "resource_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "site": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        },
+        "required": [
+          "kind",
+          "resource_id",
+          "site"
+        ],
+        "description": "Publication origin of a retained observation cohort. Hidden-site-only publications are absent from every history response, including when their cohort contains an unchanged visible row; origin filters run before limit and no hidden timestamps, counts or cursors are exposed."
+      },
+      "TopologyHistorySnapshot": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "snapshot_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9223372036854775807
+          },
+          "recorded_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "origin": {
+            "$ref": "#/components/schemas/TopologyHistoryOrigin"
+          }
+        },
+        "required": [
+          "snapshot_id",
+          "revision",
+          "recorded_at",
+          "origin"
+        ],
+        "description": "Publication revision orders snapshots; recorded timestamps may tie or regress and are not exact commit or network times."
+      },
+      "TopologyHistoryRow": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "link_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "connector_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "observer_asset_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "profile_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "profile_version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 3
+          },
+          "profile_hash": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "payload_hash": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "batch_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "item_ordinal": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 99
+          },
+          "site": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "observed_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "received_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "complete": {
+            "type": "boolean"
+          },
+          "observation": {
+            "$ref": "#/components/schemas/TopologyObservation"
+          }
+        },
+        "required": [
+          "link_id",
+          "connector_id",
+          "observer_asset_id",
+          "profile_id",
+          "profile_version",
+          "profile_hash",
+          "payload_hash",
+          "batch_id",
+          "item_ordinal",
+          "site",
+          "observed_at",
+          "received_at",
+          "complete",
+          "observation"
+        ]
+      },
+      "TopologyHistoryChange": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "profile_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "source_row_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "kind": {
+            "enum": [
+              "added",
+              "no_longer_selected",
+              "observation_changed",
+              "evidence_refreshed",
+              "unchanged"
+            ]
+          },
+          "before": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TopologyHistoryRow"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "after": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TopologyHistoryRow"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "changed_fields": {
+            "type": "array",
+            "maxItems": 8,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 32
+            }
+          }
+        },
+        "required": [
+          "profile_id",
+          "source_row_id",
+          "kind",
+          "before",
+          "after",
+          "changed_fields"
+        ],
+        "description": "Stable-key comparison classifies exact material observation change and provenance-only refresh separately. Raw originals are preserved and referenced. Missing rows, TTL zero, age and incomplete batches never prove physical link removal, device failure or neighbor absence; no link removal or health fact is invented."
+      },
+      "TopologyHistorySnapshotPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "schema_version": {
+            "const": 1
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "as_of": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 4096,
+                "description": "Opaque HMAC descriptor; actor/workspace/current role/sites/query/source authority/topology mutation revision/fixed as_of and10minute expiry. Restart invalidates descriptors."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "limitations": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "items": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "$ref": "#/components/schemas/TopologyHistorySnapshot"
+            }
+          }
+        },
+        "required": [
+          "schema_version",
+          "limit",
+          "as_of",
+          "expires_at",
+          "next_cursor",
+          "limitations",
+          "items"
+        ]
+      },
+      "TopologyHistoryComparePage": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "schema_version": {
+            "const": 1
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "as_of": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 4096,
+                "description": "Opaque HMAC descriptor; actor/workspace/current role/sites/query/source authority/topology mutation revision/fixed as_of and10minute expiry. Restart invalidates descriptors."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "limitations": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "from_snapshot": {
+            "$ref": "#/components/schemas/TopologyHistorySnapshot"
+          },
+          "to_snapshot": {
+            "$ref": "#/components/schemas/TopologyHistorySnapshot"
+          },
+          "items": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "$ref": "#/components/schemas/TopologyHistoryChange"
+            }
+          },
+          "counts": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "added": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100
+              },
+              "no_longer_selected": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100
+              },
+              "observation_changed": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100
+              },
+              "evidence_refreshed": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100
+              },
+              "unchanged": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000
+              }
+            },
+            "required": [
+              "added",
+              "no_longer_selected",
+              "observation_changed",
+              "evidence_refreshed",
+              "unchanged"
+            ]
+          }
+        },
+        "required": [
+          "schema_version",
+          "limit",
+          "as_of",
+          "expires_at",
+          "next_cursor",
+          "limitations",
+          "from_snapshot",
+          "to_snapshot",
+          "items",
+          "counts"
+        ]
+      },
       "EvidenceTopologyConnector": {
         "type": "object",
         "additionalProperties": false,
@@ -42741,7 +45741,10 @@
               29,
               30,
               31,
-              32
+              32,
+              33,
+              34,
+              35
             ]
           },
           "installation_id": {
@@ -42984,7 +45987,10 @@
           "database_schema": {
             "enum": [
               31,
-              32
+              32,
+              33,
+              34,
+              35
             ]
           },
           "installation_id": {
@@ -43204,6 +46210,1165 @@
           }
         },
         "description": "Current complete unsigned capture for separate offline signing. topology_connectors is required and non-null, including an explicit[] for an empty census. Existing source/envelope schemas and signing domain remain1. All sections combined, including connectors/profiles/history, must fit20000 records and16MiB; capture refuses partial export. Unsupported database versions, invalid definitions/hashes/history/chronology/dependencies fail server validation. No operational release."
+      },
+      "SnmpConfig": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "schema_version",
+          "tables",
+          "targets",
+          "credential_ref",
+          "connector_id",
+          "profile_hash",
+          "timeout_ms",
+          "retries",
+          "budget_seconds",
+          "max_rows",
+          "max_response_bytes"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": 1
+          },
+          "tables": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 3,
+            "items": {
+              "enum": [
+                "lldp",
+                "arp",
+                "fdb"
+              ]
+            },
+            "uniqueItems": true,
+            "description": "Immutable fact families for the plan; absent means single-table lldp. Proposals state the set explicitly."
+          },
+          "targets": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 4,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "uniqueItems": true
+          },
+          "credential_ref": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,31}$"
+          },
+          "connector_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "profile_hash": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "timeout_ms": {
+            "type": "integer",
+            "minimum": 100,
+            "maximum": 5000
+          },
+          "retries": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "budget_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 60
+          },
+          "max_rows": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "max_response_bytes": {
+            "type": "integer",
+            "minimum": 512,
+            "maximum": 65535
+          }
+        },
+        "description": "Read-only LLDP neighbor collection. Targets are literal IP:port endpoints (port optional, default 161); hostnames, zones, IPv4-mapped IPv6, unspecified, multicast and duplicates are rejected. The credential_ref names an operator-provisioned NOC_SNMP_CREDENTIALS profile; secret material is never accepted here. connector_id/profile_hash pin the governed topology destination whose LocalChassis identifies the observer. One response budget per agent: at most max_rows contract-valid rows overall and max_response_bytes per response; the retained result states rows_expected/rows_acquired/rows_published and an explicit truncation_reason when cut. Only GET/GETNEXT/GETBULK are issued; SET/write PDUs are refused in both directions."
+      },
+      "SnmpProposal": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "site",
+          "reason",
+          "validity_minutes",
+          "config"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "site": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "validity_minutes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1440
+          },
+          "config": {
+            "$ref": "#/components/schemas/SnmpConfig"
+          }
+        }
+      },
+      "SnmpReason": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "reason"
+        ],
+        "properties": {
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          }
+        }
+      },
+      "SnmpPlan": {
+        "type": "object",
+        "additionalProperties": true,
+        "required": [
+          "id",
+          "workspace_id",
+          "version",
+          "schema_version",
+          "record_type",
+          "name",
+          "site",
+          "reason",
+          "config",
+          "config_hash",
+          "target_count",
+          "credential_kind",
+          "credential_ref",
+          "profile_hash",
+          "connector_id",
+          "requested_by",
+          "requested_at",
+          "state",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "workspace_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9223372036854775807
+          },
+          "schema_version": {
+            "const": 1
+          },
+          "record_type": {
+            "const": "snmp_plan"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "site": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "config": {
+            "$ref": "#/components/schemas/SnmpConfig"
+          },
+          "config_hash": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "target_count": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4
+          },
+          "credential_kind": {
+            "enum": [
+              "v2c",
+              "v3-authPriv"
+            ]
+          },
+          "credential_ref": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,31}$"
+          },
+          "profile_hash": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "connector_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "requested_by": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "requested_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "state": {
+            "enum": [
+              "proposed",
+              "approved",
+              "revoked"
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "approved_by": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "approved_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "review_reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "revoked_by": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "revoked_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "revoke_reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "active_run_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "latest_run_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "description": "Secret-free authority record. Config/name/reason/validity/target_count and the credential reference, connector and profile hash are immutable; changed scope requires a new plan. A different current lead/admin approves; approval sets expires_at within 1\u20131440 minutes and separation from requested_by is enforced. Revoked authority cannot be revived and blocks new runs. 50 retained plans per workspace; no purge operation."
+      },
+      "SnmpAgentEvidence": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "agent",
+          "state",
+          "rows",
+          "truncated"
+        ],
+        "properties": {
+          "agent": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "state": {
+            "enum": [
+              "collected",
+              "failed"
+            ]
+          },
+          "rows": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "truncated": {
+            "type": "boolean"
+          },
+          "error": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          }
+        }
+      },
+      "SnmpBatchReceipt": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "receipt",
+          "profile_hash",
+          "connector_id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "receipt": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "profile_hash": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "connector_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "description": "The ordinary topology.Batch admission receipt: profile-hash and binding verified through the governed pipeline with idempotent retention and topology generation publication. No invented links or health."
+      },
+      "SnmpResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "state",
+          "started_at",
+          "completed_at",
+          "rows_expected",
+          "rows_acquired",
+          "rows_published",
+          "endpoint_rows",
+          "agents"
+        ],
+        "properties": {
+          "state": {
+            "enum": [
+              "completed",
+              "completed_truncated",
+              "authorization_changed",
+              "failed"
+            ]
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "completed_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "rows_expected": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "rows_acquired": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "rows_published": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "endpoint_rows": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "truncation_reason": {
+            "const": "max_rows"
+          },
+          "agents": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 4,
+            "items": {
+              "$ref": "#/components/schemas/SnmpAgentEvidence"
+            }
+          },
+          "batch": {
+            "$ref": "#/components/schemas/SnmpBatchReceipt"
+          }
+        },
+        "description": "Actual outcome only: rows_acquired equals the sum of agent rows; completed publishes every acquired row, completed_truncated publishes max_rows rows with truncation_reason=max_rows, and failed/authorization_changed publish zero rows and carry no batch. endpoint_rows counts retained endpoint binding rows; the topology batch is present exactly when rows_published exceeds endpoint_rows. Partial agent failures are preserved. No absence, health or coverage claims."
+      },
+      "SnmpEndpointObservation": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "workspace_id",
+          "version",
+          "schema_version",
+          "record_type",
+          "run_id",
+          "plan_id",
+          "connector_id",
+          "site",
+          "observed_at",
+          "table_source",
+          "source_row_id",
+          "agent",
+          "if_index",
+          "if_name",
+          "network_address",
+          "phys_address",
+          "config_hash",
+          "profile_hash"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "workspace_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9223372036854775807,
+            "const": 1
+          },
+          "schema_version": {
+            "const": 1
+          },
+          "record_type": {
+            "const": "snmp_endpoint_observation"
+          },
+          "run_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "plan_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "connector_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "site": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "observed_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "table_source": {
+            "enum": [
+              "arp",
+              "fdb"
+            ]
+          },
+          "source_row_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "agent": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Reporting agent target whose table namespace binds if_index."
+          },
+          "if_index": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "if_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 255
+          },
+          "network_address": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 45
+          },
+          "phys_address": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{2}(:[0-9a-f]{2}){5}$"
+          },
+          "config_hash": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "profile_hash": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          }
+        },
+        "description": "One timestamped, interface-bound ARP or FDB endpoint observation exactly as reported by the device, with source-row provenance (plan/run/config/profile hashes). Rows are never aggregated or merged: the same address behind several interfaces stays several rows, preserving multi-interface ambiguity. Stale rows cannot establish live presence."
+      },
+      "SnmpEndpointList": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "workspace_id",
+          "run_id",
+          "items",
+          "limit",
+          "limitations"
+        ],
+        "properties": {
+          "workspace_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "run_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "items": {
+            "type": "array",
+            "minItems": 0,
+            "maxItems": 100,
+            "items": {
+              "$ref": "#/components/schemas/SnmpEndpointObservation"
+            }
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "const": 100
+          },
+          "limitations": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          }
+        },
+        "description": "Immutable endpoint evidence for one run, optionally bounded by freshness: absent rows cannot establish absence of an endpoint and stale rows cannot establish live presence."
+      },
+      "SnmpEndpointCandidateEvidence": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "table_source",
+          "source_row_id",
+          "agent",
+          "observed_at",
+          "run_id",
+          "plan_id",
+          "connector_id"
+        ],
+        "properties": {
+          "table_source": {
+            "enum": [
+              "arp",
+              "fdb"
+            ]
+          },
+          "source_row_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "agent": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "observed_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "run_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "plan_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "connector_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "SnmpEndpointCandidate": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "source_id",
+          "physical",
+          "agent",
+          "table_sources",
+          "network_addresses",
+          "if_index",
+          "if_name",
+          "observed_at",
+          "oldest_evidence_at",
+          "presence",
+          "ambiguity_group",
+          "evidence"
+        ],
+        "properties": {
+          "source_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "physical": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{2}(:[0-9a-f]{2}){5}$"
+          },
+          "agent": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "table_sources": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 2,
+            "items": {
+              "enum": [
+                "arp",
+                "fdb"
+              ]
+            }
+          },
+          "network_addresses": {
+            "type": "array",
+            "minItems": 0,
+            "maxItems": 100,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 45
+            }
+          },
+          "if_index": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "if_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 255
+          },
+          "observed_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "oldest_evidence_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "presence": {
+            "enum": [
+              "recent",
+              "stale"
+            ]
+          },
+          "ambiguity_group": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{2}(:[0-9a-f]{2}){5}$"
+          },
+          "evidence": {
+            "type": "array",
+            "minItems": 0,
+            "maxItems": 100,
+            "items": {
+              "$ref": "#/components/schemas/SnmpEndpointCandidateEvidence"
+            }
+          }
+        },
+        "description": "One identity binding reconciled from approved ARP/FDB observations: the physical address on one interface binding of one reporting agent, with joined identity-pair addresses and per-row evidence clocks carried verbatim. Rows that differ never merge; a shared physical address stays an explicit ambiguity group across interfaces and agents. presence is recent only when the freshest joined evidence lies inside the requested freshness window at the server clock; stale entries can never establish live presence."
+      },
+      "SnmpEndpointCandidateList": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "workspace_id",
+          "items",
+          "limit",
+          "fresh_seconds",
+          "limitations"
+        ],
+        "properties": {
+          "workspace_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "items": {
+            "type": "array",
+            "minItems": 0,
+            "maxItems": 100,
+            "items": {
+              "$ref": "#/components/schemas/SnmpEndpointCandidate"
+            }
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "const": 100
+          },
+          "fresh_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 86400
+          },
+          "limitations": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          }
+        },
+        "description": "Identity candidates reconciled over the workspace's retained endpoint observations. Candidates are identity evidence only: absence of candidates cannot establish absence of endpoints, and nothing here adopts inventory."
+      },
+      "SnmpEndpointGroupBinding": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "source_id",
+          "agent",
+          "if_index",
+          "if_name",
+          "table_sources",
+          "network_addresses",
+          "observed_at",
+          "oldest_evidence_at",
+          "presence"
+        ],
+        "properties": {
+          "source_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "agent": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "if_index": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "if_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 255
+          },
+          "table_sources": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 2,
+            "items": {
+              "enum": [
+                "arp",
+                "fdb"
+              ]
+            }
+          },
+          "network_addresses": {
+            "type": "array",
+            "minItems": 0,
+            "maxItems": 100,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 45
+            }
+          },
+          "observed_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "oldest_evidence_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "presence": {
+            "enum": [
+              "recent",
+              "stale"
+            ]
+          }
+        }
+      },
+      "SnmpEndpointGroup": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "group_id",
+          "physical",
+          "network_addresses",
+          "table_sources",
+          "bindings",
+          "observed_at",
+          "oldest_evidence_at",
+          "presence",
+          "binding_count",
+          "agent_count"
+        ],
+        "properties": {
+          "group_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "physical": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{2}(:[0-9a-f]{2}){5}$"
+          },
+          "network_addresses": {
+            "type": "array",
+            "minItems": 0,
+            "maxItems": 100,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 45
+            }
+          },
+          "table_sources": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 2,
+            "items": {
+              "enum": [
+                "arp",
+                "fdb"
+              ]
+            }
+          },
+          "bindings": {
+            "type": "array",
+            "minItems": 0,
+            "maxItems": 100,
+            "items": {
+              "$ref": "#/components/schemas/SnmpEndpointGroupBinding"
+            }
+          },
+          "observed_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "oldest_evidence_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "presence": {
+            "enum": [
+              "recent",
+              "stale"
+            ]
+          },
+          "binding_count": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "agent_count": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        },
+        "description": "One physical endpoint identity aggregated across its interface bindings: the union of identity-pair addresses and evidence sources, every binding with per-binding presence and verbatim clocks, and conservative group presence - recent only when at least one member binding is recent inside the requested freshness window. A group of only stale bindings is stale and can never establish live presence; groups are evidence views, never adopted inventory."
+      },
+      "SnmpEndpointGroupList": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "workspace_id",
+          "items",
+          "limit",
+          "fresh_seconds",
+          "limitations"
+        ],
+        "properties": {
+          "workspace_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "items": {
+            "type": "array",
+            "minItems": 0,
+            "maxItems": 100,
+            "items": {
+              "$ref": "#/components/schemas/SnmpEndpointGroup"
+            }
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "const": 100
+          },
+          "fresh_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 86400
+          },
+          "limitations": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          }
+        },
+        "description": "Identity groups aggregated over the workspace's retained endpoint observations. Absence of groups cannot establish absence of endpoints, and nothing here adopts inventory."
+      },
+      "SnmpRun": {
+        "type": "object",
+        "additionalProperties": true,
+        "required": [
+          "id",
+          "workspace_id",
+          "version",
+          "schema_version",
+          "record_type",
+          "plan_id",
+          "site",
+          "config_hash",
+          "connector_id",
+          "profile_hash",
+          "plan_version",
+          "requested_by",
+          "actor",
+          "reason",
+          "requested_at",
+          "lease_until",
+          "state"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "workspace_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9223372036854775807
+          },
+          "schema_version": {
+            "const": 1
+          },
+          "record_type": {
+            "const": "snmp_run"
+          },
+          "plan_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "site": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "config_hash": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "connector_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "profile_hash": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "plan_version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9223372036854775807
+          },
+          "requested_by": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "actor": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "requested_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lease_until": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "state": {
+            "enum": [
+              "running",
+              "completed",
+              "completed_truncated",
+              "authorization_changed",
+              "failed"
+            ]
+          },
+          "completed_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "result": {
+            "$ref": "#/components/schemas/SnmpResult"
+          }
+        },
+        "description": "One active bounded run per plan with a retained 60-second lease. Authority (state, expiry, version, connector/profile, binding, lease) is rechecked at start and before admission; mid-run revocation becomes authorization_changed with zero publication. Completed evidence is immutable; 100 retained runs per plan. Same Idempotency-Key returns the original retained run without recollecting."
+      },
+      "SnmpCredential": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "credential_ref",
+          "credential_kind"
+        ],
+        "properties": {
+          "credential_ref": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,31}$"
+          },
+          "credential_kind": {
+            "enum": [
+              "v2c",
+              "v3-authPriv"
+            ]
+          }
+        },
+        "description": "Provisioned reference and public kind only. Secret material is never returned."
+      },
+      "SnmpCredentialList": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "credentials"
+        ],
+        "properties": {
+          "credentials": {
+            "type": "array",
+            "minItems": 0,
+            "maxItems": 16,
+            "items": {
+              "$ref": "#/components/schemas/SnmpCredential"
+            }
+          }
+        }
+      },
+      "SnmpPlanList": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "workspace_id",
+          "items",
+          "limit",
+          "limitations"
+        ],
+        "properties": {
+          "workspace_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "items": {
+            "type": "array",
+            "minItems": 0,
+            "maxItems": 50,
+            "items": {
+              "$ref": "#/components/schemas/SnmpPlan"
+            }
+          },
+          "limit": {
+            "const": 50
+          },
+          "limitations": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          }
+        }
+      },
+      "SnmpPlanDetail": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "plan",
+          "runs"
+        ],
+        "properties": {
+          "plan": {
+            "$ref": "#/components/schemas/SnmpPlan"
+          },
+          "runs": {
+            "type": "array",
+            "minItems": 0,
+            "maxItems": 100,
+            "items": {
+              "$ref": "#/components/schemas/SnmpRun"
+            }
+          }
+        }
       }
     }
   }

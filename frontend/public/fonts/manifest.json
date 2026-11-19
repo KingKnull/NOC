@@ -211,6 +211,16 @@
       "sha256": "621909d2e4c8720d3af3a74028556956d343baaa5be48c47a0ad406607fc6515",
       "license": "cairo-OFL.txt",
       "sourcePackage": "@fontsource/cairo@5.3.0"
+    },
+    {
+      "file": "cairo-arabic-700-normal.woff2",
+      "family": "Cairo",
+      "style": "normal",
+      "weight": "700",
+      "bytes": 13952,
+      "sha256": "673212b4908a9a6366ad6beb8a8a58c91bc3cb7e6cc4802b315a240c2dd80eb9",
+      "license": "cairo-OFL.txt",
+      "sourcePackage": "@fontsource/cairo@5.3.0"
     }
   ]
 }

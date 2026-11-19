@@ -1,5 +1,246 @@
 # AETHER ATLAS implementation and verification status
 
+19 November 2026 (e) — NET-005 M1 IMPLEMENTED: versioned physical and
+logical link claims (ADR-044). `link_claims` (schema 35, full ledger +
+recovery bridge + SQL-level fence: provenance immutable, retracted claims
+cannot be revived, capacity 5000) records source assertions of a cable or
+circuit between exactly two interface endpoints with verbatim observed_at
+clocks and mandatory provenance. Conflicts are represented, not resolved:
+two active claims of one kind binding the same endpoint to different link
+names surface `conflict: true` with each other's ids on every read and on
+create; only explicit retraction resolves a disagreement; absence of
+claims never establishes absence of links. Governed routes:
+GET/POST /api/v1/workspaces/{ws}/link-claims (read/engineer, idempotent
+create, kind/state filters, cap 100) and POST .../link-claims/{id}/retract
+(exact If-Match + reason; retracted rows retained as provenance). OpenAPI:
+LinkClaim[Endpoint/Proposal/Reason/List]. Verification: gofmt/vet/build
+clean; dbschema 3/3 (Current=35); LinkClaim 3/3 (fail-closed validation,
+conflict semantics, publish/idempotent-replay/conflict-surface/retract
+workflow); focused Topology/History/Discovery/SNMP/Ingest/Recovery/Bridge/
+Checkpoint/Physical regression green (57s). Scoped graph queries and VLAN
+entities remain open (M2+). UNQUALIFIED for estate, production or device
+operation.
+
+19 November 2026 (d) — Grouped endpoint view UI IMPLEMENTED, completing the
+slice: SnmpGroupEvidence renders one row per physical endpoint identity
+with every interface binding (per-binding presence and verbatim
+machine-anchored clocks) and the conservative group presence (stale groups
+labelled "cannot establish live presence"), fetched from
+`GET /snmp/endpoint-groups` beside the plan snapshot under strict
+end-to-end validators (snmpGroupListCurrent enforces the conservative
+presence invariant - a group is recent exactly when at least one member
+binding is recent - plus unique identities, binding/agent counts, shaped
+MACs, prescribed table sources, ordered verbatim clocks and no secrets
+under any key). Verification: frontend tsc clean, suite 269/269 (new
+grouped-evidence test with accept/reject cases). The NET-003 continuation
+is complete end to end with its recorded boundaries; next register work is
+cable circuits and VLANs (NET-005). UNQUALIFIED for estate, production or
+device operation.
+
+19 November 2026 (c) — Grouped endpoint view IMPLEMENTED (NET-003
+continuation): `GET /snmp/endpoint-groups?fresh_seconds=N` aggregates the
+reconciled identity candidates by physical endpoint identity (pure
+`endpoint.GroupBy`): one item per ambiguity group with every interface
+binding (per-binding presence and verbatim clocks), the sorted union of
+identity-pair addresses and evidence sources, and conservative group
+presence - recent only when at least one member binding is recent inside
+the requested window; a group of only stale bindings is stale and can never
+establish live presence. Groups are evidence views and never adopt
+inventory; the OpenAPI contract gains SnmpEndpointGroup[Binding/List].
+Verification: gofmt/vet/build clean; endpoint suite 7/7 (new GroupBy test:
+cross-interface/agent aggregation, verbatim clocks, determinism,
+fail-closed shapes); TestSNMP 8/8 (new route test: envelope, aggregation,
+staleness, window sensitivity); focused regression green (60s). The
+grouped view UI remains open. UNQUALIFIED for estate, production or device
+operation.
+
+19 November 2026 (b) — Frontend UI/UX and typography pass: an audit of every
+component class against the stylesheets found whole surfaces rendering
+without module CSS (the entire SNMP workflow panel (12 classes), the
+connectors-view integration wrappers, nav-mode, and shared fragments -
+inline-error, sentinel evidence/enrollments/transport, field, inline-check,
+detail-grid, duty-exceptions, numeric-json-import, coverage-history root).
+Fixed with a new `frontend/src/snmp.css` (module layer: panel/section
+rhythm, form grids, plan cards, evidence/run tables, error/limitation
+framing) plus the missing shared-fragment rules in styles.css, and
+centralized typography roles in typography.css (dl label/value pairs,
+integration summaries, evidence prose leading). The reconciled-candidates
+section is now its own panel visible to every role (it was nested inside
+the engineer-only request form), and evidence clocks render as
+machine-anchored time elements. Verification: frontend tsc clean, suite
+268/268. UNQUALIFIED for estate, production or device operation.
+
+19 November 2026 — NET-003 identity-candidate routing IMPLEMENTED:
+reconciled endpoint identity candidates publish into the governed inventory
+review channel beside discovery candidates at run completion (source_type
+"Endpoint identity candidate", awaiting_review, one row per observing
+connector, ambiguity groups preserved, evidence clocks verbatim). Routing
+never adopts anything: the explicit operator contracts (import/ignore/
+reopen) are untouched and the import gate itself enforces the aging rule -
+stale bindings carry source_status "unobserved" and can never import as
+positively observed, fresh candidates stay behind the inventory scope gate,
+and operator dispositions survive republishing (which refreshes only
+source_status/observed_at). Verification: gofmt/vet/build clean; endpoint/
+snmp/dbschema suites green; TestSNMP 7/7 (new routing test asserting the
+review shape, disposition preservation, the stale-import refusal and the
+scope gate); focused Topology/History/Discovery/SNMP/Ingest/Recovery/Bridge/
+Checkpoint/Physical regression green (59s). The candidate UI remains open;
+the NET-003 register lines are covered with the recorded boundaries.
+Candidate UI implemented: the reconciled-candidates section renders joined
+bindings with aging and preserved ambiguity under strict validators
+(frontend suite 268/268). UNQUALIFIED for estate, production or device
+operation.
+
+19 November 2026 — NET-003 reconciliation workflow slice IMPLEMENTED:
+endpoint evidence rows carry the reporting agent whose table namespace binds
+the source index ((agent, source row) row identity; colliding source rows
+across agents both survive as evidence), and GET /snmp/endpoint-candidates
+serves the workspace reconciliation with fresh_seconds presence
+classification - bindings join only per agent, a shared MAC stays an explicit
+ambiguity group across interfaces and agents, evidence clocks are verbatim,
+and stale entries can never establish live presence. Contract
+(SnmpEndpointCandidate[CandidateEvidence/List], endpoint-candidates path)
+and frontend evidence validators updated. Verification: gofmt/vet/build
+clean; endpoint/snmp/dbschema suites green; TestSNMP 6/6 (new multi-agent
+join/split/aging test); focused Topology/History/Discovery/SNMP/Ingest/
+Recovery/Bridge/Checkpoint/Physical regression green (65s); frontend tsc
+clean and 267/267; api/openapi.json regenerated. Environment rebuilt again
+this session with 34/34 go.sum hash checks. Identity-candidate routing into
+inventory review and the candidate UI remain open. UNQUALIFIED for estate,
+production or device operation.
+
+17 November 2026 — NET-003 reconciliation join M1: the pure deterministic
+join over approved ARP/FDB observations is IMPLEMENTED in
+`backend/internal/endpoint` with settled semantics recorded in ADR-043
+(binding-identity candidates; multi-interface ambiguity preserved as
+distinct candidates in one ambiguity group; verbatim evidence clocks;
+presence "recent" only inside the caller's freshness window, "stale"
+otherwise — stale entries cannot establish live presence; fail-closed
+validation). Five unit tests green; gofmt/vet/build clean; focused platform
+regression green; frontend 267/267. Also re-landed the NET-SNMP-003 M3
+UI/contract increment lost with the prior branch's unpushed commits (PR #11)
+and re-verified the full backend matrix in the rebuilt environment (TestSNMP
+5/5, 34/34 go.sum hash checks). The workflow evidence route and
+identity-candidate routing into inventory review remain open. UNQUALIFIED
+for estate, production or device operation.
+
+17 November 2026 — NET-SNMP-003 ARP/FDB endpoint acquisition: M1 engine and
+M2 workflow/store IMPLEMENTED (commits 4037743, 7fd6bc8); M3 UI/contract
+implemented with this entry. Bounded acquisition slice under ADR-043; the
+NET-003 reconciliation join and identity-candidate routing remain open.
+Schema 34 adds immutable `snmp_endpoint_observations` (insert-only grants,
+RLS, per-workspace 5000 / per-run 100 capacity fences, recovery bridge through
+34). Plan configs select an immutable table set (1-3 of lldp/arp/fdb; absent
+means single-table lldp). Collection walks and decodes only the selected
+families with strict fail-closed decoders (ARP index 6/18 arcs, FDB six MAC
+arcs, ifName 1 arc, dot1dBasePortIfIndex when available; never invented).
+Publication admits endpoint rows beside the topology batch under one
+commit-time authority recheck: mid-run revocation publishes nothing; the shared
+max_rows budget governs; zero neighbor or graph rows are invented from endpoint
+tables. Rows preserve multi-interface ambiguity exactly (same MAC, several
+interfaces, several rows) with source-row identifiers and full provenance.
+GET /snmp/runs/{id}/endpoints serves immutable evidence with a bounded
+freshness filter and the standing limitation that stale rows cannot establish
+live presence. Verification: gofmt/vet/build clean; all 34 migrations apply
+cleanly to a scratch database; five workflow tests and the engine decode suite
+pass; focused Topology/History/Discovery/SNMP/Ingest/Recovery/Physical
+regression passes (45s); frontend tsc clean and 267/267 tests pass (endpoint
+evidence validators included); OpenAPI regeneration check passes. UNQUALIFIED
+for estate, production or device operation.
+
+17 November 2026 — NET-SNMP-002 approved SNMP plan/approve/run workflow with
+protected credential transport: IMPLEMENTED/PARTIAL PASS for the bounded
+workflow slice; UNQUALIFIED for estate, production or device operation.
+Schema 33 adds `snmp_plans`/`snmp_runs` with state machines, approval
+separation, immutability/revocation fences, RLS, capacity caps and a
+regenerated recovery bridge. Secrets travel only as operator-provisioned
+`NOC_SNMP_CREDENTIALS[_FILE]` profiles referenced by `credential_ref`; they
+never enter requests, store, audit/changes or responses and working copies are
+zeroized. Plan → independent approve → revoke/run workflows carry immutable
+finite targets, profile-hash/binding verification and idempotent run receipts;
+collected LLDP neighbor rows are admitted only as ordinary `topology.Batch`
+through the governed pipeline with provenance and generation publication.
+Mid-run revocation suppresses admission (authorization_changed, zero rows);
+max_rows truncation is explicit; completed evidence is immutable. Four
+platform workflow tests pass (governance/secret-exclusion with store-wide leak
+scan, mid-run revocation + truncation, real UDP loopback engine/agent
+publication, secret bounds); snmp engine tests remain green; frontend tsc +
+266 tests pass; OpenAPI regeneration is additive. Full-suite reconciliation
+pending this environment's final record. No vendor estate, device or
+production operation.
+
+17 November 2026 — NET-SNMP-001 bounded read-only SNMP/MIB acquisition:
+IMPLEMENTED/PARTIAL PASS for the engine slice; UNQUALIFIED for estate,
+production or device operation. `backend/internal/snmp` is read-only by
+construction (GET/GETNEXT/GETBULK only; write PDUs unconstructible and refused
+at decode), supports SNMPv2c and SNMPv3 authPriv with bounded budgets and
+bounded LLDP-MIB identity decoding into the existing neighbor contract with
+explicit unmapped states. All 20 package tests pass including actual loopback
+UDP integration against a scripted read-only agent for both protocol variants;
+`-count=3` and `-race` pass; gofmt/vet/build and focused Topology/History
+regression against the restricted PostgreSQL 17.9 lab pass. Frontend typecheck,
+262 component tests, production build, typography/assets and all 80 dark/light
+contrast checks pass; all 28 topology E2Es pass (temporary Sparticuz Chromium
+153, video disabled). The full backend race suite is executing and its
+reconciliation follows in the next record; protected target/credential
+transport, API/UI workflow integration and
+ARP/FDB/interface/cable/circuit/VLAN/dependency discovery remain queued. No
+production/native/physical qualification or device operation.
+
+17 November 2026 — NET-TOPOLOGY-005 retained source-observation UI/contracts:
+IN_PROGRESS / PARTIAL / UNQUALIFIED. Added the lazy authorized snapshot-history
+and comparison view, strict API response validators, additive OpenAPI operations,
+and focused backend regression cases. Fixed backend comparison continuation
+slicing so nonterminal pages return their actual changed rows. Frontend
+typecheck, production build, 262 component tests and all 28 topology browser
+tests pass. Browser runs used temporary Sparticuz Chromium 153 with video
+disabled, not the pinned Playwright Chromium 156. OpenAPI regeneration/check,
+typography/assets/colors and diff checks pass. Backend go1.26.11 was bootstrapped
+from official sources (goproxy/CDN blocked); gofmt/vet and focused history tests
+pass with `-race` against the memory store and disposable restricted
+PostgreSQL 17.9. The full backend race suite passes 23 of 25 packages, including
+every topology, history, recovery and logcollector test. The two failing
+packages predate this increment and lie outside its code: one pre-existing
+signed fixture review drift case in internal/platform
+(topology_connector_binding_differs), and three internal/sentinel mutation cases
+that need finer stat timestamp resolution than this sandbox kernel provides
+(same-tick mutations are invisible to stat comparison here). Remaining
+environment-dependent acceptance is tracked in
+[task](../task.md#net-topology-005--retained-source-observation-comparison).
+No production/native/physical qualification or device operation.
+
+17 November2026 — NET-TOPOLOGY-004 kernel accounting/navigation:
+IMPLEMENTED/PASSED for bounded declared scope; estates/fleet/production remain
+UNQUALIFIED. [ADR-039](decisions/TOPOLOGY_KERNEL_ACCOUNTING.md) adds actual once-read
+unsigned32 packet/drop observations, explicit unknown/failure states, validated
+retained-spool summaries and stats-only failed-capture output. Schema032/API/
+wire/receipts remain compatible; older strict readers require a compatible new
+reader for new original metadata on rollback. Reauthorized Previous paging and
+bounded graph zoom/fit/reset/roving/list focus preserve the existing React design.
+
+[Integration evidence](reports/TOPOLOGY-KERNEL-INTEGRATION.md):187 component races/
+four explicit native prerequisites, then five real isolated native cases and two
+actual API/restricted PostgreSQL races/zero skips; synthetic512 received_mod32/
+509 dropped_mod32/buffer2304, reset/queued/cancellation/reopen checks pass.608
+source/archive/14 artifact identities and cleanup pass. Capture132 scoped races/
+four default native prerequisites/vet/four compilation targets; delivery165
+races/zero skips/578 sources/eight artifacts pass. `make verify` exits0:258
+frontend units/zero skips/type/build, full Go vet/default tests, Python445/134
+explicit prerequisites and all binaries. Final browser fixtures21 scoped units/
+27 cases and actual normal/race each eight phases/22 API reads pass;855/1464
+source and44 build identities,24/33 artifacts, current agreement and cleanup
+pass at their respective freezes. Actual three-edge fixture does not qualify
+Previous paging; that flow has explicit fixture coverage. Failed selector/expiry
+race attempts retain results; product authority/ARIA/error checks stay intact.
+
+No total-network-loss/SLA/physical/production claim or device/credential/deployment
+operation. Existing bundle warning and seven missing historical evidence files
+remain; catalogue generation still fails. Read-only Git/retained-file searches
+found no exact missing originals; no fabricated replacements. Next locally
+actionable existing-module increment NET-TOPOLOGY-005 is IN_PROGRESS under
+[ADR-040](decisions/TOPOLOGY_OBSERVATION_HISTORY.md), separate from this frozen
+scope; remote approved SNMP/MIB work and full roadmap/release gates remain open.
+
 17 November2026 — NET-TOPOLOGY-002 signed profile governance recovery:
 IMPLEMENTED/PASSED for bounded local scope;production/native/independent custody
 UNQUALIFIED. [ADR-037](decisions/TOPOLOGY_PROFILE_RECOVERY.md) adds strict payload2
@@ -1619,3 +1860,16 @@ store/dependency/migration. Historical catalogue artifacts are still missing;
 no evidence is fabricated. Next: measured kernel drop accounting, then approved
 read-only SNMP/MIB and further topology dependencies. Full roadmap/release gates
 remain open; finished recovery labs must not be repeated without a new reason.
+
+## 17 November 2026 — development build scratch on disk
+
+[DEV-BUILD-001](../task.md#dev-build-001--development-go-scratch-filesystem--17-november-2026)
+fixes the API linker ENOSPC when the6.7GiB `/tmp` tmpfs is full. The development
+launcher creates private `.cache/go-tmp` and defaults `GOTMPDIR` there, preserving
+explicit overrides. Syntax/diff checks and the actual API build pass with `/tmp`
+still full; the existing API live check and console HTTP200 pass. A separate
+launcher startup was refused by its occupied-port guard and was not claimed.
+Implementation IMPLEMENTED; scoped verification PASSED; qualification
+NOT_APPLICABLE. [Runbook](DEVELOPMENT.md#local-development) includes scratch
+overrides and byte/inode checks. Shared temporary files, running services,
+unrelated work and database contracts were preserved; no production operation.

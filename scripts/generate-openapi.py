@@ -628,6 +628,8 @@ from flow_openapi import add_flow_api
 add_flow_api(contract)
 from discovery_openapi import add_discovery_api
 add_discovery_api(contract)
+from linkmap_openapi import add_linkmap_api
+add_linkmap_api(contract)
 from network_openapi import add_network_api
 add_network_api(contract)
 from sentinel_openapi import add_sentinel_api
@@ -640,6 +642,8 @@ from topology_openapi import add_topology_api
 from evidence_openapi import add_checkpoint_payloads
 add_topology_api(contract)
 add_checkpoint_payloads(contract, CURRENT_SCHEMA)
+from snmp_openapi import add_snmp_api
+add_snmp_api(contract)
 output.write_text(json.dumps(contract, indent=2) + "\n")
 print("Updated api/openapi.json from implemented endpoints")
 

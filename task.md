@@ -2341,3 +2341,397 @@ collector configurations were not changed. AI features remain retired by ADR-011
   NET-004/TEL-004. Preserve original/receipt/authority bounds. Then extend approved
   read-only SNMP/MIB acquisition; ARP/FDB/interface/cable/circuit/VLAN/dependency
   and full automatic topology remain open alongside release/security/HA/recovery gates.
+
+### REPO-AUDIT-001 — automated repository baseline — 17 November 2026
+
+- Owner: AETHER-PRINCIPAL-001. Scope: current whole-repository automated baseline
+  and targeted UI lint correction; the multi-phase roadmap/audit request remains
+  in progress and is not represented as complete.
+- Implementation: IMPLEMENTED for moving22 existing topology semantic typography
+  declarations into the centralized stylesheet; no selector or token changes.
+- Verification: PASSED for Node24.22.3 frontend typecheck,256 component tests,
+  production build, typography/font integrity/package checks and Python443 tests/
+  184 explicit prerequisite skips. PARTIAL overall: Go test/vet/build and browser
+  E2E NOT_RUN because this environment has no Go toolchain or browser executable.
+  Catalogue consistency remains blocked by seven absent historical evidence files.
+- Qualification: UNQUALIFIED for product, installed or production readiness.
+- Findings: frontend build retains the 961.62kB minified JavaScript chunk warning;
+  no threshold was suppressed. Initial Node22 invocation lacked Node24's test
+  isolation option; the declared Node24 toolchain passed without source workaround.
+- Evidence: [repository audit report](docs/reports/REPOSITORY-AUDIT-2026-11-17.md).
+  No migration, dependency, production operation or synthetic historical evidence.
+- Next action: continue NET-TOPOLOGY-003 measured AF_PACKET receive/kernel-drop
+  accounting and isolated saturation/failure tests; complete remaining roadmap
+  dependencies with full required toolchain and external qualification inputs.
+
+### NET-TOPOLOGY-003 follow-up — AF_PACKET socket receive/drop accounting
+
+- Owner: AETHER-PRINCIPAL-001. Scope: per-socket Linux receive accounting only;
+  no wire-wide or lossless capture claim.
+- Implementation: IN_PROGRESS. Added a one-time `PACKET_STATISTICS` query before
+  the finite AF_PACKET socket closes. Results distinguish measured (including an
+  explicit zero), unsupported, and unknown with bounded reason codes. Legacy
+  retained capture JSON remains readable as unmeasured. Added component state /
+  compatibility tests and isolated namespace saturation/counter-decoding tests.
+- Verification: NOT_RUN for Go in this checkout because no Go toolchain is present.
+  No Go test, race, vet, build or isolated namespace test is claimed.
+- Qualification: UNQUALIFIED. No device-estate or production claim.
+- Blocker: Go1.26.10 and the owned namespace lab are not available locally. Attempt
+  remote CI for compile and component tests; run isolated saturation acceptance only
+  in a host that satisfies the dedicated unshare/veth prerequisites.
+- Evidence: [plan](docs/plans/TOPOLOGY-CAPTURE-LOSS-ACCOUNTING.md) and updated
+  [operator interpretation](docs/TOPOLOGY_NATIVE_CAPTURE.md). No schema or
+  dependency change; passive admission/original/receipt bounds are unchanged.
+
+### NET-TOPOLOGY-003 follow-up verification — 17 November 2026
+
+- Implementation: IMPLEMENTED for the socket-accounting slice. Workflow changes
+  gate privileged namespace acceptance on an explicit hosted-runner capability
+  probe; they do not weaken or substitute the isolated saturation test.
+- Verification: PASSED for Go 1.26.10 race tests of capture/delivery/CLI packages,
+  platform integration test compilation, `go vet` on all affected packages, and
+  CLI build in GitHub Actions run [44160161672](https://github.com/KingKnull/NOC/actions/runs/44160161672).
+  The runner denied `unshare --user --map-root-user --net`; therefore native packet,
+  PostgreSQL/API, and cleanup acceptance were `NOT_RUN`, not passed. The earlier
+  lab failure [44159699393](https://github.com/KingKnull/NOC/actions/runs/44159699393)
+  was specifically `unshare: write failed /proc/self/uid_map: Operation not permitted`.
+- Qualification: UNQUALIFIED. No isolated saturation result, permitted target
+  device evidence, installed acceptance, or production claim.
+- Blocker: privileged user/network namespace runner is required for isolated
+  packet and PostgreSQL/API lab acceptance. Do not bypass isolation or convert its
+  absence into a passing acceptance result.
+- Evidence: [accounting plan](docs/plans/TOPOLOGY-CAPTURE-LOSS-ACCOUNTING.md),
+  [operator guide](docs/TOPOLOGY_NATIVE_CAPTURE.md), dedicated workflow
+  `.github/workflows/native-neighbor-capture.yml`. The run's retained-artifact
+  download returned EOF in this environment; step conclusions and runner
+  annotation are the available evidence. Full `Verify` run
+  [44160931187](https://github.com/KingKnull/NOC/actions/runs/44160931187) also
+  failed at the grouped source/generated-assets step. Local reproduction passed
+  TypeScript and UI asset checks but confirmed the register check is blocked by
+  missing ignored historical evidence `artifacts/verification/telemetry-capacity-021.json`.
+  No synthetic file was added; all seven missing historical references remain.
+- Next: obtain an isolated Linux runner permitting the required user/network
+  namespaces; complete saturation, PostgreSQL/API and cleanup acceptance, then
+  continue dependency-ordered roadmap work and whole-project audit fixes. The
+  entire roadmap/audit request remains IN_PROGRESS.
+
+
+### REPO-AUDIT-001 follow-up — 17 November 2026
+
+- Implementation: IMPLEMENTED for route/panel lazy loading and strict CI check
+  ordering; no route, data, authorization, or evidence semantics changed. Deferred
+  chunks retain the existing local CSS/font assets.
+- Verification: PASSED — Node24.22.3 typecheck,256/256 frontend component tests,
+  production build,29 local font/license checks, Python443 tests/184 explicit
+  prerequisite skips, and188/188 browser E2E in5.8 minutes. The local E2E browser
+  was Chromium153 from an npm package, not Playwright's pinned Chromium156.
+  Production entry is352.54kB/106.64kB gzip, down from961.62kB/264.46kB; largest
+  deferred chunk79.91kB; no chunk-warning threshold was changed. `git diff --check`
+  passes. Go full-suite and native AF_PACKET/PostgreSQL acceptance remain NOT_RUN
+  locally; the isolated hosted runner denied namespaces.
+- Audit fixes: browser typography check now treats HTTP304 as a valid cached font
+  response; forced-color focus E2E now uses real Tab navigation. `Verify` now runs
+  its strict generated-catalogue evidence gate last so that the known missing
+  historical artifact does not suppress independent verification suites.
+- Qualification: UNQUALIFIED for installed/product/production readiness.
+- Blocker: seven historical catalogue evidence artifacts and local Go/PG17 remain
+  unavailable; CI will establish full Go/browser outcome after workflow run. Native
+  packet acceptance still needs a runner allowing the isolated user/network namespace.
+- Evidence: [audit report](docs/reports/REPOSITORY-AUDIT-2026-11-17.md),
+  [project-status index](docs/PROJECT-STATUS.md), `.github/workflows/verify.yml`.
+  No dependency or migration change; temporary Node/Chromium/ffmpeg packages stayed
+  outside tracked dependency manifests.
+- Next: run updated full Verify workflow; recover the seven evidence files from
+  trusted originals; perform native lab on a permitted host; continue the
+  dependency-ordered P0–P3 roadmap. The user's broad roadmap/audit directive
+  remains IN_PROGRESS, not complete.
+
+### NET-TOPOLOGY-004 — kernel drop accounting and topology navigation
+
+- Owner: AETHER-PRINCIPAL-001 coordinating explicitly requested backend,
+  database/delivery and frontend agents. P1; requirements NET-004/NET-008/TEL-004,
+  dependencies NET-TOPOLOGY-003 and existing signed-page/current-authority fences.
+- Implementation: IMPLEMENTED for actual kernel accounting, additive protected
+  originals, streaming retained status, bounded failed-capture diagnostics and
+  reauthorized Previous paging/zoom/keyboard controls. Full requirements remain open.
+- Verification: PASSED for the declared scopes. Root installed001 passes187 component race events/four
+  default native prerequisite skips, then five actual isolated native tests and
+  two actual API/restricted PostgreSQL races with zero skips. Independent608
+  current/source-archive identities/14 artifact hashes and owned cleanup pass.
+  Synthetic512-frame saturation measures512 received/509 dropped/buffer2304;
+  reset/queued-byte/cached-accounting/reopen/cancellation paths pass. Delivery165
+  races/zero skips and capture132 component races/four native prerequisites,
+  vet/build/compilation pass. `make verify` passes258 frontend units/zero skips,
+  type/build, full Go vet/default tests, Python445/134 explicit prerequisites and
+  all binaries, with no declared source deltas during the run. Final frontend
+  attempt004 passes21 scoped units/type/build/27 browsers/zero skips,855 inputs/
+  44 build/24 artifact identities. Actual installed001 normal/race each pass one
+  restricted PG/HTTPS test/eight browser phases/22 reads/zero API/page/axe errors,
+  1464 inputs/44 build/33 artifacts and cleanup. Previous is fixture-only for
+  installed three-edge data. Retained failed attempts preserve their actual scope.
+- Qualification: UNQUALIFIED; actual device/fleet/host-loss/production and
+  independent operator/screen-reader/security/HA/capacity/recovery gates remain.
+- Blocker: NONE for local work. MASTER-EVIDENCE-001 still blocks catalogue
+  generation on its seven unavailable original artifacts.
+- Evidence: [ADR-039](docs/decisions/TOPOLOGY_KERNEL_ACCOUNTING.md),
+  [plan](docs/plans/TOPOLOGY-KERNEL-ACCOUNTING.md),
+  [executed results and exact commands](docs/reports/TOPOLOGY-KERNEL-INTEGRATION.md).
+  Width/reset/modulo observations are not exhaustive network-loss measurements.
+  Legacy bytes/API/schema/receipts/authority remain intact; rollback preserves
+  new originals and requires a compatible reader. No new dependency/migration.
+- Next action: NET-TOPOLOGY-005 implements bounded retained-observation comparisons
+  from existing records while approved remote SNMP/MIB target/credential transport
+  remains in the queue. Preserve prior frozen evidence; no full history/native/
+  physical/release gate is closed by the completed bounded kernel slice.
+
+### NET-TOPOLOGY-005 — retained source-observation comparison
+
+- Owner: AETHER-PRINCIPAL-001 coordinating user-requested backend/database/frontend
+  agents. P2/v2 source requirement NET-007; bounded existing NET-008 substrate.
+  Full native/physical prerequisites and capability acceptance remain open.
+- Implementation: IMPLEMENTED for the bounded slice. Origin-gated snapshot
+  list/direct lookup, authority-bound cursors and stable-key comparison are in
+  `backend/internal/platform/topology_history*.go`; this increment adds the
+  lazy authorized history/comparison UI, strict response contracts, additive
+  OpenAPI operations and focused regression coverage. Fixed a comparison-page
+  offset bug that returned empty rows whenever a continuation existed. Existing
+  navigation/browser source and retained topology storage remain unchanged.
+- Verification: PARTIAL PASS. Frontend typecheck/production build and all 262
+  component tests pass; all 28 topology E2Es pass, including lazy loading,
+  snapshot selection, comparison paging, responsive overflow and axe checks.
+  OpenAPI generation/check, JSON parsing, typography/assets/colors and diff
+  checks pass. E2E used temporary Sparticuz Chromium 153 with video disabled,
+  not pinned Playwright Chromium 156. Backend: real go1.26.11 bootstrapped from
+  official sources; gofmt/vet pass; focused topology/history tests pass with
+  `-race` against the memory store and disposable restricted PostgreSQL 17.9,
+  including descending keyset paging, changed rows across comparison cursor
+  pages, hidden-origin filtering before disclosure and refused hidden direct
+  lookups. Regression fixes outside this slice: duplicate test type name in
+  neighborcapture; bounded mid-exit settle window in the logcollector journal
+  cancellation test. Full `go test -race ./...` (with pg_dump client tools and
+  the `noc_acceptance_lab` database) passes 23 of 25 packages, including every
+  topology, history, recovery and logcollector test; the two failing packages
+  predate this slice and lie outside its code (one signed fixture review drift
+  case in internal/platform; three internal/sentinel mutation cases needing
+  finer stat timestamp resolution than this sandbox kernel provides).
+- Qualification: UNQUALIFIED for production/native/physical/estate operation.
+  Blocker: NONE for this bounded local slice; independent acceptance and the
+  full native/physical capability remain open.
+- Evidence: [plan](docs/plans/TOPOLOGY-OBSERVATION-HISTORY.md),
+  [ADR-040](docs/decisions/TOPOLOGY_OBSERVATION_HISTORY.md), generated
+  `api/openapi.json`; existing031/032 retained link IDs/publication origins and
+  current historical profile/batch visibility. Snapshot records do not retain
+  historical labels/physical validity; recorded clocks can be nonmonotonic, so
+  order by revision.
+- Next action: track the pre-existing signed fixture review drift case and the
+  stat-timestamp-sensitive sentinel cases as separate defects, then keep
+  NET-007/native/physical qualification and approved read-only SNMP/MIB
+  acquisition queued.
+
+### NET-SNMP-001 — bounded read-only SNMP/MIB acquisition — 17 November 2026
+
+- Owner: AETHER-PRINCIPAL-001 coordinating user-requested backend agents.
+  P1; requirement NET-004 remote neighbor evidence under
+  [ADR-041](docs/decisions/TOPOLOGY_SNMP_ACQUISITION.md); bounded approved
+  scope. Estate/production qualification and full automatic topology remain
+  open.
+- Implementation: IMPLEMENTED for the engine slice in `backend/internal/snmp`.
+  Read-only by construction: the BER codec and request builders can only
+  produce GET, GETNEXT and GETBULK; SET/TRAP/INFORM transmission is
+  unconstructible and any write PDU received in a response position fails
+  closed. SNMPv2c and SNMPv3 authPriv (SHA-1 HMAC-SHA1-96, AES-128-CFB,
+  RFC 3414 key localization and secret zeroization; bounded authoritative
+  engine discovery and time-drift report retry). Finite approved budgets: 1–4
+  explicit host:port agents, 1–32 allowlisted OIDs, 100–5000 ms timeout, 0–1
+  retries, 1–256 rows per walk, 512–65535 byte responses, 1–60 s wall budget.
+  Bounded IEEE 802.1AB LLDP-MIB decoding (lldpRemEntry columns 4–10 and
+  lldpLocPortId) into the existing governed neighbor contract
+  (protocol/chassis/port identities and freshness) with explicit unmapped
+  states; raw values that cannot be represented as contract-valid Identities
+  are reported, never coerced. Protected target/credential transport, API/UI
+  plan-approve-run workflow integration and ARP/FDB/interface/cable/circuit/
+  VLAN/dependency discovery remain queued and are not claimed.
+- Verification: PARTIAL PASS. gofmt/vet/build pass; `go test ./internal/snmp`
+  passes 20 tests including actual loopback UDP integration against a scripted
+  read-only agent (v2c and v3 authPriv walks, engine discovery, wrong-key and
+  allowlist refusals, truncation/budget states), strict codec bounds,
+  write-PDU refusal at construction and receipt, and USM
+  localization/authentication/privacy tamper rejection; `-count=3` and
+  `-race` pass. Focused Topology/History regression passes against the
+  restricted PostgreSQL 17.9 lab. Full-suite reconciliation pending this
+  environment's final record. No vendor estate, device or production
+  operation.
+- Qualification: UNQUALIFIED for estate, production or device operation.
+  Blocker: NONE for this bounded engine slice; approved target/credential
+  transport and estate acceptance remain open.
+- Evidence: [plan](docs/plans/TOPOLOGY-SNMP-ACQUISITION.md),
+  [ADR-041](docs/decisions/TOPOLOGY_SNMP_ACQUISITION.md); tests in
+  `backend/internal/snmp/{ber_pdu,usm,agent}_test.go`.
+- Next action: approved read-only SNMP/MIB target/credential transport and the
+  API/UI approve-run workflow, then remote neighbor rows into the governed
+  pipeline; ARP/FDB/interface/cable/circuit/VLAN/dependency discovery and
+  estate qualification stay queued.
+
+### NET-SNMP-002 — approved SNMP plan/approve/run workflow with protected credential transport — 17 November 2026
+
+- Owner: AETHER-PRINCIPAL-001 coordinating user-requested backend agents.
+  P1; requirement NET-004 orchestration under
+  [ADR-042](docs/decisions/SNMP_PLAN_WORKFLOW.md); rebuild of the lost
+  workflow layer over the ADR-041 engine. ARP/FDB/interface/cable/circuit/
+  VLAN/dependency discovery and estate/production qualification remain open.
+- Implementation: IMPLEMENTED. Schema 33 (`snmp_plans`/`snmp_runs`) with
+  proposal/approval/revocation and run state machines, approval separation,
+  immutability and revocation fences, workspace RLS, capacity limits (50 plans,
+  100 runs/plan), and the recovery bridge regenerated through 33. Protected
+  credential transport is operator-provisioned
+  `NOC_SNMP_CREDENTIALS[_FILE]` profiles (≤16 strict-JSON references,
+  v2c/v3-authPriv), referenced only by `credential_ref` + public
+  `credential_kind`; secrets never enter requests, store, audit/changes history
+  or responses, and in-memory working copies are zeroized. Workflow: propose
+  (immutable literal targets/profile/budgets/reason/validity), independent
+  approve (review reason, bounded expiry 1–1440 min), permanent revoke,
+  idempotent bounded runs with retained leases, immutable run evidence with
+  per-agent outcomes and exact rows expected/acquired/published accounting.
+  Collected LLDP neighbor rows are admitted only as ordinary `topology.Batch`
+  through the governed ingestion pipeline with profile-hash and binding
+  verification, idempotent receipts, plan/run provenance metadata and topology
+  generation publication; mid-run revocation suppresses admission
+  (`authorization_changed`, zero published); `max_rows` truncation is explicit.
+  API: 7 secret-free endpoints under `/snmp` (OpenAPI
+  `scripts/snmp_openapi.py`); UI: `SnmpPanel` plan/approve/revoke/run with
+  secret-rejecting evidence validators.
+- Verification: PARTIAL PASS. gofmt/vet/build pass; four workflow tests in
+  `backend/internal/platform/snmp_workflow_test.go` pass: governance/secret
+  exclusion and publication (including a store-wide secret-leak scan), mid-run
+  revocation and truncation accounting, a real UDP loopback engine/agent
+  collection published through the governed pipeline, and secret provisioning
+  bounds. `backend/internal/snmp` engine tests remain green. Frontend `tsc`
+  plus 266 tests (including 4 new SNMP evidence tests) pass. OpenAPI
+  regeneration diff is additive (snmp paths/schemas plus schema-33 enum
+  bumps). Full-suite reconciliation pending this environment's final record.
+  No vendor estate, device or production operation.
+- Qualification: UNQUALIFIED for estate, production or device operation.
+  Blocker: NONE for this bounded workflow slice; estate acceptance and the
+  queued discovery families remain open.
+- Evidence: [plan](docs/plans/SNMP-PLAN-WORKFLOW.md),
+  [ADR-042](docs/decisions/SNMP_PLAN_WORKFLOW.md); migration
+  `backend/db/migrations/033_snmp_workflow.sql`; tests in
+  `backend/internal/platform/snmp_workflow_test.go` and
+  `frontend/tests/snmp-workflow.test.mjs`.
+- Next action: ARP/FDB/interface/cable/circuit/VLAN/dependency discovery
+  families and estate qualification stay queued; continue the roadmap queue.
+
+### NET-SNMP-003 — ARP and MAC discovery (bounded acquisition slice) — 17 November 2026
+
+- Build: PARTIAL. Protocol-derived ARP/MAC **acquisition** is implemented as
+  bounded slices NET-SNMP-001 (engine), NET-SNMP-002 (workflow) and this slice;
+  **endpoint reconciliation is not implemented** and remains the open NET-003
+  continuation.
+- Implementation: IMPLEMENTED for acquisition/retention under ADR-043. Schema
+  34 adds immutable `snmp_endpoint_observations` (insert-only grants, RLS,
+  per-workspace 5000 / per-run 100 capacity fences, recovery bridge through
+  34). Plan configs select an immutable table set (1-3 of lldp/arp/fdb; absent
+  means single-table lldp). Collection walks and decodes only the selected
+  families with strict fail-closed decoders; FDB bindings resolve bridge ports
+  through dot1dBasePortIfIndex and ifName only when observed, never invented.
+  Publication admits endpoint rows beside the topology batch under one
+  commit-time authority recheck (mid-run revocation publishes nothing); the
+  shared max_rows budget governs; no neighbor or graph rows are invented.
+  Rows preserve multi-interface ambiguity exactly with source-row identifiers
+  and full provenance. `GET /snmp/runs/{id}/endpoints` serves immutable
+  evidence with a bounded freshness filter and the standing limitation that
+  stale rows cannot establish live presence.
+- Acceptance: PARTIAL PASS for acquisition. Observations are timestamped,
+  interface-bound and ambiguity-preserving; the approved-join with aging that
+  produces endpoint records ("stale entries cannot establish live presence") is
+  the explicit continuation slice and is NOT claimed here.
+- Data/API: `snmp_endpoint_observations` rows (table_source, source_row_id,
+  if_index/if_name, network/phys addresses, observed_at, plan/run/config/profile
+  provenance) and `GET /snmp/runs/{id}/endpoints` (contract
+  `SnmpEndpointObservation`/`SnmpEndpointList`).
+- Verification: PARTIAL PASS. gofmt/vet/build clean; all 34 migrations apply
+  cleanly to a scratch database; five platform workflow tests pass (endpoint
+  tests asserting 3 rows retained with zero topology rows published, duplicate
+  MAC across two interfaces preserved as two rows, evidence provenance and
+  freshness bounds); engine decode suite green; focused
+  Topology/History/Discovery/SNMP/Ingest/Recovery/Physical regression passes;
+  frontend tsc clean and 267/267 tests pass (endpoint evidence validators);
+  OpenAPI regeneration check passes. No vendor estate, device or production
+  operation.
+- Qualification: UNQUALIFIED for estate, production or device operation.
+  Blocker: NONE for this acquisition slice; the reconciliation join and
+  queued families remain open.
+- Evidence: [plan](docs/plans/SNMP-ARP-FDB-ACQUISITION.md),
+  [ADR-043](docs/decisions/SNMP_ARP_FDB_ACQUISITION.md); migration
+  `backend/db/migrations/034_snmp_endpoint_observations.sql`; tests in
+  `backend/internal/snmp/endpoints_test.go`,
+  `backend/internal/platform/snmp_workflow_test.go` and
+  `frontend/tests/snmp-workflow.test.mjs`.
+- Reconciliation join (NET-003 continuation, 17-19 November 2026): M1 pure
+  deterministic join in `backend/internal/endpoint` (binding-identity
+  candidates with ambiguity groups, verbatim evidence clocks, recent/stale
+  presence bounded by the caller's freshness window, fail-closed validation;
+  semantics in ADR-043) and the workflow slice: evidence rows carry the
+  reporting agent whose table namespace binds the source index ((agent,
+  source row) row identity; colliding source rows across agents both
+  survive), and `GET /snmp/endpoint-candidates` serves the workspace
+  reconciliation with `fresh_seconds` presence classification - aging stays
+  visible, stale entries can never establish live presence, and absence of
+  candidates never establishes absence of endpoints. Identity-candidate
+  routing into inventory review is IMPLEMENTED (19 November 2026): candidates
+  publish into the governed review channel beside discovery candidates
+  (awaiting_review, one row per observing connector, verbatim evidence
+  clocks, ambiguity groups preserved) and the explicit operator adoption
+  contracts are untouched - the import gate itself enforces the aging rule
+  (stale bindings carry `unobserved` and cannot import as positively
+  observed; fresh candidates stay behind the inventory scope gate; operator
+  dispositions survive republishing). Seven workflow tests green. The
+  NET-003 register lines (Build/Acceptance/Data-API) are covered with these
+  boundaries; the candidate UI is implemented (the
+  reconciled-candidates section renders bindings with aging and preserved
+  ambiguity under strict validators).
+- Grouped endpoint view (19 November 2026): `GET /snmp/endpoint-groups`
+  IMPLEMENTED (pure `endpoint.GroupBy`; conservative group presence; stale
+  groups can never establish live presence; verbatim clocks; OpenAPI
+  SnmpEndpointGroup[Binding/List]; endpoint 7/7, TestSNMP 8/8) and the
+  grouped view UI IMPLEMENTED (SnmpGroupEvidence with per-binding presence
+  and verbatim clocks under conservative-presence validators; frontend
+  suite 269/269).
+- NET-005 M1 (19 November 2026): versioned link claims IMPLEMENTED
+  (schema 35 `link_claims`; ADR-044; cable/circuit claims with two
+  interface endpoints, mandatory provenance, verbatim clocks; conflicts
+  SURFACED not resolved - disagreeing active claims annotate each other
+  and only explicit retraction resolves them; GET/POST /link-claims +
+  retract; LinkClaim 3/3, dbschema 3/3). Scoped graph queries and VLAN
+  entities remain open (NET-005 M2+).
+- Next action: NET-005 M2 (scoped graph queries over claims + retained
+  neighbor rows), VLAN entities, then dependency discovery and estate
+  qualification.
+
+### DEV-BUILD-001 — development Go scratch filesystem — 17 November 2026
+
+- Implementation: IMPLEMENTED. `scripts/dev.mjs` defaults `GOTMPDIR` to private
+  `.cache/go-tmp` (0700), creates the directory before Go runs, and preserves an
+  explicit override. Both `make dev` and `npm run dev` use the same launcher.
+  [Development instructions](docs/DEVELOPMENT.md#local-development) document it.
+- Verification: PASSED for syntax, actual API compilation and affected diff
+  checks. Initial `df -hT` measured `/tmp` tmpfs at100%, only6.8MiB available;
+  workspace had16GiB available and inode exhaustion was absent. The API build
+  passed with `/tmp` still at100%/3.1MiB available and disk-backed scratch.
+  Node24 `--check scripts/dev.mjs` and scoped `git diff --check` exit0.
+- Qualification: NOT_APPLICABLE — development tooling, no product release gate.
+- Blocker: NONE for the fix. This session's `make dev` startup first hit sandbox
+  loopback EPERM, then correctly refused occupied ports outside the sandbox.
+  A concurrently started existing API/console was preserved; `/health/live`
+  returned `{"status":"ok","version":"0.1.0"}` and console HTTP200. A separate
+  complete launcher restart was not executed or claimed.
+- Evidence: base revision `ff6ea1fe086ead89318972ac2b147727aa47d4ce` with unrelated
+  working changes preserved; launcher SHA256
+  `ed33fe70fa4723cb1082b0f888a28938c7cb92189a611db2eb17cd2b34dc16cd`.
+  `/usr/local/go/bin/go build -buildvcs=false -o <root>/.cache/dev-enospc-check/noc-api
+  ./cmd/noc-api` ran from `backend` with `GOCACHE=<root>/.cache/go-build`,
+  `GOTMPDIR=<root>/.cache/go-tmp`, `GOTELEMETRY=off`; exit0, retained24MiB binary
+  SHA256 `d6dee596b832791ef631fcdc5fcbd2899a81233e1ae654ce03d0fcf6a7fba80c`.
+  No cleanup of shared `/tmp`, database/schema change or production operation.
+- Next action: use ordinary `make dev` at the next intended development restart;
+  existing local console remains available at `http://127.0.0.1:9258`.

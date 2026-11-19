@@ -2,13 +2,84 @@
 
 Updated: 17 November 2026. This is a navigation and continuity index, not a second implementation registry or a production certification. Read current source and the evidence relevant to the active task; historical summaries can lag ongoing development.
 
+17 November repository audit: the targeted centralized-typography lint violation
+in `topology.css` is fixed. Node24 typecheck,256 frontend component tests, production
+build/font checks, Python443 tests/184 explicit prerequisite skips, and a local
+188/188 browser E2E run pass. The E2E run used a temporary Chromium153 package,
+not the pinned Playwright Chromium156; this does not qualify installed/production
+behavior. Lazy-loaded operator workspaces reduced the built entry chunk from
+961.62kB to352.54kB (106.64kB gzip); the largest deferred chunk is79.91kB and the
+Vite large-chunk warning is gone without raising its threshold. Go and local
+PostgreSQL17 remain unavailable. Feature-catalogue consistency remains blocked by
+seven absent historical evidence artifacts. None of these checks certify product
+or production readiness. See the [scoped audit report](reports/REPOSITORY-AUDIT-2026-11-17.md).
+Its implementation reads per-socket `PACKET_STATISTICS` with explicit
+measured/unsupported/unknown states. GitHub Actions run
+[44160161672](https://github.com/KingKnull/NOC/actions/runs/44160161672) passed
+scoped Go race tests, platform integration compilation, vet, and build. Its hosted
+runner denied the required isolated user/network namespace, so native saturation
+and PostgreSQL/API acceptance were explicitly `NOT_RUN` and remain unqualified.
+See the [plan](plans/TOPOLOGY-CAPTURE-LOSS-ACCOUNTING.md) and [task record](../task.md).
+The Verify workflow now defers the strict catalogue check until after independent
+CI suites so its known missing-file blocker cannot mask their results. The broader
+P0–P3 roadmap and installed/production gates remain open.
+
 ## Engineering policy
 
 Root [AGENTS.md](../AGENTS.md) and the [Principal Engineer charter](PRINCIPAL-ENGINEER-SPEC.md) govern repository work. The product is strictly AI-free under [ADR-011](ARCHITECTURE_DECISIONS.md#adr-011--ai-free-product-and-principal-engineering-guidance). Prior optional AI feature IDs remain historical records and are excluded from implementation. One primary agent works within the current user-authorized task.
 
 ## Authoritative records and architecture entry points
 
-Current continuation: [NET-TOPOLOGY-003](../task.md#net-topology-003--native-passive-neighbor-acquisition)
+Current continuation: [NET-SNMP-002](../task.md#net-snmp-002--approved-snmp-planapprove-run-workflow-with-protected-credential-transport)
+adds the approved SNMP plan/approve/run workflow with protected credential
+transport under [ADR-042](decisions/SNMP_PLAN_WORKFLOW.md) over the ADR-041
+engine. Schema 33 (`snmp_plans`/`snmp_runs`) carries state machines, approval
+separation, immutability/revocation fences, RLS, capacity caps and a
+regenerated recovery bridge. Secrets travel only as operator-provisioned
+`NOC_SNMP_CREDENTIALS[_FILE]` profiles referenced by `credential_ref`; they
+never enter requests, store, audit/changes or responses and working copies are
+zeroized. Plan → independent approve → revoke/run workflows verify profile
+hash and binding at start and before admission; collected LLDP neighbor rows
+are admitted only as ordinary `topology.Batch` through the governed pipeline
+with idempotent receipts, provenance and generation publication. Mid-run
+revocation suppresses admission (`authorization_changed`, zero rows published);
+`max_rows` truncation is explicit; completed evidence is immutable. Four
+platform workflow tests pass (governance/secret-exclusion with a store-wide
+secret-leak scan, mid-run revocation + truncation, real UDP loopback
+engine/agent publication, secret bounds); snmp engine tests remain green;
+frontend typecheck and 266 component tests pass; OpenAPI regeneration is
+additive. The increment is IN_PROGRESS/PARTIAL/UNQUALIFIED pending independent
+acceptance; ARP/FDB/interface/cable/circuit/VLAN/dependency discovery and
+estate qualification remain queued.
+
+Previous continuation: [NET-SNMP-001](../task.md#net-snmp-001--bounded-read-only-snmpmib-acquisition)
+adds the bounded read-only SNMP/MIB acquisition engine under
+[ADR-041](decisions/TOPOLOGY_SNMP_ACQUISITION.md): `backend/internal/snmp` is
+read-only by construction (GET/GETNEXT/GETBULK only; write PDUs unconstructible
+and refused at receipt), supports SNMPv2c and SNMPv3 authPriv with bounded
+approved budgets and bounded LLDP-MIB identity decoding into the existing
+neighbor contract with explicit unmapped states. All 20 package tests pass
+including actual loopback UDP integration for both protocol variants; `-count=3`
+and `-race` pass; gofmt/vet and focused Topology/History regression against the
+restricted PostgreSQL 17.9 lab pass. Frontend typecheck, 262 component tests,
+production build, typography/assets and all 80 contrast checks pass; all 28
+topology E2Es pass under a temporary Chromium 153. Earlier continuation
+records ([NET-TOPOLOGY-004](../task.md#net-topology-004--kernel-drop-accounting-and-topology-navigation)
+and [NET-TOPOLOGY-005](../task.md#net-topology-005--retained-source-observation-comparison))
+remain retained in the task record and evidence directory.
+frontend verification pass (262 component tests, all 28 topology E2Es); backend
+gofmt/vet and focused topology/history tests pass with `-race` against the memory
+store and disposable restricted PostgreSQL 17.9 after bootstrapping go1.26.11
+from official sources in this restricted network. The full backend race suite
+passes 23 of 25 packages, including every topology, history, recovery and
+logcollector test; the two failing packages predate this increment and lie
+outside its code (one signed fixture review drift case in internal/platform;
+three internal/sentinel mutation cases needing finer stat timestamp resolution
+than this sandbox kernel provides). The task remains
+IN_PROGRESS/PARTIAL/UNQUALIFIED pending independent acceptance. Approved
+read-only SNMP/MIB acquisition remains in the executable queue.
+
+Previous continuation: [NET-TOPOLOGY-003](../task.md#net-topology-003--native-passive-neighbor-acquisition)
 implements finite receive-only Linux LLDP/CDP acquisition, observer-scoped stable
 rows/latest withdrawals, protected durable exact HTTPS delivery and real topology
 original/intake views under [ADR-038](decisions/TOPOLOGY_NATIVE_CAPTURE.md).
@@ -437,6 +508,31 @@ The feature inventory retains 309 rows, but older summaries have differing imple
 Application source changes and untracked implementation work were already present during adoption. They were preserved; this documentation work did not qualify them. The [adoption report](reports/PRINCIPAL-ENGINEER-ADOPTION.md) records the exact scope and documentation checks. Existing live identity/RLS/device/paging/restore/HA/capacity release gates remain subject to their own evidence; this adoption closes none.
 
 ## Active work and next executable action
+
+[NET-SNMP-003](../task.md#net-snmp-003--arp-and-mac-discovery-bounded-acquisition-slice)
+(ARP and MAC discovery, bounded acquisition slice under
+[ADR-043](decisions/SNMP_ARP_FDB_ACQUISITION.md)) is the active increment:
+schema 34's immutable `snmp_endpoint_observations` store, per-table read-only
+collection walks, endpoint-row admission beside the topology batch under one
+commit-time authority recheck, and `GET /snmp/runs/{id}/endpoints` immutable
+evidence with a bounded freshness filter are implemented across commits
+`4037743` and `7fd6bc8`, with the SnmpPanel fact-family selection, endpoint
+evidence validators and the OpenAPI contract in this increment. Five platform
+workflow tests, the engine decode suite, the focused topology/discovery
+regression and 267 frontend tests are green. Verification is PARTIAL PASS;
+qualification remains UNQUALIFIED and independent acceptance is pending. Next
+executable action: NET-005 M2 scoped graph queries and VLAN entities
+  (link claims are implemented with represented conflicts and provenance),
+  then dependency discovery and estate qualification, on top of the
+  completed NET-003
+  (acquisition, reconciliation, routing and the grouped endpoint view with
+  conservative group presence and verbatim clocks)
+reconciliation and routing (`backend/internal/endpoint` join, GET
+/snmp/endpoint-candidates, and candidate publication into the governed
+inventory review channel with untouched adoption contracts - stale entries
+cannot establish live presence and cannot import as positively observed),
+then endpoint groups, cable circuits, VLANs, dependency discovery and estate
+qualification.
 
 [Approved configuration recovery](reports/SENTINEL-APPROVED-CONFIGURATION.md)
 now completes ADR-028's component increment: signed native responses, online

@@ -3,6 +3,7 @@ frontend/dist/
 test-results/
 playwright-report/
 .local/
+.opencode/
 .cache/
 bin/
 *.log

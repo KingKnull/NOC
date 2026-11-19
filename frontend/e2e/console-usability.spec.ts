@@ -1,3 +1,4 @@
+import { accountAction } from "./account-actions";
 import { expect, test, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
@@ -84,11 +85,10 @@ test("320px reflow keeps actions reachable and alert columns independently scrol
   expect(accessibility.violations).toEqual([]);
 });
 
-test("tablet RTL preserves sidebar bounds and 44px navigation targets", async ({ page }) => {
+test("tablet navigation preserves sidebar bounds and 44px navigation targets", async ({ page }) => {
   await page.setViewportSize({ width: 900, height: 1000 });
   await installation(page);
-  await page.getByRole("button", { name: /Switch layout direction/ }).click();
-  await expect(page.locator(".app-shell")).toHaveAttribute("dir", "rtl");
+  await expect(page.locator(".app-shell")).toHaveAttribute("dir", "ltr");
   await expectViewportContainsControls(page);
   const bounds = await page.locator(".sidebar").boundingBox();
   expect(bounds?.x).toBeGreaterThanOrEqual(0);
@@ -122,7 +122,13 @@ test("reduced motion and forced colors retain an explicit keyboard focus indicat
   await page.emulateMedia({ reducedMotion: "reduce", forcedColors: "active" });
   await installation(page);
   const refresh = page.getByRole("button", { name: "Refresh", exact: true });
-  await refresh.focus();
+  // Drive keyboard navigation so the browser applies :focus-visible based on
+  // real keyboard modality rather than script-driven element.focus().
+  for (let tab = 0; tab < 40; tab++) {
+    await page.keyboard.press("Tab");
+    if (await refresh.evaluate((element) => element === document.activeElement)) break;
+  }
+  await expect(refresh).toBeFocused();
   const focus = await refresh.evaluate((element) => {
     const style = getComputedStyle(element);
     return { width: style.outlineWidth, style: style.outlineStyle, transition: style.transitionDuration };

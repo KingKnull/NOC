@@ -751,7 +751,7 @@ Existing increments to verify before implementation: counter rates (DET-008) alr
 
   Prerequisites: NET-002, INTEG-013
 
-- [ ] **NET-003 — ARP and MAC discovery** · missing · v1 · effort L
+- [ ] **NET-003 — ARP and MAC discovery** · partial · v1 · effort L
 
   Build: No protocol-derived ARP/MAC acquisition or endpoint reconciliation.
 
@@ -759,11 +759,13 @@ Existing increments to verify before implementation: counter rates (DET-008) alr
 
   Data/API: Timestamped ARP/FDB observations, interface binding and identity candidates.
 
+  Build note (19 November 2026): bounded acquisition IMPLEMENTED as NET-SNMP-001/002/003 (ADR-043; schema 34 `snmp_endpoint_observations`; per-table walks; `GET /snmp/runs/{id}/endpoints`; commits `4037743`, `7fd6bc8`). The reconciliation join (per-agent binding scope, aging, preserved multi-interface ambiguity; `backend/internal/endpoint` + `GET /snmp/endpoint-candidates` with `fresh_seconds` presence classification) and the identity-candidate routing into governed inventory review are IMPLEMENTED (commits `ec9f4f0`, `3fef3e5`, `ce01c93`, `9274cc6`; PRs #11-#13): stale entries cannot establish live presence and cannot import as positively observed; the explicit operator adoption contracts are untouched. Grouped endpoint views, estate qualification and device/production claims remain open.
+
   Prerequisites: NET-002, MON-002
 
 - [ ] **NET-004 — LLDP and CDP neighbor discovery** · partial · v1 · effort L
 
-  Build: Governed normalized neighbors and bounded Linux passive LLDP/CDP acquisition with stable observer-scoped rows, protected durable exact HTTPS delivery and current-authority denials are implemented. Actual vendor/device estates, remote SNMP/MIB acquisition, kernel loss/fleet operations and production qualification remain open. [Executed bounded evidence](docs/reports/TOPOLOGY-NATIVE-INTEGRATION.md).
+  Build: Governed normalized neighbors and bounded Linux passive LLDP/CDP acquisition with stable observer-scoped rows, protected durable exact HTTPS delivery and current-authority denials are implemented. NET-TOPOLOGY-004 adds measured unsigned32 socket samples with explicit unknown/failure states and validated retained summaries. NET-SNMP-001/002 add bounded read-only SNMP/MIB remote LLDP neighbor acquisition (GET/GETNEXT/GETBULK only) and the approved plan/approve/run workflow with protected credential transport, admitting rows only through the governed topology pipeline. ARP/FDB/interface/cable/circuit/VLAN/dependency discovery, exhaustive network-loss/fleet operations, actual vendor/device estates and production qualification remain open. [Executed bounded evidence](docs/reports/TOPOLOGY-KERNEL-INTEGRATION.md).
 
   Acceptance: Reconcile reciprocal and one-sided neighbor evidence; preserve age and conflicts without inventing links.
 
@@ -771,7 +773,7 @@ Existing increments to verify before implementation: counter rates (DET-008) alr
 
   Prerequisites: NET-002, MON-002
 
-- [ ] **NET-005 — Physical and logical link mapping** · missing · v1 · effort L
+- [ ] **NET-005 — Physical and logical link mapping** · partial · v1 · effort L
 
   Build: Ports, circuits, VLANs and logical links lack native graph representation.
 
@@ -779,11 +781,13 @@ Existing increments to verify before implementation: counter rates (DET-008) alr
 
   Data/API: Versioned interface/link/circuit entities and scoped graph queries.
 
+  Build note (19 November 2026): M1 IMPLEMENTED (ADR-044; schema 35 `link_claims`): versioned cable/circuit claims with exactly two interface endpoints, mandatory provenance and verbatim clocks, with conflicts represented - disagreeing active claims surface each other on every read and only explicit retraction resolves a disagreement. Governed create/list/retract routes plus the LinkClaim contract. Scoped graph queries and VLAN/interface entities remain open.
+
   Prerequisites: NET-004, NET-017
 
 - [ ] **NET-008 — Automatic network topology** · partial · v1 · effort XL
 
-  Build: Approved reported-neighbor graph generations, filters/list/detail/keyboard views, retained source/governance evidence and bounded passive producer integration are implemented. Complete ARP/FDB/interface/cable/circuit/VLAN/dependency discovery and commissioned automatic-topology acceptance remain open. [Current scope](docs/reports/TOPOLOGY-NATIVE-INTEGRATION.md).
+  Build: Approved reported-neighbor graph generations, filters/list/detail/keyboard views, retained source/governance evidence and bounded passive producer integration are implemented. NET-TOPOLOGY-004 adds fresh-authorized Previous paging and bounded zoom/fit/reset with graph/list keyboard access. Complete ARP/FDB/interface/cable/circuit/VLAN/dependency discovery and commissioned automatic-topology acceptance remain open. [Current scope](docs/reports/TOPOLOGY-KERNEL-INTEGRATION.md).
 
   Acceptance: Build a reproducible graph from approved evidence; unknown links remain unknown and cycles are supported.
 
@@ -3115,16 +3119,14 @@ INT/REP measurement gaps and open G0–G6 gates. No broader roadmap execution.
 
 ### DASH-UI-001 / typography lint reconciliation follow-up
 
-Implementation `NOT_STARTED`; verification `FAILED` for `npm run check:ui-assets`
-(exit1); qualification `UNQUALIFIED`; blocker `NONE` for development. The unchanged
-checker rejects token-based `font: var(--type-body)` in existing
-`frontend/src/command-palette.css:7`; both are present in HEAD. Font-integrity and
-license checks occur after lint and were not reached. Evidence:
-`artifacts/dashboard-audit/roadmap-recheck-001/assets.log`. Next executable action:
-reconcile component typography with centralized roles, inspect all affected CSS
-consumers and rerun lint/font-packaging plus relevant visual regressions. Preserve
-the typography policy; this dashboard navigation correction does not refactor
-unrelated styles or waive the check.
+Historical state at the dashboard recheck: `npm run check:ui-assets` FAILED
+before reaching font-integrity/license checks because token-based `font:
+var(--type-body)` was in `command-palette.css`. The then-next action was to
+reconcile component typography with centralized roles. That follow-up has since
+been completed as part of REPO-AUDIT-001; the current lint and all29 font
+integrity/license/package checks pass. See [the repository audit](docs/reports/REPOSITORY-AUDIT-2026-11-17.md).
+The original failure evidence remains retained; the typography policy was not
+weakened.
 
 
 | Date | Task | State | Files / evidence |
@@ -4084,6 +4086,80 @@ records implementation/verification/qualification independently. Actual isolated
 packet/API/PG/console acceptance and current check/test/build pass; no full
 NET-004/005/008 checkbox or release gate is completed. Editable catalogue source
 NET-004/NET-008 are partial; generated catalogue output remains blocked by missing
-historical evidence rather than invented replacements. Next local work is measured
-kernel-drop accounting, then approved read-only SNMP/MIB and further topology
-dependencies; actual estates and production remain unqualified.
+historical evidence rather than invented replacements. NET-SNMP-001/002
+implemented approved read-only SNMP/MIB remote neighbor acquisition and its
+governed plan/approve/run workflow; further topology dependencies
+(ARP/FDB/interface/cable/circuit/VLAN), actual estates and production remain
+unqualified.
+
+### REPO-AUDIT-001 — automated repository baseline — 17 November 2026
+
+Implementation: `IMPLEMENTED` for the targeted frontend lint correction;
+`IN_PROGRESS` for the requested whole-project roadmap/audit program. Verification:
+`PASSED` for Node24 frontend typecheck, 256 frontend component tests, production
+build, typography lint and 29 local font/license/package checks; Python integration
+suite passes443 tests with184 explicit prerequisite skips. Verification is
+`PARTIAL` overall: Go checks and browser E2E were not run because this environment
+has no Go toolchain or browser executable. Catalogue consistency still fails at the
+first absent historical artifact (`telemetry-capacity-021.json`); existing records
+identify seven missing originals. Qualification: `UNQUALIFIED` for product,
+installed or production readiness.
+
+The audit found and fixed a centralized-typography violation: 22 semantic font
+rules had been left in `frontend/src/topology.css`; the rules now live in
+`typography.css` without changing selectors or token choices. The complete scoped
+record and exact findings are in [the audit report](docs/reports/REPOSITORY-AUDIT-2026-11-17.md).
+The 961.62 kB minified JS chunk remains an unsuppressed performance follow-up.
+No database migration, dependency change, live operation or generated historical
+evidence was introduced.
+
+Next action remains the authorized NET-TOPOLOGY-003 measured AF_PACKET receive/
+kernel-drop accounting and isolated saturation/failure tests, followed by the
+remaining dependency-ordered roadmap. Full Go/browser validation and exact
+historical artifact recovery require their missing environment/input prerequisites.
+
+### NET-TOPOLOGY-003 follow-up — AF_PACKET receive/drop accounting — 17 November 2026
+
+Implementation `IN_PROGRESS`; verification `NOT_RUN` for Go in the current
+checkout; qualification `UNQUALIFIED`. The finite Linux receiver now reads the
+bound socket's `PACKET_STATISTICS` once before close and exposes measured,
+unsupported and unknown states without converting unavailable data to zero.
+Legacy retained captures without this metadata remain readable. Component tests
+cover measured-zero and failure states; the dedicated owned-network-namespace
+suite adds a small receive-queue saturation case. No Go test/race/vet/build or
+live saturation result is claimed yet because the local Go toolchain is absent.
+See [plan](docs/plans/TOPOLOGY-CAPTURE-LOSS-ACCOUNTING.md) and [operator guide](docs/TOPOLOGY_NATIVE_CAPTURE.md).
+Next: run remote Go checks, then the owned isolated lab when its required host
+capabilities are available. This measures one AF_PACKET socket only, not network-
+wide loss or a lossless capture SLA.
+
+### NET-TOPOLOGY-003 — AF_PACKET accounting verification update — 17 November 2026
+
+Implementation is complete for the bounded per-socket counter query. GitHub Actions
+run [44160161672](https://github.com/KingKnull/NOC/actions/runs/44160161672) passed
+Go 1.26.10 race tests for capture/delivery/CLI, platform integration compilation,
+`go vet`, and CLI build. Its explicit user/network namespace preflight found the
+hosted runner denied `unshare`; native packet saturation and PostgreSQL/API/cleanup
+acceptance were `NOT_RUN`. The previous lab run [44159699393](https://github.com/KingKnull/NOC/actions/runs/44159699393)
+confirmed `/proc/self/uid_map: Operation not permitted`. Qualification remains
+`UNQUALIFIED`; obtain a permitted isolated runner before claiming native acceptance.
+The contemporaneous full `Verify` run [44160931187](https://github.com/KingKnull/NOC/actions/runs/44160931187)
+failed in its grouped source/generated-assets step. Local reproduction isolates the
+known blocker as missing ignored historical evidence
+`artifacts/verification/telemetry-capacity-021.json`; the other six recorded missing
+references remain. No replacements were invented. This scoped increment does not
+complete the full roadmap/audit program.
+
+
+### REPO-AUDIT-001 — frontend bundle and E2E correction follow-up — 17 November 2026
+
+Implementation: `IMPLEMENTED` for loading large operator panels on demand and for
+clarifying browser test expectations. Verification: `PASSED` for Node24 typecheck,
+256 frontend tests, production build, 29 font/license checks, 443 Python tests with
+184 explicit skips, and 188 browser E2E tests using temporary Chromium153. The
+built entry is352.54kB/106.64kB gzip, reduced from961.62kB/264.46kB; largest
+deferred chunk79.91kB. The browser binary differs from pinned Chromium156.
+Qualification: `UNQUALIFIED`. Full Go and native capture acceptance remain pending;
+Verify's generated evidence gate stays strict and is moved after other checks so
+missing historical artifacts do not prevent them from running. Full roadmap remains
+active and incomplete. See [audit report](docs/reports/REPOSITORY-AUDIT-2026-11-17.md).

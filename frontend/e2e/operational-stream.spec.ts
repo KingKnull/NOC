@@ -1,3 +1,4 @@
+import { accountAction } from "./account-actions";
 import { expect, test, type Page, type Route } from "@playwright/test";
 
 // Controlled operational EventSource/identity/API fixtures exercise the real
@@ -143,8 +144,7 @@ test("logout aborts a pending refresh and suppresses old callbacks after the log
   try {
     await emit(page, "change");
     await expect.poll(() => state.reads.get(workspace)).toBe(2);
-    await page.getByRole("button", { name: /Account and session menu/ }).click();
-    await page.getByRole("button", { name: /Sign out/ }).click();
+    await accountAction(page, /Sign out/);
     await expect(page.getByLabel("Local account")).toBeVisible();
     expect(failed.some(path => path.endsWith("/snapshot"))).toBe(true);
     await emit(page, "change"); await emit(page, "resync");
