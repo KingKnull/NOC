@@ -30,8 +30,10 @@ existing single `lldp` behavior and hash. A run admits collected endpoint
 rows into a governed retention store (`snmp_endpoint_observations`) beside
 the ordinary topology batch used for LLDP neighbor rows: each row carries
 plan/run/profile-hash provenance, the collection clock, the table source,
-the source row identifier, the interface binding (ifIndex and resolved
-name when available), and the validated identity pair (network address
+the source row identifier, the interface binding (the source table's index —
+ARP ifIndex or FDB bridge port — plus the ifName resolved through ifName or
+`dot1dBasePortIfIndex` only when the agent exposes it, never invented), and
+the validated identity pair (network address
 and/or MAC). Rows are never aggregated or merged: the same MAC behind
 multiple interfaces remains multiple observations, preserving
 multi-interface ambiguity exactly as observed. Retention is bounded (run

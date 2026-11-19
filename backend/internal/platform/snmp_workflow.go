@@ -937,7 +937,7 @@ func (s *Server) snmpRun(w http.ResponseWriter, r *http.Request) {
 			state = "authorization_changed"
 			result.fields["state"] = state
 			delete(result.fields, "batch")
-			result.fields["rows_published"] = 0
+			result.fields["rows_published"], result.fields["endpoint_rows"] = 0, 0
 		}
 		if state == "failed" {
 			delete(result.fields, "batch")

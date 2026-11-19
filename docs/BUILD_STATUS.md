@@ -1,5 +1,29 @@
 # AETHER ATLAS implementation and verification status
 
+17 November 2026 — NET-SNMP-003 ARP/FDB endpoint acquisition: M1 engine and
+M2 workflow/store IMPLEMENTED (commits 4037743, 7fd6bc8); M3 UI/contract
+implemented with this entry. Bounded acquisition slice under ADR-043; the
+NET-003 reconciliation join and identity-candidate routing remain open.
+Schema 34 adds immutable `snmp_endpoint_observations` (insert-only grants,
+RLS, per-workspace 5000 / per-run 100 capacity fences, recovery bridge through
+34). Plan configs select an immutable table set (1-3 of lldp/arp/fdb; absent
+means single-table lldp). Collection walks and decodes only the selected
+families with strict fail-closed decoders (ARP index 6/18 arcs, FDB six MAC
+arcs, ifName 1 arc, dot1dBasePortIfIndex when available; never invented).
+Publication admits endpoint rows beside the topology batch under one
+commit-time authority recheck: mid-run revocation publishes nothing; the shared
+max_rows budget governs; zero neighbor or graph rows are invented from endpoint
+tables. Rows preserve multi-interface ambiguity exactly (same MAC, several
+interfaces, several rows) with source-row identifiers and full provenance.
+GET /snmp/runs/{id}/endpoints serves immutable evidence with a bounded
+freshness filter and the standing limitation that stale rows cannot establish
+live presence. Verification: gofmt/vet/build clean; all 34 migrations apply
+cleanly to a scratch database; five workflow tests and the engine decode suite
+pass; focused Topology/History/Discovery/SNMP/Ingest/Recovery/Physical
+regression passes (45s); frontend tsc clean and 267/267 tests pass (endpoint
+evidence validators included); OpenAPI regeneration check passes. UNQUALIFIED
+for estate, production or device operation.
+
 17 November 2026 — NET-SNMP-002 approved SNMP plan/approve/run workflow with
 protected credential transport: IMPLEMENTED/PARTIAL PASS for the bounded
 workflow slice; UNQUALIFIED for estate, production or device operation.
