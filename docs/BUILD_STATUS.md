@@ -1,5 +1,22 @@
 # AETHER ATLAS implementation and verification status
 
+19 November 2026 (c) — Grouped endpoint view IMPLEMENTED (NET-003
+continuation): `GET /snmp/endpoint-groups?fresh_seconds=N` aggregates the
+reconciled identity candidates by physical endpoint identity (pure
+`endpoint.GroupBy`): one item per ambiguity group with every interface
+binding (per-binding presence and verbatim clocks), the sorted union of
+identity-pair addresses and evidence sources, and conservative group
+presence - recent only when at least one member binding is recent inside
+the requested window; a group of only stale bindings is stale and can never
+establish live presence. Groups are evidence views and never adopt
+inventory; the OpenAPI contract gains SnmpEndpointGroup[Binding/List].
+Verification: gofmt/vet/build clean; endpoint suite 7/7 (new GroupBy test:
+cross-interface/agent aggregation, verbatim clocks, determinism,
+fail-closed shapes); TestSNMP 8/8 (new route test: envelope, aggregation,
+staleness, window sensitivity); focused regression green (60s). The
+grouped view UI remains open. UNQUALIFIED for estate, production or device
+operation.
+
 19 November 2026 (b) — Frontend UI/UX and typography pass: an audit of every
 component class against the stylesheets found whole surfaces rendering
 without module CSS (the entire SNMP workflow panel (12 classes), the
