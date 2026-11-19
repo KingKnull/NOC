@@ -542,3 +542,19 @@ Dedicated current-authority cursors and stable source keys preserve exact origin
 provenance; hidden publication timing and past inventory/physical claims are
 excluded. Existing live topology and recovery contracts stay compatible. Full
 NET-007/native/physical estate acceptance remains open.
+
+## ADR-045 — osquery and Zeek telemetry scope
+
+Accepted scope decision for two evidence producers the roadmap previously left
+implicit. [Decision](decisions/OSQUERY_ZEEK_SCOPE.md) adds TEL-023 (osquery host
+endpoint inventory and posture telemetry, missing - no implementation anywhere)
+and TEL-024 (Zeek network session metadata, partial - pinned offline pilot and
+`zeek` source acceptance exist, live enrollment and lifecycle do not). Both are
+observations with mandatory source/sensor identity, reviewed immutable query or
+script revisions and verbatim clocks. They never set availability, never close
+incidents and never assert absence: osquery records per-result freshness and
+collection loss, Zeek records visibility limits plus per-sensor loss/lag, joins
+are namespaced by deployment/sensor/run (a bare UID is never a global key), and
+in-progress sessions publish periodic incremental observations rather than a
+final log. No bulk packet retention in ATLAS, no coverage claim from silence,
+no AI. No collector, adapter or correlation is implemented by this decision.

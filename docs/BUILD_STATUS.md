@@ -1,5 +1,25 @@
 # AETHER ATLAS implementation and verification status
 
+17 November 2026 (g) — osquery and Zeek added to the roadmap (ADR-045):
+two evidence producers the register never named. TEL-023 (osquery host
+endpoint inventory and posture telemetry) is MISSING — there was no osquery
+reference anywhere in the repository; the row requires declared query packs
+with immutable revisions, host enrollment identity, per-run receipts and
+per-result freshness/collection-loss state, and forbids treating a missing
+row as proof a host lacks a fact. TEL-024 (Zeek network session metadata) is
+PARTIAL — the pinned offline Zeek 9.0.1 pilot and the accepted `zeek` source
+with validated profile, bounded metadata projection and network
+source/finding routes exist, while live sensor enrollment, reviewed script
+sets, replay-safe `sensor/run` UID namespacing, periodic incremental
+in-progress observations and per-sensor loss/lag accounting do not. Both
+rows are in the catalogue (311 rows), the generated JSON/CSV/Markdown, and
+the task queue with prerequisites (TEL-023: INTEG-013/TEL-004/SEC-018;
+TEL-024: TEL-009/INTEG-001/INTEG-013). The catalogue generator now reports —
+instead of failing on — verification artifacts that live in the gitignored
+`artifacts/` tree (7 such references, none fabricated);
+`--check` passes for 311 rows. No collector, adapter, enrollment or
+correlation is implemented by this decision; UNQUALIFIED.
+
 19 November 2026 (f) — NET-005 M3 IMPLEMENTED, closing the family's v1
 scope: versioned VLAN membership entities (ADR-044). `vlan_entities` (schema
 37, full ledger + recovery bridge + SQL-level fence: identity, vlan_id and

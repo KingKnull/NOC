@@ -8,12 +8,12 @@ Source: [project gap audit](docs/PROJECT_GAP_AUDIT.md), [complete feature regist
 
 ## Backlog
 
-The register contains 309 capabilities: 177 missing, 73 partial and 59 implemented foundations. The implementation queue below contains 250 tasks. The final queue contains 59 foundations that still need their declared acceptance evidence. No task is marked complete merely because related code or a fixture exists.
+The register contains 311 capabilities: 171 missing, 81 partial and 59 implemented foundations (TEL-023 osquery and TEL-024 Zeek added 17 November 2026; both are queue tasks, not foundations). The implementation queue below contains 252 tasks. The final queue contains 59 foundations that still need their declared acceptance evidence. No task is marked complete merely because related code or a fixture exists.
 
 | Priority | Implementation tasks | Foundation qualification tasks |
 | --- | ---: | ---: |
 | P0 | 65 | 56 |
-| P1 | 126 | 3 |
+| P1 | 128 | 3 |
 | P2 | 52 | 0 |
 | P3 | 7 | 0 |
 
@@ -33,7 +33,7 @@ A functional task is complete when its stated behavior works through the applica
 
 Historical preference for the earlier reporting/shared-view increment deferred test writing/execution. The current master-roadmap directive supersedes that preference and requires relevant verification; current scoped results are in task.md. Earlier verification never qualifies later source changes.
 
-- [x] Create this task file before new feature implementation; retain all 309 register IDs.
+- [x] Create this task file before new feature implementation; retain all 309 register IDs (311 since TEL-023/TEL-024 were added on 17 November 2026; no original ID was removed).
 - [x] REP-006 implementation: acknowledgement cohort API, exact intervals/durations, scoped metadata exports and console presentation are present. Full verification and installed qualification remain open.
 - [x] REP-007 implementation: independent outcome proposals/approvals, response-episode and grouped-signal binding, separate exact KPI denominators, metadata exports and incident/report console workflows. Verification is deferred.
 - [x] UI-014/local console recovery implementation: immediate browser offline status, stale-stream retirement and authorized snapshot refresh on reconnection. Full accessibility/installed qualification remains open.
@@ -1208,6 +1208,26 @@ Existing increments to verify before implementation: counter rates (DET-008) alr
   Data/API: Collector artifact/version compatibility, rollout cohorts and rollback receipts.
 
   Prerequisites: TEL-008, SEC-018
+
+- [ ] **TEL-023 — osquery endpoint inventory and posture telemetry** · missing · v1 · effort L
+
+  Build: No osquery integration exists anywhere in the product - no scheduled-query definitions, no result adapter, no enrollment or TLS/CA handling, no host-state projection and no freshness/absence semantics for a host that stops reporting.
+
+  Acceptance: Collect declared osquery queries from enrolled hosts into scope-isolated, provenance-carrying records with explicit result freshness, schema/column drift and collection-loss evidence; never treat a missing row as proof that a host lacks a fact.
+
+  Data/API: Query packs with immutable revisions, host enrollment identity, per-run receipts, result schemas and per-query freshness/absence state.
+
+  Prerequisites: INTEG-013, TEL-004, SEC-018
+
+- [ ] **TEL-024 — Zeek network session metadata integration** · partial · v1 · effort L
+
+  Build: A pinned offline Zeek 9.0.1 pilot extracts allowlisted connection/DNS/TLS/notice metadata and the application accepts `zeek` sources with validated profiles, bounded metadata projection and network source/finding routes. There is no live sensor enrollment, no reviewed script inventory with immutable revisions, no replay/namespace-safe UID handling across runs, no periodic in-progress session observations and no per-sensor loss/lag accounting.
+
+  Acceptance: Enroll one declared passive sensor through the approved source/profile contract and carry its session metadata end to end with explicit visibility limits, per-run UID namespacing, incremental-versus-cumulative periodic observations, bounded query budgets and declared loss/lag; correlate only with visible evidence and never infer coverage from silence.
+
+  Data/API: Sensor/discovery identity with script-set revisions and digests, per-run session keys, periodic incremental observations, loss/lag receipts, correlation windows and visibility/coverage declarations.
+
+  Prerequisites: TEL-009, INTEG-001, INTEG-013
 
 #### E1. Deterministic detection and alert policy
 

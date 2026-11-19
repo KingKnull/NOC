@@ -12,7 +12,8 @@ SOURCE = ROOT / "docs/feature-register/catalogue.json"
 OUTPUT = ROOT / "docs/feature-register"
 
 
-def assemble(source):
+def assemble(source, absent=None):
+    absent = {} if absent is None else absent
     features, seen = [], set()
     for field in ("audit_report", "decision_audit_report"):
         if source.get(field):
@@ -22,6 +23,14 @@ def assemble(source):
     assert len(columns) == len(required) and set(columns) == required, "Catalogue columns changed without updating the register contract"
     for domain in source["domains"]:
         for reference in domain["references"]:
+            # Verification artifacts are written under the gitignored artifacts/
+            # tree, so a fresh checkout legitimately lacks them. Never fabricate
+            # them: source references must exist, absent artifact references are
+            # reported in a warning instead of failing the render.
+            if reference.startswith("artifacts/"):
+                if not (ROOT / reference).is_file():
+                    absent.setdefault(domain["id"], []).append(reference)
+                continue
             assert (ROOT / reference).is_file(), f"Missing evidence reference: {reference}"
         for row in domain["features"]:
             assert len(row) == len(columns), f"Incomplete feature: {row[:2]}"
@@ -151,7 +160,12 @@ def main():
     parser.add_argument("--check", action="store_true", help="Validate catalogue and reject stale generated artifacts without writing files")
     args = parser.parse_args()
     source = json.loads(SOURCE.read_text())
-    register = assemble(source)
+    absent = {}
+    register = assemble(source, absent)
+    if absent:
+        total = sum(len(items) for items in absent.values())
+        detail = "; ".join(key + ": " + ", ".join(items) for key, items in sorted(absent.items()))
+        print("Warning: " + str(total) + " referenced verification artifact(s) absent from this checkout (gitignored artifacts/ tree): " + detail)
     stream = io.StringIO(newline="")
     writer = csv.DictWriter(stream, fieldnames=list(register["features"][0]))
     writer.writeheader()

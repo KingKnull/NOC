@@ -2718,8 +2718,21 @@ collector configurations were not changed. AI features remain retired by ADR-011
   vet/build clean (dbschema Current=37); VlanEntity 3/3, LinkClaim 3/3,
   InterfaceEntity 3/3, LinkGraph 2/2; full `go test ./...` leaves only the
   three known environmental sentinel/fixture failures.
-- Next action: NET-005 v1 scope is closed; dependency discovery and estate
-  qualification, then osquery/Zeek integration scope.
+- osquery/Zeek roadmap addition (17 November 2026): ADR-045 adds TEL-023
+  (osquery endpoint inventory/posture telemetry, MISSING - zero prior
+  repository references) and TEL-024 (Zeek network session metadata, PARTIAL -
+  pinned offline 9.0.1 pilot plus `zeek` source/profile projection and
+  network source/finding routes exist; live enrollment, script-set
+  governance, run-namespaced UIDs, incremental periodic observations and
+  loss/lag accounting do not). Catalogue 309 -> 311 rows with prerequisites,
+  regenerate JSON/CSV/Markdown, task-queue entries, ADR index and SEC503
+  improvement cross-links. `scripts/generate-feature-register.py` now warns
+  about gitignored `artifacts/` references instead of aborting; `--check`
+  passes for 311 rows. Scope only - no collector, adapter or correlation
+  implemented.
+- Next action: dependency discovery and estate qualification, then the
+  TEL-023/TEL-024 implementation increments (osquery freshness/absence
+  semantics first; Zeek live sensor enrollment and script-set governance).
 
 ### DEV-BUILD-001 — development Go scratch filesystem — 17 November 2026
 
