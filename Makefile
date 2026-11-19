@@ -2,7 +2,7 @@ GO ?= go
 NODE ?= node
 COMPOSE = docker compose --env-file .local/deployment/compose.env -f deployment/compose.yaml
 
-.PHONY: dev install check test build configure images up migrate down schema-test verify
+.PHONY: dev install check test build configure images up redeploy migrate down schema-test verify
 dev:
 	npm run dev
 install:
@@ -27,12 +27,15 @@ build:
 	cd backend && $(GO) build -buildvcs=false -trimpath -o ../bin/aether-sentinel ./cmd/aether-sentinel
 	cd backend && $(GO) build -buildvcs=false -trimpath -o ../bin/noc-neighbor-capture ./cmd/noc-neighbor-capture
 	npm --prefix frontend run build
+	@printf '%s\n' "Build complete: bin/* and frontend/dist updated. If serving via Docker Compose, run 'make redeploy'. If running 'make dev', restart the dev server."
 configure:
 	$(NODE) deployment/configure.mjs
 images:
 	$(COMPOSE) build api
 up:
 	$(COMPOSE) up -d
+redeploy: images
+	$(COMPOSE) up -d --force-recreate api worker
 migrate:
 	$(COMPOSE) run --rm nocctl migrate
 down:

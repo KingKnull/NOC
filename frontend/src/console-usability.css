@@ -50,24 +50,26 @@
   padding-block-end: env(safe-area-inset-bottom, 0px);
 }
 
-.app-shell :is(.nav-item, .nav-subitem),
-.app-shell .workspace-picker select,
-.app-shell .heading-actions .button,
-.app-shell .saved-view-controls :is(input, select, .button),
-.app-shell .shared-view-manager :is(select, .button),
-.app-shell .sort-control select,
-.app-shell .table-search-clear,
-.app-shell .saved-view-management summary {
-  min-block-size: 44px;
+@media (max-width: 960px), (pointer: coarse) {
+  .app-shell :is(.nav-item, .nav-subitem),
+  .app-shell .workspace-picker select,
+  .app-shell .heading-actions .button,
+  .app-shell .saved-view-controls :is(input, select, .button),
+  .app-shell .shared-view-manager :is(select, .button),
+  .app-shell .sort-control select,
+  .app-shell .table-search-clear,
+  .app-shell .saved-view-management summary {
+    min-block-size: 44px;
+  }
+
+  .app-shell .table-search-clear {
+    flex-basis: 44px;
+    inline-size: 44px;
+  }
 }
 
 .app-shell .workspace-picker select {
   block-size: auto;
-}
-
-.app-shell .table-search-clear {
-  flex-basis: 44px;
-  inline-size: 44px;
 }
 
 .app-shell .table-scroll {
@@ -94,8 +96,8 @@
 .app-shell .modal {
   max-block-size: min(85dvh, calc(100dvh - 32px));
   overscroll-behavior: contain;
-  background: var(--surface);
-  border-color: var(--border);
+  background: linear-gradient(170deg, var(--surface-raised), var(--surface));
+  border-color: var(--border-highlight);
 }
 
 .app-shell .modal > header {
@@ -117,7 +119,7 @@
 .app-shell .template-library .coverage-heading label { min-inline-size: 0; max-inline-size: 100%; flex: 1 1 14rem; }
 .app-shell .template-library .coverage-heading input { inline-size: 100%; box-sizing: border-box; }
 
-.app-shell .training-banner { background: var(--surface); border-color: var(--border); color: var(--subtle); }
+.app-shell .training-banner { background: linear-gradient(90deg, var(--accent-soft), var(--surface)); border-color: var(--border-highlight); color: var(--subtle); }
 .app-shell .training-banner strong, .app-shell .training-banner > svg { color: var(--accent); }
 
 @media (max-width: 960px) {
@@ -195,11 +197,19 @@
 
 .app-shell .topbar-actions > button { min-inline-size: 44px; flex-shrink: 0; }
 
-/* Desktop queues and account controls share bounded, visible targets. */
-.app-shell { --target-size: 44px; --control-height: 44px; }
-.app-shell.density-compact { --target-size: 28px; --control-height: 32px; }
-.app-shell.density-compact :is(button, a, input, select, textarea, summary) { min-height: var(--target-size); min-block-size: var(--target-size); }
-.app-shell.density-compact :is(input, select, .button, .preference-button, .command-trigger) { min-height: var(--control-height); min-block-size: var(--control-height); padding-block: var(--space-1); }
+/* Precision desktop controls with full 44px touch and small-viewport targets. */
+.app-shell { --target-size: 36px; --control-height: 36px; }
+@media (max-width: 960px), (pointer: coarse) {
+  .app-shell { --target-size: 44px; --control-height: 44px; }
+  .app-shell .command-trigger { min-inline-size: 44px; min-block-size: 44px; }
+}
+@media (min-width: 961px) and (pointer: fine) {
+  .app-shell .command-trigger { min-block-size: 36px; }
+  .app-shell .topbar-actions > button { min-inline-size: 36px; }
+}
+.app-shell.density-compact { --target-size: 28px; --control-height: 30px; }
+.app-shell.density-compact :is(button, a, input:not([type="checkbox"]):not([type="radio"]), select, textarea, summary) { min-height: var(--target-size); min-block-size: var(--target-size); }
+.app-shell.density-compact :is(input:not([type="checkbox"]):not([type="radio"]), select, .button, .preference-button, .command-trigger) { min-height: var(--control-height); min-block-size: var(--control-height); padding-block: var(--space-1); }
 .app-shell.density-compact td { padding: var(--space-2) var(--space-3); }
 .app-shell.density-compact .record-link { padding: 0; display: flex; gap: var(--space-2); align-items: center; flex-wrap: wrap; }
 .app-shell.density-compact :is(.nav-item, .nav-subitem) { padding-block: var(--space-2); }
@@ -246,4 +256,6 @@
   .app-shell .table-search-clear { min-inline-size: 44px; }
 }
 .app-shell.density-compact .record-link > span:last-child { display: flex; align-items: baseline; column-gap: var(--space-2); flex-wrap: wrap; }
-.app-shell .table-search, .app-shell .command-trigger { border-color: var(--border-strong); }
+.app-shell .table-search, .app-shell .command-trigger { border-color: var(--border-card); }
+.app-shell :is(.table-search, .command-trigger):hover { border-color: var(--border-highlight); }
+.app-shell [aria-label="Graph viewport controls"] button { min-block-size: 44px; min-inline-size: 44px; }

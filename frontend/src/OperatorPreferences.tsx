@@ -21,8 +21,8 @@ export function AccountPreferences({ name, role, theme, density, onTheme, onDens
     </button>
     <div id={id} popover="auto" className="account-popover" role="region" aria-labelledby={title}>
       <h2 id={title}>Account preferences</h2><p>{name} · {role}</p>
-      <button type="button" className="button" onClick={onTheme} aria-label={`${theme === "dark" ? "Light" : "Dark"}. Switch theme`}>{theme === "dark" ? "Light" : "Dark"} theme</button>
-      <button type="button" className="button" onClick={onDensity} aria-label={`${density === "comfortable" ? "Dense" : "Roomy"}. Switch table density`}>{density === "comfortable" ? "Dense" : "Roomy"} tables</button>
+      <button type="button" className="button" onClick={onTheme} aria-label={`${theme === "dark" ? "Light" : "Dark"}. Switch theme`}><Icon name={theme === "dark" ? "sun" : "moon"} />{theme === "dark" ? "Light" : "Dark"} theme</button>
+      <button type="button" className="button" onClick={onDensity} aria-label={`${density === "comfortable" ? "Dense" : "Roomy"}. Switch table density`}><Icon name="sliders" />{density === "comfortable" ? "Dense" : "Roomy"} tables</button>
       <button type="button" className="button" onClick={onSignOut}><Icon name="logout" />Sign out</button>
     </div>
   </>;

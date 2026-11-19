@@ -69,25 +69,28 @@ export function LoginScreen({
   return (
     <main className={`login-page theme-${theme}`} dir="ltr">
       <section className="login-form">
-        <div className="login-preferences">
-          <button
-            type="button"
-            className="preference-button"
-            aria-pressed={theme === "light"}
-            onClick={onToggleTheme}
-            aria-label={`${theme === "dark" ? "Light" : "Dark"}. Switch theme`}
-            title={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}
-          >
-            {theme === "dark" ? "Light" : "Dark"} theme
-          </button>
+        <div className="login-header-bar">
+          <Brand />
+          <div className="login-preferences">
+            <button
+              type="button"
+              className="preference-button"
+              aria-pressed={theme === "light"}
+              onClick={onToggleTheme}
+              aria-label={`${theme === "dark" ? "Light" : "Dark"}. Switch theme`}
+              title={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}
+            >
+              <Icon name={theme === "dark" ? "sun" : "moon"} width="15" height="15" />
+              {theme === "dark" ? "Light" : "Dark"} theme
+            </button>
+          </div>
         </div>
-        <Brand />
         <div className="login-copy">
           <span className="eyebrow">{PRODUCT_DESCRIPTOR}</span>
           <h1>
             <span>See Everything.</span>
             <span>Understand Everything.</span>
-            <span>Control Everything.</span>
+            <span className="login-headline-accent">Control Everything.</span>
           </h1>
           <p>Sign in to {PRODUCT_NAME}, your on-premises infrastructure intelligence platform.</p>
         </div>
