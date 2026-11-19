@@ -226,3 +226,120 @@ func Join(observations []Observation, ref time.Time, freshWindow time.Duration) 
 	}
 	return candidates, nil
 }
+
+// Binding is one interface-level identity inside a group: a single
+// reconciled candidate with its per-binding presence and verbatim clocks.
+type Binding struct {
+	SourceID         string
+	Agent            string
+	TableSources     []string
+	NetworkAddresses []string
+	IfIndex          int64
+	IfName           string
+	ObservedAt       time.Time
+	OldestEvidenceAt time.Time
+	Presence         string // "recent" or "stale"; never "live"
+}
+
+// Group is one physical endpoint identity aggregated across its interface
+// bindings: all candidates sharing an AmbiguityGroup. A group is a view of
+// evidence only, never adopted inventory, and its presence is conservative:
+// "recent" only when at least one member binding is recent within the same
+// window the candidates were classified under; a group of only stale
+// bindings is stale and can never establish live presence.
+type Group struct {
+	GroupID          string // stable identity derived from the physical address
+	Physical         string
+	NetworkAddresses []string  // sorted union across bindings
+	TableSources     []string  // sorted union across bindings
+	Bindings         []Binding // sorted by agent, if_index, source_id
+	ObservedAt       time.Time // freshest clock across the group
+	OldestEvidenceAt time.Time // oldest clock across the group
+	Presence         string
+	BindingCount     int
+	AgentCount       int
+}
+
+func groupID(physical string) string {
+	sum := sha256.Sum256([]byte(physical))
+	return "snmp-epg-" + hex.EncodeToString(sum[:])[:32]
+}
+
+// GroupBy aggregates reconciled candidates into identity groups. It fails
+// closed on wrong-shaped candidates and never merges across physical
+// identities; ordering is deterministic.
+func GroupBy(candidates []Candidate) ([]Group, error) {
+	order := []string{}
+	byPhysical := map[string][]Binding{}
+	freshest := map[string]time.Time{}
+	oldest := map[string]time.Time{}
+	for _, c := range candidates {
+		if c.SourceID == "" || c.Physical == "" || c.AmbiguityGroup == "" {
+			return nil, ErrInvalidObservation
+		}
+		if c.Presence != PresenceRecent && c.Presence != PresenceStale {
+			return nil, ErrInvalidObservation
+		}
+		if !validPhysical(c.Physical) || !validPhysical(c.AmbiguityGroup) {
+			return nil, ErrInvalidObservation
+		}
+		if _, seen := byPhysical[c.AmbiguityGroup]; !seen {
+			order = append(order, c.AmbiguityGroup)
+		}
+		byPhysical[c.AmbiguityGroup] = append(byPhysical[c.AmbiguityGroup], Binding{
+			SourceID: c.SourceID, Agent: c.Agent, TableSources: c.TableSources,
+			NetworkAddresses: c.NetworkAddresses, IfIndex: c.IfIndex, IfName: c.IfName,
+			ObservedAt: c.ObservedAt, OldestEvidenceAt: c.OldestEvidenceAt, Presence: c.Presence,
+		})
+		if at, ok := freshest[c.AmbiguityGroup]; !ok || c.ObservedAt.After(at) {
+			freshest[c.AmbiguityGroup] = c.ObservedAt
+		}
+		if at, ok := oldest[c.AmbiguityGroup]; !ok || c.OldestEvidenceAt.Before(at) {
+			oldest[c.AmbiguityGroup] = c.OldestEvidenceAt
+		}
+	}
+	groups := make([]Group, 0, len(order))
+	for _, physical := range order {
+		bindings := byPhysical[physical]
+		sort.Slice(bindings, func(i, j int) bool {
+			if bindings[i].Agent != bindings[j].Agent {
+				return bindings[i].Agent < bindings[j].Agent
+			}
+			if bindings[i].IfIndex != bindings[j].IfIndex {
+				return bindings[i].IfIndex < bindings[j].IfIndex
+			}
+			return bindings[i].SourceID < bindings[j].SourceID
+		})
+		addresses, sources, agents := map[string]bool{}, map[string]bool{}, map[string]bool{}
+		presence := PresenceStale
+		for _, b := range bindings {
+			for _, a := range b.NetworkAddresses {
+				addresses[a] = true
+			}
+			for _, s := range b.TableSources {
+				sources[s] = true
+			}
+			agents[b.Agent] = true
+			if b.Presence == PresenceRecent {
+				presence = PresenceRecent
+			}
+		}
+		groups = append(groups, Group{
+			GroupID: groupID(physical), Physical: physical,
+			NetworkAddresses: sortedKeys(addresses), TableSources: sortedKeys(sources),
+			Bindings: bindings, ObservedAt: freshest[physical], OldestEvidenceAt: oldest[physical],
+			Presence: presence, BindingCount: len(bindings), AgentCount: len(agents),
+		})
+	}
+	sort.Slice(groups, func(i, j int) bool { return groups[i].GroupID < groups[j].GroupID })
+	return groups, nil
+}
+
+func sortedKeys(set map[string]bool) []string {
+	keys := make([]string, 0, len(set))
+	for key := range set {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	return keys
+}

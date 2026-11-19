@@ -108,6 +108,28 @@ def add_snmp_api(contract):
         "limit": {**integer(1, 100), "const": 100}, "fresh_seconds": integer(1, 86400), "limitations": text(512),
     }),
         "description": "Identity candidates reconciled over the workspace's retained endpoint observations. Candidates are identity evidence only: absence of candidates cannot establish absence of endpoints, and nothing here adopts inventory."}
+    schemas["SnmpEndpointGroupBinding"] = obj({
+        "source_id": text(128), "agent": text(64), "if_index": integer(1, 2147483647),
+        "if_name": {"type": [ "string", "null"], "maxLength": 255},
+        "table_sources": array({"enum": [ "arp", "fdb"]}, 2, 1),
+        "network_addresses": array(text(45), 100),
+        "observed_at": clock, "oldest_evidence_at": clock,
+        "presence": {"enum": [ "recent", "stale"]},
+    })
+    schemas["SnmpEndpointGroup"] = {**obj({
+        "group_id": text(128), "physical": {"type": "string", "pattern": "^[0-9a-f]{2}(:[0-9a-f]{2}){5}$"},
+        "network_addresses": array(text(45), 100), "table_sources": array({"enum": [ "arp", "fdb"]}, 2, 1),
+        "bindings": array(ref("SnmpEndpointGroupBinding"), 100),
+        "observed_at": clock, "oldest_evidence_at": clock,
+        "presence": {"enum": [ "recent", "stale"]},
+        "binding_count": integer(1, 100), "agent_count": integer(1, 100),
+    }, ["group_id", "physical", "network_addresses", "table_sources", "bindings", "observed_at", "oldest_evidence_at", "presence", "binding_count", "agent_count"]),
+        "description": "One physical endpoint identity aggregated across its interface bindings: the union of identity-pair addresses and evidence sources, every binding with per-binding presence and verbatim clocks, and conservative group presence - recent only when at least one member binding is recent inside the requested freshness window. A group of only stale bindings is stale and can never establish live presence; groups are evidence views, never adopted inventory."}
+    schemas["SnmpEndpointGroupList"] = {**obj({
+        "workspace_id": uuid, "items": array(ref("SnmpEndpointGroup"), 100),
+        "limit": {**integer(1, 100), "const": 100}, "fresh_seconds": integer(1, 86400), "limitations": text(512),
+    }),
+        "description": "Identity groups aggregated over the workspace's retained endpoint observations. Absence of groups cannot establish absence of endpoints, and nothing here adopts inventory."}
     run = {
         "id": uuid, "workspace_id": uuid, "version": integer(1, 9223372036854775807),
         "schema_version": {"const": 1}, "record_type": {"const": "snmp_run"},
@@ -159,3 +181,4 @@ def add_snmp_api(contract):
     paths[base + "/runs/{id}"] = {"get": operation("snmpRunEvidence", "Current read authority returns immutable retained evidence: per-agent outcomes, exact publication accounting and the topology batch receipt. No network work.", identity, "SnmpRun")}
     paths[base + "/runs/{id}/endpoints"] = {"get": operation("getSnmpRunEndpoints", "Current read authority returns the immutable timestamped ARP/FDB endpoint observations of one run with interface bindings and provenance; the optional fresh_seconds query bounds the observation window. Stale rows cannot establish live presence and absence of rows cannot establish absence of endpoints. No network work.", [*identity, {"name": "fresh_seconds", "in": "query", "required": False, "schema": integer(1, 86400)}], "SnmpEndpointList")}
     paths[base + "/endpoint-candidates"] = {"get": operation("getSnmpEndpointCandidates", "Current read authority reconciles the workspace's retained ARP/FDB endpoint observations into identity candidates with aging and preserved multi-interface ambiguity; bindings join only within one agent's table namespace and a shared physical address stays an explicit ambiguity group. fresh_seconds (default 86400) classifies presence: stale entries cannot establish live presence and absence of candidates cannot establish absence of endpoints. No network work.", [*workspace, {"name": "fresh_seconds", "in": "query", "required": False, "schema": integer(1, 86400)}], "SnmpEndpointCandidateList")}
+    paths[base + "/endpoint-groups"] = {"get": operation("getSnmpEndpointGroups", "Current read authority aggregates the reconciled identity candidates by physical endpoint identity: one item per ambiguity group with every interface binding, per-binding presence and verbatim evidence clocks. Group presence is conservative - recent only when at least one member binding is recent inside the requested freshness window (default 86400 seconds). A group of only stale bindings is stale and can never establish live presence; absence of groups cannot establish absence of endpoints; groups never adopt inventory. No network work.", [*workspace, {"name": "fresh_seconds", "in": "query", "required": False, "schema": integer(1, 86400)}], "SnmpEndpointGroupList")}

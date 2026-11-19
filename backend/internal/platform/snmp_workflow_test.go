@@ -972,7 +972,7 @@ func TestSNMPEndpointCandidateRoutingKeepsAdoptionContracts(t *testing.T) {
 	phase := 0
 	f.s.collectSNMP = func(ctx context.Context, rc snmpRunConfig) snmpCollection {
 		phase++
-		started, completed := time.Now().UTC(), time.Now().UTC()
+		started, completed := time.Now().UTC().Add(-2*time.Second), time.Now().UTC().Add(-2*time.Second)
 		if phase == 2 {
 			completed = time.Now().UTC().Add(-48 * time.Hour)
 			started = completed.Add(-time.Second)
@@ -1072,5 +1072,125 @@ func TestSNMPEndpointCandidateRoutingKeepsAdoptionContracts(t *testing.T) {
 	r = f.do("POST", review+"/"+Str(freshRow, "id")+"/import-inventory", Object{"name": "Reviewed endpoint", "ip": "192.0.2.1", "type": "Server", "owner": "Lab operator", "service": "Test lab", "reason": "Explicit operator adoption"}, Num(freshRow, "version"), true)
 	if r.Code != 404 {
 		t.Fatal("adoption must stay behind the existing inventory scope gate", r.Code, r.Body.String())
+	}
+}
+
+func TestSNMPWorkflowEndpointGroupsAggregateBindingsConservatively(t *testing.T) {
+	snmpEnv(t)
+	f := newTopologyFixture(t)
+	base := "/api/v1/workspaces/" + CoreWorkspace + "/snmp"
+	planBody := snmpPlanBody(f.Profile, []string{"192.0.2.10:161"}, "test-v2c", 100)
+	planBody["name"] = "Approved endpoint grouping scope"
+	cfg := snmpObject(t, planBody["config"])
+	cfg["tables"] = []string{"arp", "fdb"}
+	planBody["config"] = cfg
+	r := f.keyed(base+"/plans", planBody, 0, "group-propose")
+	if r.Code != 201 {
+		t.Fatal(r.Code, r.Body.String())
+	}
+	plan := decodeObject(t, r)
+	reviewer := f.coverage(t)
+	restore := f.asUser(t, reviewer)
+	r = f.do("POST", base+"/plans/"+Str(plan, "id")+"/approve", Object{"reason": "Independent approval"}, Num(plan, "version"), true)
+	restore()
+	if r.Code != 200 {
+		t.Fatal(r.Code, r.Body.String())
+	}
+	plan = decodeObject(t, r)
+	mac := "00:11:22:33:44:81"
+	mac2 := "00:11:22:33:44:82"
+	staleMac := "00:11:22:33:44:83"
+	phase := 0
+	f.s.collectSNMP = func(ctx context.Context, rc snmpRunConfig) snmpCollection {
+		phase++
+		started, completed := time.Now().UTC().Add(-2*time.Second), time.Now().UTC().Add(-2*time.Second)
+		if phase == 2 {
+			completed = time.Now().UTC().Add(-48 * time.Hour)
+			started = completed.Add(-time.Second)
+			return snmpCollection{StartedAt: started, CompletedAt: completed, LocalChassis: rc.LocalChassis,
+				Agents: []snmpAgentResult{{Agent: rc.Targets[0], State: "collected", Found: 1, Endpoints: []snmpEndpointRow{
+					snmpFakeEndpoint("arp", "g3", "192.0.2.9", staleMac, 5, "Gi0/5"),
+				}}}}
+		}
+		return snmpCollection{StartedAt: started, CompletedAt: completed, LocalChassis: rc.LocalChassis,
+			Agents: []snmpAgentResult{{Agent: rc.Targets[0], State: "collected", Found: 3, Endpoints: []snmpEndpointRow{
+				snmpFakeEndpoint("arp", "g1", "192.0.2.1", mac, 10, "Gi0/1"),
+				snmpFakeEndpoint("fdb", "g2", "", mac, 11, "Gi0/2"),
+				snmpFakeEndpoint("arp", "g4", "192.0.2.2", mac2, 12, "Gi0/3"),
+			}}}}
+	}
+	r = f.keyed(base+"/plans/"+Str(plan, "id")+"/runs", Object{"reason": "endpoint grouping"}, Num(plan, "version"), "run-group-1")
+	if r.Code != 200 {
+		t.Fatal(r.Code, r.Body.String())
+	}
+	first := decodeObject(t, r)
+	r = f.do("GET", base+"/plans/"+Str(plan, "id"), nil, 0, true)
+	if r.Code != 200 {
+		t.Fatal(r.Code, r.Body.String())
+	}
+	plan = snmpObject(t, decodeObject(t, r)["plan"])
+	if r = f.keyed(base+"/plans/"+Str(plan, "id")+"/runs", Object{"reason": "aged grouping"}, Num(plan, "version"), "run-group-2"); r.Code != 200 {
+		t.Fatal(r.Code, r.Body.String())
+	}
+	r = f.do("GET", base+"/endpoint-groups?fresh_seconds=86400", nil, 0, true)
+	if r.Code != 200 {
+		t.Fatal(r.Code, r.Body.String())
+	}
+	list := decodeObject(t, r)
+	if Str(list, "workspace_id") != CoreWorkspace || Num(list, "limit") != 100 || Num(list, "fresh_seconds") != 86400 {
+		t.Fatal("groups envelope", list)
+	}
+	if !strings.Contains(Str(list, "limitations"), "stale groups cannot establish live presence") {
+		t.Fatal("the limitations must state the aging boundary", list)
+	}
+	items := list["items"].([]any)
+	if len(items) != 3 {
+		t.Fatal("one group per physical identity", len(items))
+	}
+	var fresh, second, aged Object
+	for _, raw := range items {
+		row := Object(raw.(map[string]any))
+		switch Str(row, "physical") {
+		case mac:
+			fresh = row
+		case mac2:
+			second = row
+		case staleMac:
+			aged = row
+		}
+	}
+	if fresh == nil || second == nil || aged == nil {
+		t.Fatal("group identities", items)
+	}
+	if Num(fresh, "binding_count") != 2 || Num(fresh, "agent_count") != 1 || Str(fresh, "presence") != "recent" {
+		t.Fatal("a multi-interface identity must aggregate with recent presence", fresh)
+	}
+	bindings := fresh["bindings"].([]any)
+	if len(bindings) != 2 {
+		t.Fatal("both interface bindings must be listed", bindings)
+	}
+	firstBinding := Object(bindings[0].(map[string]any))
+	secondBinding := Object(bindings[1].(map[string]any))
+	if Num(firstBinding, "if_index") != 10 || Num(secondBinding, "if_index") != 11 {
+		t.Fatal("bindings must sort by interface index", bindings)
+	}
+	if Str(fresh, "observed_at") != Str(snmpObject(t, first["result"]), "completed_at") {
+		t.Fatal("group clocks must ride along verbatim", fresh)
+	}
+	if Str(aged, "presence") != "stale" || Num(aged, "binding_count") != 1 {
+		t.Fatal("a group of only aged bindings must stay stale", aged)
+	}
+	if Str(aged, "observed_at") == "" || Str(aged, "observed_at") == Str(fresh, "observed_at") {
+		t.Fatal("the aged clock must ride along verbatim", aged)
+	}
+	// A one-second window classifies the same evidence as stale.
+	r = f.do("GET", base+"/endpoint-groups?fresh_seconds=1", nil, 0, true)
+	if r.Code != 200 {
+		t.Fatal(r.Code, r.Body.String())
+	}
+	for _, raw := range decodeObject(t, r)["items"].([]any) {
+		if Str(Object(raw.(map[string]any)), "presence") != "stale" {
+			t.Fatal("presence must follow the requested freshness window", raw)
+		}
 	}
 }

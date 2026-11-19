@@ -168,7 +168,7 @@ export function SnmpCandidateEvidence({ evidence }: { evidence: unknown }) {
         <td>{row.physical}{row.network_addresses.length ? ` · ${row.network_addresses.join(" ")}` : ""} · if#{row.if_index}{row.if_name ? ` (${row.if_name})` : ""}{row.ambiguity_group !== row.physical ? ` · group ${row.ambiguity_group}` : ""}</td>
         <td>{row.agent}</td>
         <td>{row.presence === "stale" ? "stale — cannot establish live presence" : "recent"}</td>
-        <td>{row.evidence.length} row(s) · since {row.oldest_evidence_at}</td>
+        <td>{row.evidence.length} row(s) · since <time dateTime={row.oldest_evidence_at}>{row.oldest_evidence_at}</time></td>
       </tr>)}
     </tbody></table>
   </div>;
@@ -196,7 +196,7 @@ export function SnmpEndpointEvidence({ evidence }: { evidence: unknown }) {
       {(evidence.items as SnmpEndpointObservation[]).map((row) => <tr key={`${row.agent}/${row.source_row_id}`}>
         <td>{row.source_row_id} · via {row.agent}</td><td>{row.table_source}</td>
         <td>{row.phys_address}{row.network_address ? ` · ${row.network_address}` : ""} · if#{row.if_index}{row.if_name ? ` (${row.if_name})` : ""}</td>
-        <td>{row.observed_at}</td>
+        <td><time dateTime={row.observed_at}>{row.observed_at}</time></td>
       </tr>)}
     </tbody></table>
   </div>;
@@ -317,10 +317,12 @@ export function SnmpPanel({ base, authorityKey, actorId, csrf, canEngineer, canA
   return <div className="snmp-panel">
     {error && <p className="snmp-error" role="alert">{error.message}</p>}
     {catalog && <datalist id="snmp-credentials">{catalog.credentials.map((row) => <option key={row.credential_ref} value={row.credential_ref}>{row.credential_kind}</option>)}</datalist>}
-    {canEngineer && <section className="snmp-propose">
+    <section className="snmp-candidates-section">
       <h3>Reconciled identity candidates</h3>
       <p>Joined from retained ARP/FDB evidence with aging and preserved multi-interface ambiguity. Candidates feed inventory review; adoption stays an explicit operator action.</p>
       {candidates?.key === identity ? <SnmpCandidateEvidence evidence={candidates.value} /> : <p>Loading identity candidates…</p>}
+    </section>
+    {canEngineer && <section className="snmp-propose">
       <h3>Request SNMP collection</h3>
       <label>Name<input value={draft.name} maxLength={128} onChange={(event) => setDraft({ name: event.target.value })} /></label>
       <label>Site<select value={draft.site} onChange={(event) => setDraft({ site: event.target.value })}><option value="">Select a site</option>{sites.map((site) => <option key={site} value={site}>{site}</option>)}</select></label>

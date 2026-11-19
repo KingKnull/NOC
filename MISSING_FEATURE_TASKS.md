@@ -751,7 +751,7 @@ Existing increments to verify before implementation: counter rates (DET-008) alr
 
   Prerequisites: NET-002, INTEG-013
 
-- [ ] **NET-003 — ARP and MAC discovery** · missing · v1 · effort L
+- [ ] **NET-003 — ARP and MAC discovery** · partial · v1 · effort L
 
   Build: No protocol-derived ARP/MAC acquisition or endpoint reconciliation.
 
@@ -759,7 +759,7 @@ Existing increments to verify before implementation: counter rates (DET-008) alr
 
   Data/API: Timestamped ARP/FDB observations, interface binding and identity candidates.
 
-  Build note (17 November 2026): bounded acquisition IMPLEMENTED as NET-SNMP-001/002/003 (ADR-043; schema 34 `snmp_endpoint_observations`; per-table walks; `GET /snmp/runs/{id}/endpoints`; commits `4037743`, `7fd6bc8`). The reconciliation join with aging and multi-interface ambiguity and the identity-candidate routing remain OPEN; stale entries still cannot establish live presence.
+  Build note (19 November 2026): bounded acquisition IMPLEMENTED as NET-SNMP-001/002/003 (ADR-043; schema 34 `snmp_endpoint_observations`; per-table walks; `GET /snmp/runs/{id}/endpoints`; commits `4037743`, `7fd6bc8`). The reconciliation join (per-agent binding scope, aging, preserved multi-interface ambiguity; `backend/internal/endpoint` + `GET /snmp/endpoint-candidates` with `fresh_seconds` presence classification) and the identity-candidate routing into governed inventory review are IMPLEMENTED (commits `ec9f4f0`, `3fef3e5`, `ce01c93`, `9274cc6`; PRs #11-#13): stale entries cannot establish live presence and cannot import as positively observed; the explicit operator adoption contracts are untouched. Grouped endpoint views, estate qualification and device/production claims remain open.
 
   Prerequisites: NET-002, MON-002
 
