@@ -1,5 +1,21 @@
 # AETHER ATLAS implementation and verification status
 
+19 November 2026 (b) — Frontend UI/UX and typography pass: an audit of every
+component class against the stylesheets found whole surfaces rendering
+without module CSS (the entire SNMP workflow panel (12 classes), the
+connectors-view integration wrappers, nav-mode, and shared fragments -
+inline-error, sentinel evidence/enrollments/transport, field, inline-check,
+detail-grid, duty-exceptions, numeric-json-import, coverage-history root).
+Fixed with a new `frontend/src/snmp.css` (module layer: panel/section
+rhythm, form grids, plan cards, evidence/run tables, error/limitation
+framing) plus the missing shared-fragment rules in styles.css, and
+centralized typography roles in typography.css (dl label/value pairs,
+integration summaries, evidence prose leading). The reconciled-candidates
+section is now its own panel visible to every role (it was nested inside
+the engineer-only request form), and evidence clocks render as
+machine-anchored time elements. Verification: frontend tsc clean, suite
+268/268. UNQUALIFIED for estate, production or device operation.
+
 19 November 2026 — NET-003 identity-candidate routing IMPLEMENTED:
 reconciled endpoint identity candidates publish into the governed inventory
 review channel beside discovery candidates at run completion (source_type
