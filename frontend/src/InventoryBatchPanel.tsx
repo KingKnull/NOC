@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { request, value, type Entity } from "./api";
+import { request, value, type Entity, generateId } from "./api";
 import { createInventoryImportAttempt, parseInventoryImportResult, type InventoryImportAttempt, type InventoryReview } from "./inventoryImportResult";
 
 export function InventoryBatchPanel({
@@ -64,7 +64,7 @@ export function InventoryBatchPanel({
     event.preventDefault();
     if (submitting.current || !devices.length) return;
     let next = attempt;
-    try { next ||= createInventoryImportAttempt(devices, reason, crypto.randomUUID()); }
+    try { next ||= createInventoryImportAttempt(devices, reason, generateId()); }
     catch (cause) { setError((cause as Error).message); return; }
     // React's pending render is not a synchronous duplicate-submission fence.
     submitting.current = true;

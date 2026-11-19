@@ -14,5 +14,6 @@
 @import url("./topology.css") layer(components);
 @import url("./topology-history.css") layer(components);
 @import url("./snmp.css") layer(components);
+@import url("./design-system.css") layer(components);
 @import url("./typography.css") layer(typography);
 @import url("./console-usability.css") layer(utilities);

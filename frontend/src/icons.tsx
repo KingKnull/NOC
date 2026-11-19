@@ -1,4 +1,5 @@
 import type { SVGProps } from "react";
+
 const paths: Record<string, string> = {
   menu: "M3 6h18M3 12h18M3 18h18",
   panel: "M3 3h18v18H3zM9 3v18M5 8h2M5 12h2",
@@ -29,6 +30,7 @@ const paths: Record<string, string> = {
     "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM9 2h6l1 4 4 1 2 5-3 3v4l-5 3-3-3-4 1-4-4 1-4-3-3 3-5 4 1 1-4Z",
   search: "M10.5 3a7.5 7.5 0 1 0 0 15 7.5 7.5 0 0 0 0-15ZM16 16l5 5",
   plus: "M12 4v16M4 12h16",
+  minus: "M5 12h14",
   close: "M5 5l14 14M19 5 5 19",
   chevron: "M9 5l7 7-7 7",
   down: "M6 9l6 6 6-6",
@@ -41,7 +43,11 @@ const paths: Record<string, string> = {
   lock: "M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4M12 15v3",
   terminal: "M3 4h18v16H3zM6 8l4 4-4 4M13 16h5",
   copy: "M8 8h13v13H8zM3 16V3h13",
+  keyboard: "M2 6h20v12H2zM6 10h.1M10 10h.1M14 10h.1M18 10h.1M8 14h8",
 };
+
+const rtlMirrored = new Set(["chevron", "arrow", "logout"]);
+
 export function Icon({
   name,
   ...props
@@ -57,6 +63,7 @@ export function Icon({
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
+      data-rtl-mirror={rtlMirrored.has(name) ? "true" : undefined}
       {...props}
     >
       <path d={paths[name] || paths.help} />

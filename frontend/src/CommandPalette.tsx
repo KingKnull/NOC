@@ -61,7 +61,7 @@ export function CommandPalette({ destinations, currentView, onNavigate, onClose,
     return () => { element?.close(); if (origin?.isConnected) origin.focus(); };
   }, []);
   const entries: PaletteEntry[] = [
-    ...destinations.map((item) => ({ ...item, keywords: item.id.replaceAll("_", " "), current: item.id === currentView, select: () => onNavigate(item.id) })),
+    ...destinations.map((item) => ({ ...item, keywords: `${item.id.replaceAll("_", " ")} ${item.keywords || ""}`, current: item.id === currentView, select: () => onNavigate(item.id) })),
     ...actions.map((action) => ({ ...action, keywords: action.keywords || "", current: false, select: action.onSelect })),
   ];
   const filtered = [...filterPaletteEntries(entries, query), ...(records?.query === query ? records.entries : [])];

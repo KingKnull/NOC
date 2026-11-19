@@ -4,15 +4,15 @@ import {
   Suspense,
   useCallback,
   useEffect,
-  useId,
   useRef,
   useState,
   type FormEvent,
-  type ReactNode,
   type CSSProperties,
 } from "react";
 import {
   APIError,
+  copyText,
+  onUnauthorized,
   request,
   value,
   dateLabel,
@@ -28,10 +28,14 @@ import { OperatorQueueTools, operatorFilterParameters } from "./OperatorQueueToo
 import { IncidentTemplateLibrary, IncidentTemplatePicker } from "./IncidentTemplates";
 import type { GroupReview } from "./ProblemManagementPanel";
 import { OncallReplacementPanel, replacementDraftValues } from "./OncallReplacementPanel";
-import { PRODUCT_NAME, PRODUCT_DESCRIPTOR, PRODUCT_TAGLINE } from "./brand";
+import { PRODUCT_NAME, PRODUCT_TAGLINE } from "./brand";
 import type { DashboardView } from "./DashboardWorkspace";
 import { CommandPalette } from "./CommandPalette";
 import { AccountPreferences, InvestigationSplitter, OncallStatus, OperatorClock, ShortcutHelp } from "./OperatorPreferences";
+import { Brand, LoginScreen } from "./LoginScreen";
+import { Modal } from "./ConsoleDialogs";
+import { ErrorBoundary } from "./ErrorBoundary";
+import { isAppleModifierPlatform } from "./consolePreferences";
 
 import { navigation, navigationModes, modeFor, visibleDestinations, canReadWorkspace, type View } from "./navigation";
 import { useConsoleLocation, recordCollection, consoleAuthorityKey, consolePageScope, type SortKey } from "./consoleLocation";
@@ -58,6 +62,10 @@ const CollectorPanel = lazy(() => import("./CollectorPanel").then(({ CollectorPa
 const DiscoveryPanel = lazy(() => import("./DiscoveryPanel").then(({ DiscoveryPanel }) => ({ default: DiscoveryPanel })));
 const SnmpPanel = lazy(() => import("./SnmpPanel").then(({ SnmpPanel }) => ({ default: SnmpPanel })));
 const SentinelPanel = lazy(() => import("./SentinelPanel").then(({ SentinelPanel }) => ({ default: SentinelPanel })));
+const FlowWorkspace = lazy(() => import("./FlowInvestigation").then(({ FlowWorkspace }) => ({ default: FlowWorkspace })));
+const NetworkWorkspace = lazy(() => import("./NetworkInvestigation").then(({ NetworkWorkspace }) => ({ default: NetworkWorkspace })));
+const PlatformPanel = lazy(() => import("./PlatformPanel").then(({ PlatformPanel }) => ({ default: PlatformPanel })));
+const CreateDialog = lazy(() => import("./CreateDialog").then(({ CreateDialog }) => ({ default: CreateDialog })));
 const IncidentClosureSummary = lazy(() => import("./IncidentClosureSummary").then(({ IncidentClosureSummary }) => ({ default: IncidentClosureSummary })));
 const InfrastructureMetrics = lazy(() => import("./InfrastructureMetrics").then(({ InfrastructureMetrics }) => ({ default: InfrastructureMetrics })));
 const RetiredConditionValidation = lazy(() => import("./MetricConditions").then(({ RetiredConditionValidation }) => ({ default: RetiredConditionValidation })));
@@ -117,7 +125,10 @@ const descriptions: Record<string, string> = {
   handovers: "Carry incident context and commitments into the next shift.",
   runbooks: "Versioned guidance for a consistent operational response.",
   connectors: "Locally owned signal sources and their collection boundaries.",
+  sentinel: "Enrolled AETHER SENTINEL agents, approved configurations, software packages, and file-integrity baselines.",
   topology: "Reported neighbor relationships with retained source evidence and current authority.",
+  flows: "Bounded IPFIX and NetFlow conversation evidence, top talkers, and protocol distribution.",
+  network: "Passive network security telemetry, sensor health, and protocol detections across permitted sources.",
   notifications: "Durable notification intent and human acknowledgement.",
   audit: "A recorded history of operational changes and decisions.",
   platform: "Local dependencies and the readiness of this installation.",
@@ -169,6 +180,15 @@ export function App() {
   const [user, setUser] = useState<User | null>(null);
   const [booting, setBooting] = useState(true);
   const [startupError, setStartupError] = useState("");
+  const [sessionNotice, setSessionNotice] = useState("");
+  const [loginTheme, setLoginTheme] = useState<"dark" | "light">(() => {
+    const saved = browserSetting("aether-atlas:theme");
+    return saved === "light" || saved === "dark"
+      ? saved
+      : typeof matchMedia === "function" && matchMedia("(prefers-color-scheme: light)").matches
+        ? "light"
+        : "dark";
+  });
   useEffect(() => {
     Promise.all([
       request<AuthConfig>("/api/v1/auth/config").then(setConfig),
@@ -180,6 +200,14 @@ export function App() {
     ])
       .catch((error) => setStartupError(error.message))
       .finally(() => setBooting(false));
+  }, []);
+  useEffect(() => {
+    return onUnauthorized(() => {
+      setUser((current) => {
+        if (current) setSessionNotice("Your session expired. Sign in again to continue.");
+        return null;
+      });
+    });
   }, []);
   if (booting)
     return (
@@ -202,158 +230,36 @@ export function App() {
       </div>
     );
   return user ? (
-    <Workspace config={config} user={user} onSignOut={() => setUser(null)} />
+    <Workspace
+      config={config}
+      user={user}
+      onSignOut={() => {
+        setSessionNotice("");
+        setUser(null);
+      }}
+    />
   ) : (
-    <Login config={config} onLogin={setUser} />
+    <LoginScreen
+      config={config}
+      theme={loginTheme}
+      sessionNotice={sessionNotice}
+      onToggleTheme={() => {
+        setLoginTheme((current) => {
+          const next = current === "dark" ? "light" : "dark";
+          try { localStorage.setItem("aether-atlas:theme", next); } catch { /* Session-only fallback. */ }
+          document.documentElement.classList.toggle("theme-light", next === "light");
+          document.documentElement.classList.toggle("theme-dark", next === "dark");
+          document.querySelector('meta[name="theme-color"]')?.setAttribute("content", getComputedStyle(document.documentElement).getPropertyValue("--bg").trim());
+          return next;
+        });
+      }}
+      onLogin={(nextUser) => {
+        setSessionNotice("");
+        setUser(nextUser);
+      }}
+    />
   );
 }
-function Brand() {
-  return (
-    <div className="brand">
-      <div className="brand-mark" aria-hidden="true">
-        <svg viewBox="0 0 40 40" fill="none" focusable="false"><path d="M5 29L13 11L21 29M21 29L29 11L37 29M8 23H18M24 23H34" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
-      </div>
-      <span className="brand-copy">
-        <strong>AETHER <span className="brand-atlas">ATLAS</span></strong>
-        <small>{PRODUCT_DESCRIPTOR}</small>
-      </span>
-    </div>
-  );
-}
-function Login({
-  config,
-  onLogin,
-}: {
-  config: AuthConfig;
-  onLogin: (user: User) => void;
-}) {
-  const [error, setError] = useState("");
-  const [pending, setPending] = useState(false);
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setError("");
-    setPending(true);
-    const fields = new FormData(event.currentTarget);
-    try {
-      onLogin(
-        await request<User>("/auth/login", {
-          method: "POST",
-          body: {
-            username: fields.get("username"),
-            password: fields.get("password"),
-          },
-        }),
-      );
-    } catch (error) {
-      setError((error as Error).message);
-    } finally {
-      setPending(false);
-    }
-  }
-  return (
-    <main className="login-page">
-      <section className="login-form">
-        <Brand />
-        <div className="login-copy">
-          <span className="eyebrow">{PRODUCT_DESCRIPTOR}</span>
-          <h1>
-            <span>See Everything.</span>
-            <span>Understand Everything.</span>
-            <span>Control Everything.</span>
-          </h1>
-          <p>Sign in to {PRODUCT_NAME}, your on-premises infrastructure intelligence platform.</p>
-        </div>
-        {config.mode === "oidc" ? (
-          <a className="button primary login-button" href={config.login_url}>
-            <Icon name="lock" />
-            Sign in with local identity
-            <Icon name="arrow" />
-          </a>
-        ) : (
-          <form onSubmit={submit}>
-            <label>
-              Local account
-              <input
-                name="username"
-                autoComplete="username"
-                required
-                placeholder="operator@local"
-              />
-            </label>
-            <label>
-              Password
-              <input
-                name="password"
-                type="password"
-                autoComplete="current-password"
-                required
-                placeholder="Enter your password"
-              />
-            </label>
-            {error && (
-              <div className="form-error" role="alert">
-                {error}
-              </div>
-            )}
-            <button className="button primary login-button" disabled={pending}>
-              {pending ? "Signing in…" : "Enter command center"}
-              <Icon name="arrow" />
-            </button>
-            <p className="form-note">
-              Development credentials are stored in the installation’s local
-              credentials file.
-            </p>
-          </form>
-        )}
-        <footer>
-          <Icon name="shield" />
-          <span>Local identity · Local data · Local control</span>
-          <span className="version">v{config.version}</span>
-        </footer>
-      </section>
-      <section
-        className="login-visual"
-        aria-label="Network operations illustration"
-      >
-        <div className="visual-grid" />
-        <span className="eyebrow visual-caption">
-          SIGNAL → CONTEXT → RESPONSE
-        </span>
-        <div className="network-illustration">
-          <div className="visual-node top">
-            <Icon name="network" />
-            <span>Infrastructure</span>
-          </div>
-          <div className="visual-spine" />
-          <div className="visual-node central">
-            <Brand />
-            <span>Operational intelligence</span>
-          </div>
-          <div className="visual-branches">
-            <div className="visual-node">
-              <Icon name="pulse" />
-              <span>Detect</span>
-            </div>
-            <div className="visual-node">
-              <Icon name="incident" />
-              <span>Coordinate</span>
-            </div>
-            <div className="visual-node">
-              <Icon name="shield" />
-              <span>Verify</span>
-            </div>
-          </div>
-        </div>
-        <p className="visual-foot">
-          An on-premises operating platform
-          <br />
-          built around the people who run your network.
-        </p>
-      </section>
-    </main>
-  );
-}
-
 function Workspace({
   config,
   user,
@@ -440,6 +346,9 @@ function Workspace({
     operational && !!active && ["admin", "lead"].includes(active.role);
   const canCreate =
     view !== "topology" &&
+    view !== "sentinel" &&
+    view !== "flows" &&
+    view !== "network" &&
     view !== "metrics" &&
     view !== "monitoring_templates" &&
     canWrite &&
@@ -583,6 +492,9 @@ function Workspace({
   const pageScopeRef = useRef(pageScope); pageScopeRef.current = pageScope;
   const hasCollection = ![
     "topology",
+    "sentinel",
+    "flows",
+    "network",
     "dashboards",
     "custom_dashboards",
     "service_dashboard",
@@ -1050,8 +962,8 @@ function Workspace({
                 aria-controls={items.length > 1 ? `mode-${mode.id}` : undefined}
                 title={mode.label} onClick={() => items.length > 1 ? setExpandedModes(current => ({ ...current, [mode.id]: !current[mode.id] })) : setView(items[0].id)}>
                 <Icon name={mode.icon} /><span>{mode.label}</span>
-                {mode.id === "alerts" && activeAlerts.length > 0 && <span className="nav-count" aria-label={`${activeAlerts.length} active alerts`}>{activeAlerts.length}</span>}
-                {mode.id === "incidents" && openIncidents.length > 0 && <span className="nav-count muted" aria-label={`${openIncidents.length} open incidents`}>{openIncidents.length}</span>}
+                {mode.id === "alerts" && activeAlerts.length > 0 && <span className="nav-count" aria-label={`${activeAlerts.length} active alerts`}>{activeAlerts.length > 999 ? "999+" : activeAlerts.length}</span>}
+                {mode.id === "incidents" && openIncidents.length > 0 && <span className="nav-count muted" aria-label={`${openIncidents.length} open incidents`}>{openIncidents.length > 999 ? "999+" : openIncidents.length}</span>}
                 {items.length > 1 && <Icon name="chevron" width="12" height="12" className={`nav-mode-arrow ${expanded ? "open" : ""}`} />}
               </button>
               {items.length > 1 && expanded && <div className="nav-subitems" id={`mode-${mode.id}`}>
@@ -1116,7 +1028,7 @@ function Workspace({
             >
               <Icon name="search" />
               <span>Search…</span>
-              <kbd>{typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘ K" : "Ctrl K"}</kbd>
+              <kbd>{isAppleModifierPlatform() ? "⌘ K" : "Ctrl K"}</kbd>
             </button>
           </div>
         </header>
@@ -1226,8 +1138,45 @@ function Workspace({
                 <CustomDashboards key={authorityKey} base={base} member={active} csrf={principal.csrf_token} authorityKey={authorityKey} refreshKey={`${data.cursor}:${viewRefresh}`} dashboardId={consoleLocation.state.dashboard || ""} sites={[...new Set([...(active.sites || []), ...data.assets.map(row=>row.site || "")].filter(Boolean))]} onSelect={consoleLocation.selectDashboard} onNavigate={setView} onOpen={openRecord} />
               ) : view === "infrastructure" ? (
                 <InfrastructureMetrics key={authorityKey} base={base} refreshKey={`${data.cursor}:${viewRefresh}`} onOpen={(id) => openRecord("assets", id)} />
+              ) : view === "sentinel" && active ? (
+                <ErrorBoundary key={authorityKey} label="Sentinel fleet">
+                  <SentinelPanel
+                    key={`${authorityKey}:${viewRefresh}`}
+                    base={base}
+                    csrf={principal.csrf_token}
+                    actorId={principal.id}
+                    authorityKey={authorityKey}
+                    canEngineer={canEngineer}
+                    canApprove={canConfigure}
+                    assets={data.assets}
+                  />
+                </ErrorBoundary>
               ) : view === "topology" && active ? (
-                <TopologyPanel key={authorityKey} base={base} user={principal} member={active} authorityKey={authorityKey} refreshKey={`${data.workspace_version}:${viewRefresh}`} revalidateKey={data.cursor} sites={[...new Set([...(active.sites || []), ...data.assets.map(row => row.site || "")].filter(Boolean))]} assets={data.assets} connectors={data.connectors} onOpenAsset={id => openRecord("assets", id)} />
+                <ErrorBoundary key={authorityKey} label="Topology">
+                  <TopologyPanel base={base} user={principal} member={active} authorityKey={authorityKey} refreshKey={`${data.workspace_version}:${viewRefresh}`} revalidateKey={data.cursor} sites={[...new Set([...(active.sites || []), ...data.assets.map(row => row.site || "")].filter(Boolean))]} assets={data.assets} connectors={data.connectors} onOpenAsset={id => openRecord("assets", id)} />
+                </ErrorBoundary>
+              ) : view === "flows" && active ? (
+                <ErrorBoundary key={authorityKey} label="Flow analytics">
+                  <FlowWorkspace
+                    base={base}
+                    authorityKey={authorityKey}
+                    connectors={data.connectors}
+                    onAsset={(id) => openRecord("assets", id)}
+                    onOpenCollectors={() => setView("connectors")}
+                  />
+                </ErrorBoundary>
+              ) : view === "network" && active ? (
+                <ErrorBoundary key={authorityKey} label="Network security">
+                  <NetworkWorkspace
+                    base={base}
+                    authorityKey={authorityKey}
+                    editable={canWrite}
+                    actorId={principal.id}
+                    csrf={principal.csrf_token}
+                    incidents={data.incidents}
+                    onOpenLogSources={() => setView("logs")}
+                  />
+                </ErrorBoundary>
               ) : view === "logs" && active ? (
                 <LogIntelligence key={authorityKey} base={base} user={principal} membership={active}
                   siteSuggestions={[...new Set(data.assets.map((row) => row.site || "").filter(Boolean))]}
@@ -1622,20 +1571,22 @@ function Workspace({
         </div>
       )}
       {dialog && data && (
-        <CreateDialog
-          dialog={dialog}
-          data={data}
-          allowedSites={active?.sites || []}
-          csrf={user.csrf_token}
-          busy={busy}
-          onClose={() => setDialog(null)}
-          onSubmit={async (values) => {
-            const result = await perform(`${base}/${dialog.kind}`, values);
-            if (result.credential_token) return result;
-            setDialog(null);
-            return result;
-          }}
-        />
+        <Suspense fallback={<div className="route-suspense" role="status">Loading dialog…</div>}>
+          <CreateDialog
+            dialog={dialog}
+            data={data}
+            allowedSites={active?.sites || []}
+            csrf={user.csrf_token}
+            busy={busy}
+            onClose={() => setDialog(null)}
+            onSubmit={async (values) => {
+              const result = await perform(`${base}/${dialog.kind}`, values);
+              if (result.credential_token) return result;
+              setDialog(null);
+              return result;
+            }}
+          />
+        </Suspense>
       )}
       {selected && view === "runbooks" && (
         <Modal
@@ -1663,14 +1614,11 @@ function Workspace({
           <button
             className="button primary"
             onClick={() => {
-              void navigator.clipboard
-                .writeText(rotatedCredential)
-                .then(() => setToast("Credential copied."))
-                .catch(() =>
-                  setError(
-                    "Clipboard access failed. Select and copy the credential.",
-                  ),
-                );
+              void copyText(rotatedCredential).then((ok) =>
+                ok
+                  ? setToast("Credential copied.")
+                  : setError("Clipboard access failed. Select and copy the credential."),
+              );
             }}
           >
             Copy credential
@@ -2587,574 +2535,5 @@ function Detail({
         Changes retain actor, version, and evidence.
       </footer>
     </div>
-  );
-}
-function PlatformPanel({ state }: { state: Record<string, unknown> | null }) {
-  if (!state)
-    return (
-      <Empty
-        title="Reading platform state"
-        detail="Checking local application dependencies."
-      />
-    );
-  const cards = [
-    ["database", "Operational database", "Durable operational state"],
-    ["auth_mode", "Identity profile", "Local sign-in configuration"],
-    ["worker_enabled", "Event processing", "Receipt-to-alert worker"],
-    ["paging", "Local paging", "Approved gateway configuration"],
-    ["backup", "Backup readiness", "Recovery job configuration"],
-    ["ha", "High availability", "Measured failover evidence"],
-  ];
-  const workers = (state.workers || {}) as Record<string, unknown>;
-  return (
-    <section className="platform-grid">
-      {cards.map(([key, name, detail]) => (
-        <div className="platform-card" key={key}>
-          <Icon
-            name={
-              key === "database"
-                ? "server"
-                : key === "auth_mode"
-                  ? "lock"
-                  : "pulse"
-            }
-          />
-          <h2>{name}</h2>
-          <Badge
-            text={state[key] == null ? "Unknown" : String(state[key]).replaceAll("_", " ")}
-            tone={
-              state[key] === "ready" || state[key] === true
-                ? "healthy"
-                : "neutral"
-            }
-          />
-          <p>{detail}</p>
-        </div>
-      ))}
-      {[
-        [
-          "pending_event_jobs",
-          "Accepted backlog",
-          "Pending or leased work, including inactive workspaces",
-        ],
-        [
-          "oldest_accepted_job_age_seconds",
-          "Oldest admission · seconds",
-          "Original acceptance age, preserved across lease changes",
-        ],
-        [
-          "overdue_publication_jobs",
-          "Overdue accepted work",
-          "Still pending more than five seconds; publication SLI remains unqualified",
-        ],
-        [
-          "paused_event_jobs",
-          "Paused backlog",
-          "Retained accepted work in inactive workspaces",
-        ],
-        [
-          "event_workers",
-          "Event worker heartbeats",
-          "Recent scan heartbeat within 30 seconds",
-        ],
-        [
-          "paging_workers",
-          "Paging worker heartbeats",
-          "Scan liveness; delivery qualification is separate",
-        ],
-        ["coverage_workers","Coverage worker heartbeats","Recent detector scan heartbeat within 30 seconds"],
-        ["coverage_due_assets","Coverage evaluations due","Active scheduled assets waiting for evaluation"],
-        ["oldest_coverage_due_age_seconds","Coverage evaluation lag · seconds","Age of the oldest active evaluation deadline"],
-        ["coverage_paused_assets","Paused coverage schedules","Retained detector work in inactive workspaces"],
-      ].map(([key, name, detail]) => (
-        <div className="platform-card" key={key}>
-          <Icon name="pulse" />
-          <h2>{name}</h2>
-          <strong className="platform-measurement">
-            {state.workers_measurement === "unavailable" || workers[key] == null
-              ? "Unknown"
-              : typeof workers[key] === "number"
-                ? (workers[key] as number).toLocaleString(undefined, {
-                    maximumFractionDigits: 1,
-                  })
-                : String(workers[key])}
-          </strong>
-          <p>{detail}</p>
-        </div>
-      ))}
-    </section>
-  );
-}
-
-function Modal({
-  title,
-  onClose,
-  children,
-}: {
-  title: string;
-  onClose: () => void;
-  children: ReactNode;
-}) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  const titleId = useId();
-  const origin = useRef<HTMLElement | null>(null);
-  useEffect(() => {
-    const element = dialog.current;
-    const opening = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    if (!origin.current && opening && !element?.contains(opening)) origin.current = opening;
-    element?.showModal();
-    const firstControl = element?.querySelector<HTMLElement>("input, select, textarea, button:not([aria-label='Close dialog'])");
-    firstControl?.focus();
-    return () => {
-      element?.close();
-      const target = origin.current;
-      requestAnimationFrame(() => {
-        if (target?.isConnected && !document.querySelector("dialog[open]")) target.focus();
-      });
-    };
-  }, []);
-  return (
-    <dialog
-      ref={dialog}
-      className="modal"
-      aria-labelledby={titleId}
-      onCancel={(event) => {
-        event.preventDefault();
-        onClose();
-      }}
-      onClick={(event) => {
-        if (event.target === dialog.current) onClose();
-      }}
-    >
-      <header>
-        <h2 id={titleId}>{title}</h2>
-        <button
-          className="icon-button"
-          aria-label="Close dialog"
-          onClick={onClose}
-        >
-          <Icon name="close" />
-        </button>
-      </header>
-      {children}
-    </dialog>
-  );
-}
-function CreateDialog({
-  dialog,
-  data,
-  allowedSites,
-  csrf,
-  busy,
-  onClose,
-  onSubmit,
-}: {
-  dialog: NonNullable<Dialog>;
-  data: Snapshot;
-  allowedSites: string[];
-  csrf: string;
-  busy: boolean;
-  onClose: () => void;
-  onSubmit: (body: Record<string, string>) => Promise<Entity>;
-}) {
-  const [error, setError] = useState("");
-  const [template,setTemplate] = useState<Entity | null>(null);
-  const formRef = useRef<HTMLFormElement>(null);
-  const [credential, setCredential] = useState("");
-  const [weeklyDuty, setWeeklyDuty] = useState(Boolean(dialog.values?.recurrence_json));
-  const [calendarReady, setCalendarReady] = useState(false);
-  const coordination = [
-    "oncall_schedules",
-    "notification_routes",
-    "policies",
-    "problems",
-  ].includes(dialog.kind);
-  const [dutySite, setDutySite] = useState(
-    dialog.values?.site || allowedSites[0] || "",
-  );
-  const [members, setMembers] = useState<{ id: string; name: string; role?: string }[]>([]);
-  const [memberLoading, setMemberLoading] = useState(false);
-  const [primaryMember, setPrimaryMember] = useState("");
-  const [secondaryMember, setSecondaryMember] = useState("");
-  useEffect(() => {
-    if (dialog.kind !== "oncall_schedules" && dialog.kind !== "problems") return;
-    const abort = new AbortController();
-    let closed = false;
-    setMemberLoading(true);
-    setMembers([]);
-    setPrimaryMember("");
-    setSecondaryMember("");
-    const timer = setTimeout(() => {
-      void request<{ items: { id: string; name: string; role?: string }[] }>(
-        `/api/v1/workspaces/${data.workspace_id}/${dialog.kind === "problems" ? "catalog-members" : "oncall-members"}?site=${encodeURIComponent(dutySite)}`,
-        { signal: abort.signal },
-      )
-        .then((result) => {
-          if (!closed) {
-            setMembers(result.items);
-            const primary = dialog.values?.primary_id || "";
-            const secondary = dialog.values?.secondary_id || "";
-            setPrimaryMember(result.items.some((member) => member.id === primary) ? primary : "");
-            setSecondaryMember(primary !== secondary && result.items.some((member) => member.id === secondary) ? secondary : "");
-          }
-        })
-        .catch((error) => {
-          if (!closed && error.name !== "AbortError") setError(error.message);
-        })
-        .finally(() => {
-          if (!closed) setMemberLoading(false);
-        });
-    }, 180);
-    return () => {
-      closed = true;
-      clearTimeout(timer);
-      abort.abort();
-    };
-  }, [data.workspace_id, dialog.kind, dutySite, dialog.values?.primary_id, dialog.values?.secondary_id]);
-  const recipes: Record<string, string[]> = {
-    assets: [
-      "name",
-      "source_id",
-      "connector_id",
-      "ip",
-      "type",
-      "site",
-      "owner",
-      "service",
-    ],
-    services: ["name", "owner", "criticality", "description", "site"],
-    incidents: ["summary", "priority", "description", "site"],
-    problems: ["summary", "site", "owner_id", "impact", "risk", "action_plan", "due_at"],
-    maintenance: ["name", "asset_id", "starts_at", "ends_at", "reason"],
-    handovers: ["name", "summary", "incoming", "site"],
-    runbooks: ["name", "summary", "content", "risk", "site"],
-    connectors: ["name", "kind", "site"],
-    oncall_schedules: [
-      "name",
-      "site",
-      "primary_id",
-      "secondary_id",
-      "starts_at",
-      "ends_at",
-      "reason",
-    ],
-    notification_routes: [
-      "name",
-      "site",
-      "primary_route",
-      "fallback_route",
-      "ack_timeout_seconds",
-      "starts_at",
-      "ends_at",
-      "reason",
-    ],
-    policies: [
-      "name",
-      "connector_id",
-      "site",
-      "condition_key",
-      "severity",
-      "starts_at",
-      "ends_at",
-      "reason",
-    ],
-  };
-  const labels: Record<string, string> = {
-    owner_id: "Accountable investigation engineer",
-    impact: "Observed service impact",
-    action_plan: "Investigation and corrective plan",
-    due_at: "Target due (local time)",
-    condition_key: "Exact monitoring condition identity",
-    severity: "Classified severity",
-    primary_id: "Primary responder",
-    secondary_id: "Secondary responder",
-    primary_route: "Primary gateway route reference",
-    fallback_route: "Fallback gateway route reference",
-    ack_timeout_seconds: "Acknowledgement deadline (seconds)",
-    source_id: "Upstream asset identity",
-    connector_id: "Monitoring source",
-    ip: "Management IP address",
-    asset_id: "Asset in scope",
-    starts_at: "Starts at (local time)",
-    ends_at: "Ends at (local time)",
-    name: "Name",
-    summary: "Summary",
-    content: "Runbook content",
-    type: "Device type",
-    owner: "Accountable owner",
-    service: "Service context",
-    criticality: "Criticality",
-    priority: "Incident priority",
-    reason: "Change reason / validation plan",
-    incoming: "Incoming operator",
-    risk: "Action risk",
-    kind: "Integration type",
-    site: "Site",
-    description: "Description",
-  };
-  const optional = new Set([
-    "ip",
-    "service",
-    "description",
-    "summary",
-    "incoming",
-  ]);
-  if (coordination && allowedSites.length === 0) optional.add("site");
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setError("");
-    if (dialog.kind === "oncall_schedules" && weeklyDuty && !calendarReady) {
-      setError("Review a valid calendar preview before saving.");
-      return;
-    }
-    const body = Object.fromEntries(
-      new FormData(event.currentTarget).entries(),
-    ) as Record<string, string>;
-    if (dialog.values?.alert_id) body.alert_id = dialog.values.alert_id;
-    if (dialog.values?.base_policy_id)
-      body.base_policy_id = dialog.values.base_policy_id;
-    if (dialog.kind === "oncall_schedules" && dialog.values?.replaces_id) {
-      body.replaces_id = dialog.values.replaces_id;
-      body.replaces_version = dialog.values.replaces_version;
-    }
-    for (const key of ["starts_at", "ends_at", "due_at", "cutover_at"])
-      if (body[key]) body[key] = new Date(body[key]).toISOString();
-    try {
-      const result = await onSubmit(body);
-      if (result.credential_token) setCredential(result.credential_token);
-    } catch (error) {
-      setError((error as Error).message);
-    }
-  }
-  const sites = [...new Set(data.assets.map((row) => row.site || ""))].filter(
-    Boolean,
-  );
-  return (
-    <Modal
-      title={
-        credential
-          ? "Integration credential"
-          : dialog.values?.replaces_id ? "Plan on-call replacement" : createLabels[dialog.kind] || "Create record"
-      }
-      onClose={onClose}
-    >
-      {credential ? (
-        <>
-          <p className="form-note">
-            This credential is shown once. Store it in your approved local
-            secrets system.
-          </p>
-          <pre className="credential-block">{credential}</pre>
-          <button
-            className="button primary"
-            onClick={() => {
-              void navigator.clipboard.writeText(credential);
-            }}
-          >
-            <Icon name="copy" />
-            Copy credential
-          </button>
-        </>
-      ) : (
-        <form ref={formRef} onSubmit={submit} className="resource-form">
- {dialog.kind === "incidents" && <IncidentTemplatePicker base={`/api/v1/workspaces/${data.workspace_id}`} onPick={(preset)=>{ setTemplate(preset); if (preset && formRef.current) for (const [key,value] of Object.entries({summary:preset.summary,priority:preset.priority,description:preset.content,site:preset.site})) { const input=formRef.current.elements.namedItem(key) as HTMLInputElement | HTMLSelectElement | null;if(input) input.value=String(value || ""); } }} />}
- {template && <><input type="hidden" name="template_id" value={template.id} /><input type="hidden" name="template_version" value={template.version} /><p className="form-note">Using reviewed template v{template.version}. Confirm the summary and priority against this incident; the template site stays fixed.</p></>}
-          {dialog.kind === "oncall_schedules" && dialog.values?.replaces_id && <><p className="form-note">The existing duty stays active while this replacement is reviewed. A different approver commits the handoff and explicitly reviews any lost duty periods.</p><label>Scheduled handoff<input type="datetime-local" name="cutover_at" required defaultValue={dialog.values.cutover_at} /></label></>}
-          {dialog.kind === "oncall_schedules" && <label>Coverage pattern<select value={weeklyDuty ? "weekly" : "absolute"} onChange={(event) => { setWeeklyDuty(event.target.value === "weekly"); setCalendarReady(false); }}><option value="absolute">One shift</option><option value="weekly">Recurring weekly duty</option></select></label>}
-          {dialog.values?.base_policy_id && (
-            <p className="form-note">
-              This creates a new immutable revision. Keep its source, site, and
-              condition unchanged.
-            </p>
-          )}
-          {(recipes[dialog.kind] || []).map((key) => {
-            if (dialog.kind === "oncall_schedules" && weeklyDuty && (key === "starts_at" || key === "ends_at")) return null;
-            let options: string[] | undefined;
-            if (key === "site" && sites.length) options = sites;
-            if (key === "priority") options = ["P1", "P2", "P3", "P4"];
-            if (key === "severity")
-              options = ["critical", "major", "warning", "info"];
-            if (key === "type")
-              options = [
-                "Router",
-                "Switch",
-                "Firewall",
-                "Server",
-                "Storage",
-                "Wireless",
-                "Other",
-              ];
-            if (key === "risk" && dialog.kind !== "problems")
-              options = [
-                "Read-only guidance",
-                "Reversible action",
-                "Service-impacting action",
-              ];
-            if (key === "kind")
-              options = data.training_data ? ["telegraf", "lab"] : ["telegraf"];
-            if (key === "criticality")
-              options = ["critical", "high", "medium", "low"];
-            return (
-              <label key={key}>
-                {labels[key] || key}
-                {key === "site" && coordination ? (
-                  <>
-                    <input
-                      name="site"
-                      list="coordination-sites"
-                      value={dutySite}
-                      readOnly={Boolean(dialog.values?.replaces_id)}
-                      onChange={(event) => setDutySite(event.target.value)}
-                      required={allowedSites.length > 0}
-                      placeholder={
-                        allowedSites.length
-                          ? "Choose an assigned site"
-                          : "Blank covers the entire workspace"
-                      }
-                      maxLength={256}
-                    />
-                    <datalist id="coordination-sites">
-                      {(allowedSites.length ? allowedSites : sites).map(
-                        (site) => (
-                          <option key={site} value={site} />
-                        ),
-                      )}
-                    </datalist>
-                  </>
-                ) : key === "owner_id" ? (<select name={key} required disabled={memberLoading}><option value="">{memberLoading ? "Reading eligible engineers…" : "Select accountable engineer"}</option>{members.filter((member) => ["engineer","lead","admin"].includes(member.role || "")).map((member) => <option key={member.id} value={member.id}>{member.name} · {member.role}</option>)}</select>) : key === "primary_id" || key === "secondary_id" ? (
-                  <select
-                    name={key}
-                    required
-                    value={
-                      key === "primary_id" ? primaryMember : secondaryMember
-                    }
-                    onChange={(event) => {
-                      if (key === "primary_id")
-                        setPrimaryMember(event.target.value);
-                      else setSecondaryMember(event.target.value);
-                    }}
-                    disabled={memberLoading}
-                  >
-                    <option value="" disabled>
-                      {memberLoading
-                        ? "Reading eligible responders…"
-                        : "Select an enrolled responder"}
-                    </option>
-                    {members.map((member) => (
-                      <option
-                        key={member.id}
-                        value={member.id}
-                        disabled={
-                          member.id ===
-                          (key === "primary_id"
-                            ? secondaryMember
-                            : primaryMember)
-                        }
-                      >
-                        {member.name}
-                      </option>
-                    ))}
-                  </select>
-                ) : key === "ack_timeout_seconds" ? (
-                  <input
-                    name={key}
-                    type="number"
-                    min={30}
-                    max={3600}
-                    defaultValue={300}
-                    required
-                  />
-                ) : key === "asset_id" || key === "connector_id" ? (
-                  <select
-                    name={key}
-                    required
-                    defaultValue={dialog.values?.[key] || ""}
-                  >
-                    <option value="" disabled>
-                      Select {key === "asset_id" ? "asset" : "source"}
-                    </option>
-                    {(key === "asset_id" ? data.assets : data.connectors).map(
-                      (row) => (
-                        <option key={row.id} value={row.id}>
-                          {row.name}
-                        </option>
-                      ),
-                    )}
-                  </select>
-                ) : options ? (
-                  <select
-                    name={key}
-                    defaultValue={dialog.values?.[key] || options[0]}
-                    required={!optional.has(key)}
-                  >
-                    {options.map((option) => (
-                      <option key={option}>{option}</option>
-                    ))}
-                  </select>
-                ) : ["description", "reason", "content", "summary", "impact", "action_plan", "risk"].includes(
-                    key,
-                  ) ? (
-                  <textarea
-                    name={key}
-                    rows={key === "content" ? 7 : 3}
-                    defaultValue={dialog.values?.[key]}
-                    required={
-                      !optional.has(key) ||
-                      dialog.kind === "incidents" ||
-                      dialog.kind === "handovers" || dialog.kind === "problems"
-                    }
-                    maxLength={16000}
-                  />
-                ) : (
-                  <input
-                    name={key}
-                    data-technical={["ip", "source_id", "condition_key", "endpoint", "url"].includes(key) || undefined}
-                    type={key.endsWith("_at") ? "datetime-local" : "text"}
-                    defaultValue={dialog.values?.[key]}
-                    required={!optional.has(key)}
-                    maxLength={1024}
-                  />
-                )}
-              </label>
-            );
-          })}
-          {dialog.kind === "oncall_schedules" && weeklyDuty && <WeeklyDutyEditor base={`/api/v1/workspaces/${data.workspace_id}`} csrf={csrf} site={dutySite} onReady={setCalendarReady} initialRuleJSON={dialog.values?.recurrence_json} />}
-          {dialog.kind === "oncall_schedules" &&
-            !memberLoading &&
-            members.length < 2 && (
-              <p className="form-note">
-                Enroll two eligible responders for this workspace/site before
-                creating coverage.
-              </p>
-            )}
-          {error && (
-            <div className="form-error" role="alert">
-              {error}
-            </div>
-          )}
-          <div className="form-note">
-            <Icon name="shield" />
-            The record is saved to this workspace and audited.
-          </div>
-          <footer>
-            <button type="button" className="button" onClick={onClose}>
-              Cancel
-            </button>
-            <button
-              className="button primary"
-              disabled={
-                busy ||
-                (dialog.kind === "problems" && (memberLoading || !members.some((member) => ["engineer", "lead", "admin"].includes(member.role || "")))) ||
-                (dialog.kind === "oncall_schedules" &&
-                  (memberLoading || members.length < 2 || (weeklyDuty && !calendarReady)))
-              }
-            >
-              {busy ? "Saving…" : "Create record"}
-              <Icon name="arrow" />
-            </button>
-          </footer>
-        </form>
-      )}
-    </Modal>
   );
 }

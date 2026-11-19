@@ -2,9 +2,9 @@
   color-scheme: dark;
   /* rem values match the specified px scale at the browser's default 16px.
      Keep the root size untouched so browser text preferences and zoom work. */
-  --font-sans: "Inter", "Cairo", "Segoe UI", Arial, sans-serif;
-  --font-mono: "JetBrains Mono", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
-  --font-arabic: "Cairo", "Inter", sans-serif;
+  --font-sans: "Inter", "Inter Fallback", "IBM Plex Sans Arabic", "Cairo", "Segoe UI", Arial, sans-serif;
+  --font-mono: "JetBrains Mono", "JetBrains Mono Fallback", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  --font-arabic: "IBM Plex Sans Arabic", "Cairo", "Inter", sans-serif;
   --font-size-metadata: 0.6875rem;
   --font-size-xs: 0.75rem;
   --font-size-sm: 0.8125rem;
@@ -97,14 +97,30 @@
   --space-6: 24px;
   --space-7: 28px;
   --space-8: 32px;
+  --radius-xs: 3px;
   --radius-sm: 4px;
   --radius-md: 6px;
   --radius-lg: 8px;
+  --radius-pill: 999px;
   --elevation-popover: 0 10px 24px var(--shadow-color);
   --elevation-dialog: 0 24px 80px var(--shadow-color);
   --elevation-drawer: 0 12px 40px var(--shadow-color);
   --control-height: 36px;
+  --control-height-compact: 32px;
   --target-size: 32px;
+  --syntax-key: #7dd3fc;
+  --syntax-operator: #fbbf24;
+  --syntax-value: #86efac;
+  --syntax-wildcard: #f472b6;
+  --syntax-invalid: #ff8c94;
+  --hist-bar: #38bdf8;
+  --hist-bar-error: #ff8c94;
+  --hist-bar-warn: #e0b46d;
+  --chart-1: #80caff;
+  --chart-2: #72ddb2;
+  --chart-3: #e0b46d;
+  --chart-4: #c5afff;
+  --chart-5: #ffb17a;
 }
 
 .theme-light {
@@ -143,6 +159,19 @@
   --suppressed-bg: #f1eafb;
   --suppressed-border: #9275ae;
   --shadow-color: #18334d26;
+  --syntax-key: #075e99;
+  --syntax-operator: #805408;
+  --syntax-value: #146a49;
+  --syntax-wildcard: #7045a1;
+  --syntax-invalid: #b42337;
+  --hist-bar: #075e99;
+  --hist-bar-error: #b42337;
+  --hist-bar-warn: #805408;
+  --chart-1: #075e99;
+  --chart-2: #146a49;
+  --chart-3: #805408;
+  --chart-4: #7045a1;
+  --chart-5: #a34513;
 }
 
 /* Recompute aliases at theme boundaries rather than inheriting resolved dark colors. */

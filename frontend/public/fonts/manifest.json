@@ -1,9 +1,15 @@
 {
   "arabicPrimary": {
-    "family": "Cairo",
+    "family": "IBM Plex Sans Arabic",
     "status": "bundled",
     "fallback": "Cairo",
-    "reason": "Deterministic bundled Arabic UI face; RTL preference is an English layout preview."
+    "weights": [
+      "400",
+      "500",
+      "600",
+      "700"
+    ],
+    "sourcePackage": "@fontsource/ibm-plex-sans-arabic@5.3.0"
   },
   "assets": [
     {
@@ -135,6 +141,46 @@
       "sha256": "18be452724bfdc236c074ca94a249a7f41a86752c7d04ab258ce9ed5651f6a7e",
       "license": "jetbrains-mono-OFL.txt",
       "sourcePackage": "@fontsource-variable/jetbrains-mono@5.2.8"
+    },
+    {
+      "file": "ibm-plex-sans-arabic-arabic-400-normal.woff2",
+      "family": "IBM Plex Sans Arabic",
+      "style": "normal",
+      "weight": "400",
+      "bytes": 42848,
+      "sha256": "6010e7fd0dce5d527583951750728cbe3c895efbd16aa0f809ab8c824878c9d8",
+      "license": "ibm-plex-sans-arabic-OFL.txt",
+      "sourcePackage": "@fontsource/ibm-plex-sans-arabic@5.3.0"
+    },
+    {
+      "file": "ibm-plex-sans-arabic-arabic-500-normal.woff2",
+      "family": "IBM Plex Sans Arabic",
+      "style": "normal",
+      "weight": "500",
+      "bytes": 45296,
+      "sha256": "90aef64fea9794f232332e907d45810ab268d1a11721340025eba2a2cdb36d5c",
+      "license": "ibm-plex-sans-arabic-OFL.txt",
+      "sourcePackage": "@fontsource/ibm-plex-sans-arabic@5.3.0"
+    },
+    {
+      "file": "ibm-plex-sans-arabic-arabic-600-normal.woff2",
+      "family": "IBM Plex Sans Arabic",
+      "style": "normal",
+      "weight": "600",
+      "bytes": 45688,
+      "sha256": "16734a5adb27b0f363e566cbbeacec480da0dc0baa19c8f0053251c2e2bc0eac",
+      "license": "ibm-plex-sans-arabic-OFL.txt",
+      "sourcePackage": "@fontsource/ibm-plex-sans-arabic@5.3.0"
+    },
+    {
+      "file": "ibm-plex-sans-arabic-arabic-700-normal.woff2",
+      "family": "IBM Plex Sans Arabic",
+      "style": "normal",
+      "weight": "700",
+      "bytes": 44280,
+      "sha256": "04c730b4292731ccedadd5bd80756124364ae4923895145d9cd7b1f28e443de1",
+      "license": "ibm-plex-sans-arabic-OFL.txt",
+      "sourcePackage": "@fontsource/ibm-plex-sans-arabic@5.3.0"
     },
     {
       "file": "cairo-arabic-400-normal.woff2",

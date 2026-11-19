@@ -152,7 +152,7 @@ export function ResponseCockpit({ entity, kind, base, authorityKey, refreshKey, 
   const [cycle, setCycle] = useState(0);
   const key = JSON.stringify([base, authorityKey, kind, entity.id]);
   const requestKey = JSON.stringify([key, entity.version, refreshKey, cycle]);
-  useEffect(() => { const timer = setInterval(() => setCycle((old) => old + 1), 30_000); return () => clearInterval(timer); }, [key]);
+  useEffect(() => { const timer = setInterval(() => { if (typeof document === "undefined" || document.visibilityState !== "hidden") setCycle((old) => old + 1); }, 30_000); return () => clearInterval(timer); }, [key]);
   useEffect(() => {
     const abort = new AbortController(); setError("");
     request<ResponseContext>(`${base}/${kind}/${entity.id}/response`, { signal: abort.signal }).then((data) => {

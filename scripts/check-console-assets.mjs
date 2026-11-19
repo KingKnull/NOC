@@ -32,6 +32,7 @@ for (const { name, css } of sources) {
   });
 }
 for (const family of ["Inter", "JetBrains Mono", manifest.arabicPrimary.fallback]) assert.ok(declared.has(family), `${family}: missing local font-face`);
+if (manifest.arabicPrimary.status === "bundled") assert.ok(declared.has(manifest.arabicPrimary.family), `${manifest.arabicPrimary.family}: missing local font-face`);
 for (const asset of manifest.assets) {
   const bytes = read(`frontend/public/fonts/${asset.file}`);
   assert.equal(bytes.toString("ascii", 0, 4), "wOF2", `${asset.file}: invalid WOFF2 signature`);

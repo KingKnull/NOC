@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { dateLabel, request, APIError } from "./api";
+import { dateLabel, request, APIError, generateId } from "./api";
 
 type Manifest = { operation: string; created_at: string; expires_at: string; cutoff: string; batch_count: number; item_count: number; snapshots: { snapshot_id: string; state: string; completed_at: string; batches: { batch_index: number; payload_hash: string; item_count: number }[] }[] };
 type Row = { id: string; version: number; name?: string; state?: string; reason?: string; requester_id?: string; approved_by?: string; definition_hash?: string; definition?: Record<string, string | number>; target_kind?: string; target_id?: string; case_ref?: string; release_hash?: string; release_requested_by?: string; release_reason?: string; manifest?: Manifest; manifest_hash?: string; recorded_at?: string; sequence?: number; actor?: string; action?: string; run_id?: string; ledger_hash?: string; previous_hash?: string; executed_at?: string; completed_at?: string; eligible?: boolean; protected?: boolean; policy_usable?: boolean; archive_floor_clear?: boolean; batch_count?: number; item_count?: number };
@@ -42,7 +42,7 @@ export function RetentionPanel({ base, csrf, userId, canAdminister, refreshKey }
     if (busy) return false; setBusy(true); setError(""); setNotice("");
     const path = `${base}/retention/${section}${row ? `/${row.id}/${action}` : ""}`;
     const signature = JSON.stringify([path, row?.version, body]);
-    const key = attempts.current.get(signature) || crypto.randomUUID(); attempts.current.set(signature, key);
+    const key = attempts.current.get(signature) || generateId(); attempts.current.set(signature, key);
     try {
       await request(path, { method: "POST", csrf, body, version: row?.version, idempotencyKey: key });
       attempts.current.delete(signature); setNotice(action === "execute" ? "Expired batch bodies removed. Snapshot headers and replay hashes are retained; the deletion ledger records this cleanup." : "Retention control recorded.");

@@ -1,7 +1,57 @@
-import { metricNumber } from "./operationalFormatting";
+import { formatMetricDisplay, metricNumber } from "./operationalFormatting";
 import { useEffect, useId, useRef, useState } from "react";
 import { dateLabel, request, type Entity } from "./api";
 import { collectorResponseCurrent, type SampleFreshness } from "./collectorEvidence";
+
+export type RatePoint = { at: number; value: number; text: string };
+export type SeriesStats = { count: number; min: number; max: number; mean: number; last: number };
+
+// Derives per-second delta rates across monotonic counter points, recording
+// negative counter resets and skipping gaps longer than maxGapSeconds.
+export function deriveCounterRate(
+  values: [number, string][],
+  maxGapSeconds = 900,
+): { points: RatePoint[]; resets: number } {
+  const points: RatePoint[] = [];
+  let resets = 0;
+  for (let i = 1; i < values.length; i += 1) {
+    const [prevAt, prevRaw] = values[i - 1];
+    const [curAt, curRaw] = values[i];
+    const prev = Number(prevRaw);
+    const cur = Number(curRaw);
+    const dt = curAt - prevAt;
+    if (!Number.isFinite(prev) || !Number.isFinite(cur) || !Number.isFinite(dt) || dt <= 0 || dt > maxGapSeconds) continue;
+    const delta = cur - prev;
+    if (delta < 0) {
+      resets += 1;
+      continue;
+    }
+    const rate = delta / dt;
+    if (!Number.isFinite(rate)) continue;
+    points.push({ at: curAt, value: rate, text: rate.toPrecision(6) });
+  }
+  return { points, resets };
+}
+
+// Welford online mean avoids intermediate sum overflow on extreme float samples.
+export function computeSeriesStats(points: { value: number }[]): SeriesStats | null {
+  const finite = points.map((p) => p.value).filter((v) => Number.isFinite(v));
+  if (!finite.length) return null;
+  let min = Infinity;
+  let max = -Infinity;
+  let mean = 0;
+  for (let i = 0; i < finite.length; i += 1) {
+    const v = finite[i];
+    if (v < min) min = v;
+    if (v > max) max = v;
+    mean += (v - mean) / (i + 1);
+  }
+  return { count: finite.length, min, max, mean, last: finite[finite.length - 1] };
+}
+
+export function formatChartValue(raw: number, unit: string): string {
+  return unit ? formatMetricDisplay(raw, unit) : metricNumber(raw);
+}
 
 export type Definition = { template: string; asset_id: string; definition_hash: string; revision: number };
 export type Series = { metric: Record<string, string>; values: [number, string][] };

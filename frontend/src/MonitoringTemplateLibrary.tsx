@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { dateLabel, request, type MonitoringTemplate } from "./api";
+import { dateLabel, request, type MonitoringTemplate, generateId } from "./api";
 
 export function MonitoringTemplateLibrary({ base, csrf, userId, sites, canEngineer, canApprove, refreshKey, onChanged }: {
   base: string; csrf: string; userId: string; sites: string[];
@@ -35,7 +35,7 @@ export function MonitoringTemplateLibrary({ base, csrf, userId, sites, canEngine
     if (busy) return false;
     setBusy(true); setError(""); setStatus("");
     const identity = JSON.stringify([path, version, body]);
-    const key = retryKeys.current.get(identity) || crypto.randomUUID();
+    const key = retryKeys.current.get(identity) || generateId();
     retryKeys.current.set(identity, key);
     try {
       await request(path, { method: "POST", body, csrf, version, idempotencyKey: key });

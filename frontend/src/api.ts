@@ -380,7 +380,142 @@ export class APIError extends Error {
     public status: number,
   ) {
     super(message);
+    this.name = "APIError";
   }
+}
+
+const unauthorizedListeners = new Set<() => void>();
+
+export function onUnauthorized(listener: () => void): () => void {
+  unauthorizedListeners.add(listener);
+  return () => {
+    unauthorizedListeners.delete(listener);
+  };
+}
+
+export function notifyUnauthorized(path: string): void {
+  if (path.endsWith("/me") || path.endsWith("/auth/config") || path.endsWith("/auth/login") || path.endsWith("/auth/logout")) {
+    return;
+  }
+  for (const listener of unauthorizedListeners) {
+    try {
+      listener();
+    } catch {
+      // Never let a listener mask the originating APIError.
+    }
+  }
+}
+
+// Generates an RFC 4122 v4 UUID even on non-HTTPS internal hosts where
+// crypto.randomUUID() is withheld by the browser's secure-context restriction.
+export function generateId(): string {
+  const c = typeof globalThis !== "undefined" ? globalThis.crypto : undefined;
+  if (c && typeof c.randomUUID === "function") {
+    try {
+      return c.randomUUID();
+    } catch {
+      // Fall through to getRandomValues on restricted contexts.
+    }
+  }
+  const bytes = new Uint8Array(16);
+  if (c && typeof c.getRandomValues === "function") {
+    c.getRandomValues(bytes);
+  } else {
+    for (let i = 0; i < 16; i += 1) bytes[i] = Math.floor(Math.random() * 256);
+  }
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, "0"));
+  return `${hex.slice(0, 4).join("")}-${hex.slice(4, 6).join("")}-${hex.slice(6, 8).join("")}-${hex.slice(8, 10).join("")}-${hex.slice(10, 16).join("")}`;
+}
+
+// Copies sensitive or operational text safely on both HTTPS and non-HTTPS hosts.
+export async function copyText(text: string): Promise<boolean> {
+  if (!text) return false;
+  try {
+    if (typeof navigator !== "undefined" && navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch {
+    // Fall through to legacy selection copy on non-HTTPS origins.
+  }
+  if (typeof document === "undefined") return false;
+  try {
+    const area = document.createElement("textarea");
+    area.value = text;
+    area.setAttribute("readonly", "");
+    area.style.position = "fixed";
+    area.style.opacity = "0";
+    area.style.pointerEvents = "none";
+    document.body.appendChild(area);
+    area.select();
+    const ok = typeof document.execCommand === "function" && document.execCommand("copy");
+    document.body.removeChild(area);
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
+export function httpStatusMessage(status: number): string {
+  if (status === 401) return "Your session has expired. Sign in again to continue.";
+  if (status === 403) return "You do not have permission for this operation.";
+  if (status === 404) return "The requested resource was not found.";
+  if (status === 409 || status === 412) return "This record changed on the server. Refresh and review the latest version.";
+  if (status === 413) return "The submitted payload exceeds the server size limit.";
+  if (status === 429) return "Too many requests were sent. Wait briefly and retry.";
+  if (status === 502 || status === 503 || status === 504) {
+    return `The platform service is temporarily unavailable (HTTP ${status}).`;
+  }
+  return status >= 500
+    ? `The server returned an unexpected failure (HTTP ${status}).`
+    : `The request could not be completed (HTTP ${status}).`;
+}
+
+export async function parseAPIResponse<T>(response: Response, path = ""): Promise<T> {
+  const status = typeof response.status === "number" ? response.status : response.ok ? 200 : 500;
+  if (response.ok && (status === 204 || status === 205)) {
+    return undefined as T;
+  }
+  let parsed: unknown;
+  let hasJSON = false;
+  if (typeof response.text === "function") {
+    const raw = await response.text();
+    const trimmed = raw.trim();
+    if (!trimmed) {
+      if (response.ok) return undefined as T;
+      if (status === 401) notifyUnauthorized(path);
+      throw new APIError(httpStatusMessage(status), status);
+    }
+    try {
+      parsed = JSON.parse(trimmed);
+      hasJSON = true;
+    } catch {
+      if (status === 401) notifyUnauthorized(path);
+      if (!response.ok) throw new APIError(httpStatusMessage(status), status);
+      throw new APIError("The server returned a non-JSON response where structured data was required.", status);
+    }
+  } else {
+    try {
+      parsed = await response.json();
+      hasJSON = true;
+    } catch {
+      if (status === 401) notifyUnauthorized(path);
+      if (!response.ok) throw new APIError(httpStatusMessage(status), status);
+      throw new APIError("The server returned an unreadable JSON payload.", status);
+    }
+  }
+  if (!response.ok) {
+    if (status === 401) notifyUnauthorized(path);
+    const message =
+      hasJSON && parsed && typeof parsed === "object" && typeof (parsed as { message?: unknown }).message === "string" &&
+      (parsed as { message: string }).message.trim()
+        ? (parsed as { message: string }).message
+        : httpStatusMessage(status);
+    throw new APIError(message, status);
+  }
+  return parsed as T;
 }
 
 export async function request<T>(
@@ -394,29 +529,25 @@ export async function request<T>(
     signal?: AbortSignal;
   } = {},
 ): Promise<T> {
+  const method = options.method || "GET";
   const response = await fetch(path, {
     signal: options.signal,
-    method: options.method || "GET",
+    method,
     credentials: "same-origin",
     headers: {
+      Accept: "application/json",
       ...(options.body !== undefined
         ? { "Content-Type": "application/json" }
         : {}),
       ...(options.csrf ? { "X-CSRF-Token": options.csrf } : {}),
-      ...(options.method === "POST"
-        ? { "Idempotency-Key": options.idempotencyKey || crypto.randomUUID() }
+      ...(method === "POST"
+        ? { "Idempotency-Key": options.idempotencyKey || generateId() }
         : {}),
       ...(options.version ? { "If-Match": String(options.version) } : {}),
     },
     body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
   });
-  const result = await response.json();
-  if (!response.ok)
-    throw new APIError(
-      result.message || "The request could not be completed.",
-      response.status,
-    );
-  return result as T;
+  return parseAPIResponse<T>(response, path);
 }
 export const value = (entity: Entity, key: string): string =>
   String(entity[key] ?? "");

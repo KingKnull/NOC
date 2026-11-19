@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { request, dateLabel, type Entity } from "./api";
+import { request, dateLabel, type Entity, generateId } from "./api";
 import type { ResponseContext } from "./ResponseCockpit";
 import { parseTriageResult } from "./triageResult";
 
@@ -79,7 +79,7 @@ export function BulkAlertTriage({ rows, base, csrf, actorId, authorityKey, initi
     event.preventDefault();
     if (submitting.current || storageError) return;
     let next = attempt;
-    try { next ||= createTriageAttempt(rows, operation, reason, owner, crypto.randomUUID()); }
+    try { next ||= createTriageAttempt(rows, operation, reason, owner, generateId()); }
     catch (cause) { setError((cause as Error).message); return; }
     submitting.current = true;
     if (onAttempt(next) === false) { submitting.current = false; setError("The batch was not sent because its retry identity could not be retained. Check pending batch storage and try again."); onLock(true); return; }

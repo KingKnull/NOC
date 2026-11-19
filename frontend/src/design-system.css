@@ -1,0 +1,172 @@
+/* Shared design-system extensions: error-boundary isolation, login preferences,
+   structured log query histogram and lexer diagnostics, windowed log virtualization,
+   directional icon mirroring, coarse-pointer safety, and standalone workspace layout. */
+
+/* Mirror directional glyphs automatically under RTL subtrees. */
+[dir="rtl"] svg[data-rtl-mirror="true"] {
+  transform: scaleX(-1);
+}
+
+/* Login page toolbar so operators can switch theme before authenticating. */
+.login-preferences {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  justify-content: flex-end;
+  margin-block-end: var(--space-4);
+}
+
+/* ErrorBoundary panel isolates view failures without unmounting the NOC shell. */
+.error-boundary-panel {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-5);
+  margin-block: var(--space-4);
+  background: var(--surface);
+  border: 1px solid var(--critical-border);
+  border-inline-start: 4px solid var(--critical);
+  border-radius: var(--radius-md);
+}
+.error-boundary-panel h2 { color: var(--critical-fg); margin: 0; }
+.error-boundary-panel p { color: var(--subtle); max-inline-size: 72ch; margin: 0; }
+.error-boundary-panel pre {
+  margin: 0;
+  padding: var(--space-3);
+  background: var(--surface-deep);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  max-block-size: 12rem;
+  overflow: auto;
+}
+.error-boundary-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+
+/* Route lazy-loading suspense state. */
+.route-suspense {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+  padding: var(--space-8) var(--space-4);
+  color: var(--muted);
+}
+
+/* Log Intelligence query lexer diagnostics, interactive time histogram, and windowed table. */
+.log-query-diagnostics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--warning-border);
+  background: var(--warning-bg);
+  color: var(--warning-fg);
+}
+.log-query-token {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--border);
+  background: var(--surface-deep);
+}
+.log-query-token .token-key { color: var(--syntax-key); }
+.log-query-token .token-op { color: var(--syntax-operator); }
+.log-query-token .token-val { color: var(--syntax-value); }
+.log-query-token.is-invalid { border-color: var(--critical-border); color: var(--syntax-invalid); }
+
+.log-histogram {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+.log-histogram-header,
+.log-histogram-axis {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  color: var(--muted);
+}
+.log-histogram-bars {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(6px, 1fr);
+  align-items: end;
+  gap: 2px;
+  block-size: 56px;
+  padding-block-start: var(--space-1);
+}
+.log-histogram-bar {
+  display: flex;
+  align-items: flex-end;
+  inline-size: 100%;
+  block-size: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.log-histogram-bar > span {
+  display: block;
+  inline-size: 100%;
+  min-block-size: 2px;
+  border-radius: 2px 2px 0 0;
+  background: var(--hist-bar);
+}
+.log-histogram-bar.has-warning > span { background: var(--hist-bar-warn); }
+.log-histogram-bar.has-error > span { background: var(--hist-bar-error); }
+.log-histogram-bar:hover,
+.log-histogram-bar:focus-visible {
+  background: var(--hover);
+  outline: 1px solid var(--accent-border);
+}
+
+.log-virtual-viewport {
+  max-block-size: 68vh;
+  overflow: auto;
+}
+.log-virtual-spacer td {
+  padding: 0;
+  border: 0;
+}
+
+/* Standalone promoted investigation views (Sentinel fleet, Flow analytics, Network security). */
+.standalone-workspace {
+  display: grid;
+  gap: var(--space-4);
+  min-inline-size: 0;
+}
+.workspace-source-picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+.workspace-source-picker label {
+  display: grid;
+  gap: var(--space-1);
+  flex: 1 1 16rem;
+  min-inline-size: 0;
+  color: var(--muted);
+}
+.fleet-column-controls { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-3); align-items: center; }
+.flow-evidence { display: grid; gap: var(--space-4); min-inline-size: 0; }
+.button.secondary { background: var(--surface); border-color: var(--border-strong); color: var(--text); }
+.button.secondary:hover { background: var(--hover); border-color: var(--accent-border); }
+
+/* Coarse pointer safety: maintain comfortable touch targets on touch screens. */
+@media (pointer: coarse) {
+  .app-shell :is(.button, .preference-button, .nav-item, .nav-subitem, .filter-tabs button) {
+    min-block-size: 44px;
+  }
+}

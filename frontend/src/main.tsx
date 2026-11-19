@@ -2,6 +2,7 @@ import "./console.css";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
+import { ErrorBoundary } from "./ErrorBoundary";
 
 // Apply the saved or system theme before the first React paint, including login.
 let initialTheme: string | null = null;
@@ -12,6 +13,8 @@ document.querySelector('meta[name="theme-color"]')?.setAttribute("content", getC
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <App />
+    <ErrorBoundary label="AETHER ATLAS console">
+      <App />
+    </ErrorBoundary>
   </StrictMode>,
 );
