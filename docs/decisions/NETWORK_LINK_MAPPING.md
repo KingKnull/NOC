@@ -1,6 +1,6 @@
 # ADR-044: Physical and logical link mapping (NET-005)
 
-- Status: Accepted; M1 (link claims with provenance and conflicts) implemented 19 November 2026; scoped graph queries (M2) open.
+- Status: Accepted; M1 (link claims) implemented 19 November 2026; M2 (scoped link graph) and M2b (versioned interface inventory entities, schema 36) implemented 19 November 2026; VLAN entities open.
 - Scope: NOC only. No vendor estate, device or production operation is claimed.
 
 ## Problem

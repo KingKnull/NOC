@@ -781,7 +781,7 @@ Existing increments to verify before implementation: counter rates (DET-008) alr
 
   Data/API: Versioned interface/link/circuit entities and scoped graph queries.
 
-  Build note (19 November 2026): M1 IMPLEMENTED (ADR-044; schema 35 `link_claims`): versioned cable/circuit claims with exactly two interface endpoints, mandatory provenance and verbatim clocks, with conflicts represented - disagreeing active claims surface each other on every read and only explicit retraction resolves a disagreement. Governed create/list/retract routes plus the LinkClaim contract. Scoped graph queries and VLAN/interface entities remain open.
+  Build note (19 November 2026): M1 IMPLEMENTED (ADR-044; schema 35 `link_claims`): versioned cable/circuit claims with exactly two interface endpoints, mandatory provenance and verbatim clocks, with conflicts represented - disagreeing active claims surface each other on every read and only explicit retraction resolves a disagreement. Governed create/list/retract routes plus the LinkClaim contract. M2 IMPLEMENTED (scoped link graph, `GET /link-graph`): bounded traversal over active claims and retained observed neighbor rows with the two origins never merged. M2b IMPLEMENTED (schema 36 `interface_entities`): versioned governed interface inventory with rename under exact If-Match, mandatory provenance, and the same represented-conflicts semantics. VLAN entities remain open as the family's next milestone.
 
   Prerequisites: NET-004, NET-017
 

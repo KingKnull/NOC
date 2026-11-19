@@ -22891,6 +22891,337 @@
         }
       }
     },
+    "/api/v1/workspaces/{ws}/interface-entities": {
+      "get": {
+        "operationId": "listInterfaceEntities",
+        "summary": "Governed interface inventory with conflict annotation",
+        "description": "Current read authority lists at most 100 retained interface entities (state filter optional) with conflict annotation computed over active entities: the same interface identity bound to different governed names surfaces each other and is never merged or silently resolved. Absence of entities cannot establish absence of interfaces. No network work.",
+        "tags": [
+          "network-link-mapping"
+        ],
+        "parameters": [
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "active",
+                "retracted"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Interface entity list.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InterfaceEntityList"
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        }
+      },
+      "post": {
+        "operationId": "createInterfaceEntity",
+        "summary": "Publish one governed interface entity",
+        "description": "Current engineer authority records one governed interface entity: the name of a single interface endpoint (device label plus if_index and/or if_name) with verbatim observed_at and mandatory provenance (manual, or a named run/observer reference). Required reason and Idempotency-Key; same body/key returns the retained entity without re-publishing. Conflicts with existing active entities surface on the response. No discovery or inference.",
+        "tags": [
+          "network-link-mapping"
+        ],
+        "parameters": [
+          {
+            "name": "ws",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InterfaceEntityProposal"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Published entity.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InterfaceEntity"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{ws}/interface-entities/{id}": {
+      "get": {
+        "operationId": "getInterfaceEntity",
+        "summary": "One governed interface entity with conflict annotation",
+        "tags": [
+          "network-link-mapping"
+        ],
+        "parameters": [
+          {
+            "name": "ws",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The retained entity.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InterfaceEntity"
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        }
+      },
+      "put": {
+        "operationId": "renameInterfaceEntity",
+        "summary": "Rename one governed interface entity under exact versioning",
+        "description": "Current engineer authority renames one active interface entity with exact If-Match version and reason. Identity and provenance are immutable; the governed name changes with a new version. The rename is audited and conflicts are recomputed at read time.",
+        "tags": [
+          "network-link-mapping"
+        ],
+        "parameters": [
+          {
+            "name": "ws",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]*$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InterfaceEntityRename"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The renamed entity.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InterfaceEntity"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "412": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{ws}/interface-entities/{id}/retract": {
+      "post": {
+        "operationId": "retractInterfaceEntity",
+        "summary": "Retract one governed interface entity",
+        "description": "Current engineer authority retracts one active entity with exact If-Match version and reason. Retraction resolves conflicts the entity took part in; retracted entities are retained as provenance history and never deleted.",
+        "tags": [
+          "network-link-mapping"
+        ],
+        "parameters": [
+          {
+            "name": "ws",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]*$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InterfaceEntityReason"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The retracted entity.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InterfaceEntity"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "412": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        }
+      }
+    },
     "/api/v1/workspaces/{ws}/link-claims/{id}/retract": {
       "post": {
         "operationId": "retractLinkClaim",
@@ -37258,7 +37589,7 @@
             "format": "uuid"
           },
           "database_schema": {
-            "const": 35
+            "const": 36
           },
           "operation": {
             "enum": [
@@ -40000,6 +40331,208 @@
             "items": {
               "type": "string"
             }
+          }
+        }
+      },
+      "InterfaceEntity": {
+        "type": "object",
+        "description": "One governed interface entity: the name of a single interface endpoint with mandatory provenance and optimistic versioning. Distinct from link claims (source assertions) and observed neighbor rows; the surfaces are never merged.",
+        "required": [
+          "id",
+          "workspace_id",
+          "record_type",
+          "name",
+          "device",
+          "state",
+          "version"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "workspace_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "record_type": {
+            "const": "interface_entity"
+          },
+          "schema_version": {
+            "const": 1
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "device": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "if_index": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647,
+            "nullable": true
+          },
+          "if_name": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "manual",
+              "snmp_run",
+              "lldp_observer"
+            ]
+          },
+          "source_ref": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "observed_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Verbatim source clock."
+          },
+          "state": {
+            "enum": [
+              "active",
+              "retracted"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 4000
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "conflict": {
+            "type": "boolean",
+            "description": "True when another active entity binds the same interface identity to a different governed name."
+          },
+          "conflicting_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "InterfaceEntityList": {
+        "type": "object",
+        "required": [
+          "workspace_id",
+          "items",
+          "limitations"
+        ],
+        "properties": {
+          "workspace_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "items": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "$ref": "#/components/schemas/InterfaceEntity"
+            }
+          },
+          "limit": {
+            "const": 100
+          },
+          "limitations": {
+            "type": "string"
+          }
+        }
+      },
+      "InterfaceEntityProposal": {
+        "type": "object",
+        "required": [
+          "name",
+          "device",
+          "source",
+          "observed_at",
+          "reason"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "device": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "if_index": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647,
+            "nullable": true
+          },
+          "if_name": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "manual",
+              "snmp_run",
+              "lldp_observer"
+            ]
+          },
+          "source_ref": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "observed_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000
+          }
+        }
+      },
+      "InterfaceEntityRename": {
+        "type": "object",
+        "required": [
+          "name",
+          "reason"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000
+          }
+        }
+      },
+      "InterfaceEntityReason": {
+        "type": "object",
+        "required": [
+          "reason"
+        ],
+        "properties": {
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000
           }
         }
       },
@@ -45978,7 +46511,8 @@
               32,
               33,
               34,
-              35
+              35,
+              36
             ]
           },
           "installation_id": {
@@ -46224,7 +46758,8 @@
               32,
               33,
               34,
-              35
+              35,
+              36
             ]
           },
           "installation_id": {
