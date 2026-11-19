@@ -1,5 +1,7 @@
 node_modules/
 frontend/dist/
+test-results/
+playwright-report/
 .local/
 .cache/
 bin/

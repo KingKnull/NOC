@@ -1,0 +1,287 @@
+/* Shared design-system primitives, missing utility hooks, RTL icon mirroring,
+   desktop compact density, split-pane resizer, account safety disclosure,
+   keyboard shortcuts dialog, and error-boundary recovery panel. */
+
+/* Previously unstyled JSX structural & form hooks. */
+.field { display: flex; flex-direction: column; gap: var(--space-2); min-inline-size: 0; }
+label.inline-check, .inline-check {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-2);
+  min-block-size: 36px;
+  cursor: pointer;
+  color: var(--text);
+}
+label.inline-check input, .inline-check input {
+  width: 18px;
+  height: 18px;
+  min-height: 18px;
+  flex: 0 0 18px;
+  margin: 0;
+}
+.detail-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: var(--space-3);
+}
+.coverage-history {
+  display: grid;
+  gap: var(--space-3);
+  margin-block-start: var(--space-3);
+  padding-block-start: var(--space-3);
+  border-block-start: 1px solid var(--border);
+}
+.sidebar-close { display: none; }
+@media (max-width: 720px) {
+  .sidebar.mobile-open .sidebar-close { display: inline-flex; }
+  .toast, [dir="rtl"] .toast {
+    inset-inline-start: 50%;
+    inset-inline-end: auto;
+    transform: translateX(-50%);
+    inset-block-end: max(16px, env(safe-area-inset-bottom, 0px));
+  }
+}
+
+/* Strong >= 3:1 control boundaries across interactive widgets (WCAG 1.4.11). */
+.command-trigger,
+.preference-button,
+.table-search,
+.workspace-picker select,
+.filter-tabs button {
+  border-color: var(--border-strong);
+}
+.preference-button {
+  background: var(--surface);
+  color: var(--subtle);
+}
+.preference-button:hover {
+  background: var(--hover);
+  color: var(--text);
+  border-color: var(--accent);
+}
+.preference-button[aria-pressed="true"] {
+  background: var(--accent-muted);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+/* Mirror directional glyphs automatically under RTL layouts. */
+[dir="rtl"] svg[data-rtl-mirror="true"] {
+  transform: scaleX(-1);
+}
+
+/* Safe sidebar account card & sign-out confirmation (prevents 1-click accidental logout). */
+.account-box { display: grid; gap: var(--space-2); }
+.identity[aria-expanded="true"] {
+  background: var(--hover);
+  border-color: var(--accent-border);
+}
+.account-panel {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+}
+.account-menu-meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-2);
+  color: var(--muted);
+}
+.account-panel-actions {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+.account-panel-actions .button { flex: 1 1 auto; }
+
+/* Login page toolbar so operators can toggle theme/direction before authenticating. */
+.login-preferences {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  justify-content: flex-end;
+  margin-block-end: var(--space-4);
+}
+
+/* Interactive drag + keyboard splitter on the investigation pane. */
+.investigation-panel { position: relative; }
+.investigation-splitter {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: -5px;
+  inline-size: 10px;
+  cursor: col-resize;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  z-index: var(--z-base);
+  touch-action: none;
+}
+.investigation-splitter::after {
+  content: "";
+  position: absolute;
+  inset-block: 12px;
+  inset-inline-start: 4px;
+  inline-size: 2px;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  transition: background .14s ease;
+}
+.investigation-splitter:hover::after,
+.investigation-splitter:focus-visible::after,
+.investigation-splitter.is-dragging::after {
+  background: var(--accent);
+}
+.investigation-splitter:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+@media (max-width: 1120px) {
+  .investigation-splitter { display: none; }
+}
+
+/* ErrorBoundary panel isolates view failures without unmounting the NOC shell. */
+.error-boundary-panel {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-5);
+  margin-block: var(--space-4);
+  background: var(--surface);
+  border: 1px solid var(--critical-border);
+  border-inline-start: 4px solid var(--critical);
+  border-radius: var(--radius-md);
+}
+.error-boundary-panel h2 { color: var(--critical); margin: 0; }
+.error-boundary-panel p { color: var(--subtle); max-inline-size: 72ch; margin: 0; }
+.error-boundary-panel pre {
+  margin: 0;
+  padding: var(--space-3);
+  background: var(--surface-deep);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  max-block-size: 12rem;
+  overflow: auto;
+}
+.error-boundary-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+
+/* Keyboard shortcuts help modal (? trigger). */
+.shortcuts-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: var(--space-4);
+  margin-block-start: var(--space-3);
+}
+.shortcuts-group {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+.shortcuts-group h3 { margin: 0; color: var(--text); }
+.shortcuts-list { display: grid; gap: var(--space-2); margin: 0; }
+.shortcuts-list > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-block: 4px;
+  border-block-end: 1px solid var(--border);
+}
+.shortcuts-list > div:last-child { border-block-end: 0; }
+.shortcuts-list dt { display: inline-flex; gap: 4px; align-items: center; }
+.shortcuts-list dd { margin: 0; color: var(--subtle); text-align: end; }
+.shortcuts-list kbd {
+  padding: 2px 6px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-xs);
+  color: var(--text);
+}
+
+/* Route lazy-loading suspense state. */
+.route-suspense {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+  padding: var(--space-8) var(--space-4);
+  color: var(--muted);
+}
+
+/* True desktop compact density mode — tightens controls, navigation, cards,
+   and data tables on fine pointers while preserving 44px touch targets on
+   coarse/touch devices. */
+@media (pointer: fine) {
+  .app-shell.density-compact {
+    --control-height: var(--control-height-compact);
+  }
+  .app-shell.density-compact :is(
+    .button,
+    .preference-button,
+    .command-trigger,
+    .filter-tabs button,
+    .nav-item,
+    .nav-subitem,
+    .workspace-picker select,
+    .heading-actions .button,
+    .saved-view-controls :is(input, select, .button),
+    .shared-view-manager :is(select, .button),
+    .sort-control select,
+    .saved-view-management summary,
+    .log-tabs button,
+    .flow-filters :is(input, select)
+  ) {
+    min-block-size: 32px;
+    min-height: 32px;
+    padding-block: 4px;
+  }
+  .app-shell.density-compact :is(
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+    select
+  ) {
+    min-height: 32px;
+    padding: 5px 9px;
+  }
+  .app-shell.density-compact :is(th, td, .fleet-table th, .fleet-table td, .log-events-table th, .log-events-table td, .metric-readings th, .metric-readings td) {
+    padding-block: 6px;
+    padding-inline: 10px;
+  }
+  .app-shell.density-compact :is(.stat-card, .command-counter, .metric-tile, .log-card, .log-record) {
+    padding: 12px 14px;
+  }
+  .app-shell.density-compact .panel-heading,
+  .app-shell.density-compact .table-controls {
+    padding-block: 8px;
+  }
+  .app-shell.density-compact .topbar {
+    min-height: 48px;
+    padding-block: 6px;
+  }
+}
+
+/* Coarse pointer safety: always retain >= 44px touch targets. */
+@media (pointer: coarse) {
+  .app-shell :is(.button, .preference-button, .nav-item, .nav-subitem, .filter-tabs button) {
+    min-block-size: 44px;
+    min-inline-size: 44px;
+  }
+}
+
+/* Keyboard queue focus indicator (j/k navigation). */
+tr.row-kb-focus td {
+  box-shadow: inset 0 1px 0 var(--accent), inset 0 -1px 0 var(--accent);
+}
+tr.row-kb-focus td:first-child {
+  box-shadow: inset 3px 0 0 var(--accent), inset 0 1px 0 var(--accent), inset 0 -1px 0 var(--accent);
+}
+[dir="rtl"] tr.row-kb-focus td:first-child {
+  box-shadow: inset -3px 0 0 var(--accent), inset 0 1px 0 var(--accent), inset 0 -1px 0 var(--accent);
+}

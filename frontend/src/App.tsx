@@ -1,16 +1,17 @@
 import { SentinelFIMIncidentSource } from "./SentinelFIMIncident";
 import {
+  Suspense,
+  lazy,
   useCallback,
   useEffect,
-  useId,
   useRef,
   useState,
-  type FormEvent,
-  type ReactNode,
   type CSSProperties,
 } from "react";
 import {
   APIError,
+  copyText,
+  onUnauthorized,
   request,
   value,
   dateLabel,
@@ -22,39 +23,42 @@ import {
   type Collection,
 } from "./api";
 import { Icon } from "./icons";
-import { RetentionPanel } from "./RetentionPanel";
-import { LifecyclePanel, ReportsPanel } from "./OperationalPanels";
 import { AssetCoveragePanel } from "./AssetCoveragePanel";
-import { CollectorPanel } from "./CollectorPanel";
-import { DiscoveryPanel } from "./DiscoveryPanel";
-import { SentinelPanel } from "./SentinelPanel";
 import { OperatorQueueTools, operatorFilterParameters } from "./OperatorQueueTools";
-import { IncidentTemplateLibrary, IncidentTemplatePicker } from "./IncidentTemplates";
+import { IncidentTemplateLibrary } from "./IncidentTemplates";
 import { IncidentClosureSummary } from "./IncidentClosureSummary";
-import { InfrastructureMetrics } from "./InfrastructureMetrics";
-import { MetricExplorer } from "./MetricExplorer";
-import { LogIntelligence } from "./LogIntelligence";
 import { RetiredConditionValidation } from "./MetricConditions";
 import { ServiceCataloguePanel, ServiceRelationshipPanel, IncidentPriorityPanel } from "./ServiceContextPanel";
-import {
-  InventoryReviewPanel,
-} from "./InventoryPanels";
+import { InventoryReviewPanel } from "./InventoryPanels";
 import { IncidentLinksPanel, ProblemManagementPanel, type GroupReview } from "./ProblemManagementPanel";
-import { MajorIncidentPanel } from "./MajorIncidentPanel";
 import { InventoryBatchPanel } from "./InventoryBatchPanel";
-import { TopologyPanel } from "./TopologyPanel";
-import { MonitoringTemplateLibrary } from "./MonitoringTemplateLibrary";
-import { DutyCalendarSummary, OncallCalendarPanel, WeeklyDutyEditor } from "./OncallCalendarPanel";
+import { DutyCalendarSummary, OncallCalendarPanel } from "./OncallCalendarPanel";
 import { OncallReplacementPanel, replacementDraftValues } from "./OncallReplacementPanel";
 import { PagingReconciliationPanel } from "./PagingReconciliationPanel";
-import { PRODUCT_NAME, PRODUCT_DESCRIPTOR, PRODUCT_TAGLINE } from "./brand";
+import { PRODUCT_NAME, PRODUCT_TAGLINE } from "./brand";
 import { CommandCenter } from "./CommandCenter";
 import { DashboardWorkspace, type DashboardView } from "./DashboardWorkspace";
-import { CustomDashboards } from "./CustomDashboards";
 import { CommandPalette } from "./CommandPalette";
-import { OperationsWallboard } from "./OperationsWallboard";
-import { ResponseCockpit } from "./ResponseCockpit";
 import { IncidentOutcomePanel } from "./IncidentOutcomePanel";
+import { ErrorBoundary } from "./ErrorBoundary";
+import { AccountMenu, Modal, ShortcutsModal } from "./ConsoleDialogs";
+import { Brand, LoginScreen } from "./LoginScreen";
+import { InvestigationSplitter } from "./InvestigationSplitter";
+import { PlatformPanel } from "./PlatformPanel";
+import {
+  STORAGE_KEYS,
+  isAppleModifierPlatform,
+  readInitialDensity,
+  readInitialDirection,
+  readInitialTheme,
+  readInitialTimezone,
+  saveBrowserSetting,
+  syncDocumentPreferences,
+  type DensityMode,
+  type DirectionMode,
+  type ThemeMode,
+} from "./consolePreferences";
+import { setOperationalTimezoneMode, type TimezoneMode } from "./operationalFormatting";
 
 import { navigation, navigationModes, modeFor, visibleDestinations, canReadWorkspace, type View } from "./navigation";
 import { useConsoleLocation, recordCollection, consoleAuthorityKey, consolePageScope, type SortKey } from "./consoleLocation";
@@ -64,19 +68,48 @@ import { BulkAlertTriage, selectTriagePage, toggleTriageSelection } from "./Bulk
 import { TriageJournal } from "./triageJournal";
 import { OperationalRefresh } from "./operationalRefresh";
 
-type Dialog = { kind: Collection; values?: Record<string, string> } | null;
-function browserSetting(key: string): string | null {
-  try { return localStorage.getItem(key); } catch { return null; }
+// Route-level lazy chunks keep the initial Command center and Alert queue payload lean.
+const LogIntelligence = lazy(() => import("./LogIntelligence").then((m) => ({ default: m.LogIntelligence })));
+const TopologyPanel = lazy(() => import("./TopologyPanel").then((m) => ({ default: m.TopologyPanel })));
+const MetricExplorer = lazy(() => import("./MetricExplorer").then((m) => ({ default: m.MetricExplorer })));
+const InfrastructureMetrics = lazy(() => import("./InfrastructureMetrics").then((m) => ({ default: m.InfrastructureMetrics })));
+const SentinelPanel = lazy(() => import("./SentinelPanel").then((m) => ({ default: m.SentinelPanel })));
+const FlowWorkspace = lazy(() => import("./FlowInvestigation").then((m) => ({ default: m.FlowWorkspace })));
+const NetworkWorkspace = lazy(() => import("./NetworkInvestigation").then((m) => ({ default: m.NetworkWorkspace })));
+const DiscoveryPanel = lazy(() => import("./DiscoveryPanel").then((m) => ({ default: m.DiscoveryPanel })));
+const CustomDashboards = lazy(() => import("./CustomDashboards").then((m) => ({ default: m.CustomDashboards })));
+const MonitoringTemplateLibrary = lazy(() => import("./MonitoringTemplateLibrary").then((m) => ({ default: m.MonitoringTemplateLibrary })));
+const RetentionPanel = lazy(() => import("./RetentionPanel").then((m) => ({ default: m.RetentionPanel })));
+const LifecyclePanel = lazy(() => import("./OperationalPanels").then((m) => ({ default: m.LifecyclePanel })));
+const ReportsPanel = lazy(() => import("./OperationalPanels").then((m) => ({ default: m.ReportsPanel })));
+const OperationsWallboard = lazy(() => import("./OperationsWallboard").then((m) => ({ default: m.OperationsWallboard })));
+const CollectorPanel = lazy(() => import("./CollectorPanel").then((m) => ({ default: m.CollectorPanel })));
+const ResponseCockpit = lazy(() => import("./ResponseCockpit").then((m) => ({ default: m.ResponseCockpit })));
+const MajorIncidentPanel = lazy(() => import("./MajorIncidentPanel").then((m) => ({ default: m.MajorIncidentPanel })));
+const CreateDialog = lazy(() => import("./CreateDialog").then((m) => ({ default: m.CreateDialog })));
+
+function RouteFallback({ label = "Loading workspace module…" }: { label?: string }) {
+  return (
+    <div className="route-suspense" role="status">
+      <div className="loading-line" />
+      <span>{label}</span>
+    </div>
+  );
 }
+
+type Dialog = { kind: Collection; values?: Record<string, string> } | null;
 const descriptions: Record<string, string> = {
   dashboards: "Choose a focused operational view and follow the evidence to its underlying records.",
   custom_dashboards: "Save a focused operational workspace using scoped, source-approved widgets.",
   service_dashboard: "Recorded service state, ownership and faults requiring impact assessment.",
   collection_dashboard: "Source heartbeat gaps and registered infrastructure, with explicit collection limits.",
   response_dashboard: "Response ownership, original paging deadlines and active major incident command.",
-  infrastructure: "Verified Linux Telegraf CPU and memory readings across your permitted collector page.",
+  infrastructure: "Verified Linux Telegraf CPU, memory and disk readings across your permitted collector page.",
   logs: "Search operational logs, test deterministic detections, and preserve supporting investigation evidence.",
-  metrics: "Explore scoped metric readings over time, with explicit units, resolution and missing evidence.",
+  metrics: "Explore scoped metric readings over time, with multi-series comparison, rates and explicit units.",
+  sentinel: "AETHER SENTINEL endpoint fleet, enrollment approvals, certificate lifecycle, software inventory and FIM.",
+  flows: "IPFIX network flow analytics, top talkers, protocol volumes and retained receipt verification.",
+  network: "Zeek and Suricata protocol metadata, capture-drop visibility, associations and point security findings.",
   retention: "Legal holds, independently reviewed retention policies and recorded cleanup of expired inventory bodies.",
   problems: "Owned investigations, reviewed cause confidence, workarounds and corrective commitments.",
   monitoring_templates: "Qualified check definitions, immutable revisions and explicit per-device bindings.",
@@ -150,21 +183,63 @@ export function App() {
   const [user, setUser] = useState<User | null>(null);
   const [booting, setBooting] = useState(true);
   const [startupError, setStartupError] = useState("");
+  const [sessionNotice, setSessionNotice] = useState("");
+  const [theme, setTheme] = useState<ThemeMode>(readInitialTheme);
+  const [direction, setDirection] = useState<DirectionMode>(readInitialDirection);
+  const [density, setDensity] = useState<DensityMode>(readInitialDensity);
+  const [timezone, setTimezone] = useState<TimezoneMode>(readInitialTimezone);
+
   useEffect(() => {
+    syncDocumentPreferences(theme, direction);
+    saveBrowserSetting(STORAGE_KEYS.theme, theme);
+    saveBrowserSetting(STORAGE_KEYS.direction, direction);
+    saveBrowserSetting(STORAGE_KEYS.density, density);
+  }, [theme, direction, density]);
+
+  useEffect(() => {
+    setOperationalTimezoneMode(timezone);
+    saveBrowserSetting(STORAGE_KEYS.timezone, timezone);
+  }, [timezone]);
+
+  useEffect(() => {
+    const observer = new MutationObserver(() => {
+      setDirection(document.documentElement.lang.toLowerCase().split("-")[0] === "ar" ? "rtl" : "ltr");
+    });
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] });
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    return onUnauthorized(() => {
+      setUser((current) => {
+        if (current) setSessionNotice("Your session expired. Sign in again to continue.");
+        return null;
+      });
+    });
+  }, []);
+
+  useEffect(() => {
+    const abort = new AbortController();
     Promise.all([
-      request<AuthConfig>("/api/v1/auth/config").then(setConfig),
-      request<User>("/api/v1/me")
+      request<AuthConfig>("/api/v1/auth/config", { signal: abort.signal }).then(setConfig),
+      request<User>("/api/v1/me", { signal: abort.signal })
         .then(setUser)
         .catch((error) => {
           if (!(error instanceof APIError) || error.status !== 401) throw error;
         }),
     ])
-      .catch((error) => setStartupError(error.message))
-      .finally(() => setBooting(false));
+      .catch((error) => {
+        if (!abort.signal.aborted) setStartupError((error as Error).message);
+      })
+      .finally(() => {
+        if (!abort.signal.aborted) setBooting(false);
+      });
+    return () => abort.abort();
   }, []);
+
   if (booting)
     return (
-      <div className="boot-screen">
+      <div className={`boot-screen theme-${theme}`} dir={direction}>
         <Brand />
         <div className="loading-line" />
         <p>Connecting to your local installation…</p>
@@ -172,7 +247,7 @@ export function App() {
     );
   if (startupError || !config)
     return (
-      <div className="boot-screen">
+      <div className={`boot-screen theme-${theme}`} dir={direction}>
         <Brand />
         <h2>Local service unavailable</h2>
         <p>{startupError || "The application API did not respond."}</p>
@@ -183,165 +258,61 @@ export function App() {
       </div>
     );
   return user ? (
-    <Workspace config={config} user={user} onSignOut={() => setUser(null)} />
+    <Workspace
+      config={config}
+      user={user}
+      theme={theme}
+      setTheme={setTheme}
+      direction={direction}
+      setDirection={setDirection}
+      density={density}
+      setDensity={setDensity}
+      timezone={timezone}
+      setTimezone={setTimezone}
+      onSignOut={() => {
+        setSessionNotice("");
+        setUser(null);
+      }}
+    />
   ) : (
-    <Login config={config} onLogin={setUser} />
-  );
-}
-function Brand() {
-  return (
-    <div className="brand">
-      <div className="brand-mark" aria-hidden="true">
-        <svg viewBox="0 0 40 40" fill="none" focusable="false"><path d="M5 29L13 11L21 29M21 29L29 11L37 29M8 23H18M24 23H34" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
-      </div>
-      <span className="brand-copy">
-        <strong>AETHER <span className="brand-atlas">ATLAS</span></strong>
-        <small>{PRODUCT_DESCRIPTOR}</small>
-      </span>
-    </div>
-  );
-}
-function Login({
-  config,
-  onLogin,
-}: {
-  config: AuthConfig;
-  onLogin: (user: User) => void;
-}) {
-  const [error, setError] = useState("");
-  const [pending, setPending] = useState(false);
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setError("");
-    setPending(true);
-    const fields = new FormData(event.currentTarget);
-    try {
-      onLogin(
-        await request<User>("/auth/login", {
-          method: "POST",
-          body: {
-            username: fields.get("username"),
-            password: fields.get("password"),
-          },
-        }),
-      );
-    } catch (error) {
-      setError((error as Error).message);
-    } finally {
-      setPending(false);
-    }
-  }
-  return (
-    <main className="login-page">
-      <section className="login-form">
-        <Brand />
-        <div className="login-copy">
-          <span className="eyebrow">{PRODUCT_DESCRIPTOR}</span>
-          <h1>
-            <span>See Everything.</span>
-            <span>Understand Everything.</span>
-            <span>Control Everything.</span>
-          </h1>
-          <p>Sign in to {PRODUCT_NAME}, your on-premises infrastructure intelligence platform.</p>
-        </div>
-        {config.mode === "oidc" ? (
-          <a className="button primary login-button" href={config.login_url}>
-            <Icon name="lock" />
-            Sign in with local identity
-            <Icon name="arrow" />
-          </a>
-        ) : (
-          <form onSubmit={submit}>
-            <label>
-              Local account
-              <input
-                name="username"
-                autoComplete="username"
-                required
-                placeholder="operator@local"
-              />
-            </label>
-            <label>
-              Password
-              <input
-                name="password"
-                type="password"
-                autoComplete="current-password"
-                required
-                placeholder="Enter your password"
-              />
-            </label>
-            {error && (
-              <div className="form-error" role="alert">
-                {error}
-              </div>
-            )}
-            <button className="button primary login-button" disabled={pending}>
-              {pending ? "Signing in…" : "Enter command center"}
-              <Icon name="arrow" />
-            </button>
-            <p className="form-note">
-              Development credentials are stored in the installation’s local
-              credentials file.
-            </p>
-          </form>
-        )}
-        <footer>
-          <Icon name="shield" />
-          <span>Local identity · Local data · Local control</span>
-          <span className="version">v{config.version}</span>
-        </footer>
-      </section>
-      <section
-        className="login-visual"
-        aria-label="Network operations illustration"
-      >
-        <div className="visual-grid" />
-        <span className="eyebrow visual-caption">
-          SIGNAL → CONTEXT → RESPONSE
-        </span>
-        <div className="network-illustration">
-          <div className="visual-node top">
-            <Icon name="network" />
-            <span>Infrastructure</span>
-          </div>
-          <div className="visual-spine" />
-          <div className="visual-node central">
-            <Brand />
-            <span>Operational intelligence</span>
-          </div>
-          <div className="visual-branches">
-            <div className="visual-node">
-              <Icon name="pulse" />
-              <span>Detect</span>
-            </div>
-            <div className="visual-node">
-              <Icon name="incident" />
-              <span>Coordinate</span>
-            </div>
-            <div className="visual-node">
-              <Icon name="shield" />
-              <span>Verify</span>
-            </div>
-          </div>
-        </div>
-        <p className="visual-foot">
-          An on-premises operating platform
-          <br />
-          built around the people who run your network.
-        </p>
-      </section>
-    </main>
+    <LoginScreen
+      config={config}
+      sessionNotice={sessionNotice}
+      theme={theme}
+      direction={direction}
+      onToggleTheme={() => setTheme((v) => (v === "dark" ? "light" : "dark"))}
+      onToggleDirection={() => setDirection((v) => (v === "ltr" ? "rtl" : "ltr"))}
+      onLogin={(signedIn) => {
+        setSessionNotice("");
+        setUser(signedIn);
+      }}
+    />
   );
 }
 
 function Workspace({
   config,
   user,
+  theme,
+  setTheme,
+  direction,
+  setDirection,
+  density,
+  setDensity,
+  timezone,
+  setTimezone,
   onSignOut,
 }: {
   config: AuthConfig;
   user: User;
+  theme: ThemeMode;
+  setTheme: (next: ThemeMode | ((value: ThemeMode) => ThemeMode)) => void;
+  direction: DirectionMode;
+  setDirection: (next: DirectionMode | ((value: DirectionMode) => DirectionMode)) => void;
+  density: DensityMode;
+  setDensity: (next: DensityMode | ((value: DensityMode) => DensityMode)) => void;
+  timezone: TimezoneMode;
+  setTimezone: (next: TimezoneMode | ((value: TimezoneMode) => TimezoneMode)) => void;
   onSignOut: () => void;
 }) {
   const [principal, setPrincipal] = useState(user);
@@ -397,11 +368,9 @@ function Workspace({
     triageJournals.current.set(authorityKey, triageJournal);
   }
   const currentJournal = triageJournal;
-  const [theme, setTheme] = useState<"dark" | "light">(() => (browserSetting("aether-atlas:theme") === "light" ? "light" : "dark"));
-  const [direction, setDirection] = useState<"ltr" | "rtl">(() =>
-    document.documentElement.lang.toLowerCase().split("-")[0] === "ar" || browserSetting("aether-atlas:direction") === "rtl" ? "rtl" : "ltr",
-  );
-  const [density, setDensity] = useState<"comfortable" | "compact">(() => (browserSetting("aether-atlas:density") === "compact" ? "compact" : "comfortable"));
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [logInitialTab, setLogInitialTab] = useState<"explorer" | "sources">("explorer");
+  const sortedRowsRef = useRef<Entity[]>([]);
   const currentWorkspace = useRef(workspace);
   currentWorkspace.current = workspace;
   const requestGeneration = useRef(0);
@@ -418,6 +387,9 @@ function Workspace({
   const canCreate =
     view !== "topology" &&
     view !== "metrics" &&
+    view !== "sentinel" &&
+    view !== "flows" &&
+    view !== "network" &&
     view !== "monitoring_templates" &&
     canWrite &&
     (!["assets", "services", "runbooks", "policies", "problems"].includes(view) ||
@@ -428,28 +400,13 @@ function Workspace({
       canConfigure);
   const base = `/api/v1/workspaces/${workspace}`;
   useEffect(() => { setWallboardOpen(false); }, [authorityKey]);
+  useEffect(() => { if (view !== "logs" && logInitialTab !== "explorer") setLogInitialTab("explorer"); }, [view, logInitialTab]);
   useEffect(() => {
     if (!sidebarOpen) return;
     const origin = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     navigationPanel.current?.querySelector<HTMLButtonElement>("button")?.focus();
     return () => { if (origin?.isConnected) origin.focus(); };
   }, [sidebarOpen]);
-  useEffect(() => {
-    try {
-      localStorage.setItem("aether-atlas:theme", theme);
-      localStorage.setItem("aether-atlas:direction", direction);
-      localStorage.setItem("aether-atlas:density", density);
-    } catch { /* Presentation choices remain usable for this session. */ }
-  }, [theme, direction, density]);
-  useEffect(() => {
-    // Locale integration owns document language; keep the existing layout
-    // preference in sync when that language changes after initial rendering.
-    const observer = new MutationObserver(() => {
-      setDirection(document.documentElement.lang.toLowerCase().split("-")[0] === "ar" ? "rtl" : "ltr");
-    });
-    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] });
-    return () => observer.disconnect();
-  }, []);
   useEffect(() => {
     setTriageSelection(new Map());
   }, [workspace, view, search, filter, sortKey, pageCursor, authorityKey]);
@@ -764,37 +721,37 @@ function Workspace({
     };
   }, [workspace, base, authorityKey]);
   useEffect(() => {
-    let closed = false;
+    const abort = new AbortController();
     setSidebarOpen(false);
     setQuarantined([]);
     setAudit([]);
     setPlatform(null);
     if (view === "audit")
-      request<{ items: Entity[] }>(`${base}/audit`)
+      request<{ items: Entity[] }>(`${base}/audit`, { signal: abort.signal })
         .then((result) => {
-          if (!closed) setAudit(result.items);
+          if (!abort.signal.aborted) setAudit(result.items);
         })
-        .catch((error) => {
-          if (!closed) setError(error.message);
+        .catch((error: Error) => {
+          if (!abort.signal.aborted) setError(error.message);
         });
     if (view === "quarantine")
-      request<{ items: Entity[] }>(`${base}/quarantine`)
+      request<{ items: Entity[] }>(`${base}/quarantine`, { signal: abort.signal })
         .then((result) => {
-          if (!closed) setQuarantined(result.items);
+          if (!abort.signal.aborted) setQuarantined(result.items);
         })
-        .catch((error) => {
-          if (!closed) setError(error.message);
+        .catch((error: Error) => {
+          if (!abort.signal.aborted) setError(error.message);
         });
     if (view === "platform")
-      request<Record<string, unknown>>("/api/v1/platform/health")
+      request<Record<string, unknown>>("/api/v1/platform/health", { signal: abort.signal })
         .then((result) => {
-          if (!closed) setPlatform(result);
+          if (!abort.signal.aborted) setPlatform(result);
         })
-        .catch((error) => {
-          if (!closed) setError(error.message);
+        .catch((error: Error) => {
+          if (!abort.signal.aborted) setError(error.message);
         });
     return () => {
-      closed = true;
+      abort.abort();
     };
   }, [view, workspace, base, viewRefresh]);
   useEffect(() => {
@@ -806,19 +763,57 @@ function Workspace({
     const handler = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
       const editing = target?.matches("input, textarea, select, [contenteditable='true']");
-      if ((event.ctrlKey || event.metaKey) && event.key === "k") {
+      const inDialog = Boolean(target?.closest("dialog[open]") || document.querySelector("dialog[open]"));
+      const hasModifier = event.ctrlKey || event.metaKey || event.altKey;
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
+        setShortcutsOpen(false);
         setPalette((value) => !value);
+        return;
       }
-      if (!editing && event.key === "/") {
-        if (!searchInput.current || target?.closest("dialog[open]")) return;
-        event.preventDefault();
-        setPalette(false);
-        searchInput.current?.focus();
+      if (!editing && !hasModifier && !inDialog) {
+        if (event.key === "/") {
+          if (!searchInput.current) return;
+          event.preventDefault();
+          setPalette(false);
+          searchInput.current?.focus();
+          return;
+        }
+        if (event.key === "?") {
+          event.preventDefault();
+          setPalette(false);
+          setShortcutsOpen(true);
+          return;
+        }
+        if (event.key === "r" && !wallboardOpen) {
+          event.preventDefault();
+          setViewRefresh((v) => v + 1);
+          void refreshStreamRef.current();
+          return;
+        }
+        if ((event.key === "j" || event.key === "k") && recordCollection(view) && view !== "overview" && !wallboardOpen) {
+          const list = sortedRowsRef.current;
+          if (!list.length) return;
+          event.preventDefault();
+          const curId = locationRef.current.record;
+          const idx = list.findIndex((item) => item.id === curId);
+          const nextIdx =
+            event.key === "j"
+              ? idx < 0
+                ? 0
+                : Math.min(list.length - 1, idx + 1)
+              : idx <= 0
+                ? 0
+                : idx - 1;
+          const picked = list[nextIdx];
+          if (picked) setSelected(picked);
+          return;
+        }
       }
       if (event.key === "Escape") {
         // Native dialogs own cancellation and restore their opening control.
         if (event.defaultPrevented || target?.closest("dialog[open]")) return;
+        if (shortcutsOpen) { setShortcutsOpen(false); return; }
         if (palette) { setPalette(false); return; }
         if (dialog) { setDialog(null); return; }
         if (wallboardOpen) { setWallboardOpen(false); return; }
@@ -828,7 +823,7 @@ function Workspace({
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [workspace, view, authorityKey, palette, dialog, wallboardOpen, sidebarOpen]);
+  }, [workspace, view, authorityKey, palette, dialog, shortcutsOpen, wallboardOpen, sidebarOpen]);
   useEffect(() => {
     if (data && selected) {
       const table = view === "overview" ? "alerts" : view;
@@ -948,12 +943,15 @@ function Workspace({
         )),
   );
   const sortedRows = visibleRows;
+  sortedRowsRef.current = sortedRows;
   const activeAlerts =
     data?.alerts.filter((row) => row.state === "firing") || [];
+  const alertsBounded = Boolean(data && (data.alerts.length >= 200 || (data.counts?.alerts ?? 0) > data.alerts.length));
   const openIncidents =
     data?.incidents.filter(
       (row) => row.state !== "closed" && row.state !== "resolved",
     ) || [];
+  const incidentsBounded = Boolean(data && (data.incidents.length >= 200 || (data.counts?.incidents ?? 0) > data.incidents.length));
   const heading =
     navigation.find((item) => item.id === view)?.label || "Command center";
   if (!workspace)
@@ -1009,8 +1007,8 @@ function Workspace({
                 aria-controls={items.length > 1 ? `mode-${mode.id}` : undefined}
                 onClick={() => setView(items[0].id)}>
                 <Icon name={mode.icon} /><span>{mode.label}</span>
-                {mode.id === "alerts" && activeAlerts.length > 0 && <span className="nav-count" aria-label={`${activeAlerts.length} active alerts`}>{activeAlerts.length}</span>}
-                {mode.id === "incidents" && openIncidents.length > 0 && <span className="nav-count muted" aria-label={`${openIncidents.length} open incidents`}>{openIncidents.length}</span>}
+                {mode.id === "alerts" && activeAlerts.length > 0 && <span className="nav-count" title={alertsBounded ? `At least ${activeAlerts.length} firing alerts in bounded snapshot (${data?.counts?.alerts ?? activeAlerts.length} total alert records)` : `${activeAlerts.length} firing alerts`} aria-label={alertsBounded ? `At least ${activeAlerts.length} active alerts` : `${activeAlerts.length} active alerts`}>{activeAlerts.length}{alertsBounded ? "+" : ""}</span>}
+                {mode.id === "incidents" && openIncidents.length > 0 && <span className="nav-count muted" title={incidentsBounded ? `At least ${openIncidents.length} open incidents in bounded snapshot` : `${openIncidents.length} open incidents`} aria-label={incidentsBounded ? `At least ${openIncidents.length} open incidents` : `${openIncidents.length} open incidents`}>{openIncidents.length}{incidentsBounded ? "+" : ""}</span>}
                 {items.length > 1 && <Icon name="chevron" width="12" height="12" className={`nav-mode-arrow ${isActive ? "open" : ""}`} />}
               </button>
               {items.length > 1 && isActive && <div className="nav-subitems" id={`mode-${mode.id}`}>
@@ -1020,23 +1018,15 @@ function Workspace({
           })}
         </nav>
         <div className="sidebar-footer">
-          <button className="identity" onClick={signOut} title="Sign out">
-            <span className="avatar">
-              {user.name
-                .split(" ")
-                .map((word) => word[0])
-                .slice(0, 2)
-                .join("")}
-            </span>
-            <span>
-              <strong>{user.name}</strong>
-              <small>{active?.role} · Local identity</small>
-            </span>
-            <span className="sr-only">Sign out</span>
-            <Icon name="logout" />
-          </button>
+          <AccountMenu
+            user={user}
+            active={active}
+            authMode={config.mode}
+            onSignOut={signOut}
+            onOpenShortcuts={() => setShortcutsOpen(true)}
+          />
           <div className="sidebar-version">
-            <span>{PRODUCT_NAME} / v{config.version}</span>
+            <span>{PRODUCT_NAME}{config.version ? ` / v${config.version}` : ""}</span>
             <Icon name="shield" width="12" height="12" />
           </div>
         </div>
@@ -1080,38 +1070,52 @@ function Workspace({
             <button
               type="button"
               className="preference-button"
+              aria-pressed={theme === "light"}
               onClick={() => setTheme((value) => value === "dark" ? "light" : "dark")}
-              aria-label={`${theme === "dark" ? "Light" : "Dark"}. Switch theme`}
-              title={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}
+              aria-label={`Theme: ${theme === "dark" ? "Dark" : "Light"}. Switch theme`}
+              title={`Current theme: ${theme}. Click to switch to ${theme === "dark" ? "light" : "dark"} theme`}
             >
-              {theme === "dark" ? "Light" : "Dark"}
+              {theme === "dark" ? "Dark" : "Light"}
             </button>
             <button
               type="button"
               className="preference-button"
+              aria-pressed={direction === "rtl"}
               onClick={() => setDirection((value) => value === "ltr" ? "rtl" : "ltr")}
-              aria-label={`${direction === "ltr" ? "RTL" : "LTR"}. Switch layout direction`}
-              title="Toggle layout direction"
+              aria-label={`Direction: ${direction.toUpperCase()}. Switch layout direction`}
+              title={`Current layout direction: ${direction.toUpperCase()}. Click to toggle`}
             >
-              {direction === "ltr" ? "RTL" : "LTR"}
+              {direction.toUpperCase()}
             </button>
             <button
               type="button"
               className="preference-button"
+              aria-pressed={density === "compact"}
               onClick={() => setDensity((value) => value === "comfortable" ? "compact" : "comfortable")}
-              aria-label={`${density === "comfortable" ? "Dense" : "Roomy"}. Switch table density`}
-              title="Toggle table density"
+              aria-label={`Density: ${density === "comfortable" ? "Roomy" : "Dense"}. Switch table density`}
+              title={`Current density: ${density === "comfortable" ? "roomy" : "dense"}. Click to toggle`}
             >
-              {density === "comfortable" ? "Dense" : "Roomy"}
+              {density === "comfortable" ? "Roomy" : "Dense"}
             </button>
             <button
+              type="button"
+              className="preference-button"
+              aria-pressed={timezone === "local"}
+              onClick={() => setTimezone((value) => value === "utc" ? "local" : "utc")}
+              aria-label={`Clock: ${timezone === "utc" ? "UTC" : "Local"}. Switch timestamp timezone`}
+              title={`Timestamps shown in ${timezone === "utc" ? "UTC" : "local timezone with UTC offset"}. Click to toggle`}
+            >
+              {timezone === "utc" ? "UTC" : "Local"}
+            </button>
+            <button
+              type="button"
               className="command-trigger"
               title="Go to operations view"
               onClick={() => setPalette(true)}
             >
               <Icon name="search" />
               <span>Go to…</span>
-              <kbd>{typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘ K" : "Ctrl K"}</kbd>
+              <kbd>{isAppleModifierPlatform() ? "⌘ K" : "Ctrl K"}</kbd>
             </button>
           </div>
         </header>
@@ -1206,7 +1210,12 @@ function Workspace({
               </div>
             </div>
           ) : (
-            <>
+            <ErrorBoundary
+              resetKey={`${workspace}:${view}`}
+              label={heading}
+              onReturnHome={view !== "overview" ? () => setView("overview") : undefined}
+            >
+              <Suspense fallback={<RouteFallback label={`Loading ${heading}…`} />}>
               {(view === "alerts" || view === "incidents") && <OperatorQueueTools key={authorityKey} view={view} base={base} filter={filter} onFilter={setFilter} refreshKey={data.cursor} />}
               {view === "incidents" && <IncidentClosureSummary key={authorityKey} base={base} sites={[...new Set([...(active?.sites || []), ...data.incidents.map(row => row.site || "")].filter(Boolean))]} refreshKey={data.cursor} />}
               {view === "incidents" && <IncidentTemplateLibrary key={authorityKey} base={base} user={principal} membership={active!} refreshKey={data.cursor} onChanged={load} />}
@@ -1220,15 +1229,49 @@ function Workspace({
                 <CustomDashboards key={authorityKey} base={base} member={active} csrf={principal.csrf_token} authorityKey={authorityKey} refreshKey={`${data.cursor}:${viewRefresh}`} dashboardId={consoleLocation.state.dashboard || ""} sites={[...new Set([...(active.sites || []), ...data.assets.map(row=>row.site || "")].filter(Boolean))]} onSelect={consoleLocation.selectDashboard} onNavigate={setView} onOpen={openRecord} />
               ) : view === "infrastructure" ? (
                 <InfrastructureMetrics key={authorityKey} base={base} refreshKey={`${data.cursor}:${viewRefresh}`} onOpen={(id) => openRecord("assets", id)} />
+              ) : view === "sentinel" ? (
+                <SentinelPanel
+                  key={`${authorityKey}:${viewRefresh}`}
+                  base={base}
+                  authorityKey={authorityKey}
+                  actorId={user.id}
+                  csrf={user.csrf_token}
+                  canEngineer={canEngineer}
+                  canApprove={canConfigure}
+                  assets={data.assets}
+                />
+              ) : view === "flows" ? (
+                <FlowWorkspace
+                  key={`${authorityKey}:${data.cursor}:${viewRefresh}`}
+                  base={base}
+                  authorityKey={authorityKey}
+                  connectors={data.connectors}
+                  onAsset={(id) => openRecord("assets", id)}
+                  onOpenCollectors={() => setView("connectors")}
+                />
+              ) : view === "network" ? (
+                <NetworkWorkspace
+                  key={`${authorityKey}:${data.cursor}:${viewRefresh}`}
+                  base={base}
+                  authorityKey={authorityKey}
+                  editable={canWrite}
+                  actorId={user.id}
+                  csrf={user.csrf_token}
+                  incidents={data.incidents}
+                  onOpenLogSources={() => {
+                    setLogInitialTab("sources");
+                    setView("logs");
+                  }}
+                />
               ) : view === "topology" && active ? (
                 <TopologyPanel key={authorityKey} base={base} user={principal} member={active} authorityKey={authorityKey} refreshKey={`${data.workspace_version}:${viewRefresh}`} revalidateKey={data.cursor} sites={[...new Set([...(active.sites || []), ...data.assets.map(row => row.site || "")].filter(Boolean))]} assets={data.assets} connectors={data.connectors} onOpenAsset={id => openRecord("assets", id)} />
               ) : view === "logs" && active ? (
-                <LogIntelligence key={authorityKey} base={base} user={principal} membership={active}
+                <LogIntelligence key={`${authorityKey}:${logInitialTab}`} base={base} user={principal} membership={active}
                   siteSuggestions={[...new Set(data.assets.map((row) => row.site || "").filter(Boolean))]}
-                  incidents={data.incidents} initialQuery={search} onQueryChanged={setSearch}
+                  incidents={data.incidents} assets={data.assets} initialTab={logInitialTab} initialQuery={search} onQueryChanged={setSearch}
                   onOpenIncident={(id) => openRecord("incidents", id)} />
               ) : view === "metrics" ? (
-                <MetricExplorer key={authorityKey} base={base} refreshKey={data.cursor} live={!!operational && connection === "live"} />
+                <MetricExplorer key={authorityKey} base={base} refreshKey={data.cursor} live={!!operational && connection === "live"} onOpenSentinel={() => setView("sentinel")} />
               ) : view === "monitoring_templates" ? (
                 <MonitoringTemplateLibrary
                   key={workspace} base={base} csrf={user.csrf_token} userId={user.id}
@@ -1503,6 +1546,7 @@ function Workspace({
                   </section>
                   {(view === "overview" || selected || selectedID) && (
                     <aside className="investigation-panel" aria-label="Investigation panel">
+                      <InvestigationSplitter width={panelWidth} direction={direction} onChange={consoleLocation.setPanelWidth} />
                       <label className="investigation-size"><span>Investigation width</span><input type="range" min="300" max="760" step="20" value={panelWidth} onChange={(event) => consoleLocation.setPanelWidth(Number(event.target.value))} aria-label="Investigation panel width" aria-valuetext={`${panelWidth} pixels, constrained by available space`} /></label>
                       {selected ? (
                         <Detail
@@ -1578,7 +1622,8 @@ function Workspace({
                   )}
                 </div>
               )}
-            </>
+              </Suspense>
+            </ErrorBoundary>
           )}
         </main>
         <footer className="main-footer">
@@ -1600,20 +1645,22 @@ function Workspace({
         </div>
       )}
       {dialog && data && (
-        <CreateDialog
-          dialog={dialog}
-          data={data}
-          allowedSites={active?.sites || []}
-          csrf={user.csrf_token}
-          busy={busy}
-          onClose={() => setDialog(null)}
-          onSubmit={async (values) => {
-            const result = await perform(`${base}/${dialog.kind}`, values);
-            if (result.credential_token) return result;
-            setDialog(null);
-            return result;
-          }}
-        />
+        <Suspense fallback={<RouteFallback label="Opening form…" />}>
+          <CreateDialog
+            dialog={dialog}
+            data={data}
+            allowedSites={active?.sites || []}
+            csrf={user.csrf_token}
+            busy={busy}
+            onClose={() => setDialog(null)}
+            onSubmit={async (values) => {
+              const result = await perform(`${base}/${dialog.kind}`, values);
+              if (result.credential_token) return result;
+              setDialog(null);
+              return result;
+            }}
+          />
+        </Suspense>
       )}
       {selected && view === "runbooks" && (
         <Modal
@@ -1639,27 +1686,43 @@ function Workspace({
           </p>
           <pre className="credential-block">{rotatedCredential}</pre>
           <button
+            type="button"
             className="button primary"
             onClick={() => {
-              void navigator.clipboard
-                .writeText(rotatedCredential)
-                .then(() => setToast("Credential copied."))
-                .catch(() =>
-                  setError(
-                    "Clipboard access failed. Select and copy the credential.",
-                  ),
-                );
+              void copyText(rotatedCredential).then((ok) => {
+                if (ok) setToast("Credential copied.");
+                else setError("Clipboard access unavailable. Select and copy the credential text.");
+              });
             }}
           >
+            <Icon name="copy" />
             Copy credential
           </button>
         </Modal>
       )}
+      {shortcutsOpen && <ShortcutsModal onClose={() => setShortcutsOpen(false)} />}
       {palette && (
-        <CommandPalette destinations={visibleDestinations(navigation, active)} currentView={view} onNavigate={setView} onClose={() => setPalette(false)}
-          actions={[{ id: "wallboard", label: "Open operations wallboard", icon: "grid", keywords: "screen dashboard display", onSelect: () => setWallboardOpen(true) }]} />
+        <CommandPalette
+          destinations={visibleDestinations(navigation, active)}
+          currentView={view}
+          onNavigate={setView}
+          onClose={() => setPalette(false)}
+          actions={[
+            { id: "wallboard", label: "Open operations wallboard", icon: "grid", keywords: "screen dashboard display tv noc", onSelect: () => setWallboardOpen(true) },
+            { id: "shortcuts", label: "Show keyboard shortcuts", icon: "keyboard", keywords: "hotkeys help keys ?", onSelect: () => setShortcutsOpen(true) },
+            { id: "toggle-theme", label: `Switch theme to ${theme === "dark" ? "light" : "dark"}`, icon: "settings", keywords: "dark light mode color contrast", onSelect: () => setTheme((v) => (v === "dark" ? "light" : "dark")) },
+            { id: "toggle-density", label: `Switch density to ${density === "comfortable" ? "dense" : "roomy"}`, icon: "grid", keywords: "compact comfortable table rows", onSelect: () => setDensity((v) => (v === "comfortable" ? "compact" : "comfortable")) },
+            { id: "toggle-clock", label: `Switch timestamps to ${timezone === "utc" ? "local timezone" : "UTC"}`, icon: "clock", keywords: "timezone utc local time clock", onSelect: () => setTimezone((v) => (v === "utc" ? "local" : "utc")) },
+            { id: "toggle-direction", label: `Switch layout direction to ${direction === "ltr" ? "RTL" : "LTR"}`, icon: "arrow", keywords: "rtl ltr arabic bidirectional", onSelect: () => setDirection((v) => (v === "ltr" ? "rtl" : "ltr")) },
+            { id: "refresh-view", label: "Refresh current view", icon: "refresh", keywords: "reload sync snapshot", onSelect: () => { setViewRefresh((v) => v + 1); void refreshStreamRef.current(); } },
+          ]}
+        />
       )}
-      {wallboardOpen && <OperationsWallboard key={authorityKey} base={base} authorityKey={authorityKey} workspaceName={active?.name || "Operational workspace"} connection={connection} refreshKey={data?.cursor || ""} onExit={() => setWallboardOpen(false)} />}
+      {wallboardOpen && (
+        <Suspense fallback={<RouteFallback label="Opening operations wallboard…" />}>
+          <OperationsWallboard key={authorityKey} base={base} authorityKey={authorityKey} workspaceName={active?.name || "Operational workspace"} connection={connection} refreshKey={data?.cursor || ""} onExit={() => setWallboardOpen(false)} />
+        </Suspense>
+      )}
     </div>
   );
 }
@@ -2564,574 +2627,5 @@ function Detail({
         Changes retain actor, version, and evidence.
       </footer>
     </div>
-  );
-}
-function PlatformPanel({ state }: { state: Record<string, unknown> | null }) {
-  if (!state)
-    return (
-      <Empty
-        title="Reading platform state"
-        detail="Checking local application dependencies."
-      />
-    );
-  const cards = [
-    ["database", "Operational database", "Durable operational state"],
-    ["auth_mode", "Identity profile", "Local sign-in configuration"],
-    ["worker_enabled", "Event processing", "Receipt-to-alert worker"],
-    ["paging", "Local paging", "Approved gateway configuration"],
-    ["backup", "Backup readiness", "Recovery job configuration"],
-    ["ha", "High availability", "Measured failover evidence"],
-  ];
-  const workers = (state.workers || {}) as Record<string, unknown>;
-  return (
-    <section className="platform-grid">
-      {cards.map(([key, name, detail]) => (
-        <div className="platform-card" key={key}>
-          <Icon
-            name={
-              key === "database"
-                ? "server"
-                : key === "auth_mode"
-                  ? "lock"
-                  : "pulse"
-            }
-          />
-          <h2>{name}</h2>
-          <Badge
-            text={state[key] == null ? "Unknown" : String(state[key]).replaceAll("_", " ")}
-            tone={
-              state[key] === "ready" || state[key] === true
-                ? "healthy"
-                : "neutral"
-            }
-          />
-          <p>{detail}</p>
-        </div>
-      ))}
-      {[
-        [
-          "pending_event_jobs",
-          "Accepted backlog",
-          "Pending or leased work, including inactive workspaces",
-        ],
-        [
-          "oldest_accepted_job_age_seconds",
-          "Oldest admission · seconds",
-          "Original acceptance age, preserved across lease changes",
-        ],
-        [
-          "overdue_publication_jobs",
-          "Overdue accepted work",
-          "Still pending more than five seconds; publication SLI remains unqualified",
-        ],
-        [
-          "paused_event_jobs",
-          "Paused backlog",
-          "Retained accepted work in inactive workspaces",
-        ],
-        [
-          "event_workers",
-          "Event worker heartbeats",
-          "Recent scan heartbeat within 30 seconds",
-        ],
-        [
-          "paging_workers",
-          "Paging worker heartbeats",
-          "Scan liveness; delivery qualification is separate",
-        ],
-        ["coverage_workers","Coverage worker heartbeats","Recent detector scan heartbeat within 30 seconds"],
-        ["coverage_due_assets","Coverage evaluations due","Active scheduled assets waiting for evaluation"],
-        ["oldest_coverage_due_age_seconds","Coverage evaluation lag · seconds","Age of the oldest active evaluation deadline"],
-        ["coverage_paused_assets","Paused coverage schedules","Retained detector work in inactive workspaces"],
-      ].map(([key, name, detail]) => (
-        <div className="platform-card" key={key}>
-          <Icon name="pulse" />
-          <h2>{name}</h2>
-          <strong className="platform-measurement">
-            {state.workers_measurement === "unavailable" || workers[key] == null
-              ? "Unknown"
-              : typeof workers[key] === "number"
-                ? (workers[key] as number).toLocaleString(undefined, {
-                    maximumFractionDigits: 1,
-                  })
-                : String(workers[key])}
-          </strong>
-          <p>{detail}</p>
-        </div>
-      ))}
-    </section>
-  );
-}
-
-function Modal({
-  title,
-  onClose,
-  children,
-}: {
-  title: string;
-  onClose: () => void;
-  children: ReactNode;
-}) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  const titleId = useId();
-  const origin = useRef<HTMLElement | null>(null);
-  useEffect(() => {
-    const element = dialog.current;
-    const opening = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    if (!origin.current && opening && !element?.contains(opening)) origin.current = opening;
-    element?.showModal();
-    const firstControl = element?.querySelector<HTMLElement>("input, select, textarea, button:not([aria-label='Close dialog'])");
-    firstControl?.focus();
-    return () => {
-      element?.close();
-      const target = origin.current;
-      requestAnimationFrame(() => {
-        if (target?.isConnected && !document.querySelector("dialog[open]")) target.focus();
-      });
-    };
-  }, []);
-  return (
-    <dialog
-      ref={dialog}
-      className="modal"
-      aria-labelledby={titleId}
-      onCancel={(event) => {
-        event.preventDefault();
-        onClose();
-      }}
-      onClick={(event) => {
-        if (event.target === dialog.current) onClose();
-      }}
-    >
-      <header>
-        <h2 id={titleId}>{title}</h2>
-        <button
-          className="icon-button"
-          aria-label="Close dialog"
-          onClick={onClose}
-        >
-          <Icon name="close" />
-        </button>
-      </header>
-      {children}
-    </dialog>
-  );
-}
-function CreateDialog({
-  dialog,
-  data,
-  allowedSites,
-  csrf,
-  busy,
-  onClose,
-  onSubmit,
-}: {
-  dialog: NonNullable<Dialog>;
-  data: Snapshot;
-  allowedSites: string[];
-  csrf: string;
-  busy: boolean;
-  onClose: () => void;
-  onSubmit: (body: Record<string, string>) => Promise<Entity>;
-}) {
-  const [error, setError] = useState("");
-  const [template,setTemplate] = useState<Entity | null>(null);
-  const formRef = useRef<HTMLFormElement>(null);
-  const [credential, setCredential] = useState("");
-  const [weeklyDuty, setWeeklyDuty] = useState(Boolean(dialog.values?.recurrence_json));
-  const [calendarReady, setCalendarReady] = useState(false);
-  const coordination = [
-    "oncall_schedules",
-    "notification_routes",
-    "policies",
-    "problems",
-  ].includes(dialog.kind);
-  const [dutySite, setDutySite] = useState(
-    dialog.values?.site || allowedSites[0] || "",
-  );
-  const [members, setMembers] = useState<{ id: string; name: string; role?: string }[]>([]);
-  const [memberLoading, setMemberLoading] = useState(false);
-  const [primaryMember, setPrimaryMember] = useState("");
-  const [secondaryMember, setSecondaryMember] = useState("");
-  useEffect(() => {
-    if (dialog.kind !== "oncall_schedules" && dialog.kind !== "problems") return;
-    const abort = new AbortController();
-    let closed = false;
-    setMemberLoading(true);
-    setMembers([]);
-    setPrimaryMember("");
-    setSecondaryMember("");
-    const timer = setTimeout(() => {
-      void request<{ items: { id: string; name: string; role?: string }[] }>(
-        `/api/v1/workspaces/${data.workspace_id}/${dialog.kind === "problems" ? "catalog-members" : "oncall-members"}?site=${encodeURIComponent(dutySite)}`,
-        { signal: abort.signal },
-      )
-        .then((result) => {
-          if (!closed) {
-            setMembers(result.items);
-            const primary = dialog.values?.primary_id || "";
-            const secondary = dialog.values?.secondary_id || "";
-            setPrimaryMember(result.items.some((member) => member.id === primary) ? primary : "");
-            setSecondaryMember(primary !== secondary && result.items.some((member) => member.id === secondary) ? secondary : "");
-          }
-        })
-        .catch((error) => {
-          if (!closed && error.name !== "AbortError") setError(error.message);
-        })
-        .finally(() => {
-          if (!closed) setMemberLoading(false);
-        });
-    }, 180);
-    return () => {
-      closed = true;
-      clearTimeout(timer);
-      abort.abort();
-    };
-  }, [data.workspace_id, dialog.kind, dutySite, dialog.values?.primary_id, dialog.values?.secondary_id]);
-  const recipes: Record<string, string[]> = {
-    assets: [
-      "name",
-      "source_id",
-      "connector_id",
-      "ip",
-      "type",
-      "site",
-      "owner",
-      "service",
-    ],
-    services: ["name", "owner", "criticality", "description", "site"],
-    incidents: ["summary", "priority", "description", "site"],
-    problems: ["summary", "site", "owner_id", "impact", "risk", "action_plan", "due_at"],
-    maintenance: ["name", "asset_id", "starts_at", "ends_at", "reason"],
-    handovers: ["name", "summary", "incoming", "site"],
-    runbooks: ["name", "summary", "content", "risk", "site"],
-    connectors: ["name", "kind", "site"],
-    oncall_schedules: [
-      "name",
-      "site",
-      "primary_id",
-      "secondary_id",
-      "starts_at",
-      "ends_at",
-      "reason",
-    ],
-    notification_routes: [
-      "name",
-      "site",
-      "primary_route",
-      "fallback_route",
-      "ack_timeout_seconds",
-      "starts_at",
-      "ends_at",
-      "reason",
-    ],
-    policies: [
-      "name",
-      "connector_id",
-      "site",
-      "condition_key",
-      "severity",
-      "starts_at",
-      "ends_at",
-      "reason",
-    ],
-  };
-  const labels: Record<string, string> = {
-    owner_id: "Accountable investigation engineer",
-    impact: "Observed service impact",
-    action_plan: "Investigation and corrective plan",
-    due_at: "Target due (local time)",
-    condition_key: "Exact monitoring condition identity",
-    severity: "Classified severity",
-    primary_id: "Primary responder",
-    secondary_id: "Secondary responder",
-    primary_route: "Primary gateway route reference",
-    fallback_route: "Fallback gateway route reference",
-    ack_timeout_seconds: "Acknowledgement deadline (seconds)",
-    source_id: "Upstream asset identity",
-    connector_id: "Monitoring source",
-    ip: "Management IP address",
-    asset_id: "Asset in scope",
-    starts_at: "Starts at (local time)",
-    ends_at: "Ends at (local time)",
-    name: "Name",
-    summary: "Summary",
-    content: "Runbook content",
-    type: "Device type",
-    owner: "Accountable owner",
-    service: "Service context",
-    criticality: "Criticality",
-    priority: "Incident priority",
-    reason: "Change reason / validation plan",
-    incoming: "Incoming operator",
-    risk: "Action risk",
-    kind: "Integration type",
-    site: "Site",
-    description: "Description",
-  };
-  const optional = new Set([
-    "ip",
-    "service",
-    "description",
-    "summary",
-    "incoming",
-  ]);
-  if (coordination && allowedSites.length === 0) optional.add("site");
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setError("");
-    if (dialog.kind === "oncall_schedules" && weeklyDuty && !calendarReady) {
-      setError("Review a valid calendar preview before saving.");
-      return;
-    }
-    const body = Object.fromEntries(
-      new FormData(event.currentTarget).entries(),
-    ) as Record<string, string>;
-    if (dialog.values?.alert_id) body.alert_id = dialog.values.alert_id;
-    if (dialog.values?.base_policy_id)
-      body.base_policy_id = dialog.values.base_policy_id;
-    if (dialog.kind === "oncall_schedules" && dialog.values?.replaces_id) {
-      body.replaces_id = dialog.values.replaces_id;
-      body.replaces_version = dialog.values.replaces_version;
-    }
-    for (const key of ["starts_at", "ends_at", "due_at", "cutover_at"])
-      if (body[key]) body[key] = new Date(body[key]).toISOString();
-    try {
-      const result = await onSubmit(body);
-      if (result.credential_token) setCredential(result.credential_token);
-    } catch (error) {
-      setError((error as Error).message);
-    }
-  }
-  const sites = [...new Set(data.assets.map((row) => row.site || ""))].filter(
-    Boolean,
-  );
-  return (
-    <Modal
-      title={
-        credential
-          ? "Integration credential"
-          : dialog.values?.replaces_id ? "Plan on-call replacement" : createLabels[dialog.kind] || "Create record"
-      }
-      onClose={onClose}
-    >
-      {credential ? (
-        <>
-          <p className="form-note">
-            This credential is shown once. Store it in your approved local
-            secrets system.
-          </p>
-          <pre className="credential-block">{credential}</pre>
-          <button
-            className="button primary"
-            onClick={() => {
-              void navigator.clipboard.writeText(credential);
-            }}
-          >
-            <Icon name="copy" />
-            Copy credential
-          </button>
-        </>
-      ) : (
-        <form ref={formRef} onSubmit={submit} className="resource-form">
- {dialog.kind === "incidents" && <IncidentTemplatePicker base={`/api/v1/workspaces/${data.workspace_id}`} onPick={(preset)=>{ setTemplate(preset); if (preset && formRef.current) for (const [key,value] of Object.entries({summary:preset.summary,priority:preset.priority,description:preset.content,site:preset.site})) { const input=formRef.current.elements.namedItem(key) as HTMLInputElement | HTMLSelectElement | null;if(input) input.value=String(value || ""); } }} />}
- {template && <><input type="hidden" name="template_id" value={template.id} /><input type="hidden" name="template_version" value={template.version} /><p className="form-note">Using reviewed template v{template.version}. Confirm the summary and priority against this incident; the template site stays fixed.</p></>}
-          {dialog.kind === "oncall_schedules" && dialog.values?.replaces_id && <><p className="form-note">The existing duty stays active while this replacement is reviewed. A different approver commits the handoff and explicitly reviews any lost duty periods.</p><label>Scheduled handoff<input type="datetime-local" name="cutover_at" required defaultValue={dialog.values.cutover_at} /></label></>}
-          {dialog.kind === "oncall_schedules" && <label>Coverage pattern<select value={weeklyDuty ? "weekly" : "absolute"} onChange={(event) => { setWeeklyDuty(event.target.value === "weekly"); setCalendarReady(false); }}><option value="absolute">One shift</option><option value="weekly">Recurring weekly duty</option></select></label>}
-          {dialog.values?.base_policy_id && (
-            <p className="form-note">
-              This creates a new immutable revision. Keep its source, site, and
-              condition unchanged.
-            </p>
-          )}
-          {(recipes[dialog.kind] || []).map((key) => {
-            if (dialog.kind === "oncall_schedules" && weeklyDuty && (key === "starts_at" || key === "ends_at")) return null;
-            let options: string[] | undefined;
-            if (key === "site" && sites.length) options = sites;
-            if (key === "priority") options = ["P1", "P2", "P3", "P4"];
-            if (key === "severity")
-              options = ["critical", "major", "warning", "info"];
-            if (key === "type")
-              options = [
-                "Router",
-                "Switch",
-                "Firewall",
-                "Server",
-                "Storage",
-                "Wireless",
-                "Other",
-              ];
-            if (key === "risk" && dialog.kind !== "problems")
-              options = [
-                "Read-only guidance",
-                "Reversible action",
-                "Service-impacting action",
-              ];
-            if (key === "kind")
-              options = data.training_data ? ["telegraf", "lab"] : ["telegraf"];
-            if (key === "criticality")
-              options = ["critical", "high", "medium", "low"];
-            return (
-              <label key={key}>
-                {labels[key] || key}
-                {key === "site" && coordination ? (
-                  <>
-                    <input
-                      name="site"
-                      list="coordination-sites"
-                      value={dutySite}
-                      readOnly={Boolean(dialog.values?.replaces_id)}
-                      onChange={(event) => setDutySite(event.target.value)}
-                      required={allowedSites.length > 0}
-                      placeholder={
-                        allowedSites.length
-                          ? "Choose an assigned site"
-                          : "Blank covers the entire workspace"
-                      }
-                      maxLength={256}
-                    />
-                    <datalist id="coordination-sites">
-                      {(allowedSites.length ? allowedSites : sites).map(
-                        (site) => (
-                          <option key={site} value={site} />
-                        ),
-                      )}
-                    </datalist>
-                  </>
-                ) : key === "owner_id" ? (<select name={key} required disabled={memberLoading}><option value="">{memberLoading ? "Reading eligible engineers…" : "Select accountable engineer"}</option>{members.filter((member) => ["engineer","lead","admin"].includes(member.role || "")).map((member) => <option key={member.id} value={member.id}>{member.name} · {member.role}</option>)}</select>) : key === "primary_id" || key === "secondary_id" ? (
-                  <select
-                    name={key}
-                    required
-                    value={
-                      key === "primary_id" ? primaryMember : secondaryMember
-                    }
-                    onChange={(event) => {
-                      if (key === "primary_id")
-                        setPrimaryMember(event.target.value);
-                      else setSecondaryMember(event.target.value);
-                    }}
-                    disabled={memberLoading}
-                  >
-                    <option value="" disabled>
-                      {memberLoading
-                        ? "Reading eligible responders…"
-                        : "Select an enrolled responder"}
-                    </option>
-                    {members.map((member) => (
-                      <option
-                        key={member.id}
-                        value={member.id}
-                        disabled={
-                          member.id ===
-                          (key === "primary_id"
-                            ? secondaryMember
-                            : primaryMember)
-                        }
-                      >
-                        {member.name}
-                      </option>
-                    ))}
-                  </select>
-                ) : key === "ack_timeout_seconds" ? (
-                  <input
-                    name={key}
-                    type="number"
-                    min={30}
-                    max={3600}
-                    defaultValue={300}
-                    required
-                  />
-                ) : key === "asset_id" || key === "connector_id" ? (
-                  <select
-                    name={key}
-                    required
-                    defaultValue={dialog.values?.[key] || ""}
-                  >
-                    <option value="" disabled>
-                      Select {key === "asset_id" ? "asset" : "source"}
-                    </option>
-                    {(key === "asset_id" ? data.assets : data.connectors).map(
-                      (row) => (
-                        <option key={row.id} value={row.id}>
-                          {row.name}
-                        </option>
-                      ),
-                    )}
-                  </select>
-                ) : options ? (
-                  <select
-                    name={key}
-                    defaultValue={dialog.values?.[key] || options[0]}
-                    required={!optional.has(key)}
-                  >
-                    {options.map((option) => (
-                      <option key={option}>{option}</option>
-                    ))}
-                  </select>
-                ) : ["description", "reason", "content", "summary", "impact", "action_plan", "risk"].includes(
-                    key,
-                  ) ? (
-                  <textarea
-                    name={key}
-                    rows={key === "content" ? 7 : 3}
-                    defaultValue={dialog.values?.[key]}
-                    required={
-                      !optional.has(key) ||
-                      dialog.kind === "incidents" ||
-                      dialog.kind === "handovers" || dialog.kind === "problems"
-                    }
-                    maxLength={16000}
-                  />
-                ) : (
-                  <input
-                    name={key}
-                    data-technical={["ip", "source_id", "condition_key", "endpoint", "url"].includes(key) || undefined}
-                    type={key.endsWith("_at") ? "datetime-local" : "text"}
-                    defaultValue={dialog.values?.[key]}
-                    required={!optional.has(key)}
-                    maxLength={1024}
-                  />
-                )}
-              </label>
-            );
-          })}
-          {dialog.kind === "oncall_schedules" && weeklyDuty && <WeeklyDutyEditor base={`/api/v1/workspaces/${data.workspace_id}`} csrf={csrf} site={dutySite} onReady={setCalendarReady} initialRuleJSON={dialog.values?.recurrence_json} />}
-          {dialog.kind === "oncall_schedules" &&
-            !memberLoading &&
-            members.length < 2 && (
-              <p className="form-note">
-                Enroll two eligible responders for this workspace/site before
-                creating coverage.
-              </p>
-            )}
-          {error && (
-            <div className="form-error" role="alert">
-              {error}
-            </div>
-          )}
-          <div className="form-note">
-            <Icon name="shield" />
-            The record is saved to this workspace and audited.
-          </div>
-          <footer>
-            <button type="button" className="button" onClick={onClose}>
-              Cancel
-            </button>
-            <button
-              className="button primary"
-              disabled={
-                busy ||
-                (dialog.kind === "problems" && (memberLoading || !members.some((member) => ["engineer", "lead", "admin"].includes(member.role || "")))) ||
-                (dialog.kind === "oncall_schedules" &&
-                  (memberLoading || members.length < 2 || (weeklyDuty && !calendarReady)))
-              }
-            >
-              {busy ? "Saving…" : "Create record"}
-              <Icon name="arrow" />
-            </button>
-          </footer>
-        </form>
-      )}
-    </Modal>
   );
 }

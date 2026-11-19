@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { dateLabel, request, type Entity, type Membership, type User } from "./api";
+import { dateLabel, request, type Entity, type Membership, type User, generateId } from "./api";
 import { TopologyOriginal } from "./TopologyPanel";
 import { chassisIdentityKinds, identityLabel, parseTopologyBatch, parseTopologyBatches, parseTopologyProfile, parseTopologyProfilePage, type Identity, type ProfileProposal, type TopologyBatch, type TopologyProfile } from "./topology";
 
@@ -101,14 +101,14 @@ export function TopologySources({ base, user, member, authorityKey, assets, conn
     if (!body.protocols.length || aliases.some(alias => !alias.value || alias.kind === "mac" && !/^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$/.test(alias.value)) || new Set(aliases.map(identityLabel)).size !== aliases.length) { setError("Choose at least one protocol and unique exact chassis identities. MAC values require six lowercase colon-separated octets."); return; }
     const connector = connectors.find(row => row.id === body.connector_id), asset = assets.find(row => row.id === body.observer_asset_id);
     if (!connector || !asset || connector.site !== asset.site || asset.connector_id !== connector.id) { setError("The current connector and observer asset must belong to the same authorized site."); return; }
-    void mutate({ kind: "propose", path: `${base}/topology/profiles`, key: crypto.randomUUID(), body: structuredClone(body) });
+    void mutate({ kind: "propose", path: `${base}/topology/profiles`, key: generateId(), body: structuredClone(body) });
   }
   function transition(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); if (submitting.current) return;
     if (attempt) { void mutate(attempt); return; }
     if (!confirmation) return;
     const reason = String(new FormData(event.currentTarget).get("reason") || "");
-    void mutate({ kind: confirmation.action, path: `${base}/topology/profiles/${confirmation.profile.id}/${confirmation.action}`, key: crypto.randomUUID(), body: { reason }, version: confirmation.profile.version, profile: { ...confirmation.profile } });
+    void mutate({ kind: confirmation.action, path: `${base}/topology/profiles/${confirmation.profile.id}/${confirmation.action}`, key: generateId(), body: { reason }, version: confirmation.profile.version, profile: { ...confirmation.profile } });
   }
   return <details className="topology-sources" open={open} onToggle={event => setOpen(event.currentTarget.open)} aria-busy={busy}>
     <summary>Source profiles and retained batches</summary><p>Bind one approved inventory observer to exact typed chassis aliases. A different authorized reviewer must approve the profile. This controls reported-neighbor admission; it does not perform device acquisition or configuration changes.</p>

@@ -19,7 +19,7 @@ export function useCommandSummary(base: string, authorityKey: string, refreshKey
   useEffect(() => {
     if (!available) return;
     const timer = setInterval(() => setCycle(old => old + 1), 30_000);
-    const clock = setInterval(() => setNow(Date.now()), 1000);
+    const clock = setInterval(() => setNow(Date.now()), 15_000);
     setNow(Date.now());
     return () => { clearInterval(timer); clearInterval(clock); };
   }, [identity, available]);

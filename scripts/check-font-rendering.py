@@ -53,11 +53,12 @@ try:
             ('inter-body', 'Inter 14', 'Operator body text / CPU / SLA 99.95%', 'Inter', False),
             ('inter-heading', 'Inter Semi-Bold 30', 'Infrastructure inventory', 'Inter', False),
             ('mono-technical', 'JetBrains Mono 13', '2001:db8:85a3::8a2e:370:7334\n2026-11-12T20:51:03Z\nsha256:abcdef0123456789 != -> <=', 'JetBrains Mono', False),
-            ('arabic-regular', 'Cairo,Inter 14', arabic, 'Cairo', True),
-            ('arabic-medium', 'Cairo,Inter Medium 14', arabic, 'Cairo', True),
-            ('arabic-semibold', 'Cairo,Inter Semi-Bold 14', arabic, 'Cairo', True),
-            ('arabic-mixed', 'Cairo,Inter 14', 'عنوان الجهاز: \u2066<span font_desc="JetBrains Mono 13">2001:db8::1</span>\u2069\n'
-             'وقت الرصد: \u2066<span font_desc="JetBrains Mono 13">2026-11-12T20:51:03Z</span>\u2069', 'Cairo', True),
+            ('arabic-regular', 'IBM Plex Sans Arabic,Cairo,Inter 14', arabic, 'IBM Plex Sans Arabic', True),
+            ('arabic-medium', 'IBM Plex Sans Arabic,Cairo,Inter Medium 14', arabic, 'IBM Plex Sans Arabic', True),
+            ('arabic-semibold', 'IBM Plex Sans Arabic,Cairo,Inter Semi-Bold 14', arabic, 'IBM Plex Sans Arabic', True),
+            ('arabic-bold', 'IBM Plex Sans Arabic,Cairo,Inter Bold 14', arabic, 'IBM Plex Sans Arabic', True),
+            ('arabic-mixed', 'IBM Plex Sans Arabic,Cairo,Inter 14', 'عنوان الجهاز: \u2066<span font_desc="JetBrains Mono 13">2001:db8::1</span>\u2069\n'
+             'وقت الرصد: \u2066<span font_desc="JetBrains Mono 13">2026-11-12T20:51:03Z</span>\u2069', 'IBM Plex Sans Arabic', True),
         ]
         for name, font, text, family, rtl in cases:
             serialized = OUTPUT / f'native-{name}.json'
@@ -86,6 +87,6 @@ finally:
     ft.FT_Done_FreeType(library)
 report = {'status': 'passed', 'renderer': 'FreeType + Pango (native, not browser)',
           'woff2_faces_loaded': len(manifest['assets']), 'cases': results,
-          'limitation': 'IBM Plex Sans Arabic is unavailable; Arabic rendering uses the documented Cairo fallback. CSS, browser reflow and interaction are not qualified by these checks.'}
+          'limitation': 'CSS, browser reflow and interaction are not qualified by these native shaping checks.'}
 (OUTPUT / 'native-font-results.json').write_text(json.dumps(report, indent=2) + '\n')
 print(json.dumps(report, indent=2))

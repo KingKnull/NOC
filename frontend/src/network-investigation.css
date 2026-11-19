@@ -1,21 +1,22 @@
-.network-investigation { border-top: 1px solid var(--border); margin-top: 20px; padding-top: 20px; }
-.network-investigation > header, .network-sensor > header, .network-finding > header { display: flex; align-items: start; justify-content: space-between; gap: 16px; }
+.network-investigation { border-block-start: 1px solid var(--border); margin-block-start: 20px; padding-block-start: 20px; min-width: 0; }
+.network-investigation > header, .network-sensor > header, .network-finding > header { display: flex; align-items: start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 .network-investigation h3, .network-sensor h4, .network-finding h4 { margin: 4px 0 10px; }
-.network-window, .network-finding form { display: grid; grid-template-columns: minmax(130px, 1fr) minmax(200px, 2fr) auto; gap: 12px; align-items: end; margin: 16px 0; }
+.network-window, .network-finding form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr)); gap: 12px; align-items: end; margin-block: 16px; }
 .network-window label, .network-finding label { display: grid; gap: 6px; }
 .network-window input, .network-window select, .network-finding input, .network-finding select, .network-finding textarea { width: 100%; min-width: 0; }
-.network-sensor { border: 1px solid var(--border); border-radius: 6px; padding: 16px; margin: 16px 0; }
-.network-uncertain { color: var(--warning, #edbf73); }
+.network-sensor { border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); padding: 16px; margin-block: 16px; }
+.network-uncertain { color: var(--warning); }
 .network-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.network-facts dt, .network-records dt { color: var(--text-muted, #9cabb8); }
+.network-facts dt, .network-records dt { color: var(--muted); }
 .network-facts dd, .network-records dd { margin: 4px 0 0; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .network-records { list-style: none; padding: 0; }
-.network-records > li { display: grid; grid-template-columns: 55px minmax(0, 1fr); gap: 12px; border-top: 1px solid var(--border); padding: 12px 0; }
+.network-records > li { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 12px; border-block-start: 1px solid var(--border); padding-block: 12px; }
 .network-records p { margin: 0 0 4px; overflow-wrap: anywhere; }
-.network-kind { color: var(--accent, #86d9df); }
+.network-kind { color: var(--accent); }
 .network-records dl { display: flex; flex-wrap: wrap; gap: 10px 24px; }
-.network-records small { color: var(--text-muted, #9cabb8); }
+.network-records small { color: var(--muted); }
 .network-sensor code, .network-sensor details, .network-finding code { overflow-wrap: anywhere; }
-.network-finding { border-left: 2px solid var(--warning, #edbf73); padding: 0 14px; margin: 24px 0; }
+.network-finding { border-inline-start: 3px solid var(--warning); background: var(--surface-raised); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; padding: 12px 14px; margin-block: 24px; }
+[dir="rtl"] .network-finding { border-radius: var(--radius-sm) 0 0 var(--radius-sm); }
 .network-finding form label:has(textarea) { grid-column: 1 / -1; }
 @media (max-width: 650px) { .network-window, .network-finding form, .network-facts { grid-template-columns: 1fr; } .network-investigation > header { flex-direction: column; } }

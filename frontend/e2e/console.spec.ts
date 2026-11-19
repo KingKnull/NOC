@@ -307,6 +307,7 @@ test("uncertain delivery recovers across reload and reauthentication without sen
   await expect(page.getByRole("button", { name: "Retry same batch", exact: true })).toBeVisible();
   expect(attempts).toHaveLength(1);
   await expect(page.getByLabel("Select WAN uplink loss")).toBeDisabled();
+  await page.getByRole("button", { name: /Account and session menu/ }).click();
   await page.getByRole("button", { name: /Sign out$/ }).click();
   await signIn(page, "Alert queue");
   await expect(page.getByRole("button", { name: "Retry same batch", exact: true })).toBeVisible();

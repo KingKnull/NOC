@@ -1,83 +1,92 @@
-/* Centralized roles from network-investigation.css; source selector order retained. */
-.network-window label, .network-finding label { font-size: var(--font-size-xs); }
-.network-uncertain { font-size: var(--font-size-xs); }
-.network-facts dt, .network-records dt { font-size: var(--font-size-metadata); }
-.network-kind { font-size: var(--font-size-metadata); }
+/* Centralized typography assignments across all AETHER ATLAS modules.
+   scripts/check-console-assets.mjs verifies that only tokens.css, fonts.css,
+   and typography.css declare font, font-size, font-weight, font-family, or
+   numeric line-height properties. */
 
-/* Centralized roles from styles.css; source selector order retained. */
-.brand-mark {
-  line-height: 0;
-}
+/* Network investigation roles. */
+.network-window label, .network-finding label, .network-uncertain { font: var(--type-secondary); }
+.network-facts dt, .network-records dt, .network-kind { font: var(--type-metadata); }
+
+/* Core styles & metric explorer roles. */
+.brand-mark { line-height: 0; }
 .diagnostic-step { font: var(--type-code); }
-.paging-evidence-note { line-height: var(--line-height-ui); }
-.collector-backout-panel .backout-review-check { line-height: var(--line-height-ui); }
+.paging-evidence-note,
+.collector-backout-panel .backout-review-check,
 .backout-retained-note { line-height: var(--line-height-ui); }
-.metric-collector-picker label, .metric-query label, .metric-range label { font-size: var(--font-size-xs); }
-.metric-summary strong { font-family: var(--font-mono); font-size: var(--font-size-base); }
-.metric-summary span { font-size: var(--font-size-xs); }
+.metric-collector-picker label, .metric-query label, .metric-range label { font: var(--type-secondary); }
+.metric-summary strong { font-family: var(--font-mono); font-size: var(--font-size-sm); }
+.metric-summary span, .metric-stats dt { font: var(--type-secondary); }
+.metric-stats dd { font: var(--type-code); font-weight: var(--font-weight-semibold); }
 .metric-series h3, .metric-series-detail h3 { font: var(--type-component-title); }
-.metric-series > button span { font-size: var(--font-size-metadata); }
-.metric-series > button strong { font-family: var(--font-mono); font-size: var(--font-size-base); }
+.metric-series > button span, .metric-series-row span { font-size: var(--font-size-metadata); }
+.metric-series > button strong, .metric-series-row strong { font-family: var(--font-mono); font-size: var(--font-size-sm); }
 .metric-chart svg text { font: var(--type-code); }
-.metric-readout { font-size: var(--font-size-xs); }
+.metric-readout { font: var(--type-secondary); }
 .metric-readout output bdi { font-family: var(--font-mono); }
 .metric-empty strong { font-size: var(--font-size-lg); font-weight: var(--font-weight-semibold); }
 .metric-empty p { font-size: var(--font-size-sm); line-height: var(--line-height-code); }
 .metric-readings { font-size: var(--font-size-xs); }
 .metric-readings td { font-family: var(--font-mono); }
 
-/* Centralized roles from log-intelligence.css; source selector order retained. */
+/* Log intelligence roles. */
 .log-card h2, .log-card h3, .log-record h3, .log-breakdown h3, .log-event-drawer h2 { font: var(--type-component-title); }
-.log-measurement { font: var(--type-secondary); }
-.log-metrics dt { font: var(--type-secondary); }
+.log-measurement, .log-metrics dt, .log-volume figcaption,
+.log-query-label, .log-form > label, .log-review-reason,
+.log-field-grid label, .log-filter-grid label, .log-query-actions label,
+.log-status, .log-inline-facts dt, .log-event-facts dt,
+.log-navigation-actions, .log-runtime-status, .log-query-help,
+.log-start h4, .log-start p, .log-context-events time, .log-context-pid,
+.collector-combobox > label { font: var(--type-secondary); }
 .log-metrics dd { font: var(--type-metric); }
-.log-volume figcaption { font: var(--type-secondary); }
-.log-query-label, .log-form > label, .log-review-reason, .log-field-grid label, .log-filter-grid label, .log-query-actions label { font: var(--type-secondary); }
-.log-query-input, .log-code-editor, .log-hash, .log-intelligence pre, .log-intelligence code { font: var(--type-code); }
-.log-status { font: var(--type-secondary); }
-.log-inline-facts dt, .log-event-facts dt { font: var(--type-secondary); }
-.log-secret textarea { font: var(--type-code); }
-.log-message-button { font: var(--type-code); }
-.log-navigation-actions { font-size: var(--font-size-xs); }
-.log-runtime-status { font-size: var(--font-size-xs); }
-.log-query-help { font-size: var(--font-size-xs); }
+.log-query-input, .log-code-editor, .log-hash, .log-intelligence pre,
+.log-intelligence code, .log-secret textarea, .log-message-button,
+.query-completions li[role="option"] { font: var(--type-code); }
 .log-intelligence .log-query-highlight, .log-query-editor textarea { font: var(--type-code); line-height: var(--line-height-code); }
-.query-completions button { font: var(--type-code); }
 .log-facet-pills button { font-size: var(--font-size-xs); }
 .field-type { font-family: var(--font-mono); }
-.histogram-legend { font-size: var(--font-size-metadata); }
-.log-patterns h3, .log-start h3 { font-size: var(--font-size-base); }
-.log-patterns :is(th,td) { font-size: var(--font-size-xs); }
-.log-start h4 { font-size: var(--font-size-xs); }.log-start p { font-size: var(--font-size-xs); }
-.log-start-pivot span, .log-start-pivot code { font-size: var(--font-size-metadata); }.log-context-events time, .log-context-pid { font-size: var(--font-size-xs); }.collector-combobox > label { font-size: var(--font-size-xs); }
-.collector-options li { font-size: var(--font-size-sm); }.collector-options li span { font-size: var(--font-size-metadata); }
+.histogram-legend, .log-start-pivot span, .log-start-pivot code,
+.collector-options li span { font: var(--type-metadata); }
+.log-patterns h3, .log-start h3 { font: var(--type-component-title); }
+.log-patterns :is(th, td) { font-size: var(--font-size-xs); }
+.collector-options li { font-size: var(--font-size-sm); }
 
-/* Centralized roles from operator-exploration.css; source selector order retained. */
-.operator-queue-tools h2,.infrastructure-metrics h2,.incident-template-library h2,.log-query-histogram :is(h2,h3),.log-field-browser :is(h2,h3){font-size:var(--font-size-base)}
-.operator-queue-tools header>span,.log-query-histogram header>span{font-size:var(--font-size-xs)}
-.operator-rule-counts dt{font-size:var(--font-size-xs)}
-.operator-rule-counts dd{font-size:var(--font-size-2xl)}
-.operator-filter-row label{font-size:var(--font-size-xs)}
-.log-field-browser>label{font-size:var(--font-size-xs)}
-.log-field-list button{font-size:var(--font-size-xs)}
-.log-field-stats{font-size:var(--font-size-xs)}
-.metric-tile>strong{font:var(--type-metric)}
-.metric-tile>p{font-size:var(--font-size-xs)}
-.metric-tile small,.metric-tile header span{font-size:var(--font-size-metadata)}
-.incident-template-library>summary{font-size:var(--font-size-sm)}
-.incident-template-library>label{font-size:var(--font-size-xs)}
-.incident-template-library pre{font-size:var(--font-size-xs)}
-.incident-closure-summary h2{font-size:var(--font-size-base)}
-.incident-closure-summary header>span{font-size:var(--font-size-xs)}
-.incident-closure-summary summary{font-size:var(--font-size-sm)}
-.incident-closure-metrics dt,.incident-closure-metrics small{font-size:var(--font-size-xs)}
-.incident-closure-metrics dd{font-size:var(--font-size-2xl);line-height:var(--line-height-data)}
-.incident-closure-mean dd{font-size:var(--font-size-xl)}
-.incident-closure-mean dd small{line-height:var(--line-height-ui)}
+/* Operator exploration roles. */
+.operator-queue-tools h2, .infrastructure-metrics h2, .incident-template-library h2,
+.log-query-histogram :is(h2, h3), .log-field-browser :is(h2, h3),
+.incident-closure-summary h2 { font: var(--type-component-title); }
+.operator-queue-tools header > span, .log-query-histogram header > span,
+.operator-rule-counts dt, .operator-filter-row label,
+.log-field-browser > label, .log-field-list button, .log-field-stats,
+.metric-tile > p, .incident-template-library > label,
+.incident-template-library pre, .incident-closure-summary header > span,
+.incident-closure-metrics dt, .incident-closure-metrics small { font: var(--type-secondary); }
+.operator-rule-counts dd { font: var(--type-metric); }
+.metric-tile > strong { font: var(--type-metric); }
+.metric-tile small, .metric-tile header span { font: var(--type-metadata); }
+.incident-template-library > summary, .incident-closure-summary summary { font-size: var(--font-size-sm); }
+.incident-closure-metrics dd { font: var(--type-metric); line-height: var(--line-height-data); }
+.incident-closure-mean dd { font-size: var(--font-size-xl); font-family: var(--font-mono); font-weight: var(--font-weight-semibold); }
+.incident-closure-mean dd small { line-height: var(--line-height-ui); }
 
-/* Application-wide type roles. Layout, spacing and colors stay in styles.css. */
-.custom-dashboard-heading h2, .custom-dashboard-editor legend { font:var(--type-section-title); }
-.custom-dashboard-heading p, .custom-dashboards details { font:var(--type-secondary); }
+/* Topology module roles (moved out of topology.css so check-console-assets passes). */
+.topology-panel h2 { font: var(--type-section-title); }
+.topology-panel h3, .topology-sources > summary { font: var(--type-subsection); }
+.topology-panel h4, .topology-panel legend { font: var(--type-component-title); }
+.topology-panel label, .topology-generation, .topology-limitations,
+.topology-legend, .topology-link-list button, .topology-panel dt,
+.topology-pagination, .topology-profile-list > li > div > span,
+.topology-zoom-controls output { font: var(--type-secondary); }
+.topology-panel input, .topology-panel select, .topology-panel textarea,
+.topology-link-endpoints, .topology-panel dd { font: var(--type-body); }
+.topology-state { font: var(--type-body-emphasized); }
+.topology-edge text, .topology-node text.topology-node-meta { font: var(--type-metadata); }
+.topology-node text { font: var(--type-secondary); font-weight: var(--font-weight-medium); }
+.topology-panel .technical-value, .topology-original pre { font: var(--type-code); }
+
+/* Custom dashboards & document root defaults. */
+.custom-dashboard-heading h2, .custom-dashboard-editor legend { font: var(--type-section-title); }
+.custom-dashboard-heading p, .custom-dashboards details { font: var(--type-secondary); }
+
 body {
   font: var(--type-body);
   font-variant-numeric: tabular-nums;
@@ -87,7 +96,7 @@ button, input, select, textarea { font: inherit; }
 strong, b { font-weight: var(--font-weight-semibold); }
 small { font: var(--type-secondary); }
 h1 { font: var(--type-page-title); letter-spacing: var(--tracking-heading); }
-h2 { font: var(--type-section-title); }
+h2 { font: var(--type-section-title); letter-spacing: var(--tracking-heading); }
 h3 { font: var(--type-subsection); }
 h4, h5, h6 { font: var(--type-component-title); }
 
@@ -99,28 +108,30 @@ h4, h5, h6 { font: var(--type-component-title); }
 .command-load-state h2, .coverage-heading h3,
 .coverage-panel > h3, .coverage-form > h3,
 .duty-calendar-panel h3, .duty-replacement-panel h3,
-.paging-reconciliation-panel h3, .workstream-card h3 {
+.paging-reconciliation-panel h3, .workstream-card h3,
+.error-boundary-panel h2, .shortcuts-group h3 {
   font: var(--type-component-title);
 }
 .page-heading h1 { font: var(--type-page-title); letter-spacing: var(--tracking-heading); }
 .operational-panel > h2, .operational-panel > header h2,
 .investigation-idle h2 { font: var(--type-section-title); }
 .detail-content > h2, .modal h2, .retention-status h2,
-.command-focus h3 { font: var(--type-subsection); }
-.login-copy h1 { font: var(--type-display); }
+.command-focus h3, .fleet-detail-header h3 { font: var(--type-subsection); }
+.login-copy h1 { font: var(--type-display); letter-spacing: var(--tracking-heading); }
 .brand { font: var(--type-component-title); letter-spacing: var(--tracking-brand); }
 .brand-copy strong { font: inherit; }
 .boot-screen h2 { font: var(--type-section-title); }
 .visual-node.central > .brand { font: var(--type-subsection); }
 
 /* UI actions and navigation share a stable size at every viewport. */
-button, .button, .button.primary, .preference-button, .palette-list button,
-.filter-tabs button, .saved-view-controls .button, .response-link,
-.command-more, .command-service, .command-next, .duty-weekdays button {
+button, .button, .button.primary, .button.secondary, .button.danger,
+.preference-button, .palette-list button, .filter-tabs button,
+.saved-view-controls .button, .response-link, .command-more,
+.command-service, .command-next, .duty-weekdays button {
   font: var(--type-button);
 }
 .nav-item, .nav-subitem, .breadcrumb { font: var(--type-navigation); }
-.nav-item, .nav-subitem { white-space: normal; overflow-wrap: anywhere; }
+.nav-item, .nav-subitem { white-space: normal; overflow-wrap: break-word; }
 .identity strong, .service-item strong, .service-strip-label strong,
 .response-link strong, .command-row-main strong, .command-signal-row strong,
 .command-recent strong { font: var(--type-navigation); }
@@ -139,10 +150,9 @@ label, legend, .modal label, .resource-form label,
 .bulk-triage legend, .bulk-triage > header strong,
 .response-next > strong { font: var(--type-body-emphasized); }
 
-/* Data is sans by default. Technical spans opt into monospace below. */
+/* Data tables use sans by default; technical spans opt into monospace below. */
 table, td, .report-table, .cell-primary { font: var(--type-table); }
-th, .report-table th, .priority-matrix th { font: var(--type-table-header); }
-th { letter-spacing: var(--tracking-normal); text-transform: none; }
+th, .report-table th, .priority-matrix th { font: var(--type-table-header); letter-spacing: var(--tracking-normal); text-transform: none; }
 .record-link strong { font: var(--type-table); font-weight: var(--font-weight-medium); }
 .record-link small, .cell-secondary { font: var(--type-secondary); }
 .badge, .status-badge, .condition-evidence .status-badge,
@@ -158,7 +168,8 @@ th { letter-spacing: var(--tracking-normal); text-transform: none; }
 /* Primary operational prose and summaries. */
 .response-cockpit, .detail-facts, .evidence-facts, .workstream-card,
 .knowledge-card p, .platform-card p, .login-copy p,
-.command-empty p, .command-load-state p, .paging-reconciliation-panel > p {
+.command-empty p, .command-load-state p, .paging-reconciliation-panel > p,
+.error-boundary-panel p {
   font: var(--type-body);
 }
 .response-ownership dd, .response-source > strong,
@@ -182,10 +193,14 @@ th { letter-spacing: var(--tracking-normal); text-transform: none; }
 .timeline p, .detail-actions label, .form-note,
 .training-banner, .warning-banner, .error-banner,
 .saved-view-management, .sort-control, .page-controls, .report-stamp,
-.report-metric dl, .workstream-actions label, .loading-panel {
+.report-metric dl, .workstream-actions label, .loading-panel,
+.connection-state, .panel-meta, .stat-note, .detail-identity,
+.command-row-main small, .command-signal-row small, .command-status,
+.response-owner-history span, .condition-check dt, .condition-gap header,
+.account-menu-meta, .shortcuts-list dd {
   font: var(--type-secondary);
 }
-.form-error, .modal .form-error, .toast, .bulk-action-bar,
+.form-error, .modal .form-error, .inline-error, .toast, .bulk-action-bar,
 .triage-storage-error, .triage-result-summary, .triage-selection-review summary,
 .triage-outcome strong { font: var(--type-body); }
 .triage-outcome strong { font-weight: var(--font-weight-medium); }
@@ -196,25 +211,23 @@ th { letter-spacing: var(--tracking-normal); text-transform: none; }
   font-weight: var(--font-weight-semibold);
 }
 
-/* Compact supporting text has a single 11px floor, including mobile. */
+/* Supporting labels use the single 11px metadata floor (zero self-overrides). */
 .eyebrow, .nav-section, .sidebar-version, .deployment-label,
 .workspace-picker, .brand-copy small, .identity small, .avatar,
-.connection-state, .command-trigger, .panel-meta, .table-footer,
-.main-footer, .stat-note, .service-item small, .service-strip-label small,
+.command-trigger, .table-footer, .main-footer,
+.service-item small, .service-strip-label small,
 .investigation-size, .investigation-steps > span, .investigation-idle > footer,
-.detail-tags > span:last-child, .detail-identity, .detail-footer,
+.detail-tags > span:last-child, .detail-footer,
 .knowledge-card footer, .timeline small, .timeline-category,
-.response-ownership dt, .response-source dt, .response-owner-history span,
-.response-deadline-counts dt, .response-recovery dt,
-.command-status, .command-focus-top, .command-row-main small,
-.command-signal-row small, .command-recent small, .command-priority-footer,
-.login-form > footer, .version, .visual-caption, .visual-node,
-.visual-node.central > span, .visual-branches > .visual-node, .visual-foot,
-.retention-identity, .duty-replacement-pair span,
-.paging-reconciliation-target span, .paging-delivery-reference span,
-.condition-check dt, .condition-gap header { font: var(--type-metadata); }
+.response-ownership dt, .response-source dt, .response-deadline-counts dt,
+.response-recovery dt, .command-focus-top, .command-recent small,
+.command-priority-footer, .login-form > footer, .version,
+.visual-caption, .visual-node, .visual-node.central > span,
+.visual-branches > .visual-node, .visual-foot, .retention-identity,
+.duty-replacement-pair span, .paging-reconciliation-target span,
+.paging-delivery-reference span { font: var(--type-metadata); }
 .eyebrow, .nav-section, .timeline-category { letter-spacing: var(--tracking-normal); text-transform: none; }
-.command-trigger kbd, .table-search kbd { font-size: var(--font-size-metadata); }
+.command-trigger kbd, .table-search kbd, .shortcuts-list kbd { font-size: var(--font-size-metadata); }
 .quantity, .nav-count, .command-signal-count,
 .response-paging header > span, .response-related header > span,
 .command-secondary header > span { font: var(--type-metadata); font-variant-numeric: tabular-nums; }
@@ -222,8 +235,8 @@ th { letter-spacing: var(--tracking-normal); text-transform: none; }
 .detail-facts dt, .evidence-facts dt { font: var(--type-secondary); }
 .detail-facts dd, .evidence-facts dd { font: var(--type-body); min-width: 0; overflow-wrap: anywhere; }
 
-/* Isolation keeps punctuation, IPv6, URLs, hashes and dates in source order.
-   Code ligatures are disabled so operational symbols remain unambiguous. */
+/* LTR bidi isolation keeps IPv6, URLs, hashes, and timestamps in source order
+   while staying inline so running prose wraps naturally without mid-line boxes. */
 code, kbd, pre, samp, .technical-value, .resource-id, .record-link small.technical-value,
 time, .credential-block, .evidence-block, .pre-wrap,
 .response-deadline-rail time, .response-commitment-list time,
@@ -235,124 +248,100 @@ time, .credential-block, .evidence-block, .pre-wrap,
   unicode-bidi: isolate;
   letter-spacing: var(--tracking-normal);
 }
-.technical-value, code, kbd, samp, time { display: inline-block; max-inline-size: 100%; }
-.technical-value, code, time, .resource-id { overflow-wrap: anywhere; }
-/* Technical content in table cells remains readable and uses table leading. */
+.technical-value, code, time, .resource-id { overflow-wrap: anywhere; max-inline-size: 100%; }
 td :is(.technical-value, code, time, .resource-id) { line-height: var(--line-height-data); }
 td :is(.cell-secondary, .record-link small) { line-height: var(--line-height-data); }
 pre { text-align: start; white-space: pre-wrap; overflow-wrap: anywhere; }
-/* Runbook content contains prose; diagnostic/code blocks keep the mono role. */
 .runbook-content { font: var(--type-body); direction: inherit; unicode-bidi: plaintext; }
 input[data-technical], textarea[data-technical], input[type="url"],
-input[type="email"], input[type="datetime-local"], input[type="number"], input[type="date"], input[type="time"] { font: var(--type-code); direction: ltr; unicode-bidi: isolate; }
+input[type="email"], input[type="datetime-local"], input[type="number"],
+input[type="date"], input[type="time"] { font: var(--type-code); direction: ltr; unicode-bidi: isolate; }
 
-/* Arabic is selected by language, never by an English RTL layout preview.
-   Explicit language boundaries recompute role tokens in tokens.css. */
+/* Arabic script selection via explicit language boundaries. */
 [lang] { font-family: var(--font-ui); line-height: var(--line-height-ui); }
-:lang(ar) { letter-spacing: var(--tracking-normal); }
-:lang(ar):is(h1, h2, h3, h4, h5, h6, .brand, .eyebrow, .nav-section, .timeline-category) { letter-spacing: var(--tracking-normal); }
+:lang(ar), :lang(ar):is(h1, h2, h3, h4, h5, h6, .brand, .eyebrow, .nav-section, .timeline-category) {
+  letter-spacing: var(--tracking-normal);
+}
 :lang(ar):is(h1, h2, h3, h4, h5, h6) { line-height: var(--line-height-arabic-heading); }
 :lang(ar):is(table, th, td) { line-height: var(--line-height-arabic-table); }
-:lang(ar):is(code, kbd, pre, samp, time, .technical-value, [data-technical]) {
-  font-family: var(--font-mono);
-  line-height: var(--line-height-code);
-}
-/* Arabic shaping needs expanded leading even when the node inherits a role. */
 body:lang(ar), :lang(ar):is(p, label, button, input, textarea, select, small,
   .nav-item, .nav-subitem, .record-link strong, .record-link small,
   .cell-primary, .cell-secondary, .badge, .eyebrow, .panel-meta) {
   line-height: var(--line-height-arabic-body);
 }
-:lang(ar):is(.technical-value, code, kbd, time, [data-technical]) { line-height: var(--line-height-code); }
+:lang(ar):is(code, kbd, pre, samp, time, .technical-value, [data-technical]) {
+  font-family: var(--font-mono);
+  line-height: var(--line-height-code);
+}
 :lang(ar).runbook-content { font: var(--type-body); direction: inherit; }
 
-/* Type-related reflow only: retain original spacing and scrollable tables. */
-.record-link strong, .record-link small { white-space: normal; overflow-wrap: anywhere; overflow: visible; text-overflow: clip; }
-.brand-copy small, .panel-meta { overflow-wrap: anywhere; }
-.panel-heading, .table-controls, .page-heading, .main-footer { flex-wrap: wrap; }
-.panel-heading > div, .heading-actions { flex-wrap: wrap; }
-.topbar { min-height: 61px; height: auto; flex-wrap: wrap; }
-.topbar-actions { flex-wrap: wrap; }
-.service-item small { flex-wrap: wrap; }
-.detail-content > h2, .modal h2 { overflow-wrap: anywhere; }
-.command-signal header, .command-secondary header { flex-wrap: wrap; }
-.command-counter > span, .command-status, .breadcrumb { overflow-wrap: anywhere; }
+/* Reflow safety and RTL text alignment. */
+.record-link strong, .record-link small { white-space: normal; overflow-wrap: break-word; overflow: visible; text-overflow: clip; }
+.brand-copy small, .panel-meta, .detail-content > h2, .modal h2, .command-status { overflow-wrap: anywhere; }
+.command-counter > span, .breadcrumb { overflow-wrap: break-word; }
+.panel-heading, .table-controls, .page-heading, .main-footer,
+.panel-heading > div, .heading-actions, .topbar-actions,
+.service-item small, .command-signal header, .command-secondary header,
 .detail-identity { flex-wrap: wrap; }
+.topbar { min-height: 61px; height: auto; flex-wrap: wrap; }
 .brand-copy { min-width: 0; }
 [dir="rtl"] :is(table, .nav-item, .nav-subitem, .command-focus,
   .command-alert-row, .command-signal-row, .command-service, .command-recent,
-  .command-more, .identity, .palette-list button, .record-link, .service-item) { text-align: start; }
-[dir="rtl"] .detail-facts dd { text-align: start; }
+  .command-more, .identity, .palette-list button, .record-link, .service-item,
+  .detail-facts dd) { text-align: start; }
 @media (max-width: 720px) {
   .connection-state { max-width: none; overflow: visible; white-space: normal; }
 }
 
 .numeric-backtest-chart text { font: var(--type-metadata); }
 
-/* Navigation palette and available-data dashboards use the shared roles. */
+/* Command palette & dashboards. */
 .palette-search input { font: var(--type-body); }
 .palette-result-count, .command-palette .palette-list > button small,
 .command-palette > footer { font: var(--type-secondary); }
+.palette-empty p { line-height: var(--line-height-ui); }
 .dashboard-freshness, .dashboard-card-label { font-size: var(--font-size-sm); }
 .dashboard-directory h2 { font: var(--type-section-title); }
 .dashboard-card > strong, .dashboard-panel h2 { font: var(--type-subsection); }
 .dashboard-card > span:last-child { font: var(--type-body); }
 .dashboard-metric > strong, .dashboard-panel > header > strong { font: var(--type-metric); }
 .dashboard-record-title { font-weight: var(--font-weight-semibold); }
+.dashboard-empty { line-height: var(--line-height-body); }
 @media (max-width: 640px) {
   .dashboard-directory h2 { font: var(--type-subsection); }
 }
 
-/* Centralized roles from command-palette.css; source selector order retained. */
-.palette-empty p { line-height: var(--line-height-ui); }
-
-/* Centralized roles from operations-wallboard.css; source selector order retained. */
-.operations-wallboard {
-  font: var(--type-body);
-}
-.wallboard-header h2 { font: var(--type-page-title); }
+/* 10-foot NOC Operations Wallboard fluid typography roles. */
+.operations-wallboard { font: var(--type-wallboard-body); }
+.wallboard-header h2 { font: var(--type-wallboard-title); letter-spacing: var(--tracking-heading); }
 .wallboard-header p { font-size: var(--font-size-lg); }
-.wallboard-key { font-size: var(--font-size-xs); }
-.wallboard-freshness { font-size: var(--font-size-sm); }
-.wallboard-panel h3 { font: var(--type-component-title); }
-.wallboard-count { font: var(--type-kpi); }
-.wallboard-record-heading strong { font-size: var(--font-size-lg); line-height: var(--line-height-data); }
-.wallboard-record-state { font-size: var(--font-size-xs); }
-.wallboard-records .wallboard-evidence { font-size: var(--font-size-sm); }
-.wallboard-no-records, .wallboard-more { line-height: var(--line-height-ui); }
-.wallboard-more { font-size: var(--font-size-sm); }
-.wallboard-scope-note { font-size: var(--font-size-sm); line-height: var(--line-height-ui); }
-.wallboard-empty-state h3 { font: var(--type-subsection); }
-@media (min-width: 1800px) {
-  .wallboard-record-heading strong { font-size: var(--font-size-xl); }
+.wallboard-key, .wallboard-record-state { font: var(--type-secondary); }
+.wallboard-freshness { font: var(--type-wallboard-body); }
+.wallboard-panel h3 { font: var(--type-wallboard-panel); }
+.wallboard-count { font: var(--type-wallboard-kpi); }
+.wallboard-record-heading strong { font: var(--type-wallboard-record); }
+.wallboard-records p, .wallboard-records .wallboard-evidence,
+.wallboard-no-records, .wallboard-more, .wallboard-scope-note {
+  font: var(--type-wallboard-body);
 }
+.wallboard-empty-state h3 { font: var(--type-section-title); }
 
-/* Centralized roles from dashboard-workspace.css; source selector order retained. */
-.dashboard-empty { line-height: var(--line-height-body); }
-
-/* Centralized roles from flow-investigation.css; source selector order retained. */
+/* Flow investigation, discovery, and Sentinel roles. */
 .flow-totals dt { font: var(--type-secondary); }
 .flow-totals dd { font: var(--type-metric); }
-
-/* Centralized roles from discovery.css; source selector order retained. */
+.flow-totals dd small { font: var(--type-secondary); font-family: var(--font-mono); }
 .discovery-plan-list .button span { font-size: var(--font-size-xs); }
-.discovery-table-wrap table { font-size: var(--font-size-base); }
+.discovery-table-wrap table { font: var(--type-table); }
+.sentinel-agent-list .button span, .sentinel-facts dt,
+.fleet-command-bar label, .fleet-summary, .fleet-table small,
+.fleet-badge, .fleet-unavailable, .sentinel-fleet-activity li { font: var(--type-secondary); }
+.sentinel-revisions span { font: var(--type-body-emphasized); }
+.sentinel-panel code, .fleet-table code { font: var(--type-code); }
+.fleet-count, .fleet-footnote { font: var(--type-metadata); }
+.fleet-table { font: var(--type-table); }
+.fleet-table th { font: var(--type-table-header); }
 
-/* Centralized roles from sentinel.css; source selector order retained. */
-.sentinel-agent-list .button span { font-size: var(--font-size-xs); }
-.sentinel-revisions span { font-size: var(--font-size-base); }
-.sentinel-panel code { font-size: var(--font-size-sm); }
-.sentinel-facts dt { font-size: var(--font-size-xs); }
-.fleet-command-bar label { font-size: var(--font-size-xs); }
-.fleet-summary { font-size: var(--font-size-xs); }
-.fleet-count { font-size: var(--font-size-metadata); }.fleet-table { font-size: var(--font-size-sm); }.fleet-table th { font: var(--type-table-header); }.fleet-table small { font-size: var(--font-size-metadata); }.fleet-table code { font-size: var(--font-size-xs); }.fleet-badge { font-size: var(--font-size-metadata); }.fleet-unavailable { font-size: var(--font-size-xs); }
-.fleet-footnote { font-size: var(--font-size-metadata); }.sentinel-fleet-activity li { font-size: var(--font-size-xs); }
-
-/* Operational evidence never inherits the 11px supporting-label role. */
-.connection-state, .panel-meta, .stat-note, .detail-identity,
-.command-row-main small, .command-signal-row small, .command-status,
-.response-owner-history span, .condition-check dt, .condition-gap header,
-.fleet-table small, .fleet-badge { font: var(--type-secondary); }
+/* Strict tabular-numeral alignment across all numerical & technical evidence. */
 .numeric-value, th.numeric-value, td.numeric-value {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
@@ -363,39 +352,33 @@ body:lang(ar), :lang(ar):is(p, label, button, input, textarea, select, small,
   unicode-bidi: isolate;
 }
 .technical-value, code, time, .resource-id, .log-message-button,
-.metric-readout output, .flow-talker-total, .flow-rank {
-  font-feature-settings: "tnum" 1, "liga" 0, "calt" 0;
-}
-.flow-talker-total, .flow-rank { font: var(--type-code); }
-/* Tables can scroll; keep addresses and clocks intact while prose wraps. */
-td .technical-value, td time, .record-link small.technical-value {
-  white-space: nowrap;
-  overflow-wrap: normal;
-  max-inline-size: none;
-}
-.log-events-table td[data-field="hostname"],
-.log-events-table td[data-field="event_id"],
-.log-events-table td[data-field="source_id"],
-.log-events-table td[data-field="process_id"],
-.log-events-table td[data-field="appname"] { font: var(--type-code); }
-.log-events-table td[data-field="hostname"] small { font: var(--type-code); }
-.log-events-table td[data-field="message"] { font: var(--type-code); }
-/* Numerical evidence and headings keep a predictable rhythm. */
-.page-heading h1 { margin-block: var(--space-type-heading); }
-.page-heading { margin-block-end: var(--space-type-section); }
-.detail-section > h3, .operational-panel > h2 { margin-block-end: var(--space-type-heading); }
-h4, h5, h6 { margin-block: var(--space-type-heading); }
-
-.field-value-pivot > span:last-child { font: var(--type-code); white-space: nowrap; flex-shrink: 0; }
-th.numeric-value { font: var(--type-table-header); }
-td.numeric-value { font: var(--type-code); font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1, "liga" 0, "calt" 0; }
-.log-events-table td:is([data-field="source_ip"], [data-field="destination_ip"]) {
-  font: var(--type-code); white-space: nowrap;
-}
-
+.metric-readout output, .flow-talker-total, .flow-rank,
 .stat-card > strong, .command-counter strong, .report-metric > strong,
 .platform-measurement, .dashboard-metric > strong, .dashboard-panel > header > strong,
 .metric-tile > strong, .log-metrics dd, .flow-totals dd, .wallboard-count {
   font-variant-numeric: tabular-nums;
   font-feature-settings: "tnum" 1, "liga" 0, "calt" 0;
 }
+.flow-talker-total, .flow-rank, .field-value-pivot > span:last-child { font: var(--type-code); }
+.field-value-pivot > span:last-child { white-space: nowrap; flex-shrink: 0; }
+th.numeric-value { font: var(--type-table-header); }
+td.numeric-value { font: var(--type-code); font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1, "liga" 0, "calt" 0; }
+td .technical-value, td time, .record-link small.technical-value {
+  white-space: nowrap;
+  overflow-wrap: normal;
+  max-inline-size: none;
+}
+.log-events-table td:is([data-field="hostname"], [data-field="event_id"],
+  [data-field="source_id"], [data-field="process_id"], [data-field="appname"],
+  [data-field="message"]),
+.log-events-table td[data-field="hostname"] small { font: var(--type-code); }
+.log-events-table td:is([data-field="source_ip"], [data-field="destination_ip"]) {
+  font: var(--type-code);
+  white-space: nowrap;
+}
+
+/* Heading spacing rhythm. */
+.page-heading h1 { margin-block: var(--space-type-heading); }
+.page-heading { margin-block-end: var(--space-type-section); }
+.detail-section > h3, .operational-panel > h2 { margin-block-end: var(--space-type-heading); }
+h4, h5, h6 { margin-block: var(--space-type-heading); }

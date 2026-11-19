@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { request, type Entity } from "./api";
+import { request, type Entity, generateId } from "./api";
 import type { FIMDetail } from "./sentinelFIMEvidence";
 import { softwareClock, softwareCount, softwareDigest, softwareID, softwareRecord } from "./sentinelSoftwareEvidence";
 
@@ -25,7 +25,7 @@ function FIMIncidentForm({ detail, endpoint, actorId, csrf, permitted }: Omit<Pa
   const eligible = permitted && detail.comparison.state === "available" && detail.comparison.changes.length > 0;
   async function create() {
     if (lock.current || !eligible || result || !summary.trim() || !reason.trim()) return;
-    const attempt = pending || { key: crypto.randomUUID(), body: { expected_version: detail.snapshot.version, basis_snapshot_id: detail.comparison.baseline_snapshot_id, summary: summary.trim(), priority, reason: reason.trim() } };
+    const attempt = pending || { key: generateId(), body: { expected_version: detail.snapshot.version, basis_snapshot_id: detail.comparison.baseline_snapshot_id, summary: summary.trim(), priority, reason: reason.trim() } };
     lock.current = true; setBusy(true); setError(""); setPending(attempt);
     try {
       const value = await request<unknown>(`${endpoint}/${detail.snapshot.id}/incidents`, { method: "POST", csrf, idempotencyKey: attempt.key, body: attempt.body });

@@ -11,5 +11,22 @@ export default defineConfig({
       "/health": { target: process.env.NOC_API_URL || "http://127.0.0.1:8728" },
     },
   },
-  build: { sourcemap: false, target: "es2022" },
+  build: {
+    sourcemap: false,
+    target: "es2022",
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (
+            id.includes("node_modules/react-dom") ||
+            id.includes("node_modules/react/") ||
+            id.includes("node_modules/scheduler")
+          ) {
+            return "react-vendor";
+          }
+          return undefined;
+        },
+      },
+    },
+  },
 });

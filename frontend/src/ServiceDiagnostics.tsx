@@ -62,7 +62,7 @@ export function ServiceDiagnosticsPanel({ connector, base, authorityKey }: { con
   const [error, setError] = useState<{ key: string; message: string } | null>(null);
   const [cycle, setCycle] = useState(0);
   const key = JSON.stringify([base, authorityKey, connector.id, connector.version, connector.site, connector.collector_config]);
-  useEffect(() => { const timer = setInterval(() => setCycle((value) => value + 1), 30_000); return () => clearInterval(timer); }, [key]);
+  useEffect(() => { const timer = setInterval(() => { if (typeof document === "undefined" || document.visibilityState !== "hidden") setCycle((value) => value + 1); }, 30_000); return () => clearInterval(timer); }, [key]);
   useEffect(() => {
     const abort = new AbortController(); setSnapshot(null); setError(null);
     request<ServiceDiagnostics>(`${base}/connectors/${connector.id}/diagnostics`, { signal: abort.signal }).then((value) => {

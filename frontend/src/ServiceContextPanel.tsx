@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { dateLabel, request, type Entity } from "./api";
+import { dateLabel, request, type Entity, generateId } from "./api";
 
 type Level = "high" | "medium" | "low";
 const levels: Level[] = ["high", "medium", "low"];
@@ -100,7 +100,7 @@ export function ServiceRelationshipPanel({ entity, kind, base, csrf, actorId, ca
   useEffect(() => { if (!canEngineer) return; const abort = new AbortController(); setOptions(null); const query = new URLSearchParams({ q: search, cursor: optionCursor, limit: "50" }); request<NonNullable<typeof options>>(`${base}/${counterpart}?${query}`, { signal: abort.signal }).then((result) => { if (!abort.signal.aborted) setOptions(result); }).catch((cause: Error) => { if (!abort.signal.aborted) setError(cause.message); }); return () => abort.abort(); }, [base, counterpart, canEngineer, search, optionCursor, refreshKey]);
   async function execute(path: string, body: unknown, version?: number) {
     if (busy) return false; setBusy(true); setError("");
-    const identity = JSON.stringify([path, body, version]); const key = keys.current.get(identity) || crypto.randomUUID(); keys.current.set(identity, key);
+    const identity = JSON.stringify([path, body, version]); const key = keys.current.get(identity) || generateId(); keys.current.set(identity, key);
     try { await request(path, { method: "POST", body, csrf, version, idempotencyKey: key }); keys.current.delete(identity); setRefresh((n) => n + 1); try { await onChanged(); } catch { setError("Change recorded. Refresh relationships to read current evidence."); } return true; }
     catch (cause) { setError(`${(cause as Error).message} Retry unchanged fields to preserve the request identity.`); return false; }
     finally { setBusy(false); }

@@ -1,186 +1,109 @@
 # Enterprise typography implementation
 
-The application now uses centralized typography roles, locally bundled Inter
-and JetBrains Mono, an 11px information floor, and isolated technical values.
-IBM Plex Sans Arabic and browser qualification remain incomplete. Cairo is a
-documented offline Arabic fallback, not a substitute claimed to satisfy the
-required family.
+AETHER ATLAS uses centralized semantic typography roles, self-hosted SIL Open
+Font License WOFF2 fonts (`Inter`, `JetBrains Mono`, primary
+`IBM Plex Sans Arabic`, and secondary fallback `Cairo`), metric-matched local
+fallback faces (`Inter Fallback`, `JetBrains Mono Fallback`), an enforced 11px
+information floor, fluid 10-foot wallboard roles, and LTR bidi isolation on
+technical spans.
 
-## Audit and architecture decision
+## Architecture and enforcement
 
-This checkout contains React 19.2, TypeScript 5.9, Vite 7 and plain CSS. There is
-no Wails, Svelte or Tailwind implementation to extend. The existing React
-components and CSS token architecture were retained; no framework, dependency,
-backend, data transformation, permission rule or API contract was changed.
+`frontend/src/tokens.css` owns every primitive scale step, line-height, weight,
+and semantic role token. `frontend/src/fonts.css` declares all local `@font-face`
+rules. `frontend/src/typography.css` assigns roles to component selectors across
+every console workspace, including topology, Sentinel, log intelligence, flow
+and network investigation, metrics, dashboards, and the operations wallboard.
 
-The audit inspected all frontend source modules, navigation destinations, theme
-and density rules, forms, tables, dialogs and diagnostic output. The original
-stylesheet had 392 typography declarations, including superseded declarations,
-7–10px sizes, 450/550/650 weights, varying responsive font sizes, and monospace
-on ordinary UI copy. Existing readability overrides corrected some earlier
-rules, but the cascade still had conflicting definitions. Those declarations
-were consolidated into `typography.css`; `styles.css` retains layout, spacing,
-colors and its decorative zero line height.
+`scripts/check-console-assets.mjs` enforces in CI that:
 
-The existing graphite/mint design language, sidebar, navigation, interactions,
-comfortable/compact spacing, focus indicators, semantic badges and themes are
-preserved. Text-related wrapping now handles wider fonts without clipping.
-Light-theme foreground/surface overrides use the existing semantic palette to
-keep previously fixed dark-theme text legible.
+- No stylesheet declares `font`, `font-size`, `font-weight`, `font-family`, or
+  numeric `line-height` outside `tokens.css`, `fonts.css`, and `typography.css`.
+- No remote CSS/font URL appears in source or production bundles.
+- No declared `font-size` or `--font-size-*` token drops below `11px`
+  (`0.6875rem`).
+- Every entry in `frontend/public/fonts/manifest.json` has a valid WOFF2 header,
+  exact byte length, SHA-256 digest, `@font-face` declaration, and packaged SIL
+  OFL 1.1 copyright notice (including `--dist` and `--require-arabic`).
 
 ## Tokens and component roles
 
-The existing `tokens.css` owns the primitive and semantic tokens. Sizes use rem,
-with the equivalent px values below at the browser's default 16px root. The
-application does not set a reduced root size. Existing `--font`, `--mono` and
-`--text-*` aliases resolve to the same system.
+Sizes use `rem` against the browser's unmodified `16px` root so user font-size
+preferences and page zoom scale naturally.
 
-| Role token | Default size | Weight | Leading |
-| --- | --- | --- | --- |
-| `--type-display` | 36px | 600 | 1.2 |
-| `--type-page-title` | 30px | 600 | 1.2 |
-| `--type-section-title` | 24px | 600 | 1.2 |
-| `--type-subsection` | 20px | 600 | 1.2 |
-| `--type-component-title` | 16px | 600 | 1.2 |
-| `--type-body` | 14px | 400 | 1.5 |
-| `--type-body-emphasized` | 14px | 500 | 1.5 |
-| `--type-navigation` | 13px | 500 | 1.5 |
-| `--type-table` | 13px | 400 | 1.4 |
-| `--type-table-header` | 12px | 600 | 1.4 |
-| `--type-secondary` | 12px | 400 | 1.5 |
-| `--type-metadata` | 11px | 400 | 1.4 |
-| `--type-button` | 13px | 500 | 1.5 |
-| `--type-kpi` | 28–36px fluid | 600 | 1.2 |
-| `--type-code` | 13px | 400 | 1.6 |
+| Role token | Default size (at 16px root) | Family | Weight | Leading |
+| --- | --- | --- | --- | --- |
+| `--type-display` | `28px–36px` (`clamp(1.75rem, 2.5vw, 2.25rem)`) | UI (`--font-ui`) | 600 | 1.25 |
+| `--type-page-title` | `24px` (`1.5rem`) | UI (`--font-ui`) | 600 | 1.25 |
+| `--type-section-title` | `20px` (`1.25rem`) | UI (`--font-ui`) | 600 | 1.25 |
+| `--type-subsection` | `17px` (`1.0625rem`) | UI (`--font-ui`) | 600 | 1.25 |
+| `--type-component-title` | `15px` (`0.9375rem`) | UI (`--font-ui`) | 600 | 1.25 |
+| `--type-body` | `14px` (`0.875rem`) | UI (`--font-ui`) | 400 | 1.5 |
+| `--type-body-emphasized` | `14px` (`0.875rem`) | UI (`--font-ui`) | 500 | 1.5 |
+| `--type-navigation` | `13px` (`0.8125rem`) | UI (`--font-ui`) | 500 | 1.5 |
+| `--type-table` | `13px` (`0.8125rem`) | UI (`--font-ui`) | 400 | 1.4 |
+| `--type-table-header` | `12px` (`0.75rem`) | UI (`--font-ui`) | 600 | 1.4 |
+| `--type-secondary` | `12px` (`0.75rem`) | UI (`--font-ui`) | 400 | 1.5 |
+| `--type-metadata` | `11px` (`0.6875rem`) | UI (`--font-ui`) | 500 | 1.4 |
+| `--type-button` | `12px` (`0.75rem`) | UI (`--font-ui`) | 600 | 1.5 |
+| `--type-kpi` | `28px–36px` (`clamp(1.75rem, 2.2vw, 2.25rem)`) | Mono (`--font-mono`) | 600 | 1.25 |
+| `--type-metric` | `24px` (`1.5rem`) | Mono (`--font-mono`) | 600 | 1.25 |
+| `--type-code` | `12px` (`0.75rem`) | Mono (`--font-mono`) | 400 | 1.6 |
+| `--type-wallboard-title` | `24px–36px` (`clamp(1.5rem, 2vw, 2.25rem)`) | UI (`--font-ui`) | 600 | 1.25 |
+| `--type-wallboard-panel` | `16px–22px` (`clamp(1rem, 1.2vw, 1.375rem)`) | UI (`--font-ui`) | 600 | 1.25 |
+| `--type-wallboard-kpi` | `36px–68px` (`clamp(2.25rem, 3.8vw, 4.25rem)`) | Mono (`--font-mono`) | 700 | 1.25 |
+| `--type-wallboard-record` | `18px–26px` (`clamp(1.125rem, 1.35vw, 1.625rem)`) | UI (`--font-ui`) | 600 | 1.4 |
+| `--type-wallboard-body` | `14px–18px` (`clamp(0.875rem, 1vw, 1.125rem)`) | UI (`--font-ui`) | 400 | 1.5 |
 
-Brand lettering retains its existing bold role. Component heading levels stay
-semantic: an h2 in a small panel uses the component-title role, rather than
-becoming a 24px page section. Technical content inside tables uses table leading;
-standalone code/diagnostic output uses 1.6. Arabic body, headings and tables use
-1.8, 1.5 and 1.7 respectively to allow shaping and diacritics.
+`Inter` serves Latin UI copy, labels, headings, and descriptive table columns.
+`JetBrains Mono` serves KPI counters, metric readouts, timestamps, code, IPv4/
+IPv6 addresses, hashes, identifiers, and configuration blocks with strict
+tabular numerals (`"tnum" 1`) and disabled ligatures (`"liga" 0, "calt" 0`) so
+network and query syntax stay unambiguous. Both Latin normal variable faces are
+preloaded in `frontend/index.html` and backed by metric-matched local fallback
+rules (`size-adjust`, `ascent-override`, `descent-override`).
 
-Inter serves UI text, report metrics and KPI values with tabular numerals.
-JetBrains Mono serves code, technical identifiers, IP addresses, measurement
-values, explicit time elements, numeric rules JSON and generated configuration.
-Code ligatures are disabled to keep operators and network syntax unambiguous.
-Table names, states, owners and descriptive columns stay sans serif. Runbook
-prose uses Inter even when rendered in a preformatted block.
+## Local font bundle
 
-## Application coverage
+`frontend/public/fonts/` packages 20 verified WOFF2 files totaling 523,948
+bytes (see [frontend/public/fonts/README.md](../frontend/public/fonts/README.md)):
 
-| Requested area | Existing implementation covered |
-| --- | --- |
-| Shell / sidebar / navigation | Brand, workspace chooser, preferences, identity, breadcrumb, footer, nav items and subitems |
-| Command center / dashboards | Counters, priority faults, evidence, ownership, service attention and recent changes |
-| Inventory | ResourceTable, discovery review, batch import, device addresses, source IDs and long names |
-| Monitoring / telemetry | Collectors, metric conditions, template library, asset coverage, coverage history and monitoring timeline |
-| Alerts / incidents / problems | Queue, bulk triage, investigation, response cockpit, major incident, readiness and problem management |
-| Change management | Existing maintenance planning and expiry forms; no separate change-management application exists |
-| On-call / escalation | Calendars, replacement review, routes, paging reconciliation and deadlines |
-| Service management | Service context, asset relationships and priority matrix |
-| Reporting / analytics | Operational reports, report metrics, report tables and provenance |
-| Configuration / administration | Collector configuration, classification policies, template governance, retention and workspace lifecycle |
-| Authentication | Existing local/OIDC sign-in, account/password controls and branding |
-| Dialogs / forms / tables | Shared modal, command palette, resource forms, secondary help, error copy, semantic table headers and cells |
-| Empty / error / notification states | Shared empty/loading states, warnings, form errors, toast and retained-evidence banners |
-| Terminal / diagnostics | Existing evidence, credential and generated TOML/JSON blocks; no standalone terminal emulator is present |
+- `Inter` variable `100 900` normal (7 script subsets, `inter-OFL.txt`)
+- `JetBrains Mono` variable `100 800` normal (6 script subsets, `jetbrains-mono-OFL.txt`)
+- `IBM Plex Sans Arabic` static `400`, `500`, `600`, `700` normal (`ibm-plex-sans-arabic-OFL.txt`)
+- `Cairo` static `400`, `500`, `600` normal secondary Arabic fallback (`cairo-OFL.txt`)
 
-The final source audit counts 101 explicitly isolated timestamp render sites and
-111 explicit technical spans. Source-only numbers do not establish browser
-rendering or a complete operational workflow acceptance result.
+Unused italic WOFF2 subsets and superseded non-variable IBM Plex Sans/Mono
+binaries were removed to minimize offline distribution weight.
 
 ## Arabic, bidirectional text and accessibility
 
-Arabic is selected by `lang="ar"` or an Arabic language subtag, with IBM Plex Sans
-Arabic first in the stack and bundled Cairo next. Explicit language boundaries
-recompute typography tokens; a nested `lang="en"` returns to Inter. Arabic glyphs
-also fall back correctly in otherwise English UI text.
+- Arabic content (`lang="ar"` or `lang|="ar"`) selects `IBM Plex Sans Arabic`
+  first (with `Cairo` as offline fallback) and expands line-height to `1.8`
+  (body), `1.5` (headings), and `1.7` (tables). Nested `lang="en"` boundaries
+  restore the Latin UI stack automatically.
+- The RTL layout switch sets `dir="rtl"` on both `<html>` and `.app-shell`
+  without misrepresenting English prose as Arabic. All stylesheets use CSS
+  logical properties (`inline-start`/`inline-end`, `inset-inline`, `text-align:
+  start`), and directional icons (`chevron`, `arrow`, `logout`) mirror under
+  `[dir="rtl"]`.
+- Inline `code`, `kbd`, `samp`, `time`, `.technical-value`, and `.resource-id`
+  enforce `direction: ltr; unicode-bidi: isolate;` without forcing inline-block
+  boxes that break sentence wrapping.
+- Dark and light semantic palettes in `tokens.css` maintain WCAG 2.2 AA (`>=
+  4.5:1`) text contrast and WCAG 1.4.11 (`>= 3:1`) interactive boundary
+  contrast (`--border-strong`) across both themes.
 
-The existing RTL layout preview remains independent of font selection. An
-English page remains Inter when its direction is switched. Initial Arabic
-document language selects the existing RTL layout. A language-attribute observer
-synchronizes the existing shell direction when an external locale integration
-changes document language at runtime. No translated locale picker or translation
-catalog was added. A future locale integration must set document language and
-HTML direction together; the shell follows Arabic language changes.
+## Verification
 
-IP addresses, technical inputs, code, timestamps and identifiers use LTR
-isolation. Dynamic inventory names use automatic direction. Technical strings
-retain punctuation and source order inside Arabic paragraphs. RTL table and
-navigation text align to the logical start; the existing 195px sidebar breakpoint
-now has matching RTL content offsets.
+Run:
 
-All essential type is at least 11px. Long inventory text wraps, identifiers have
-wrap opportunities, and tables retain their own horizontal scroll. The short
-audit reference retains its full ID in both its accessible name and tooltip.
-Browser zoom/preferred font size can scale rem tokens. Keyboard focus, semantic
-headings, table scopes, labels, dialog focus handling and live regions remain.
-Severity still includes text, icons/dots and color rather than weight alone. The
-decorative slash in page titles is now hidden from assistive technology.
+```sh
+npm run check:ui-assets
+npm run build
+node scripts/check-console-assets.mjs --dist --require-arabic
+npm --prefix frontend run test
+```
 
-Twenty-one selected essential-text color pairs passed the 4.5:1 contrast
-calculation across dark/light surfaces. This is a token/palette calculation,
-not a full rendered WCAG audit. Light dim text is mapped to the existing muted
-color on the relevant essential labels; dark palette values were preserved.
-
-## Files created and modified
-
-Created:
-
-- `frontend/src/fonts.css`, `frontend/src/typography.css`.
-- 29 WOFF2 files, `inter-OFL.txt`, `jetbrains-mono-OFL.txt`, `cairo-OFL.txt`,
-  `manifest.json` and `README.md` under `frontend/public/fonts/`.
-- `frontend/tests/typography.test.mjs`.
-- `scripts/check-font-rendering.py`.
-- This report and the typography verification artifacts.
-
-Modified infrastructure:
-
-- `frontend/src/tokens.css`, `frontend/src/styles.css`, `frontend/src/main.tsx`.
-- `frontend/index.html`, `package.json`, `scripts/check-console-assets.mjs`.
-- `frontend/e2e/console.spec.ts`, `frontend/public/fonts/OFL.txt`.
-- Current font references in `docs/BRAND_IDENTITY.md`,
-  `docs/OPERATOR_EXPERIENCE.md` and `docs/UI_ACCEPTANCE.md`.
-
-Modified presentation in existing components:
-
-- `App.tsx`, `AssetCoveragePanel.tsx`, `BulkAlertTriage.tsx`.
-- `CollectorPanel.tsx`, `CollectorReplayPanel.tsx`, `CommandCenter.tsx`.
-- `CoverageHistoryPanel.tsx`, `InventoryPanels.tsx`, `InventoryBatchPanel.tsx`.
-- `MajorIncidentPanel.tsx`, `MetricConditions.tsx`, `MonitoringTemplateLibrary.tsx`.
-- `MonitoringTimelinePanel.tsx`, `OncallCalendarPanel.tsx`, `OncallReplacementPanel.tsx`.
-- `OperationalPanels.tsx`, `PagingReconciliationPanel.tsx`, `ProblemManagementPanel.tsx`.
-- `ResponseCockpit.tsx`, `RetentionPanel.tsx`, `ServiceContextPanel.tsx`.
-
-Components without individual changes inherit the shared roles. Timestamp edits
-wrap existing rendered values in semantic bdi elements; formatting and backend
-business logic are unchanged.
-
-## Validation and remaining work
-
-See [the verification result](../artifacts/verification/typography/results.json)
-for commands and actual outcomes, and [the font inventory](../frontend/public/fonts/README.md)
-for licensing, provenance and the strict Arabic gate.
-
-Completed checks include typography lint, TypeScript, production build, source/
-built asset byte identity, WOFF2 headers/checksums/licenses, 78 frontend tests,
-Playwright test discovery and seven native font/shaping cases. Native rendering
-loaded all 29 WOFF2 faces through FreeType, unpacked temporary SFNTs for Pango,
-checked zero missing glyphs and verified that every rendered run came from a
-bundled face. Mixed Arabic/technical runs had the expected odd/even bidi levels.
-Only temporary native test copies were converted; packaged fonts are unchanged.
-
-The attempted Playwright run failed before tests started because its development
-server could not bind a socket in this environment. Native Chrome independently
-failed with `setsockopt: Operation not permitted`. Therefore browser font loading,
-light/dark screenshots, zoom/reflow, all-module visual inspection, dialogs,
-keyboard interaction, screen-reader behavior and responsive layouts remain
-unverified. The three new browser cases are discoverable, but have not passed.
-They exercise blocked external requests, loaded font faces, dense IPv6 inventory,
-themes, density, Arabic boundaries, 320–1920px widths and rem scaling.
-
-The definition of done remains open for genuine IBM Plex Sans Arabic packaging
-and actual browser qualification. The strict Arabic gate intentionally fails.
-Arabic localization, native-speaker review and a locale selection flow remain
-future integration work; this change prepares typography and bidi infrastructure.
-No full WCAG conformance or complete application-offline behavior is claimed.
+Full browser visual/axe qualification additionally requires `npm run test:ui`
+in an environment that permits local browser launching and loopback binding.

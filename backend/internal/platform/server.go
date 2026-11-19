@@ -262,9 +262,63 @@ func NewServer(ctx context.Context, cfg Config, store *Store, auth *Auth) (*Serv
 	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/connectors/{id}/flows", s.queryFlows)
 	s.mux.HandleFunc("GET /api/v1/platform/health", s.platformHealth)
 	if cfg.FrontendDir != "" {
-		s.mux.Handle("/", http.FileServer(http.Dir(cfg.FrontendDir)))
+		s.mux.Handle("/", newFrontendFileHandler(cfg.FrontendDir))
 	}
 	return s, nil
+}
+
+// noListFileSystem serves static console files and root index.html while
+// refusing automatic directory listings for subdirectories such as /fonts/.
+type noListFileSystem struct {
+	base http.FileSystem
+}
+
+func (fs noListFileSystem) Open(name string) (http.File, error) {
+	f, err := fs.base.Open(name)
+	if err != nil {
+		return nil, err
+	}
+	stat, err := f.Stat()
+	if err != nil {
+		_ = f.Close()
+		return nil, err
+	}
+	if stat.IsDir() {
+		index := strings.TrimSuffix(name, "/") + "/index.html"
+		idx, idxErr := fs.base.Open(index)
+		if idxErr != nil {
+			_ = f.Close()
+			return nil, os.ErrNotExist
+		}
+		_ = idx.Close()
+	}
+	return f, nil
+}
+
+func isImmutableConsoleAsset(urlPath string) bool {
+	if strings.HasPrefix(urlPath, "/assets/") && len(urlPath) > len("/assets/") {
+		return strings.HasSuffix(urlPath, ".js") ||
+			strings.HasSuffix(urlPath, ".css") ||
+			strings.HasSuffix(urlPath, ".woff2") ||
+			strings.HasSuffix(urlPath, ".svg")
+	}
+	return strings.HasPrefix(urlPath, "/fonts/") && strings.HasSuffix(urlPath, ".woff2")
+}
+
+func newFrontendFileHandler(dir string) http.Handler {
+	fs := noListFileSystem{base: http.Dir(dir)}
+	files := http.FileServer(fs)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if (r.Method == http.MethodGet || r.Method == http.MethodHead) && isImmutableConsoleAsset(r.URL.Path) {
+			if f, err := fs.Open(r.URL.Path); err == nil {
+				if stat, statErr := f.Stat(); statErr == nil && !stat.IsDir() {
+					w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+				}
+				_ = f.Close()
+			}
+		}
+		files.ServeHTTP(w, r)
+	})
 }
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	started := time.Now()
@@ -286,7 +340,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Referrer-Policy", "same-origin")
 	w.Header().Set("X-Frame-Options", "DENY")
 	w.Header().Set("Cache-Control", "no-store")
-	w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'")
+	w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'")
 	defer func() {
 		if recovered := recover(); recovered != nil {
 			slog.Error("request panic", "path", r.URL.Path)
