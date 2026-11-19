@@ -188,6 +188,7 @@ func linkClaimPublic(claim Object, conflicts map[string][]string) Object {
 }
 
 func (s *Server) registerLinkClaimRoutes() {
+	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/link-graph", s.linkGraph)
 	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/link-claims", s.linkClaims)
 	s.mux.HandleFunc("POST /api/v1/workspaces/{ws}/link-claims", s.linkClaimCreate)
 	s.mux.HandleFunc("POST /api/v1/workspaces/{ws}/link-claims/{id}/retract", s.linkClaimRetract)

@@ -33,6 +33,62 @@ def add_linkmap_api(contract):
         "observed_at": clock, "reason": text(4000),
     }, ["kind", "name", "provider", "endpoint_a", "endpoint_b", "source", "source_ref", "observed_at", "reason"])
     schemas["LinkClaimReason"] = obj({"reason": text(4000)})
+    schemas["LinkGraphNode"] = {
+        "type": "object",
+        "required": ["device", "origins"],
+        "properties": {
+            "device": {"type": "string"},
+            "origins": {"type": "array", "items": {"type": "string", "enum": ["claim", "observed"]}},
+            "kinds": {"type": "array", "items": {"type": "string"}},
+            "ports": {"type": "array", "items": {"type": "string"}},
+            "sites": {"type": "array", "items": {"type": "string"}},
+        },
+    }
+    schemas["LinkGraphEdge"] = {
+        "type": "object",
+        "required": ["edge_id", "origin", "kind", "from_device"],
+        "properties": {
+            "edge_id": {"type": "string", "description": "Deterministic id scoped to its origin; claim and observed edges never share ids."},
+            "origin": {"type": "string", "enum": ["claim", "observed"]},
+            "kind": {"type": "string"},
+            "name": {"type": "string"},
+            "provider": {"type": "string"},
+            "protocol": {"type": "string"},
+            "from_device": {"type": "string"},
+            "from_if_index": {"type": "integer", "nullable": True},
+            "from_if_name": {"type": "string"},
+            "to_device": {"type": "string"},
+            "to_if_index": {"type": "integer", "nullable": True},
+            "to_if_name": {"type": "string"},
+            "source": {"type": "string"},
+            "source_ref": {"type": "string"},
+            "source_row_id": {"type": "string"},
+            "profile_id": {"type": "string"},
+            "batch_id": {"type": "string"},
+            "observer_asset_id": {"type": "string"},
+            "connector_id": {"type": "string"},
+            "site": {"type": "string"},
+            "observed_at": {"type": "string"},
+            "conflict": {"type": "boolean", "description": "True when another active claim asserts a different name for the same kind and endpoint identity."},
+            "conflicting_ids": {"type": "array", "items": {"type": "string"}},
+            "source_ids": {"type": "array", "items": {"type": "string"}},
+        },
+    }
+    schemas["LinkGraphView"] = {
+        "type": "object",
+        "required": ["workspace_id", "nodes", "edges", "limitations"],
+        "properties": {
+            "workspace_id": {"type": "string"},
+            "device": {"type": "string", "nullable": True},
+            "depth": {"type": "integer"},
+            "nodes": {"type": "array", "items": {"$ref": "#/components/schemas/LinkGraphNode"}},
+            "edges": {"type": "array", "items": {"$ref": "#/components/schemas/LinkGraphEdge"}},
+            "node_limit": {"type": "integer"},
+            "edge_limit": {"type": "integer"},
+            "limitations": {"type": "array", "items": {"type": "string"}},
+        },
+    }
+
     schemas["LinkClaim"] = {
         **obj({
             "id": uuid, "workspace_id": uuid, "version": integer(1, 9223372036854775807),
@@ -81,4 +137,29 @@ def add_linkmap_api(contract):
         "get": operation("listLinkClaims", "Current read authority lists at most 100 retained link claims (kind/state filters optional) with conflict annotation computed over active claims: disagreeing assertions surface each other and are never merged or silently resolved. Absence of claims cannot establish absence of links. No network work.", [*workspace, param("kind", "query", {"enum": ["cable", "circuit"]}, False), param("state", "query", {"enum": ["active", "retracted"]}, False)], "LinkClaimList"),
         "post": operation("createLinkClaim", "Current engineer authority records one source assertion of a cable or circuit between exactly two distinct interface endpoints with verbatim observed_at and mandatory provenance (manual, or a named run/observer reference). Required reason and Idempotency-Key; same body/key returns the retained claim without re-publishing. Conflicts with existing active claims surface on the response. No discovery or inference.", [*workspace, csrf, key], "LinkClaim", "LinkClaimProposal", "201"),
     }
+    paths["/api/v1/workspaces/{ws}/link-graph"] = {
+        "get": {
+            "operationId": "getLinkGraph",
+            "summary": "Scoped link graph over governed claims and observed adjacency",
+            "description": (
+                "Bounded (depth 1-3, default 2) traversal over governed link claims and "
+                "retained neighbor rows from discovery. Claim edges and observed edges are "
+                "never merged: each keeps its origin, source identifiers and clocks verbatim; "
+                "claims stay claims and observations stay observations; disagreement is "
+                "represented (conflict + conflicting_ids), never resolved here. Unknown "
+                "devices return empty views: absence of edges cannot establish absence of links."
+            ),
+            "tags": ["network-link-mapping"],
+            "parameters": [
+                {"name": "device", "in": "query", "required": False, "description": "Device label to focus the traversal; omit for the whole live graph.", "schema": {"type": "string", "maxLength": 255}},
+                {"name": "depth", "in": "query", "required": False, "description": "Traversal depth in hops (1-3, default 2).", "schema": {"type": "integer", "minimum": 1, "maximum": 3, "default": 2}},
+            ],
+            "responses": {
+                "200": {"description": "Scoped link graph view.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/LinkGraphView"}}}},
+                "403": {"$ref": "#/components/responses/Forbidden"},
+                "500": {"$ref": "#/components/responses/Internal"},
+            },
+        },
+    }
+
     paths[base + "/{id}/retract"] = {"post": operation("retractLinkClaim", "Current engineer authority retracts one active claim with exact If-Match version and reason. Retraction resolves conflicts the claim took part in; retracted claims are retained as provenance history and never deleted.", [*identity, csrf, version], "LinkClaim", "LinkClaimReason")}
