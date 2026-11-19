@@ -31950,6 +31950,140 @@
           }
         }
       }
+    },
+    "/api/v1/workspaces/{ws}/snmp/endpoint-candidates": {
+      "get": {
+        "operationId": "getSnmpEndpointCandidates",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "description": "Current read authority reconciles the workspace's retained ARP/FDB endpoint observations into identity candidates with aging and preserved multi-interface ambiguity; bindings join only within one agent's table namespace and a shared physical address stays an explicit ambiguity group. fresh_seconds (default 86400) classifies presence: stale entries cannot establish live presence and absence of candidates cannot establish absence of endpoints. No network work.",
+        "parameters": [
+          {
+            "name": "ws",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "fresh_seconds",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 86400
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Scoped retained result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SnmpEndpointCandidateList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid bounded plan, config or reason",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role/origin/CSRF or self-approval denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unavailable under current workspace/site/audience authority",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Changed idempotency content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Current version, approval, expiry, connector, binding or lease conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Retained plan/run capacity full; prior evidence preserved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Dependency failure; inspect retained state before repeating a collection",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Installation recovery quarantine or inactive workspace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -45669,6 +45803,7 @@
           "observed_at",
           "table_source",
           "source_row_id",
+          "agent",
           "if_index",
           "if_name",
           "network_address",
@@ -45728,6 +45863,12 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 128
+          },
+          "agent": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Reporting agent target whose table namespace binds if_index."
           },
           "if_index": {
             "type": "integer",
@@ -45803,6 +45944,189 @@
           }
         },
         "description": "Immutable endpoint evidence for one run, optionally bounded by freshness: absent rows cannot establish absence of an endpoint and stale rows cannot establish live presence."
+      },
+      "SnmpEndpointCandidateEvidence": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "table_source",
+          "source_row_id",
+          "agent",
+          "observed_at",
+          "run_id",
+          "plan_id",
+          "connector_id"
+        ],
+        "properties": {
+          "table_source": {
+            "enum": [
+              "arp",
+              "fdb"
+            ]
+          },
+          "source_row_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "agent": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "observed_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "run_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "plan_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "connector_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "SnmpEndpointCandidate": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "source_id",
+          "physical",
+          "agent",
+          "table_sources",
+          "network_addresses",
+          "if_index",
+          "if_name",
+          "observed_at",
+          "oldest_evidence_at",
+          "presence",
+          "ambiguity_group",
+          "evidence"
+        ],
+        "properties": {
+          "source_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "physical": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{2}(:[0-9a-f]{2}){5}$"
+          },
+          "agent": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "table_sources": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 2,
+            "items": {
+              "enum": [
+                "arp",
+                "fdb"
+              ]
+            }
+          },
+          "network_addresses": {
+            "type": "array",
+            "minItems": 0,
+            "maxItems": 100,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 45
+            }
+          },
+          "if_index": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "if_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 255
+          },
+          "observed_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "oldest_evidence_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "presence": {
+            "enum": [
+              "recent",
+              "stale"
+            ]
+          },
+          "ambiguity_group": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{2}(:[0-9a-f]{2}){5}$"
+          },
+          "evidence": {
+            "type": "array",
+            "minItems": 0,
+            "maxItems": 100,
+            "items": {
+              "$ref": "#/components/schemas/SnmpEndpointCandidateEvidence"
+            }
+          }
+        },
+        "description": "One identity binding reconciled from approved ARP/FDB observations: the physical address on one interface binding of one reporting agent, with joined identity-pair addresses and per-row evidence clocks carried verbatim. Rows that differ never merge; a shared physical address stays an explicit ambiguity group across interfaces and agents. presence is recent only when the freshest joined evidence lies inside the requested freshness window at the server clock; stale entries can never establish live presence."
+      },
+      "SnmpEndpointCandidateList": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "workspace_id",
+          "items",
+          "limit",
+          "fresh_seconds",
+          "limitations"
+        ],
+        "properties": {
+          "workspace_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "items": {
+            "type": "array",
+            "minItems": 0,
+            "maxItems": 100,
+            "items": {
+              "$ref": "#/components/schemas/SnmpEndpointCandidate"
+            }
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "const": 100
+          },
+          "fresh_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 86400
+          },
+          "limitations": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          }
+        },
+        "description": "Identity candidates reconciled over the workspace's retained endpoint observations. Candidates are identity evidence only: absence of candidates cannot establish absence of endpoints, and nothing here adopts inventory."
       },
       "SnmpRun": {
         "type": "object",

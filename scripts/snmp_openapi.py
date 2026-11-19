@@ -77,6 +77,7 @@ def add_snmp_api(contract):
         "schema_version": {"const": 1}, "record_type": {"const": "snmp_endpoint_observation"},
         "run_id": uuid, "plan_id": uuid, "connector_id": uuid, "site": text(128), "observed_at": clock,
         "table_source": {"enum": ["arp", "fdb"]}, "source_row_id": text(128),
+        "agent": {**text(64), "description": "Reporting agent target whose table namespace binds if_index."},
         "if_index": integer(1, 2147483647), "if_name": {"type": ["string", "null"], "maxLength": 255},
         "network_address": {"type": ["string", "null"], "maxLength": 45},
         "phys_address": {"type": "string", "pattern": "^[0-9a-f]{2}(:[0-9a-f]{2}){5}$"},
@@ -88,6 +89,25 @@ def add_snmp_api(contract):
         "limit": {**integer(1, 100), "const": 100}, "limitations": text(512),
     }),
         "description": "Immutable endpoint evidence for one run, optionally bounded by freshness: absent rows cannot establish absence of an endpoint and stale rows cannot establish live presence."}
+    schemas["SnmpEndpointCandidateEvidence"] = obj({
+        "table_source": {"enum": ["arp", "fdb"]}, "source_row_id": text(128), "agent": text(64),
+        "observed_at": clock, "run_id": uuid, "plan_id": uuid, "connector_id": uuid,
+    })
+    schemas["SnmpEndpointCandidate"] = {**obj({
+        "source_id": text(128), "physical": {"type": "string", "pattern": "^[0-9a-f]{2}(:[0-9a-f]{2}){5}$"},
+        "agent": text(64), "table_sources": array({"enum": ["arp", "fdb"]}, 2, 1),
+        "network_addresses": array(text(45), 100),
+        "if_index": integer(1, 2147483647), "if_name": {"type": ["string", "null"], "maxLength": 255},
+        "observed_at": clock, "oldest_evidence_at": clock,
+        "presence": {"enum": ["recent", "stale"]}, "ambiguity_group": {"type": "string", "pattern": "^[0-9a-f]{2}(:[0-9a-f]{2}){5}$"},
+        "evidence": array(ref("SnmpEndpointCandidateEvidence"), 100),
+    }, ["source_id", "physical", "agent", "table_sources", "network_addresses", "if_index", "if_name", "observed_at", "oldest_evidence_at", "presence", "ambiguity_group", "evidence"]),
+        "description": "One identity binding reconciled from approved ARP/FDB observations: the physical address on one interface binding of one reporting agent, with joined identity-pair addresses and per-row evidence clocks carried verbatim. Rows that differ never merge; a shared physical address stays an explicit ambiguity group across interfaces and agents. presence is recent only when the freshest joined evidence lies inside the requested freshness window at the server clock; stale entries can never establish live presence."}
+    schemas["SnmpEndpointCandidateList"] = {**obj({
+        "workspace_id": uuid, "items": array(ref("SnmpEndpointCandidate"), 100),
+        "limit": {**integer(1, 100), "const": 100}, "fresh_seconds": integer(1, 86400), "limitations": text(512),
+    }),
+        "description": "Identity candidates reconciled over the workspace's retained endpoint observations. Candidates are identity evidence only: absence of candidates cannot establish absence of endpoints, and nothing here adopts inventory."}
     run = {
         "id": uuid, "workspace_id": uuid, "version": integer(1, 9223372036854775807),
         "schema_version": {"const": 1}, "record_type": {"const": "snmp_run"},
@@ -138,3 +158,4 @@ def add_snmp_api(contract):
     paths[base + "/plans/{id}/runs"] = {"post": operation("runSnmpPlan", "Current engineer authority starts a synchronous bounded read-only collection under independent current approval. Required exact plan version, reason and Idempotency-Key; same body/key returns the original retained run without recollecting. Rows are admitted only as ordinary topology.Batch records through the governed pipeline with profile-hash and binding verification and idempotent receipts.", [*identity, csrf, key, version], "SnmpRun", "SnmpReason")}
     paths[base + "/runs/{id}"] = {"get": operation("snmpRunEvidence", "Current read authority returns immutable retained evidence: per-agent outcomes, exact publication accounting and the topology batch receipt. No network work.", identity, "SnmpRun")}
     paths[base + "/runs/{id}/endpoints"] = {"get": operation("getSnmpRunEndpoints", "Current read authority returns the immutable timestamped ARP/FDB endpoint observations of one run with interface bindings and provenance; the optional fresh_seconds query bounds the observation window. Stale rows cannot establish live presence and absence of rows cannot establish absence of endpoints. No network work.", [*identity, {"name": "fresh_seconds", "in": "query", "required": False, "schema": integer(1, 86400)}], "SnmpEndpointList")}
+    paths[base + "/endpoint-candidates"] = {"get": operation("getSnmpEndpointCandidates", "Current read authority reconciles the workspace's retained ARP/FDB endpoint observations into identity candidates with aging and preserved multi-interface ambiguity; bindings join only within one agent's table namespace and a shared physical address stays an explicit ambiguity group. fresh_seconds (default 86400) classifies presence: stale entries cannot establish live presence and absence of candidates cannot establish absence of endpoints. No network work.", [*workspace, {"name": "fresh_seconds", "in": "query", "required": False, "schema": integer(1, 86400)}], "SnmpEndpointCandidateList")}
