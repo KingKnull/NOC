@@ -431,3 +431,10 @@ td.numeric-value { font: var(--type-code); font-variant-numeric: tabular-nums; f
 .topology-node-label { font: var(--type-table); }
 .log-message-button, .log-hash, .log-code-editor { overflow-wrap: anywhere; }
 @media (pointer: coarse) { .topology-panel input, .topology-panel select, .topology-panel textarea { font-size: var(--font-size-lg); } }
+
+/* Centralized roles from snmp.css and shared fragments. */
+.snmp-evidence dt, .detail-grid dt { font: var(--type-secondary); }
+.snmp-evidence dd, .detail-grid dd { font: var(--type-body); }
+.snmp-evidence dd:is(.technical-value), .snmp-evidence dd code { font: var(--type-code); }
+.sentinel-integration > summary, .discovery-integration > summary, .snmp-integration > summary { font: var(--type-component-title); }
+.snmp-limitation, .snmp-candidates-section > p, .snmp-propose > p, .snmp-plan-detail > p { line-height: var(--line-height-body); }
