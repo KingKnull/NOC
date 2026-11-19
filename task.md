@@ -2702,11 +2702,24 @@ collector configurations were not changed. AI features remain retired by ADR-011
   interface endpoints, mandatory provenance, verbatim clocks; conflicts
   SURFACED not resolved - disagreeing active claims annotate each other
   and only explicit retraction resolves them; GET/POST /link-claims +
-  retract; LinkClaim 3/3, dbschema 3/3). Scoped graph queries and VLAN
-  entities remain open (NET-005 M2+).
-- Next action: NET-005 M2 (scoped graph queries over claims + retained
-  neighbor rows), VLAN entities, then dependency discovery and estate
-  qualification.
+  retract; LinkClaim 3/3, dbschema 3/3).
+- NET-005 M2/M2b/M3 (19 November 2026): M2 scoped link graph IMPLEMENTED
+  (`GET /link-graph`: bounded depth 1-3 traversal over active claims and
+  retained observed neighbor rows, origins never merged, deterministic
+  edge ids, 200/500 caps). M2b versioned interface inventory IMPLEMENTED
+  (schema 36 `interface_entities`: governed name per interface endpoint,
+  rename under exact If-Match, immutable identity/provenance). M3 versioned
+  VLAN membership entities IMPLEMENTED (schema 37 `vlan_entities`: one row
+  governs "VLAN <vlan_id> (1-4094, governed name) carried on one interface
+  endpoint", no cable/circuit kind reuse, conflicts = same vlan_id under a
+  different governed name always represented, never resolved; rename/retract
+  under exact If-Match) and the graph gains the native third origin `vlan`
+  with `vlan_membership` edges to `vlan:<id>` nodes. Verification: gofmt/
+  vet/build clean (dbschema Current=37); VlanEntity 3/3, LinkClaim 3/3,
+  InterfaceEntity 3/3, LinkGraph 2/2; full `go test ./...` leaves only the
+  three known environmental sentinel/fixture failures.
+- Next action: NET-005 v1 scope is closed; dependency discovery and estate
+  qualification, then osquery/Zeek integration scope.
 
 ### DEV-BUILD-001 — development Go scratch filesystem — 17 November 2026
 

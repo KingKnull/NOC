@@ -1,5 +1,37 @@
 # AETHER ATLAS implementation and verification status
 
+19 November 2026 (f) — NET-005 M3 IMPLEMENTED, closing the family's v1
+scope: versioned VLAN membership entities (ADR-044). `vlan_entities` (schema
+37, full ledger + recovery bridge + SQL-level fence: identity, vlan_id and
+provenance immutable and retracted rows cannot be revived) records one
+logical relationship per row — VLAN `<vlan_id>` (1-4094, governed name)
+carried on one interface endpoint (device label plus if_index and/or
+if_name) — with verbatim observed_at clocks and mandatory provenance
+(manual, or a named run/observer reference). Cable/circuit link-claim kinds
+are never reused. Conflicts are represented, not resolved: active entities
+with the same vlan_id under different governed names surface `conflict:
+true` with each other's ids on every read and on create; only explicit
+retraction resolves a disagreement; absence of entities never establishes
+absence of VLANs. The three surfaces (governed entities, link claims,
+observed rows) are never merged. Governed routes: GET/POST
+/api/v1/workspaces/{ws}/vlan-entities (read/engineer, idempotent create,
+state/vlan_id filters, cap 100), GET/PUT .../vlan-entities/{id} (rename
+under exact If-Match) and POST .../vlan-entities/{id}/retract. The scoped
+link graph gains the third origin `vlan`: `vlan_membership` edges from the
+carrying device endpoint to the native representation node `vlan:<id>`, so
+VLANs have a native graph place without merging any evidence stream.
+OpenAPI: VlanEntity[Proposal/Rename/Reason/List] plus `vlan` in the graph
+origin enums and `vlan_id` on graph edges. Verification: gofmt/vet/build
+clean (dbschema Current=37, duplicate-case repair in
+`CheckpointSupported`); VlanEntity 3/3 (fail-closed validation incl.
+vlan_id bounds, conflict semantics, publish/idempotent-replay/
+conflict-surface/rename-v2/stale-412/vlan-filter/retract workflow);
+LinkClaim 3/3, InterfaceEntity 3/3 and LinkGraph 2/2 (six edges across
+three origins, `vlan:100` node, depth bounding, determinism) green;
+full `go test ./...` leaves only the three known environmental failures
+(signed-fixture review drift, file-integrity and software-inventory
+sentinels). UNQUALIFIED for estate, production or device operation.
+
 19 November 2026 (e) — NET-005 M1 IMPLEMENTED: versioned physical and
 logical link claims (ADR-044). `link_claims` (schema 35, full ledger +
 recovery bridge + SQL-level fence: provenance immutable, retracted claims

@@ -38,7 +38,7 @@ def add_linkmap_api(contract):
         "required": ["device", "origins"],
         "properties": {
             "device": {"type": "string"},
-            "origins": {"type": "array", "items": {"type": "string", "enum": ["claim", "observed"]}},
+            "origins": {"type": "array", "items": {"type": "string", "enum": ["claim", "observed", "vlan"]}},
             "kinds": {"type": "array", "items": {"type": "string"}},
             "ports": {"type": "array", "items": {"type": "string"}},
             "sites": {"type": "array", "items": {"type": "string"}},
@@ -49,8 +49,9 @@ def add_linkmap_api(contract):
         "required": ["edge_id", "origin", "kind", "from_device"],
         "properties": {
             "edge_id": {"type": "string", "description": "Deterministic id scoped to its origin; claim and observed edges never share ids."},
-            "origin": {"type": "string", "enum": ["claim", "observed"]},
+            "origin": {"type": "string", "enum": ["claim", "observed", "vlan"]},
             "kind": {"type": "string"},
+            "vlan_id": {"type": "integer", "minimum": 1, "maximum": 4094, "description": "Carried VLAN identifier for vlan_membership edges."},
             "name": {"type": "string"},
             "provider": {"type": "string"},
             "protocol": {"type": "string"},
@@ -153,6 +154,73 @@ def add_linkmap_api(contract):
         "properties": {"reason": {"type": "string", "minLength": 1, "maxLength": 4000}},
     }
 
+    schemas["VlanEntity"] = {
+        "type": "object",
+        "description": (
+            "One governed VLAN membership entity: VLAN <vlan_id> carrying the governed "
+            "name <name> on exactly one interface endpoint, with mandatory provenance and "
+            "optimistic versioning. Never reuses cable or circuit link-claim kinds; the "
+            "entity registry, link claims and observed rows are never merged."
+        ),
+        "required": ["id", "workspace_id", "record_type", "vlan_id", "name", "device", "state", "version"],
+        "properties": {
+            "id": uuid, "workspace_id": uuid,
+            "record_type": {"const": "vlan_entity"},
+            "schema_version": {"const": 1},
+            "vlan_id": {"type": "integer", "minimum": 1, "maximum": 4094},
+            "name": {"type": "string", "minLength": 1, "maxLength": 128},
+            "device": {"type": "string", "minLength": 1, "maxLength": 128},
+            "if_index": {"type": "integer", "minimum": 1, "maximum": 2147483647, "nullable": True},
+            "if_name": {"type": "string", "maxLength": 255},
+            "source": {"type": "string", "enum": ["manual", "snmp_run", "lldp_observer"]},
+            "source_ref": {"type": "string", "maxLength": 128},
+            "observed_at": {"type": "string", "format": "date-time", "description": "Verbatim source clock."},
+            "state": {"enum": ["active", "retracted"]},
+            "reason": {"type": "string", "maxLength": 4000},
+            "version": {"type": "integer", "minimum": 1},
+            "conflict": {"type": "boolean", "description": "True when another active entity asserts the same vlan_id under a different governed name."},
+            "conflicting_ids": {"type": "array", "items": {"type": "string"}},
+        },
+    }
+    schemas["VlanEntityList"] = {
+        "type": "object",
+        "required": ["workspace_id", "items", "limitations"],
+        "properties": {
+            "workspace_id": uuid,
+            "items": {"type": "array", "maxItems": 100, "items": {"$ref": "#/components/schemas/VlanEntity"}},
+            "limit": {"const": 100},
+            "limitations": {"type": "string"},
+        },
+    }
+    schemas["VlanEntityProposal"] = {
+        "type": "object",
+        "required": ["vlan_id", "name", "device", "source", "observed_at", "reason"],
+        "properties": {
+            "vlan_id": {"type": "integer", "minimum": 1, "maximum": 4094},
+            "name": {"type": "string", "minLength": 1, "maxLength": 128},
+            "device": {"type": "string", "minLength": 1, "maxLength": 128},
+            "if_index": {"type": "integer", "minimum": 1, "maximum": 2147483647, "nullable": True},
+            "if_name": {"type": "string", "maxLength": 255},
+            "source": {"type": "string", "enum": ["manual", "snmp_run", "lldp_observer"]},
+            "source_ref": {"type": "string", "maxLength": 128},
+            "observed_at": {"type": "string", "format": "date-time"},
+            "reason": {"type": "string", "minLength": 1, "maxLength": 4000},
+        },
+    }
+    schemas["VlanEntityRename"] = {
+        "type": "object",
+        "required": ["name", "reason"],
+        "properties": {
+            "name": {"type": "string", "minLength": 1, "maxLength": 128},
+            "reason": {"type": "string", "minLength": 1, "maxLength": 4000},
+        },
+    }
+    schemas["VlanEntityReason"] = {
+        "type": "object",
+        "required": ["reason"],
+        "properties": {"reason": {"type": "string", "minLength": 1, "maxLength": 4000}},
+    }
+
     schemas["LinkClaim"] = {
         **obj({
             "id": uuid, "workspace_id": uuid, "version": integer(1, 9223372036854775807),
@@ -206,9 +274,10 @@ def add_linkmap_api(contract):
             "operationId": "getLinkGraph",
             "summary": "Scoped link graph over governed claims and observed adjacency",
             "description": (
-                "Bounded (depth 1-3, default 2) traversal over governed link claims and "
-                "retained neighbor rows from discovery. Claim edges and observed edges are "
-                "never merged: each keeps its origin, source identifiers and clocks verbatim; "
+                "Bounded (depth 1-3, default 2) traversal over governed link claims, "
+                "retained neighbor rows from discovery and governed VLAN membership "
+                "entities. Claim, observed and vlan edges are never merged: each keeps "
+                "its origin, source identifiers and clocks verbatim; "
                 "claims stay claims and observations stay observations; disagreement is "
                 "represented (conflict + conflicting_ids), never resolved here. Unknown "
                 "devices return empty views: absence of edges cannot establish absence of links."
@@ -316,6 +385,110 @@ def add_linkmap_api(contract):
             "requestBody": {"required": True, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/InterfaceEntityReason"}}}},
             "responses": {
                 "200": {"description": "The retracted entity.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/InterfaceEntity"}}}},
+                "400": {"$ref": "#/components/responses/BadRequest"},
+                "403": {"$ref": "#/components/responses/Forbidden"},
+                "412": {"$ref": "#/components/responses/Conflict"},
+                "428": {"$ref": "#/components/responses/PreconditionRequired"},
+                "500": {"$ref": "#/components/responses/Internal"},
+            },
+        },
+    }
+
+    paths["/api/v1/workspaces/{ws}/vlan-entities"] = {
+        "get": {
+            "operationId": "listVlanEntities",
+            "summary": "Governed VLAN membership inventory with conflict annotation",
+            "description": (
+                "Current read authority lists at most 100 retained VLAN membership entities "
+                "(state and vlan_id filters optional) with conflict annotation computed over "
+                "active entities: the same vlan_id governed under different names surfaces "
+                "each other and is never merged or silently resolved. Absence of entities "
+                "cannot establish absence of VLANs. No network work."
+            ),
+            "tags": ["network-link-mapping"],
+            "parameters": [
+                param("state", "query", {"enum": ["active", "retracted"]}, False),
+                param("vlan_id", "query", {"type": "integer", "minimum": 1, "maximum": 4094}, False),
+            ],
+            "responses": {
+                "200": {"description": "VLAN entity list.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/VlanEntityList"}}}},
+                "400": {"$ref": "#/components/responses/BadRequest"},
+                "403": {"$ref": "#/components/responses/Forbidden"},
+                "500": {"$ref": "#/components/responses/Internal"},
+            },
+        },
+        "post": {
+            "operationId": "createVlanEntity",
+            "summary": "Publish one governed VLAN membership entity",
+            "description": (
+                "Current engineer authority records that one VLAN (vlan_id 1-4094 with a "
+                "governed name) is carried on one interface endpoint (device label plus "
+                "if_index and/or if_name), with verbatim observed_at and mandatory "
+                "provenance (manual, or a named run/observer reference). Required reason and "
+                "Idempotency-Key; same body/key returns the retained entity without "
+                "re-publishing. Conflicts with existing active entities surface on the "
+                "response. No discovery, inference or link-claim reuse."
+            ),
+            "tags": ["network-link-mapping"],
+            "parameters": [*workspace, csrf, key],
+            "requestBody": {"required": True, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/VlanEntityProposal"}}}},
+            "responses": {
+                "201": {"description": "Published entity.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/VlanEntity"}}}},
+                "400": {"$ref": "#/components/responses/BadRequest"},
+                "403": {"$ref": "#/components/responses/Forbidden"},
+                "500": {"$ref": "#/components/responses/Internal"},
+            },
+        },
+    }
+    paths["/api/v1/workspaces/{ws}/vlan-entities/{id}"] = {
+        "get": {
+            "operationId": "getVlanEntity",
+            "summary": "One governed VLAN membership entity with conflict annotation",
+            "tags": ["network-link-mapping"],
+            "parameters": [*identity],
+            "responses": {
+                "200": {"description": "The retained entity.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/VlanEntity"}}}},
+                "403": {"$ref": "#/components/responses/Forbidden"},
+                "404": {"$ref": "#/components/responses/NotFound"},
+                "500": {"$ref": "#/components/responses/Internal"},
+            },
+        },
+        "put": {
+            "operationId": "renameVlanEntity",
+            "summary": "Rename one governed VLAN membership under exact versioning",
+            "description": (
+                "Current engineer authority renames one active VLAN entity with exact "
+                "If-Match version and reason. Endpoint identity, vlan_id and provenance are "
+                "immutable; the governed name changes with a new version. The rename is "
+                "audited and conflicts are recomputed at read time."
+            ),
+            "tags": ["network-link-mapping"],
+            "parameters": [*identity, csrf, version],
+            "requestBody": {"required": True, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/VlanEntityRename"}}}},
+            "responses": {
+                "200": {"description": "The renamed entity.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/VlanEntity"}}}},
+                "400": {"$ref": "#/components/responses/BadRequest"},
+                "403": {"$ref": "#/components/responses/Forbidden"},
+                "412": {"$ref": "#/components/responses/Conflict"},
+                "428": {"$ref": "#/components/responses/PreconditionRequired"},
+                "500": {"$ref": "#/components/responses/Internal"},
+            },
+        },
+    }
+    paths["/api/v1/workspaces/{ws}/vlan-entities/{id}/retract"] = {
+        "post": {
+            "operationId": "retractVlanEntity",
+            "summary": "Retract one governed VLAN membership entity",
+            "description": (
+                "Current engineer authority retracts one active entity with exact If-Match "
+                "version and reason. Retraction resolves conflicts the entity took part in; "
+                "retracted entities are retained as provenance history and never deleted."
+            ),
+            "tags": ["network-link-mapping"],
+            "parameters": [*identity, csrf, version],
+            "requestBody": {"required": True, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/VlanEntityReason"}}}},
+            "responses": {
+                "200": {"description": "The retracted entity.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/VlanEntity"}}}},
                 "400": {"$ref": "#/components/responses/BadRequest"},
                 "403": {"$ref": "#/components/responses/Forbidden"},
                 "412": {"$ref": "#/components/responses/Conflict"},
