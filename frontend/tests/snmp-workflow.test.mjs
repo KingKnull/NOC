@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { loadUI } from "./support/load-ui.mjs";
 
-const ui = await loadUI("export { snmpPlanCurrent, snmpRunCurrent, snmpEndpointRowsCurrent, snmpCandidateListCurrent, noSecrets, SnmpEvidence, SnmpEndpointEvidence, SnmpCandidateEvidence } from './src/SnmpPanel';");
+const ui = await loadUI("export { snmpPlanCurrent, snmpRunCurrent, snmpEndpointRowsCurrent, snmpCandidateListCurrent, snmpGroupListCurrent, noSecrets, SnmpEvidence, SnmpEndpointEvidence, SnmpCandidateEvidence, SnmpGroupEvidence } from './src/SnmpPanel';");
 const workspace = "10000000-0000-4000-8000-000000000001";
 const id = (n) => `${String(n).padStart(8, "0")}-0000-4000-8000-000000000000`;
 const hash = (c) => String(c).repeat(64).slice(0, 64);
@@ -188,4 +188,53 @@ test("reconciled identity candidates validate bindings, aging and provenance", (
   reject((e) => { e.items[0].auth_passphrase = "hunter2hunter2"; });
   reject((e) => { e.items.push({ ...e.items[0], source_id: "snmp-epc-22222222222222222222222222222222" }); e.limit = 1; });
   reject((e) => { e.fresh_seconds = 86401; });
+});
+
+test("grouped endpoint evidence validates conservative presence and bindings", () => {
+  const groupEvidence = {
+    workspace_id: workspace, limit: 100, fresh_seconds: 86400,
+    limitations: "Grouped identity evidence only: stale groups cannot establish live presence; absence of groups cannot establish absence of endpoints; groups never adopt inventory.",
+    items: [
+      {
+        group_id: "snmp-epg-3ff44ee093eec6b8af8009cc2d74dd5f", physical: "00:11:22:33:44:55",
+        network_addresses: ["192.0.2.1", "192.0.2.2"], table_sources: ["arp", "fdb"],
+        bindings: [
+          { source_id: "snmp-epc-48266c0a1ab8addfbc65c2ab94180d6e", agent: "192.0.2.10:161", if_index: 10, if_name: "Gi0/1", table_sources: ["arp", "fdb"], network_addresses: ["192.0.2.1"], observed_at: "2026-11-17T10:10:20Z", oldest_evidence_at: "2026-11-17T10:10:19Z", presence: "recent" },
+          { source_id: "snmp-epc-11111111111111111111111111111111", agent: "192.0.2.10:161", if_index: 11, if_name: "Gi0/2", table_sources: ["arp"], network_addresses: ["192.0.2.2"], observed_at: "2026-11-17T10:10:18Z", oldest_evidence_at: "2026-11-17T10:10:18Z", presence: "stale" },
+        ],
+        observed_at: "2026-11-17T10:10:20Z", oldest_evidence_at: "2026-11-17T10:10:18Z",
+        presence: "recent", binding_count: 2, agent_count: 1,
+      },
+      {
+        group_id: "snmp-epg-11111111111111111111111111111111", physical: "00:11:22:33:44:56",
+        network_addresses: [], table_sources: ["arp"],
+        bindings: [
+          { source_id: "snmp-epc-22222222222222222222222222222222", agent: "192.0.2.11:161", if_index: 5, if_name: null, table_sources: ["arp"], network_addresses: ["192.0.2.9"], observed_at: "2026-11-15T10:10:20Z", oldest_evidence_at: "2026-11-15T10:10:20Z", presence: "stale" },
+        ],
+        observed_at: "2026-11-15T10:10:20Z", oldest_evidence_at: "2026-11-15T10:10:20Z",
+        presence: "stale", binding_count: 1, agent_count: 1,
+      },
+    ],
+  };
+  assert.ok(ui.snmpGroupListCurrent(groupEvidence, workspace));
+  const markup = ui.renderToStaticMarkup(ui.createElement(ui.SnmpGroupEvidence, { evidence: groupEvidence }));
+  assert.match(markup, /00:11:22:33:44:55/);
+  assert.match(markup, /cannot establish live presence/);
+  assert.match(markup, /stale groups cannot establish live presence/);
+  assert.match(markup, /<time dateTime="2026-11-15T10:10:20Z">/i);
+  assert.doesNotMatch(markup, /community|passphrase|secret|password/i);
+  const reject = (edit) => { const e = structuredClone(groupEvidence); edit(e); assert.equal(ui.snmpGroupListCurrent(e, workspace), false); };
+  reject((e) => { e.items[1].group_id = e.items[0].group_id; });
+  reject((e) => { e.items[0].presence = "live"; });
+  reject((e) => { e.items[1].presence = "recent"; }); // all-stale group must never claim recency
+  reject((e) => { e.items[1].bindings[0].presence = "recent"; }); // stale group with a recent binding is not conservative
+  reject((e) => { e.items[0].binding_count = 3; });
+  reject((e) => { e.items[0].agent_count = 2; });
+  reject((e) => { e.items[0].physical = "00:11:22:33:44"; });
+  reject((e) => { e.items[0].bindings[0].if_index = 0; });
+  reject((e) => { e.items[0].bindings[0].source_id = e.items[0].bindings[1].source_id; });
+  reject((e) => { e.items[0].bindings[0].table_sources = ["route"]; });
+  reject((e) => { e.items[0].bindings[0].community = "public"; });
+  reject((e) => { e.items[0].bindings = []; });
+  reject((e) => { e.items[0].oldest_evidence_at = "2026-11-18T10:10:20Z"; });
 });

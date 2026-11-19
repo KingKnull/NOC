@@ -437,4 +437,4 @@ td.numeric-value { font: var(--type-code); font-variant-numeric: tabular-nums; f
 .snmp-evidence dd, .detail-grid dd { font: var(--type-body); }
 .snmp-evidence dd:is(.technical-value), .snmp-evidence dd code { font: var(--type-code); }
 .sentinel-integration > summary, .discovery-integration > summary, .snmp-integration > summary { font: var(--type-component-title); }
-.snmp-limitation, .snmp-candidates-section > p, .snmp-propose > p, .snmp-plan-detail > p { line-height: var(--line-height-body); }
+.snmp-limitation, .snmp-candidates-section > p, .snmp-groups-section > p, .snmp-propose > p, .snmp-plan-detail > p { line-height: var(--line-height-body); }

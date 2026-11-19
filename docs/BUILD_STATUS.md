@@ -1,5 +1,42 @@
 # AETHER ATLAS implementation and verification status
 
+19 November 2026 (e) — NET-005 M1 IMPLEMENTED: versioned physical and
+logical link claims (ADR-044). `link_claims` (schema 35, full ledger +
+recovery bridge + SQL-level fence: provenance immutable, retracted claims
+cannot be revived, capacity 5000) records source assertions of a cable or
+circuit between exactly two interface endpoints with verbatim observed_at
+clocks and mandatory provenance. Conflicts are represented, not resolved:
+two active claims of one kind binding the same endpoint to different link
+names surface `conflict: true` with each other's ids on every read and on
+create; only explicit retraction resolves a disagreement; absence of
+claims never establishes absence of links. Governed routes:
+GET/POST /api/v1/workspaces/{ws}/link-claims (read/engineer, idempotent
+create, kind/state filters, cap 100) and POST .../link-claims/{id}/retract
+(exact If-Match + reason; retracted rows retained as provenance). OpenAPI:
+LinkClaim[Endpoint/Proposal/Reason/List]. Verification: gofmt/vet/build
+clean; dbschema 3/3 (Current=35); LinkClaim 3/3 (fail-closed validation,
+conflict semantics, publish/idempotent-replay/conflict-surface/retract
+workflow); focused Topology/History/Discovery/SNMP/Ingest/Recovery/Bridge/
+Checkpoint/Physical regression green (57s). Scoped graph queries and VLAN
+entities remain open (M2+). UNQUALIFIED for estate, production or device
+operation.
+
+19 November 2026 (d) — Grouped endpoint view UI IMPLEMENTED, completing the
+slice: SnmpGroupEvidence renders one row per physical endpoint identity
+with every interface binding (per-binding presence and verbatim
+machine-anchored clocks) and the conservative group presence (stale groups
+labelled "cannot establish live presence"), fetched from
+`GET /snmp/endpoint-groups` beside the plan snapshot under strict
+end-to-end validators (snmpGroupListCurrent enforces the conservative
+presence invariant - a group is recent exactly when at least one member
+binding is recent - plus unique identities, binding/agent counts, shaped
+MACs, prescribed table sources, ordered verbatim clocks and no secrets
+under any key). Verification: frontend tsc clean, suite 269/269 (new
+grouped-evidence test with accept/reject cases). The NET-003 continuation
+is complete end to end with its recorded boundaries; next register work is
+cable circuits and VLANs (NET-005). UNQUALIFIED for estate, production or
+device operation.
+
 19 November 2026 (c) — Grouped endpoint view IMPLEMENTED (NET-003
 continuation): `GET /snmp/endpoint-groups?fresh_seconds=N` aggregates the
 reconciled identity candidates by physical endpoint identity (pure
