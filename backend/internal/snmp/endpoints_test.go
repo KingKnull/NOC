@@ -147,3 +147,23 @@ func TestDecodeIfNamesBindsInterfaces(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestDecodeFdbPortIfIndexBindsBridgePorts(t *testing.T) {
+	rows := []Observation{
+		obsInt("1.3.6.1.2.1.17.1.4.1.2.3", 7),
+		obsInt("1.3.6.1.2.1.17.1.4.1.2.4", 9),
+	}
+	mapping, err := DecodeFdbPortIfIndex(rows)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if mapping[3] != 7 || mapping[4] != 9 {
+		t.Fatal(mapping)
+	}
+	if _, err := DecodeFdbPortIfIndex([]Observation{obsInt("1.3.6.1.2.1.17.1.4.1.2.0", 7)}); !errors.Is(err, ErrUnexpected) {
+		t.Fatal(err)
+	}
+	if _, err := DecodeFdbPortIfIndex([]Observation{obsInt("1.3.6.1.2.1.17.1.4.1.2.3", 0)}); !errors.Is(err, ErrUnexpected) {
+		t.Fatal(err)
+	}
+}
