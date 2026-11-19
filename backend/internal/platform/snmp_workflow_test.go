@@ -334,7 +334,7 @@ func snmpEnv(t *testing.T) {
 
 func snmpPlanBody(profile Object, targets []string, ref string, maxRows int) Object {
 	return Object{"name": "Approved LLDP scope", "site": "Tripoli DC", "reason": "Test-only bounded neighbor acquisition", "validity_minutes": 60,
-		"config": Object{"schema_version": 1, "targets": targets, "credential_ref": ref, "connector_id": Str(profile, "connector_id"), "profile_hash": Str(profile, "profile_hash"), "timeout_ms": 2500, "retries": 1, "budget_seconds": 30, "max_rows": maxRows, "max_response_bytes": 8192}}
+		"config": Object{"schema_version": 1, "tables": []string{"lldp"}, "targets": targets, "credential_ref": ref, "connector_id": Str(profile, "connector_id"), "profile_hash": Str(profile, "profile_hash"), "timeout_ms": 2500, "retries": 1, "budget_seconds": 30, "max_rows": maxRows, "max_response_bytes": 8192}}
 }
 
 func snmpNoSecrets(t *testing.T, label, body string) {
@@ -672,5 +672,100 @@ func TestSNMPSecretBoundsRefuseInvalidProvisioning(t *testing.T) {
 	copy.zero()
 	if copy.Credentials != nil || copy.Community != "" {
 		t.Fatal("working copy not zeroized")
+	}
+}
+
+func snmpFakeEndpoint(table, key, network, mac string, ifIndex uint32, ifName string) snmpEndpointRow {
+	return snmpEndpointRow{Table: table, SourceRowID: "snmp-" + table + "-" + key, IfIndex: ifIndex, IfName: ifName, Network: network, Physical: mac}
+}
+
+func TestSNMPWorkflowEndpointTablesPublishBindingsWithoutNeighborInvention(t *testing.T) {
+	snmpEnv(t)
+	f := newTopologyFixture(t)
+	base := "/api/v1/workspaces/" + CoreWorkspace + "/snmp"
+	planBody := snmpPlanBody(f.Profile, []string{"192.0.2.10:161"}, "test-v2c", 100)
+	planBody["name"] = "Approved endpoint scope"
+	cfg := snmpObject(t, planBody["config"])
+	cfg["tables"] = []string{"arp", "fdb"}
+	planBody["config"] = cfg
+	r := f.keyed(base+"/plans", planBody, 0, "endpoint-propose")
+	if r.Code != 201 {
+		t.Fatal(r.Code, r.Body.String())
+	}
+	plan := decodeObject(t, r)
+	reviewer := f.coverage(t)
+	restore := f.asUser(t, reviewer)
+	r = f.do("POST", base+"/plans/"+Str(plan, "id")+"/approve", Object{"reason": "Independent approval"}, Num(plan, "version"), true)
+	restore()
+	if r.Code != 200 {
+		t.Fatal(r.Code, r.Body.String())
+	}
+	plan = decodeObject(t, r)
+	f.s.collectSNMP = func(ctx context.Context, rc snmpRunConfig) snmpCollection {
+		if len(rc.Tables) != 2 || rc.Tables[0] != "arp" || rc.Tables[1] != "fdb" {
+			t.Errorf("run config tables %v", rc.Tables)
+		}
+		rows := []snmpEndpointRow{
+			snmpFakeEndpoint("arp", "10.1.192.0.2.1", "192.0.2.1", "00:11:22:33:44:55", 10, "Gi0/1"),
+			snmpFakeEndpoint("arp", "11.1.192.0.2.1", "192.0.2.1", "00:11:22:33:44:55", 11, "Gi0/2"),
+			snmpFakeEndpoint("fdb", "0.17.34.51.68.85", "", "00:11:22:33:44:55", 3, "Gi0/3"),
+		}
+		return snmpCollection{StartedAt: time.Now().UTC(), CompletedAt: time.Now().UTC(), LocalChassis: rc.LocalChassis,
+			Agents: []snmpAgentResult{{Agent: rc.Targets[0], State: "collected", Found: 3, Endpoints: rows}}}
+	}
+	r = f.keyed(base+"/plans/"+Str(plan, "id")+"/runs", Object{"reason": "endpoint collection"}, Num(plan, "version"), "run-endpoints")
+	if r.Code != 200 {
+		t.Fatal(r.Code, r.Body.String())
+	}
+	run := decodeObject(t, r)
+	snmpNoSecrets(t, "endpoint-run", r.Body.String())
+	result := snmpObject(t, run["result"])
+	if Str(run, "state") != "completed" || Num(result, "rows_acquired") != 3 || Num(result, "rows_published") != 3 || Num(result, "endpoint_rows") != 3 || result["batch"] != nil {
+		t.Fatal(run)
+	}
+	if batches, links := snmpCounts(t, f); batches != 0 || links != 0 {
+		t.Fatal("endpoint rows invented neighbor rows", batches, links)
+	}
+	if total := snmpGraphTotal(t, f); total != 0 {
+		t.Fatal("endpoint rows invented graph rows", total)
+	}
+	r = f.do("GET", base+"/runs/"+Str(run, "id")+"/endpoints", nil, 0, true)
+	if r.Code != 200 {
+		t.Fatal(r.Code, r.Body.String())
+	}
+	snmpNoSecrets(t, "endpoint-evidence", r.Body.String())
+	evidence := decodeObject(t, r)
+	items, ok := evidence["items"].([]interface{})
+	if !ok || len(items) != 3 {
+		t.Fatal(evidence)
+	}
+	seen := map[string]bool{}
+	bound := 0
+	for _, raw := range items {
+		row := snmpObject(t, raw)
+		if Str(row, "run_id") != Str(run, "id") || Str(row, "plan_id") != Str(plan, "id") || Str(row, "profile_hash") != Str(plan, "profile_hash") || Str(row, "config_hash") != Str(plan, "config_hash") || Str(row, "phys_address") != "00:11:22:33:44:55" {
+			t.Fatal(row)
+		}
+		if seen[Str(row, "source_row_id")] {
+			t.Fatal("duplicate source row", row)
+		}
+		seen[Str(row, "source_row_id")] = true
+		if Str(row, "if_name") != "" {
+			bound++
+		}
+		if row["observed_at"] == nil {
+			t.Fatal("missing observed_at", row)
+		}
+	}
+	if bound != 3 {
+		t.Fatal("interface binding missing", items)
+	}
+	if r = f.do("GET", base+"/runs/"+Str(run, "id")+"/endpoints?fresh_seconds=86400", nil, 0, true); r.Code != 200 || len(snmpObject(t, decodeObject(t, r))["items"].([]interface{})) != 3 {
+		t.Fatal("freshness filter dropped fresh rows", r.Body.String())
+	}
+	for _, bad := range []string{"fresh_seconds=0", "fresh_seconds=86401", "fresh_seconds=x"} {
+		if r = f.do("GET", base+"/runs/"+Str(run, "id")+"/endpoints?"+bad, nil, 0, true); r.Code != 400 {
+			t.Fatal(bad, r.Code, r.Body.String())
+		}
 	}
 }

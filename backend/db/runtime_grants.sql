@@ -93,5 +93,5 @@ GRANT SELECT,INSERT,UPDATE ON sentinel_fim_snapshots,sentinel_fim_baselines TO N
 REVOKE DELETE ON sentinel_fim_snapshots,sentinel_fim_baselines FROM NOC_RUNTIME_ROLE;
 GRANT SELECT,INSERT ON topology_neighbor_batches,topology_neighbor_links,topology_graph_generations TO NOC_RUNTIME_ROLE;
 REVOKE UPDATE,DELETE ON topology_neighbor_batches,topology_neighbor_links,topology_graph_generations FROM NOC_RUNTIME_ROLE;
-GRANT SELECT,INSERT,UPDATE ON snmp_plans,snmp_runs TO NOC_RUNTIME_ROLE;
-REVOKE DELETE ON snmp_plans,snmp_runs FROM NOC_RUNTIME_ROLE;
+GRANT SELECT,INSERT,UPDATE ON snmp_plans,snmp_runs,snmp_endpoint_observations TO NOC_RUNTIME_ROLE;
+REVOKE DELETE ON snmp_plans,snmp_runs,snmp_endpoint_observations FROM NOC_RUNTIME_ROLE;
