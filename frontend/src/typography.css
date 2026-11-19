@@ -443,5 +443,11 @@ td.numeric-value { font: var(--type-code); font-variant-numeric: tabular-nums; f
 .error-boundary-panel h2 { font: var(--type-section-title); }
 .error-boundary-panel p, .route-suspense { font: var(--type-body); }
 .error-boundary-panel pre, .log-query-token, .log-histogram-axis { font: var(--type-code); }
-.log-query-diagnostics, .log-histogram-header, .workspace-source-picker label { font: var(--type-secondary); }
+.log-query-diagnostics, .log-histogram-header, .workspace-source-picker label,
+.scope-pill, .login-capabilities > span, .investigation-shortcuts > span,
+.page-subtitle { font: var(--type-secondary); }
+.nav-group-label { font: var(--type-metadata); }
+.command-age, .quantity, .count-tag, .nav-count, .command-signal-count { font: var(--type-code); font-size: var(--font-size-xs); }
+.stat-card-action { font: inherit; }
+
 
