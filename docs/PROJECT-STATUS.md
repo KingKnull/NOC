@@ -509,17 +509,22 @@ Application source changes and untracked implementation work were already presen
 
 ## Active work and next executable action
 
-[NET-SNMP-002](../task.md#net-snmp-002--approved-snmp-planapprove-run-workflow-with-protected-credential-transport)
-(the approved SNMP plan/approve/run workflow with protected credential
-transport, [ADR-042](decisions/SNMP_PLAN_WORKFLOW.md)) is the active increment:
-backend workflow, schema 33, governed `topology.Batch` admission, secret-free
-API and the SnmpPanel UI are implemented with four green platform workflow
-tests (including real UDP loopback publication), green snmp engine tests and
-266 green frontend tests. Verification is PARTIAL PASS pending full-suite
-reconciliation in this environment; qualification remains UNQUALIFIED and
-independent acceptance is pending. Next executable action: continue the
-roadmap queue — ARP/FDB/interface/cable/circuit/VLAN/dependency discovery
-families and estate qualification remain queued.
+[NET-SNMP-003](../task.md#net-snmp-003--arp-and-mac-discovery-bounded-acquisition-slice)
+(ARP and MAC discovery, bounded acquisition slice under
+[ADR-043](decisions/SNMP_ARP_FDB_ACQUISITION.md)) is the active increment:
+schema 34's immutable `snmp_endpoint_observations` store, per-table read-only
+collection walks, endpoint-row admission beside the topology batch under one
+commit-time authority recheck, and `GET /snmp/runs/{id}/endpoints` immutable
+evidence with a bounded freshness filter are implemented across commits
+`4037743` and `7fd6bc8`, with the SnmpPanel fact-family selection, endpoint
+evidence validators and the OpenAPI contract in this increment. Five platform
+workflow tests, the engine decode suite, the focused topology/discovery
+regression and 267 frontend tests are green. Verification is PARTIAL PASS;
+qualification remains UNQUALIFIED and independent acceptance is pending. Next
+executable action: the NET-003 reconciliation join (approved ARP/FDB
+observations with aging and multi-interface ambiguity; stale entries cannot
+establish live presence) with identity-candidate routing, then endpoint
+groups, cable circuits, VLANs, dependency discovery and estate qualification.
 
 [Approved configuration recovery](reports/SENTINEL-APPROVED-CONFIGURATION.md)
 now completes ADR-028's component increment: signed native responses, online
