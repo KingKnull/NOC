@@ -2730,9 +2730,21 @@ collector configurations were not changed. AI features remain retired by ADR-011
   about gitignored `artifacts/` references instead of aborting; `--check`
   passes for 311 rows. Scope only - no collector, adapter or correlation
   implemented.
-- Next action: dependency discovery and estate qualification, then the
-  TEL-023/TEL-024 implementation increments (osquery freshness/absence
-  semantics first; Zeek live sensor enrollment and script-set governance).
+- TEL-023 M1 (17 November 2026): governed osquery evidence contract
+  IMPLEMENTED (schema 38 `osquery_packs`/`osquery_hosts`/`osquery_runs`;
+  nine `/osquery` routes; immutable pack revisions with declared columns and
+  freshness windows and explicit supersession; exact host enrollments with
+  terminal revocation; append-only runs bound to revision + definition hash;
+  posture keeping value/missing/error/absent distinct with per-answer
+  freshness, expiry and column drift; `never_reported` instead of an implied
+  healthy host; internal/osquery 6/6, platform workflow 1/1, live migration
+  chain 38, nine DDL fences verified against PostgreSQL 17.11, contract
+  255 schemas/220 paths). Half of TEL-023 remains: agent/transport,
+  scheduled execution, differential semantics and host-state projection.
+- Next action: dependency discovery and estate qualification, then TEL-024
+  Zeek live sensor enrollment and script-set governance (per ADR-045), and
+  the TEL-023 remaining halves (agent transport, scheduled execution,
+  differential/removal semantics, host-state projection).
 
 ### DEV-BUILD-001 — development Go scratch filesystem — 17 November 2026
 

@@ -8591,20 +8591,21 @@
     {
       "id": "TEL-023",
       "feature": "osquery endpoint inventory and posture telemetry",
-      "implementation": "missing",
+      "implementation": "partial",
       "priority": "P1",
       "milestone": "v1",
       "complexity": "L",
-      "missing_functionality": "No osquery integration exists anywhere in the product: no scheduled-query definitions, no result adapter, no enrollment or TLS/CA handling, no host-state projection and no freshness/absence semantics for a host that stops reporting.",
+      "missing_functionality": "The governed evidence contract is implemented: immutable reviewed pack revisions with declared columns and freshness windows, deliberate exact host enrollments, append-only runs bound to the exact revision and definition hash, and posture that keeps value/missing/error/absent distinct with per-answer freshness. No osquery agent, TLS/CA enrollment transport, scheduled execution, differential/removal semantics or host-state projection exists, so nothing is collected from a real host yet.",
       "acceptance_criteria": "Collect declared osquery queries from enrolled hosts into scope-isolated, provenance-carrying records with explicit result freshness, schema/column drift and collection-loss evidence; never treat a missing row as proof that a host lacks a fact.",
       "data_requirement": "Query packs with immutable revisions, host enrollment identity, per-run receipts, result schemas and per-query freshness/absence state.",
       "functional_domain": "D. Collectors, telemetry and data reliability",
       "engine": "Monitoring",
       "qualification": "unqualified",
       "architectural_gap": false,
-      "gap_kind": "missing_feature",
+      "gap_kind": "partial_implementation",
       "gap_kinds": [
-        "missing_feature"
+        "partial_implementation",
+        "unqualified_feature"
       ],
       "technical_dependencies": [
         "Approved Telegraf configuration and per-resource binding",
@@ -8740,7 +8741,7 @@
         "tests/integration/test_telemetry_workload_cli.py",
         "artifacts/verification/telemetry-workload-021.json"
       ],
-      "implementation_evidence_note": "No implementation is claimed for this feature; references describe requirements and related foundations.",
+      "implementation_evidence_note": "Source and test references establish the named foundation only; installed acceptance is unproven.",
       "evidence_required_to_complete": [
         "Exact supported installation/device/protocol versions, configuration and named executor/reviewer.",
         "A reproducible trace proving this feature's acceptance criterion: Collect declared osquery queries from enrolled hosts into scope-isolated, provenance-carrying records with explicit result freshness, schema/column drift and collection-loss evidence; never treat a missing row as proof that a host lacks a fact.",

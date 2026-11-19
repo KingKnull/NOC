@@ -4,7 +4,7 @@ Initial catalogue source review: 2026-11-05; latest catalogue update: 2026-11-17
 
 Consolidated inventory of the supplied enterprise gap audit, current source implementations, original F-001–F-045 requirements and AC-01–AC-44 release gates. Optional expansions remain explicit; no production capability or vendor compatibility is certified.
 
-This register contains **311 features**: 59 implemented foundations, 81 partial implementations and 171 missing features. All remain unqualified for their full declared release scope. Architectural gaps are an additional classification, not a fourth mutually exclusive implementation state.
+This register contains **311 features**: 59 implemented foundations, 82 partial implementations and 170 missing features. All remain unqualified for their full declared release scope. Architectural gaps are an additional classification, not a fourth mutually exclusive implementation state.
 
 The [complete JSON](feature-register/enterprise-feature-gap-register.v1.json) and [CSV](feature-register/enterprise-feature-gap-register.v1.csv) contain every requested field for every row: dependencies, security, API/database work, acceptance, milestone, complexity, competitive reference and completion evidence. The [catalogue](feature-register/catalogue.json) is the editable source; regenerate with `python3 scripts/generate-feature-register.py` and verify with `python3 scripts/generate-feature-register.py --check`. The [current validation record](../artifacts/verification/telemetry-workload-021.json) records artifact identities and the limits of these checks. The [initial 5 November validation](../artifacts/verification/enterprise-feature-register-020.json) remains historical evidence for that catalogue snapshot.
 
@@ -63,7 +63,7 @@ Counts include the operating-assurance and qualification activities retained in 
 | Engine | Implemented foundations | Partial | Missing | Total | Architectural gaps |
 | --- | --- | --- | --- | --- | --- |
 | Discovery | 3 | 5 | 14 | 22 | 4 |
-| Monitoring | 14 | 17 | 55 | 86 | 3 |
+| Monitoring | 14 | 18 | 54 | 86 | 3 |
 | Intelligence | 2 | 8 | 30 | 40 | 5 |
 | Operations | 30 | 20 | 50 | 100 | 4 |
 | Trust | 10 | 31 | 22 | 63 | 0 |
@@ -179,7 +179,7 @@ The [current project gap audit](../docs/PROJECT_GAP_AUDIT.md) is the decision vi
 | TEL-020 | Telemetry backlog recovery throughput | partial | Accepted-source freshness, native replay/repair/backout and opt-in storage resume remain distinct from measured oldest queued age. An offline declared model now subtracts ongoing arrivals from successful recovery service and exports conditional drain estimates or explicit non-drain constraints. Postbackout reconciliation/source renewal, custody/holds, duplicate/rejected handling and measured live outage/drain/recovery remain incomplete. | P0 / Production | L |
 | TEL-021 | Duplicate, delayed and out-of-order telemetry | partial | Detector tests exist; full producer/store replay contract remains unqualified. | P0 / Pilot | M |
 | TEL-022 | Retained device check evidence history | implemented | Retained accepting-definition history exists; installed provenance/retention/browser/storage qualification remains open. | P0 / Pilot | M |
-| TEL-023 | osquery endpoint inventory and posture telemetry | missing | No osquery integration exists anywhere in the product: no scheduled-query definitions, no result adapter, no enrollment or TLS/CA handling, no host-state projection and no freshness/absence semantics for a host that stops reporting. | P1 / v1 | L |
+| TEL-023 | osquery endpoint inventory and posture telemetry | partial | The governed evidence contract is implemented: immutable reviewed pack revisions with declared columns and freshness windows, deliberate exact host enrollments, append-only runs bound to the exact revision and definition hash, and posture that keeps value/missing/error/absent distinct with per-answer freshness. No osquery agent, TLS/CA enrollment transport, scheduled execution, differential/removal semantics or host-state projection exists, so nothing is collected from a real host yet. | P1 / v1 | L |
 | TEL-024 | Zeek network session metadata integration | partial | A pinned offline Zeek 9.0.1 pilot extracts allowlisted connection/DNS/TLS/notice metadata and the application accepts zeek sources with validated profiles, bounded metadata projection and network source/finding routes. There is no live sensor enrollment, no reviewed script inventory with immutable revisions, no replay/namespace-safe UID handling across runs, no periodic in-progress session observations and no per-sensor loss/lag accounting. | P1 / v1 | L |
 
 ### E1. Deterministic detection and alert policy

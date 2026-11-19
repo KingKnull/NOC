@@ -8,7 +8,7 @@ Source: [project gap audit](docs/PROJECT_GAP_AUDIT.md), [complete feature regist
 
 ## Backlog
 
-The register contains 311 capabilities: 171 missing, 81 partial and 59 implemented foundations (TEL-023 osquery and TEL-024 Zeek added 17 November 2026; both are queue tasks, not foundations). The implementation queue below contains 252 tasks. The final queue contains 59 foundations that still need their declared acceptance evidence. No task is marked complete merely because related code or a fixture exists.
+The register contains 311 capabilities: 170 missing, 82 partial and 59 implemented foundations (TEL-023 osquery and TEL-024 Zeek added 17 November 2026; both are queue tasks, not foundations). The implementation queue below contains 252 tasks. The final queue contains 59 foundations that still need their declared acceptance evidence. No task is marked complete merely because related code or a fixture exists.
 
 | Priority | Implementation tasks | Foundation qualification tasks |
 | --- | ---: | ---: |
@@ -1209,9 +1209,11 @@ Existing increments to verify before implementation: counter rates (DET-008) alr
 
   Prerequisites: TEL-008, SEC-018
 
-- [ ] **TEL-023 — osquery endpoint inventory and posture telemetry** · missing · v1 · effort L
+- [ ] **TEL-023 — osquery endpoint inventory and posture telemetry** · partial · v1 · effort L
 
-  Build: No osquery integration exists anywhere in the product - no scheduled-query definitions, no result adapter, no enrollment or TLS/CA handling, no host-state projection and no freshness/absence semantics for a host that stops reporting.
+  Build: The evidence contract is implemented (schema 38 `osquery_packs`/`osquery_hosts`/`osquery_runs`, nine governed routes and reconciled posture); no osquery agent, TLS/CA enrollment transport or host-state projection exists, so nothing is collected from a real host yet.
+
+  Build note (17 November 2026): M1 IMPLEMENTED - immutable reviewed pack revisions (1-32 read-only statements with declared columns, intervals and freshness windows; a new revision must name its predecessor and keep the query ids, and definitions are immutable at the SQL fence), deliberate exact host enrollments (unique `host_key`, immutable identity, revocation terminal, never deleted), and append-only runs bound to the exact revision and definition hash. Four states stay distinct and are served by `GET /osquery/hosts/{id}/posture`: `value` (rows with schema-clean columns, the only "answered" observation), `missing` (the query ran and matched nothing), `error` (the query failed) and `absent` (the revision asked but the host did not report) - none of which establishes that a host lacks a fact. Freshness and expiry derive from the verbatim finish clock and the declared window; a future clock is never fresh. Column drift names `missing:<column>`/`undeclared:<column>` and is never silently reshaped. A host that never reported is `never_reported`, never healthy. Remaining: agent/transport, TLS+CA enrollment, scheduled execution, differential/removal semantics, host-state projection and installed evidence.
 
   Acceptance: Collect declared osquery queries from enrolled hosts into scope-isolated, provenance-carrying records with explicit result freshness, schema/column drift and collection-loss evidence; never treat a missing row as proof that a host lacks a fact.
 

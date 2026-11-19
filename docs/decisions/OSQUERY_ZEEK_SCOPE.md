@@ -76,3 +76,36 @@ TAP/SPAN boundary, produces absence that is not evidence of absence.
   what it measured.
 - osquery work starts from zero and must prove freshness/absence semantics
   before any posture claim is made.
+
+## Implementation record
+
+### TEL-023 M1 — governed osquery evidence contract (17 November 2026)
+
+The evidence layer of this decision is IMPLEMENTED; collection from a real host is not.
+
+- Schema 38 adds three append-only registries: `osquery_packs` (immutable
+  reviewed revisions), `osquery_hosts` (exact enrollments, unique `host_key`),
+  `osquery_runs` (host submissions bound to a revision and definition hash).
+  SQL fences reject definition edits, host identity edits, revival of
+  superseded packs or revoked hosts, deletion of any of the three, and any
+  change or deletion of a retained run.
+- Nine governed routes under `/api/v1/workspaces/{ws}/osquery`: pack list,
+  create and get, withdrawal by supersede, host list, enroll and get,
+  revocation, reconciled posture, and run list, retain and get.
+- Four evidence states are kept distinct — `value` (schema-clean rows, the only
+  `answered` observation), `missing` (ran, matched nothing), `error` (failed)
+  and `absent` (declared by the revision, not reported) — and each answer
+  carries its own freshness, expiry, row count, truncation flag and column
+  drift (`missing:<column>` / `undeclared:<column>`).
+- A host that never reported is `never_reported`; a future source clock is never
+  fresh. Neither is a health or posture verdict.
+- Verification: package 6/6 (validation, four-state reconciliation, revision
+  round-trip and drift), platform workflow 1/1, migration chain applies live
+  through 38 on PostgreSQL 17.11, nine fence behaviours confirmed against real
+  PostgreSQL, contract regenerated (255 schemas / 220 paths, no unresolved
+  refs), full regression unchanged apart from the three known environmental
+  sentinel/fixture failures.
+
+Still open for TEL-023: the agent and its TLS/CA enrollment transport,
+scheduled execution, differential/removal semantics, host-state projection and
+installed evidence with real hosts.

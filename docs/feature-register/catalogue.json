@@ -1288,11 +1288,11 @@
         [
           "TEL-023",
           "osquery endpoint inventory and posture telemetry",
-          "missing",
+          "partial",
           "P1",
           "v1",
           "L",
-          "No osquery integration exists anywhere in the product: no scheduled-query definitions, no result adapter, no enrollment or TLS/CA handling, no host-state projection and no freshness/absence semantics for a host that stops reporting.",
+          "The governed evidence contract is implemented: immutable reviewed pack revisions with declared columns and freshness windows, deliberate exact host enrollments, append-only runs bound to the exact revision and definition hash, and posture that keeps value/missing/error/absent distinct with per-answer freshness. No osquery agent, TLS/CA enrollment transport, scheduled execution, differential/removal semantics or host-state projection exists, so nothing is collected from a real host yet.",
           "Collect declared osquery queries from enrolled hosts into scope-isolated, provenance-carrying records with explicit result freshness, schema/column drift and collection-loss evidence; never treat a missing row as proof that a host lacks a fact.",
           "Query packs with immutable revisions, host enrollment identity, per-run receipts, result schemas and per-query freshness/absence state."
         ],

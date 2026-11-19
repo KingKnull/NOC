@@ -524,9 +524,11 @@ qualification remains UNQUALIFIED and independent acceptance is pending. Next
 executable action: NET-005 v1 scope is complete (M1 link claims, M2 scoped
   graph, M2b interface inventory, M3 VLAN membership entities with the native
   `vlan` graph origin - all with represented conflicts and provenance); next
-  is dependency discovery and estate qualification, then the TEL-023 (osquery)
-  and TEL-024 (Zeek) implementation increments defined by ADR-045, on top of
-  the completed NET-003
+  is dependency discovery and estate qualification, then the remaining TEL-023
+  halves (agent transport, scheduled execution, differential/removal semantics,
+  host-state projection — the governed evidence contract M1 is implemented) and
+  TEL-024 Zeek live sensor enrollment with script-set governance per ADR-045,
+  on top of the completed NET-003
   (acquisition, reconciliation, routing and the grouped endpoint view with
   conservative group presence and verbatim clocks)
 reconciliation and routing (`backend/internal/endpoint` join, GET

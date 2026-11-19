@@ -35,7 +35,7 @@ func (s *Server) registerDiscoveryRoutes() {
 // records workflow: native discovery, the approved SNMP workflow and link
 // claims (ADR-044).
 func discoveryTable(table string) bool {
-	return table == "discovery_plans" || table == "discovery_runs" || table == "snmp_plans" || table == "snmp_runs" || table == "link_claims" || table == "interface_entities" || table == "vlan_entities"
+	return table == "discovery_plans" || table == "discovery_runs" || table == "snmp_plans" || table == "snmp_runs" || table == "link_claims" || table == "interface_entities" || table == "vlan_entities" || table == "osquery_packs" || table == "osquery_hosts" || table == "osquery_runs"
 }
 
 func (t *Tx) discoveryGet(ctx context.Context, table, id string) (Object, error) {

@@ -1,5 +1,38 @@
 # AETHER ATLAS implementation and verification status
 
+17 November 2026 (h) — TEL-023 M1 IMPLEMENTED: governed osquery evidence
+contract (ADR-045). Schema 38 adds `osquery_packs` (immutable reviewed
+revisions: 1-32 single read-only statements with declared result columns,
+intervals and freshness windows; a new revision of a pack name must name its
+active predecessor and keep the query ids, and definitions are immutable at
+the SQL fence), `osquery_hosts` (deliberate exact enrollments with unique
+`host_key`, immutable identity, terminal revocation) and `osquery_runs`
+(append-only host submissions bound to the exact revision and definition
+hash). Nine governed routes under `/osquery`: pack list/create/get,
+withdrawal by supersede, host list/enroll/get, revocation, reconciled
+posture, and run list/retain/get. Four evidence states stay distinct —
+`value` (schema-clean rows, the only `answered` observation), `missing`
+(ran, matched nothing), `error` (failed) and `absent` (declared, not
+reported) — each with its own freshness, expiry, row count, truncation flag
+and column drift (`missing:<column>`/`undeclared:<column>`). A host that
+never reported is `never_reported`, never healthy; a future source clock is
+never fresh; a result naming a query the revision never asked is rejected
+whole, so a host cannot extend what it was asked. Verification: package 6/6,
+platform workflow 1/1 (publish/idempotent replay/silent-supersession
+refusal/enroll/run/absent-and-error posture/withdrawal/revocation),
+migration chain applied live through 38 on PostgreSQL 17.11, nine DDL fence
+behaviours confirmed against real PostgreSQL (immutable definitions and host
+identity, unique host key, whitespace key refused, append-only runs, no
+deletion of packs/hosts/runs, supersede and revoke terminal), contract
+regenerated to 255 schemas / 220 paths with no unresolved refs, and the full
+`go test ./...` run leaves only the three known environmental
+sentinel/fixture failures. OpenAPI: OsqueryPack[Proposal/List],
+OsqueryHost[Proposal/List], OsqueryRun[Proposal/List], OsqueryRunQuery,
+OsqueryObservation, OsqueryPosture, OsqueryReason. Still open: the agent and
+TLS/CA enrollment transport, scheduled execution, differential/removal
+semantics, host-state projection and installed evidence with real hosts.
+UNQUALIFIED for estate, production or device operation.
+
 17 November 2026 (g) — osquery and Zeek added to the roadmap (ADR-045):
 two evidence producers the register never named. TEL-023 (osquery host
 endpoint inventory and posture telemetry) is MISSING — there was no osquery
