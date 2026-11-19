@@ -69,7 +69,11 @@ continuation work; nothing here approves those outcomes.
    that slice. **M1 of this slice is implemented** (`backend/internal/endpoint`):
    the pure deterministic join (binding-identity candidates, ambiguity groups,
    verbatim evidence clocks, recent/stale presence bounded by the caller's
-   window, fail-closed validation) with five green unit tests. The workflow
-   route and identity-candidate routing into inventory review remain open.
+   window, fail-closed validation) with green unit tests. **The workflow
+   slice is implemented**: evidence rows carry the reporting agent whose
+   table namespace binds the source index ((agent, source row) row identity),
+   and `GET /snmp/endpoint-candidates` serves the workspace reconciliation
+   with `fresh_seconds` presence classification (aging visible; stale served
+   as stale). Identity-candidate routing into inventory review remains open.
 2. **Estate qualification** — nothing here approves vendor estate, device or
    production operation.

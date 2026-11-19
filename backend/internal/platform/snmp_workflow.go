@@ -20,6 +20,7 @@ import (
 	"strings"
 	"time"
 
+	"noc.local/platform/internal/endpoint"
 	"noc.local/platform/internal/evidence"
 	"noc.local/platform/internal/snmp"
 	"noc.local/platform/internal/topology"
@@ -246,6 +247,7 @@ func (s *Server) registerSnmpRoutes() {
 	s.mux.HandleFunc("POST /api/v1/workspaces/{ws}/snmp/plans/{id}/runs", s.snmpRun)
 	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/snmp/runs/{id}", s.snmpRunRead)
 	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/snmp/runs/{id}/endpoints", s.snmpRunEndpoints)
+	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/snmp/endpoint-candidates", s.snmpEndpointCandidates)
 }
 
 // snmpCredentials lists provisioned references and kinds only. Secret
@@ -573,10 +575,13 @@ func (t *Tx) snmpRunAuthority(ctx context.Context, p Principal, plan, run Object
 // source table's port index (ARP: ifIndex; FDB: bridge port number). IfName
 // is the resolved interface name when the binding chain resolves; it is left
 // empty rather than invented. Multi-interface ambiguity is preserved: the
-// same physical address behind several indexes stays several rows.
+// same physical address behind several indexes stays several rows. Agent is
+// the reporting agent target whose table namespace binds IfIndex; the pair
+// (Agent, SourceRowID) identifies one source row.
 type snmpEndpointRow struct {
 	Table       string
 	SourceRowID string
+	Agent       string
 	IfIndex     uint32
 	IfName      string
 	Network     string
@@ -812,6 +817,113 @@ func walkAgent(ctx context.Context, rc snmpRunConfig, agent string) (agentWalk, 
 	return out, nil
 }
 
+// snmpEndpointWorkspaceRows returns the retained endpoint evidence rows of
+// the whole workspace (bounded by the migration fence's 5000-row cap).
+func (t *Tx) snmpEndpointWorkspaceRows(ctx context.Context) ([]Object, error) {
+	if t.sql != nil {
+		return t.topologyQueryRows(ctx, "SELECT data FROM snmp_endpoint_observations WHERE workspace_id=$1 ORDER BY id LIMIT 5001", t.WS)
+	}
+	out := []Object{}
+	for _, row := range t.mem.Rows[t.WS]["snmp_endpoint_observations"] {
+		out = append(out, Clone(row))
+	}
+	sort.Slice(out, func(i, j int) bool { return Str(out[i], "id") < Str(out[j], "id") })
+	return out, nil
+}
+
+// snmpEndpointCandidates reconciles the workspace's retained ARP/FDB
+// endpoint observations into identity candidates with aging and preserved
+// multi-interface ambiguity. Bindings join only within one agent's table
+// namespace; a shared physical address stays an explicit ambiguity group
+// across interfaces and agents. Candidates are identity evidence only:
+// stale rows cannot establish live presence, absence of candidates cannot
+// establish absence of endpoints, and nothing here adopts inventory.
+func (s *Server) snmpEndpointCandidates(w http.ResponseWriter, r *http.Request) {
+	p, m, ok := s.scope(w, r, "read")
+	if !ok {
+		return
+	}
+	fresh := 86400
+	if raw := r.URL.Query().Get("fresh_seconds"); raw != "" {
+		v, err := strconv.Atoi(raw)
+		if err != nil || v < 1 || v > 86400 {
+			snmpFailure(w, errSNMPInput)
+			return
+		}
+		fresh = v
+	}
+	var out Object
+	err := s.Store.With(r.Context(), m.ID, func(t *Tx) error {
+		if _, err := t.discoveryAuthority(r.Context(), p, nil, "read"); err != nil {
+			return err
+		}
+		rows, err := t.snmpEndpointWorkspaceRows(r.Context())
+		if err != nil {
+			return err
+		}
+		observations := make([]endpoint.Observation, 0, len(rows))
+		for _, row := range rows {
+			agent, _ := row["agent"].(string)
+			ifName := ""
+			if row["if_name"] != nil {
+				ifName = Str(row, "if_name")
+			}
+			network := ""
+			if row["network_address"] != nil {
+				network = Str(row, "network_address")
+			}
+			observedAt, err := time.Parse(time.RFC3339Nano, Str(row, "observed_at"))
+			if err != nil {
+				return err
+			}
+			observations = append(observations, endpoint.Observation{
+				TableSource: Str(row, "table_source"), SourceRowID: Str(row, "source_row_id"),
+				Agent: agent, IfIndex: int64(Num(row, "if_index")), IfName: ifName,
+				Network: network, Physical: Str(row, "phys_address"), ObservedAt: observedAt,
+				RunID: Str(row, "run_id"), PlanID: Str(row, "plan_id"), ConnectorID: Str(row, "connector_id"),
+			})
+		}
+		candidates, err := endpoint.Join(observations, t.now, time.Duration(fresh)*time.Second)
+		if err != nil {
+			return err
+		}
+		items := []Object{}
+		for _, candidate := range candidates {
+			if len(items) == 100 {
+				break
+			}
+			evidence := []Object{}
+			for _, e := range candidate.Evidence {
+				evidence = append(evidence, Object{"table_source": e.TableSource, "source_row_id": e.SourceRowID, "observed_at": Stamp(e.ObservedAt), "run_id": e.RunID, "plan_id": e.PlanID, "connector_id": e.ConnectorID})
+			}
+			var ifName any
+			if candidate.IfName != "" {
+				ifName = candidate.IfName
+			}
+			items = append(items, Object{
+				"source_id": candidate.SourceID, "physical": candidate.Physical,
+				"agent": candidate.Agent, "table_sources": candidate.TableSources,
+				"network_addresses": candidate.NetworkAddresses,
+				"if_index":          int(candidate.IfIndex), "if_name": ifName,
+				"observed_at":        Stamp(candidate.ObservedAt),
+				"oldest_evidence_at": Stamp(candidate.OldestEvidenceAt),
+				"presence":           candidate.Presence, "ambiguity_group": candidate.AmbiguityGroup,
+				"evidence": evidence,
+			})
+		}
+		out = Object{
+			"workspace_id": t.WS, "items": items, "limit": 100, "fresh_seconds": fresh,
+			"limitations": "Identity evidence only: stale candidates cannot establish live presence; absence of candidates cannot establish absence of endpoints; candidates never adopt inventory.",
+		}
+		return nil
+	})
+	if err != nil {
+		snmpFailure(w, err)
+		return
+	}
+	respond(w, 200, out)
+}
+
 func (s *Server) snmpRun(w http.ResponseWriter, r *http.Request) {
 	p, m, ok := s.scope(w, r, "engineer")
 	if !ok {
@@ -1027,6 +1139,9 @@ func snmpAssembleResult(plan Object, collection snmpCollection) (snmpRunResult, 
 	for _, agent := range collection.Agents {
 		rows := agent.Observed
 		endpoints := agent.Endpoints
+		for i := range endpoints {
+			endpoints[i].Agent = agent.Agent
+		}
 		if len(kept)+len(keptEndpoints)+len(rows) > config.MaxRows {
 			rows = rows[:max(0, config.MaxRows-len(kept)-len(keptEndpoints))]
 			truncated = true
@@ -1177,8 +1292,9 @@ func admitEndpointObservations(ctx context.Context, t *Tx, plan, run Object, obs
 			"run_id": Str(run, "id"), "plan_id": Str(plan, "id"),
 			"connector_id": Str(plan, "connector_id"), "site": Str(plan, "site"),
 			"observed_at": Stamp(observedAt), "table_source": row.Table,
-			"source_row_id": row.SourceRowID, "if_index": int(row.IfIndex),
-			"if_name": ifName, "network_address": network,
+			"source_row_id": row.SourceRowID, "agent": row.Agent,
+			"if_index": int(row.IfIndex),
+			"if_name":  ifName, "network_address": network,
 			"phys_address": row.Physical,
 			"config_hash":  Str(plan, "config_hash"), "profile_hash": Str(plan, "profile_hash"),
 		}
