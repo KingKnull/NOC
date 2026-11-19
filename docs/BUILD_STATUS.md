@@ -1,5 +1,20 @@
 # AETHER ATLAS implementation and verification status
 
+17 November 2026 — NET-003 reconciliation join M1: the pure deterministic
+join over approved ARP/FDB observations is IMPLEMENTED in
+`backend/internal/endpoint` with settled semantics recorded in ADR-043
+(binding-identity candidates; multi-interface ambiguity preserved as
+distinct candidates in one ambiguity group; verbatim evidence clocks;
+presence "recent" only inside the caller's freshness window, "stale"
+otherwise — stale entries cannot establish live presence; fail-closed
+validation). Five unit tests green; gofmt/vet/build clean; focused platform
+regression green; frontend 267/267. Also re-landed the NET-SNMP-003 M3
+UI/contract increment lost with the prior branch's unpushed commits (PR #11)
+and re-verified the full backend matrix in the rebuilt environment (TestSNMP
+5/5, 34/34 go.sum hash checks). The workflow evidence route and
+identity-candidate routing into inventory review remain open. UNQUALIFIED
+for estate, production or device operation.
+
 17 November 2026 — NET-SNMP-003 ARP/FDB endpoint acquisition: M1 engine and
 M2 workflow/store IMPLEMENTED (commits 4037743, 7fd6bc8); M3 UI/contract
 implemented with this entry. Bounded acquisition slice under ADR-043; the

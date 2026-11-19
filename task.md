@@ -2656,9 +2656,16 @@ collector configurations were not changed. AI features remain retired by ADR-011
   `backend/internal/snmp/endpoints_test.go`,
   `backend/internal/platform/snmp_workflow_test.go` and
   `frontend/tests/snmp-workflow.test.mjs`.
-- Next action: NET-003 reconciliation join (approved ARP/FDB observations with
-  aging and multi-interface ambiguity; stale entries cannot establish live
-  presence) with identity-candidate routing; then endpoint groups, cable
+- Reconciliation join (NET-003 continuation, 17 November 2026): M1
+  IMPLEMENTED — pure deterministic join in `backend/internal/endpoint`
+  (binding-identity candidates with ambiguity groups, verbatim evidence
+  clocks, recent/stale presence bounded by the caller's freshness window,
+  fail-closed validation; five green unit tests; semantics recorded in
+  ADR-043). Workflow route and identity-candidate routing into inventory
+  review remain open.
+- Next action: NET-003 reconciliation workflow slice (evidence route +
+  identity-candidate routing with aging and multi-interface ambiguity; stale
+  entries cannot establish live presence); then endpoint groups, cable
   circuits, VLANs, dependency discovery and estate qualification.
 
 ### DEV-BUILD-001 — development Go scratch filesystem — 17 November 2026

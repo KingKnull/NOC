@@ -66,6 +66,10 @@ continuation work; nothing here approves those outcomes.
    aging and multi-interface ambiguity into endpoint records behind its own
    capability, plan and approval; stale rows must not establish live presence;
    inventory identity-candidate routing for non-LLDP rows stays unmodified until
-   that slice.
+   that slice. **M1 of this slice is implemented** (`backend/internal/endpoint`):
+   the pure deterministic join (binding-identity candidates, ambiguity groups,
+   verbatim evidence clocks, recent/stale presence bounded by the caller's
+   window, fail-closed validation) with five green unit tests. The workflow
+   route and identity-candidate routing into inventory review remain open.
 2. **Estate qualification** — nothing here approves vendor estate, device or
    production operation.
