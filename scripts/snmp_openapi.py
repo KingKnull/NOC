@@ -1,0 +1,120 @@
+"""Governed SNMP plan/approve/run workflow API for read-only LLDP neighbor evidence.
+
+Secrets never appear in this contract: credential material is provisioned
+operationally (NOC_SNMP_CREDENTIALS[_FILE]) and only a credential reference and
+its public kind are exchanged or stored. Remote neighbor rows are admitted only
+as ordinary topology.Batch records through the governed pipeline.
+"""
+
+
+def add_snmp_api(contract):
+    paths, schemas = contract["paths"], contract["components"]["schemas"]
+    ref = lambda name: {"$ref": "#/components/schemas/" + name}
+    uuid = {"type": "string", "format": "uuid"}
+    clock = {"type": "string", "format": "date-time"}
+    digest = {"type": "string", "pattern": "^[a-f0-9]{64}$"}
+    text = lambda maximum: {"type": "string", "minLength": 1, "maxLength": maximum}
+    integer = lambda low, high: {"type": "integer", "minimum": low, "maximum": high}
+    array = lambda schema, maximum, minimum=0: {"type": "array", "minItems": minimum, "maxItems": maximum, "items": schema}
+    obj = lambda properties, required=None, extra=False: {"type": "object", "additionalProperties": extra, "required": list(properties) if required is None else required, "properties": properties}
+
+    schemas["SnmpConfig"] = {
+        **obj({
+            "schema_version": {"const": 1},
+            "targets": {**array(text(64), 4, 1), "uniqueItems": True},
+            "credential_ref": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,31}$"},
+            "connector_id": uuid,
+            "profile_hash": digest,
+            "timeout_ms": integer(100, 5000),
+            "retries": integer(0, 1),
+            "budget_seconds": integer(1, 60),
+            "max_rows": integer(1, 100),
+            "max_response_bytes": integer(512, 65535),
+        }),
+        "description": "Read-only LLDP neighbor collection. Targets are literal IP:port endpoints (port optional, default 161); hostnames, zones, IPv4-mapped IPv6, unspecified, multicast and duplicates are rejected. The credential_ref names an operator-provisioned NOC_SNMP_CREDENTIALS profile; secret material is never accepted here. connector_id/profile_hash pin the governed topology destination whose LocalChassis identifies the observer. One response budget per agent: at most max_rows contract-valid rows overall and max_response_bytes per response; the retained result states rows_expected/rows_acquired/rows_published and an explicit truncation_reason when cut. Only GET/GETNEXT/GETBULK are issued; SET/write PDUs are refused in both directions.",
+    }
+    schemas["SnmpProposal"] = obj({"name": text(128), "site": text(128), "reason": text(512), "validity_minutes": integer(1, 1440), "config": ref("SnmpConfig")})
+    schemas["SnmpReason"] = obj({"reason": text(512)})
+    plan = {
+        "id": uuid, "workspace_id": uuid, "version": integer(1, 9223372036854775807),
+        "schema_version": {"const": 1}, "record_type": {"const": "snmp_plan"},
+        "name": text(128), "site": text(128), "reason": text(512), "config": ref("SnmpConfig"),
+        "config_hash": digest, "target_count": integer(1, 4),
+        "credential_kind": {"enum": ["v2c", "v3-authPriv"]},
+        "credential_ref": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,31}$"},
+        "profile_hash": digest, "connector_id": uuid,
+        "requested_by": uuid, "requested_at": clock,
+        "state": {"enum": ["proposed", "approved", "revoked"]},
+        "created_at": clock, "updated_at": clock,
+        "approved_by": uuid, "approved_at": clock, "expires_at": clock,
+        "review_reason": text(512), "revoked_by": uuid, "revoked_at": clock,
+        "revoke_reason": text(512), "active_run_id": uuid, "latest_run_id": uuid,
+    }
+    required_plan = [name for name in plan if name not in {"approved_by", "approved_at", "expires_at", "review_reason", "revoked_by", "revoked_at", "revoke_reason", "active_run_id", "latest_run_id"}]
+    schemas["SnmpPlan"] = {**obj(plan, required_plan, True),
+        "description": "Secret-free authority record. Config/name/reason/validity/target_count and the credential reference, connector and profile hash are immutable; changed scope requires a new plan. A different current lead/admin approves; approval sets expires_at within 1–1440 minutes and separation from requested_by is enforced. Revoked authority cannot be revived and blocks new runs. 50 retained plans per workspace; no purge operation."}
+    schemas["SnmpAgentEvidence"] = obj({
+        "agent": text(64), "state": {"enum": ["collected", "failed"]},
+        "rows": integer(0, 100), "truncated": {"type": "boolean"}, "error": text(256),
+    }, ["agent", "state", "rows", "truncated"])
+    schemas["SnmpBatchReceipt"] = {**obj({"id": uuid, "receipt": digest, "profile_hash": digest, "connector_id": uuid}),
+        "description": "The ordinary topology.Batch admission receipt: profile-hash and binding verified through the governed pipeline with idempotent retention and topology generation publication. No invented links or health."}
+    schemas["SnmpResult"] = {
+        **obj({
+            "state": {"enum": ["completed", "completed_truncated", "authorization_changed", "failed"]},
+            "started_at": clock, "completed_at": clock,
+            "rows_expected": integer(0, 100), "rows_acquired": integer(0, 100), "rows_published": integer(0, 100),
+            "truncation_reason": {"const": "max_rows"},
+            "agents": array(ref("SnmpAgentEvidence"), 4, 1),
+            "batch": ref("SnmpBatchReceipt"),
+        }, ["state", "started_at", "completed_at", "rows_expected", "rows_acquired", "rows_published", "agents"]),
+        "description": "Actual outcome only: rows_acquired equals the sum of agent rows; completed publishes every acquired row, completed_truncated publishes max_rows rows with truncation_reason=max_rows, and failed/authorization_changed publish zero rows and carry no batch. Partial agent failures are preserved. No discovery beyond LLDP neighbor identity; no absence, health or coverage claims."}
+    run = {
+        "id": uuid, "workspace_id": uuid, "version": integer(1, 9223372036854775807),
+        "schema_version": {"const": 1}, "record_type": {"const": "snmp_run"},
+        "plan_id": uuid, "site": text(128), "config_hash": digest,
+        "connector_id": uuid, "profile_hash": digest, "plan_version": integer(1, 9223372036854775807),
+        "requested_by": uuid, "actor": text(128), "reason": text(512),
+        "requested_at": clock, "lease_until": clock,
+        "state": {"enum": ["running", "completed", "completed_truncated", "authorization_changed", "failed"]},
+        "completed_at": clock, "result": ref("SnmpResult"),
+    }
+    schemas["SnmpRun"] = {**obj(run, [name for name in run if name not in {"completed_at", "result"}], True),
+        "description": "One active bounded run per plan with a retained 60-second lease. Authority (state, expiry, version, connector/profile, binding, lease) is rechecked at start and before admission; mid-run revocation becomes authorization_changed with zero publication. Completed evidence is immutable; 100 retained runs per plan. Same Idempotency-Key returns the original retained run without recollecting."}
+    schemas["SnmpCredential"] = {**obj({"credential_ref": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,31}$"}, "credential_kind": {"enum": ["v2c", "v3-authPriv"]}}),
+        "description": "Provisioned reference and public kind only. Secret material is never returned."}
+    schemas["SnmpCredentialList"] = obj({"credentials": array(ref("SnmpCredential"), 16)})
+    schemas["SnmpPlanList"] = obj({"workspace_id": uuid, "items": array(ref("SnmpPlan"), 50), "limit": {"const": 50}, "limitations": text(512)})
+    schemas["SnmpPlanDetail"] = obj({"plan": ref("SnmpPlan"), "runs": array(ref("SnmpRun"), 100)})
+
+    response = lambda description, schema: {"description": description, "content": {"application/json": {"schema": schema}}}
+    param = lambda name, location, schema: {"name": name, "in": location, "required": True, "schema": schema}
+    workspace = [param("ws", "path", uuid)]
+    identity = [*workspace, param("id", "path", uuid)]
+    csrf = param("X-CSRF-Token", "header", text(256))
+    key = param("Idempotency-Key", "header", text(128))
+    version = param("If-Match", "header", {"type": "string", "pattern": "^[1-9][0-9]*$"})
+
+    def operation(name, description, parameters, schema, request=None, status="200"):
+        result = {"operationId": name, "security": [{"session": []}], "description": description, "parameters": parameters,
+                  "responses": {status: response("Scoped retained result", ref(schema)), **{str(code): response(message, ref("Problem")) for code, message in [
+                      (400, "Invalid bounded plan, config or reason"), (401, "Authentication required"), (403, "Role/origin/CSRF or self-approval denial"),
+                      (404, "Unavailable under current workspace/site/audience authority"), (409, "Changed idempotency content"),
+                      (412, "Current version, approval, expiry, connector, binding or lease conflict"), (422, "Retained plan/run capacity full; prior evidence preserved"),
+                      (500, "Dependency failure; inspect retained state before repeating a collection"), (503, "Installation recovery quarantine or inactive workspace"),
+                  ]}}}
+        if request:
+            result["requestBody"] = {"required": True, "content": {"application/json": {"schema": ref(request)}}}
+        return result
+
+    base = "/api/v1/workspaces/{ws}/snmp"
+    paths[base + "/credentials"] = {"get": operation("snmpCredentials", "List at most 16 provisioned credential references and public kinds. Secrets are never returned; requests never carry them.", workspace, "SnmpCredentialList")}
+    paths[base + "/plans"] = {
+        "get": operation("snmpPlans", "List at most 50 current-authority visible retained plans; no network work.", workspace, "SnmpPlanList"),
+        "post": operation("proposeSnmpPlan", "Current engineer authority for the exact site. Immutable finite targets, credential reference, destination profile, budgets and validity. Idempotent same-body/key proposal; changed content conflicts. No packets sent.", [*workspace, csrf, key], "SnmpPlan", "SnmpProposal", "201"),
+    }
+    paths[base + "/plans/{id}"] = {"get": operation("snmpPlanDetail", "Current read authority; immutable plan plus at most 100 retained scoped runs, newest first. No network work.", identity, "SnmpPlanDetail")}
+    paths[base + "/plans/{id}/approve"] = {"post": operation("approveSnmpPlan", "A different current lead/admin approves the original proposer's still-authorized plan with an explicit review reason; exact If-Match required. Sets expires_at from validity_minutes. No packets sent.", [*identity, csrf, version], "SnmpPlan", "SnmpReason")}
+    paths[base + "/plans/{id}/revoke"] = {"post": operation("revokeSnmpPlan", "Current lead/admin revokes the plan; exact If-Match and reason required. Blocks new runs and suppresses admission of an in-flight run. Revoked authority cannot be revived.", [*identity, csrf, version], "SnmpPlan", "SnmpReason")}
+    paths[base + "/plans/{id}/runs"] = {"post": operation("runSnmpPlan", "Current engineer authority starts a synchronous bounded read-only collection under independent current approval. Required exact plan version, reason and Idempotency-Key; same body/key returns the original retained run without recollecting. Rows are admitted only as ordinary topology.Batch records through the governed pipeline with profile-hash and binding verification and idempotent receipts.", [*identity, csrf, key, version], "SnmpRun", "SnmpReason")}
+    paths[base + "/runs/{id}"] = {"get": operation("snmpRunEvidence", "Current read authority returns immutable retained evidence: per-agent outcomes, exact publication accounting and the topology batch receipt. No network work.", identity, "SnmpRun")}

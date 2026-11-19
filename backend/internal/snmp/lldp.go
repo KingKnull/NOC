@@ -315,3 +315,8 @@ func RemoteColumns() []OID {
 
 // LocalPortColumn is the bounded local-port identity column.
 func LocalPortColumn() OID { return lldpLocPortIdCol }
+
+// RemoteEntry returns the lldpRemEntry subtree root. Walks target the
+// approved column OIDs only; this root exists for confinement checks and
+// explicit scope documentation.
+func RemoteEntry() OID { return mustOID("1.0.8802.1.1.2.1.4.1.1") }
