@@ -45,9 +45,9 @@ const endpointEvidence = {
   workspace_id: workspace, run_id: id(7), limit: 100,
   limitations: "Device-table endpoint bindings reported at observed_at only: stale rows cannot establish live presence, and absence of a row cannot establish absence of an endpoint.",
   items: [
-    { id: id(8), workspace_id: workspace, version: 1, schema_version: 1, record_type: "snmp_endpoint_observation", run_id: id(7), plan_id: plan.id, connector_id: plan.connector_id, site: plan.site, observed_at: "2026-11-17T10:10:20Z", table_source: "arp", source_row_id: "snmp-arp-10.1.192.0.2.1", if_index: 10, if_name: "Gi0/1", network_address: "192.0.2.1", phys_address: "00:11:22:33:44:55", config_hash: plan.config_hash, profile_hash: plan.profile_hash },
-    { id: id(9), workspace_id: workspace, version: 1, schema_version: 1, record_type: "snmp_endpoint_observation", run_id: id(7), plan_id: plan.id, connector_id: plan.connector_id, site: plan.site, observed_at: "2026-11-17T10:10:20Z", table_source: "arp", source_row_id: "snmp-arp-11.1.192.0.2.1", if_index: 11, if_name: "Gi0/2", network_address: "192.0.2.1", phys_address: "00:11:22:33:44:55", config_hash: plan.config_hash, profile_hash: plan.profile_hash },
-    { id: id(10), workspace_id: workspace, version: 1, schema_version: 1, record_type: "snmp_endpoint_observation", run_id: id(7), plan_id: plan.id, connector_id: plan.connector_id, site: plan.site, observed_at: "2026-11-17T10:10:20Z", table_source: "fdb", source_row_id: "snmp-fdb-0.17.34.51.68.85", if_index: 3, if_name: null, network_address: null, phys_address: "00:11:22:33:44:55", config_hash: plan.config_hash, profile_hash: plan.profile_hash },
+    { id: id(8), workspace_id: workspace, version: 1, schema_version: 1, record_type: "snmp_endpoint_observation", run_id: id(7), plan_id: plan.id, connector_id: plan.connector_id, site: plan.site, observed_at: "2026-11-17T10:10:20Z", table_source: "arp", source_row_id: "snmp-arp-10.1.192.0.2.1", agent: "192.0.2.10:161", if_index: 10, if_name: "Gi0/1", network_address: "192.0.2.1", phys_address: "00:11:22:33:44:55", config_hash: plan.config_hash, profile_hash: plan.profile_hash },
+    { id: id(9), workspace_id: workspace, version: 1, schema_version: 1, record_type: "snmp_endpoint_observation", run_id: id(7), plan_id: plan.id, connector_id: plan.connector_id, site: plan.site, observed_at: "2026-11-17T10:10:20Z", table_source: "arp", source_row_id: "snmp-arp-11.1.192.0.2.1", agent: "192.0.2.10:161", if_index: 11, if_name: "Gi0/2", network_address: "192.0.2.1", phys_address: "00:11:22:33:44:55", config_hash: plan.config_hash, profile_hash: plan.profile_hash },
+    { id: id(10), workspace_id: workspace, version: 1, schema_version: 1, record_type: "snmp_endpoint_observation", run_id: id(7), plan_id: plan.id, connector_id: plan.connector_id, site: plan.site, observed_at: "2026-11-17T10:10:20Z", table_source: "fdb", source_row_id: "snmp-fdb-0.17.34.51.68.85", agent: "192.0.2.10:161", if_index: 3, if_name: null, network_address: null, phys_address: "00:11:22:33:44:55", config_hash: plan.config_hash, profile_hash: plan.profile_hash },
   ],
 };
 
@@ -133,6 +133,7 @@ test("endpoint evidence validates bindings, ambiguity and staleness limits", () 
   assert.doesNotMatch(markup, /community|passphrase|secret|password/i);
   const reject = (edit) => { const e = structuredClone(endpointEvidence); edit(e); assert.equal(ui.snmpEndpointRowsCurrent(e, plan, endpointRun), false); };
   reject((e) => { e.items[1].source_row_id = e.items[0].source_row_id; });
+  reject((e) => { e.items[0].agent = ""; });
   reject((e) => { e.items[0].network_address = null; });
   reject((e) => { e.items[2].network_address = "192.0.2.1"; });
   reject((e) => { e.items[0].table_source = "route"; });

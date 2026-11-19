@@ -1,5 +1,23 @@
 # AETHER ATLAS implementation and verification status
 
+19 November 2026 — NET-003 reconciliation workflow slice IMPLEMENTED:
+endpoint evidence rows carry the reporting agent whose table namespace binds
+the source index ((agent, source row) row identity; colliding source rows
+across agents both survive as evidence), and GET /snmp/endpoint-candidates
+serves the workspace reconciliation with fresh_seconds presence
+classification - bindings join only per agent, a shared MAC stays an explicit
+ambiguity group across interfaces and agents, evidence clocks are verbatim,
+and stale entries can never establish live presence. Contract
+(SnmpEndpointCandidate[CandidateEvidence/List], endpoint-candidates path)
+and frontend evidence validators updated. Verification: gofmt/vet/build
+clean; endpoint/snmp/dbschema suites green; TestSNMP 6/6 (new multi-agent
+join/split/aging test); focused Topology/History/Discovery/SNMP/Ingest/
+Recovery/Bridge/Checkpoint/Physical regression green (65s); frontend tsc
+clean and 267/267; api/openapi.json regenerated. Environment rebuilt again
+this session with 34/34 go.sum hash checks. Identity-candidate routing into
+inventory review and the candidate UI remain open. UNQUALIFIED for estate,
+production or device operation.
+
 17 November 2026 — NET-003 reconciliation join M1: the pure deterministic
 join over approved ARP/FDB observations is IMPLEMENTED in
 `backend/internal/endpoint` with settled semantics recorded in ADR-043

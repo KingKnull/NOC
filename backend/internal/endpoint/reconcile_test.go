@@ -8,9 +8,44 @@ import (
 
 func obs(source, row string, ifIndex int64, ifName, network, physical string, at time.Time) Observation {
 	return Observation{
-		TableSource: source, SourceRowID: row, IfIndex: ifIndex,
+		TableSource: source, SourceRowID: row, Agent: "192.0.2.10:161", IfIndex: ifIndex,
 		IfName: ifName, Network: network, Physical: physical,
 		ObservedAt: at, RunID: "run-1", PlanID: "plan-1", ConnectorID: "connector-1",
+	}
+}
+
+func TestJoinScopesBindingsPerAgentAndKeepsCrossAgentAmbiguity(t *testing.T) {
+	ref := time.Date(2026, 11, 17, 12, 0, 0, 0, time.UTC)
+	mac := "00:11:22:33:44:5a"
+	a := obs("arp", "snmp-arp-1", 10, "Gi0/1", "192.0.2.1", mac, ref.Add(-time.Minute))
+	b := obs("fdb", "snmp-fdb-1", 10, "Gi0/1", "", mac, ref.Add(-2*time.Minute))
+	b.Agent = "192.0.2.11:161"
+	candidates, err := Join([]Observation{a, b}, ref, time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Same MAC and ifIndex on two agents must NOT join: ifIndex namespaces
+	// are per device. Two candidates, one shared ambiguity group.
+	if len(candidates) != 2 {
+		t.Fatalf("cross-agent rows must never bind, got %d candidates", len(candidates))
+	}
+	if candidates[0].AmbiguityGroup != mac || candidates[1].AmbiguityGroup != mac {
+		t.Fatal("cross-agent bindings share the physical-address ambiguity group")
+	}
+	if candidates[0].Agent == candidates[1].Agent {
+		t.Fatal("each candidate keeps its reporting agent")
+	}
+	// Same (agent, source row) pair is a duplicate across bindings too.
+	dup := a
+	dup.IfIndex = 11
+	if _, err := Join([]Observation{a, dup}, ref, time.Hour); !errors.Is(err, ErrInvalidObservation) {
+		t.Fatal("duplicate (agent, source row) pairs must fail closed")
+	}
+	// Empty or over-long agent namespaces fail closed.
+	bad := a
+	bad.Agent = ""
+	if _, err := Join([]Observation{bad}, ref, time.Hour); !errors.Is(err, ErrInvalidObservation) {
+		t.Fatal("an unattributed observation must fail closed")
 	}
 }
 

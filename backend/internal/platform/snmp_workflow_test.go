@@ -769,3 +769,176 @@ func TestSNMPWorkflowEndpointTablesPublishBindingsWithoutNeighborInvention(t *te
 		}
 	}
 }
+
+func TestSNMPWorkflowEndpointCandidatesJoinAgesAndPreserveAmbiguity(t *testing.T) {
+	snmpEnv(t)
+	f := newTopologyFixture(t)
+	base := "/api/v1/workspaces/" + CoreWorkspace + "/snmp"
+	planBody := snmpPlanBody(f.Profile, []string{"192.0.2.10:161", "192.0.2.11:161"}, "test-v2c", 100)
+	planBody["name"] = "Approved endpoint reconciliation scope"
+	cfg := snmpObject(t, planBody["config"])
+	cfg["tables"] = []string{"arp", "fdb"}
+	planBody["config"] = cfg
+	r := f.keyed(base+"/plans", planBody, 0, "cand-propose")
+	if r.Code != 201 {
+		t.Fatal(r.Code, r.Body.String())
+	}
+	plan := decodeObject(t, r)
+	reviewer := f.coverage(t)
+	restore := f.asUser(t, reviewer)
+	r = f.do("POST", base+"/plans/"+Str(plan, "id")+"/approve", Object{"reason": "Independent approval"}, Num(plan, "version"), true)
+	restore()
+	if r.Code != 200 {
+		t.Fatal(r.Code, r.Body.String())
+	}
+	plan = decodeObject(t, r)
+	mac := "00:11:22:33:44:55"
+	staleMac := "00:11:22:33:44:66"
+	run := 0
+	f.s.collectSNMP = func(ctx context.Context, rc snmpRunConfig) snmpCollection {
+		run++
+		started, completed := time.Now().UTC(), time.Now().UTC()
+		if run == 2 {
+			// Backdated collection: its rows must age to stale presence and
+			// can never establish live presence.
+			completed = time.Now().UTC().Add(-48 * time.Hour)
+			started = completed.Add(-time.Second)
+			return snmpCollection{StartedAt: started, CompletedAt: completed, LocalChassis: rc.LocalChassis,
+				Agents: []snmpAgentResult{
+					{Agent: rc.Targets[0], State: "collected", Found: 1, Endpoints: []snmpEndpointRow{
+						snmpFakeEndpoint("arp", "k4", "192.0.2.9", staleMac, 5, "Gi0/5"),
+					}},
+					{Agent: rc.Targets[1], State: "collected"},
+				}}
+		}
+		return snmpCollection{StartedAt: started, CompletedAt: completed, LocalChassis: rc.LocalChassis,
+			Agents: []snmpAgentResult{
+				{Agent: rc.Targets[0], State: "collected", Found: 3, Endpoints: []snmpEndpointRow{
+					snmpFakeEndpoint("arp", "k1", "192.0.2.1", mac, 10, "Gi0/1"),
+					snmpFakeEndpoint("fdb", "k2", "", mac, 10, "Gi0/1"),
+					snmpFakeEndpoint("arp", "k3", "192.0.2.1", mac, 11, "Gi0/2"),
+				}},
+				// Same source row key in the other agent's table namespace:
+				// both rows are distinct evidence and must both survive.
+				{Agent: rc.Targets[1], State: "collected", Found: 1, Endpoints: []snmpEndpointRow{
+					snmpFakeEndpoint("arp", "k1", "192.0.2.1", mac, 10, "Gi0/1"),
+				}},
+			}}
+	}
+	r = f.keyed(base+"/plans/"+Str(plan, "id")+"/runs", Object{"reason": "endpoint collection"}, Num(plan, "version"), "run-cand-1")
+	if r.Code != 200 {
+		t.Fatal(r.Code, r.Body.String())
+	}
+	first := decodeObject(t, r)
+	result := snmpObject(t, first["result"])
+	if Num(result, "rows_acquired") != 4 || Num(result, "endpoint_rows") != 4 || result["batch"] != nil {
+		t.Fatal(first)
+	}
+	if batches, links := snmpCounts(t, f); batches != 0 || links != 0 {
+		t.Fatal("endpoint rows invented neighbor rows", batches, links)
+	}
+	if r = f.do("GET", base+"/plans/"+Str(plan, "id"), nil, 0, true); r.Code != 200 {
+		t.Fatal(r.Code, r.Body.String())
+	}
+	plan = snmpObject(t, decodeObject(t, r)["plan"])
+	r = f.keyed(base+"/plans/"+Str(plan, "id")+"/runs", Object{"reason": "aged endpoint collection"}, Num(plan, "version"), "run-cand-2")
+	if r.Code != 200 {
+		t.Fatal(r.Code, r.Body.String())
+	}
+	second := decodeObject(t, r)
+	// Colliding source row ids across agents both survive as evidence.
+	r = f.do("GET", base+"/runs/"+Str(first, "id")+"/endpoints", nil, 0, true)
+	if r.Code != 200 {
+		t.Fatal(r.Code, r.Body.String())
+	}
+	evidence := decodeObject(t, r)
+	items := evidence["items"].([]interface{})
+	if len(items) != 4 {
+		t.Fatal(evidence)
+	}
+	pairs := map[string]bool{}
+	k1Rows := 0
+	for _, raw := range items {
+		row := snmpObject(t, raw)
+		pair := Str(row, "agent") + "/" + Str(row, "source_row_id")
+		if pairs[pair] {
+			t.Fatal("duplicate (agent, source row) pair", row)
+		}
+		pairs[pair] = true
+		if Str(row, "source_row_id") == "snmp-arp-k1" {
+			k1Rows++
+		}
+	}
+	if k1Rows != 2 {
+		t.Fatal("colliding source rows across agents must both be retained", items)
+	}
+	// The reconciliation join: per-agent binding identity, shared ambiguity
+	// group, aging that never lets stale evidence claim recent presence.
+	r = f.do("GET", base+"/endpoint-candidates", nil, 0, true)
+	if r.Code != 200 {
+		t.Fatal(r.Code, r.Body.String())
+	}
+	snmpNoSecrets(t, "endpoint-candidates", r.Body.String())
+	candidates := decodeObject(t, r)
+	if Str(candidates, "workspace_id") != CoreWorkspace || Num(candidates, "limit") != 100 {
+		t.Fatal(candidates)
+	}
+	cands := candidates["items"].([]interface{})
+	if len(cands) != 4 {
+		t.Fatal(candidates)
+	}
+	joined, split, aged := false, false, false
+	for _, raw := range cands {
+		cand := snmpObject(t, raw)
+		if Str(cand, "presence") != "recent" && Str(cand, "presence") != "stale" {
+			t.Fatal(cand)
+		}
+		if Str(cand, "ambiguity_group") == mac && Str(cand, "presence") != "recent" {
+			t.Fatal("fresh evidence must classify recent", cand)
+		}
+		if Str(cand, "phys_address") == staleMac || Str(cand, "physical") == staleMac {
+			if Str(cand, "presence") != "stale" {
+				t.Fatal("stale evidence must never classify recent presence", cand)
+			}
+			aged = true
+		}
+		if Str(cand, "ambiguity_group") == mac {
+			sources := cand["table_sources"].([]interface{})
+			evidenceRows := cand["evidence"].([]interface{})
+			if Str(cand, "agent") == "192.0.2.10:161" && Num(cand, "if_index") == 10 {
+				if len(sources) != 2 || len(evidenceRows) != 2 {
+					t.Fatal("arp and fdb on one binding must join", cand)
+				}
+				joined = true
+			}
+			if Str(cand, "agent") == "192.0.2.11:161" && Num(cand, "if_index") == 10 {
+				if len(evidenceRows) != 1 {
+					t.Fatal("cross-agent rows must never bind into one candidate", cand)
+				}
+				split = true
+			}
+		}
+	}
+	if !joined || !split || !aged {
+		t.Fatal("join, cross-agent split or aging missing", candidates)
+	}
+	for _, raw := range cands {
+		cand := snmpObject(t, raw)
+		if Str(cand, "ambiguity_group") == mac && cand["source_id"] == "" {
+			t.Fatal("missing stable candidate identifier", cand)
+		}
+	}
+	// fresh_seconds classifies presence; it never hides the aging evidence.
+	for _, window := range []string{"86400", "3600", "1"} {
+		r = f.do("GET", base+"/endpoint-candidates?fresh_seconds="+window, nil, 0, true)
+		if r.Code != 200 || len(decodeObject(t, r)["items"].([]interface{})) != 4 {
+			t.Fatal(window, r.Code, r.Body.String())
+		}
+	}
+	for _, bad := range []string{"fresh_seconds=0", "fresh_seconds=86401", "fresh_seconds=x"} {
+		if r = f.do("GET", base+"/endpoint-candidates?"+bad, nil, 0, true); r.Code != 400 {
+			t.Fatal(bad, r.Code, r.Body.String())
+		}
+	}
+	_ = second
+}
