@@ -74,6 +74,11 @@ continuation work; nothing here approves those outcomes.
    table namespace binds the source index ((agent, source row) row identity),
    and `GET /snmp/endpoint-candidates` serves the workspace reconciliation
    with `fresh_seconds` presence classification (aging visible; stale served
-   as stale). Identity-candidate routing into inventory review remains open.
+   as stale). **Identity-candidate routing into inventory review is
+   implemented**: candidates publish into the governed review channel beside
+   discovery candidates (awaiting_review, per observing connector, verbatim
+   clocks) and the untouched adoption contracts keep enforcing the aging
+   rule - stale bindings carry `unobserved` and can never import as positively
+   observed. The candidate UI remains open.
 2. **Estate qualification** — nothing here approves vendor estate, device or
    production operation.

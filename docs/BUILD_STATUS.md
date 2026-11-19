@@ -1,5 +1,23 @@
 # AETHER ATLAS implementation and verification status
 
+19 November 2026 — NET-003 identity-candidate routing IMPLEMENTED:
+reconciled endpoint identity candidates publish into the governed inventory
+review channel beside discovery candidates at run completion (source_type
+"Endpoint identity candidate", awaiting_review, one row per observing
+connector, ambiguity groups preserved, evidence clocks verbatim). Routing
+never adopts anything: the explicit operator contracts (import/ignore/
+reopen) are untouched and the import gate itself enforces the aging rule -
+stale bindings carry source_status "unobserved" and can never import as
+positively observed, fresh candidates stay behind the inventory scope gate,
+and operator dispositions survive republishing (which refreshes only
+source_status/observed_at). Verification: gofmt/vet/build clean; endpoint/
+snmp/dbschema suites green; TestSNMP 7/7 (new routing test asserting the
+review shape, disposition preservation, the stale-import refusal and the
+scope gate); focused Topology/History/Discovery/SNMP/Ingest/Recovery/Bridge/
+Checkpoint/Physical regression green (59s). The candidate UI remains open;
+the NET-003 register lines are covered with the recorded boundaries.
+UNQUALIFIED for estate, production or device operation.
+
 19 November 2026 — NET-003 reconciliation workflow slice IMPLEMENTED:
 endpoint evidence rows carry the reporting agent whose table namespace binds
 the source index ((agent, source row) row identity; colliding source rows
