@@ -817,6 +817,139 @@ func walkAgent(ctx context.Context, rc snmpRunConfig, agent string) (agentWalk, 
 	return out, nil
 }
 
+// snmpCandidateFreshWindow is the routing freshness policy for inventory
+// review: a binding whose freshest per-connector evidence is older than this
+// carries source_status "unobserved" and can never be imported as positively
+// observed until fresh evidence arrives. The window classifies at publish
+// time only; evidence clocks stay verbatim and stale bindings can never
+// establish live presence.
+const snmpCandidateFreshWindow = 24 * time.Hour
+
+// snmpEndpointObservation maps one retained evidence row to the
+// reconciliation engine's input shape, carrying every clock and identifier
+// verbatim.
+func snmpEndpointObservation(row Object) (endpoint.Observation, error) {
+	agent, _ := row["agent"].(string)
+	ifName := ""
+	if row["if_name"] != nil {
+		ifName = Str(row, "if_name")
+	}
+	network := ""
+	if row["network_address"] != nil {
+		network = Str(row, "network_address")
+	}
+	observedAt, err := time.Parse(time.RFC3339Nano, Str(row, "observed_at"))
+	if err != nil {
+		return endpoint.Observation{}, err
+	}
+	return endpoint.Observation{
+		TableSource: Str(row, "table_source"), SourceRowID: Str(row, "source_row_id"),
+		Agent: agent, IfIndex: int64(Num(row, "if_index")), IfName: ifName,
+		Network: network, Physical: Str(row, "phys_address"), ObservedAt: observedAt,
+		RunID: Str(row, "run_id"), PlanID: Str(row, "plan_id"), ConnectorID: Str(row, "connector_id"),
+	}, nil
+}
+
+// snmpRouteEndpointCandidates publishes reconciled identity candidates into
+// the governed inventory review channel beside discovery candidates. The
+// routing never adopts anything: new rows land in awaiting_review and the
+// existing explicit operator contracts (import/ignore/reopen) are untouched,
+// including the import gate that refuses anything not positively observed at
+// its verbatim observed_at clock. Existing rows refresh only source_status
+// and observed_at; operator dispositions and review state are never touched.
+// Bindings join only within one agent and land once per observing connector;
+// multi-interface ambiguity survives as distinct rows sharing an ambiguity
+// group.
+func snmpRouteEndpointCandidates(ctx context.Context, t *Tx, plan, run Object, actor string) error {
+	rows, err := t.snmpEndpointWorkspaceRows(ctx)
+	if err != nil {
+		return err
+	}
+	observations := make([]endpoint.Observation, 0, len(rows))
+	planHash := map[string]string{}
+	for _, row := range rows {
+		observation, err := snmpEndpointObservation(row)
+		if err != nil {
+			return err
+		}
+		observations = append(observations, observation)
+		planHash[observation.PlanID] = Str(row, "config_hash")
+	}
+	candidates, err := endpoint.Join(observations, t.now, snmpCandidateFreshWindow)
+	if err != nil {
+		return err
+	}
+	routed := 0
+	for _, candidate := range candidates {
+		byConnector := map[string][]endpoint.Evidence{}
+		for _, e := range candidate.Evidence {
+			byConnector[e.ConnectorID] = append(byConnector[e.ConnectorID], e)
+		}
+		connectors := make([]string, 0, len(byConnector))
+		for id := range byConnector {
+			connectors = append(connectors, id)
+		}
+		sort.Strings(connectors)
+		for _, connectorID := range connectors {
+			evidence := byConnector[connectorID]
+			freshest := evidence[0]
+			for _, e := range evidence {
+				if e.ObservedAt.After(freshest.ObservedAt) {
+					freshest = e
+				}
+			}
+			status := "unobserved"
+			if t.now.Sub(freshest.ObservedAt) <= snmpCandidateFreshWindow && !freshest.ObservedAt.After(t.now) {
+				status = "present"
+			}
+			connector, err := t.Get(ctx, "connectors", connectorID)
+			if err != nil {
+				return err
+			}
+			sourceID := "endpoint:" + candidate.SourceID
+			existing, err := t.Find(ctx, "inventory_candidates", Object{"connector_id": connectorID, "source_id": sourceID})
+			if err == ErrNotFound {
+				name := candidate.Physical
+				var ip any
+				if len(candidate.NetworkAddresses) > 0 {
+					name, ip = candidate.NetworkAddresses[0], candidate.NetworkAddresses[0]
+				}
+				var ifName any
+				if candidate.IfName != "" {
+					ifName = candidate.IfName
+				}
+				row := NewObject(t.now, Object{
+					"connector_id": connectorID, "source_id": sourceID,
+					"name": name, "source_name": name, "source_ip": ip,
+					"source_type":    "Endpoint identity candidate",
+					"source_status":  status,
+					"site":           Str(connector, "site"),
+					"scope_hash":     planHash[freshest.PlanID],
+					"observed_at":    Stamp(freshest.ObservedAt),
+					"state":          "awaiting_review",
+					"binding_status": "unbound", "drift_fields": []string{},
+					"physical": candidate.Physical,
+					"if_index": int(candidate.IfIndex), "if_name": ifName,
+					"table_sources":   candidate.TableSources,
+					"ambiguity_group": candidate.AmbiguityGroup,
+				})
+				if err = t.Put(ctx, "inventory_candidates", row, 0); err != nil {
+					return err
+				}
+				routed++
+			} else if err == nil {
+				existing["source_status"], existing["observed_at"] = status, Stamp(freshest.ObservedAt)
+				if err = t.Put(ctx, "inventory_candidates", existing, Num(existing, "version")); err != nil {
+					return err
+				}
+			} else {
+				return err
+			}
+		}
+	}
+	return t.Audit(ctx, actor, "inventory.candidates.routed", Str(run, "id"), Object{"plan_id": Str(plan, "id"), "candidates": len(candidates), "routed": routed})
+}
+
 // snmpEndpointWorkspaceRows returns the retained endpoint evidence rows of
 // the whole workspace (bounded by the migration fence's 5000-row cap).
 func (t *Tx) snmpEndpointWorkspaceRows(ctx context.Context) ([]Object, error) {
@@ -863,25 +996,11 @@ func (s *Server) snmpEndpointCandidates(w http.ResponseWriter, r *http.Request) 
 		}
 		observations := make([]endpoint.Observation, 0, len(rows))
 		for _, row := range rows {
-			agent, _ := row["agent"].(string)
-			ifName := ""
-			if row["if_name"] != nil {
-				ifName = Str(row, "if_name")
-			}
-			network := ""
-			if row["network_address"] != nil {
-				network = Str(row, "network_address")
-			}
-			observedAt, err := time.Parse(time.RFC3339Nano, Str(row, "observed_at"))
+			observation, err := snmpEndpointObservation(row)
 			if err != nil {
 				return err
 			}
-			observations = append(observations, endpoint.Observation{
-				TableSource: Str(row, "table_source"), SourceRowID: Str(row, "source_row_id"),
-				Agent: agent, IfIndex: int64(Num(row, "if_index")), IfName: ifName,
-				Network: network, Physical: Str(row, "phys_address"), ObservedAt: observedAt,
-				RunID: Str(row, "run_id"), PlanID: Str(row, "plan_id"), ConnectorID: Str(row, "connector_id"),
-			})
+			observations = append(observations, observation)
 		}
 		candidates, err := endpoint.Join(observations, t.now, time.Duration(fresh)*time.Second)
 		if err != nil {
@@ -1066,6 +1185,9 @@ func (s *Server) snmpRun(w http.ResponseWriter, r *http.Request) {
 			}
 			if len(result.keptEndpoints) > 0 {
 				if err := admitEndpointObservations(commitCtx, t, plan, current, collection.CompletedAt, p.Name, result.keptEndpoints); err != nil {
+					return err
+				}
+				if err := snmpRouteEndpointCandidates(commitCtx, t, plan, current, p.Name); err != nil {
 					return err
 				}
 			}

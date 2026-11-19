@@ -2666,13 +2666,21 @@ collector configurations were not changed. AI features remain retired by ADR-011
   survive), and `GET /snmp/endpoint-candidates` serves the workspace
   reconciliation with `fresh_seconds` presence classification - aging stays
   visible, stale entries can never establish live presence, and absence of
-  candidates never establishes absence of endpoints. Six workflow tests
-  green (multi-agent join/split/aging asserted end to end). Identity-candidate
-  routing into inventory review (explicit operator adoption unchanged)
-  remains open.
-- Next action: NET-003 identity-candidate routing into inventory review and
-  the candidate UI; then endpoint groups, cable circuits, VLANs, dependency
-  discovery and estate qualification.
+  candidates never establishes absence of endpoints. Identity-candidate
+  routing into inventory review is IMPLEMENTED (19 November 2026): candidates
+  publish into the governed review channel beside discovery candidates
+  (awaiting_review, one row per observing connector, verbatim evidence
+  clocks, ambiguity groups preserved) and the explicit operator adoption
+  contracts are untouched - the import gate itself enforces the aging rule
+  (stale bindings carry `unobserved` and cannot import as positively
+  observed; fresh candidates stay behind the inventory scope gate; operator
+  dispositions survive republishing). Seven workflow tests green. The
+  NET-003 register lines (Build/Acceptance/Data-API) are covered with these
+  boundaries; the candidate UI is implemented (the
+  reconciled-candidates section renders bindings with aging and preserved
+  ambiguity under strict validators).
+- Next action: endpoint groups, cable circuits, VLANs, dependency discovery
+  and estate qualification.
 
 ### DEV-BUILD-001 — development Go scratch filesystem — 17 November 2026
 

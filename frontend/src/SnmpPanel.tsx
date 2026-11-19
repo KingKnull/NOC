@@ -133,6 +133,47 @@ export function snmpEndpointRowsCurrent(value: unknown, plan: SnmpPlan, run: Snm
   });
 }
 
+export type SnmpEndpointCandidate = {
+  source_id: string; physical: string; agent: string; table_sources: ("arp" | "fdb")[];
+  network_addresses: string[]; if_index: number; if_name: string | null;
+  observed_at: string; oldest_evidence_at: string; presence: "recent" | "stale"; ambiguity_group: string;
+  evidence: { table_source: "arp" | "fdb"; source_row_id: string; agent: string; observed_at: string; run_id: string; plan_id: string; connector_id: string }[];
+};
+
+export function snmpCandidateListCurrent(value: unknown, workspace: string): value is { workspace_id: string; items: SnmpEndpointCandidate[]; limit: number; fresh_seconds: number; limitations: string } {
+  if (!object(value) || value.workspace_id !== workspace || !bounded(value.limit, 1, 100) || !bounded(value.fresh_seconds, 1, 86400) || !text(value.limitations, 512) || !Array.isArray(value.items) || value.items.length > value.limit) return false;
+  const mac = /^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/;
+  const seen = new Set<string>();
+  return (value.items as unknown[]).every((raw) => {
+    if (!object(raw) || !noSecrets(raw)) return false;
+    if (!text(raw.source_id, 128) || seen.has(String(raw.source_id))) return false;
+    seen.add(String(raw.source_id));
+    if (!mac.test(String(raw.physical)) || !mac.test(String(raw.ambiguity_group)) || !text(raw.agent, 64) || !bounded(raw.if_index, 1, 2147483647)) return false;
+    if (raw.if_name !== null && !text(raw.if_name, 255)) return false;
+    if (!Array.isArray(raw.table_sources) || raw.table_sources.length < 1 || raw.table_sources.length > 2 || !raw.table_sources.every((source) => ["arp", "fdb"].includes(String(source))) || new Set(raw.table_sources).size !== raw.table_sources.length) return false;
+    if (!Array.isArray(raw.network_addresses) || raw.network_addresses.length > 100 || !raw.network_addresses.every((address) => typeof address === "string" && address.length > 0 && address.length <= 45)) return false;
+    if (!stamp(raw.observed_at) || !stamp(raw.oldest_evidence_at) || Date.parse(String(raw.oldest_evidence_at)) > Date.parse(String(raw.observed_at))) return false;
+    if (!["recent", "stale"].includes(String(raw.presence))) return false;
+    if (!Array.isArray(raw.evidence) || raw.evidence.length < 1 || raw.evidence.length > 100) return false;
+    return (raw.evidence as unknown[]).every((row) => object(row) && noSecrets(row) && ["arp", "fdb"].includes(String(row.table_source)) && text(row.source_row_id, 128) && text(row.agent, 64) && stamp(row.observed_at) && uuid.test(String(row.run_id)) && uuid.test(String(row.plan_id)) && uuid.test(String(row.connector_id)));
+  });
+}
+
+export function SnmpCandidateEvidence({ evidence }: { evidence: unknown }) {
+  if (!object(evidence) || !Array.isArray(evidence.items)) return <p className="snmp-invalid">The identity candidates could not be verified.</p>;
+  return <div className="snmp-candidates">
+    <p className="snmp-limitation">{String(evidence.limitations || "")}</p>
+    <table><thead><tr><th>Binding</th><th>Agent</th><th>Presence</th><th>Evidence</th></tr></thead><tbody>
+      {(evidence.items as SnmpEndpointCandidate[]).map((row) => <tr key={row.source_id}>
+        <td>{row.physical}{row.network_addresses.length ? ` · ${row.network_addresses.join(" ")}` : ""} · if#{row.if_index}{row.if_name ? ` (${row.if_name})` : ""}{row.ambiguity_group !== row.physical ? ` · group ${row.ambiguity_group}` : ""}</td>
+        <td>{row.agent}</td>
+        <td>{row.presence === "stale" ? "stale — cannot establish live presence" : "recent"}</td>
+        <td>{row.evidence.length} row(s) · since {row.oldest_evidence_at}</td>
+      </tr>)}
+    </tbody></table>
+  </div>;
+}
+
 export function SnmpEvidence({ run, plan }: { run: unknown; plan: SnmpPlan }) {
   if (run === undefined || run === null) return null;
   if (!snmpRunCurrent(run, plan)) return <p className="snmp-invalid">The SNMP run response could not be verified.</p>;
@@ -175,6 +216,7 @@ export function SnmpPanel({ base, authorityKey, actorId, csrf, canEngineer, canA
   const [catalog, setCatalog] = useState<{ key: string; credentials: SnmpCredential[]; profiles: { connector_id: string; profile_hash: string; name: string; site: string }[] } | null>(null);
   const [detail, setDetail] = useState<{ key: string; id: string; runs: SnmpRun[] } | null>(null);
   const [endpoints, setEndpoints] = useState<{ key: string; runId: string; value: unknown } | null>(null);
+  const [candidates, setCandidates] = useState<{ key: string; value: unknown } | null>(null);
   const [error, setError] = useState<{ key: string; message: string } | null>(null);
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [draftState, setDraftState] = useState<Draft>(() => blankDraft(identity));
@@ -195,7 +237,8 @@ export function SnmpPanel({ base, authorityKey, actorId, csrf, canEngineer, canA
       request<{ workspace_id: string; items: unknown[] }>(`${base}/snmp/plans`, { signal: abort.signal }),
       request<{ credentials: unknown[] }>(`${base}/snmp/credentials`, { signal: abort.signal }),
       request<{ items: unknown[] }>(`${base}/topology/profiles?limit=50`, { signal: abort.signal }),
-    ]).then(([plansValue, credentialValue, profileValue]) => {
+      request<unknown>(`${base}/snmp/endpoint-candidates?fresh_seconds=86400`, { signal: abort.signal }),
+    ]).then(([plansValue, credentialValue, profileValue, candidateValue]) => {
       if (current.current !== identity || serial.current !== ticket) return;
       if (plansValue.workspace_id !== workspace || !Array.isArray(plansValue.items) || plansValue.items.length > 50 || !plansValue.items.every((row) => snmpPlanCurrent(row, workspace)) || new Set(plansValue.items.map((row) => (row as SnmpPlan).id)).size !== plansValue.items.length) throw new Error("SNMP plan response could not be verified. Refresh the current workspace.");
       if (!Array.isArray(credentialValue.credentials) || credentialValue.credentials.length > 16 || !credentialValue.credentials.every((row) => object(row) && credentialRef.test(String(row.credential_ref)) && ["v2c", "v3-authPriv"].includes(String(row.credential_kind)) && Object.keys(row).length === 2) || !noSecrets(credentialValue)) throw new Error("SNMP credential references could not be verified.");
@@ -203,8 +246,10 @@ export function SnmpPanel({ base, authorityKey, actorId, csrf, canEngineer, canA
         if (!object(row) || !hash.test(String(row.profile_hash)) || !uuid.test(String(row.connector_id))) throw new Error("SNMP destination profile could not be verified.");
         return { connector_id: String(row.connector_id), profile_hash: String(row.profile_hash), name: String(row.name || ""), site: String(row.site || "") };
       });
+      if (!snmpCandidateListCurrent(candidateValue, workspace)) throw new Error("The identity candidates could not be verified.");
       setSnapshot({ key: identity, plans: plansValue.items as SnmpPlan[] });
       setCatalog({ key: identity, credentials: credentialValue.credentials as SnmpCredential[], profiles });
+      setCandidates({ key: identity, value: candidateValue });
     }).catch((cause) => { if (!abort.signal.aborted && current.current === identity && serial.current === ticket) setError({ key: identity, message: (cause as Error).message }); });
     return () => abort.abort();
   }, [base, identity, workspace, refresh]);
@@ -273,6 +318,9 @@ export function SnmpPanel({ base, authorityKey, actorId, csrf, canEngineer, canA
     {error && <p className="snmp-error" role="alert">{error.message}</p>}
     {catalog && <datalist id="snmp-credentials">{catalog.credentials.map((row) => <option key={row.credential_ref} value={row.credential_ref}>{row.credential_kind}</option>)}</datalist>}
     {canEngineer && <section className="snmp-propose">
+      <h3>Reconciled identity candidates</h3>
+      <p>Joined from retained ARP/FDB evidence with aging and preserved multi-interface ambiguity. Candidates feed inventory review; adoption stays an explicit operator action.</p>
+      {candidates?.key === identity ? <SnmpCandidateEvidence evidence={candidates.value} /> : <p>Loading identity candidates…</p>}
       <h3>Request SNMP collection</h3>
       <label>Name<input value={draft.name} maxLength={128} onChange={(event) => setDraft({ name: event.target.value })} /></label>
       <label>Site<select value={draft.site} onChange={(event) => setDraft({ site: event.target.value })}><option value="">Select a site</option>{sites.map((site) => <option key={site} value={site}>{site}</option>)}</select></label>

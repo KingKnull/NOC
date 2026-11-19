@@ -86,6 +86,14 @@ workflow routing remains queued):
    serves the reconciliation over the workspace's retained evidence with
    `fresh_seconds` classifying presence (default 86400; aging stays visible:
    stale candidates are served as stale, never hidden and never freshened).
-   Routing into inventory review keeps the existing explicit operator
-   adoption contracts, and inventory identity-candidate routing for non-LLDP
-   rows stays unmodified until that workflow slice lands.
+   The routing slice is implemented: at run completion the reconciled
+   candidates publish into the governed inventory review channel beside
+   discovery candidates (`source_type` "Endpoint identity candidate",
+   `awaiting_review`, one row per observing connector, shared ambiguity
+   group preserved). Routing never adopts anything: the existing explicit
+   operator contracts (import/ignore/reopen) are untouched, and the import
+   gate keeps enforcing this decision — a binding whose freshest per-connector
+   evidence is older than the 24-hour routing window carries
+   `source_status` "unobserved" and can never import as positively observed.
+   Evidence clocks ride along verbatim; republishing refreshes only
+   `source_status`/`observed_at` and never operator dispositions.

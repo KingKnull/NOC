@@ -942,3 +942,135 @@ func TestSNMPWorkflowEndpointCandidatesJoinAgesAndPreserveAmbiguity(t *testing.T
 	}
 	_ = second
 }
+
+func TestSNMPEndpointCandidateRoutingKeepsAdoptionContracts(t *testing.T) {
+	snmpEnv(t)
+	f := newTopologyFixture(t)
+	base := "/api/v1/workspaces/" + CoreWorkspace + "/snmp"
+	review := "/api/v1/workspaces/" + CoreWorkspace + "/inventory_candidates"
+	planBody := snmpPlanBody(f.Profile, []string{"192.0.2.10:161"}, "test-v2c", 100)
+	planBody["name"] = "Approved endpoint routing scope"
+	cfg := snmpObject(t, planBody["config"])
+	cfg["tables"] = []string{"arp", "fdb"}
+	planBody["config"] = cfg
+	r := f.keyed(base+"/plans", planBody, 0, "route-propose")
+	if r.Code != 201 {
+		t.Fatal(r.Code, r.Body.String())
+	}
+	plan := decodeObject(t, r)
+	reviewer := f.coverage(t)
+	restore := f.asUser(t, reviewer)
+	r = f.do("POST", base+"/plans/"+Str(plan, "id")+"/approve", Object{"reason": "Independent approval"}, Num(plan, "version"), true)
+	restore()
+	if r.Code != 200 {
+		t.Fatal(r.Code, r.Body.String())
+	}
+	plan = decodeObject(t, r)
+	mac := "00:11:22:33:44:71"
+	mac2 := "00:11:22:33:44:72"
+	staleMac := "00:11:22:33:44:73"
+	phase := 0
+	f.s.collectSNMP = func(ctx context.Context, rc snmpRunConfig) snmpCollection {
+		phase++
+		started, completed := time.Now().UTC(), time.Now().UTC()
+		if phase == 2 {
+			completed = time.Now().UTC().Add(-48 * time.Hour)
+			started = completed.Add(-time.Second)
+			return snmpCollection{StartedAt: started, CompletedAt: completed, LocalChassis: rc.LocalChassis,
+				Agents: []snmpAgentResult{{Agent: rc.Targets[0], State: "collected", Found: 1, Endpoints: []snmpEndpointRow{
+					snmpFakeEndpoint("arp", "k3", "192.0.2.9", staleMac, 5, "Gi0/5"),
+				}}}}
+		}
+		return snmpCollection{StartedAt: started, CompletedAt: completed, LocalChassis: rc.LocalChassis,
+			Agents: []snmpAgentResult{{Agent: rc.Targets[0], State: "collected", Found: 2, Endpoints: []snmpEndpointRow{
+				snmpFakeEndpoint("arp", "k1", "192.0.2.1", mac, 10, "Gi0/1"),
+				snmpFakeEndpoint("arp", "k2", "192.0.2.2", mac2, 11, "Gi0/2"),
+			}}}}
+	}
+	r = f.keyed(base+"/plans/"+Str(plan, "id")+"/runs", Object{"reason": "endpoint routing"}, Num(plan, "version"), "run-route-1")
+	if r.Code != 200 {
+		t.Fatal(r.Code, r.Body.String())
+	}
+	first := decodeObject(t, r)
+	var rows []Object
+	if err := f.store.With(context.Background(), CoreWorkspace, func(tx *Tx) error {
+		var err error
+		rows, err = tx.inventoryRows(context.Background(), "inventory_candidates", Str(plan, "connector_id"))
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if len(rows) != 2 {
+		t.Fatal("expected two routed candidates", rows)
+	}
+	for _, row := range rows {
+		if Str(row, "state") != "awaiting_review" || Str(row, "source_status") != "present" || Str(row, "source_type") != "Endpoint identity candidate" {
+			t.Fatal("routed candidate shape", row)
+		}
+		if Str(row, "observed_at") == "" || Str(row, "scope_hash") != Str(plan, "config_hash") || Str(row, "ambiguity_group") == "" {
+			t.Fatal("routed candidate provenance", row)
+		}
+		if Str(row, "observed_at") != Str(snmpObject(t, first["result"]), "completed_at") {
+			t.Fatal("evidence clock must ride along verbatim", row)
+		}
+	}
+	sort.Slice(rows, func(i, j int) bool { return Str(rows[i], "source_id") < Str(rows[j], "source_id") })
+	firstRow := rows[0]
+	// The explicit operator disposition is part of the untouched contract.
+	r = f.do("POST", review+"/"+Str(firstRow, "id")+"/ignore-inventory", Object{"reason": "Reviewed duplicate binding"}, Num(firstRow, "version"), true)
+	if r.Code != 200 {
+		t.Fatal(r.Code, r.Body.String())
+	}
+	// Stale routing: an aged binding arrives with its old clock and can never
+	// be imported as positively observed.
+	if r = f.do("GET", base+"/plans/"+Str(plan, "id"), nil, 0, true); r.Code != 200 {
+		t.Fatal(r.Code, r.Body.String())
+	}
+	plan = snmpObject(t, decodeObject(t, r)["plan"])
+	if r = f.keyed(base+"/plans/"+Str(plan, "id")+"/runs", Object{"reason": "aged routing"}, Num(plan, "version"), "run-route-2"); r.Code != 200 {
+		t.Fatal(r.Code, r.Body.String())
+	}
+	if err := f.store.With(context.Background(), CoreWorkspace, func(tx *Tx) error {
+		var err error
+		rows, err = tx.inventoryRows(context.Background(), "inventory_candidates", Str(plan, "connector_id"))
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if len(rows) != 3 {
+		t.Fatal("expected the stale binding routed beside the two fresh ones", rows)
+	}
+	var staleRow Object
+	var freshRow Object
+	for _, row := range rows {
+		if Str(row, "physical") == staleMac {
+			staleRow = row
+		}
+		if Str(row, "physical") == mac && Str(row, "source_id") != Str(firstRow, "source_id") {
+			freshRow = row
+		}
+		if Str(row, "source_id") == Str(firstRow, "source_id") {
+			if Str(row, "state") != "ignored" || Str(row, "source_status") != "present" {
+				t.Fatal("republish must never clobber operator disposition", row)
+			}
+		}
+	}
+	if staleRow == nil || Str(staleRow, "source_status") != "unobserved" {
+		t.Fatal("stale routing must never present as positively observed", staleRow)
+	}
+	if Str(staleRow, "observed_at") == "" || Str(staleRow, "observed_at") == Str(snmpObject(t, first["result"]), "completed_at") {
+		t.Fatal("the aged clock must ride along verbatim", staleRow)
+	}
+	r = f.do("POST", review+"/"+Str(staleRow, "id")+"/import-inventory", Object{"name": "Reviewed endpoint", "ip": "192.0.2.9", "type": "Server", "owner": "Lab operator", "service": "Test lab", "reason": "Explicit operator adoption"}, Num(staleRow, "version"), true)
+	if r.Code != 412 {
+		t.Fatal("stale entries must never import as positively observed", r.Code, r.Body.String())
+	}
+	// A fresh candidate imports only under the existing scope gate.
+	if freshRow == nil {
+		t.Fatal("the fresh binding must remain routed", rows)
+	}
+	r = f.do("POST", review+"/"+Str(freshRow, "id")+"/import-inventory", Object{"name": "Reviewed endpoint", "ip": "192.0.2.1", "type": "Server", "owner": "Lab operator", "service": "Test lab", "reason": "Explicit operator adoption"}, Num(freshRow, "version"), true)
+	if r.Code != 404 {
+		t.Fatal("adoption must stay behind the existing inventory scope gate", r.Code, r.Body.String())
+	}
+}

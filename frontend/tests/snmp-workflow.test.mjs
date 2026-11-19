@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { loadUI } from "./support/load-ui.mjs";
 
-const ui = await loadUI("export { snmpPlanCurrent, snmpRunCurrent, snmpEndpointRowsCurrent, noSecrets, SnmpEvidence, SnmpEndpointEvidence } from './src/SnmpPanel';");
+const ui = await loadUI("export { snmpPlanCurrent, snmpRunCurrent, snmpEndpointRowsCurrent, snmpCandidateListCurrent, noSecrets, SnmpEvidence, SnmpEndpointEvidence, SnmpCandidateEvidence } from './src/SnmpPanel';");
 const workspace = "10000000-0000-4000-8000-000000000001";
 const id = (n) => `${String(n).padStart(8, "0")}-0000-4000-8000-000000000000`;
 const hash = (c) => String(c).repeat(64).slice(0, 64);
@@ -143,4 +143,49 @@ test("endpoint evidence validates bindings, ambiguity and staleness limits", () 
   reject((e) => { e.items[0].auth_passphrase = "hunter2hunter2"; });
   reject((e) => { e.run_id = id(5); });
   reject((e) => { for (let i = 0; i < 101; i++) e.items.push({ ...e.items[0], source_row_id: `snmp-arp-extra${i}` }); });
+});
+
+test("reconciled identity candidates validate bindings, aging and provenance", () => {
+  const candidateEvidence = {
+    workspace_id: workspace, limit: 100, fresh_seconds: 86400,
+    limitations: "Identity evidence only: stale candidates cannot establish live presence; absence of candidates cannot establish absence of endpoints; candidates never adopt inventory.",
+    items: [
+      {
+        source_id: "snmp-epc-48266c0a1ab8addfbc65c2ab94180d6e", physical: "00:11:22:33:44:55", agent: "192.0.2.10:161",
+        table_sources: ["arp", "fdb"], network_addresses: ["192.0.2.1"], if_index: 10, if_name: "Gi0/1",
+        observed_at: "2026-11-17T10:10:20Z", oldest_evidence_at: "2026-11-17T10:10:19Z", presence: "recent",
+        ambiguity_group: "00:11:22:33:44:55",
+        evidence: [
+          { table_source: "arp", source_row_id: "snmp-arp-k1", agent: "192.0.2.10:161", observed_at: "2026-11-17T10:10:20Z", run_id: id(7), plan_id: plan.id, connector_id: plan.connector_id },
+          { table_source: "fdb", source_row_id: "snmp-fdb-k2", agent: "192.0.2.10:161", observed_at: "2026-11-17T10:10:19Z", run_id: id(7), plan_id: plan.id, connector_id: plan.connector_id },
+        ],
+      },
+      {
+        source_id: "snmp-epc-11111111111111111111111111111111", physical: "00:11:22:33:44:56", agent: "192.0.2.11:161",
+        table_sources: ["arp"], network_addresses: [], if_index: 5, if_name: null,
+        observed_at: "2026-11-15T10:10:20Z", oldest_evidence_at: "2026-11-15T10:10:20Z", presence: "stale",
+        ambiguity_group: "00:11:22:33:44:55",
+        evidence: [
+          { table_source: "fdb", source_row_id: "snmp-fdb-k3", agent: "192.0.2.11:161", observed_at: "2026-11-15T10:10:20Z", run_id: id(7), plan_id: plan.id, connector_id: plan.connector_id },
+        ],
+      },
+    ],
+  };
+  assert.ok(ui.snmpCandidateListCurrent(candidateEvidence, workspace));
+  const markup = ui.renderToStaticMarkup(ui.createElement(ui.SnmpCandidateEvidence, { evidence: candidateEvidence }));
+  assert.match(markup, /00:11:22:33:44:55/);
+  assert.match(markup, /cannot establish live presence/);
+  assert.match(markup, /identity evidence only/i);
+  assert.doesNotMatch(markup, /community|passphrase|secret|password/i);
+  const reject = (edit) => { const e = structuredClone(candidateEvidence); edit(e); assert.equal(ui.snmpCandidateListCurrent(e, workspace), false); };
+  reject((e) => { e.items[1].source_id = e.items[0].source_id; });
+  reject((e) => { e.items[0].presence = "live"; });
+  reject((e) => { e.items[0].oldest_evidence_at = "2026-11-18T10:10:20Z"; });
+  reject((e) => { e.items[0].table_sources = ["route"]; });
+  reject((e) => { e.items[0].physical = "00:11:22:33:44"; });
+  reject((e) => { e.items[0].if_index = 0; });
+  reject((e) => { e.items[0].evidence[0].run_id = "not-a-uuid"; });
+  reject((e) => { e.items[0].auth_passphrase = "hunter2hunter2"; });
+  reject((e) => { e.items.push({ ...e.items[0], source_id: "snmp-epc-22222222222222222222222222222222" }); e.limit = 1; });
+  reject((e) => { e.fresh_seconds = 86401; });
 });
