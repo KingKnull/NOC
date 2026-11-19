@@ -16,7 +16,10 @@ review shape, disposition preservation, the stale-import refusal and the
 scope gate); focused Topology/History/Discovery/SNMP/Ingest/Recovery/Bridge/
 Checkpoint/Physical regression green (59s). The candidate UI remains open;
 the NET-003 register lines are covered with the recorded boundaries.
-UNQUALIFIED for estate, production or device operation.
+Candidate UI implemented: the reconciled-candidates section renders joined
+bindings with aging and preserved ambiguity under strict validators
+(frontend suite 268/268). UNQUALIFIED for estate, production or device
+operation.
 
 19 November 2026 — NET-003 reconciliation workflow slice IMPLEMENTED:
 endpoint evidence rows carry the reporting agent whose table namespace binds

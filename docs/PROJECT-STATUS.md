@@ -521,7 +521,8 @@ evidence validators and the OpenAPI contract in this increment. Five platform
 workflow tests, the engine decode suite, the focused topology/discovery
 regression and 267 frontend tests are green. Verification is PARTIAL PASS;
 qualification remains UNQUALIFIED and independent acceptance is pending. Next
-executable action: the NET-003 candidate UI, on top of the implemented
+executable action: endpoint groups, cable circuits, VLANs, dependency
+  discovery and estate qualification, on top of the implemented NET-003
 reconciliation and routing (`backend/internal/endpoint` join, GET
 /snmp/endpoint-candidates, and candidate publication into the governed
 inventory review channel with untouched adoption contracts - stale entries

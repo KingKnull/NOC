@@ -2676,9 +2676,11 @@ collector configurations were not changed. AI features remain retired by ADR-011
   observed; fresh candidates stay behind the inventory scope gate; operator
   dispositions survive republishing). Seven workflow tests green. The
   NET-003 register lines (Build/Acceptance/Data-API) are covered with these
-  boundaries; the candidate UI remains open.
-- Next action: NET-003 candidate UI; then endpoint groups, cable circuits,
-  VLANs, dependency discovery and estate qualification.
+  boundaries; the candidate UI is implemented (the
+  reconciled-candidates section renders bindings with aging and preserved
+  ambiguity under strict validators).
+- Next action: endpoint groups, cable circuits, VLANs, dependency discovery
+  and estate qualification.
 
 ### DEV-BUILD-001 — development Go scratch filesystem — 17 November 2026
 
