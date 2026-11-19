@@ -19,10 +19,13 @@ import (
 )
 
 // Observation is one retained ARP or FDB endpoint observation exactly as the
-// device reported it, with its evidence clock and provenance.
+// device reported it, with its evidence clock and provenance. SourceRowID is
+// unique within the reporting agent's table; the pair (Agent, SourceRowID)
+// identifies one source row.
 type Observation struct {
 	TableSource string    // "arp" or "fdb"
-	SourceRowID string    // unique per source row, <= 128 chars
+	SourceRowID string    // unique per source row within the agent, <= 128 chars
+	Agent       string    // reporting agent target, 1-64 chars (its table namespace)
 	IfIndex     int64     // source-table index: ARP ifIndex or FDB bridge port
 	IfName      string    // resolved only; "" = unresolved, never invented
 	Network     string    // ARP network address; must be empty for FDB
@@ -38,6 +41,7 @@ type Observation struct {
 type Evidence struct {
 	TableSource string
 	SourceRowID string
+	Agent       string
 	ObservedAt  time.Time
 	RunID       string
 	PlanID      string
@@ -50,9 +54,10 @@ type Evidence struct {
 // multi-interface ambiguity is preserved exactly as observed.
 type Candidate struct {
 	// SourceID is a stable identifier of the binding identity
-	// (physical, if_index, if_name), unique per candidate.
+	// (agent, physical, if_index, if_name), unique per candidate.
 	SourceID         string
 	Physical         string
+	Agent            string   // reporting agent whose table namespace binds IfIndex
 	TableSources     []string // sorted distinct sources joined behind the binding
 	NetworkAddresses []string // sorted distinct ARP addresses on this binding
 	IfIndex          int64
@@ -60,7 +65,7 @@ type Candidate struct {
 	ObservedAt       time.Time // freshest joined evidence
 	OldestEvidenceAt time.Time // oldest joined evidence
 	Presence         string    // "recent" or "stale"; never "live"
-	AmbiguityGroup   string    // physical address shared across bindings
+	AmbiguityGroup   string    // physical address shared across bindings and agents
 	Evidence         []Evidence
 }
 
@@ -80,6 +85,9 @@ func (o Observation) Validate() error {
 		return ErrInvalidObservation
 	}
 	if o.SourceRowID == "" || len(o.SourceRowID) > 128 {
+		return ErrInvalidObservation
+	}
+	if o.Agent == "" || len(o.Agent) > 64 {
 		return ErrInvalidObservation
 	}
 	if o.IfIndex < 1 {
@@ -121,11 +129,12 @@ func validPhysical(value string) bool {
 	return true
 }
 
-// bindingKey identifies one interface binding. Rows that differ in any part
-// of the identity never merge; their shared physical address keeps them in
-// one ambiguity group instead.
+// bindingKey identifies one interface binding within the reporting agent's
+// table namespace. Rows that differ in any part of the identity never merge;
+// their shared physical address keeps them in one ambiguity group instead,
+// across interfaces and across agents.
 func bindingKey(o Observation) string {
-	return o.Physical + "\x00" + strconv.FormatInt(o.IfIndex, 10) + "\x00" + o.IfName
+	return o.Agent + "\x00" + o.Physical + "\x00" + strconv.FormatInt(o.IfIndex, 10) + "\x00" + o.IfName
 }
 
 // sourceID derives the stable candidate identifier from the binding identity.
@@ -135,10 +144,13 @@ func sourceID(o Observation) string {
 }
 
 // Join reconciles validated observations into identity candidates at the
-// reference clock, classifying presence against freshWindow. The result is
-// deterministic: candidates are ordered by binding identity and each
-// candidate's evidence and address sets are sorted. Duplicate source rows are
-// an error: retained evidence is idempotent per source row, and the join must
+// reference clock, classifying presence against freshWindow. Bindings join
+// only within one agent's table namespace (ifIndex namespaces are per
+// device); the shared physical address keeps agents' bindings in one
+// ambiguity group instead of merging them. The result is deterministic:
+// candidates are ordered by binding identity and each candidate's evidence
+// and address sets are sorted. Duplicate (agent, source row) pairs are an
+// error: retained evidence is idempotent per source row, and the join must
 // never double-count it.
 func Join(observations []Observation, ref time.Time, freshWindow time.Duration) ([]Candidate, error) {
 	if freshWindow <= 0 {
@@ -150,10 +162,11 @@ func Join(observations []Observation, ref time.Time, freshWindow time.Duration) 
 		if err := o.Validate(); err != nil {
 			return nil, err
 		}
-		if seenRows[o.SourceRowID] {
+		rowKey := o.Agent + "\x00" + o.SourceRowID
+		if seenRows[rowKey] {
 			return nil, ErrInvalidObservation
 		}
-		seenRows[o.SourceRowID] = true
+		seenRows[rowKey] = true
 		groups[bindingKey(o)] = append(groups[bindingKey(o)], o)
 	}
 	keys := make([]string, 0, len(groups))
@@ -169,6 +182,7 @@ func Join(observations []Observation, ref time.Time, freshWindow time.Duration) 
 		candidate := Candidate{
 			SourceID:       sourceID(first),
 			Physical:       first.Physical,
+			Agent:          first.Agent,
 			IfIndex:        first.IfIndex,
 			IfName:         first.IfName,
 			AmbiguityGroup: first.Physical,
@@ -188,7 +202,7 @@ func Join(observations []Observation, ref time.Time, freshWindow time.Duration) 
 			}
 			candidate.Evidence = append(candidate.Evidence, Evidence{
 				TableSource: o.TableSource, SourceRowID: o.SourceRowID,
-				ObservedAt: o.ObservedAt, RunID: o.RunID,
+				Agent: o.Agent, ObservedAt: o.ObservedAt, RunID: o.RunID,
 				PlanID: o.PlanID, ConnectorID: o.ConnectorID,
 			})
 		}

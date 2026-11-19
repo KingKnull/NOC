@@ -33,7 +33,7 @@ export type SnmpResult = {
 export type SnmpEndpointObservation = {
   id: string; workspace_id: string; version: 1; schema_version: 1; record_type: "snmp_endpoint_observation";
   run_id: string; plan_id: string; connector_id: string; site: string; observed_at: string;
-  table_source: "arp" | "fdb"; source_row_id: string; if_index: number;
+  table_source: "arp" | "fdb"; source_row_id: string; agent: string; if_index: number;
   if_name: string | null; network_address: string | null; phys_address: string;
   config_hash: string; profile_hash: string;
 };
@@ -120,8 +120,10 @@ export function snmpEndpointRowsCurrent(value: unknown, plan: SnmpPlan, run: Snm
   return (value.items as unknown[]).every((raw) => {
     if (!object(raw) || !noSecrets(raw)) return false;
     if (raw.record_type !== "snmp_endpoint_observation" || raw.schema_version !== 1 || raw.version !== 1 || raw.workspace_id !== plan.workspace_id || raw.run_id !== run.id || raw.plan_id !== plan.id || raw.connector_id !== plan.connector_id || raw.config_hash !== plan.config_hash || raw.profile_hash !== plan.profile_hash) return false;
-    if (!["arp", "fdb"].includes(String(raw.table_source)) || !text(raw.source_row_id, 128) || seen.has(String(raw.source_row_id))) return false;
-    seen.add(String(raw.source_row_id));
+    if (!["arp", "fdb"].includes(String(raw.table_source)) || !text(raw.source_row_id, 128) || !text(raw.agent, 64)) return false;
+    const rowKey = String(raw.agent) + "/" + String(raw.source_row_id);
+    if (seen.has(rowKey)) return false;
+    seen.add(rowKey);
     if (!uuid.test(String(raw.id)) || !text(raw.site, 128) || !stamp(raw.observed_at) || !bounded(raw.if_index, 1, 2147483647) || !text(raw.phys_address, 17) || !/^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/.test(String(raw.phys_address))) return false;
     if (raw.if_name !== null && !text(raw.if_name, 255)) return false;
     if (raw.table_source === "arp") {
@@ -150,8 +152,8 @@ export function SnmpEndpointEvidence({ evidence }: { evidence: unknown }) {
   return <div className="snmp-endpoints">
     <p className="snmp-limitation">{String(evidence.limitations || "")}</p>
     <table><thead><tr><th>Source row</th><th>Table</th><th>Binding</th><th>Observed</th></tr></thead><tbody>
-      {(evidence.items as SnmpEndpointObservation[]).map((row) => <tr key={row.source_row_id}>
-        <td>{row.source_row_id}</td><td>{row.table_source}</td>
+      {(evidence.items as SnmpEndpointObservation[]).map((row) => <tr key={`${row.agent}/${row.source_row_id}`}>
+        <td>{row.source_row_id} · via {row.agent}</td><td>{row.table_source}</td>
         <td>{row.phys_address}{row.network_address ? ` · ${row.network_address}` : ""} · if#{row.if_index}{row.if_name ? ` (${row.if_name})` : ""}</td>
         <td>{row.observed_at}</td>
       </tr>)}

@@ -61,10 +61,14 @@ The NET-003 continuation join is a pure, deterministic reconciliation over
 retained approved observations (`backend/internal/endpoint`, M1 implemented;
 workflow routing remains queued):
 
-1. The join keys candidates by binding identity (physical address, source
-   table index, resolved name). Rows that differ in any component never
-   merge; their shared physical address places them in one **ambiguity
-   group**, so the same MAC behind several interfaces stays several
+1. Evidence rows carry the **reporting agent target** whose table namespace
+   binds the source index (ifIndex namespaces are per device); the pair
+   (agent, source row identifier) identifies one source row. The join keys
+   candidates by binding identity (agent, physical address, source table
+   index, resolved name) and never joins rows across agents. Rows that
+   differ in any component never merge; their shared physical address places
+   them in one **ambiguity group** across interfaces and across agents, so
+   the same MAC behind several interfaces or devices stays several
    candidates exactly as observed.
 2. Evidence clocks are carried verbatim per source row. The join never
    freshens a clock: a candidate's `ObservedAt` is the freshest joined
@@ -78,7 +82,10 @@ workflow routing remains queued):
 4. Duplicate source rows fail closed with `ErrInvalidObservation`, as does
    any wrong-shaped observation; reconciliation never coerces invalid
    evidence.
-5. Identity candidates are candidates only: routing into inventory review
-   keeps the existing explicit operator adoption contracts, and inventory
-   identity-candidate routing for non-LLDP rows stays unmodified until that
-   workflow slice lands.
+5. Identity candidates are candidates only: `GET /snmp/endpoint-candidates`
+   serves the reconciliation over the workspace's retained evidence with
+   `fresh_seconds` classifying presence (default 86400; aging stays visible:
+   stale candidates are served as stale, never hidden and never freshened).
+   Routing into inventory review keeps the existing explicit operator
+   adoption contracts, and inventory identity-candidate routing for non-LLDP
+   rows stays unmodified until that workflow slice lands.
