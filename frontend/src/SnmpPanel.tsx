@@ -27,8 +27,15 @@ type BatchReceipt = { id: string; receipt: string; profile_hash: string; connect
 export type SnmpResult = {
   state: "completed" | "completed_truncated" | "authorization_changed" | "failed";
   started_at: string; completed_at: string;
-  rows_expected: number; rows_acquired: number; rows_published: number;
+  rows_expected: number; rows_acquired: number; rows_published: number; endpoint_rows: number;
   truncation_reason?: "max_rows"; agents: AgentEvidence[]; batch?: BatchReceipt;
+};
+export type SnmpEndpointObservation = {
+  id: string; workspace_id: string; version: 1; schema_version: 1; record_type: "snmp_endpoint_observation";
+  run_id: string; plan_id: string; connector_id: string; site: string; observed_at: string;
+  table_source: "arp" | "fdb"; source_row_id: string; if_index: number;
+  if_name: string | null; network_address: string | null; phys_address: string;
+  config_hash: string; profile_hash: string;
 };
 export type SnmpRun = {
   id: string; workspace_id: string; version: number; plan_id: string; site: string;
@@ -70,6 +77,7 @@ export function snmpPlanCurrent(value: unknown, workspace: string): value is Snm
   if (!object(value) || !text(value.id, 36) || !uuid.test(value.id) || value.workspace_id !== workspace || !bounded(value.version, 1, Number.MAX_SAFE_INTEGER) || !text(value.name, 128) || !text(value.site, 128) || !text(value.reason, 512) || !text(value.config_hash, 64) || !hash.test(value.config_hash) || !bounded(value.target_count, 1, 4) || !text(value.credential_ref, 32) || !credentialRef.test(value.credential_ref) || !["v2c", "v3-authPriv"].includes(String(value.credential_kind)) || !text(value.profile_hash, 64) || !hash.test(value.profile_hash) || !text(value.connector_id, 36) || !uuid.test(value.connector_id) || !text(value.requested_by, 36) || !uuid.test(value.requested_by) || !stamp(value.requested_at) || !["proposed", "approved", "revoked"].includes(String(value.state)) || !object(value.config)) return false;
   const config = value.config;
   if (config.schema_version !== 1 || !Array.isArray(config.targets) || config.targets.length < 1 || config.targets.length > 4 || !config.targets.every(validTarget) || new Set(config.targets).size !== config.targets.length || config.credential_ref !== value.credential_ref || config.connector_id !== value.connector_id || config.profile_hash !== value.profile_hash || !bounded(config.timeout_ms, 100, 5000) || !bounded(config.retries, 0, 1) || !bounded(config.budget_seconds, 1, 60) || !bounded(config.max_rows, 1, 100) || !bounded(config.max_response_bytes, 512, 65535)) return false;
+  if (config.tables !== undefined && (!Array.isArray(config.tables) || config.tables.length < 1 || config.tables.length > 3 || !config.tables.every((table) => ["lldp", "arp", "fdb"].includes(String(table))) || new Set(config.tables).size !== config.tables.length)) return false;
   if (!noSecrets(value)) return false;
   if (value.state === "proposed" && (value.approved_by !== undefined || value.approved_at !== undefined || value.expires_at !== undefined || value.review_reason !== undefined || value.revoked_at !== undefined)) return false;
   if (value.state === "approved") {
@@ -87,21 +95,40 @@ export function snmpRunCurrent(value: unknown, plan: SnmpPlan): value is SnmpRun
   if (value.state === "running") return value.result === undefined && value.completed_at === undefined;
   if (!object(value.result) || !stamp(value.completed_at)) return false;
   const result = value.result;
-  if (result.state !== value.state || !stamp(result.started_at) || !stamp(result.completed_at) || Date.parse(String(result.completed_at)) < Date.parse(String(result.started_at)) || !bounded(result.rows_expected, 0, 100) || !bounded(result.rows_acquired, 0, 100) || !bounded(result.rows_published, 0, 100) || result.rows_acquired > result.rows_expected || result.rows_published > result.rows_acquired || !Array.isArray(result.agents) || result.agents.length < 1 || result.agents.length > 4) return false;
+  if (result.state !== value.state || !stamp(result.started_at) || !stamp(result.completed_at) || Date.parse(String(result.completed_at)) < Date.parse(String(result.started_at)) || !bounded(result.rows_expected, 0, 100) || !bounded(result.rows_acquired, 0, 100) || !bounded(result.rows_published, 0, 100) || result.rows_acquired > result.rows_expected || result.rows_published > result.rows_acquired || !bounded(result.endpoint_rows, 0, 100) || result.endpoint_rows > result.rows_published || !Array.isArray(result.agents) || result.agents.length < 1 || result.agents.length > 4) return false;
   if (result.truncation_reason !== undefined && result.truncation_reason !== "max_rows") return false;
   if (value.state === "completed_truncated" && result.truncation_reason !== "max_rows") return false;
   const agents = result.agents as AgentEvidence[];
   if (new Set(agents.map((agent) => agent.agent)).size !== agents.length) return false;
   if (!agents.every((agent) => object(agent) && text(agent.agent, 64) && ["collected", "failed"].includes(String(agent.state)) && bounded(agent.rows, 0, 100) && typeof agent.truncated === "boolean" && (agent.error === undefined || text(agent.error, 256)) && (agent.state === "failed" ? agent.rows === 0 : agent.rows >= 0))) return false;
   if (agents.reduce((total, agent) => total + agent.rows, 0) !== result.rows_acquired) return false;
-  if (value.state === "completed" && (result.rows_acquired !== result.rows_expected || result.rows_published !== result.rows_acquired || result.batch === undefined || agents.some((agent) => agent.state !== "collected"))) return false;
-  if (value.state === "completed_truncated" && (result.rows_acquired >= result.rows_expected || result.rows_published !== result.rows_acquired || result.batch === undefined)) return false;
-  if ((value.state === "authorization_changed" || value.state === "failed") && (result.rows_published !== 0 || result.batch !== undefined)) return false;
+  const hasBatch = result.batch !== undefined;
+  if (hasBatch !== (result.rows_published > (result.endpoint_rows as number))) return false;
+  if (value.state === "completed" && (result.rows_acquired !== result.rows_expected || result.rows_published !== result.rows_acquired || agents.some((agent) => agent.state !== "collected"))) return false;
+  if (value.state === "completed_truncated" && (result.rows_acquired >= result.rows_expected || result.rows_published !== result.rows_acquired)) return false;
+  if ((value.state === "authorization_changed" || value.state === "failed") && (result.rows_published !== 0 || result.endpoint_rows !== 0 || hasBatch)) return false;
   if (result.batch !== undefined) {
     const batch = result.batch;
     if (!object(batch) || !text(batch.id, 36) || !uuid.test(batch.id) || !text(batch.receipt, 64) || !hash.test(batch.receipt) || batch.profile_hash !== plan.profile_hash || batch.connector_id !== plan.connector_id) return false;
   }
   return true;
+}
+
+export function snmpEndpointRowsCurrent(value: unknown, plan: SnmpPlan, run: SnmpRun): value is { workspace_id: string; run_id: string; items: SnmpEndpointObservation[]; limit: number; limitations: string } {
+  if (!object(value) || value.workspace_id !== plan.workspace_id || value.run_id !== run.id || !bounded(value.limit, 1, 100) || !text(value.limitations, 512) || !Array.isArray(value.items) || value.items.length > 100) return false;
+  const seen = new Set<string>();
+  return (value.items as unknown[]).every((raw) => {
+    if (!object(raw) || !noSecrets(raw)) return false;
+    if (raw.record_type !== "snmp_endpoint_observation" || raw.schema_version !== 1 || raw.version !== 1 || raw.workspace_id !== plan.workspace_id || raw.run_id !== run.id || raw.plan_id !== plan.id || raw.connector_id !== plan.connector_id || raw.config_hash !== plan.config_hash || raw.profile_hash !== plan.profile_hash) return false;
+    if (!["arp", "fdb"].includes(String(raw.table_source)) || !text(raw.source_row_id, 128) || seen.has(String(raw.source_row_id))) return false;
+    seen.add(String(raw.source_row_id));
+    if (!uuid.test(String(raw.id)) || !text(raw.site, 128) || !stamp(raw.observed_at) || !bounded(raw.if_index, 1, 2147483647) || !text(raw.phys_address, 17) || !/^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/.test(String(raw.phys_address))) return false;
+    if (raw.if_name !== null && !text(raw.if_name, 255)) return false;
+    if (raw.table_source === "arp") {
+      return typeof raw.network_address === "string" && raw.network_address.length > 0 && raw.network_address.length <= 45;
+    }
+    return raw.network_address === null;
+  });
 }
 
 export function SnmpEvidence({ run, plan }: { run: unknown; plan: SnmpPlan }) {
@@ -111,15 +138,30 @@ export function SnmpEvidence({ run, plan }: { run: unknown; plan: SnmpPlan }) {
   return <dl className="snmp-evidence">
     <div><dt>State</dt><dd>{run.state}</dd></div>
     <div><dt>Rows</dt><dd>{result ? `${result.rows_acquired} acquired · ${result.rows_published} published of ${result.rows_expected}` : "—"}</dd></div>
+    {result ? <div><dt>Endpoint bindings</dt><dd>{result.endpoint_rows} retained{result.batch ? ` · ${result.rows_published - result.endpoint_rows} neighbor rows` : ""}</dd></div> : null}
     {result?.truncation_reason ? <div><dt>Truncation</dt><dd>{result.truncation_reason}</dd></div> : null}
     {result?.agents.map((agent) => <div key={agent.agent}><dt>{agent.agent}</dt><dd>{agent.state} · {agent.rows} rows{agent.error ? ` · ${agent.error}` : ""}</dd></div>)}
     {result?.batch ? <div><dt>Topology batch</dt><dd>{result.batch.id} · receipt {result.batch.receipt.slice(0, 12)}…</dd></div> : null}
   </dl>;
 }
 
+export function SnmpEndpointEvidence({ evidence }: { evidence: unknown }) {
+  if (!object(evidence) || !Array.isArray(evidence.items)) return <p className="snmp-invalid">The endpoint evidence could not be verified.</p>;
+  return <div className="snmp-endpoints">
+    <p className="snmp-limitation">{String(evidence.limitations || "")}</p>
+    <table><thead><tr><th>Source row</th><th>Table</th><th>Binding</th><th>Observed</th></tr></thead><tbody>
+      {(evidence.items as SnmpEndpointObservation[]).map((row) => <tr key={row.source_row_id}>
+        <td>{row.source_row_id}</td><td>{row.table_source}</td>
+        <td>{row.phys_address}{row.network_address ? ` · ${row.network_address}` : ""} · if#{row.if_index}{row.if_name ? ` (${row.if_name})` : ""}</td>
+        <td>{row.observed_at}</td>
+      </tr>)}
+    </tbody></table>
+  </div>;
+}
+
 type Props = { base: string; authorityKey: string; actorId: string; csrf: string; canEngineer: boolean; canApprove: boolean; sites: string[] };
-type Draft = { key: string; name: string; site: string; reason: string; targets: string; credentialRef: string; profile: string; timeout: number; retries: number; budget: number; maxRows: number; maxBytes: number; validity: number; reviewReason: string; runReason: string; revokeReason: string };
-const blankDraft = (key: string): Draft => ({ key, name: "", site: "", reason: "", targets: "", credentialRef: "", profile: "", timeout: 1000, retries: 1, budget: 30, maxRows: 100, maxBytes: 65535, validity: 60, reviewReason: "", runReason: "", revokeReason: "" });
+type Draft = { key: string; name: string; site: string; reason: string; targets: string; tables: string[]; credentialRef: string; profile: string; timeout: number; retries: number; budget: number; maxRows: number; maxBytes: number; validity: number; reviewReason: string; runReason: string; revokeReason: string };
+const blankDraft = (key: string): Draft => ({ key, name: "", site: "", reason: "", targets: "", tables: ["lldp"], credentialRef: "", profile: "", timeout: 1000, retries: 1, budget: 30, maxRows: 100, maxBytes: 65535, validity: 60, reviewReason: "", runReason: "", revokeReason: "" });
 
 export function SnmpPanel({ base, authorityKey, actorId, csrf, canEngineer, canApprove, sites }: Props) {
   const identity = `${base}:${authorityKey}`;
@@ -130,6 +172,7 @@ export function SnmpPanel({ base, authorityKey, actorId, csrf, canEngineer, canA
   const [snapshot, setSnapshot] = useState<{ key: string; plans: SnmpPlan[] } | null>(null);
   const [catalog, setCatalog] = useState<{ key: string; credentials: SnmpCredential[]; profiles: { connector_id: string; profile_hash: string; name: string; site: string }[] } | null>(null);
   const [detail, setDetail] = useState<{ key: string; id: string; runs: SnmpRun[] } | null>(null);
+  const [endpoints, setEndpoints] = useState<{ key: string; runId: string; value: unknown } | null>(null);
   const [error, setError] = useState<{ key: string; message: string } | null>(null);
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [draftState, setDraftState] = useState<Draft>(() => blankDraft(identity));
@@ -177,6 +220,21 @@ export function SnmpPanel({ base, authorityKey, actorId, csrf, canEngineer, canA
     return () => abort.abort();
   }, [base, identity, workspace, plan?.id, plan?.version, refresh]);
 
+  const latestRun = runs?.[runs.length - 1];
+  const endpointRows = latestRun && snmpRunCurrent(latestRun, plan as SnmpPlan) && (latestRun as SnmpRun).result?.endpoint_rows ? (latestRun as SnmpRun).result!.endpoint_rows : 0;
+  useEffect(() => {
+    if (!plan || !latestRun || !endpointRows) return;
+    const abort = new AbortController();
+    const runId = latestRun.id;
+    setEndpoints(null);
+    request<unknown>(`${base}/snmp/runs/${runId}/endpoints?fresh_seconds=86400`, { signal: abort.signal }).then((value) => {
+      if (abort.signal.aborted || current.current !== identity) return;
+      if (!snmpEndpointRowsCurrent(value, plan, latestRun)) throw new Error("The endpoint evidence could not be verified.");
+      setEndpoints({ key: identity, runId, value });
+    }).catch((cause) => { if (!abort.signal.aborted && current.current === identity) setError({ key: identity, message: (cause as Error).message }); });
+    return () => abort.abort();
+  }, [base, identity, plan?.id, plan?.version, latestRun?.id, endpointRows, refresh]);
+
   async function mutate(path: string, body: unknown, version?: number) {
     if (actionLock.current === identity) return;
     actionLock.current = identity; setBusyKey(identity); setError(null);
@@ -201,7 +259,7 @@ export function SnmpPanel({ base, authorityKey, actorId, csrf, canEngineer, canA
     void mutate(`${base}/snmp/plans`, {
       name: draft.name, site: draft.site, reason: draft.reason, validity_minutes: draft.validity,
       config: {
-        schema_version: 1, targets, credential_ref: draft.credentialRef,
+        schema_version: 1, tables: draft.tables.length > 0 ? draft.tables : undefined, targets, credential_ref: draft.credentialRef,
         connector_id: draft.profile.split("|")[0] || "", profile_hash: draft.profile.split("|")[1] || "",
         timeout_ms: draft.timeout, retries: draft.retries, budget_seconds: draft.budget,
         max_rows: draft.maxRows, max_response_bytes: draft.maxBytes,
@@ -218,10 +276,13 @@ export function SnmpPanel({ base, authorityKey, actorId, csrf, canEngineer, canA
       <label>Site<select value={draft.site} onChange={(event) => setDraft({ site: event.target.value })}><option value="">Select a site</option>{sites.map((site) => <option key={site} value={site}>{site}</option>)}</select></label>
       <label>Reason<input value={draft.reason} maxLength={512} onChange={(event) => setDraft({ reason: event.target.value })} /></label>
       <label>Targets (host:port, up to 4)<input value={draft.targets} placeholder="192.0.2.10:161 192.0.2.11:161" onChange={(event) => setDraft({ targets: event.target.value })} /></label>
+      <fieldset className="snmp-tables"><legend>Fact families</legend>
+        {["lldp", "arp", "fdb"].map((table) => <label key={table}><input type="checkbox" checked={draft.tables.includes(table)} onChange={(event) => setDraft({ tables: event.target.checked ? [...draft.tables, table] : draft.tables.filter((existing) => existing !== table) })} /> {table === "lldp" ? "LLDP neighbors" : table === "arp" ? "ARP endpoint bindings" : "Bridge FDB endpoint bindings"}</label>)}
+      </fieldset>
       <label>Credential reference<select value={draft.credentialRef} onChange={(event) => setDraft({ credentialRef: event.target.value })}><option value="">Select a provisioned reference</option>{(catalog?.credentials || []).map((row) => <option key={row.credential_ref} value={row.credential_ref}>{row.credential_ref} ({row.credential_kind})</option>)}</select></label>
       <label>Destination profile<select value={draft.profile} onChange={(event) => setDraft({ profile: event.target.value })}><option value="">Select an approved profile</option>{(catalog?.profiles || []).map((row) => <option key={row.connector_id + row.profile_hash} value={`${row.connector_id}|${row.profile_hash}`}>{row.name} · {row.site}</option>)}</select></label>
       <label>Validity (minutes)<input type="number" min={1} max={1440} value={draft.validity} onChange={(event) => setDraft({ validity: Number(event.target.value) })} /></label>
-      <button type="button" disabled={busy || !draft.name || !draft.site || !draft.credentialRef || !draft.profile} onClick={propose}>Request approval</button>
+      <button type="button" disabled={busy || !draft.name || !draft.site || !draft.credentialRef || !draft.profile || draft.tables.length === 0} onClick={propose}>Request approval</button>
     </section>}
     <section className="snmp-plans">
       <h3>SNMP plans</h3>
@@ -230,6 +291,7 @@ export function SnmpPanel({ base, authorityKey, actorId, csrf, canEngineer, canA
         {plan?.id === row.id && <div className="snmp-plan-detail">
           <p>Requested by {row.requested_by} at {row.requested_at} · reference {row.credential_ref} ({row.credential_kind}) · {row.target_count} target(s) · expires {row.expires_at || "on approval"}</p>
           <SnmpEvidence run={runs?.[runs.length - 1]} plan={row} />
+          {endpoints?.key === identity && endpoints.runId === runs?.[runs.length - 1]?.id ? <SnmpEndpointEvidence evidence={endpoints.value} /> : null}
           {canApprove && row.state === "proposed" && <>
             <label>Review reason<input value={draft.reviewReason} maxLength={512} onChange={(event) => setDraft({ reviewReason: event.target.value })} /></label>
             <button type="button" disabled={busy || !draft.reviewReason || row.requested_by === actorId} onClick={() => void mutate(`${base}/snmp/plans/${row.id}/approve`, { reason: draft.reviewReason }, row.version)}>Approve</button>

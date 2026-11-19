@@ -1,0 +1,214 @@
+// Package endpoint reconciles approved ARP/FDB endpoint observations into
+// identity candidates with aging and multi-interface ambiguity preserved.
+//
+// The reconciliation is a pure, deterministic join over retained observation
+// evidence. It never mutates observation clocks, never merges bindings that
+// are not identical, and never lets a stale observation establish live
+// presence: a candidate's presence is "recent" only when its freshest joined
+// evidence lies inside the caller's freshness window, and stays "stale"
+// otherwise. Absence of candidates can never establish absence of endpoints.
+package endpoint
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"sort"
+	"strconv"
+	"time"
+)
+
+// Observation is one retained ARP or FDB endpoint observation exactly as the
+// device reported it, with its evidence clock and provenance.
+type Observation struct {
+	TableSource string    // "arp" or "fdb"
+	SourceRowID string    // unique per source row, <= 128 chars
+	IfIndex     int64     // source-table index: ARP ifIndex or FDB bridge port
+	IfName      string    // resolved only; "" = unresolved, never invented
+	Network     string    // ARP network address; must be empty for FDB
+	Physical    string    // 17-char lowercase colon MAC
+	ObservedAt  time.Time // evidence clock, carried verbatim
+	RunID       string
+	PlanID      string
+	ConnectorID string
+}
+
+// Evidence is one joined source row behind a candidate, keeping its own clock
+// so the join can never freshen stale evidence.
+type Evidence struct {
+	TableSource string
+	SourceRowID string
+	ObservedAt  time.Time
+	RunID       string
+	PlanID      string
+	ConnectorID string
+}
+
+// Candidate is one identity binding: a physical address on one interface
+// binding, with the identity-pair evidence joined behind it. Candidates with
+// the same physical address on different interface bindings stay distinct so
+// multi-interface ambiguity is preserved exactly as observed.
+type Candidate struct {
+	// SourceID is a stable identifier of the binding identity
+	// (physical, if_index, if_name), unique per candidate.
+	SourceID         string
+	Physical         string
+	TableSources     []string // sorted distinct sources joined behind the binding
+	NetworkAddresses []string // sorted distinct ARP addresses on this binding
+	IfIndex          int64
+	IfName           string
+	ObservedAt       time.Time // freshest joined evidence
+	OldestEvidenceAt time.Time // oldest joined evidence
+	Presence         string    // "recent" or "stale"; never "live"
+	AmbiguityGroup   string    // physical address shared across bindings
+	Evidence         []Evidence
+}
+
+// ErrInvalidObservation reports a wrong-shaped observation. Reconciliation
+// fails closed: invalid evidence is an error, never coerced into a candidate.
+var ErrInvalidObservation = errors.New("invalid endpoint observation")
+
+const (
+	PresenceRecent = "recent"
+	PresenceStale  = "stale"
+)
+
+// Validate checks one observation strictly. Empty IfName is allowed (the
+// value is resolved-only); every other field must be exactly shaped.
+func (o Observation) Validate() error {
+	if o.TableSource != "arp" && o.TableSource != "fdb" {
+		return ErrInvalidObservation
+	}
+	if o.SourceRowID == "" || len(o.SourceRowID) > 128 {
+		return ErrInvalidObservation
+	}
+	if o.IfIndex < 1 {
+		return ErrInvalidObservation
+	}
+	if len(o.IfName) > 255 {
+		return ErrInvalidObservation
+	}
+	if !validPhysical(o.Physical) {
+		return ErrInvalidObservation
+	}
+	if o.ObservedAt.IsZero() {
+		return ErrInvalidObservation
+	}
+	if o.TableSource == "arp" {
+		if o.Network == "" || len(o.Network) > 45 {
+			return ErrInvalidObservation
+		}
+	} else if o.Network != "" {
+		return ErrInvalidObservation
+	}
+	return nil
+}
+
+func validPhysical(value string) bool {
+	if len(value) != 17 {
+		return false
+	}
+	for i := 0; i < 17; i++ {
+		c := value[i]
+		if i%3 == 2 {
+			if c != ':' {
+				return false
+			}
+		} else if !(c >= '0' && c <= '9' || c >= 'a' && c <= 'f') {
+			return false
+		}
+	}
+	return true
+}
+
+// bindingKey identifies one interface binding. Rows that differ in any part
+// of the identity never merge; their shared physical address keeps them in
+// one ambiguity group instead.
+func bindingKey(o Observation) string {
+	return o.Physical + "\x00" + strconv.FormatInt(o.IfIndex, 10) + "\x00" + o.IfName
+}
+
+// sourceID derives the stable candidate identifier from the binding identity.
+func sourceID(o Observation) string {
+	sum := sha256.Sum256([]byte(bindingKey(o)))
+	return "snmp-epc-" + hex.EncodeToString(sum[:])[:32]
+}
+
+// Join reconciles validated observations into identity candidates at the
+// reference clock, classifying presence against freshWindow. The result is
+// deterministic: candidates are ordered by binding identity and each
+// candidate's evidence and address sets are sorted. Duplicate source rows are
+// an error: retained evidence is idempotent per source row, and the join must
+// never double-count it.
+func Join(observations []Observation, ref time.Time, freshWindow time.Duration) ([]Candidate, error) {
+	if freshWindow <= 0 {
+		return nil, ErrInvalidObservation
+	}
+	seenRows := make(map[string]bool, len(observations))
+	groups := make(map[string][]Observation)
+	for _, o := range observations {
+		if err := o.Validate(); err != nil {
+			return nil, err
+		}
+		if seenRows[o.SourceRowID] {
+			return nil, ErrInvalidObservation
+		}
+		seenRows[o.SourceRowID] = true
+		groups[bindingKey(o)] = append(groups[bindingKey(o)], o)
+	}
+	keys := make([]string, 0, len(groups))
+	for key := range groups {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	candidates := make([]Candidate, 0, len(keys))
+	for _, key := range keys {
+		rows := groups[key]
+		sort.Slice(rows, func(i, j int) bool { return rows[i].SourceRowID < rows[j].SourceRowID })
+		first := rows[0]
+		candidate := Candidate{
+			SourceID:       sourceID(first),
+			Physical:       first.Physical,
+			IfIndex:        first.IfIndex,
+			IfName:         first.IfName,
+			AmbiguityGroup: first.Physical,
+		}
+		sources, addresses := map[string]bool{}, map[string]bool{}
+		candidate.ObservedAt, candidate.OldestEvidenceAt = rows[0].ObservedAt, rows[0].ObservedAt
+		for _, o := range rows {
+			sources[o.TableSource] = true
+			if o.TableSource == "arp" {
+				addresses[o.Network] = true
+			}
+			if o.ObservedAt.After(candidate.ObservedAt) {
+				candidate.ObservedAt = o.ObservedAt
+			}
+			if o.ObservedAt.Before(candidate.OldestEvidenceAt) {
+				candidate.OldestEvidenceAt = o.ObservedAt
+			}
+			candidate.Evidence = append(candidate.Evidence, Evidence{
+				TableSource: o.TableSource, SourceRowID: o.SourceRowID,
+				ObservedAt: o.ObservedAt, RunID: o.RunID,
+				PlanID: o.PlanID, ConnectorID: o.ConnectorID,
+			})
+		}
+		for source := range sources {
+			candidate.TableSources = append(candidate.TableSources, source)
+		}
+		sort.Strings(candidate.TableSources)
+		for address := range addresses {
+			candidate.NetworkAddresses = append(candidate.NetworkAddresses, address)
+		}
+		sort.Strings(candidate.NetworkAddresses)
+		// Stale evidence cannot establish live presence: only the freshest
+		// joined clock inside the window makes the binding "recent", and the
+		// classification is bounded by the caller's window, never absolute.
+		if ref.Sub(candidate.ObservedAt) <= freshWindow && !candidate.ObservedAt.After(ref) {
+			candidate.Presence = PresenceRecent
+		} else {
+			candidate.Presence = PresenceStale
+		}
+		candidates = append(candidates, candidate)
+	}
+	return candidates, nil
+}

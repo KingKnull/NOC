@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { loadUI } from "./support/load-ui.mjs";
 
-const ui = await loadUI("export { snmpPlanCurrent, snmpRunCurrent, noSecrets, SnmpEvidence } from './src/SnmpPanel';");
+const ui = await loadUI("export { snmpPlanCurrent, snmpRunCurrent, snmpEndpointRowsCurrent, noSecrets, SnmpEvidence, SnmpEndpointEvidence } from './src/SnmpPanel';");
 const workspace = "10000000-0000-4000-8000-000000000001";
 const id = (n) => `${String(n).padStart(8, "0")}-0000-4000-8000-000000000000`;
 const hash = (c) => String(c).repeat(64).slice(0, 64);
@@ -10,7 +10,7 @@ const plan = {
   id: id(1), workspace_id: workspace, version: 2, name: "core neighbors", site: "Tripoli DC",
   reason: "Bounded LLDP neighbor discovery for the approved core window",
   config: {
-    schema_version: 1, targets: ["192.0.2.10:161", "192.0.2.11"], credential_ref: "core-snmp",
+    schema_version: 1, tables: ["lldp", "arp"], targets: ["192.0.2.10:161", "192.0.2.11"], credential_ref: "core-snmp",
     connector_id: id(2), profile_hash: hash("a"), timeout_ms: 1000, retries: 1,
     budget_seconds: 30, max_rows: 100, max_response_bytes: 65535,
   },
@@ -28,10 +28,27 @@ const run = {
   completed_at: "2026-11-17T10:10:20Z",
   result: {
     state: "completed", started_at: "2026-11-17T10:10:01Z", completed_at: "2026-11-17T10:10:20Z",
-    rows_expected: 3, rows_acquired: 3, rows_published: 3,
+    rows_expected: 3, rows_acquired: 3, rows_published: 3, endpoint_rows: 0,
     agents: [agent(161, 1), agent(162, 2)],
     batch: { id: id(6), receipt: hash("c"), profile_hash: plan.profile_hash, connector_id: plan.connector_id },
   },
+};
+const endpointRun = {
+  ...structuredClone(run), id: id(7),
+  result: {
+    state: "completed", started_at: "2026-11-17T10:10:01Z", completed_at: "2026-11-17T10:10:20Z",
+    rows_expected: 3, rows_acquired: 3, rows_published: 3, endpoint_rows: 3,
+    agents: [agent(161, 3)],
+  },
+};
+const endpointEvidence = {
+  workspace_id: workspace, run_id: id(7), limit: 100,
+  limitations: "Device-table endpoint bindings reported at observed_at only: stale rows cannot establish live presence, and absence of a row cannot establish absence of an endpoint.",
+  items: [
+    { id: id(8), workspace_id: workspace, version: 1, schema_version: 1, record_type: "snmp_endpoint_observation", run_id: id(7), plan_id: plan.id, connector_id: plan.connector_id, site: plan.site, observed_at: "2026-11-17T10:10:20Z", table_source: "arp", source_row_id: "snmp-arp-10.1.192.0.2.1", if_index: 10, if_name: "Gi0/1", network_address: "192.0.2.1", phys_address: "00:11:22:33:44:55", config_hash: plan.config_hash, profile_hash: plan.profile_hash },
+    { id: id(9), workspace_id: workspace, version: 1, schema_version: 1, record_type: "snmp_endpoint_observation", run_id: id(7), plan_id: plan.id, connector_id: plan.connector_id, site: plan.site, observed_at: "2026-11-17T10:10:20Z", table_source: "arp", source_row_id: "snmp-arp-11.1.192.0.2.1", if_index: 11, if_name: "Gi0/2", network_address: "192.0.2.1", phys_address: "00:11:22:33:44:55", config_hash: plan.config_hash, profile_hash: plan.profile_hash },
+    { id: id(10), workspace_id: workspace, version: 1, schema_version: 1, record_type: "snmp_endpoint_observation", run_id: id(7), plan_id: plan.id, connector_id: plan.connector_id, site: plan.site, observed_at: "2026-11-17T10:10:20Z", table_source: "fdb", source_row_id: "snmp-fdb-0.17.34.51.68.85", if_index: 3, if_name: null, network_address: null, phys_address: "00:11:22:33:44:55", config_hash: plan.config_hash, profile_hash: plan.profile_hash },
+  ],
 };
 
 test("SNMP plan and run evidence validate the exact approved shape", () => {
@@ -42,6 +59,10 @@ test("SNMP plan and run evidence validate the exact approved shape", () => {
   assert.match(markup, /3 acquired/);
   assert.match(markup, /192\.0\.2\.10:161/);
   assert.doesNotMatch(markup, /community|passphrase|secret|password/i);
+  // legacy stored plans without the tables key keep single-table behavior
+  const legacy = structuredClone(plan);
+  delete legacy.config.tables;
+  assert.ok(ui.snmpPlanCurrent(legacy, workspace));
 });
 
 test("SNMP plan approval separation and bounds cannot be forged", () => {
@@ -52,6 +73,9 @@ test("SNMP plan approval separation and bounds cannot be forged", () => {
   reject((p) => { p.config.targets = []; });
   reject((p) => { p.config.targets = ["example.com:161"]; });
   reject((p) => { p.config.targets = ["192.0.2.10:0"]; });
+  reject((p) => { p.config.tables = []; });
+  reject((p) => { p.config.tables = ["lldp", "lldp"]; });
+  reject((p) => { p.config.tables = ["routing"]; });
   reject((p) => { p.config.timeout_ms = 99; });
   reject((p) => { p.config.retries = 2; });
   reject((p) => { p.config.budget_seconds = 61; });
@@ -79,13 +103,14 @@ test("SNMP run evidence enforces publication accounting and revocation semantics
   reject((r) => { r.result.rows_published = 2; });
   reject((r) => { delete r.result.batch; });
   reject((r) => { r.result.batch.profile_hash = hash("f"); });
+  reject((r) => { r.result.endpoint_rows = 1; delete r.result.batch; });
   reject((r) => { r.state = "failed"; });
   reject((r) => { r.result.truncation_reason = "budget"; });
   reject((r) => { r.result.agents.push({ agent: "192.0.2.10:161", state: "failed", rows: 1, truncated: false }); });
   reject((r) => { r.result.agents[1].error = undefined; r.result.agents[1].state = "failed"; r.result.agents[1].rows = 2; });
   const revoked = structuredClone(run);
   revoked.state = "authorization_changed"; revoked.result.state = "authorization_changed";
-  revoked.result.rows_published = 0; delete revoked.result.batch;
+  revoked.result.rows_published = 0; revoked.result.endpoint_rows = 0; delete revoked.result.batch;
   assert.ok(ui.snmpRunCurrent(revoked, plan));
   const truncated = structuredClone(run);
   truncated.state = "completed_truncated"; truncated.result.state = "completed_truncated";
@@ -95,4 +120,26 @@ test("SNMP run evidence enforces publication accounting and revocation semantics
   const running = { ...structuredClone(run), state: "running" };
   delete running.result; delete running.completed_at;
   assert.ok(ui.snmpRunCurrent(running, plan));
+  // endpoint-only run: completed without a topology batch
+  assert.ok(ui.snmpRunCurrent(endpointRun, plan));
+});
+
+test("endpoint evidence validates bindings, ambiguity and staleness limits", () => {
+  assert.ok(ui.snmpEndpointRowsCurrent(endpointEvidence, plan, endpointRun));
+  const markup = ui.renderToStaticMarkup(ui.createElement(ui.SnmpEndpointEvidence, { evidence: endpointEvidence }));
+  assert.match(markup, /00:11:22:33:44:55/);
+  assert.match(markup, /Gi0\/1/);
+  assert.match(markup, /cannot establish live presence/);
+  assert.doesNotMatch(markup, /community|passphrase|secret|password/i);
+  const reject = (edit) => { const e = structuredClone(endpointEvidence); edit(e); assert.equal(ui.snmpEndpointRowsCurrent(e, plan, endpointRun), false); };
+  reject((e) => { e.items[1].source_row_id = e.items[0].source_row_id; });
+  reject((e) => { e.items[0].network_address = null; });
+  reject((e) => { e.items[2].network_address = "192.0.2.1"; });
+  reject((e) => { e.items[0].table_source = "route"; });
+  reject((e) => { e.items[0].config_hash = hash("f"); });
+  reject((e) => { e.items[0].if_index = 0; });
+  reject((e) => { e.items[0].phys_address = "00:11:22:33:44"; });
+  reject((e) => { e.items[0].auth_passphrase = "hunter2hunter2"; });
+  reject((e) => { e.run_id = id(5); });
+  reject((e) => { for (let i = 0; i < 101; i++) e.items.push({ ...e.items[0], source_row_id: `snmp-arp-extra${i}` }); });
 });
