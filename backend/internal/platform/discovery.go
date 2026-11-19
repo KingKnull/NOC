@@ -31,10 +31,11 @@ func (s *Server) registerDiscoveryRoutes() {
 	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/discovery/runs/{id}", s.discoveryRunRead)
 }
 
-// discoveryTable bounds the plan/run tables sharing the discovery-style
-// records workflow: native discovery plus the approved SNMP workflow.
+// discoveryTable bounds the tables sharing the discovery-style versioned
+// records workflow: native discovery, the approved SNMP workflow and link
+// claims (ADR-044).
 func discoveryTable(table string) bool {
-	return table == "discovery_plans" || table == "discovery_runs" || table == "snmp_plans" || table == "snmp_runs"
+	return table == "discovery_plans" || table == "discovery_runs" || table == "snmp_plans" || table == "snmp_runs" || table == "link_claims"
 }
 
 func (t *Tx) discoveryGet(ctx context.Context, table, id string) (Object, error) {

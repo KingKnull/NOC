@@ -109,6 +109,7 @@ func NewServer(ctx context.Context, cfg Config, store *Store, auth *Auth) (*Serv
 	s.registerLogRoutes()
 	s.registerDiscoveryRoutes()
 	s.registerSnmpRoutes()
+	s.registerLinkClaimRoutes()
 	s.registerTopologyRoutes()
 	s.RegisterSentinelRoutes()
 	s.mux.HandleFunc("GET /health/live", func(w http.ResponseWriter, r *http.Request) {
