@@ -1,5 +1,52 @@
 # AETHER ATLAS implementation and verification status
 
+20 November 2026 (r) — DET-013 DETERMINISTIC LOG ANOMALY DETECTION: the Log
+Intelligence module gained native anomaly detection that contains no machine
+learning at all. Six detectors — volume, frequency, novelty, statistical,
+behavioral and sequence — implement one `AnomalyDetector` interface over
+median/MAD robust z-score, EWMA, CUSUM, template lifecycle comparison and
+configured ordered sequences. This is a deliberate deviation from the requesting
+prompt's Isolation Forest section, recorded as [ADR-046](ARCHITECTURE_DECISIONS.md#adr-046--statistical-log-anomaly-detection-without-machine-learning)
+under ADR-011, and the API rejects unknown detector types rather than offering an
+optional ML path. Two decisions shaped the implementation beyond the obvious
+CRUD: baselines persist their own bucket series, because re-reading a 24 h
+learning window on every worker tick would have made the feature a load
+generator; and buckets are absolute clock intervals, because a window-relative
+index silently changes meaning between cycles and corrupts a persisted series.
+Correlation requires shared asset, host, source or user identity in addition to
+overlapping windows — `TestCorrelateRequiresSharedIdentity` fails if two same-time
+anomalies on different hosts merge. Anomalies reach operators through the
+existing alert table, `classifyAlert`, maintenance suppression, `notificationIntent`
+paging, audit and the UI change feed, deduplicated by a deterministic anomaly id
+and the stored `alert_id`, so a repeating cycle cannot page twice. Migration 043
+adds five `log_records` kinds under the existing RLS boundary. Honest gaps:
+**the Go toolchain is unavailable in this environment**, so `go vet`, `go test`
+and `go build` were not run and no pass is claimed for them; the new Go suites
+(`backend/internal/logintel/anomaly_*_test.go`,
+`backend/internal/platform/logs_anomaly_test.go`) and `scripts/go_syntax_check.py`
+are recorded in [the implementation record](log-intelligence/ANOMALY_DETECTION.md)
+together with what was actually verified (frontend `tsc`, **279** frontend
+component tests, the frontend production build, OpenAPI generation and its
+`--check`, the feature-register check, Go syntax parsing of the 315
+`internal/platform` and 41 `internal/logintel` files, and the integration suite
+— 446 tests, of which 7 fail in a clean run and 9 in a repeated one; every
+failing test also fails on the base commit, including the two order-dependent
+`test_collector_wal_export` cases that pass in isolation). A second
+pass tightened the parts an operator would actually hit: scoring is published as
+fixed 60/20/20 weights with criticality taken only from declared
+`asset_criticality`, so severity cannot be inflated by assuming an unknown host
+matters; a learning baseline now retains its bucket series (it previously could
+never accumulate past one cycle, a real data-loss bug); detector creation is
+always a disabled `201` draft and enabling must set `state` **and**
+`definition.enabled` in one version-fenced request, with either mismatch rejected
+as `400` and nothing written; the detector list stopped seeding defaults as a
+read side effect; manual evaluation validates its path id, re-checks authority,
+carries a 30s bound and is audited; a cycle is capped at 12 detector runs and
+1000 refreshed baselines, reports truncation in `detail`, and commits computed
+results under their own deadline so a slow final detector cannot roll back a
+whole cycle's baselines. No false-positive/miss measurement exists, so DET-013 is
+`partial` in the catalogue, not implemented.
+
 17 November 2026 (q) — TEL-023/TEL-024 QUALIFICATION HARNESS: both agent binaries
 expose `selftest`, which exercises the whole local path — configuration, key,
 capture, envelope sealing and verification against the key's own public half — and

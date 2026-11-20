@@ -9947,20 +9947,21 @@
     {
       "id": "DET-013",
       "feature": "Anomaly detection",
-      "implementation": "missing",
+      "implementation": "partial",
       "priority": "P2",
       "milestone": "v2",
       "complexity": "XL",
-      "missing_functionality": "No measured anomaly model or feedback lifecycle.",
-      "acceptance_criteria": "Measure false positives and misses on held-out operational data and expose confidence/limitations.",
-      "data_requirement": "Model/data versions, anomaly evidence, feedback and validation cohorts.",
+      "missing_functionality": "Deterministic statistics implemented for log volume/frequency/novelty/statistical/behavioral/sequence with persisted baselines, feedback and explainable scoring; no held-out false-positive/miss measurement and no ML by ADR-011.",
+      "acceptance_criteria": "Measure false positives and misses on held-out operational data and expose confidence/limitations; statistical detectors must expose expected, observed, deviation and method. Isolation Forest is excluded by ADR-011.",
+      "data_requirement": "Persisted baseline series/versions, anomaly evidence (event references), operator feedback and validation cohorts. No ML model artifacts exist and none may be added.",
       "functional_domain": "E1. Deterministic detection and alert policy",
       "engine": "Monitoring",
       "qualification": "unqualified",
       "architectural_gap": false,
-      "gap_kind": "missing_feature",
+      "gap_kind": "partial_implementation",
       "gap_kinds": [
-        "missing_feature"
+        "partial_implementation",
+        "unqualified_feature"
       ],
       "technical_dependencies": [
         "Fresh ordered source evidence and exact condition identities",
@@ -9978,7 +9979,7 @@
       ],
       "api_database_requirements": {
         "current_foundation": "Current event ingress, policy/condition proposal/approval/retirement and alert APIs retain source and assessed state. Rates, enums and compound conditions require explicitly versioned semantics and evidence.",
-        "required_for_this_feature": "Model/data versions, anomaly evidence, feedback and validation cohorts."
+        "required_for_this_feature": "Persisted baseline series/versions, anomaly evidence (event references), operator feedback and validation cohorts. No ML model artifacts exist and none may be added."
       },
       "related_requirement_ids": [
         "F-006",
@@ -10019,10 +10020,10 @@
         "frontend/src/NumericBacktestPanel.tsx",
         "docs/NUMERIC_POLICY_BACKTEST.md"
       ],
-      "implementation_evidence_note": "No implementation is claimed for this feature; references describe requirements and related foundations.",
+      "implementation_evidence_note": "Source and test references establish the named foundation only; installed acceptance is unproven.",
       "evidence_required_to_complete": [
         "Exact supported installation/device/protocol versions, configuration and named executor/reviewer.",
-        "A reproducible trace proving this feature's acceptance criterion: Measure false positives and misses on held-out operational data and expose confidence/limitations.",
+        "A reproducible trace proving this feature's acceptance criterion: Measure false positives and misses on held-out operational data and expose confidence/limitations; statistical detectors must expose expected, observed, deviation and method. Isolation Forest is excluded by ADR-011.",
         "Current-authority/workspace/site negative tests and relevant failure/recovery tests on the installed path.",
         "Applicable release-gate evidence, measured limits, residual-risk decisions and operational sign-off."
       ],

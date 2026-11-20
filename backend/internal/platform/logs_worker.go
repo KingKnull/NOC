@@ -117,6 +117,12 @@ func (s *Server) logCycle(ctx context.Context, ws string) error {
 			failures = append(failures, err)
 		}
 	}
+	anomalyCtx, cancelAnomaly := context.WithTimeout(ctx, 7*time.Second)
+	if _, err := s.RunAnomalyCycle(anomalyCtx, ws); err != nil {
+		s.Logs.Failed.Add(1)
+		failures = append(failures, err)
+	}
+	cancelAnomaly()
 	return errors.Join(failures...)
 }
 func (s *Server) logCapabilities(ctx context.Context, t *Tx, site string) ([]string, error) {

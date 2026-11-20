@@ -4,7 +4,7 @@ Initial catalogue source review: 2026-11-05; latest catalogue update: 2026-11-17
 
 Consolidated inventory of the supplied enterprise gap audit, current source implementations, original F-001–F-045 requirements and AC-01–AC-44 release gates. Optional expansions remain explicit; no production capability or vendor compatibility is certified.
 
-This register contains **311 features**: 59 implemented foundations, 82 partial implementations and 170 missing features. All remain unqualified for their full declared release scope. Architectural gaps are an additional classification, not a fourth mutually exclusive implementation state.
+This register contains **311 features**: 59 implemented foundations, 83 partial implementations and 169 missing features. All remain unqualified for their full declared release scope. Architectural gaps are an additional classification, not a fourth mutually exclusive implementation state.
 
 The [complete JSON](feature-register/enterprise-feature-gap-register.v1.json) and [CSV](feature-register/enterprise-feature-gap-register.v1.csv) contain every requested field for every row: dependencies, security, API/database work, acceptance, milestone, complexity, competitive reference and completion evidence. The [catalogue](feature-register/catalogue.json) is the editable source; regenerate with `python3 scripts/generate-feature-register.py` and verify with `python3 scripts/generate-feature-register.py --check`. The [current validation record](../artifacts/verification/telemetry-workload-021.json) records artifact identities and the limits of these checks. The [initial 5 November validation](../artifacts/verification/enterprise-feature-register-020.json) remains historical evidence for that catalogue snapshot.
 
@@ -63,7 +63,7 @@ Counts include the operating-assurance and qualification activities retained in 
 | Engine | Implemented foundations | Partial | Missing | Total | Architectural gaps |
 | --- | --- | --- | --- | --- | --- |
 | Discovery | 3 | 5 | 14 | 22 | 4 |
-| Monitoring | 14 | 18 | 54 | 86 | 3 |
+| Monitoring | 14 | 19 | 53 | 86 | 3 |
 | Intelligence | 2 | 8 | 30 | 40 | 5 |
 | Operations | 30 | 20 | 50 | 100 | 4 |
 | Trust | 10 | 31 | 22 | 63 | 0 |
@@ -198,7 +198,7 @@ The [current project gap audit](../docs/PROJECT_GAP_AUDIT.md) is the decision vi
 | DET-010 | Alert storm control | partial | Bounded worker/dedup controls do not prove storm fairness and operational throughput. | P0 / Production | L |
 | DET-011 | Explainable suppression and maintenance | partial | Maintenance/source policy foundations lack complete explainable event suppression. | P1 / v1 | L |
 | DET-012 | Dynamic thresholds | missing | No governed baseline training/threshold revision. | P2 / v2 | L |
-| DET-013 | Anomaly detection | missing | No measured anomaly model or feedback lifecycle. | P2 / v2 | XL |
+| DET-013 | Anomaly detection | partial | Deterministic statistics implemented for log volume/frequency/novelty/statistical/behavioral/sequence with persisted baselines, feedback and explainable scoring; no held-out false-positive/miss measurement and no ML by ADR-011. | P2 / v2 | XL |
 | DET-014 | Condition proposal, preview and retirement | implemented | Guided authoring, exact validation and bounded historical numeric/gap simulation now exist; native browser, real plugin/units, installed authority/lifecycle and G1 qualification remain open. | P0 / Pilot | M |
 | DET-015 | Replay-safe detection through worker restart | partial | Domain checks exist; live transaction/lease/restart proof remains open. | P0 / Pilot | L |
 | DET-016 | Monitoring change and detector journal | implemented | Append-only transitions exist; full interval reconstruction and live sequencing remain unqualified. | P0 / Pilot | M |

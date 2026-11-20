@@ -1500,13 +1500,13 @@
         [
           "DET-013",
           "Anomaly detection",
-          "missing",
+          "partial",
           "P2",
           "v2",
           "XL",
-          "No measured anomaly model or feedback lifecycle.",
-          "Measure false positives and misses on held-out operational data and expose confidence/limitations.",
-          "Model/data versions, anomaly evidence, feedback and validation cohorts."
+          "Deterministic statistics implemented for log volume/frequency/novelty/statistical/behavioral/sequence with persisted baselines, feedback and explainable scoring; no held-out false-positive/miss measurement and no ML by ADR-011.",
+          "Measure false positives and misses on held-out operational data and expose confidence/limitations; statistical detectors must expose expected, observed, deviation and method. Isolation Forest is excluded by ADR-011.",
+          "Persisted baseline series/versions, anomaly evidence (event references), operator feedback and validation cohorts. No ML model artifacts exist and none may be added."
         ],
         [
           "DET-014",

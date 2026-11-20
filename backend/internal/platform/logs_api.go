@@ -14,6 +14,7 @@ import (
 )
 
 func (s *Server) registerLogRoutes() {
+	s.registerAnomalyRoutes()
 	register := func(pattern string, handler http.HandlerFunc) { s.mux.HandleFunc(pattern, s.logHandler(handler)) }
 	register("POST /api/v1/logs/ingest", s.ingestLogs)
 	register("POST /api/v1/logs/ingest/batch", s.ingestLogs)

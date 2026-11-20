@@ -1,0 +1,307 @@
+# Log Intelligence — Statistical Anomaly Detection
+
+This document describes the anomaly detection subsystem as implemented. It is
+deliberately narrow: deterministic statistics over bounded, already-authorized
+events. Nothing in this subsystem is machine learning, and nothing here should
+be described as detecting compromise.
+
+## 1. Deviation from the original specification (ADR-011)
+
+ADR-011 (`docs/decisions/ADR-011*`, accepted 2026-11-14) makes AETHER ATLAS
+strictly AI-free: no ML, no Isolation Forest, no LLM, including optional or
+local variants. The feature prompt for this work asked for Isolation Forest as
+an "optional advanced detector" (§7.5) and used ML framing throughout.
+
+**The ML request is intentionally not implemented.** Isolation Forest is not
+present in the codebase in any form, and the API rejects `type:
+"machine-learning"` (see `TestAnomalyDetectorValidationRejectsUnsafeConfig`).
+Everything the specification needs operationally — volume, frequency, novelty,
+statistical, behavioral and sequence detection with explainable scoring,
+baselines and correlation — is implemented with robust statistics and explicit
+rules instead. `behavioralDetector` is a learned *profile* (observed hours,
+source IPs, privilege actions), not a learned model in the ML sense.
+
+## 2. Where the code lives
+
+| Concern | Location |
+|---|---|
+| Statistics, baseline learning, scoring, correlation | `backend/internal/logintel/anomaly_stats.go` |
+| Detector implementations (`AnomalyDetector` interface) | `backend/internal/logintel/anomaly_detectors.go` |
+| Pipeline orchestration, persistence, alert bridge | `backend/internal/platform/logs_anomaly_pipeline.go` |
+| HTTP API | `backend/internal/platform/logs_anomaly.go` |
+| Migration (new `log_records` kinds) | `backend/db/migrations/043_log_anomaly.sql` |
+| Console views | `frontend/src/LogAnomalies.tsx`, tabs in `frontend/src/LogIntelligence.tsx` |
+| Unit tests (statistics + detectors) | `backend/internal/logintel/anomaly_*_test.go` |
+| API/pipeline tests | `backend/internal/platform/logs_anomaly_test.go` |
+
+`log_records` gained the kinds `baseline`, `anomaly`, `detector_config`,
+`template` and `investigation`. Existing kinds, RLS policies, the retention
+fence and the immutability history are unchanged.
+
+## 3. Pipeline
+
+```
+VictoriaLogs (retained events, bounded window)
+        │  logWindowAt: 200 events/page, MaxRuleEvents cap, snapshot-bound
+        ▼
+Template extraction (Fingerprint, shared with the pattern view)
+        │
+        ▼
+Per-group complete-bucket series ──► LearnBaseline (median/MAD/mean/stddev/CUSUM seed)
+        │                                  │
+        ▼                                  ▼
+Detector.Detect(ctx, AnomalyInput) ──► AnomalyResult{Anomalies, Baselines, Templates}
+        │
+        ▼
+Score + SeverityFor + explanation (score is a triage ranking, not a probability)
+        │
+        ▼
+persistBaseline / persistTemplate / persistAnomaly (idempotent by deterministic id)
+        │
+        ├─► Correlate(): identity-backed cross-source investigations only
+        └─► fireAnomalyAlert(): the existing alert + notification + audit path
+```
+
+The worker runs one bounded cycle per workspace per `logCycle` (7s deadline),
+after receipts and rules. `POST .../logs/detectors/{id}/evaluate` runs the same
+cycle on demand for authorized administrators/leads.
+
+## 4. Detectors
+
+All implement `logintel.AnomalyDetector`:
+
+```go
+type AnomalyDetector interface {
+    Kind() string
+    Detect(ctx context.Context, in AnomalyInput) (AnomalyResult, error)
+}
+```
+
+| Type | Method | Notes |
+|---|---|---|
+| `volume` | Median/MAD robust z over fixed buckets | Buckets only from complete windows; partial bucket excluded (up to one window of latency). Detects increases **and** decreases. |
+| `frequency` | Repetition count per window vs baseline | Requires ≥2 matching events in the window; a single unique event is never called repetition. |
+| `novelty` | Template lifecycle comparison | New and rare templates. Cold start reports `learning`, not anomalies. Templates are tracked even while learning. |
+| `statistical` | Robust z on numeric structured fields | Fixed field allow-list (`bytes`, `duration_ms`, `status_code`, …) so identifiers are never numerically profiled. |
+| `behavioral` | Per-user profile: hours, source IPs, privilege actions | Requires `min_samples` prior observations; an unseen hour needs ≥4 observed hours first. |
+| `sequence` | Configured ordered steps with gap bounds | Separate from deterministic rule sequences; three built-in sequences, all operator-visible and configurable. |
+
+Every detector:
+
+* honours `ctx` cancellation (the pipeline bounds each detector to 5s);
+* returns `ErrAnomalyBudget` instead of silently truncating
+  (`MaxAnomalyEvents` 50 000, `MaxAnomalyBuckets` 2 048,
+  `MaxAnomalyGroups` 512, `MaxAnomalySignals` 2 000, `MaxSequenceSteps` 8);
+* emits `StateLearning` / `StateInsufficientData` rather than a `ready`
+  baseline when samples are insufficient (cold start is explicit).
+
+## 5. Explainable scoring
+
+`Score(deviation, rarity, criticality, threshold)` returns a 0–100 score and a
+component breakdown (`deviation`, `rarity`, `criticality`) that sums to the
+total. The weights are fixed and published, not tuned per test: deviation is
+60 points and reaches full credit at **twice** the configured threshold (so a
+marginal detection cannot become `critical` on deviation alone), rarity is 20
+points from a 0–1 detector-supplied estimate, and criticality is 20 points.
+
+`criticality` comes only from declared asset context: an event may carry
+`asset_criticality` (`critical`/`tier1` → 1.0, `high`/`tier2` → 0.8,
+`medium`/`tier3` or absent → 0.6, `low`/`tier4` → 0.3). Undeclared is the
+medium default; a detector never assumes an unknown host is critical. Because
+`critical` needs 70 points and criticality maxes at 20, a deviation of less
+than ~1.6× the threshold cannot reach `critical` at all even on a critical
+asset — severity escalation always requires the observation itself to be far
+from its own baseline.
+
+The record keeps separate fields for:
+
+* `anomaly_score` — triage ranking;
+* `deviation_score` — the robust z (signed, so direction is visible);
+* `confidence` — evidence quality from sample count and completeness;
+* `severity` — `info` / `warning` / `critical` from the score;
+* `baseline_state`, `detection_method`, `model_version` (`anomaly-stats-v1`).
+
+Every anomaly also stores `expected_baseline`, `observed_value`,
+`window_start`/`window_end`, `group_values`, `score_breakdown` and up to five
+supporting `event_ids`. The explanation string states, in words, what was
+compared and that the score is not a compromise probability — the API tests
+assert that wording.
+
+## 6. Baselines
+
+`LearnBaseline` computes median, MAD, mean, standard deviation and a CUSUM
+seed, and returns `insufficient_data` / `learning` / `ready` accordingly. Baselines
+are persisted per detector group (deterministic id from the group key) with
+sample count, bucket size, trained/expiry timestamps and the full statistics in
+`definition`.
+
+### Incremental evaluation
+
+Buckets are **absolute** clock intervals (`Unix/size`), not offsets from a
+moving window, so a bucket means the same thing in every cycle. Each persisted
+baseline keeps the retained bucket series (`Series`, capped at
+`MaxBaselineSeries = 720` values) and `LastBucketEnd`. A detector folds only
+buckets newer than `LastBucketEnd` into the series and never re-reads the
+learning history from VictoriaLogs. A worker cycle therefore reads:
+
+* the configured learning period **once**, when the workspace has no baseline
+  yet (bounded to 26 h, and shrunk honestly if it exceeds the evidence budget);
+* otherwise just twice the widest detection window.
+
+Without this, a 24 h learning period would have been re-read on every
+worker tick. Retraining marks the baseline `superseded`, so the discarded
+series is ignored and a fresh learning period genuinely starts.
+
+Controls:
+
+* `GET .../logs/baselines` lists state, samples, thresholds and expiry;
+* `POST .../logs/baselines/{id}/retrain` resets to `learning` and audits the
+  operator — the baseline must re-learn from new complete windows;
+* feedback (`false_positive`, `expected_behavior`) sets `retrain_suggested`
+  but never retrains automatically, so abnormal activity cannot silently poison
+  a baseline;
+* the baseline validity horizon is `min_samples` complete buckets; the
+  evaluation lookback is bounded (2h–26h, 12× the widest detector window).
+
+Maintenance windows suppress paging through the existing `maintenanceActive`
+check in the alert bridge.
+
+## 7. Correlation
+
+`logintel.Correlate` groups anomalies only when windows overlap **and** they
+share an asset id, hostname, source id or user identity. Temporal proximity
+alone never creates a group; the unit test
+`TestCorrelateRequiresSharedIdentity` asserts that two same-time anomalies on
+different hosts stay separate. Correlated groups are stored as
+`investigation` records with a rationale naming the shared identity, and are
+labelled `correlated` so they are distinguishable from operator-opened
+investigations.
+
+## 8. Alert integration
+
+`fireAnomalyAlert` writes into the existing `alerts` table with
+`origin: "log_anomaly"`, `condition_key`/`occurrence_id` equal to
+`noc:log-anomaly:<anomaly id>`, and the standard lifecycle:
+`classifyAlert` (policies), maintenance suppression, `notificationIntent` +
+`configureNotice` paging, audit entries, and the `ui_cursors` change feed. There
+is no second alert system. Deduplication is the persisted `alert_id` on the
+anomaly plus the deterministic anomaly id, so a repeated cycle cannot page
+twice. `info`-level anomalies stay in the queue and are not paged.
+
+## 9. API
+
+```
+GET    /api/v1/workspaces/{ws}/logs/anomaly-overview
+GET    /api/v1/workspaces/{ws}/logs/anomalies?state=&severity=&type=&limit=
+GET    /api/v1/workspaces/{ws}/logs/anomalies/{id}
+POST   /api/v1/workspaces/{ws}/logs/anomalies/{id}/feedback
+POST   /api/v1/workspaces/{ws}/logs/anomalies/{id}/investigate
+GET    /api/v1/workspaces/{ws}/logs/baselines
+POST   /api/v1/workspaces/{ws}/logs/baselines/{id}/retrain
+GET    /api/v1/workspaces/{ws}/logs/detectors
+POST   /api/v1/workspaces/{ws}/logs/detectors
+PUT    /api/v1/workspaces/{ws}/logs/detectors/{id}            (If-Match)
+POST   /api/v1/workspaces/{ws}/logs/detectors/{id}/evaluate
+GET    /api/v1/workspaces/{ws}/logs/templates
+GET    /api/v1/workspaces/{ws}/logs/anomaly-investigations
+```
+
+Manual evaluation is workspace-wide but must name a real detector id, so a typo
+cannot evaluate something else; in a workspace whose first worker cycle has not
+run yet there is no detector to name and the call returns `404`. The response
+reports what the cycle actually did (`detectors`, `detector_runs`,
+`events_examined`, `anomalies`, `state`, optional `detail`), and a failure to
+record its own audit entry is reported as `500` instead of being hidden.
+
+Authorization follows the existing log module: `read` for reads, `write` for
+feedback/investigation, `configure` (admin/lead) for detectors, retraining and
+manual evaluation. Every mutation re-checks the current principal inside the
+transaction via `sharedViewMembership`, is version-fenced where applicable, and
+is audited. Unknown body/query fields are rejected. Cross-workspace ids return
+`404`.
+
+## 10. Frontend
+
+`frontend/src/LogAnomalies.tsx` provides:
+
+* **Overview panel** — real counts, engine state
+  (`disabled`/`learning`/`insufficient_data`/`detecting`), baseline state
+  histogram, storage health, and the explicit "score is not a probability"
+  statement;
+* **Anomaly queue** — severity/type/status filters, expected vs observed vs
+  deviation columns, expandable score breakdown, feedback buttons,
+  investigation creation;
+* **Anomaly detail** — baseline comparison, detection method, confidence,
+  supporting-event reader that fetches each referenced event under current
+  authorization;
+* **Baseline manager** — samples, median/MAD/mean/σ, state, expiry, retrain;
+* **Detector configuration** — validated threshold/window/min-samples/learning
+  editing and enable/disable, audited server-side;
+* **Template table** and **investigation list**.
+
+Detector creation returns `201` and always produces a `disabled` draft;
+`state` is the single activation control, so enabling is a version-fenced `PUT`
+with `state: "enabled"`. When the body omits `enabled`, the definition flag
+follows the effective state — a threshold edit can neither switch detection off
+by accident nor leave a draft claiming to run. Sending a contradiction in either
+direction is `400` and writes nothing. Operator-opened investigations also
+return `201`.
+
+The tabs are `Anomalies`, `Anomaly detectors` and `Baselines` inside Log
+Intelligence. The dashboard gained an anomaly summary card. No number is
+computed in the browser; all values come from the API and every list renders an
+explicit empty state when the backend has nothing.
+
+## 11. Testing
+
+Deterministic synthetic fixtures only — no recorded production telemetry.
+
+* `backend/internal/logintel/anomaly_stats_test.go` — median/MAD/robust z,
+  cold-start states, score breakdown consistency, severity mapping, config
+  validation, correlation identity rule, EWMA/CUSUM.
+* `backend/internal/logintel/anomaly_detectors_test.go` — volume spike vs
+  steady state, cold start, repeated authentication failures, novel template,
+  numeric deviation, new source IP, failure-burst-then-success sequence,
+  cancellation, budget rejection, deterministic UUID-shaped ids, unsafe
+  sequence rejection.
+* `backend/internal/platform/logs_anomaly_test.go` — seeded defaults are
+  disabled drafts, engineer cannot configure, unauthenticated/cross-workspace
+  refusal, five invalid detector bodies rejected, end-to-end cycle produces an
+  explainable anomaly with an alert and no duplicates, feedback + investigation
+  + retrain + overview/templates endpoints, honest `configured_but_disabled`
+  cycle, detector creation cannot start detection, rejected enable leaves the
+  stored draft byte-identical, manual evaluation validates its path id first.
+* `tests/integration/test_api_contract.py` — the published contract: closed
+  detector/feedback bodies, bounded windows and sequence counts, `state` as a
+  separate enable field, the five feedback values, `201` on creation, and the
+  ADR-011 wording that the score is "never a compromise probability".
+
+## 12. Known limits
+
+* **No live qualification.** The Go toolchain is unavailable in this sandbox
+  (`go` not installed; only the module registry hosts are reachable), so
+  `go build`, `go vet` and `go test` could not be executed here. Syntax was
+  checked with `scripts/go_syntax_check.py` (tree-sitter Go grammar) and the
+  TypeScript project compiles; the Go test suites above are written to run in
+  CI (`make check`, `make test`).
+* **No benchmark claims.** Cycle cost is bounded by construction
+  (`MaxAnomalyEvents`, per-detector 5s deadline, 7s worker slice), but no
+  throughput or latency numbers have been measured.
+* **Multi-replica workers.** Every API/worker replica would evaluate the cycle.
+  Detection is idempotent (deterministic ids, persisted `alert_id`), so the
+  result is correct, but CPU is spent per replica. Deployments running more than
+  one worker should enable the cycle on one replica only.
+* **No seasonality model.** Time-of-day awareness exists only in the behavioral
+  profile's observed-hour set; volume baselines are not yet hour-of-day
+  stratified.
+* **Single-node state.** Baselines and anomalies live in PostgreSQL
+  `log_records`; there is no cross-cluster coordination beyond the existing
+  workspace transaction boundary.
+* **Baseline read cap.** One cycle reads at most
+  `maxBaselinesPerCycle = 1000` persisted baselines and runs at most 12
+  detectors. Groups beyond the cap are not admitted, because a baseline that
+  cannot be read back would restart its learning period every cycle; the cycle
+  detail says so instead of silently dropping work.
+* **Template extraction is lexical**, not Drain3. The interface is
+  interchangeable: detectors consume `TemplateStat`/`TemplateID`, so a
+  different miner can replace `Fingerprint` without touching detector code.
