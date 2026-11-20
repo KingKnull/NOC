@@ -72,10 +72,54 @@ func TestRuntimeSchemaReadinessRejectsLedgerGapAtSameCountMaximum(t *testing.T) 
 	}
 	defer pool.Close()
 	store := &Store{Pool: pool}
+	// A first worker cycle persists disabled detector drafts. Restarting dev
+	// must not let migration 023 narrow the kind constraint below schema 043.
+	replayWorkspace := ID()
+	if _, err = pool.Exec(ctx, "INSERT INTO workspaces(id,name) VALUES($1,'Populated log migration replay fixture')", replayWorkspace); err != nil {
+		t.Fatal(err)
+	}
+	kinds := []string{"source", "rule", "saved_search", "receipt", "detection", "evidence", "search_history", "retention", "export", "baseline", "anomaly", "detector_config", "investigation", "template"}
+	if _, err = pool.Exec(ctx, `WITH fixture AS (
+ SELECT gen_random_uuid() id,kind FROM unnest($2::text[]) kind
+)
+ INSERT INTO log_records(workspace_id,id,kind,data,version)
+ SELECT $1::uuid,id,kind,jsonb_build_object('id',id::text,'workspace_id',$1::uuid::text,
+ 'site','','version',1,'created_at','2026-11-20T00:00:00Z',
+ 'updated_at','2026-11-20T00:00:00Z','fixture','migration replay'),1 FROM fixture`, replayWorkspace, kinds); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = pool.Exec(ctx, "INSERT INTO log_record_history(workspace_id,record_id,version,data) SELECT workspace_id,id,version,data FROM log_records WHERE workspace_id=$1", replayWorkspace); err != nil {
+		t.Fatal(err)
+	}
+	const replaySnapshot = `SELECT jsonb_build_object(
+ 'records',(SELECT jsonb_agg(to_jsonb(r) ORDER BY id) FROM log_records r),
+ 'history',(SELECT jsonb_agg(to_jsonb(h) ORDER BY record_id,version) FROM log_record_history h),
+ 'ledger',(SELECT jsonb_agg(to_jsonb(s) ORDER BY version) FROM schema_migrations s),
+ 'constraint',(SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conrelid='log_records'::regclass AND conname='log_records_kind_check'),
+ 'rls',(SELECT jsonb_agg(jsonb_build_object('table',relname,'enabled',relrowsecurity,'forced',relforcerowsecurity) ORDER BY relname) FROM pg_class WHERE oid IN ('log_records'::regclass,'log_record_history'::regclass))
+ )::text`
+	var original string
+	if err = pool.QueryRow(ctx, replaySnapshot).Scan(&original); err != nil {
+		t.Fatal(err)
+	}
 	// Commissioning replays idempotent migration scripts. The recovery bridge
 	// must remain effective after that replay rather than duplicate or disappear.
 	if err = Migrate(ctx, u.String(), "", ""); err != nil {
 		t.Fatal("migration replay failed", err)
+	}
+	var restored string
+	if err = pool.QueryRow(ctx, replaySnapshot).Scan(&restored); err != nil || original != restored {
+		t.Fatal("migration replay changed log records, history, ledger, kind constraint or RLS", err)
+	}
+	// Keeping the expanded constraint must not admit arbitrary record kinds.
+	_, err = pool.Exec(ctx, `WITH fixture AS (SELECT gen_random_uuid() id)
+ INSERT INTO log_records(workspace_id,id,kind,data,version)
+ SELECT $1::uuid,id,'unknown_kind',jsonb_build_object('id',id::text,'workspace_id',$1::uuid::text,
+ 'site','','version',1,'created_at','2026-11-20T00:00:00Z',
+ 'updated_at','2026-11-20T00:00:00Z'),1 FROM fixture`, replayWorkspace)
+	var kindError *pgconn.PgError
+	if !errors.As(err, &kindError) || kindError.Code != "23514" || kindError.ConstraintName != "log_records_kind_check" {
+		t.Fatal("migration replay no longer rejects unknown log record kinds", err)
 	}
 	if err = store.SchemaReady(ctx); err != nil {
 		t.Fatal("complete migration set did not pass readiness", err)

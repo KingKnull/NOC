@@ -198,6 +198,9 @@ func TestAnomalyDetectorValidationRejectsUnsafeConfig(t *testing.T) {
 	path := "/api/v1/workspaces/" + CoreWorkspace + "/logs/detectors"
 	reviewer, cookie := logsReviewer(t, f)
 	cases := []Object{
+		{"type": logintel.TypeVolume, "window_seconds": 300, "threshold": 3.5, "min_samples": 5, "site": true},
+		{"type": logintel.TypeVolume, "window_seconds": 300, "threshold": 3.5, "min_samples": 5, "enabled": nil},
+		{"type": logintel.TypeVolume, "window_seconds": 300, "threshold": 3.5, "min_samples": 5, "state": "archived"},
 		{"type": "machine-learning", "window_seconds": 300, "threshold": 3.5, "min_samples": 5},
 		{"type": logintel.TypeVolume, "window_seconds": 300, "threshold": 3.5},
 		{"type": logintel.TypeVolume, "window_seconds": 300, "threshold": 3.5, "min_samples": 5, "group_by": []any{"message"}},
@@ -306,14 +309,14 @@ func TestAnomalyAPIFeedbackInvestigationAndBaselines(t *testing.T) {
 	if f.do("POST", list+"/"+id+"/feedback", Object{"feedback": "compromised"}, 0, true).Code != 400 {
 		t.Fatal("invalid feedback accepted")
 	}
-	feedback := f.do("POST", list+"/"+id+"/feedback", Object{"feedback": "false_positive", "note": "scheduled backup job"}, 0, true)
+	feedback := f.do("POST", list+"/"+id+"/feedback", Object{"feedback": "false_positive", "note": "scheduled backup job"}, Num(Object(items[0].(map[string]any)), "version"), true)
 	if feedback.Code != 200 {
 		t.Fatal(feedback.Code, feedback.Body.String())
 	}
 	if Str(decodeObject(t, feedback), "feedback") != "false_positive" {
 		t.Fatal("feedback not recorded")
 	}
-	investigation := f.do("POST", list+"/"+id+"/investigate", Object{"note": "checking change window"}, 0, true)
+	investigation := f.do("POST", list+"/"+id+"/investigate", Object{"note": "checking change window"}, Num(decodeObject(t, feedback), "version"), true)
 	if investigation.Code != 201 {
 		t.Fatal(investigation.Code, investigation.Body.String())
 	}
@@ -333,7 +336,7 @@ func TestAnomalyAPIFeedbackInvestigationAndBaselines(t *testing.T) {
 	}
 	row := rows[0].(map[string]any)
 	retrainPath := "/api/v1/workspaces/" + CoreWorkspace + "/logs/baselines/" + StringOf(row["id"]) + "/retrain"
-	if w := f.do("POST", retrainPath, Object{}, 0, true); w.Code != 200 {
+	if w := f.do("POST", retrainPath, Object{}, int64(row["version"].(float64)), true); w.Code != 200 {
 		t.Fatalf("retrain: %d %s", w.Code, w.Body.String())
 	}
 	if again := f.do("GET", "/api/v1/workspaces/"+CoreWorkspace+"/logs/baselines", nil, 0, true); again.Code != 200 || !strings.Contains(again.Body.String(), `"learning"`) {

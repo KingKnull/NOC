@@ -20868,7 +20868,7 @@
     "/api/v1/workspaces/{ws}/logs/anomalies/{id}/feedback": {
       "post": {
         "operationId": "feedbackLogAnomaly",
-        "summary": "Current write authority; operator feedback is recorded and audited but never silently retrains a baseline. Retraining remains a separate authorized action.",
+        "summary": "Exact If-Match version and current write authority; operator feedback is recorded and audited but never silently retrains a baseline. Retraining remains a separate authorized action.",
         "parameters": [
           {
             "name": "ws",
@@ -20894,6 +20894,14 @@
             "schema": {
               "type": "string",
               "format": "uuid"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
             }
           }
         ],
@@ -21019,7 +21027,7 @@
     "/api/v1/workspaces/{ws}/logs/anomalies/{id}/investigate": {
       "post": {
         "operationId": "investigateLogAnomaly",
-        "summary": "Current write authority; opens a versioned investigation bound to the anomaly and its supporting event references.",
+        "summary": "Exact If-Match version and current write authority; opens a versioned investigation bound to the anomaly and its supporting event references.",
         "parameters": [
           {
             "name": "ws",
@@ -21045,6 +21053,14 @@
             "schema": {
               "type": "string",
               "format": "uuid"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
             }
           }
         ],

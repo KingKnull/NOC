@@ -119,6 +119,7 @@ func (c Config) Validate() error {
 
 // Baseline is a persisted per-group statistical baseline.
 type Baseline struct {
+	Site            string            `json:"site,omitempty"`
 	Key             string            `json:"key"`
 	GroupValues     map[string]string `json:"group_values"`
 	Median          float64           `json:"median"`
@@ -151,6 +152,7 @@ type Baseline struct {
 
 // Anomaly is one explainable detection.
 type Anomaly struct {
+	Site             string             `json:"site,omitempty"`
 	ID               string             `json:"id"`
 	DetectorID       string             `json:"detector_id"`
 	Type             string             `json:"type"`

@@ -11,6 +11,7 @@ package platform
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -51,6 +52,8 @@ func DefaultDetectorConfigs() []logintel.Config {
 // detectorRecord is the persisted detector configuration envelope.
 type detectorRecord struct {
 	logintel.Config
+	Version   int64  `json:"version"`
+	Site      string `json:"site"`
 	State     string `json:"state"`
 	CreatedBy string `json:"created_by,omitempty"`
 }
@@ -63,13 +66,11 @@ func decodeDetectors(objects []Object) ([]detectorRecord, error) {
 		if err := json.Unmarshal(raw, &cfg); err != nil {
 			return nil, fmt.Errorf("detector %s definition is invalid: %w", Str(object, "id"), err)
 		}
-		if cfg.ID == "" {
-			cfg.ID = Str(object, "id")
-		}
+		cfg.ID = Str(object, "id")
 		if err := cfg.Validate(); err != nil {
 			return nil, fmt.Errorf("detector %s definition is invalid: %w", Str(object, "id"), err)
 		}
-		out = append(out, detectorRecord{Config: cfg, State: Str(object, "state"), CreatedBy: Str(object, "created_by")})
+		out = append(out, detectorRecord{Config: cfg, Version: Num(object, "version"), Site: Str(object, "site"), State: Str(object, "state"), CreatedBy: Str(object, "created_by")})
 	}
 	return out, nil
 }
@@ -129,6 +130,11 @@ const maxBaselinesPerCycle = 1000
 // bounded retained window. It never panics on bad persisted configuration; a
 // bad detector is reported and skipped, the rest continue.
 func (s *Server) RunAnomalyCycle(ctx context.Context, ws string) (anomalyCycleStats, error) {
+	return s.runAnomalyCycle(ctx, ws, nil)
+}
+
+// Manual cycles recheck the actor and scope inside both transactions.
+func (s *Server) runAnomalyCycle(ctx context.Context, ws string, authorize func(context.Context, *Tx) (Membership, error)) (anomalyCycleStats, error) {
 	stats := anomalyCycleStats{Workspace: ws, State: "skipped"}
 	if s.Logs == nil || s.Logs.Backend == nil {
 		return stats, errors.New("log store is not configured")
@@ -136,6 +142,7 @@ func (s *Server) RunAnomalyCycle(ctx context.Context, ws string) (anomalyCycleSt
 	var (
 		m         Membership
 		detectors []detectorRecord
+		namespaces []string
 		baselines []Object
 		templates []Object
 		now       time.Time
@@ -145,19 +152,36 @@ func (s *Server) RunAnomalyCycle(ctx context.Context, ws string) (anomalyCycleSt
 			return err
 		}
 		now = t.now.UTC()
+		current := Membership{ID: ws}
+		if authorize != nil {
+			var err error
+			current, err = authorize(ctx, t)
+			if err != nil {
+				return err
+			}
+		}
 		detectorObjects, err := t.ensureDetectorDefaults(ctx)
 		if err != nil {
 			return err
 		}
-		detectors, err = decodeDetectors(detectorObjects)
+		visibleDetectors := make([]Object, 0, len(detectorObjects))
+		for _, object := range detectorObjects {
+			if visible(current, object) {
+				visibleDetectors = append(visibleDetectors, object)
+			}
+		}
+		detectors, err = decodeDetectors(visibleDetectors)
 		if err != nil {
 			return err
 		}
-		baselines, err = t.logPage(ctx, "baseline", "", "", Membership{ID: ws}, 1001)
+		for _, detector := range detectors {
+			if detector.State == "enabled" && detector.Enabled { namespaces = append(namespaces, detectorNamespace(detector)) }
+		}
+		baselines, err = t.anomalyPage(ctx, "baseline", namespaces)
 		if err != nil {
 			return err
 		}
-		templates, err = t.logPage(ctx, "template", "", "", Membership{ID: ws}, 1001)
+		templates, err = t.anomalyPage(ctx, "template", namespaces)
 		return err
 	})
 	if err != nil {
@@ -176,6 +200,21 @@ func (s *Server) RunAnomalyCycle(ctx context.Context, ws string) (anomalyCycleSt
 		stats.Detail = "no detector is enabled for this workspace; defaults exist as disabled drafts"
 		return stats, nil
 	}
+	// Scheduling is process-local and never supplies mutation authority. Rotate
+	// even failed attempts so a slow first detector cannot starve later ones.
+	s.Logs.anomalyRotationMu.Lock()
+	if s.Logs.anomalyRotation == nil {
+		s.Logs.anomalyRotation = map[string]int{}
+	}
+	rotation, known := s.Logs.anomalyRotation[ws]
+	if !known && len(s.Logs.anomalyRotation) >= 1000 {
+		s.Logs.anomalyRotationMu.Unlock()
+		return stats, errors.New("anomaly workspace scheduling budget exceeded")
+	}
+	start := rotation % len(enabled)
+	s.Logs.anomalyRotation[ws] = (start + 1) % len(enabled)
+	s.Logs.anomalyRotationMu.Unlock()
+	enabled = append(append([]detectorRecord(nil), enabled[start:]...), enabled[:start]...)
 	// Two shapes of read:
 	//  * cold start (no persisted baseline yet) reads the configured learning
 	//    period once so a baseline can actually be learned;
@@ -189,11 +228,24 @@ func (s *Server) RunAnomalyCycle(ctx context.Context, ws string) (anomalyCycleSt
 		}
 	}
 	from := now.Add(-time.Duration(windowSeconds*2) * time.Second)
-	if len(baselines) == 0 {
+	needsLearning := len(baselines) == 0
+	for _, detector := range enabled {
+		known := false
+		for _, baseline := range baselines {
+			if strings.HasPrefix(Str(baseline, "key"), detectorNamespace(detector)) && !decodeBaseline(baseline).Superseded {
+				known = true
+				break
+			}
+		}
+		if !known {
+			needsLearning = true
+		}
+	}
+	if needsLearning {
 		from = maxColdStartLookback(enabled, now)
 	}
 	events, err := s.logWindowAt(ctx, m, from, now, now)
-	if err != nil && errors.Is(err, logintel.ErrRuleBudget) && len(baselines) == 0 {
+	if err != nil && errors.Is(err, logintel.ErrRuleBudget) && needsLearning {
 		// A first cycle over a busy workspace can exceed the evidence budget.
 		// Shrink the learning read honestly rather than failing forever; the
 		// baseline simply accumulates fewer samples and stays in learning.
@@ -214,13 +266,12 @@ func (s *Server) RunAnomalyCycle(ctx context.Context, ws string) (anomalyCycleSt
 		return stats, fmt.Errorf("anomaly evidence window: %w", err)
 	}
 	baselineKnown := map[string]bool{}
+	baselineSnapshot := baselines
 	baselineCapHit := len(baselines) > maxBaselinesPerCycle
-	for _, b := range baselines {
-		baselineKnown[Str(b, "key")] = true
-	}
 	if baselineCapHit {
 		baselines = baselines[:maxBaselinesPerCycle]
 	}
+	for _, b := range baselines { baselineKnown[Str(b, "key")] = true }
 	stats.Examined = len(events)
 	if len(events) == 0 {
 		stats.State = "insufficient_data"
@@ -242,6 +293,7 @@ func (s *Server) RunAnomalyCycle(ctx context.Context, ws string) (anomalyCycleSt
 		}
 	}
 	results := make([]logintel.AnomalyResult, 0, len(enabled))
+	completed := make([]detectorRecord, 0, len(enabled))
 	details := make([]string, 0, len(enabled))
 	states := map[string]bool{}
 	for _, d := range enabled {
@@ -263,10 +315,42 @@ func (s *Server) RunAnomalyCycle(ctx context.Context, ws string) (anomalyCycleSt
 			break
 		}
 		stats.DetectorRuns++
+		namespace := detectorNamespace(d)
+		detectorFrom := from
+		for _, baseline := range baselines {
+			if strings.HasPrefix(Str(baseline, "key"), namespace) {
+				if resetAt, err := time.Parse(time.RFC3339Nano, Str(baseline, "retrained_at")); err == nil && resetAt.After(detectorFrom) {
+					detectorFrom = resetAt
+				}
+			}
+		}
+		detectorEvents := events
+		if d.Site != "" || detectorFrom.After(from) {
+			detectorEvents = make([]logintel.Event, 0, len(events))
+			for _, event := range events {
+				if (d.Site == "" || event.Site == d.Site) && !event.Timestamp.Before(detectorFrom) {
+					detectorEvents = append(detectorEvents, event)
+				}
+			}
+		}
+		detectorBaselines := make([]logintel.Baseline, 0, len(priorBaselines))
+		for _, baseline := range priorBaselines {
+			if strings.HasPrefix(baseline.Key, namespace) {
+				baseline.Key = strings.TrimPrefix(baseline.Key, namespace)
+				detectorBaselines = append(detectorBaselines, baseline)
+			}
+		}
+		detectorTemplates := make([]logintel.TemplateStat, 0, len(priorTemplates))
+		for _, template := range priorTemplates {
+			if template.Namespace == namespace {
+				template.ID = template.OriginalID
+				detectorTemplates = append(detectorTemplates, template)
+			}
+		}
 		detectorCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 		res, err := detector.Detect(detectorCtx, logintel.AnomalyInput{
-			Config: d.Config, Events: events, From: from, To: now, Now: now,
-			Baselines: priorBaselines, Templates: priorTemplates,
+			Config: d.Config, Events: detectorEvents, From: detectorFrom, To: now, Now: now,
+			Baselines: detectorBaselines, Templates: detectorTemplates,
 		})
 		cancel()
 		if err != nil {
@@ -282,12 +366,34 @@ func (s *Server) RunAnomalyCycle(ctx context.Context, ws string) (anomalyCycleSt
 		if res.Skipped != "" {
 			details = append(details, fmt.Sprintf("%s: %s", d.Type, res.Skipped))
 		}
+		for i := range res.Baselines {
+			res.Baselines[i].Key = namespace + res.Baselines[i].Key
+			res.Baselines[i].Site = d.Site
+		}
+		for i := range res.Templates {
+			template := &res.Templates[i]
+			template.Site, template.Namespace, template.OriginalID = d.Site, namespace, template.ID
+			template.ID = logintel.TemplateID("detector-template", namespace, template.OriginalID)
+		}
+		for i := range res.Anomalies {
+			res.Anomalies[i].Site = d.Site
+			res.Anomalies[i].ID = logintel.TemplateID("detector-anomaly", namespace, res.Anomalies[i].ID)
+		}
 		results = append(results, res)
+		completed = append(completed, d)
 	}
 	if baselineCapHit {
 		details = append(details, fmt.Sprintf("baseline read cap (%d) reached: only the first %d persisted baselines are refreshed this cycle, and new groups are not admitted until older baselines expire", maxBaselinesPerCycle, maxBaselinesPerCycle))
 	}
 	stats.State = anomalyCycleState(states)
+	if len(results) == 0 {
+		stats.State = "evaluation_failed"
+		stats.Detail = strings.Join(details, "; ")
+		return stats, fmt.Errorf("no anomaly detector completed: %s", stats.Detail)
+	}
+	if len(completed) < len(enabled) {
+		stats.State = "partial"
+	}
 	if len(details) > 0 {
 		stats.Detail = strings.Join(details, "; ")
 	}
@@ -301,6 +407,30 @@ func (s *Server) RunAnomalyCycle(ctx context.Context, ws string) (anomalyCycleSt
 	// Persist baselines, templates, and anomalies in one workspace transaction.
 	err = s.Store.With(commitCtx, ws, func(t *Tx) error {
 		if err := t.RequireActive(commitCtx); err != nil {
+			return err
+		}
+		currentScope := Membership{ID: ws}
+		if authorize != nil {
+			var err error
+			currentScope, err = authorize(commitCtx, t)
+			if err != nil { return err }
+		}
+		for _, detector := range completed {
+			current, err := t.logGet(commitCtx, "detector_config", detector.ID)
+			if err != nil {
+				return err
+			}
+			if !visible(currentScope, current) { return ErrNotFound }
+			if Num(current, "version") != detector.Version || Str(current, "state") != "enabled" {
+				return ErrConflict
+			}
+		}
+		// Workspace serialization fences concurrent cycles and operator retraining
+		// before any metadata, alert, notification or audit writes.
+		if err := t.anomalySnapshotUnchanged(commitCtx, "baseline", namespaces, baselineSnapshot); err != nil {
+			return err
+		}
+		if err := t.anomalySnapshotUnchanged(commitCtx, "template", namespaces, templates); err != nil {
 			return err
 		}
 		for _, res := range results {
@@ -363,9 +493,32 @@ func (s *Server) RunAnomalyCycle(ctx context.Context, ws string) (anomalyCycleSt
 		return nil
 	})
 	if err != nil {
+		stats.Emitted, stats.Baselines, stats.Templates = 0, 0, 0
+		stats.State = "commit_failed"
 		return stats, err
 	}
 	return stats, nil
+}
+
+func detectorNamespace(detector detectorRecord) string {
+	hash := sha256.Sum256(Marshal(Object{"definition": detector.Config, "site": detector.Site}))
+	return fmt.Sprintf("%s|%x|", detector.ID, hash)
+}
+
+func (t *Tx) anomalySnapshotUnchanged(ctx context.Context, kind string, namespaces []string, original []Object) error {
+	current, err := t.anomalyPage(ctx, kind, namespaces)
+	if err != nil {
+		return err
+	}
+	if len(current) != len(original) {
+		return ErrConflict
+	}
+	for i := range current {
+		if Str(current[i], "id") != Str(original[i], "id") || Num(current[i], "version") != Num(original[i], "version") {
+			return ErrConflict
+		}
+	}
+	return nil
 }
 
 func anomalyCycleState(states map[string]bool) string {
@@ -410,7 +563,7 @@ func (t *Tx) persistBaseline(ctx context.Context, baseline logintel.Baseline) er
 	if !errors.Is(err, ErrNotFound) {
 		return err
 	}
-	record = NewObject(t.now, Object{"site": "", "state": baseline.State, "key": baseline.Key, "group_values": baseline.GroupValues, "definition": definition, "sample_count": baseline.SampleCount, "trained_at": Stamp(baseline.TrainedAt), "expires_at": Stamp(baseline.ExpiresAt), "bucket_seconds": baseline.BucketSeconds})
+	record = NewObject(t.now, Object{"site": baseline.Site, "state": baseline.State, "key": baseline.Key, "group_values": baseline.GroupValues, "definition": definition, "sample_count": baseline.SampleCount, "trained_at": Stamp(baseline.TrainedAt), "expires_at": Stamp(baseline.ExpiresAt), "bucket_seconds": baseline.BucketSeconds})
 	// NewObject assigns a random id; the baseline identity must stay derived
 	// from the group key, or every cycle would create another baseline.
 	record["id"] = id
@@ -440,7 +593,7 @@ func (t *Tx) persistTemplate(ctx context.Context, template logintel.TemplateStat
 	var definition Object
 	_ = json.Unmarshal(raw, &definition)
 	if errors.Is(err, ErrNotFound) {
-		created := NewObject(t.now, Object{"site": "", "state": template.State, "definition": definition})
+		created := NewObject(t.now, Object{"site": template.Site, "state": template.State, "definition": definition})
 		created["id"] = template.ID
 		created["first_seen"], created["last_seen"], created["count"] = Stamp(template.FirstSeen), Stamp(template.LastSeen), template.Count
 		return t.logPut(ctx, "template", created, 0)
@@ -455,7 +608,9 @@ func (t *Tx) persistTemplate(ctx context.Context, template logintel.TemplateStat
 	record["definition"] = definition
 	record["state"] = "active"
 	record["last_seen"] = Stamp(template.LastSeen)
-	record["count"] = Num(record, "count") + int64(template.Count)
+	// Count describes this evaluated window. Re-reading overlapping evidence
+	// cannot truthfully increment a lifetime counter.
+	record["count"] = template.Count
 	return t.logPut(ctx, "template", record, Num(record, "version"))
 }
 
@@ -473,7 +628,7 @@ func (t *Tx) persistAnomaly(ctx context.Context, anomaly logintel.Anomaly) (Obje
 		return nil, false, err
 	}
 	record["id"] = anomaly.ID
-	record["site"] = ""
+	record["site"] = anomaly.Site
 	record["state"] = "open"
 	record["version"] = int64(1)
 	record["detected_at"] = Stamp(anomaly.DetectedAt)
@@ -546,6 +701,11 @@ func (t *Tx) fireAnomalyAlert(ctx context.Context, record Object, anomaly logint
 			"group_values":      anomaly.GroupValues,
 		},
 	})
+	// Optional UUID relationships must be absent when unknown: PostgreSQL's
+	// generated asset_id column casts a present empty string as an invalid UUID.
+	if assetID == "" {
+		delete(alert, "asset_id")
+	}
 	policies, err := t.All(ctx, "policies")
 	if err != nil {
 		return "", err

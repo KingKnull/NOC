@@ -1,5 +1,7 @@
 # AETHER ATLAS implementation and verification status
 
+20 November 2026 — **Resource read states (NOC-12).** New `frontend/src/resourceState.ts` models platform health, the audit trail and the quarantine backlog as loading, ready or failed, so only a completed successful read can render an empty result. A failed platform read now reports unavailability with a retry instead of claiming to be reading indefinitely; audit and quarantine failures no longer render as empty tables with the reason confined to a dismissible shared banner. Frontend tests passed (322, zero skipped) with five cases, three mutation-checked; TypeScript and Vite build passed; integration 450 tests OK (185 skipped). No browser case executed because browser downloads are blocked here. No API, schema or dependency change.
+
 20 November 2026 — **Investigation evidence window, metrics and log round trip (NOC-10, completed slice).** Metrics joins logs as absolute-capable, so a carried window maps onto the metric control's own ranges and back. Span limits are per tool: logs remember up to 31 days, flows and metrics 24 hours, and an interval that is real for logs but too long for the investigation tools is reported in words rather than shortened. The log tool remembers the exact evaluated UTC bounds instead of a rounded hour label. Frontend tests passed (317, zero skipped) with eleven cases, five mutation-checked; TypeScript and Vite build passed; integration 450 tests OK (185 skipped). No browser case executed because browser downloads are blocked here; installed workspaces and live metric queries not run. No API, schema or dependency change.
 
 20 November 2026 — **Investigation evidence window (NOC-10, partial).** New `frontend/src/evidenceWindow.ts` keeps a bounded window intent (relative or absolute) per authorized workspace and tool in memory only, never in the URL. Malformed or over-long intent is rejected, not defaulted. Carrying an absolute interval into the relative-only flow tool is reported as unsupported with the nearest supported range and is not applied, so the tools are never presented as equivalent. Flows remember the chosen range and show evaluated UTC bounds; logs seed from a carried window and display the applied UTC bounds beside the result. Frontend tests passed (312, zero skipped) with seven new cases, three mutation-checked; TypeScript and Vite build passed; integration 450 tests OK (185 skipped). No browser case executed because browser downloads are blocked here; the metric handoff and a full log-range round trip are not done. No API, schema or dependency change.
@@ -2894,3 +2896,28 @@ source identities, actual results, failed attempts, screenshots and limits.
 Next: representative installed operator acceptance; separately commissioned queue
 work remains independently owned. Missing measured sources and estate budget stay
 explicit, without product/production completion claims.
+
+
+20 November 2026 — DET-013 implementation completion. Six deterministic log
+families and existing PostgreSQL/VictoriaLogs/originals/API/console paths now have
+definition/site-bound baselines, atomic version/snapshot fences, bounded fair
+rotation, exact feedback/investigation/retrain versions, host-only SQL alerts and
+private offline held-out cohort measurement through `nocctl log-anomaly-validate`.
+[Completion report](reports/LOG-ANOMALY-COMPLETION.md) and
+[evidence](../artifacts/verification/log-anomaly-completion-20261120/summary.json)
+record executed scopes: combined Go races 129 top-level passes/341 pass events
+with two named unrelated opt-in skips; actual PG17.12/VictoriaLogs/HTTPS lifecycle,
+SQL rollback/retry and tenant denials; API/worker/nocctl builds and scoped vet;
+frontend type/build/50 reported regression files, three production-preview
+Chromium workflows, 24 API-contract cases and synthetic CLI outcomes. A later
+received-cutoff validation check is itemized separately. Earlier compile/store/
+fixture/browser failures remain retained, including the corrected test-only
+helper reference. Catalogue outputs are regenerated from their source.
+Implementation IMPLEMENTED; declared verification PASSED; full operational and
+production qualification UNQUALIFIED. No reviewed operational dataset is
+available; synthetic rates and single component timings are not estate accuracy
+or capacity. Existing local API/Sentinel are healthy and preserved; the duplicate
+launcher correctly refused an active instance, so no fresh full-stack restart is
+claimed. Owned labs stopped; no new schema/dependency/destructive execution,
+production operation or live detector enablement. Next: approved representative
+labeled cohorts, then sustained/multi-replica/accountable acceptance.

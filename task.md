@@ -1,5 +1,13 @@
 # AETHER ATLAS — project task status
 
+## Resource read states — failures are not empty or perpetual reading (NOC-12) — 20 November 2026
+
+- Implementation: `IMPLEMENTED` — new `frontend/src/resourceState.ts` models a separately-loaded resource as `loading`, `ready` or `failed`, and `resourceClaim` makes "empty" reachable only from a completed, successful read. `retainFailure` keeps a failure and its original reason when an unrelated read succeeds or a later read goes pending. `PlatformPanel` renders the three states distinctly: a failed platform read now says "Platform state unavailable", states explicitly that this is not an empty fleet, and offers a retry that re-runs the read. The audit trail and quarantine backlog had the same structural defect — a failure left them as empty arrays and the message went only to the shared banner, which a later snapshot reload clears — so both now carry their own state and render an unavailable/retry surface instead of an empty table. The platform, audit and quarantine values are no longer `null`-able; a pending read and a failed read cannot collapse into the same rendering.
+- Verification: `PASSED` for component/unit and build scope — frontend suite 322 passed, zero skipped (5 cases in `frontend/tests/resource-state.test.mjs`, one rendering `PlatformPanel` itself), TypeScript check and Vite production build passed, integration suite 450 tests OK (185 skipped). Mutation-checked: reporting a failed read as reading, rendering every state as loading, and letting a later success clear a retained failure each fail a case.
+- Qualification: `UNQUALIFIED` — no browser case was executed (Playwright browser downloads are blocked here); the panel is verified by server-rendered markup, not observed in Chromium. Not a delayed-then-recovering live dependency read, and not operator acceptance.
+- Blocker: `NONE`.
+- Next: NOC-13 or NOC-15 in the same design-system group; the remaining P1s are NOC-08, NOC-14.
+
 ## Investigation evidence window — metric handoff and log round trip (NOC-10) — 20 November 2026
 
 - Implementation: `IMPLEMENTED` — completes the NOC-10 slice merged in `0e53269`. `frontend/src/evidenceWindow.ts` now treats metrics as absolute-capable alongside logs, adds `metricWindowFields`/`intentFromFields` so a carried window maps onto the metric control's own `15m`/`1h`/`6h`/`24h`/`custom` fields and reads back from them, and replaces the one unsafe cast with that narrowing helper. Span limits became per tool: logs search up to 31 days and now remember up to 31 days, while flows and metrics stay at 24 hours, so a legitimate 7-day log interval is representable for logs and explicitly **not portable** to flows or metrics. `portableIntent`/`carryNotice` report that boundary in words instead of shortening the interval, and flows and metrics both render the notice. The log tool now remembers the exact evaluated UTC bounds rather than a rounded hour label, so its own applied window round-trips. `MetricExplorer` threads intent to `CollectorMetricExplorer`, and `App.tsx` keeps metrics in the same per-workspace store.
@@ -159,6 +167,19 @@ The existing collector commit/crash verifier checks a Telegraf batch against Vic
 
 ## DET-013 — deterministic log anomaly detection — 20 November 2026
 
+Current completion — 20 November 2026 (supersedes the original delivery status below):
+
+| Field | Current completion record |
+| --- | --- |
+| Implementation | `IMPLEMENTED` — six deterministic detectors and existing store/API/console path, definition/site-bound baselines, atomic current-version/snapshot fences, fair bounded rotation, exact feedback/investigation/retrain versions, host-only SQL alert compatibility and private offline held-out cohort measurement through `nocctl log-anomaly-validate`. Migration 023 restart compatibility is retained; schema remains 043. |
+| Verification | `PASSED` for the declared source/store/browser/CLI scope: Go 1.26.10 combined races (129 top-level passes/341 pass events/two named opt-in skips), actual PG17.12/VictoriaLogs/HTTPS lifecycle and SQL rollback/retry/tenant denials, current source builds, scoped vet, frontend type/build/50 reported regression files, three production-preview browser workflows and 24 API-contract checks. Received-cutoff validation follow-up and final catalogue/documentation evidence are itemized in the report/manifest. Earlier failures remain retained. |
+| Qualification | `UNQUALIFIED` for full operational/production accuracy and capacity. Synthetic actual-store and two-window cohort evidence do not establish reviewed operational false-positive/miss rates, sustained/multi-replica/fleet capacity or independent operator acceptance. |
+| Blocker | `NONE` for implementation. The user confirmed no reviewed operational dataset is available for accuracy qualification. Existing local API/Sentinel are healthy and preserved; a duplicate launcher refused the held instance lock, so no new full-stack restart is claimed. |
+| Evidence | [Completion report](docs/reports/LOG-ANOMALY-COMPLETION.md), [plan](docs/plans/LOG-ANOMALY-COMPLETION.md), [source/results manifest](artifacts/verification/log-anomaly-completion-20261120/summary.json), [synthetic cohort example](docs/log-intelligence/anomaly-cohort.example.json). Private DB backup `.local/log-migration-backup-f6j91ob4`; no destructive migration, dependency, production deployment or live enablement. All owned disposable services stopped; user/concurrent work preserved. |
+| Next action | Run the documented validation command on approved representative labeled operational cohorts, then measure sustained/multi-replica operation and obtain accountable acceptance. The detailed qualification checkbox remains open. |
+
+Original delivery record, retained as historical evidence:
+
 | Field | Current record |
 | --- | --- |
 | Implementation | `PARTIAL` — native Log Intelligence anomaly subsystem implemented without machine learning, per [ADR-011](docs/ARCHITECTURE_DECISIONS.md#adr-011--ai-free-product-and-principal-engineering-guidance) and the new [ADR-047](docs/ARCHITECTURE_DECISIONS.md#adr-047--statistical-log-anomaly-detection-without-machine-learning). Six detectors (volume, frequency, novelty, statistical, behavioral, sequence) behind one `logintel.AnomalyDetector` interface use median/MAD robust z-score, EWMA, CUSUM, template lifecycle comparison and configured ordered sequences. Baselines persist their own bucket series in PostgreSQL, so evaluation is incremental instead of re-reading history. Explainable records keep anomaly score, deviation, confidence, severity, method and model version separately and state that the score is not a compromise probability. Correlation requires shared asset/host/source/user identity, and alerts reuse the existing alert/notification/maintenance/audit path. Migration 043 adds the `baseline`, `anomaly`, `detector_config`, `template` and `investigation` record kinds; API, console tabs and docs are included. Scoring is published rather than tuned: 60/20/20 for deviation/rarity/criticality, with criticality taken only from declared `asset_criticality` (undeclared is the medium default), so severity cannot be inflated by assuming an unknown host matters. Detector creation always yields a disabled draft (`201`) and enabling requires `state: "enabled"` plus `definition.enabled=true` in the same version-fenced request; a mismatch in either direction is `400` and writes nothing. Isolation Forest and every ML path are intentionally absent |
@@ -167,6 +188,12 @@ The existing collector commit/crash verifier checks a Telegraf batch against Vic
 | Blocker | `NONE` for the `/summary` scoped-count defect found and fixed after the merge: the SQL branch reported a state-less incident as closed (`NOT IN` over NULL is unknown) and treated a JSON-boolean `false` acknowledgement as acknowledged, while the memory branch of the same function, `ArchiveReadiness`, migration 006's lifecycle constraint and the `/summary` completeness guard all disagreed. Both branches now share one predicate each, with memory and live-PGX tests; the live test is written, compiles and **skipped** here because this runner has no PostgreSQL. Also `NONE` for the sentinel source-identity gap, which is now fixed rather than tolerated. The two failing tests were an oracle that could not fail: measured on this filesystem, `st_ctime` granularity is exactly **4ms** (200 rapid writes produced 2 distinct `ctime` values, minimum step 4,000,043ns), and 40 of 40 fixture-write-then-mutate pairs landed in the same tick, so an in-place same-size rewrite with the mtime restored left all seven identity fields byte-identical and attribute comparison was structurally blind to it. Corrected after re-measurement: the clock is coarse, not frozen — a 24,571-write/300ms probe produced 76 distinct ctime values with a 4,000,055ns minimum step — so the earlier "frozen timestamps" diagnosis in `docs/BUILD_STATUS.md` was wrong in mechanism and its "unfixable" conclusion is stale. The consequence for the code is unchanged. Attribute comparison cannot be repaired, so both collectors now verify content: `softwareSourceContentUnchanged` and the FIM verification re-hash re-read the source on a fresh descriptor and require the bytes to match what was actually parsed, and a canceled or expired context is reported as `collection_canceled` rather than as a change. CI is separately halted by an account billing limit. Qualification still needs a real event stream and labelled cohorts. |
 | Evidence | [Anomaly detection record](docs/log-intelligence/ANOMALY_DETECTION.md), [ADR-047](docs/ARCHITECTURE_DECISIONS.md#adr-047--statistical-log-anomaly-detection-without-machine-learning), `backend/internal/logintel/anomaly_stats.go`, `backend/internal/logintel/anomaly_detectors.go`, `backend/internal/platform/logs_anomaly_pipeline.go`, `backend/internal/platform/logs_anomaly.go`, `backend/db/migrations/043_log_anomaly.sql`, `frontend/src/LogAnomalies.tsx` |
 | Next action | Restore CI billing, then confirm the merged master run is green end to end. Produce labelled cohorts to measure false-positive and miss rates before any accuracy claim. |
+
+20 November status review on `8c4bdcb`:
+
+- Implementation: `IMPLEMENTED` for this status review only. Verification: `PASSED` for source/record inspection of the worker hook, six disabled-by-default detector configurations, API routes, console source and existing test definitions; no tests or live checks rerun.
+- Qualification: `NOT_APPLICABLE` for the review; DET-013 remains partial and `UNQUALIFIED`. Missing evidence includes held-out operational false-positive/miss measurements, measured throughput/latency and multi-replica acceptance. Installed migration/application/enablement was not checked.
+- Blocker: `NONE` for answering status. Evidence: current source and the linked implementation record; `MISSING_FEATURE_TASKS.md` still has an older DET-013 missing/absent-feedback description, while the editable catalogue correctly says partial. Next action: reconcile that older backlog description and obtain the operational qualification evidence before marking DET-013 complete; this review does not authorize rollout.
 
 ## TEL-023 / TEL-024 — installed-evidence harness — 17 November 2026
 
@@ -617,6 +644,25 @@ Roadmap/code recheck: Implementation `IMPLEMENTED` — reconciled dashboard-rela
 - Next action: keep the current development terminal running and open the
   console at `http://127.0.0.1:9258`; enroll/review an intended real log source.
   Stop that launcher with Ctrl+C before running another `make dev`.
+
+20 November startup-output explanation:
+
+- Implementation: `IMPLEMENTED` — source inspection/explanation only; no runtime
+  changes. `make dev` invokes the root npm launcher, which resumes configured
+  VictoriaLogs with inherited terminal output. The pasted info messages show
+  successful storage opening/authenticated readiness, not an error. The logged
+  password value `secret` is redaction; the launcher supplies a private file.
+- Verification: `PASSED` for inspection of `Makefile`, `package.json`,
+  `scripts/dev.mjs`, `scripts/local-logs.mjs`, `scripts/local-sentinel.mjs` and the
+  journal startup contract. API readiness precedes Sentinel/frontend startup;
+  local retained-journal validation defaults to300 seconds and API waiting to330.
+  Live health/timing for the pasted invocation `NOT_RUN`; no test suites run.
+- Qualification: `NOT_APPLICABLE` for this explanation; no new runtime claim.
+- Blocker: `NONE` for explanation. Later retained API-log database-socket and
+  duplicate9443-listener failures are separate observations; they do not establish
+  the cause of the pasted05:19 startup. No services/data/credentials changed.
+- Next action: if startup stalls beyond its readiness window, inspect that
+  invocation's API error and health response before choosing a repair.
 
 ## SEC503 — real-store localhost qualification — 14 November 2026
 
@@ -3320,3 +3366,19 @@ work on synchronized `master`; local documentation remains uncommitted.
   backups `/tmp/noc-command-merge-backup/`, and retained verification logs.
 - Next action: review the local metadata/report changes alongside preserved
   concurrent work; no production release is implied.
+
+## Repository merge recovery — 20 November 2026
+
+- Implementation: `IMPLEMENTED` — resolved the sole `task.md` conflict by retaining the local pull record and both incoming NOC-05/NOC-06 records. Local migration/startup fixes from `d34abec` and incoming changes from `251360b` are preserved.
+- Verification: `PASSED` for conflict-marker and whitespace inspection; application tests `NOT_RUN` for this documentation conflict resolution.
+- Qualification: `NOT_APPLICABLE`. Blocker: `NONE` for the resolved conflict.
+- Evidence: original three index stages retained in `/tmp/noc-merge-resolution-bfk0jhox`; no reset, discard or replacement of either parent’s records.
+- Next action: continue the user-authorized log anomaly completion after merge/fetch reconciliation.
+
+## Repository pull — 20 November 2026
+
+- Implementation: `IMPLEMENTED` — fast-forwarded `master` from `37d6358` to `8c4bdcb` using `git pull --ff-only --autostash`; existing local edits restored.
+- Verification: `PASSED` — HEAD equals `origin/master`; all six locally edited/untracked script files match their pre-pull SHA-256 hashes, and the existing `task.md` additions are unchanged. Application tests `NOT_RUN` for this synchronization.
+- Qualification: `NOT_APPLICABLE`. Blocker: `NONE`.
+- Evidence: pull exit0 and successful autostash restoration; original files, hashes and local patch retained in `/tmp/noc-git-pull-71vaooxj`. Initial sandbox read-only refusal and overlapping `task.md` refusal resolved.
+- Next action: resume existing local work; no migration or deployment executed.

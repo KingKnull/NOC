@@ -1,8 +1,10 @@
+import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
 import { age, dateLabel, value, type Entity } from "./api";
 import { Icon } from "./icons";
 import type { View } from "./navigation";
+import { emptyTablePreferences, normalizeTablePreferences, recordTableColumns, type RecordColumn, type TablePreferences } from "./tablePreferences";
 
-import { ackLabel, AlertStatus, Badge, priorityTone, severityTone, stateTone } from "./OperationalStatus";
+import { AlertStatus, Badge, priorityTone, severityTone, stateTone } from "./OperationalStatus";
 export { Badge } from "./OperationalStatus";
 
 export function stateLabel(e: Entity) {
@@ -79,6 +81,30 @@ export function ResourceTable({
   hasQuery?: boolean;
   emptyDetail?: string;
 }) {
+  const columns = recordTableColumns(kind);
+  const storageKey = `aether-atlas:table:v1:${kind}`;
+  const [saved, setSaved] = useState<{ key: string; value: TablePreferences }>(() => {
+    try { return { key: storageKey, value: normalizeTablePreferences(JSON.parse(localStorage.getItem(storageKey) || "null"), columns) }; }
+    catch { return { key: storageKey, value: emptyTablePreferences() }; }
+  });
+  const preferences = saved.key === storageKey ? saved.value : emptyTablePreferences();
+  useEffect(() => {
+    try { setSaved({ key: storageKey, value: normalizeTablePreferences(JSON.parse(localStorage.getItem(storageKey) || "null"), recordTableColumns(kind)) }); }
+    catch { setSaved({ key: storageKey, value: emptyTablePreferences() }); }
+  }, [kind, storageKey]);
+  const persist = (next: TablePreferences) => {
+    const safe = normalizeTablePreferences(next, columns);
+    setSaved({ key: storageKey, value: safe });
+    try { localStorage.setItem(storageKey, JSON.stringify(safe)); } catch { /* Session-only preferences remain usable. */ }
+  };
+  const [resizing, setResizing] = useState<RecordColumn | null>(null);
+  const drag = useRef<{ id: RecordColumn; x: number; width: number } | null>(null);
+  const chooser = useRef<HTMLDetailsElement>(null);
+  const chooserId = useId();
+  const visible = (id: RecordColumn) => !preferences.hidden.includes(id);
+  const width = (id: RecordColumn) => preferences.widths[id] ?? columns.find(column => column.id === id)!.width;
+  const resize = (id: RecordColumn, pixels: number) => persist({ ...preferences, widths: { ...preferences.widths, [id]: pixels } });
+  const minWidth = columns.filter(column => visible(column.id)).reduce((total, column) => total + width(column.id), selectable ? 84 : 44);
   if (!rows.length)
     return (
       <Empty
@@ -94,27 +120,38 @@ export function ResourceTable({
   const alerts = kind === "alerts";
   const indicatorTone = (row: Entity) => alerts ? severityTone(row.severity) : kind === "incidents" ? priorityTone(row.priority) : stateTone(row);
   return (
-    <div className="table-scroll" tabIndex={0} role="region" aria-label={`${alerts ? "Alert queue" : `${kind} records`} · scroll to view all columns`}>
-      <table aria-label={alerts ? "Alert queue" : `${kind} records`}>
+    <div className="resource-table">
+      <div className="resource-table-tools">
+        <span>{rows.length.toLocaleString()} records on this page · Open a record to investigate</span>
+        <details ref={chooser} className="column-chooser" onKeyDown={event => { if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); if (chooser.current) chooser.current.open = false; chooser.current?.querySelector("summary")?.focus(); } }}>
+          <summary role="button" aria-controls={chooserId}>Columns</summary>
+          <div id={chooserId} className="column-chooser-panel">
+            <strong>Visible columns</strong>
+            {columns.map(column => <label key={column.id}><input type="checkbox" checked={visible(column.id)} disabled={column.required} onChange={() => persist({ ...preferences, hidden: visible(column.id) ? [...preferences.hidden, column.id] : preferences.hidden.filter(id => id !== column.id) })} />{column.label}{column.required && <small>Required</small>}</label>)}
+            <p>Resize headers by dragging or using arrow keys. Settings stay in this browser.</p>
+            <button type="button" className="button" onClick={() => persist(emptyTablePreferences())}>Reset columns</button>
+          </div>
+        </details>
+      </div>
+    <div className="table-scroll resource-table-scroll" tabIndex={0} role="region" aria-label={`${alerts ? "Alert queue" : `${kind} records`} · scroll to view all columns`}>
+      <table style={{ "--table-min-width": `${minWidth}px` } as CSSProperties} aria-label={alerts ? "Alert queue" : `${kind} records`}>
+        <colgroup>
+          {selectable && <col style={{ width: 40 }} />}
+          {columns.filter(column => visible(column.id)).map(column => <col key={column.id} style={{ width: width(column.id) }} />)}
+          <col style={{ width: 44 }} />
+        </colgroup>
         <thead>
           <tr>
             {selectable && <th scope="col" className="select-column"><input type="checkbox" disabled={selectionDisabled} checked={rows.length > 0 && rows.slice(0, selectionLimit).every((row) => selectedRows.has(row.id))} onChange={onToggleAll} aria-label={`Select up to ${selectionLimit} visible alerts`} /></th>}
-            <th scope="col">
-              {alerts
-                ? "Signal / observation"
-                : kind === "audit"
-                  ? "Recorded action"
-                  : "Operational record"}
-            </th>
-            <th scope="col">
-              {kind === "audit"
-                ? "Actor"
-                : kind === "assets"
-                  ? "Type / address"
-                  : "Scope / context"}
-            </th>
-            <th scope="col">{kind === "audit" ? "Resource" : alerts ? "Severity / state" : "State"}</th>
-            <th scope="col">{kind === "audit" ? "Recorded" : "Owner / age"}</th>
+            {columns.filter(column => visible(column.id)).map(column => <th scope="col" key={column.id}>
+              {column.label}
+              <span className={`column-resizer ${resizing === column.id ? "resizing" : ""}`} role="separator" tabIndex={0} aria-orientation="vertical" aria-label={`Resize ${column.label}`} aria-valuemin={column.min} aria-valuemax={640} aria-valuenow={width(column.id)} aria-valuetext={`${width(column.id)} pixels minimum; grows with available space`}
+                onPointerDown={event => { if (event.button !== 0) return; event.preventDefault(); event.currentTarget.focus(); event.currentTarget.setPointerCapture(event.pointerId); drag.current = { id: column.id, x: event.clientX, width: width(column.id) }; setResizing(column.id); }}
+                onPointerMove={event => { const start = drag.current; if (start?.id === column.id) resize(column.id, start.width + event.clientX - start.x); }}
+                onPointerUp={event => { drag.current = null; setResizing(null); event.currentTarget.releasePointerCapture(event.pointerId); }}
+                onLostPointerCapture={() => { drag.current = null; setResizing(null); }}
+                onKeyDown={event => { if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) { event.preventDefault(); resize(column.id, event.key === "Home" ? column.min : event.key === "End" ? 640 : width(column.id) + (event.key === "ArrowRight" ? 1 : -1) * (event.shiftKey ? 60 : 20)); } }} />
+            </th>)}
             <th scope="col"><span className="sr-only">Open record</span></th>
           </tr>
         </thead>
@@ -125,7 +162,7 @@ export function ResourceTable({
               className={`${selected === row.id ? "row-selected" : ""} ${indicatorTone(row)}`}
             >
               {selectable && <td className="select-column"><input type="checkbox" disabled={selectionDisabled || (!selectedRows.has(row.id) && selectedRows.size >= selectionLimit)} checked={selectedRows.has(row.id)} onChange={() => onToggleRow?.(row.id)} aria-label={`Select ${row.summary || row.name || "record"}`} /></td>}
-              <td>
+              <td data-column="record">
                 <button type="button" className="record-link" data-record-id={row.id} data-record-control="record" onClick={() => onSelect(row)}>
                   <span className={`signal-indicator ${indicatorTone(row)}`} />
                   <span>
@@ -148,7 +185,7 @@ export function ResourceTable({
                 {kind === "audit" && <MetricRejectionSummary row={row} />}
                 {alerts && <span className="cell-secondary">{String(row.origin || row.detection_clock || "Detection source not recorded")}</span>}
               </td>
-              <td>
+              {visible("context") && <td data-column="context">
                 <span className="cell-primary" dir="auto">
                   {kind === "audit"
                     ? value(row, "actor")
@@ -167,19 +204,19 @@ export function ResourceTable({
                           ? row.kind
                           : ""}
                 </span>
-              </td>
-              <td>
+              </td>}
+              <td data-column="status">
                 {kind === "audit" ? (
                   <code className="resource-id" title={value(row, "resource_id")} aria-label={value(row, "resource_id")}>
                     {value(row, "resource_id").slice(0, 12)}
                   </code>
                 ) : alerts ? (
-                  <AlertStatus row={row} showAck={false} />
+                  <AlertStatus row={row} />
                 ) : (
                   <Badge text={stateLabel(row)} tone={stateTone(row)} />
                 )}
               </td>
-              <td>
+              {visible("owner") && <td data-column="owner">
                 <span className="cell-primary" dir="auto">
                   {kind === "audit"
                     ? <bdi className="technical-value" dir="ltr">{dateLabel(row.created_at)}</bdi>
@@ -192,8 +229,8 @@ export function ResourceTable({
                   <bdi className="technical-value" dir="ltr">{age(row.created_at)}</bdi>
                   {row.freshness === "stale" ? " · Stale source" : ""}
                 </span>
-                {alerts && <><span className="cell-secondary">{ackLabel(row.acknowledged)}</span><span className="cell-secondary">First occurrence: {row.detected_at ? dateLabel(row.detected_at, true) : "Not recorded"}</span><QueueDeadline row={row} /><details className="queue-occurrence-clocks"><summary>Observation clocks</summary><span className="cell-secondary">Last observation: {row.observed_at ? dateLabel(row.observed_at, true) : "not recorded"}</span><span className="cell-secondary">Updated: {dateLabel(row.updated_at, true)}</span></details></>}
-              </td>
+                {alerts && <><span className="cell-secondary">First occurrence: {row.detected_at ? dateLabel(row.detected_at, true) : "Not recorded"}</span><span className="cell-secondary">Last observation: {row.observed_at ? dateLabel(row.observed_at, true) : "not recorded"}</span><QueueDeadline row={row} /><details className="queue-occurrence-clocks"><summary>Observation clocks</summary><span className="cell-secondary">Updated: {dateLabel(row.updated_at, true)}</span></details></>}
+              </td>}
               <td>
                 <button
                   type="button"
@@ -209,6 +246,7 @@ export function ResourceTable({
           ))}
         </tbody>
       </table>
+    </div>
     </div>
   );
 }

@@ -9,8 +9,15 @@ CREATE TABLE IF NOT EXISTS log_records (
  CHECK(jsonb_typeof(data->'site')='string' AND octet_length(data->>'site')<=256),
  CHECK(octet_length(data::text)<=65536)
 );
-ALTER TABLE log_records DROP CONSTRAINT IF EXISTS log_records_kind_check;
-ALTER TABLE log_records ADD CONSTRAINT log_records_kind_check CHECK(kind IN ('source','rule','saved_search','receipt','detection','evidence','search_history','retention','export'));
+-- Startup replays these scripts. Once 023 is applied, later migrations own
+-- extensions to this constraint (043 adds anomaly/baseline records). Replacing
+-- it with the original kinds would reject retained records on the next restart.
+DO $kinds$ BEGIN
+ IF NOT EXISTS(SELECT 1 FROM schema_migrations WHERE version=23) THEN
+  ALTER TABLE log_records DROP CONSTRAINT IF EXISTS log_records_kind_check;
+  ALTER TABLE log_records ADD CONSTRAINT log_records_kind_check CHECK(kind IN ('source','rule','saved_search','receipt','detection','evidence','search_history','retention','export'));
+ END IF;
+END $kinds$;
 CREATE INDEX IF NOT EXISTS log_records_scope ON log_records(workspace_id,kind,(data->>'site'),id);
 CREATE INDEX IF NOT EXISTS log_records_work ON log_records(workspace_id,kind,(data->>'state'),(data->>'due_at'),id);
 CREATE TABLE IF NOT EXISTS log_record_history (

@@ -1149,3 +1149,13 @@ component/schema/production-build browser checks pass with declared external
 skips; installed/production qualification remains open. No release or migration
 execution. Next: representative installed operator acceptance, with separately
 commissioned queue work continuing after handoff.
+
+
+20 November log anomaly completion: [DET-013 report](reports/LOG-ANOMALY-COMPLETION.md)
+records IMPLEMENTED/PASSED for deterministic source/store/browser/CLI scope.
+Definition/site and atomic version fences, host-only SQL alerts, fair rotation,
+feedback/retrain/evidence controls and private held-out validation are complete.
+Actual PG17.12/VictoriaLogs/HTTPS replay/rollback/denials and browser workflows
+pass; full operational accuracy/capacity remains UNQUALIFIED because no reviewed
+operational dataset is available. Next: representative approved labeled cohorts,
+then sustained/multi-replica acceptance. Existing local API/Sentinel are preserved.

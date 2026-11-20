@@ -305,9 +305,52 @@ Deterministic synthetic fixtures only — no recorded production telemetry.
   detail-versus-queue prefix collision, null/array payloads and an unknown
   anomaly-shaped path.
 
-## 12. Known limits
+## 12. Completion and held-out validation — 20 November 2026
 
-* **No live qualification.** `go vet`, the backend build and `go test -race`
+The [completion report](../reports/LOG-ANOMALY-COMPLETION.md) supersedes the
+original verification/next-action summary below for the delivered code. Detector
+configuration/site identities now bind baseline/template series; commit-time
+version checks reject edits, disable, retraining and competing cycles. Historical
+unbound records remain evidence. Repeated template counts describe the evaluated
+window, not an accumulating count of overlapping reads. Feedback, investigation
+and retraining require current `If-Match` versions. Update clients and the matching
+application together; schema remains 043. Keep the migration 023 restart guard.
+
+Use the administration binary for read-only, offline cohort measurement:
+
+```bash
+bin/nocctl log-anomaly-validate \
+  --input docs/log-intelligence/anomaly-cohort.example.json \
+  --output .local/anomaly-example-report.json
+```
+
+The supplied file is **synthetic test data**. For operational measurement, supply
+`dataset_source: "reviewed_operational"`, a declared `reviewed_by` identity,
+normalized events in one authorized workspace/site, and reviewed `normal` or
+`anomalous` labels. Training precedes ordered disjoint cases; each case is one
+complete configured bucket. Received timestamps must establish that evidence was
+available by its cutoff. No labels are inferred from anomaly scores.
+
+The command rejects unknown JSON fields, symlinks/non-regular input, inputs over
+32 MiB, more than 128 cases/50,000 events, duplicate evidence, foreign scope,
+partial windows and training/test overlap. It requires no deployment secrets,
+network or database, does not ingest data or change live detectors, and writes a
+new private report. Optional `--expected-sha256` pins the exact input bytes. Reports
+contain source/configuration/cohort hashes, confusion counts and false-positive/
+miss rates. Missing-data/learning cases are **unclassified**, excluded from rate
+denominators and reported separately; a missing denominator is null. Review the
+unclassified coverage before interpreting a rate. Label declarations and hashes
+are not independent accuracy certification.
+
+## 13. Known limits
+
+* **No full operational qualification.** Actual PostgreSQL/VictoriaLogs/HTTPS
+  anomaly persistence, replay, transaction rollback and scoped denials now pass
+  the completion component scenario. No reviewed operational dataset is available,
+  so no operational false-positive/miss rate exists. The original execution history
+  below retains its historical environment and verification scope.
+
+* **Original execution history.** `go vet`, the backend build and `go test -race`
   now run in CI and pass for every `internal/logintel` and `logs_*` platform
   test; that first real execution is what exposed the nine defects recorded in
   the build status, several of which a syntax-only check cannot see. What
@@ -320,10 +363,11 @@ Deterministic synthetic fixtures only — no recorded production telemetry.
 * **No benchmark claims.** Cycle cost is bounded by construction
   (`MaxAnomalyEvents`, per-detector 5s deadline, 7s worker slice), but no
   throughput or latency numbers have been measured.
-* **Multi-replica workers.** Every API/worker replica would evaluate the cycle.
-  Detection is idempotent (deterministic ids, persisted `alert_id`), so the
-  result is correct, but CPU is spent per replica. Deployments running more than
-  one worker should enable the cycle on one replica only.
+* **Multi-replica workers.** Every API/worker replica may evaluate a cycle.
+  Deterministic identities and commit-time snapshot/version fences prevent a
+  competing result replacing statistics or duplicating an alert. Evaluation CPU
+  is still spent per replica; sustained multi-replica operation is unqualified.
+  Configure one evaluating replica until that workload is measured.
 * **No seasonality model.** Time-of-day awareness exists only in the behavioral
   profile's observed-hour set; volume baselines are not yet hour-of-day
   stratified.

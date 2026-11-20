@@ -240,7 +240,7 @@ test("all stylesheets keep color hex literals inside tokens.css and meet WCAG 2.
 
   const tokens = fs.readFileSync(path.join(srcDir, "tokens.css"), "utf8");
   const parseBlock = (section) =>
-    Object.fromEntries([...section.matchAll(/(--[\w-]+):\s*(#[0-9a-fA-F]{6})\b/g)].map((m) => [m[1], m[2]]));
+    Object.fromEntries([...section.matchAll(/(--[\w-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()]));
   const [darkSection, lightSection] = tokens.split(".theme-light {");
   const dark = parseBlock(darkSection);
   const light = { ...dark, ...parseBlock(lightSection) };
@@ -252,8 +252,10 @@ test("all stylesheets keep color hex literals inside tokens.css and meet WCAG 2.
     });
     return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
   };
+  const resolveColor = (palette, value) => value.startsWith("var(") ? resolveColor(palette, palette[value.slice(4, -1)]) : value;
+  let activePalette;
   const ratio = (a, b) => {
-    const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
+    const [hi, lo] = [lum(resolveColor(activePalette, a)), lum(resolveColor(activePalette, b))].sort((x, y) => y - x);
     return (hi + 0.05) / (lo + 0.05);
   };
 
@@ -261,6 +263,7 @@ test("all stylesheets keep color hex literals inside tokens.css and meet WCAG 2.
     ["dark", dark],
     ["light", light],
   ]) {
+    activePalette = palette;
     for (const fg of ["--text", "--subtle", "--text-secondary", "--dim", "--accent", "--critical-fg", "--warning-fg", "--status-ok-fg", "--info-fg"]) {
       for (const bg of ["--bg", "--shell-bg", "--surface-deep", "--surface", "--surface-raised", "--hover"]) {
         assert.ok(

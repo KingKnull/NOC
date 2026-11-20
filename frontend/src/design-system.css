@@ -1,7 +1,6 @@
-/* AETHER ATLAS Unified Console Design System (UI-REDESIGN-004)
-   Multi-tier surface elevation, sculpted command shell, glassmorphic chrome,
-   tactile controls, precision KPI geometry, enterprise data tables, split
-   investigation workspace, and harmonized specialized operational modules.
+/* AETHER ATLAS Unified Console Design System
+   Restrained surfaces, compact operational chrome, readable native tables,
+   split investigation workspace and shared specialized operational modules.
    All color values derive exclusively from tokens.css; all font roles live in typography.css. */
 
 /* --------------------------------------------------------------------------
@@ -19,7 +18,7 @@ body {
 }
 
 .app-shell {
-  --sidebar-width: 15.75rem;
+  --sidebar-width: var(--layout-sidebar);
   min-height: 100dvh;
   background: transparent;
 }
@@ -451,13 +450,13 @@ textarea:focus-visible {
 }
 
 .connection-state.live {
-  border-color: var(--status-ok-border);
-  background: var(--status-ok-bg);
-  color: var(--status-ok-fg);
+  border-color: var(--border-card);
+  background: var(--surface);
+  color: var(--muted-fg);
 }
 
 .connection-state.live .status-dot {
-  background: var(--status-ok);
+  background: var(--info-fg);
   box-shadow: none;
 }
 

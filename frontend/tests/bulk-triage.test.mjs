@@ -68,6 +68,6 @@ test("an unresolved attempt keeps the original request and version review visibl
 test("queue selection controls remain disabled during unresolved delivery and after the selection cap", () => {
   const rows = [row(1), row(2)];
   const html = renderToStaticMarkup(createElement(ResourceTable, { kind: "alerts", rows, selectable: true, selectedRows: new Set([row(1).id]), selectionLimit: 1, selectionDisabled: true, onSelect() {} }));
-  assert.equal((html.match(/type="checkbox" disabled=""/g) || []).length, 3);
+  assert.equal((html.match(/type="checkbox" disabled=""[^>]*aria-label="Select/g) || []).length, 3);
   assert.match(html, /Select up to 1 visible alerts/);
 });

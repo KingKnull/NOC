@@ -106,6 +106,9 @@ type AnomalyDetector interface {
 
 // TemplateStat is the persisted lifecycle record of one extracted template.
 type TemplateStat struct {
+	Site        string    `json:"site,omitempty"`
+	Namespace   string    `json:"namespace,omitempty"`
+	OriginalID  string    `json:"original_id,omitempty"`
 	ID          string    `json:"id"`
 	Template    string    `json:"template"`
 	Application string    `json:"application"`

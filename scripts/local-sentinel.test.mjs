@@ -62,3 +62,41 @@ test("local native profile reads private credentials and fails closed on a symli
   symlinkSync(f.environment.NOC_SENTINEL_CA_KEY_FILE, key);
   assert.throws(() => loadLocalSentinel(f.local));
 });
+
+test("native lock preflight rejects an active instance and preserves lock bytes and owner", async () => {
+  const { once } = await import("node:events");
+  const { launchProcess, stopProcesses } = await import("./dev-processes.mjs");
+  const { assertLocalSentinelAvailable } = await import("./local-sentinel.mjs");
+  const f = fixture(), locks = ["identity", "metrics-queue"].map(name => ({ directory: resolve(f.directory, name), name: "instance.lock" }));
+  const lockPath = resolve(locks[0].directory, locks[0].name);
+  writeFileSync(lockPath, "retained accounting marker", { mode: 0o600 });
+  const binary = resolve(f.directory, "inspect-fixture");
+  writeFileSync(binary, `#!/bin/sh\nprintf '%s\\n' '${JSON.stringify({ format: "aether/sentinel-installation/v1", locks })}'\n`, { mode: 0o700 });
+  const sentinel = { binary, config: resolve(f.directory, "fixture.yaml") };
+  const holder = launchProcess("python3", ["-c", "import fcntl,sys,time; f=open(sys.argv[1],'rb'); fcntl.flock(f,fcntl.LOCK_EX); print('ready',flush=True); time.sleep(30)", lockPath], { stdio: ["ignore", "pipe", "inherit"] });
+  try {
+    await once(holder.stdout, "data");
+    assert.throws(() => assertLocalSentinelAvailable(sentinel), /already in use.*sentinel_instance_active.*Preserve instance.lock/);
+    assert.equal(holder.exitCode, null);
+    assert.equal(readFileSync(lockPath, "utf8"), "retained accounting marker");
+  } finally { await stopProcesses([holder], 100); }
+  assert.doesNotThrow(() => assertLocalSentinelAvailable(sentinel));
+  assert.equal(readFileSync(lockPath, "utf8"), "retained accounting marker");
+  assert.equal((await import("node:fs")).existsSync(resolve(locks[1].directory, "instance.lock")), false);
+});
+
+test("native lock preflight refuses symlinks and public locks without altering their targets", async () => {
+  const { assertLocalSentinelAvailable } = await import("./local-sentinel.mjs");
+  const f = fixture(), locks = ["identity", "metrics-queue"].map(name => ({ directory: resolve(f.directory, name), name: "instance.lock" }));
+  const source = resolve(f.directory, "preserved"), lockPath = resolve(locks[0].directory, locks[0].name);
+  writeFileSync(source, "retained state", { mode: 0o600 });
+  const binary = resolve(f.directory, "inspect-fixture");
+  writeFileSync(binary, `#!/bin/sh\nprintf '%s\\n' '${JSON.stringify({ format: "aether/sentinel-installation/v1", locks })}'\n`, { mode: 0o700 });
+  const sentinel = { binary, config: resolve(f.directory, "fixture.yaml") };
+  symlinkSync(source, lockPath);
+  assert.throws(() => assertLocalSentinelAvailable(sentinel), /lock inspection failed/);
+  assert.equal(readFileSync(source, "utf8"), "retained state");
+  unlinkSync(lockPath); writeFileSync(lockPath, "retained marker", { mode: 0o644 }); chmodSync(lockPath, 0o644);
+  assert.throws(() => assertLocalSentinelAvailable(sentinel), /lock inspection failed/);
+  assert.equal(readFileSync(lockPath, "utf8"), "retained marker");
+});

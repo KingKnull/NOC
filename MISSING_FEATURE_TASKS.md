@@ -2319,13 +2319,21 @@ Existing increments to verify before implementation: counter rates (DET-008) alr
 
   Prerequisites: DET-004, REP-009
 
-- [ ] **DET-013 — Anomaly detection** · missing · v2 · effort XL
+- [ ] **DET-013 — Anomaly detection qualification** · implemented foundation · v2 · effort XL
 
-  Build: No measured anomaly model or feedback lifecycle.
+  Build: Six deterministic log detectors, scoped/version-fenced baselines and
+  configuration, alerts, feedback, investigations, console controls and offline
+  labeled-cohort validation are implemented. Source/store/browser checks pass;
+  see [the completion report](docs/reports/LOG-ANOMALY-COMPLETION.md). The original
+  missing/absent-feedback description was the 14 November planning baseline.
 
   Acceptance: Measure false positives and misses on held-out operational data and expose confidence/limitations.
 
-  Data/API: Model/data versions, anomaly evidence, feedback and validation cohorts.
+  Data/API: Algorithm/data versions, retained anomaly evidence, feedback and
+  hash-bound normalized-event cohorts/reports. No machine learning artifacts.
+
+  Qualification: UNQUALIFIED. No reviewed operational dataset is available;
+  synthetic component and cohort evidence do not close the acceptance checkbox.
 
   Prerequisites: DET-012
 
@@ -3058,6 +3066,14 @@ These tasks qualify existing foundations. Do not replace working modules solely 
   Acceptance: Restore selected theme/density and maintain accessible critical status at supported sizes.
 
 ## Documentation and licensing follow-ups
+
+20 November anomaly continuation: `scripts/generate-openapi.py` currently writes
+the contract even when passed `--check`; it has no read-only check mode.
+Implementation: `NOT_STARTED` for that tooling follow-up. Verification: `PASSED`
+for source/command inspection only. Qualification: `NOT_APPLICABLE`.
+Blocker: `NONE`. Next action: implement an explicit read-only comparison mode
+in a separately authorized tooling task; existing contract tests remain distinct
+from generation. Anomaly work generated the contract and ran its tests accurately.
 
 14 November 2026, found during [ENG-004](task.md#eng-004--professional-readme). These are documentation/release follow-ups outside the README rewrite; they do not change catalogue IDs, baseline counts or product qualification.
 
