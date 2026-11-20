@@ -11,11 +11,17 @@ func (t *Tx) SummaryCounts(ctx context.Context, sites []string) (Object, error) 
 			sites = []string{}
 		}
 		var active, critical, unacknowledged, incidents int
-		err := t.sql.QueryRow(ctx, `SELECT count(*) FILTER(WHERE data->>'state'='firing'),count(*) FILTER(WHERE data->>'state'='firing' AND data->>'severity'='critical'),count(*) FILTER(WHERE data->>'state'='firing' AND data->>'acknowledged'='false') FROM alerts WHERE workspace_id=$1 AND (cardinality($2::text[])=0 OR data->>'site'=ANY($2::text[]))`, t.WS, sites).Scan(&active, &critical, &unacknowledged)
+		err := t.sql.QueryRow(ctx, `SELECT count(*) FILTER(WHERE data->>'state'='firing'),count(*) FILTER(WHERE data->>'state'='firing' AND data->>'severity'='critical'),count(*) FILTER(WHERE data->>'state'='firing' AND coalesce(data->>'acknowledged','false')<>'true') FROM alerts WHERE workspace_id=$1 AND (cardinality($2::text[])=0 OR data->>'site'=ANY($2::text[]))`, t.WS, sites).Scan(&active, &critical, &unacknowledged)
 		if err != nil {
 			return nil, err
 		}
-		err = t.sql.QueryRow(ctx, `SELECT count(*) FROM incidents WHERE workspace_id=$1 AND data->>'state' NOT IN ('resolved','closed') AND (cardinality($2::text[])=0 OR data->>'site'=ANY($2::text[]))`, t.WS, sites).Scan(&incidents)
+		// `coalesce(...,'open')` rather than a bare `NOT IN`: a NULL test is
+		// unknown, so `state` missing from `data` would exclude the row and
+		// report the incident as closed. Every other reader treats a state-less
+		// incident as open -- the memory branch below, ArchiveReadiness, the
+		// workspace-lifecycle constraint in migration 006 and the /summary
+		// completeness guard all do -- so the SQL branch has to agree.
+		err = t.sql.QueryRow(ctx, `SELECT count(*) FROM incidents WHERE workspace_id=$1 AND coalesce(data->>'state','open') NOT IN ('resolved','closed') AND (cardinality($2::text[])=0 OR data->>'site'=ANY($2::text[]))`, t.WS, sites).Scan(&incidents)
 		if err != nil {
 			return nil, err
 		}
@@ -37,7 +43,13 @@ func (t *Tx) SummaryCounts(ctx context.Context, sites []string) (Object, error) 
 		if Str(alert, "severity") == "critical" {
 			out["critical_alerts"] = Num(out, "critical_alerts") + 1
 		}
-		if alert["acknowledged"] == false {
+		// Absent and malformed acknowledgements are unacknowledged. This is the
+		// same set ArchiveReadiness and the Command Center ack tracker select on
+		// (`coalesce(acknowledged,'false')<>'true'`); the SQL branch above uses
+		// the identical predicate. A bare `alert["acknowledged"] == false` only
+		// counted the literal boolean false, so an acknowledgement stored as
+		// "false" was counted as acknowledged.
+		if ack := alert["acknowledged"]; ack != true && ack != "true" {
 			out["unacknowledged_alerts"] = Num(out, "unacknowledged_alerts") + 1
 		}
 	}
