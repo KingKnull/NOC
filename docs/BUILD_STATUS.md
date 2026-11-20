@@ -1,5 +1,45 @@
 # AETHER ATLAS implementation and verification status
 
+20 November 2026 (x) — RE-MEASURED THE BUDGET ON CURRENT MASTER. The 2488s figure
+the job split was designed around was measured before PRs #35, #39, #40, #42 and
+#43 landed, and those added ~1200 lines of test code. Since CI cannot run, I
+rebuilt the toolchain and re-measured rather than assume the old number held.
+
+Current master, `go test -race ./internal/platform`, PostgreSQL 18 lab:
+
+```
+START 14:40:11
+FAIL  noc.local/platform/internal/platform  2190.967s
+END   15:17:52
+```
+
+**36.5 minutes (2191s)**, against the 2488s measured earlier. It is *faster*, so
+the budget conclusion is unchanged and the margin is now wider:
+
+| | measured | job budget | headroom |
+| --- | --- | --- | --- |
+| `internal/platform` under `-race` | **2191s (36.5 min)** | 60 min step, 75 min job | ~23 min |
+| everything else under `-race` | 68s | 20 min step | large |
+
+**Zero data races**: `WARNING: DATA RACE` appears 0 times in the run.
+
+Three tests failed, and all three are the PostgreSQL-version gate in this
+environment, not defects. Verified individually:
+
+```
+acknowledgement_reports_live_test.go:25: declared PostgreSQL 17/current schema profile does not match installed components
+installation_live_test.go:168: PostgreSQL 17 restore target required
+preservation_live_test.go:169: supported normal PostgreSQL 17/schema 043 primary required
+```
+
+They require `170000 <= server_version < 180000`; this lab is PostgreSQL 18.6,
+while CI pins `postgres:17`. So they should pass there — but that remains
+inferred, not observed, until CI runs.
+
+Separately, the ~1200 new test lines were measured directly: the 6 new tests in
+`internal/platform` cost **1.1s** total and the 25 new ones in
+`internal/logintel` cost **0.9s**. Test *count* grew; test *cost* did not.
+
 20 November 2026 (w) — STATIC CHECKS ON THE UNEXERCISED WORKFLOW. CI still cannot
 start, so the split still has no runner verdict. I did the next best thing and
 checked it statically rather than leaving it assumed:
