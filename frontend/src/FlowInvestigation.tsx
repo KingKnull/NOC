@@ -89,24 +89,52 @@ export function FlowEvidenceView({ snapshot }: { snapshot: FlowSnapshot }) {
   </div>;
 }
 
+// NOC-11: what a reading is *about* is separate from why it is being re-read.
+// A scheduled poll or a manual refresh changes only the attempt, never the
+// identity - so evidence already on screen, including open receipt disclosures,
+// stays mounted and is revalidated in place instead of being torn down.
+export function flowReadIdentity({ base, authorityKey, connector, query }: {
+  base: string; authorityKey: string; connector: Entity; query: string;
+}) {
+  return JSON.stringify([base, authorityKey, connector.id, connector.version, connector.site, connector.collector_config, query]);
+}
+
+// Which claim the surface may make. A retained reading is never presented as
+// current once its refresh has failed, and an unrelated identity shows nothing.
+export function flowReadStatus(state: { hasValue: boolean; error?: string; refreshing: boolean }):
+  "reading" | "current" | "refreshing" | "stale" | "unavailable" {
+  if (state.hasValue) return state.error ? "stale" : state.refreshing ? "refreshing" : "current";
+  return state.error ? "unavailable" : "reading";
+}
+
 export function FlowInvestigation({ connector, base, authorityKey, onAsset, checking = false, refreshKey = "" }: { checking?: boolean; refreshKey?: string; connector: Entity; base: string; authorityKey: string; onAsset: (id: string) => void }) {
   const [window, setWindow] = useState("1h"), [group, setGroup] = useState("source");
   const [draft, setDraft] = useState({ src: "", dst: "", dst_port: "", protocol: "", interface: "" });
   const [filters, setFilters] = useState(draft), [cycle, setCycle] = useState(0);
-  const [loaded, setLoaded] = useState<{ key: string; value: FlowSnapshot } | null>(null);
-  const [error, setError] = useState<{ key: string; message: string } | null>(null);
+  const [result, setResult] = useState<{ identity: string; value?: FlowSnapshot; error?: string } | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
   const query = new URLSearchParams({ window, group, ...Object.fromEntries(Object.entries(filters).filter(([,v]) => v !== "")) }).toString();
-  const key = JSON.stringify([base, authorityKey, connector.id, connector.version, connector.site, connector.collector_config, query, cycle, checking, refreshKey]);
+  const identity = flowReadIdentity({ base, authorityKey, connector, query });
+  const attempt = JSON.stringify([cycle, refreshKey, checking]);
   useEffect(() => {
     if (checking) return;
-    const abort = new AbortController(); setLoaded(null); setError(null);
+    const abort = new AbortController(); setRefreshing(true);
     request<FlowSnapshot>(`${base}/connectors/${connector.id}/flows?${query}`, { signal: abort.signal }).then((value) => {
       if (abort.signal.aborted) return;
       if (!flowSnapshotCurrent(value, connector, base) || value.group !== group || Object.entries(filters).some(([k,v]) => value.filters[k] !== v)) throw new Error("Flow evidence no longer matches this collector or filter. Refresh the integration.");
-      setLoaded({ key, value });
-    }).catch((cause: Error) => { if (!abort.signal.aborted) setError({ key, message: cause.message }); });
+      setResult({ identity, value });
+    }).catch((cause: Error) => {
+      if (abort.signal.aborted) return;
+      setResult((previous) => ({
+        identity,
+        // Keep the last reading only for the same authorized identity, and only
+        // as labelled historical context - the error stays visible beside it.
+        value: previous?.identity === identity ? previous.value : undefined,
+        error: cause.message,
+      }));
+    }).finally(() => { if (!abort.signal.aborted) setRefreshing(false); });
     return () => abort.abort();
-  }, [key]);
+  }, [identity, attempt]);
   useEffect(() => {
     const timer = setInterval(() => {
       if (typeof document === "undefined" || document.visibilityState !== "hidden") {
@@ -116,6 +144,9 @@ export function FlowInvestigation({ connector, base, authorityKey, onAsset, chec
     return () => clearInterval(timer);
   }, [base, authorityKey, connector.id]);
   if (checking) return null;
+  const value = result?.identity === identity ? result.value : undefined;
+  const reading = value && flowSnapshotCurrent(value, connector, base) ? value : undefined;
+  const status = flowReadStatus({ hasValue: !!reading, error: result?.identity === identity ? result.error : undefined, refreshing });
   return <section className="flow-investigation" aria-label="IPFIX traffic investigation">
     <header className="coverage-heading"><div><span className="eyebrow">Traffic investigation</span><h3>Who used the network</h3></div><button className="button" type="button" onClick={() => setCycle((v) => v + 1)}>Refresh flows</button></header>
     <form className="flow-filters" onSubmit={(e) => { e.preventDefault(); setFilters({ ...draft }); setCycle((v) => v + 1); }}>
@@ -125,7 +156,12 @@ export function FlowInvestigation({ connector, base, authorityKey, onAsset, chec
       <label>Protocol<select value={draft.protocol} onChange={(e) => setDraft((v) => ({ ...v, protocol: e.target.value }))}><option value="">All supported</option>{["tcp","udp","icmp","ipv6-icmp"].map((v) => <option key={v}>{v}</option>)}</select></label>
       <button className="button" type="submit">Apply filters</button>
     </form>
-    {error?.key === key ? <p role="alert">Flow evidence unavailable: {error.message}</p> : loaded?.key === key ? <><FlowEvidenceView snapshot={loaded.value} /><button className="button" type="button" onClick={() => onAsset(loaded.value.asset_id)}>Open exporter asset</button></> : <p role="status">Reading scoped flow records…</p>}
+    {status === "unavailable" ? <p role="alert">Flow evidence unavailable: {result?.error}</p> : <>
+      {status === "reading" && <p role="status">Reading scoped flow records…</p>}
+      {status === "refreshing" && <p role="status">Refreshing scoped flow records… Last reading retained below.</p>}
+      {status === "stale" && <p role="alert">Refresh failed: {result?.error} The reading below is the last successful one for these filters and is not current.</p>}
+      {reading && <><FlowEvidenceView snapshot={reading} /><button className="button" type="button" onClick={() => onAsset(reading.asset_id)}>Open exporter asset</button></>}
+    </>}
   </section>;
 }
 

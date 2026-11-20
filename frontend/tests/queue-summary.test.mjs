@@ -59,3 +59,12 @@ test("only current, connected collectors with heartbeat evidence count as such",
   assert.deepEqual(metric(html, "Disabled integrations"), ["1", "Among 5 snapshot records"]);
   assert.doesNotMatch(html, /healthy|recent source telemetry/i);
 });
+
+test("measured state, severity and priority never substitute for one another", async () => {
+  const { stateTone, severityTone, priorityTone } = await loadUI(`export { stateTone, severityTone, priorityTone } from './src/OperationalStatus';`);
+  for (const [state, expected] of [["up", "healthy"], ["down", "critical"], ["degraded", "high"], ["unreachable", "unknown"], ["active", "neutral"], ["accepted", "neutral"]]) {
+    assert.equal(stateTone({state, priority:"P1", severity:"critical"}), expected);
+  }
+  assert.equal(stateTone({state:"down", freshness:"stale"}), "unknown");
+  assert.equal(severityTone(""), "unknown"); assert.equal(priorityTone("P2"), "high");
+});

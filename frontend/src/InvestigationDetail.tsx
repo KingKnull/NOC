@@ -7,7 +7,8 @@ import { InvestigationActions } from "./InvestigationActions";
 import type { View } from "./navigation";
 import { OncallReplacementPanel } from "./OncallReplacementPanel";
 import type { GroupReview } from "./ProblemManagementPanel";
-import { Badge, entityTone, stateLabel } from "./ResourceTable";
+import { AlertStatus, Badge, priorityTone, severityTone } from "./OperationalStatus";
+import { stateLabel } from "./ResourceTable";
 import { SentinelFIMIncidentSource } from "./SentinelFIMIncident";
 
 const AssetCoveragePanel = lazy(() => import("./AssetCoveragePanel").then(({ AssetCoveragePanel }) => ({ default: AssetCoveragePanel })));
@@ -95,10 +96,8 @@ export function InvestigationDetail({
       </header>
       <InvestigationActions kind={kind} writable={canWrite} />
       <div className="detail-tags">
-        <Badge
-          text={entity.severity || entity.priority || kind}
-          tone={entityTone(entity)}
-        />
+        {kind === "alerts" ? <AlertStatus row={entity} /> : entity.priority ? <Badge text={entity.priority} tone={priorityTone(entity.priority)} />
+          : entity.severity ? <Badge text={entity.severity} tone={severityTone(entity.severity)} /> : <Badge text={kind.replaceAll("_", " ")} tone="neutral" />}
         <span className="detail-version-pill">v{entity.version}</span>
         {entity.id && (
           <button

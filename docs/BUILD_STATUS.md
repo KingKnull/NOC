@@ -1,5 +1,9 @@
 # AETHER ATLAS implementation and verification status
 
+20 November 2026 — **Independent operational status labels (NOC-09).** All 303 frontend tests, typecheck/production build and six targeted Chromium tests passed. Dark/light fixtures checked critical, major, warning, unknown and maintenance badge contrast; queue and inspector retained severity after recovery. A warning-only wallboard group had no critical styling. Complete visible queue-row counts at both NOC-08 viewports were unchanged. Stale and conflicting topology regressions passed. No backend, schema or dependency changes; no installed-data or full WCAG qualification.
+
+20 November 2026 — **Flow investigation refresh identity (NOC-11).** `frontend/src/FlowInvestigation.tsx` now separates reading identity from the refresh attempt, so a 30-second poll or manual refresh revalidates in place instead of unmounting evidence and open receipt disclosures. Retained readings are labelled stale and explicitly not current after a failed refresh; a failure with no evidence reports unavailability instead of an empty-looking result; identity changes still clear prior evidence. Frontend tests passed (302, zero skipped) with two new regressions, TypeScript and Vite production build passed, integration suite 450 tests OK (185 skipped). No browser case executed because browser downloads are blocked here; installed telemetry and operator acceptance not run. No API, schema, auth or validation change.
+
 20 November 2026 — **Queue-first layout (NOC-08).** Complete actionable rows visible without scrolling, before → after:
 
 | Queue | 1280×720 | 1920×1080 |
