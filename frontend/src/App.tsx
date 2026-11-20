@@ -1219,7 +1219,9 @@ function Workspace({
                   intent={recallIntent(evidenceWindows.current, "logs", authorityKey)}
                   onIntent={(next) => { rememberIntent(evidenceWindows.current, "logs", authorityKey, next); }} />
               ) : view === "metrics" ? (
-                <MetricExplorer key={authorityKey} base={base} refreshKey={data.cursor} live={!!operational && connection === "live"} />
+                <MetricExplorer key={authorityKey} base={base} refreshKey={data.cursor} live={!!operational && connection === "live"}
+                  window={recallIntent(evidenceWindows.current, "metrics", authorityKey)}
+                  onWindow={(next) => { rememberIntent(evidenceWindows.current, "metrics", authorityKey, next); }} />
               ) : view === "monitoring_templates" ? (
                 <MonitoringTemplateLibrary
                   key={workspace} base={base} csrf={user.csrf_token} userId={user.id}

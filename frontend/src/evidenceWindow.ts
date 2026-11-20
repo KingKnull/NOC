@@ -29,10 +29,11 @@ export type WindowIntent =
   | { kind: "relative"; window: RelativeWindow }
   | { kind: "absolute"; from: string; to: string };
 
-export type WindowTool = "flows" | "logs";
+export type WindowTool = "flows" | "logs" | "metrics";
 
-// Tool capability. Flows are relative-only today; logs evaluate both.
-const ABSOLUTE_CAPABLE: readonly WindowTool[] = ["logs"];
+// Tool capability. Flows are relative-only today; logs and metrics evaluate
+// both a relative window and an explicit historical interval.
+const ABSOLUTE_CAPABLE: readonly WindowTool[] = ["logs", "metrics"];
 
 const MS: Record<RelativeWindow, number> = {
   "15m": 15 * 60_000,
@@ -42,7 +43,11 @@ const MS: Record<RelativeWindow, number> = {
 };
 
 // The longest interval a caller may request, so intent cannot become unbounded.
+// The log tool legitimately searches further than the investigation tools, so
+// the bound is the widest any tool accepts; each tool's own limit is enforced
+// where it is applied (see portableIntent and metricWindowFields).
 export const MAX_WINDOW_MS = 24 * 60 * 60_000;
+export const LOG_MAX_WINDOW_MS = 31 * 24 * 60 * 60_000;
 
 export function isRelativeWindow(value: unknown): value is RelativeWindow {
   return typeof value === "string" && (RELATIVE_WINDOWS as readonly string[]).includes(value);
@@ -56,7 +61,7 @@ function parseClock(value: unknown): number | null {
 
 // Reject anything malformed rather than coercing it into a plausible default,
 // so a corrupt or hostile value cannot silently become "the last hour".
-export function validIntent(value: unknown): WindowIntent | null {
+export function validIntent(value: unknown, maxSpan: number = MAX_WINDOW_MS): WindowIntent | null {
   if (!value || typeof value !== "object") return null;
   const candidate = value as Record<string, unknown>;
   if (candidate.kind === "relative") {
@@ -64,7 +69,7 @@ export function validIntent(value: unknown): WindowIntent | null {
   }
   if (candidate.kind === "absolute") {
     const from = parseClock(candidate.from), to = parseClock(candidate.to);
-    if (from === null || to === null || to <= from || to - from > MAX_WINDOW_MS) return null;
+    if (from === null || to === null || to <= from || to - from > maxSpan) return null;
     // Keep exact instants, not a re-formatted approximation of them.
     return { kind: "absolute", from: candidate.from as string, to: candidate.to as string };
   }
@@ -75,13 +80,15 @@ export function intentKey(tool: WindowTool, workspace: string): string {
   return `${workspace}:${tool}`;
 }
 
+export const toolMaxSpan = (tool: WindowTool): number => tool === "logs" ? LOG_MAX_WINDOW_MS : MAX_WINDOW_MS;
+
 export function rememberIntent(
   store: Map<string, WindowIntent>,
   tool: WindowTool,
   workspace: string,
   candidate: unknown,
 ): WindowIntent | null {
-  const intent = validIntent(candidate);
+  const intent = validIntent(candidate, toolMaxSpan(tool));
   // A rejected intent must not overwrite a good one.
   if (!intent) return null;
   store.set(intentKey(tool, workspace), intent);
@@ -92,7 +99,7 @@ export function rememberIntent(
 // A different actor or scope therefore never inherits a previous window.
 export function recallIntent(store: Map<string, WindowIntent>, tool: WindowTool, workspace: string): WindowIntent | null {
   if (!workspace) return null;
-  return validIntent(store.get(intentKey(tool, workspace)));
+  return validIntent(store.get(intentKey(tool, workspace)), toolMaxSpan(tool));
 }
 
 export type CarriedWindow =
@@ -140,4 +147,47 @@ export function boundsLabel(intent: WindowIntent | null, now: number): string {
   if (!intent) return "Window not yet evaluated";
   const { from, to } = intentBounds(intent, now);
   return `Applied UTC ${from} to ${to}`;
+}
+
+// The metric tool expresses a relative window as a named range (15m/1h/6h/24h)
+// and an absolute interval as a start/end pair. Neither is approximated: an
+// interval the metric control cannot hold stays unsupported.
+export type MetricWindowFields = { window: string; start: string; end: string };
+
+// Reading a tool's own form fields back into intent. Anything unrecognized
+// yields null so a malformed form value cannot become remembered evidence.
+export function intentFromFields(window: string, start: string, end: string): WindowIntent | null {
+  if (window === "custom") return validIntent({ kind: "absolute", from: start, to: end });
+  return isRelativeWindow(window) ? { kind: "relative", window } : null;
+}
+
+export function metricWindowFields(intent: WindowIntent | null, now: number): MetricWindowFields | null {
+  if (!intent) return null;
+  if (intent.kind === "relative") return { window: intent.window, start: "", end: "" };
+  const carried = carryIntent(intent, "metrics", now);
+  if (carried.state !== "applied") return null;
+  return { window: "custom", start: intent.from, end: intent.to };
+}
+
+// The log tool searches up to 31 days, but the investigation window contract is
+// bounded at 24 hours. A longer log interval is legitimately evaluated for logs
+// and must not be carried into flows or metrics as though it were comparable, so
+// it is remembered for the log tool only and reported as not portable.
+export const LOG_MAX_HOURS = 744;
+
+export function portableIntent(intent: WindowIntent | null): WindowIntent | null {
+  if (!intent) return null;
+  if (intent.kind === "relative") return intent;
+  const from = parseClock(intent.from), to = parseClock(intent.to);
+  if (from === null || to === null || to <= from) return null;
+  return to - from > MAX_WINDOW_MS ? null : intent;
+}
+
+// What a carrier should tell the operator when the remembered interval is real
+// for its own tool but out of range for the tool they are moving to.
+export function carryNotice(intent: WindowIntent | null, tool: WindowTool): string | null {
+  if (!intent || intent.kind !== "absolute" || portableIntent(intent)) return null;
+  const from = parseClock(intent.from), to = parseClock(intent.to);
+  const span = from !== null && to !== null && to > from ? describeSpan(to - from) : "an unsupported interval";
+  return `The remembered interval (${span}) is longer than ${tool} accepts; this tool keeps its own default until you choose a range.`;
 }

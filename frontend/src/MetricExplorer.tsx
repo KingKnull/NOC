@@ -1,5 +1,6 @@
 import { formatMetricDisplay, metricNumber } from "./operationalFormatting";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { boundsLabel, carryNotice, intentFromFields, metricWindowFields, type WindowIntent } from "./evidenceWindow";
 import { APIError, dateLabel, request, type Entity } from "./api";
 import { collectorResponseCurrent, type SampleFreshness } from "./collectorEvidence";
 
@@ -145,10 +146,35 @@ const seriesKey = (series: Series) => JSON.stringify(Object.entries(series.metri
 
 // This component is keyed to the authorized binding. Only operator intent
 // survives revalidation; unmounting the workbench aborts reads and drops samples.
-export function CollectorMetricExplorer({ connector, base, live }: { connector: Entity | null; base: string; live: boolean }) {
-  const [intent, setIntent] = useState<MetricIntent>(emptyIntent);
-  return connector ? <MetricWorkbench connector={connector} base={base} live={live} intent={intent} setIntent={setIntent} />
-    : <p role="status">Checking selected collector authority…</p>;
+export function CollectorMetricExplorer({ connector, base, live, window: carried, onWindow }: {
+  connector: Entity | null; base: string; live: boolean;
+  window?: WindowIntent | null; onWindow?: (next: WindowIntent) => void;
+}) {
+  // A carried window seeds the first query only. It is applied when the metric
+  // control can express it; otherwise the workbench keeps its own default and
+  // reports the mismatch rather than approximating the interval.
+  const [intent, setIntentState] = useState<MetricIntent>(() => {
+    const fields = metricWindowFields(carried ?? null, Date.now());
+    return fields ? { ...emptyIntent, draft: { metric: "", ...fields } } : emptyIntent;
+  });
+  const setIntent: typeof setIntentState = (value) => setIntentState((prev) => {
+    const next = typeof value === "function" ? value(prev) : value;
+    // Report the operator's applied range so it survives leaving this view.
+    if (next.query && onWindow) {
+      const applied = intentFromFields(next.query.window, next.query.start, next.query.end);
+      if (applied) onWindow(applied);
+    }
+    return next;
+  });
+  const unsupported = carried && !metricWindowFields(carried, Date.now());
+  return <>
+    {carryNotice(carried ?? null, "metrics") && <p className="measurement-copy" role="status">{carryNotice(carried ?? null, "metrics")}</p>}
+    {unsupported && <p className="measurement-copy" role="status">
+      The interval carried from another tool cannot be applied to metrics — {boundsLabel(carried, Date.now())} is outside what this control accepts. Choose a supported window; no range was changed for you.
+    </p>}
+    {connector ? <MetricWorkbench connector={connector} base={base} live={live} intent={intent} setIntent={setIntent} />
+      : <p role="status">Checking selected collector authority…</p>}
+  </>;
 }
 
 function MetricWorkbench({ connector, base, live, intent, setIntent }: {
@@ -242,7 +268,10 @@ function MetricWorkbench({ connector, base, live, intent, setIntent }: {
   </section>;
 }
 
-export function MetricExplorer({ base, refreshKey, live }: { base: string; refreshKey: string; live: boolean }) {
+export function MetricExplorer({ base, refreshKey, live, window: carried, onWindow }: {
+  base: string; refreshKey: string; live: boolean;
+  window?: WindowIntent | null; onWindow?: (next: WindowIntent) => void;
+}) {
   const id = useId();
   const [rows, setRows] = useState<Entity[]>([]), [cursor, setCursor] = useState(""), [next, setNext] = useState("");
   const [selected, setSelected] = useState(""), [search, setSearch] = useState(""), [open, setOpen] = useState(false), [active, setActive] = useState(0);
@@ -296,6 +325,6 @@ export function MetricExplorer({ base, refreshKey, live }: { base: string; refre
   </div><p className="measurement-copy">{collector ? `${collector.site || "Workspace"} · ${collector.state}` : selectionError ? "Selected collector unavailable" : selected ? "Checking selected collector authority…" : "Current workspace and site permissions"}</p></div>
     {pending && <p role="status">Refreshing scoped collector options…</p>}
     {(error || selectionError) && <p className="error-banner" role="alert">{error || selectionError} <button className="button subtle" onClick={() => setRetry(value => value + 1)}>Retry</button></p>}
-    {session ? <CollectorMetricExplorer key={session.binding} connector={collector} base={base} live={live} /> : <section className="metric-empty"><strong>{selectionError ? "Selected collector unavailable." : selected ? "Reading the selected collector." : "Choose a collector to explore its signals."}</strong><p>{live ? "Workspace event connection is live." : "Workspace event connection is paused or reconnecting."} Collector freshness is verified after a metric query.</p><div className="collector-quick-pivots">{rows.slice(0,5).map(row => <button type="button" className="log-start-pivot" key={row.id} onClick={() => choose(row)}><strong>{row.name}</strong><span>{row.site || "Workspace"} · {row.state}</span></button>)}</div>{!pending && !rows.length && <p>No approved Telegraf collector is visible in these results. Search by name or load further options in the collector picker.</p>}</section>}
+    {session ? <CollectorMetricExplorer key={session.binding} connector={collector} base={base} live={live} window={carried} onWindow={onWindow} /> : <section className="metric-empty"><strong>{selectionError ? "Selected collector unavailable." : selected ? "Reading the selected collector." : "Choose a collector to explore its signals."}</strong><p>{live ? "Workspace event connection is live." : "Workspace event connection is paused or reconnecting."} Collector freshness is verified after a metric query.</p><div className="collector-quick-pivots">{rows.slice(0,5).map(row => <button type="button" className="log-start-pivot" key={row.id} onClick={() => choose(row)}><strong>{row.name}</strong><span>{row.site || "Workspace"} · {row.state}</span></button>)}</div>{!pending && !rows.length && <p>No approved Telegraf collector is visible in these results. Search by name or load further options in the collector picker.</p>}</section>}
   </div>;
 }
