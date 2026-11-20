@@ -76,3 +76,12 @@ test("untrusted operational text is escaped and cannot inject markup", () => {
   assert.match(html, /&lt;img/);
   assert.match(html, /&lt;script&gt;Tripoli/);
 });
+
+test("priority is not inferred from severity; missing acknowledgement and routing stay unknown", () => {
+  const html = markup(summary({ major_incidents: group([row({ kind: "incidents", state: "investigating", priority: "P2", severity: "critical" })]), priority_alerts: group([row({severity: "", priority: ""})]) }));
+  assert.match(html, /badge high[^>]*>.*?P2<\/span>/);
+  assert.match(html, /Severity unknown/);
+  assert.match(html, /Ack unknown/);
+  assert.match(html, /Routing unknown/);
+  for (const bad of [{routing: {}}, {acknowledged: "false"}]) assert.equal(wallboardSummaryValid(summary({ priority_alerts: group([row(bad)]) }), workspace), false);
+});

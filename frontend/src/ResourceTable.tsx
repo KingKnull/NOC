@@ -2,37 +2,10 @@ import { age, dateLabel, value, type Entity } from "./api";
 import { Icon } from "./icons";
 import type { View } from "./navigation";
 
-export function Badge({ text, tone = "" }: { text: string; tone?: string }) {
-  return (
-    <span className={`badge ${tone}`}>
-      <span className="badge-dot" />
-      {text}
-    </span>
-  );
-}
-
-export function entityTone(e: Entity) {
-  return e.state === "recovered" ||
-    e.state === "healthy" ||
-    e.state === "accepted"
-    ? "healthy"
-    : e.severity === "critical" || e.priority === "P1" || e.state === "down"
-      ? "critical"
-      : e.severity === "major" || e.severity === "high" || e.priority === "P2"
-        ? "high"
-      : e.state === "suppressed" || e.state === "maintenance"
-        ? "suppressed"
-      : e.severity === "info"
-        ? "info"
-      : ["offline", "disconnected", "disabled"].includes(e.state || "")
-        ? "offline"
-      : e.state === "unknown" || e.freshness === "stale"
-        ? "unknown"
-        : "warning";
-}
+import { ackLabel, AlertStatus, Badge, priorityTone, severityTone, stateTone } from "./OperationalStatus";
+export { Badge } from "./OperationalStatus";
 
 export function stateLabel(e: Entity) {
-  if (e.acknowledged && e.state === "firing") return "Acknowledged";
   return (e.duty_status || e.state || e.ack_state || "Unknown").replaceAll("_", " ");
 }
 
@@ -119,6 +92,7 @@ export function ResourceTable({
       />
     );
   const alerts = kind === "alerts";
+  const indicatorTone = (row: Entity) => alerts ? severityTone(row.severity) : kind === "incidents" ? priorityTone(row.priority) : stateTone(row);
   return (
     <div className="table-scroll" tabIndex={0} role="region" aria-label={`${alerts ? "Alert queue" : `${kind} records`} · scroll to view all columns`}>
       <table aria-label={alerts ? "Alert queue" : `${kind} records`}>
@@ -148,12 +122,12 @@ export function ResourceTable({
           {rows.map((row) => (
             <tr
               key={row.id}
-              className={`${selected === row.id ? "row-selected" : ""} ${entityTone(row)}`}
+              className={`${selected === row.id ? "row-selected" : ""} ${indicatorTone(row)}`}
             >
               {selectable && <td className="select-column"><input type="checkbox" disabled={selectionDisabled || (!selectedRows.has(row.id) && selectedRows.size >= selectionLimit)} checked={selectedRows.has(row.id)} onChange={() => onToggleRow?.(row.id)} aria-label={`Select ${row.summary || row.name || "record"}`} /></td>}
               <td>
                 <button type="button" className="record-link" data-record-id={row.id} data-record-control="record" onClick={() => onSelect(row)}>
-                  <span className={`signal-indicator ${entityTone(row)}`} />
+                  <span className={`signal-indicator ${indicatorTone(row)}`} />
                   <span>
                     <strong dir="auto">
                       {row.summary ||
@@ -188,7 +162,7 @@ export function ResourceTable({
                     : kind === "maintenance"
                       ? <bdi className="technical-value" dir="ltr">{dateLabel(row.starts_at)} → <bdi className="technical-value" dir="ltr">{dateLabel(row.ends_at)}</bdi></bdi>
                       : kind === "incidents"
-                        ? row.priority
+                        ? <Badge text={row.priority || "Priority unknown"} tone={priorityTone(row.priority)} />
                         : kind === "connectors"
                           ? row.kind
                           : ""}
@@ -200,16 +174,9 @@ export function ResourceTable({
                     {value(row, "resource_id").slice(0, 12)}
                   </code>
                 ) : alerts ? (
-                  <><Badge text={row.severity || "Severity unknown"} tone={row.severity === "critical" ? "critical" : ["major", "high", "warning"].includes(row.severity || "") ? "warning" : row.severity === "info" ? "info" : "unknown"} /><span className="cell-secondary">{row.routing === "maintenance_suppressed" ? "Maintenance" : stateLabel(row)}</span></>
+                  <AlertStatus row={row} showAck={false} />
                 ) : (
-                  <Badge
-                    text={
-                      alerts && row.routing === "maintenance_suppressed"
-                        ? "Maintenance"
-                        : stateLabel(row)
-                    }
-                    tone={entityTone(row)}
-                  />
+                  <Badge text={stateLabel(row)} tone={stateTone(row)} />
                 )}
               </td>
               <td>
@@ -225,7 +192,7 @@ export function ResourceTable({
                   <bdi className="technical-value" dir="ltr">{age(row.created_at)}</bdi>
                   {row.freshness === "stale" ? " · Stale source" : ""}
                 </span>
-                {alerts && <><span className="cell-secondary">{row.acknowledged ? "Acknowledged" : "Unacknowledged"}</span><span className="cell-secondary">First occurrence: {row.detected_at ? dateLabel(row.detected_at, true) : "Not recorded"}</span><QueueDeadline row={row} /><details className="queue-occurrence-clocks"><summary>Observation clocks</summary><span className="cell-secondary">Last observation: {row.observed_at ? dateLabel(row.observed_at, true) : "not recorded"}</span><span className="cell-secondary">Updated: {dateLabel(row.updated_at, true)}</span></details></>}
+                {alerts && <><span className="cell-secondary">{ackLabel(row.acknowledged)}</span><span className="cell-secondary">First occurrence: {row.detected_at ? dateLabel(row.detected_at, true) : "Not recorded"}</span><QueueDeadline row={row} /><details className="queue-occurrence-clocks"><summary>Observation clocks</summary><span className="cell-secondary">Last observation: {row.observed_at ? dateLabel(row.observed_at, true) : "not recorded"}</span><span className="cell-secondary">Updated: {dateLabel(row.updated_at, true)}</span></details></>}
               </td>
               <td>
                 <button

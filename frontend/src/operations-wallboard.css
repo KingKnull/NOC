@@ -27,21 +27,14 @@
 .wallboard-freshness.uncertain .wallboard-freshness-dot { background: var(--warning); }
 .wallboard-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-4); }
 .wallboard-panel { min-width: 0; background: var(--surface); border: 1px solid var(--border); border-top: 3px solid var(--border); border-radius: var(--radius-md); padding: var(--space-4) var(--space-5); }
-.wallboard-panel.critical { border-top-color: var(--critical); background: var(--critical-bg); }
-.wallboard-panel.warning { border-top-color: var(--warning); background: var(--warning-bg); }
 .wallboard-panel > header { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); margin-block-end: var(--space-3); }
 .wallboard-panel h3 { display: flex; align-items: center; gap: var(--space-2); margin: 0; color: var(--subtle); }
 .wallboard-panel h3 svg { flex: 0 0 auto; }
 .wallboard-count { color: var(--text); font-variant-numeric: tabular-nums; }
-.wallboard-panel.critical .wallboard-count { color: var(--critical-fg); }
-.wallboard-panel.warning .wallboard-count { color: var(--warning-fg); }
 .wallboard-records { padding: 0; margin: 0; list-style: none; }
 .wallboard-records > li { padding-block: var(--space-3); border-top: 1px solid var(--border); }
 .wallboard-record-heading { display: flex; justify-content: space-between; align-items: start; gap: var(--space-3); }
 .wallboard-record-heading strong { overflow-wrap: break-word; }
-.wallboard-record-state { flex: 0 0 auto; padding: .15rem var(--space-2); border-radius: var(--radius-sm); color: var(--subtle); background: var(--surface-deep); text-transform: capitalize; }
-.wallboard-record-state.critical, .wallboard-record-state.down { color: var(--critical-fg); }
-.wallboard-record-state.warning, .wallboard-record-state.degraded { color: var(--warning-fg); }
 .wallboard-records p { margin-block: var(--space-1) 0; margin-inline: 0 0; color: var(--subtle); overflow-wrap: break-word; }
 .wallboard-records .wallboard-evidence { color: var(--muted-fg); }
 .wallboard-no-records, .wallboard-more { color: var(--muted-fg); }
@@ -65,5 +58,5 @@
   .wallboard-key { display: none; }
 }
 @media (forced-colors: active) {
-  .wallboard-panel.critical, .wallboard-panel.warning, .wallboard-freshness.uncertain { border-style: double; border-width: 3px; }
+  .wallboard-freshness.uncertain { border-style: double; border-width: 3px; }
 }

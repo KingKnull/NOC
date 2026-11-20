@@ -1,5 +1,11 @@
 # AETHER ATLAS — project task status
 
+## Operational status — separate severity, lifecycle and routing (NOC-09) — 20 November 2026
+
+- Implementation: `IMPLEMENTED` — `frontend/src/OperationalStatus.tsx` maps the displayed dimension rather than borrowing a tone from another field. The alert queue, investigation and wallboard share severity and lifecycle labels. Acknowledgement and recorded routing remain separate. A recovered signal retains its recorded severity; a nonzero wallboard category count is not a severity. Major/degraded is orange, warning amber and maintenance blue. Topology evidence and query contracts are unchanged.
+- Verification: `PASSED` — base `78fa994`; frontend suite 303/303, TypeScript/Vite build, six production-bundle Chromium cases. `frontend/e2e/signal-status.spec.ts` compares computed badge colors across surfaces in both themes and checks the tested severity and maintenance text/background pairs against 4.5:1. The queue-fold gate at both viewports and the stale/conflicting topology cases passed.
+- Qualification: `UNQUALIFIED` — fixture tests, not a whole-console accessibility audit or installed workspace validation. Blocker: `NONE`. Next: NOC-10, preserve compatible time-window intent across authorized investigation pivots.
+
 ## Flow investigation — stable refresh and reading identity (NOC-11) — 20 November 2026
 
 - Implementation: `IMPLEMENTED` — `frontend/src/FlowInvestigation.tsx` separates what a reading describes from why it is re-read. `flowReadIdentity` covers only base, authority, connector identity/version/site/definition and the applied query; the 30-second poll, manual refresh and workspace recheck vary a separate attempt value. Evidence already on screen therefore stays mounted and open receipt disclosures keep their position across a poll instead of being torn down on every cycle. `flowReadStatus` discriminates first read, in-place refresh, current, stale and unavailable: a retained reading is labelled as the last successful one and explicitly not current after a failed refresh, and a failure with no evidence reports unavailability rather than implying an empty estate. Evidence is still dropped whenever identity changes, so denial or scope change never restores a prior reading. No API, schema, auth or response-validation change.
@@ -7,6 +13,7 @@
 - Qualification: `UNQUALIFIED` — no browser case was executed: Playwright's browser download is blocked here (`cdn.playwright.dev`). Not installed telemetry, a live slow-link poll, or operator acceptance. Disclosure position is reasoned from React identity, not observed in Chromium.
 - Blocker: `NONE` for source delivery; browser observation needs a runner with browser access.
 - Next: NOC-12, distinguish failed resource reads from empty and perpetual-reading states.
+
 ## Queue-first operational layout (NOC-08) — 20 November 2026
 
 - Implementation: `IMPLEMENTED` — `frontend/src/App.tsx`, `QueueSummary.tsx` and `console-usability.css` put the scoped summary, queue filters/search and actionable rows before supporting panels and preferences. Existing deadlines, summary provenance, rule evidence and management actions remain available. Log panel spacing follows the density preference.
