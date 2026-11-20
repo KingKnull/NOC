@@ -1,11 +1,12 @@
 # AETHER ATLAS implementation and verification status
 
-20 November 2026 (y) — THE SENTINEL SOURCE-IDENTITY ORACLE NOW FAILS WHEN IT SHOULD.
-Entry (x) recorded two `internal/sentinel` tests failing and left them failing,
-on the reasoning that the *invariant* was right and only the defence was missing.
-That was the honest state then and it is not the honest state now: the gap is
-fixed, and this entry also corrects (x)'s own number. Entry (x) guessed "~2ms"
-ctime granularity from the shape of the failure; measured directly it is exactly
+20 November 2026 (z) — THE SENTINEL SOURCE-IDENTITY ORACLE NOW FAILS WHEN IT SHOULD.
+The `THE GO SUITE RAN WITHOUT CI` entry recorded two `internal/sentinel` tests
+failing and left them failing, on the reasoning that the *invariant* was right
+and only the defence was missing. That was the honest state then and it is not
+the honest state now: the gap is fixed, and this entry also corrects that
+entry's own number. It guessed "~2ms" ctime granularity from the shape of the
+failure; measured directly it is exactly
 **4ms** — 200 rapid writes produced only 2 distinct `st_ctime_ns` values, with a
 minimum step of 4,000,043ns — and 40 of 40 write-then-mutate pairs landed in the
 same tick. It was never a race that a retry could win.
@@ -39,6 +40,39 @@ not a flake that moved. Two same-size fixtures drive it: an in-place rewrite tha
 restores mtime with `Version: 1` swapped for `Version: 2`, and the FIM
 `restore mtime` case. CI is still blocked by the account billing limit, so this
 remains local evidence and nothing here is a CI result.
+20 November 2026 (y) — I TRIED TO VERIFY THE POSTGRESQL 17 INFERENCE AND COULD
+NOT. The previous note says the three `internal/platform` failures are a
+version gate and "should pass" on CI's `postgres:17`. That has been the one
+unobserved claim in the whole split, so I tried to close it. It stays inferred.
+
+What the gate is, confirmed in code: all three failures route through one
+condition, `170000 <= server_version < 180000` — `monitoring_loop_live_test.go:552`
+for the runtime profile, `recovery/backup.go:373` for the restore target. This lab
+is PostgreSQL 18.6, so all three fail here by construction, and CI pinning
+`postgres:17` is the only reason to expect otherwise.
+
+Attempts to get a PostgreSQL 17 to test against, and why each failed:
+
+- `embedded-postgres` on PyPI ships **18.6.x only** (18.6.0 through 18.6.3), so
+  the package that provided this lab cannot provide 17.
+- `ftp.postgresql.org` is unreachable (TLS refused), and `apt.postgresql.org` is
+  not among the hosts this environment can reach, so there is no packaged PG 17.
+- PostgreSQL source *is* reachable via `codeload.github.com`, and its `configure`
+  is pre-generated, so I patched out the hard `bison`/`flex` requirements to use
+  the parsers shipped in the tag. The build then failed at
+  `bootparse.c: No such file or directory`: the git tag does not contain the
+  generated `.c` files, and the `REL_17_2` tag has no tarball with them either.
+  Bootstrapping bison from source needs bison, so that route is closed too.
+- Building PG 17 from a release *tarball* would work, but the only host serving
+  those is unreachable.
+
+So the honest status is unchanged: the three tests fail here for a documented
+environmental reason, and CI's `postgres:17` service is expected to satisfy the
+gate - but **no run has ever demonstrated it**, because CI has never executed a
+step since the split merged. Recording the failed attempts so the next session
+does not spend the same hour rediscovering that PG 17 is unobtainable here.
+
+20 November 2026 — **Queue summary correctness (NOC-01 / NOC-02).** Frontend typecheck and Vite production build passed; 300 frontend tests passed, zero skipped, including six new rendered-component regressions for scoped totals, partial samples and uncertain evidence. No API, auth or schema changes. Browser and installed-workspace qualification not run.
 
 20 November 2026 (x) — RE-MEASURED THE BUDGET ON CURRENT MASTER. The 2488s figure
 the job split was designed around was measured before PRs #35, #39, #40, #42 and
@@ -173,7 +207,7 @@ directory mtime does not move. Not guessed at here: the fix needs a decision
 about cost, and the honest statement is that detection is platform-dependent
 until then.
 
-*Superseded by entry (y)*, which took the content-comparison option and closed
+*Superseded by entry (z)*, which took the content-comparison option and closed
 this: attribute comparison could not be repaired at all, the granularity is 4ms
 rather than the ~2ms guessed here, and both collectors now verify the bytes.
 
