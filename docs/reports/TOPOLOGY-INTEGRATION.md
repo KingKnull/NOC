@@ -89,3 +89,15 @@ only through the matching-release backup/migration/recovery procedures in the
 database report; there is no destructive automatic downgrade. Existing schema030
 evidence is retained for its matching release. No production migration,deployment,
 credential/device change,new store/broker or AI functionality was introduced.
+
+## Parallel links regression — 20 November 2026
+
+The NET-004 acceptance criterion distinguishes reciprocal, one-sided and conflicting reports. Previously `Reconcile` treated disjoint reverse port pairs on the same two assets as contradictory. The new four-report test failed against the pre-fix source (`conflict` instead of `reciprocal`). Against the correction it verifies the exact corroborating evidence for both port pairs in both directions; without their matching reports the disjoint pair stays one-sided with no corroboration. The existing shared-port contradiction test still passes.
+
+| Check | Executed result |
+| --- | --- |
+| `go test -count=1 ./internal/topology` (from `backend`, Go 1.26.0) | Passed; six package tests. |
+| `go vet ./internal/topology` (from `backend`) | Passed. |
+| `node --test tests/topology*.mjs` (from `frontend`) | 25 passed, zero skipped. Frontend regression coverage, not live graph evidence. |
+
+Next acceptance check: ingest two approved observers' parallel-link reports through the API on a disposable installation. Verify that graph detail returns each matching batch and ordinal to an authorized reader and does not disclose an endpoint outside the reader's site scope. This scenario was not run here; the historical installed results above are not qualification of this change.
