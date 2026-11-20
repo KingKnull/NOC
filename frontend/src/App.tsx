@@ -23,6 +23,7 @@ import {
 import { Icon } from "./icons";
 import { OperatorQueueTools } from "./OperatorQueueTools";
 import { queueParameters, validQueuePage } from "./commandQueue";
+import { QueueSummary } from "./QueueSummary";
 import { CommandQueueStatus } from "./CommandQueueStatus";
 import { WorkspaceSelector } from "./WorkspaceSelector";
 import { IncidentTemplateLibrary } from "./IncidentTemplates";
@@ -853,8 +854,6 @@ function Workspace({
   );
   const sortedRows = visibleRows;
   queueRowsRef.current = sortedRows;
-  const activeAlerts = data?.alerts.filter(row => row.state === "firing") || [];
-  const openIncidents = data?.incidents.filter(row => !["resolved", "closed"].includes(row.state || "")) || [];
   const activeAlertTotal = data?.counts.active_alerts;
   const openIncidentTotal = data?.counts.open_incidents;
   const heading =
@@ -1119,69 +1118,7 @@ function Workspace({
           ) : (
             <>
               <Suspense fallback={<div className="loading-panel" role="status" aria-label="Loading selected view"><div className="loading-line" /><p>Loading selected operational view…</p></div>}>
-              {["alerts", "incidents", "assets", "services", "connectors"].includes(view) && (() => {
-                const recordState = (item: { status?: unknown; state?: string }) => String(item.status || item.state || "");
-                const kpis: { label: string; value: number; total: number; note: string; icon: string; tone?: "critical" | "warning" | "healthy" }[] =
-                  view === "alerts"
-                    ? [
-                        { label: "Active signals", value: activeAlerts.length, total: Math.max(data.alerts.length, 1), note: `${data.alerts.length} in current snapshot`, icon: "bell", tone: activeAlerts.length > 0 ? "warning" : "healthy" },
-                        { label: "Critical severity", value: activeAlerts.filter((item) => item.severity === "critical").length, total: Math.max(activeAlerts.length, 1), note: "Immediate triage priority", icon: "incident", tone: activeAlerts.some((item) => item.severity === "critical") ? "critical" : undefined },
-                        { label: "Unacknowledged", value: activeAlerts.filter((item) => item.state === "firing").length, total: Math.max(activeAlerts.length, 1), note: "Awaiting operator response", icon: "clock", tone: activeAlerts.some((item) => item.state === "firing") ? "warning" : undefined },
-                        { label: "Recovered", value: data.alerts.filter((item) => ["resolved", "closed"].includes(item.state || "")).length, total: Math.max(data.alerts.length, 1), note: "Verified cleared signals", icon: "shield", tone: "healthy" },
-                      ]
-                    : view === "incidents"
-                      ? [
-                          { label: "Open incidents", value: openIncidents.length, total: Math.max(data.incidents.length, 1), note: `${data.incidents.length} recorded total`, icon: "incident", tone: openIncidents.length > 0 ? "warning" : "healthy" },
-                          { label: "P1 / P2 response", value: openIncidents.filter((item) => item.priority === "P1" || item.priority === "P2").length, total: Math.max(openIncidents.length, 1), note: "High-impact coordination", icon: "bell", tone: openIncidents.some((item) => item.priority === "P1" || item.priority === "P2") ? "critical" : undefined },
-                          { label: "Unassigned", value: openIncidents.filter((item) => !item.owner && !item.owner_id).length, total: Math.max(openIncidents.length, 1), note: "Needs incident owner", icon: "clock", tone: openIncidents.some((item) => !item.owner && !item.owner_id) ? "warning" : undefined },
-                          { label: "Resolved / closed", value: data.incidents.filter((item) => ["resolved", "closed"].includes(recordState(item))).length, total: Math.max(data.incidents.length, 1), note: "Post-incident record retained", icon: "shield", tone: "healthy" },
-                        ]
-                      : view === "assets"
-                        ? [
-                            { label: "Tracked assets", value: data.assets.length, total: Math.max(data.assets.length, 1), note: "Scoped infrastructure inventory", icon: "server" },
-                            { label: "Sites represented", value: new Set(data.assets.map((item) => item.site).filter(Boolean)).size, total: Math.max(data.assets.length, 1), note: "Distinct operational locations", icon: "network" },
-                            { label: "Needs attention", value: data.assets.filter((item) => ["down", "critical", "degraded", "unreachable"].includes(recordState(item))).length, total: Math.max(data.assets.length, 1), note: "Impaired or unreachable state", icon: "bell", tone: data.assets.some((item) => ["down", "critical", "degraded", "unreachable"].includes(recordState(item))) ? "warning" : "healthy" },
-                            { label: "Services mapped", value: data.services.length, total: Math.max(data.services.length, 1), note: "Monitored business services", icon: "pulse" },
-                          ]
-                        : view === "services"
-                          ? [
-                              { label: "Monitored services", value: data.services.length, total: Math.max(data.services.length, 1), note: "Permitted workspace scope", icon: "pulse" },
-                              { label: "Down / critical", value: data.services.filter((item) => ["down", "critical", "outage"].includes(recordState(item))).length, total: Math.max(data.services.length, 1), note: "Service outage evidence", icon: "incident", tone: data.services.some((item) => ["down", "critical", "outage"].includes(recordState(item))) ? "critical" : undefined },
-                              { label: "Degraded / review", value: data.services.filter((item) => ["degraded", "warning", "unknown"].includes(recordState(item))).length, total: Math.max(data.services.length, 1), note: "Partial impact or unverified", icon: "clock", tone: data.services.some((item) => ["degraded", "warning", "unknown"].includes(recordState(item))) ? "warning" : undefined },
-                              { label: "Operational", value: data.services.filter((item) => ["healthy", "operational", "up", "active"].includes(recordState(item))).length, total: Math.max(data.services.length, 1), note: "Confirmed healthy posture", icon: "shield", tone: "healthy" },
-                            ]
-                          : [
-                              { label: "Collection sources", value: data.connectors.length, total: Math.max(data.connectors.length, 1), note: "Configured local integrations", icon: "link" },
-                              { label: "Reporting healthy", value: data.connectors.filter((item) => ["healthy", "active", "connected", "online"].includes(recordState(item))).length, total: Math.max(data.connectors.length, 1), note: "Recent source telemetry", icon: "shield", tone: "healthy" },
-                              { label: "Stale / degraded", value: data.connectors.filter((item) => ["stale", "degraded", "error", "down", "offline"].includes(recordState(item))).length, total: Math.max(data.connectors.length, 1), note: "Heartbeat gap or fault", icon: "clock", tone: data.connectors.some((item) => ["stale", "degraded", "error", "down", "offline"].includes(recordState(item))) ? "warning" : undefined },
-                              { label: "Inventory assets", value: data.assets.length, total: Math.max(data.assets.length, 1), note: "Discovered and managed hosts", icon: "server" },
-                            ];
-                return (
-                  <div className="queue-kpi-strip" role="region" aria-label={`${heading} summary`}>
-                    {kpis.map((kpi) => {
-                      const lit = kpi.value <= 0 ? 0 : Math.max(1, Math.min(8, Math.round((kpi.value / Math.max(kpi.total, 1)) * 8)));
-                      return (
-                        <div className={`stat-card ${kpi.tone || ""}`} key={kpi.label}>
-                          <div className="stat-label">
-                            <span>{kpi.label}</span>
-                            <i className="stat-icon-tile" aria-hidden="true"><Icon name={kpi.icon} width="15" height="15" /></i>
-                          </div>
-                          <strong>{kpi.value.toLocaleString()}</strong>
-                          <div className="stat-note">
-                            <span className="tiny-dot" aria-hidden="true" />
-                            <span>{kpi.note}</span>
-                          </div>
-                          <div className="stat-rail" aria-hidden="true">
-                            {Array.from({ length: 8 }, (_, index) => (
-                              <i key={index} className={index < lit ? "lit" : ""} />
-                            ))}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                );
-              })()}
+              <QueueSummary view={view} snapshot={data} heading={heading} />
               {(view === "alerts" || view === "incidents") && <OperatorQueueTools key={authorityKey} view={view} base={base} filter={filter} onFilter={setFilter} refreshKey={data.cursor} />}
               {view === "incidents" && <IncidentClosureSummary key={authorityKey} base={base} sites={[...new Set([...(active?.sites || []), ...data.incidents.map(row => row.site || "")].filter(Boolean))]} refreshKey={data.cursor} />}
               {view === "incidents" && <IncidentTemplateLibrary key={authorityKey} base={base} user={principal} membership={active!} refreshKey={data.cursor} onChanged={load} />}

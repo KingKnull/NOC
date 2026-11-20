@@ -1,5 +1,12 @@
 # AETHER ATLAS — project task status
 
+## Operator console — scoped queue summaries (NOC-01 / NOC-02) — 20 November 2026
+
+- Implementation: `IMPLEMENTED` — queue summaries consume permitted snapshot totals and label bounded breakdowns with their sample size and clock. Registration, collector contact and measured availability are not interchangeable.
+- Verification: `PASSED` for component markup, frontend regression suite, typecheck and production build. `npm --prefix frontend test`: 300 passed, 0 skipped. See `frontend/src/QueueSummary.tsx` and `frontend/tests/queue-summary.test.mjs` on base `c346edf`.
+- Qualification: `UNQUALIFIED` — no browser, installed-data or operator acceptance in this slice. Blocker: `NONE` for component delivery.
+- Next: exercise these summaries against a representative scoped workspace; continue the resource/intent states in step 2 of the [design system migration](docs/audits/DESIGN_SYSTEM_SPEC.md).
+
 ## NET-004 — parallel reported links — 20 November 2026
 
 `IMPLEMENTED` and `VERIFIED` at the reconciliation-package boundary. Two disjoint port pairs on the same assets no longer conflict merely because both are reported in reverse. Each reciprocal report cites its matching observation. No change to asset identity, admission, authorization, persistence or API shape. The graph limitations text now acknowledges passive native capture.
