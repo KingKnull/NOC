@@ -6,12 +6,34 @@ export function Badge({ text, tone = "neutral" }: { text: string; tone?: string 
   return <span className={`badge ${tone}`}><span aria-hidden="true" className="badge-dot" />{text}</span>;
 }
 
+export function SeverityBadge({ severity }: { severity?: string }) {
+  return <Badge text={severity || "Severity unknown"} tone={severityTone(severity)} />;
+}
+
+export function HealthBadge({ state, freshness }: { state?: string; freshness?: string }) {
+  return <Badge text={freshness === "stale" ? "Stale" : state || "Unknown"} tone={stateTone({ state, freshness })} />;
+}
+
+export function ConnectionBadge({ state }: { state?: string }) {
+  const tone = state === "connected" ? "info" : state === "degraded" ? "high" : "unknown";
+  return <Badge text={state || "Connection unknown"} tone={tone} />;
+}
+
+export function IncidentBadge({ state }: { state?: string }) {
+  return <Badge text={state?.replaceAll("_", " ") || "Incident state unknown"} tone="neutral" />;
+}
+
+export function DeviceBadge({ row }: { row: Status }) { return <HealthBadge state={row.state} freshness={row.freshness} />; }
+export function DataSourceBadge({ state }: { state?: string }) { return <ConnectionBadge state={state} />; }
+export function IntegrationBadge({ state }: { state?: string }) { return <ConnectionBadge state={state} />; }
+
 export function severityTone(severity?: string) {
   switch (severity) {
     case "critical": return "critical";
     case "major": case "high": return "high";
-    case "warning": case "minor": return "warning";
-    case "info": return "neutral";
+    case "warning": case "minor": case "medium": return "warning";
+    case "low": return "info";
+    case "info": case "informational": return "neutral";
     default: return "unknown";
   }
 }
@@ -39,7 +61,7 @@ export const ackLabel = (ack?: boolean) => ack === true ? "Acknowledged" : ack =
 export function AlertStatus({ row, showAck = true }: { row: Status; showAck?: boolean }) {
   const muted = row.routing === "maintenance_suppressed";
   return <span className="alert-status">
-    <Badge text={row.severity || "Severity unknown"} tone={severityTone(row.severity)} />
+    <SeverityBadge severity={row.severity} />
     {row.priority && <Badge text={row.priority} tone={priorityTone(row.priority)} />}
     <span className="alert-dimensions"><span className={row.state === "recovered" ? "signal-recovered" : undefined}>{row.state || "State unknown"}</span>
       {showAck && <> · {ackLabel(row.acknowledged)}</>}

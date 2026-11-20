@@ -107,16 +107,20 @@ def add_log_api(contract):
             "name": {"type": "string", "maxLength": 120},
             "group_by": {"type": "array", "maxItems": 4, "items": {"enum": ["hostname", "source_id", "source_name", "event_category", "service", "application", "severity", "asset_id", "user_name", "source_ip"]}},
             "window_seconds": {"type": "integer", "minimum": 10, "maximum": 86400},
-            "threshold": {"type": "number", "exclusiveMinimum": 0, "maximum": 100},
-            "min_samples": {"type": "integer", "minimum": 2, "maximum": 100000},
+            "threshold": {"type": "number", "exclusiveMinimum": 0, "maximum": 100, "description":"Robust z sensitivity for volume/frequency/statistical only; retained as a compatibility field for other detector types."},
+            "min_samples": {"type": "integer", "minimum": 2, "maximum": 720, "description": "Minimum retained prior observations; history is bounded to 720."},
             "learning_seconds": {"type": "integer", "minimum": 0, "maximum": 2678400},
-            "cooldown_seconds": {"type": "integer", "minimum": 0, "maximum": 86400},
+            "cooldown_seconds": {"type": "integer", "minimum": 0, "maximum": 86400, "description": "Atomic per-detector/site/group paging cooldown; observations remain visible and critical escalation bypasses an earlier warning."},
+            "novelty_min_count": {"type":"integer", "minimum":0, "maximum":50000, "description":"Minimum matching template events; zero defaults to one."},
+            "rare_share": {"type":"number", "minimum":0, "maximum":1, "description":"Rare template share; zero defaults to 0.02."},
+            "min_repetitions": {"type":"integer", "minimum":0, "maximum":50000, "description":"Zero defaults to two; one is rejected."},
+            "baseline_update": {"enum":["rolling","frozen"], "description":"Frozen history stops updating after readiness until explicit retrain/expiry."},
             "severity": {"enum": ["info", "warning", "critical"]},
             "enabled": {"type": "boolean"},
-            "exclude_templates": {"type": "array", "maxItems": 100, "items": string},
-            "sequences": {"type": "array", "maxItems": 8, "items": {"type": "object", "additionalProperties": False, "required": ["name", "steps", "min_occurrences"], "properties": {"name": {"type": "string", "maxLength": 120}, "description": {"type": "string", "maxLength": 512}, "max_gap_seconds": {"type": "integer", "minimum": 0, "maximum": 86400}, "window_seconds": {"type": "integer", "minimum": 0, "maximum": 604800}, "min_occurrences": {"type": "integer", "minimum": 1, "maximum": 1000}, "steps": {"type": "array", "maxItems": 8, "items": {"type": "object", "additionalProperties": False, "properties": {"category": string, "action": string, "outcome": string, "user": string, "min_count": {"type": "integer", "minimum": 1, "maximum": 100000}}}}}}},
+            "exclude_templates": {"type": "array", "maxItems": 128, "items": {"type":"string","minLength":1,"maxLength":2048}},
+            "sequences": {"type": "array", "maxItems": 8, "items": {"type": "object", "additionalProperties": False, "required": ["name", "steps", "min_occurrences"], "properties": {"name": {"type": "string", "maxLength": 120}, "description": {"type": "string", "maxLength": 512}, "max_gap_seconds": {"type": "integer", "minimum": 0, "maximum": 86400}, "window_seconds": {"type": "integer", "minimum": 0, "maximum": 604800}, "min_occurrences": {"type": "integer", "minimum": 1, "maximum": 1000}, "identity_fields":{"type":"array","maxItems":3,"uniqueItems":True,"items":{"enum":["user_name","source_ip","source_id"]},"description":"Host/site are always bound; additional fields must be present and equal throughout a chain."}, "steps": {"type": "array", "maxItems": 8, "items": {"type": "object", "additionalProperties": False, "properties": {"category": {"type":"string","maxLength":256}, "action": {"type":"string","maxLength":256}, "outcome": {"type":"string","maxLength":256}, "user": {"type":"string","maxLength":256}, "min_count": {"type": "integer", "minimum": 0, "maximum": 1000}}}}}}},
             "site": string, "state": {"enum": ["enabled", "disabled"]}}}
-    anomaly_note = (" Deterministic statistics only (median/MAD robust z-score, EWMA, CUSUM): no machine learning, Isolation Forest, LLM or external telemetry, per ADR-011. "
+    anomaly_note = (" Deterministic comparisons only (median/MAD robust z-score, retained profiles, template lifecycle and bounded sequences): no machine learning, Isolation Forest, LLM or external telemetry, per ADR-011. "
         "Anomaly score is a triage ranking aid, never a compromise probability, and no attack chain is claimed. "
         "Baselines persist in PostgreSQL metadata; events remain in VictoriaLogs and the encrypted journal, referenced by event_id. "
         "Detectors default to disabled drafts; enabling is audited and does not fabricate a baseline.")

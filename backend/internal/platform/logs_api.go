@@ -24,6 +24,7 @@ func (s *Server) registerLogRoutes() {
 	register("GET /api/v1/workspaces/{ws}/logs/patterns", s.logPatterns)
 	register("GET /api/v1/workspaces/{ws}/logs/export", s.searchLogs)
 	register("GET /api/v1/workspaces/{ws}/logs/events/{id}", s.logEventDetail)
+	register("GET /api/v1/workspaces/{ws}/logs/events/{id}/relations", s.logEventRelations)
 	register("GET /api/v1/workspaces/{ws}/logs/events/{id}/original", s.logOriginal)
 	register("GET /api/v1/workspaces/{ws}/logs/health", s.logHealth)
 	register("GET /api/v1/workspaces/{ws}/logs/analytics/{section}", s.logAnalytics)

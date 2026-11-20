@@ -642,9 +642,52 @@ The actual source/store/browser evidence and remaining operational qualification
 are in [the completion report](reports/LOG-ANOMALY-COMPLETION.md).
 
 **Verification:** [implementation and operations record](log-intelligence/ANOMALY_DETECTION.md),
+**20 November correctness supplement:** [the corrective plan](plans/LOG-ANOMALY-CORRECTNESS.md)
+retains bounded numeric/behavioral observations in existing baseline JSON,
+separates the new algorithm namespace from retained older statistics, derives
+occurrences from evidence, and applies notification cooldown from persisted
+anomaly/alert metadata inside the existing serialized workspace transaction.
+Suppression preserves observations and audit. Additive rarity/exclusion and
+sequence identity controls expose the actual methods; duration is independent
+of per-step gap. No new store, dependency, migration or automatic tuning.
+
+**Verification:** [implementation and operations record](log-intelligence/ANOMALY_DETECTION.md),
 `backend/internal/logintel/anomaly_stats_test.go`,
 `backend/internal/logintel/anomaly_detectors_test.go`,
 `backend/internal/platform/logs_anomaly_test.go`, regenerated
 `api/openapi.json`. The Go toolchain is unavailable in the change environment,
 so `go build`/`go vet`/`go test` and live qualification remain open (see the
 record's known-limits section).
+
+## ADR-048 — event investigation links and explicit tail failures
+
+**Status:** accepted, 20 November 2026. **Scope:** the existing log API/React
+workspace; no store, service, dependency or migration change.
+
+**Decision:** expose bounded exact detection `event_ids` references at
+`GET /workspaces/{ws}/logs/events/{id}/relations`, using existing PostgreSQL
+metadata, workspace/site filtering, current session rechecks and independently
+authorized alert/incident references. Return at most 100 ordered metadata rows
+and an opaque UUID cursor; no inferred temporal or host-only alert association.
+Existing log search handles correlation of recorded identifiers within the
+applied investigation time window. Reuse native Sentinel, network and asset
+destinations; do not create duplicate dashboard or analytical infrastructure.
+
+The existing bounded SSE tail adds an `failure` event containing a fixed public
+code/message/retryability, never internal errors or event data. Authority changes
+terminate automatic retries; store failures allow bounded reconnect. Legacy
+clients still observe closure. The UI reports newly observed IDs between
+snapshots as an observation rate, never total ingestion throughput. Pause retains
+the current authorized browser snapshot until resume or authority change.
+
+**Alternatives:** browser scanning of an arbitrary first metadata page (can miss
+exact links); universal IP/time correlation (can invent relationships); a second
+broker for lossless tail (unnecessary for a bounded investigation view).
+
+**Compatibility/security:** additive endpoint/SSE frame, same RBAC and RLS,
+parameterized containment query, 15-second timeout and no-store responses.
+Presentation preferences contain columns/widths/page size only. Original-event
+retrieval and evidence exports retain separate authorization/audit requirements.
+No destructive operation or rollback migration; revert callers/handlers together
+if the extension must be withdrawn. Qualification is recorded in the workspace
+report and is distinct from production acceptance.

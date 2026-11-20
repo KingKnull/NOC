@@ -8,6 +8,7 @@ package platform
 // VictoriaLogs and the encrypted journal, referenced by event_id.
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -600,7 +601,7 @@ func (s *Server) decodeDetectorBody(w http.ResponseWriter, r *http.Request) (log
 		problem(w, 400, "invalid_detector", err.Error())
 		return logintel.Config{}, nil, false
 	}
-	allowedFields := map[string]bool{"type": true, "name": true, "group_by": true, "window_seconds": true, "threshold": true, "min_samples": true, "learning_seconds": true, "cooldown_seconds": true, "severity": true, "enabled": true, "exclude_templates": true, "sequences": true, "site": true, "state": true}
+	allowedFields := map[string]bool{"type": true, "name": true, "group_by": true, "window_seconds": true, "threshold": true, "min_samples": true, "learning_seconds": true, "cooldown_seconds": true, "severity": true, "enabled": true, "exclude_templates": true, "sequences": true, "site": true, "state": true, "novelty_min_count": true, "rare_share": true, "min_repetitions": true, "baseline_update": true}
 	for key := range body {
 		if !allowedFields[key] {
 			problem(w, 400, "invalid_detector", "unknown detector field "+key)
@@ -626,7 +627,15 @@ func (s *Server) decodeDetectorBody(w http.ResponseWriter, r *http.Request) (log
 		return logintel.Config{}, nil, false
 	}
 	var cfg logintel.Config
-	if err := json.Unmarshal(Marshal(body), &cfg); err != nil {
+	definitionBody := Object{}
+	for key, value := range body {
+		if key != "site" && key != "state" {
+			definitionBody[key] = value
+		}
+	}
+	decoder := json.NewDecoder(bytes.NewReader(Marshal(definitionBody)))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&cfg); err != nil {
 		problem(w, 400, "invalid_detector", err.Error())
 		return logintel.Config{}, nil, false
 	}

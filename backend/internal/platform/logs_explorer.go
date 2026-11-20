@@ -102,16 +102,36 @@ func (s *Server) tailLogs(w http.ResponseWriter, r *http.Request) {
 	defer ticker.Stop()
 	controller := http.NewResponseController(w)
 	started := false
+	streamFailure := func(code, message string, retryable bool) {
+		if !started {
+			status := http.StatusConflict
+			if retryable {
+				status = http.StatusServiceUnavailable
+			}
+			problem(w, status, code, message)
+			return
+		}
+		// Once headers are committed, a public SSE failure is the only way
+		// to distinguish revoked authority from normal stream rotation.
+		data, _ := json.Marshal(Object{"code": code, "message": message, "retryable": retryable})
+		_ = controller.SetWriteDeadline(time.Now().Add(10 * time.Second))
+		if _, err := fmt.Fprintf(w, "event: failure\ndata: %s\n\n", data); err == nil {
+			_ = controller.Flush()
+		}
+	}
 	for {
 		cookie, e := r.Cookie("noc_session")
 		if e != nil {
+			streamFailure("access_changed", "Log stream authority changed. Reload your authorized workspace.", false)
 			return
 		}
 		current, e := s.Auth.Principal(ctx, cookie.Value)
 		if e != nil || current.ID != p.ID {
+			streamFailure("access_changed", "Log stream authority changed. Reload your authorized workspace.", false)
 			return
 		}
 		if _, e = s.logCurrent(ctx, r, current, m); e != nil {
+			streamFailure("access_changed", "Log stream authority changed. Reload your authorized workspace.", false)
 			return
 		}
 		now := time.Now().UTC()
@@ -122,15 +142,19 @@ func (s *Server) tailLogs(w http.ResponseWriter, r *http.Request) {
 		if e != nil {
 			if !started {
 				logBackendFailure(w, e)
+			} else {
+				streamFailure("log_query_unavailable", "The log store could not provide the next snapshot.", true)
 			}
 			return
 		}
 		// Recheck after a possibly slow index request, before disclosing its result.
 		current, e = s.Auth.Principal(ctx, cookie.Value)
 		if e != nil || current.ID != p.ID {
+			streamFailure("access_changed", "Log stream authority changed. Reload your authorized workspace.", false)
 			return
 		}
 		if _, e = s.logCurrent(ctx, r, current, m); e != nil {
+			streamFailure("access_changed", "Log stream authority changed. Reload your authorized workspace.", false)
 			return
 		}
 		for i := range result.Events {

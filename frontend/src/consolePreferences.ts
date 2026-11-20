@@ -35,13 +35,6 @@ export function saveBrowserSetting(key: string, value: string): void {
 export function readInitialTheme(): ThemeMode {
   const stored = browserSetting(STORAGE_KEYS.theme);
   if (stored === "light" || stored === "dark") return stored;
-  try {
-    if (typeof window !== "undefined" && window.matchMedia?.("(prefers-color-scheme: light)").matches) {
-      return "light";
-    }
-  } catch {
-    // Default to operational dark palette when media queries are unavailable.
-  }
   return "dark";
 }
 

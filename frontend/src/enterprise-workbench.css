@@ -1,0 +1,178 @@
+/* Enterprise workbench, shared across every existing route. Primitives and
+   presentation exceptions live in tokens.css; technical typography stays local. */
+.app-shell {
+  --target-size: 32px;
+  --control-height: 34px;
+  --table-row-height: var(--table-row-standard);
+  --table-row-padding: var(--space-2);
+}
+.app-shell.density-compact {
+  --control-height: var(--control-height-compact);
+  --table-row-height: var(--table-row-compact);
+  --table-row-padding: var(--space-1);
+}
+.resource-table[data-table-density="compact"] { --table-row-height: var(--table-row-compact); --table-row-padding: var(--space-1); }
+.resource-table[data-table-density="standard"] { --table-row-height: var(--table-row-standard); --table-row-padding: var(--space-2); }
+.resource-table[data-table-density="comfortable"] { --table-row-height: var(--table-row-comfortable); --table-row-padding: var(--space-3); }
+
+.app-shell :is(.button, .preference-button, .command-trigger, .icon-button) {
+  min-block-size: var(--control-height);
+  min-height: var(--control-height);
+  border-radius: var(--radius-md);
+  box-shadow: none;
+  transform: none;
+  transition: background var(--motion-feedback), color var(--motion-feedback), border-color var(--motion-feedback);
+}
+.app-shell :is(.button, .preference-button, .command-trigger) { padding: var(--space-1) var(--space-3); }
+.app-shell .button.secondary { background: var(--color-surface-secondary); border-color: var(--color-border-default); }
+.app-shell .button.subtle { background: transparent; border-color: var(--color-border-default); color: var(--subtle); }
+.app-shell .button.tertiary, .app-shell .button.ghost { background: transparent; border-color: transparent; color: var(--subtle); }
+.app-shell .button:hover:not(:disabled) { background: var(--hover); border-color: var(--color-border-strong); }
+.app-shell .button.primary { background: var(--accent-fill); border-color: var(--accent-fill); color: var(--on-accent); }
+.app-shell .button.primary:hover:not(:disabled) { background: var(--color-brand-hover); border-color: var(--color-brand-hover); color: var(--on-accent); }
+.app-shell .button.primary:active:not(:disabled) { background: var(--color-brand-active); }
+.app-shell :is(.button.danger, .button.critical) { color: var(--critical-fg); background: var(--critical-bg); border-color: var(--critical-border); }
+.app-shell :is(.button.danger, .button.critical):hover:not(:disabled) { background: var(--color-danger-hover); }
+.app-shell button:disabled { color: var(--disabled-fg); background: var(--disabled-bg); border-color: var(--color-border-default); box-shadow: none; }
+.app-shell .icon-button { inline-size: var(--control-height); color: var(--subtle); }
+.app-shell button svg { inline-size: 16px; block-size: 16px; }
+.app-shell .nav-item svg { inline-size: 18px; block-size: 18px; }
+.app-shell .nav-subitem svg { inline-size: 14px; block-size: 14px; }
+
+.app-shell :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select) {
+  min-block-size: var(--control-height);
+  min-height: var(--control-height);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-md);
+  border-color: var(--color-control-border);
+  background: var(--surface-deep);
+}
+.app-shell textarea { border-color: var(--color-control-border); border-radius: var(--radius-md); }
+.app-shell :is(input, textarea)::placeholder { color: var(--color-placeholder-fg); }
+.app-shell :is(input, select, textarea)[aria-invalid="true"] { border-color: var(--critical); }
+.app-shell :is(input, select, textarea):focus-visible { border-color: var(--color-border-focus); box-shadow: var(--focus-shadow); outline: 2px solid var(--color-border-focus); outline-offset: 2px; }
+.app-shell :is(input[type="checkbox"], input[type="radio"]) { accent-color: var(--accent-fill); }
+/* A transparent textarea overlays the highlighted query; never paint its text. */
+.app-shell .log-query-editor textarea { color: transparent; background: transparent; caret-color: var(--text); }
+.app-shell .log-query-editor textarea:focus-visible { outline-offset: -2px; }
+
+.app-shell .sidebar { background: var(--shell); padding-block-start: var(--space-4); padding-inline: var(--space-3); border-color: var(--color-border-subtle); }
+.app-shell .sidebar-brand-row { padding-inline: var(--space-1); }
+.app-shell .deployment-label { background: transparent; border: 0; border-radius: 0; margin-block: var(--space-3) var(--space-4); padding: 0; }
+.app-shell .nav-item, .app-shell .nav-subitem { padding-block: var(--space-2); border-radius: var(--radius-md); color: var(--subtle); }
+.app-shell .nav-item:hover, .app-shell .nav-subitem:hover { background: var(--color-surface-secondary); }
+.app-shell .nav-item.active, .app-shell .nav-subitem.active { color: var(--accent); background: var(--accent-bg); border-color: var(--color-brand-border); box-shadow: inset 2px 0 var(--accent-fill); }
+.app-shell .nav-subitems { border-color: var(--color-border-default); }
+.app-shell .identity { background: transparent; border-color: var(--color-border-subtle); border-radius: var(--radius-lg); box-shadow: none; }
+.app-shell .avatar { color: var(--accent); background: var(--accent-bg); border-color: var(--color-brand-border); }
+.app-shell .topbar { min-block-size: var(--layout-topbar); background: var(--shell); border-block-start: 0; border-block-end-color: var(--color-border-subtle); padding: var(--space-2) var(--space-6); box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
+.app-shell .topbar::before { display: none; }
+.app-shell .command-trigger { min-block-size: var(--control-height); min-height: var(--control-height); }
+.app-shell .connection-state { background: transparent; border: 0; padding: 0; color: var(--subtle); }
+.app-shell .connection-state.live .status-dot { background: var(--accent-fill); }
+.app-shell .connection-state.disconnected .status-dot { background: var(--unknown); }
+.app-shell .connection-state.connecting .status-dot { background: var(--warning); }
+.app-shell .connection-state .status-dot { animation: none; }
+.app-shell .page-content { padding: var(--space-5) var(--space-6); }
+.app-shell .page-heading { margin-block-end: var(--space-3); padding-block: 0; }
+.app-shell .page-heading h1 { font: var(--type-page-title); margin-block: 0; }
+.app-shell .page-heading p { font: var(--type-body); color: var(--subtle); }
+.app-shell .domain-label { color: var(--subtle); border-color: var(--color-border-default); }
+.app-shell .domain-label[data-domain="siem"] { border-inline-start-color: var(--domain-siem); }
+.app-shell .sentinel-heading h3 { color: var(--text); }
+.app-shell .mode-tab-strip { padding-block: var(--space-2); margin-block-end: var(--space-3); }
+
+.app-shell :is(.queue-panel, .operational-panel, .log-card, .metric-tile, .dashboard-panel, .command-domain, .command-activity, .command-signal, .fleet-summary, .evidence-block) { border-radius: var(--radius-lg); box-shadow: none; }
+.app-shell :is(.panel-heading, .table-controls) { padding: var(--space-2) var(--space-3); }
+.app-shell :is(.table-controls, .heading-actions, .log-actions) { gap: var(--space-2); }
+.app-shell .command-counter { box-shadow: none; }
+.app-shell .command-counter strong { font-size: var(--font-size-kpi); line-height: 2rem; }
+.app-shell .command-counters { border-radius: var(--radius-lg); }
+.app-shell .command-v2 .command-counters { grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: 1px; background: var(--border); }
+.app-shell .command-v2 .command-counter { border: 0; }
+.app-shell .command-counter-label { color: var(--subtle); }
+.app-shell .command-work-grid { gap: var(--space-4); }
+.app-shell .command-domain-grid { gap: var(--space-4); }
+.app-shell .command-signal header { background: var(--color-surface-secondary); }
+.app-shell .command-activity, .app-shell .command-domain { padding: var(--space-4); }
+
+.app-shell .badge { min-block-size: 20px; padding: 0 7px; gap: var(--space-1); font: var(--type-metadata); border-radius: var(--radius-full); box-shadow: none; white-space: normal; text-transform: none; }
+.app-shell .badge.critical { color: var(--color-severity-critical); background: var(--critical-bg); border-color: var(--critical-border); }
+.app-shell.theme-light .badge.critical { color: var(--critical-fg); }
+.app-shell .badge.high { color: var(--color-high-fg); background: var(--high-bg); border-color: var(--high-border); }
+.app-shell .badge.warning { color: var(--color-medium-fg); background: var(--warning-bg); border-color: var(--warning-border); }
+.app-shell .badge.info { color: var(--color-low-fg); background: var(--info-bg); border-color: var(--info-border); }
+.app-shell .badge.healthy { color: var(--color-status-healthy); background: var(--status-ok-bg); border-color: var(--status-ok-border); }
+.app-shell .badge:is(.unknown, .offline, .neutral) { color: var(--subtle); background: var(--unknown-bg); border-color: var(--color-border-default); }
+.app-shell .resource-table-scroll :is(th, td) { border-color: var(--color-border-subtle); }
+.app-shell .resource-table-scroll th { background: var(--table-header-bg); color: var(--subtle); font: var(--type-table-header); text-transform: none; padding: var(--space-2) var(--space-3); }
+.app-shell .resource-table-scroll td, .app-shell.density-compact .resource-table-scroll td { padding: var(--table-row-padding) var(--space-3); height: var(--table-row-height); vertical-align: top; font: var(--type-table); }
+.app-shell.density-compact .resource-table-scroll .record-link > span:last-child { display: block; }
+.app-shell .resource-table-scroll tbody tr:hover { background: var(--surface-raised); }
+.app-shell .resource-table-scroll tbody tr.row-selected { background: var(--selected-bg); }
+.app-shell .resource-table-scroll .record-link { min-block-size: 0; min-height: 0; padding: 0; align-items: flex-start; }
+.app-shell .resource-table-scroll .record-link strong { font: var(--type-body-emphasized); }
+.app-shell .resource-table-scroll .cell-secondary { font: var(--type-secondary); color: var(--subtle); }
+.app-shell .resource-table-scroll td[data-column="context"] { line-height: 1.0625rem; }
+.app-shell .resource-table-scroll td[data-column="context"] .copy-field { vertical-align: top; }
+.app-shell .resource-table-scroll .queue-deadline.attention { color: var(--warning-fg); }
+.app-shell .resource-table-scroll td[data-column="owner"] > .cell-primary, .app-shell .resource-table-scroll td[data-column="owner"] > .cell-secondary:first-of-type { display: inline; margin-inline-end: var(--space-2); }
+.app-shell .resource-table-scroll .queue-occurrence-clocks { font: var(--type-secondary); color: var(--subtle); }
+.app-shell .resource-table-scroll .queue-occurrence-clocks summary { min-block-size: 24px; min-height: 24px; cursor: pointer; }
+.app-shell .resource-table-scroll .queue-occurrence-clocks .cell-secondary { display: block; }
+.table-density-control { flex-direction: row; align-items: center; gap: var(--space-2); margin-inline-start: auto; font: var(--type-secondary); }
+.table-density-control select { max-inline-size: 18ch; font: var(--type-secondary); }
+.copy-field { position: relative; display: inline-flex; align-items: center; gap: var(--space-1); max-inline-size: 100%; flex-wrap: wrap; }
+.app-shell .resource-table-scroll { position: relative; max-inline-size: 100%; }
+.app-shell .copy-field-button { min-block-size: 24px; min-height: 24px; inline-size: 24px; background: transparent; }
+.app-shell .copy-field-button svg { inline-size: 12px; block-size: 12px; }
+.copy-field-error { flex-basis: 100%; color: var(--warning-fg); font: var(--type-secondary); }
+.app-shell .column-chooser { margin-inline-start: 0; }
+.app-shell .resource-table-tools { padding-block: var(--space-2); }
+.app-shell .table-search { border-color: var(--color-control-border); border-radius: var(--radius-md); background: var(--surface-deep); }
+.app-shell .table-search input { border: 0; box-shadow: none; padding-inline: var(--space-1); }
+.app-shell .table-search input:focus-visible { outline: 0; box-shadow: none; }
+.app-shell .table-search:focus-within { outline: 2px solid var(--color-border-focus); outline-offset: 2px; }
+.app-shell .filter-tabs { border-radius: var(--radius-md); }
+.app-shell .filter-tabs button { min-block-size: var(--control-height); min-height: var(--control-height); padding-inline: var(--space-3); }
+
+.login-page :is(.button, input) { border-radius: var(--radius-md); }
+.login-page .button.primary { background: var(--accent-fill); color: var(--on-accent); }
+.login-page .button.primary:hover { background: var(--accent-hover); }
+.login-page .button { box-shadow: none; }
+.login-page .login-promo h1 { font: var(--type-display); }
+
+@media (min-width: 1280px) {
+  .app-shell .topbar { block-size: var(--layout-topbar); flex-wrap: nowrap; }
+  .app-shell .breadcrumb { flex: 1 1 auto; }
+  .app-shell .topbar-actions { flex-wrap: nowrap; }
+}
+@media (min-width: 961px) {
+  .app-shell.sidebar-rail .sidebar { padding-inline: var(--space-2); }
+  .app-shell.sidebar-rail .sidebar-brand-row { padding-inline: 0; }
+}
+@media (max-width: 960px) {
+  .app-shell .topbar { padding-inline: var(--space-3); }
+  .app-shell .page-content { padding: var(--space-4) var(--space-3); }
+  .app-shell .table-density-control { margin-inline-start: 0; }
+  .app-shell .resource-table-tools { justify-content: flex-start; }
+  .app-shell .column-chooser { margin-inline-start: auto; }
+}
+@media (max-width: 600px) {
+  .app-shell .topbar { flex-wrap: wrap; gap: var(--space-2); }
+  .app-shell .breadcrumb { flex: 1 1 100%; gap: var(--space-2); max-inline-size: 100%; }
+  .app-shell .breadcrumb > span { flex: 1 1 0; }
+  .app-shell .topbar-actions { flex: 1 1 100%; justify-content: flex-start; }
+  .app-shell .topbar :is(.operator-clock, .wallboard-trigger, .shortcut-trigger, .command-environment, .oncall-status) { display: none; }
+  .app-shell .topbar .command-trigger { margin-inline-start: auto; }
+}
+@media (pointer: coarse), (max-width: 960px) {
+  .app-shell, .app-shell.density-compact { --control-height: 44px; --target-size: 44px; }
+  .app-shell :is(.nav-item, .nav-subitem, .resource-table-scroll .queue-occurrence-clocks summary) { min-block-size: 44px; }
+  .app-shell .resource-table-scroll .record-link { min-block-size: 44px; }
+  .app-shell .copy-field-button { min-block-size: 44px; inline-size: 44px; }
+  .app-shell .resource-table-tools { gap: var(--space-3); }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}

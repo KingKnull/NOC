@@ -10,6 +10,7 @@ package logintel
 import (
 	"context"
 	"crypto/sha256"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
@@ -50,23 +51,24 @@ type AnomalySequenceStep struct {
 
 // AnomalySequenceSpec is one configured sequence detector definition.
 type AnomalySequenceSpec struct {
-	Name        string                `json:"name"`
-	Steps       []AnomalySequenceStep `json:"steps"`
-	MaxGapSecs  int                   `json:"max_gap_seconds"`
-	WindowSecs  int                   `json:"window_seconds"`
-	MinOccurs   int                   `json:"min_occurrences"`
-	Description string                `json:"description,omitempty"`
+	Name           string                `json:"name"`
+	Steps          []AnomalySequenceStep `json:"steps"`
+	MaxGapSecs     int                   `json:"max_gap_seconds"`
+	WindowSecs     int                   `json:"window_seconds"`
+	MinOccurs      int                   `json:"min_occurrences"`
+	Description    string                `json:"description,omitempty"`
+	IdentityFields []string              `json:"identity_fields,omitempty"`
 }
 
 // DefaultAnomalySequences are the built-in deterministic sequences. They mirror the
 // operational examples in the specification and are visible to operators.
 func DefaultAnomalySequences() []AnomalySequenceSpec {
 	return []AnomalySequenceSpec{
-		{Name: "auth failure burst then success", Description: "Repeated authentication failures followed by a success on the same host.", MaxGapSecs: 600, WindowSecs: 1800, MinOccurs: 1, Steps: []AnomalySequenceStep{
+		{Name: "auth failure burst then success", Description: "Repeated authentication failures followed by a success for the same user and host.", IdentityFields: []string{"user_name"}, MaxGapSecs: 600, WindowSecs: 1800, MinOccurs: 1, Steps: []AnomalySequenceStep{
 			{Category: "authentication", Outcome: "failure", MinCount: 5},
 			{Category: "authentication", Outcome: "success", MinCount: 1},
 		}},
-		{Name: "login then privilege escalation", Description: "Authentication success followed by an unauthorized or privileged action.", MaxGapSecs: 900, WindowSecs: 3600, MinOccurs: 1, Steps: []AnomalySequenceStep{
+		{Name: "login then privilege escalation", Description: "Authentication success followed by an unauthorized or privileged action for the same user and host.", IdentityFields: []string{"user_name"}, MaxGapSecs: 900, WindowSecs: 3600, MinOccurs: 1, Steps: []AnomalySequenceStep{
 			{Category: "authentication", Outcome: "success", MinCount: 1},
 			{Category: "authentication", Action: "sudo", MinCount: 1},
 		}},
@@ -144,6 +146,10 @@ func groupValue(e Event, field string) string {
 		return e.SourceName
 	case "event_category":
 		return e.EventCategory
+	case "event_action":
+		return e.EventAction
+	case "event_outcome":
+		return e.EventOutcome
 	case "service":
 		return e.Service
 	case "application":
@@ -304,6 +310,9 @@ func (volumeDetector) Kind() string { return TypeVolume }
 
 func (volumeDetector) Detect(ctx context.Context, in AnomalyInput) (AnomalyResult, error) {
 	cfg := in.Config
+	if err := detectorInputBounded(ctx, in); err != nil {
+		return AnomalyResult{}, err
+	}
 	fields := defaultGroupBy(cfg)
 	size := time.Duration(cfg.WindowSeconds) * time.Second
 	res := AnomalyResult{Examined: len(in.Events)}
@@ -370,8 +379,12 @@ func (volumeDetector) Detect(ctx context.Context, in AnomalyInput) (AnomalyResul
 		}
 		sort.Ints(freshIndexes)
 		series, lastEnd, priorOK := priorSeriesFor(in.Baselines, "volume|"+key, in.Now)
+		prior, _ := retainedBaseline(in.Baselines, "volume|"+key, in.Now)
 		series = append([]float64(nil), series...)
 		for _, index := range freshIndexes {
+			if cfg.BaselineUpdate == "frozen" && prior.State == StateReady {
+				break
+			}
 			end := bucketEnd(index, size)
 			if priorOK && !end.After(lastEnd) {
 				// Already folded into the persisted baseline in an earlier cycle.
@@ -381,6 +394,9 @@ func (volumeDetector) Detect(ctx context.Context, in AnomalyInput) (AnomalyResul
 			lastEnd = end
 		}
 		baseline := LearnBaseline("volume|"+key, groupValues[key], series, cfg.MinSamples, in.Now, time.Duration(cfg.LearningSeconds)*time.Second)
+		if priorOK {
+			baseline.TrainedAt, baseline.ExpiresAt = prior.TrainedAt, prior.ExpiresAt
+		}
 		baseline.BucketSeconds = int(size / time.Second)
 		baseline.LastBucketEnd = lastEnd
 		res.Baselines = append(res.Baselines, baseline)
@@ -489,6 +505,9 @@ func (frequencyDetector) Kind() string { return TypeFrequency }
 
 func (frequencyDetector) Detect(ctx context.Context, in AnomalyInput) (AnomalyResult, error) {
 	cfg := in.Config
+	if err := detectorInputBounded(ctx, in); err != nil {
+		return AnomalyResult{}, err
+	}
 	fields := append(defaultGroupBy(cfg), "event_category", "event_action", "event_outcome")
 	res := AnomalyResult{Examined: len(in.Events)}
 	if len(in.Events) == 0 {
@@ -535,8 +554,12 @@ func (frequencyDetector) Detect(ctx context.Context, in AnomalyInput) (AnomalyRe
 		}
 		sort.Ints(freshIndexes)
 		series, lastEnd, priorOK := priorSeriesFor(in.Baselines, "frequency|"+key, in.Now)
+		prior, _ := retainedBaseline(in.Baselines, "frequency|"+key, in.Now)
 		series = append([]float64(nil), series...)
 		for _, index := range freshIndexes {
+			if cfg.BaselineUpdate == "frozen" && prior.State == StateReady {
+				break
+			}
 			end := bucketEnd(index, size)
 			if priorOK && !end.After(lastEnd) {
 				continue
@@ -545,6 +568,9 @@ func (frequencyDetector) Detect(ctx context.Context, in AnomalyInput) (AnomalyRe
 			lastEnd = end
 		}
 		baseline := LearnBaseline("frequency|"+key, values[key], series, cfg.MinSamples, in.Now, time.Duration(cfg.LearningSeconds)*time.Second)
+		if priorOK {
+			baseline.TrainedAt, baseline.ExpiresAt = prior.TrainedAt, prior.ExpiresAt
+		}
 		baseline.BucketSeconds = int(size / time.Second)
 		baseline.LastBucketEnd = lastEnd
 		res.Baselines = append(res.Baselines, baseline)
@@ -555,7 +581,11 @@ func (frequencyDetector) Detect(ctx context.Context, in AnomalyInput) (AnomalyRe
 		current := byIndex[lastIndex]
 		// Only repetitions are frequency anomalies; isolated events are volume's
 		// business, and a single unique event is never labelled as repetition.
-		if len(current) < 2 {
+		minimum := cfg.MinRepetitions
+		if minimum == 0 {
+			minimum = 2
+		}
+		if len(current) < minimum {
 			continue
 		}
 		z := RobustZ(float64(len(current)), baseline.Median, baseline.MAD)
@@ -616,6 +646,9 @@ func (noveltyDetector) Kind() string { return TypeNovelty }
 
 func (noveltyDetector) Detect(ctx context.Context, in AnomalyInput) (AnomalyResult, error) {
 	cfg := in.Config
+	if err := detectorInputBounded(ctx, in); err != nil {
+		return AnomalyResult{}, err
+	}
 	res := AnomalyResult{Examined: len(in.Events)}
 	if len(in.Events) == 0 {
 		res.State = StateInsufficientData
@@ -690,6 +723,17 @@ func (noveltyDetector) Detect(ctx context.Context, in AnomalyInput) (AnomalyResu
 		if res.State == StateLearning {
 			continue
 		}
+		minimum := cfg.NoveltyMinCount
+		if minimum == 0 {
+			minimum = 1
+		}
+		if a.template.Count < minimum {
+			continue
+		}
+		rareShare := cfg.RareShare
+		if rareShare == 0 {
+			rareShare = 0.02
+		}
 		prior := known[id]
 		seen := prior.Count + historical[id]
 		var reason string
@@ -698,7 +742,7 @@ func (noveltyDetector) Detect(ctx context.Context, in AnomalyInput) (AnomalyResu
 		case seen == 0:
 			reason = "template never observed in the retained baseline"
 			rarity = 1
-		case float64(a.template.Count)/float64(maxInt(totalRecent, 1)) < 0.02 && seen < cfg.MinSamples:
+		case float64(a.template.Count)/float64(maxInt(totalRecent, 1)) < rareShare && seen < cfg.MinSamples:
 			reason = fmt.Sprintf("rare template observed only %d time(s) historically", seen)
 			rarity = 0.6
 		default:
@@ -707,18 +751,19 @@ func (noveltyDetector) Detect(ctx context.Context, in AnomalyInput) (AnomalyResu
 		if cfg.ExcludeTemplates != nil && containsFold(cfg.ExcludeTemplates, a.template.Template) {
 			continue
 		}
-		score, breakdown := Score(cfg.Threshold, rarity, 0.3, cfg.Threshold)
+		score, breakdown := Score(1, rarity, criticalityFor(a.events), 1)
+		windowStart, windowEnd := evidenceWindow(a.events, in.To)
 		res.Anomalies = append(res.Anomalies, anomalyIdentity(Anomaly{
-			ID:              AnomalyID(cfg.Type+"|"+id, id, in.To),
+			ID:              evidenceAnomalyID(cfg.Type, id, a.events),
 			DetectorID:      cfg.ID,
 			Type:            cfg.Type,
 			Description:     "Previously unseen log template",
 			GroupKey:        id,
 			GroupValues:     map[string]string{"source_type": a.template.SourceType, "application": a.template.Application},
-			WindowStart:     in.To.Add(-size),
-			WindowEnd:       in.To,
+			WindowStart:     windowStart,
+			WindowEnd:       windowEnd,
 			ObservedValue:   float64(a.template.Count),
-			DeviationScore:  cfg.Threshold,
+			DeviationScore:  1,
 			Confidence:      confidence(seen, cfg.MinSamples, true),
 			Severity:        SeverityFor(score),
 			AnomalyScore:    score,
@@ -781,92 +826,83 @@ var statisticalFields = []string{"bytes", "bytes_sent", "bytes_received", "durat
 
 func (statisticalDetector) Detect(ctx context.Context, in AnomalyInput) (AnomalyResult, error) {
 	cfg := in.Config
-	fields := defaultGroupBy(cfg)
-	res := AnomalyResult{Examined: len(in.Events)}
+	res := AnomalyResult{Examined: len(in.Events), State: StateLearning}
+	if err := detectorInputBounded(ctx, in); err != nil {
+		return res, err
+	}
 	if len(in.Events) == 0 {
 		res.State = StateInsufficientData
 		res.Skipped = "no events in the evaluation window"
 		return res, nil
 	}
-	size := time.Duration(cfg.WindowSeconds) * time.Second
-	cutoff := in.To.Add(-size)
-	type series struct {
-		prior   []float64
-		current []float64
-		values  map[string]string
-		events  []Event
+	cutoff := in.To.Add(-time.Duration(cfg.WindowSeconds) * time.Second)
+	type numericGroup struct {
+		values     map[string]string
+		historical []BaselineObservation
+		current    []float64
+		events     []Event
 	}
-	collected := map[string]*series{}
-	for _, e := range in.Events {
+	groups := map[string]*numericGroup{}
+	for _, event := range in.Events {
 		if err := ctx.Err(); err != nil {
 			return res, err
 		}
 		for _, field := range statisticalFields {
-			raw, ok := e.StructuredFields[field]
+			value, ok := numericValue(event.StructuredFields[field])
 			if !ok {
 				continue
 			}
-			value, ok := numericValue(raw)
-			if !ok {
-				continue
-			}
-			values, groupKey := anomalyGroup(e, fields)
+			values, key := anomalyGroup(event, defaultGroupBy(cfg))
 			values["field"] = field
-			key := groupKey + "|field=" + field
-			s := collected[key]
-			if s == nil {
-				if len(collected) >= MaxAnomalyGroups {
+			key += "|field=" + field
+			group := groups[key]
+			if group == nil {
+				if len(groups) >= MaxAnomalyGroups {
 					return res, ErrAnomalyBudget
 				}
-				s = &series{values: values}
-				collected[key] = s
+				group = &numericGroup{values: values}
+				groups[key] = group
 			}
-			if e.Timestamp.Before(cutoff) {
-				s.prior = append(s.prior, value)
+			if event.Timestamp.Before(cutoff) {
+				group.historical = append(group.historical, BaselineObservation{ID: observationID(event), At: event.Timestamp, Value: value})
 			} else {
-				s.current = append(s.current, value)
-				s.events = append(s.events, e)
+				group.current = append(group.current, value)
+				group.events = append(group.events, event)
 			}
 		}
 	}
-	res.State = StateLearning
-	for key, s := range collected {
-		baseline := LearnBaseline("statistical|"+key, s.values, s.prior, cfg.MinSamples, in.Now, time.Duration(cfg.LearningSeconds)*time.Second)
-		baseline.BucketSeconds = int(size / time.Second)
+	keys := make([]string, 0, len(groups))
+	for key := range groups {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		group := groups[key]
+		prior, _ := retainedBaseline(in.Baselines, "statistical|"+key, in.Now)
+		history, err := mergeObservations(ctx, prior, group.historical, cutoff, cfg.BaselineUpdate == "frozen" && prior.State == StateReady)
+		if err != nil {
+			return res, err
+		}
+		baseline := observationBaseline(prior, "statistical|"+key, group.values, history, cfg, in.Now, cutoff)
 		res.Baselines = append(res.Baselines, baseline)
-		if baseline.State != StateReady || len(s.current) == 0 {
+		if baseline.State != StateReady || len(group.current) == 0 {
 			continue
 		}
 		res.State = StateReady
-		observed := Mean(s.current)
+		observed := Mean(group.current)
 		z := RobustZ(observed, baseline.Median, baseline.MAD)
 		if math.Abs(z) < cfg.Threshold {
 			continue
 		}
-		score, breakdown := Score(z, 0.1, criticalityFor(s.events), cfg.Threshold)
+		score, breakdown := Score(z, 0.1, criticalityFor(group.events), cfg.Threshold)
+		windowStart, windowEnd := evidenceWindow(group.events, in.To)
 		res.Anomalies = append(res.Anomalies, anomalyIdentity(Anomaly{
-			ID:               AnomalyID(cfg.Type+"|"+key, key, in.To),
-			DetectorID:       cfg.ID,
-			Type:             cfg.Type,
-			Description:      fmt.Sprintf("Unusual %s for %s", s.values["field"], describeGroup(s.values)),
-			GroupKey:         key,
-			GroupValues:      s.values,
-			WindowStart:      cutoff,
-			WindowEnd:        in.To,
-			ExpectedBaseline: baseline.Median,
-			ObservedValue:    math.Round(observed*100) / 100,
-			DeviationScore:   z,
-			Confidence:       confidence(baseline.SampleCount, cfg.MinSamples, true),
-			Severity:         SeverityFor(score),
-			AnomalyScore:     score,
-			ScoreBreakdown:   breakdown,
-			Explanation: fmt.Sprintf("Mean %s over %d events in the last %ds is %.2f against a learned median of %.2f (MAD %.2f) from %d historical samples. Robust z-score %.2f crosses the %.2f threshold.",
-				s.values["field"], len(s.current), int(size/time.Second), observed, baseline.Median, baseline.MAD, baseline.SampleCount, z, cfg.Threshold),
-			EventIDs:        eventRefs(s.events, 5),
-			ModelVersion:    ModelVersion,
-			DetectedAt:      in.Now,
-			BaselineState:   baseline.State,
-			DetectionMethod: "median/MAD robust z-score on numeric structured fields",
+			ID: evidenceAnomalyID(cfg.Type, key, group.events), DetectorID: cfg.ID, Type: cfg.Type,
+			Description: fmt.Sprintf("Unusual %s for %s", group.values["field"], describeGroup(group.values)), GroupKey: key, GroupValues: group.values,
+			WindowStart: windowStart, WindowEnd: windowEnd, ExpectedBaseline: baseline.Median, ObservedValue: math.Round(observed*100) / 100, DeviationScore: z,
+			Confidence: confidence(baseline.SampleCount, cfg.MinSamples, true), Severity: SeverityFor(score), AnomalyScore: score, ScoreBreakdown: breakdown,
+			Explanation: fmt.Sprintf("Mean %s over %d recent events is %.2f against retained median %.2f (MAD %.2f) from %d prior samples. Robust z-score %.2f crosses %.2f. Current evidence does not train its own baseline; the score is not a compromise probability.", group.values["field"], len(group.current), observed, baseline.Median, baseline.MAD, baseline.SampleCount, z, cfg.Threshold),
+			EventIDs:    eventRefs(group.events, 5), ModelVersion: ModelVersion, DetectedAt: in.Now, BaselineState: baseline.State, DetectionMethod: "median/MAD robust z-score on retained numeric observations",
 		}))
 	}
 	return res, nil
@@ -901,124 +937,97 @@ func (behavioralDetector) Kind() string { return TypeBehavioral }
 
 func (behavioralDetector) Detect(ctx context.Context, in AnomalyInput) (AnomalyResult, error) {
 	cfg := in.Config
-	res := AnomalyResult{Examined: len(in.Events)}
+	res := AnomalyResult{Examined: len(in.Events), State: StateLearning}
+	if err := detectorInputBounded(ctx, in); err != nil {
+		return res, err
+	}
 	if len(in.Events) == 0 {
 		res.State = StateInsufficientData
 		res.Skipped = "no events in the evaluation window"
 		return res, nil
 	}
-	size := time.Duration(cfg.WindowSeconds) * time.Second
-	cutoff := in.To.Add(-size)
-	type profile struct {
-		hours     map[int]int
-		ips       map[string]int
-		hosts     map[string]int
-		actions   map[string]int
-		events    []Event
-		samples   int
-		current   []Event
-		privilege bool
+	cutoff := in.To.Add(-time.Duration(cfg.WindowSeconds) * time.Second)
+	type userGroup struct {
+		historical []BaselineObservation
+		current    []Event
 	}
-	profiles := map[string]*profile{}
-	for _, e := range in.Events {
+	groups := map[string]*userGroup{}
+	for _, event := range in.Events {
 		if err := ctx.Err(); err != nil {
 			return res, err
 		}
-		if e.UserName == "" || e.EventCategory != "authentication" && e.EventCategory != "iam" {
+		if event.UserName == "" || event.Hostname == "" || event.EventCategory != "authentication" && event.EventCategory != "iam" {
 			continue
 		}
-		if groupValue(e, "hostname") == "" && e.Hostname == "" {
-			continue
-		}
-		key := "user=" + e.UserName
-		p := profiles[key]
-		if p == nil {
-			if len(profiles) >= MaxAnomalyGroups {
+		key := "user=" + event.UserName
+		group := groups[key]
+		if group == nil {
+			if len(groups) >= MaxAnomalyGroups {
 				return res, ErrAnomalyBudget
 			}
-			p = &profile{hours: map[int]int{}, ips: map[string]int{}, hosts: map[string]int{}, actions: map[string]int{}}
-			profiles[key] = p
+			group = &userGroup{}
+			groups[key] = group
 		}
-		if e.Timestamp.Before(cutoff) {
-			p.samples++
-			p.hours[e.Timestamp.Hour()]++
-			if e.SourceIP != "" {
-				p.ips[e.SourceIP]++
-			}
-			if e.Hostname != "" {
-				p.hosts[e.Hostname]++
-			}
-			p.actions[e.EventCategory+"/"+e.EventAction]++
-			p.privilege = p.privilege || e.EventAction == "privilege_change" || e.EventAction == "sudo_unauthorized"
-			continue
-		}
-		p.current = append(p.current, e)
-	}
-	res.State = StateLearning
-	for key, p := range profiles {
-		baseline := LearnBaseline("behavioral|"+key, map[string]string{"user_name": strings.TrimPrefix(key, "user=")}, []float64{float64(p.samples)}, cfg.MinSamples, in.Now, time.Duration(cfg.LearningSeconds)*time.Second)
-		// Behavioral readiness is a sample count, not a numeric distribution.
-		baseline.SampleCount = p.samples
-		if p.samples < cfg.MinSamples {
-			baseline.State = StateLearning
-			if p.samples == 0 {
-				baseline.State = StateInsufficientData
-			}
+		if event.Timestamp.Before(cutoff) {
+			group.historical = append(group.historical, BaselineObservation{ID: observationID(event), At: event.Timestamp, IP: event.SourceIP, Action: event.EventAction})
 		} else {
-			baseline.State = StateReady
+			group.current = append(group.current, event)
 		}
-		baseline.Median = float64(p.samples)
-		baseline.BucketSeconds = int(size / time.Second)
+	}
+	keys := make([]string, 0, len(groups))
+	for key := range groups {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		group := groups[key]
+		user := strings.TrimPrefix(key, "user=")
+		prior, _ := retainedBaseline(in.Baselines, "behavioral|"+key, in.Now)
+		history, err := mergeObservations(ctx, prior, group.historical, cutoff, cfg.BaselineUpdate == "frozen" && prior.State == StateReady)
+		if err != nil {
+			return res, err
+		}
+		baseline := observationBaseline(prior, "behavioral|"+key, map[string]string{"user_name": user}, history, cfg, in.Now, cutoff)
+		baseline.Median = float64(len(history))
 		res.Baselines = append(res.Baselines, baseline)
-		if baseline.State != StateReady || len(p.current) == 0 {
+		if baseline.State != StateReady || len(group.current) == 0 {
 			continue
 		}
 		res.State = StateReady
-		user := strings.TrimPrefix(key, "user=")
-		for _, e := range p.current {
-			if e.Timestamp.Before(cutoff) {
-				continue
+		hours := map[int]bool{}
+		ips := map[string]bool{}
+		privilege := false
+		for _, item := range history {
+			hours[item.At.UTC().Hour()] = true
+			if item.IP != "" {
+				ips[item.IP] = true
 			}
-			var reason string
-			var deviation float64
+			privilege = privilege || item.Action == "privilege_change" || item.Action == "sudo_unauthorized" || item.Action == "sudo"
+		}
+		for _, event := range group.current {
+			if err := ctx.Err(); err != nil {
+				return res, err
+			}
+			reason := ""
 			switch {
-			case e.SourceIP != "" && p.ips[e.SourceIP] == 0:
-				reason = fmt.Sprintf("source IP %s has never been observed for this user in %d prior events", e.SourceIP, p.samples)
-				deviation = cfg.Threshold
-			case p.hours[e.Timestamp.Hour()] == 0 && len(p.hours) >= 4:
-				reason = fmt.Sprintf("activity at %02d:00 UTC is outside every previously observed hour for this user", e.Timestamp.Hour())
-				deviation = cfg.Threshold * 0.8
-			case (e.EventAction == "privilege_change" || e.EventAction == "sudo_unauthorized") && !p.privilege:
-				reason = "unexpected administrative activity for a user with no previously observed privilege change"
-				deviation = cfg.Threshold
+			case event.SourceIP != "" && !ips[event.SourceIP]:
+				reason = fmt.Sprintf("source IP %s was not observed for this user in %d retained prior events", event.SourceIP, len(history))
+			case !hours[event.Timestamp.UTC().Hour()] && len(hours) >= 4:
+				reason = fmt.Sprintf("activity at %02d:00 UTC is outside the retained observed hours", event.Timestamp.UTC().Hour())
+			case (event.EventAction == "privilege_change" || event.EventAction == "sudo_unauthorized" || event.EventAction == "sudo") && !privilege:
+				reason = "unexpected administrative activity with no retained prior privilege action"
 			default:
 				continue
 			}
-			values := map[string]string{"user_name": user, "hostname": e.Hostname, "source_ip": e.SourceIP}
-			score, breakdown := Score(deviation, 0.5, 0.5, cfg.Threshold)
+			values := map[string]string{"user_name": user, "hostname": event.Hostname, "source_ip": event.SourceIP}
+			score, breakdown := Score(1, 0.5, criticalityFor([]Event{event}), 1)
+			windowStart, windowEnd := evidenceWindow([]Event{event}, in.To)
 			res.Anomalies = append(res.Anomalies, anomalyIdentity(Anomaly{
-				ID:              AnomalyID(cfg.Type+"|"+key+"|"+e.Timestamp.Format(time.RFC3339), key, e.Timestamp),
-				DetectorID:      cfg.ID,
-				Type:            cfg.Type,
-				Description:     "Behavioral deviation for " + user,
-				GroupKey:        key,
-				GroupValues:     values,
-				WindowStart:     e.Timestamp.Add(-size),
-				WindowEnd:       e.Timestamp,
-				ObservedValue:   1,
-				DeviationScore:  deviation,
-				Confidence:      confidence(p.samples, cfg.MinSamples, true),
-				Severity:        SeverityFor(score),
-				AnomalyScore:    score,
-				ScoreBreakdown:  breakdown,
-				Explanation:     reason + " Projection is computed from retained events only; the baseline is a learned profile of observed behaviour, not a policy.",
-				EventIDs:        []string{e.EventID},
-				ModelVersion:    ModelVersion,
-				DetectedAt:      in.Now,
-				BaselineState:   baseline.State,
-				DetectionMethod: "user behaviour profile (observed hours, source IPs, privilege actions)",
+				ID: evidenceAnomalyID(cfg.Type, key, []Event{event}), DetectorID: cfg.ID, Type: cfg.Type, Description: "Behavioral deviation for " + user, GroupKey: key, GroupValues: values,
+				WindowStart: windowStart, WindowEnd: windowEnd, ObservedValue: 1, DeviationScore: 1, Confidence: confidence(len(history), cfg.MinSamples, true), Severity: SeverityFor(score), AnomalyScore: score, ScoreBreakdown: breakdown,
+				Explanation: reason + ". Identity and activity are compared with retained observations, not a policy or compromise probability.", EventIDs: []string{event.EventID}, ModelVersion: ModelVersion, DetectedAt: in.Now, BaselineState: baseline.State, DetectionMethod: "retained user profile (observed hours, source IPs, privilege actions)",
 			}))
-			if len(res.Anomalies) > MaxAnomalySignals {
+			if len(res.Baselines)+len(res.Anomalies) > MaxAnomalySignals {
 				return res, ErrAnomalyBudget
 			}
 		}
@@ -1050,14 +1059,14 @@ func stepMatches(step AnomalySequenceStep, e Event) bool {
 
 func (sequenceDetector) Detect(ctx context.Context, in AnomalyInput) (AnomalyResult, error) {
 	cfg := in.Config
-	res := AnomalyResult{Examined: len(in.Events)}
+	res := AnomalyResult{Examined: len(in.Events), State: StateReady}
+	if err := detectorInputBounded(ctx, in); err != nil {
+		return res, err
+	}
 	if len(in.Events) == 0 {
 		res.State = StateInsufficientData
 		res.Skipped = "no events in the evaluation window"
 		return res, nil
-	}
-	if len(in.Events) > MaxAnomalyEvents {
-		return res, ErrAnomalyBudget
 	}
 	specs := cfg.Sequences
 	if len(specs) == 0 {
@@ -1066,96 +1075,120 @@ func (sequenceDetector) Detect(ctx context.Context, in AnomalyInput) (AnomalyRes
 	ordered := append([]Event(nil), in.Events...)
 	sort.SliceStable(ordered, func(i, j int) bool {
 		if ordered[i].Timestamp.Equal(ordered[j].Timestamp) {
-			return ordered[i].EventID < ordered[j].EventID
+			return observationID(ordered[i]) < observationID(ordered[j])
 		}
 		return ordered[i].Timestamp.Before(ordered[j].Timestamp)
 	})
-	res.State = StateReady
-	matches := 0
+	missing := 0
 	for _, spec := range specs {
+		if err := ctx.Err(); err != nil {
+			return res, err
+		}
 		if len(spec.Steps) == 0 || len(spec.Steps) > MaxSequenceSteps {
-			return res, fmt.Errorf("sequence %q has an unsupported step count", spec.Name)
+			return res, fmt.Errorf("sequence %q has unsupported steps", spec.Name)
 		}
 		gap := time.Duration(spec.MaxGapSecs) * time.Second
-		if gap <= 0 {
+		if gap == 0 {
 			gap = 5 * time.Minute
 		}
-		occurrences := 0
-		var firstChain []Event
-		// One pass per host keeps "followed by" meaningful: a sequence is an
-		// ordered story on one host, not unrelated hosts interleaved in time.
-		hosts := map[string][]Event{}
-		hostOrder := []string{}
-		for _, e := range ordered {
-			if hosts[e.Hostname] == nil {
-				hosts[e.Hostname] = nil
-				hostOrder = append(hostOrder, e.Hostname)
-			}
-			hosts[e.Hostname] = append(hosts[e.Hostname], e)
+		width := time.Duration(spec.WindowSecs) * time.Second
+		if width == 0 {
+			width = time.Duration(cfg.WindowSeconds) * time.Second
 		}
-		for _, host := range hostOrder {
+		groups := map[string][]Event{}
+		values := map[string]map[string]string{}
+		for _, event := range ordered {
 			if err := ctx.Err(); err != nil {
 				return res, err
 			}
-			events := hosts[host]
+			if event.Hostname == "" {
+				missing++
+				continue
+			}
+			identity := map[string]string{"hostname": event.Hostname, "site": event.Site}
+			complete := true
+			for _, field := range spec.IdentityFields {
+				value := groupValue(event, field)
+				if value == "" {
+					complete = false
+					break
+				}
+				identity[field] = value
+			}
+			if !complete {
+				missing++
+				continue
+			}
+			raw, _ := json.Marshal(identity)
+			key := string(raw)
+			if groups[key] == nil {
+				if len(groups) >= MaxAnomalyGroups {
+					return res, ErrAnomalyBudget
+				}
+				values[key] = identity
+			}
+			groups[key] = append(groups[key], event)
+		}
+		keys := make([]string, 0, len(groups))
+		for key := range groups {
+			keys = append(keys, key)
+		}
+		sort.Strings(keys)
+		for _, identityKey := range keys {
+			events := groups[identityKey]
+			occurrences := 0
+			var firstChain []Event
 			for i := 0; i < len(events); i++ {
-				chain, ok := matchSequence(events, i, spec.Steps, gap)
+				if err := ctx.Err(); err != nil {
+					return res, err
+				}
+				chain, ok := matchSequence(ctx, events, i, spec.Steps, gap, width)
 				if !ok {
+					if err := ctx.Err(); err != nil {
+						return res, err
+					}
 					continue
 				}
 				occurrences++
 				if firstChain == nil {
 					firstChain = chain
 				}
+				i = indexOf(events, chain[len(chain)-1])
 				if occurrences >= spec.MinOccurs {
 					break
 				}
-				i = indexOf(events, chain[len(chain)-1])
 			}
-			if occurrences >= spec.MinOccurs {
-				break
+			if occurrences < spec.MinOccurs {
+				continue
+			}
+			groupValues := values[identityKey]
+			groupValues["sequence"] = spec.Name
+			key := "sequence=" + spec.Name + "|identity=" + identityKey
+			score, breakdown := Score(1, 0.6, criticalityFor(firstChain), 1)
+			windowStart, windowEnd := evidenceWindow(firstChain, in.To)
+			res.Anomalies = append(res.Anomalies, anomalyIdentity(Anomaly{
+				ID: evidenceAnomalyID(cfg.Type, key, firstChain), DetectorID: cfg.ID, Type: cfg.Type, Description: "Abnormal event sequence: " + spec.Name, GroupKey: key, GroupValues: groupValues,
+				WindowStart: windowStart, WindowEnd: windowEnd, ObservedValue: float64(occurrences), DeviationScore: 1, Confidence: 0.9, Severity: SeverityFor(score), AnomalyScore: score, ScoreBreakdown: breakdown,
+				Explanation: fmt.Sprintf("Sequence %q matched %d nonoverlapping occurrences for %s; complete chain at most %s, consecutive matching-event gap at most %s. Steps: %s. This does not assert causality or compromise probability.", spec.Name, occurrences, describeGroup(groupValues), width, gap, describeSteps(spec.Steps)),
+				EventIDs:    eventRefs(firstChain, 10), ModelVersion: ModelVersion, DetectedAt: in.Now, BaselineState: StateReady, DetectionMethod: "configured ordered sequence with whole-chain duration and explicit identity binding",
+			}))
+			if len(res.Anomalies) > MaxAnomalySignals {
+				return res, ErrAnomalyBudget
 			}
 		}
-		if occurrences < spec.MinOccurs {
-			continue
-		}
-		values := map[string]string{"sequence": spec.Name, "hostname": firstChain[0].Hostname, "user_name": firstChain[0].UserName}
-		key := "sequence=" + spec.Name + "|hostname=" + firstChain[0].Hostname
-		score, breakdown := Score(cfg.Threshold, 0.6, 0.5, cfg.Threshold)
-		res.Anomalies = append(res.Anomalies, anomalyIdentity(Anomaly{
-			ID:             AnomalyID(cfg.Type+"|"+key, key, firstChain[len(firstChain)-1].Timestamp),
-			DetectorID:     cfg.ID,
-			Type:           cfg.Type,
-			Description:    "Abnormal event sequence: " + spec.Name,
-			GroupKey:       key,
-			GroupValues:    values,
-			WindowStart:    firstChain[0].Timestamp,
-			WindowEnd:      firstChain[len(firstChain)-1].Timestamp,
-			ObservedValue:  float64(occurrences),
-			DeviationScore: cfg.Threshold,
-			Confidence:     0.9,
-			Severity:       SeverityFor(score),
-			AnomalyScore:   score,
-			ScoreBreakdown: breakdown,
-			Explanation: fmt.Sprintf("Sequence %q matched %d time(s) on host %s with at most %s between consecutive steps (configured minimum %d occurrence(s)). Steps: %s. Sequence detection is separate from deterministic correlation rules and does not assert causality between events sharing timestamps.",
-				spec.Name, occurrences, firstChain[0].Hostname, gap, spec.MinOccurs, describeSteps(spec.Steps)),
-			EventIDs:        eventRefs(firstChain, 10),
-			ModelVersion:    ModelVersion,
-			DetectedAt:      in.Now,
-			BaselineState:   StateReady,
-			DetectionMethod: "configured ordered sequence matching with per-step counts and gap bounds",
-		}))
-		matches++
 	}
-	if matches == 0 {
+	if len(res.Anomalies) == 0 {
 		res.Skipped = "no configured sequence matched in the retained window"
+	}
+	if missing > 0 {
+		res.Skipped = fmt.Sprintf("%d sequence evidence assignments omitted for missing required host/identity; %s", missing, res.Skipped)
 	}
 	return res, nil
 }
 
 // matchSequence walks the ordered events from start and returns the consumed
 // chain when every step is satisfied in order within the gap bound.
-func matchSequence(events []Event, start int, steps []AnomalySequenceStep, gap time.Duration) ([]Event, bool) {
+func matchSequence(ctx context.Context, events []Event, start int, steps []AnomalySequenceStep, gap, width time.Duration) ([]Event, bool) {
 	if start >= len(events) || !stepMatches(steps[0], events[start]) {
 		return nil, false
 	}
@@ -1174,7 +1207,10 @@ func matchSequence(events []Event, start int, steps []AnomalySequenceStep, gap t
 			// definition asked for.
 			for need > 1 {
 				advanced := false
-				for cursor < len(events) && events[cursor].Timestamp.Sub(chain[len(chain)-1].Timestamp) <= gap {
+				for cursor < len(events) && events[cursor].Timestamp.Sub(chain[len(chain)-1].Timestamp) <= gap && events[cursor].Timestamp.Sub(chain[0].Timestamp) <= width {
+					if ctx.Err() != nil {
+						return nil, false
+					}
 					if stepMatches(steps[0], events[cursor]) {
 						chain = append(chain, events[cursor])
 						cursor++
@@ -1197,7 +1233,10 @@ func matchSequence(events []Event, start int, steps []AnomalySequenceStep, gap t
 		for need > 0 {
 			found := false
 			for cursor < len(events) {
-				if events[cursor].Timestamp.Sub(chain[len(chain)-1].Timestamp) > gap {
+				if ctx.Err() != nil {
+					return nil, false
+				}
+				if events[cursor].Timestamp.Sub(chain[len(chain)-1].Timestamp) > gap || events[cursor].Timestamp.Sub(chain[0].Timestamp) > width {
 					break
 				}
 				if stepMatches(steps[step], events[cursor]) {

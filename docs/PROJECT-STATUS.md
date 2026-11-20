@@ -2,6 +2,25 @@
 
 Updated: 20 November 2026. This is a navigation and continuity index, not a second implementation registry or a production certification. Read current source and the evidence relevant to the active task; historical summaries can lag ongoing development.
 
+20 November Sentinel review: [current-source gaps and operator questions](reports/SENTINEL-REVIEW-20261120.md)
+records existing host PID3370926 as the duplicate-instance cause, missing archive/
+remove and direct SMTP/Outlook/Telegram/SMS setup, rejected dashboard starter YAML,
+retained quotas, typed head blocking and remaining estate/recovery acceptance.
+Scheduled renewal/signed configuration/Debian lifecycle/FIM incidents and the
+80-record index batch already exist; older missing claims are historical. Review
+IMPLEMENTED/PASSED/NOT_APPLICABLE:269 Go top-level passes/34 explicit skips,
+40 named frontend passes, scoped vet/build and template reproduction. No product
+or live change; full Sentinel UNQUALIFIED. Next: bounded template/startup guidance
+correction, then removal/channel design when implementation is commissioned.
+
+20 November anomaly review: [DET-013 correctness and dataset review](reports/LOG-ANOMALY-REVIEW.md)
+confirms incremental-history, cooldown/occurrence and sequence-duration gaps with
+eight synthetic probes. Full logintel121 passes/two explicit live-store skips;
+this verifies the review, not corrected behavior. Remediation NOT_STARTED and
+product UNQUALIFIED. Loghub2.0 supplies parser annotations; AIT supplies dataset
+analysis/sequence provenance. Neither new benchmark ran. Next: correctness fixes
+when authorized, before independent parser/sequence accuracy evaluation.
+
 20 November topology: [NET-004 parallel-link regression](reports/TOPOLOGY-INTEGRATION.md#parallel-links-regression--20-november-2026) verified at the Go package boundary and through the HTTPS API on disposable PostgreSQL 17.12, including exact peer ordinals and site isolation. Native-device and production qualification remain open.
 
 20 November explorer: [Log Intelligence refinement](reports/LOG-EXPLORER-REFINEMENT.md)

@@ -20495,7 +20495,7 @@
     "/api/v1/workspaces/{ws}/logs/anomaly-overview": {
       "get": {
         "operationId": "logAnomalyOverview",
-        "summary": "Current scoped anomaly subsystem state: persisted detections, baseline states, enabled detectors and search-storage health. Deterministic statistics only (median/MAD robust z-score, EWMA, CUSUM): no machine learning, Isolation Forest, LLM or external telemetry, per ADR-011. Anomaly score is a triage ranking aid, never a compromise probability, and no attack chain is claimed. Baselines persist in PostgreSQL metadata; events remain in VictoriaLogs and the encrypted journal, referenced by event_id. Detectors default to disabled drafts; enabling is audited and does not fabricate a baseline.",
+        "summary": "Current scoped anomaly subsystem state: persisted detections, baseline states, enabled detectors and search-storage health. Deterministic comparisons only (median/MAD robust z-score, retained profiles, template lifecycle and bounded sequences): no machine learning, Isolation Forest, LLM or external telemetry, per ADR-011. Anomaly score is a triage ranking aid, never a compromise probability, and no attack chain is claimed. Baselines persist in PostgreSQL metadata; events remain in VictoriaLogs and the encrypted journal, referenced by event_id. Detectors default to disabled drafts; enabling is audited and does not fabricate a baseline.",
         "parameters": [
           {
             "name": "ws",
@@ -20600,7 +20600,7 @@
     "/api/v1/workspaces/{ws}/logs/anomalies": {
       "get": {
         "operationId": "listLogAnomalies",
-        "summary": "Current scoped anomaly queue, newest first, bounded 1\u2013500 items with honest completeness flag. Deterministic statistics only (median/MAD robust z-score, EWMA, CUSUM): no machine learning, Isolation Forest, LLM or external telemetry, per ADR-011. Anomaly score is a triage ranking aid, never a compromise probability, and no attack chain is claimed. Baselines persist in PostgreSQL metadata; events remain in VictoriaLogs and the encrypted journal, referenced by event_id. Detectors default to disabled drafts; enabling is audited and does not fabricate a baseline.",
+        "summary": "Current scoped anomaly queue, newest first, bounded 1\u2013500 items with honest completeness flag. Deterministic comparisons only (median/MAD robust z-score, retained profiles, template lifecycle and bounded sequences): no machine learning, Isolation Forest, LLM or external telemetry, per ADR-011. Anomaly score is a triage ranking aid, never a compromise probability, and no attack chain is claimed. Baselines persist in PostgreSQL metadata; events remain in VictoriaLogs and the encrypted journal, referenced by event_id. Detectors default to disabled drafts; enabling is audited and does not fabricate a baseline.",
         "parameters": [
           {
             "name": "ws",
@@ -21409,7 +21409,7 @@
     "/api/v1/workspaces/{ws}/logs/detectors": {
       "get": {
         "operationId": "listLogDetectors",
-        "summary": "Detector configuration records; built-in defaults are seeded as disabled drafts. Deterministic statistics only (median/MAD robust z-score, EWMA, CUSUM): no machine learning, Isolation Forest, LLM or external telemetry, per ADR-011. Anomaly score is a triage ranking aid, never a compromise probability, and no attack chain is claimed. Baselines persist in PostgreSQL metadata; events remain in VictoriaLogs and the encrypted journal, referenced by event_id. Detectors default to disabled drafts; enabling is audited and does not fabricate a baseline.",
+        "summary": "Detector configuration records; built-in defaults are seeded as disabled drafts. Deterministic comparisons only (median/MAD robust z-score, retained profiles, template lifecycle and bounded sequences): no machine learning, Isolation Forest, LLM or external telemetry, per ADR-011. Anomaly score is a triage ranking aid, never a compromise probability, and no attack chain is claimed. Baselines persist in PostgreSQL metadata; events remain in VictoriaLogs and the encrypted journal, referenced by event_id. Detectors default to disabled drafts; enabling is audited and does not fabricate a baseline.",
         "parameters": [
           {
             "name": "ws",
@@ -21674,12 +21674,14 @@
                   "threshold": {
                     "type": "number",
                     "exclusiveMinimum": 0,
-                    "maximum": 100
+                    "maximum": 100,
+                    "description": "Robust z sensitivity for volume/frequency/statistical only; retained as a compatibility field for other detector types."
                   },
                   "min_samples": {
                     "type": "integer",
                     "minimum": 2,
-                    "maximum": 100000
+                    "maximum": 720,
+                    "description": "Minimum retained prior observations; history is bounded to 720."
                   },
                   "learning_seconds": {
                     "type": "integer",
@@ -21689,7 +21691,33 @@
                   "cooldown_seconds": {
                     "type": "integer",
                     "minimum": 0,
-                    "maximum": 86400
+                    "maximum": 86400,
+                    "description": "Atomic per-detector/site/group paging cooldown; observations remain visible and critical escalation bypasses an earlier warning."
+                  },
+                  "novelty_min_count": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 50000,
+                    "description": "Minimum matching template events; zero defaults to one."
+                  },
+                  "rare_share": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1,
+                    "description": "Rare template share; zero defaults to 0.02."
+                  },
+                  "min_repetitions": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 50000,
+                    "description": "Zero defaults to two; one is rejected."
+                  },
+                  "baseline_update": {
+                    "enum": [
+                      "rolling",
+                      "frozen"
+                    ],
+                    "description": "Frozen history stops updating after readiness until explicit retrain/expiry."
                   },
                   "severity": {
                     "enum": [
@@ -21703,9 +21731,11 @@
                   },
                   "exclude_templates": {
                     "type": "array",
-                    "maxItems": 100,
+                    "maxItems": 128,
                     "items": {
-                      "type": "string"
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 2048
                     }
                   },
                   "sequences": {
@@ -21743,6 +21773,19 @@
                           "minimum": 1,
                           "maximum": 1000
                         },
+                        "identity_fields": {
+                          "type": "array",
+                          "maxItems": 3,
+                          "uniqueItems": true,
+                          "items": {
+                            "enum": [
+                              "user_name",
+                              "source_ip",
+                              "source_id"
+                            ]
+                          },
+                          "description": "Host/site are always bound; additional fields must be present and equal throughout a chain."
+                        },
                         "steps": {
                           "type": "array",
                           "maxItems": 8,
@@ -21751,21 +21794,25 @@
                             "additionalProperties": false,
                             "properties": {
                               "category": {
-                                "type": "string"
+                                "type": "string",
+                                "maxLength": 256
                               },
                               "action": {
-                                "type": "string"
+                                "type": "string",
+                                "maxLength": 256
                               },
                               "outcome": {
-                                "type": "string"
+                                "type": "string",
+                                "maxLength": 256
                               },
                               "user": {
-                                "type": "string"
+                                "type": "string",
+                                "maxLength": 256
                               },
                               "min_count": {
                                 "type": "integer",
-                                "minimum": 1,
-                                "maximum": 100000
+                                "minimum": 0,
+                                "maximum": 1000
                               }
                             }
                           }
@@ -21971,12 +22018,14 @@
                   "threshold": {
                     "type": "number",
                     "exclusiveMinimum": 0,
-                    "maximum": 100
+                    "maximum": 100,
+                    "description": "Robust z sensitivity for volume/frequency/statistical only; retained as a compatibility field for other detector types."
                   },
                   "min_samples": {
                     "type": "integer",
                     "minimum": 2,
-                    "maximum": 100000
+                    "maximum": 720,
+                    "description": "Minimum retained prior observations; history is bounded to 720."
                   },
                   "learning_seconds": {
                     "type": "integer",
@@ -21986,7 +22035,33 @@
                   "cooldown_seconds": {
                     "type": "integer",
                     "minimum": 0,
-                    "maximum": 86400
+                    "maximum": 86400,
+                    "description": "Atomic per-detector/site/group paging cooldown; observations remain visible and critical escalation bypasses an earlier warning."
+                  },
+                  "novelty_min_count": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 50000,
+                    "description": "Minimum matching template events; zero defaults to one."
+                  },
+                  "rare_share": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1,
+                    "description": "Rare template share; zero defaults to 0.02."
+                  },
+                  "min_repetitions": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 50000,
+                    "description": "Zero defaults to two; one is rejected."
+                  },
+                  "baseline_update": {
+                    "enum": [
+                      "rolling",
+                      "frozen"
+                    ],
+                    "description": "Frozen history stops updating after readiness until explicit retrain/expiry."
                   },
                   "severity": {
                     "enum": [
@@ -22000,9 +22075,11 @@
                   },
                   "exclude_templates": {
                     "type": "array",
-                    "maxItems": 100,
+                    "maxItems": 128,
                     "items": {
-                      "type": "string"
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 2048
                     }
                   },
                   "sequences": {
@@ -22040,6 +22117,19 @@
                           "minimum": 1,
                           "maximum": 1000
                         },
+                        "identity_fields": {
+                          "type": "array",
+                          "maxItems": 3,
+                          "uniqueItems": true,
+                          "items": {
+                            "enum": [
+                              "user_name",
+                              "source_ip",
+                              "source_id"
+                            ]
+                          },
+                          "description": "Host/site are always bound; additional fields must be present and equal throughout a chain."
+                        },
                         "steps": {
                           "type": "array",
                           "maxItems": 8,
@@ -22048,21 +22138,25 @@
                             "additionalProperties": false,
                             "properties": {
                               "category": {
-                                "type": "string"
+                                "type": "string",
+                                "maxLength": 256
                               },
                               "action": {
-                                "type": "string"
+                                "type": "string",
+                                "maxLength": 256
                               },
                               "outcome": {
-                                "type": "string"
+                                "type": "string",
+                                "maxLength": 256
                               },
                               "user": {
-                                "type": "string"
+                                "type": "string",
+                                "maxLength": 256
                               },
                               "min_count": {
                                 "type": "integer",
-                                "minimum": 1,
-                                "maximum": 100000
+                                "minimum": 0,
+                                "maximum": 1000
                               }
                             }
                           }

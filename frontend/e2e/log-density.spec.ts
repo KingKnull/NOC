@@ -29,6 +29,7 @@ async function installation(page: Page) {
 
 for (const theme of ["dark", "light"]) for (const scale of [1, 2]) for (const [width, height] of [[1366, 768], [390, 844]]) {
   test(`log density ${theme} ${width} ${scale * 100}% retains readable keyboard endpoints`, async ({ page }, testInfo) => {
+    test.setTimeout(90_000); // 100-row scrolling, full-message review and axe instrumentation.
     await page.setViewportSize({ width, height });
     await page.addInitScript(({ theme, scale }) => {
       localStorage.setItem("aether-atlas:theme", theme);

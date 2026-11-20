@@ -70,6 +70,7 @@ test("investigation keyboard deep link Escape falls back to the named current ta
 });
 
 test("populated monitoring coverage remains readable in both themes at enlarged text", async ({ page }) => {
+  test.setTimeout(90_000); // Two enlarged-text evidence reviews and accessibility scans.
   await page.setViewportSize({ width: 1366, height: 768 });
   await installation(page, "assets", false, true);
   await page.locator(".table-scroll .record-link").press("Enter");

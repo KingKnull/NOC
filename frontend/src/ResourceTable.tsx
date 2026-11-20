@@ -1,10 +1,11 @@
 import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
 import { age, dateLabel, value, type Entity } from "./api";
 import { Icon } from "./icons";
+import { CopyField } from "./CopyField";
 import type { View } from "./navigation";
-import { emptyTablePreferences, normalizeTablePreferences, recordTableColumns, type RecordColumn, type TablePreferences } from "./tablePreferences";
+import { emptyTablePreferences, normalizeTablePreferences, recordTableColumns, type RecordColumn, type TableDensity, type TablePreferences } from "./tablePreferences";
 
-import { AlertStatus, Badge, priorityTone, severityTone, stateTone } from "./OperationalStatus";
+import { AlertStatus, Badge, DeviceBadge, IntegrationBadge, IncidentBadge, priorityTone, severityTone, stateTone } from "./OperationalStatus";
 export { Badge } from "./OperationalStatus";
 
 export function stateLabel(e: Entity) {
@@ -120,9 +121,12 @@ export function ResourceTable({
   const alerts = kind === "alerts";
   const indicatorTone = (row: Entity) => alerts ? severityTone(row.severity) : kind === "incidents" ? priorityTone(row.priority) : stateTone(row);
   return (
-    <div className="resource-table">
+    <div className="resource-table" data-table-density={preferences.density}>
       <div className="resource-table-tools">
         <span>{rows.length.toLocaleString()} records on this page · Open a record to investigate</span>
+        <label className="table-density-control"><span>Density</span><select aria-label="Table row density" value={preferences.density || "default"} onChange={event => persist({ ...preferences, density: event.target.value === "default" ? undefined : event.target.value as TableDensity })}>
+          <option value="default">Workspace default</option><option value="compact">Compact</option><option value="standard">Standard</option><option value="comfortable">Comfortable</option>
+        </select></label>
         <details ref={chooser} className="column-chooser" onKeyDown={event => { if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); if (chooser.current) chooser.current.open = false; chooser.current?.querySelector("summary")?.focus(); } }}>
           <summary role="button" aria-controls={chooserId}>Columns</summary>
           <div id={chooserId} className="column-chooser-panel">
@@ -195,7 +199,7 @@ export function ResourceTable({
                 </span>
                 <span className="cell-secondary">
                   {alerts ? `${row.site || "Workspace"} · Business impact unassessed` : kind === "assets"
-                    ? row.ip ? <bdi className="technical-value" dir="ltr">{row.ip}</bdi> : "No address"
+                    ? row.ip ? <CopyField value={row.ip} label={`address for ${row.name || "asset"}`} /> : "No address"
                     : kind === "maintenance"
                       ? <bdi className="technical-value" dir="ltr">{dateLabel(row.starts_at)} → <bdi className="technical-value" dir="ltr">{dateLabel(row.ends_at)}</bdi></bdi>
                       : kind === "incidents"
@@ -212,7 +216,7 @@ export function ResourceTable({
                   </code>
                 ) : alerts ? (
                   <AlertStatus row={row} />
-                ) : (
+                ) : kind === "assets" ? <DeviceBadge row={row} /> : kind === "connectors" ? <IntegrationBadge state={row.freshness === "stale" ? "stale" : row.state} /> : kind === "incidents" ? <IncidentBadge state={row.state} /> : (
                   <Badge text={stateLabel(row)} tone={stateTone(row)} />
                 )}
               </td>
@@ -229,7 +233,7 @@ export function ResourceTable({
                   <bdi className="technical-value" dir="ltr">{age(row.created_at)}</bdi>
                   {row.freshness === "stale" ? " · Stale source" : ""}
                 </span>
-                {alerts && <><span className="cell-secondary">First occurrence: {row.detected_at ? dateLabel(row.detected_at, true) : "Not recorded"}</span><span className="cell-secondary">Last observation: {row.observed_at ? dateLabel(row.observed_at, true) : "not recorded"}</span><QueueDeadline row={row} /><details className="queue-occurrence-clocks"><summary>Observation clocks</summary><span className="cell-secondary">Updated: {dateLabel(row.updated_at, true)}</span></details></>}
+                {alerts && <><span className="cell-secondary">Last observation: <bdi className="technical-value" dir="ltr">{row.observed_at ? dateLabel(row.observed_at, true) : "not recorded"}</bdi></span><QueueDeadline row={row} /><details className="queue-occurrence-clocks"><summary>Observation clocks</summary><span className="cell-secondary">First occurrence: <bdi className="technical-value" dir="ltr">{row.detected_at ? dateLabel(row.detected_at, true) : "Not recorded"}</bdi></span><span className="cell-secondary">Updated: <bdi className="technical-value" dir="ltr">{dateLabel(row.updated_at, true)}</bdi></span></details></>}
               </td>}
               <td>
                 <button

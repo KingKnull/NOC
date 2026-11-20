@@ -2335,6 +2335,19 @@ Existing increments to verify before implementation: counter rates (DET-008) alr
   Qualification: UNQUALIFIED. No reviewed operational dataset is available;
   synthetic component and cohort evidence do not close the acceptance checkbox.
 
+  20 November correctness review: [DET-013 review](docs/reports/LOG-ANOMALY-REVIEW.md)
+  confirms ignored persisted numeric/behavioral history, unenforced cooldown,
+  changing novelty occurrence IDs, unenforced sequence duration, host-only
+  cross-user chains, ineffective novelty threshold sensitivity and a missing
+  direct numeric event cap. Review IMPLEMENTED/PASSED (eight synthetic probes;
+  full logintel package121 passes/two live-store skips); review qualification
+  NOT_APPLICABLE, remediation NOT_STARTED/NOT_RUN/UNQUALIFIED. Source-only
+  health/coverage/baseline/paging findings and Loghub2.0/AIT suitability are in
+  the report. Blocker NONE for fixes; estate data absent for accuracy. Next:
+  repair incremental history, occurrence/cooldown and sequence contracts when
+  authorized, then independently held-out parser/sequence evaluation. No new
+  external dataset benchmark or production operation ran.
+
   Prerequisites: DET-012
 
 #### E2/F. Correlation, service intelligence and SLOs
@@ -4232,3 +4245,38 @@ active and incomplete. See [audit report](docs/reports/REPOSITORY-AUDIT-2026-11-
   summaries under explicit follow-up authorization. Preserve all current routes.
 - Evidence: [Command Center report](docs/reports/COMMAND-CENTER-V2.md). No catalogue
   schema or generated feature register was changed for this finding.
+
+### SEN-REVIEW-20261120 — current Sentinel gaps and operator workflow
+
+20 November 2026. [Source review and priority detail](docs/reports/SENTINEL-REVIEW-20261120.md)
+reconciles archived absence claims with delivered scheduled renewal, signed
+configuration/Debian lifecycle, FIM incidents and the current80-record index batch.
+The review is IMPLEMENTED/PASSED/NOT_APPLICABLE; the work below is NOT_STARTED /
+NOT_RUN / UNQUALIFIED by this review. Blocker: NONE for safe corrective design.
+
+- Reliability: remaining-budget reporting and governed retention/reclamation for
+  retained100 agents/enrollments,32 revisions/64 certificates per agent and
+  sample/typed quotas; reviewed immutable typed-head disposition; expose actual
+  renewal CA/history blockers. Hiding or revoking records cannot reclaim capacity.
+- Operator lifecycle: backend-authorized audited archive/remove from the ordinary
+  fleet with intake revocation and retained originals/audit/history. The present
+  dashboard has only revoke and retains inactive rows; irreversible erasure needs
+  a separate approved retention/recovery procedure.
+- Configuration: current dashboard starter/fallback uses rejected legacy fields;
+  native CLI reproduction exit1, private documented example exit0. Exact uint64
+  next revisions must avoid Number precision loss. Duplicate-instance CLI guidance
+  should explain the existing owner and preserve lock/accounting state.
+- Alert channels: extend existing PAG-010 SMTP and PAG-011 SMS, PAG-013 Telegram.
+  Outlook/Microsoft365 needs an explicit approved SMTP relay or Graph contract.
+  Current Operations paging forms configure primary/fallback gateway references,
+  not provider credentials; HTTPS gateway acceptance is not recipient delivery.
+- Existing release gates: SEN-INDEX-037 changed-worker finite qualification,
+  sustained/fleet admission/outage/resources, broader collectors/distro/system
+  account and coordinated actual identity/key/original/SQL/VM/VL recovery remain.
+
+Evidence: [retained checks/source identities](artifacts/verification/sentinel-review-20261120/summary.json).
+269 Go top-level passes/34 declared skips,40 named frontend cases and scoped vet/
+build pass; initial sandbox failures retained. Existing native PID3370926 and
+live import were preserved. No provider message, source fix, migration or service
+change. Next executable candidate: bounded starter/exact-revision/lock-guidance
+correction, followed by scoped removal/channel design under implementation scope.

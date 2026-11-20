@@ -145,11 +145,7 @@ export function App() {
   const [sessionNotice, setSessionNotice] = useState("");
   const [loginTheme, setLoginTheme] = useState<"dark" | "light">(() => {
     const saved = browserSetting("aether-atlas:theme");
-    return saved === "light" || saved === "dark"
-      ? saved
-      : typeof matchMedia === "function" && matchMedia("(prefers-color-scheme: light)").matches
-        ? "light"
-        : "dark";
+    return saved === "light" ? "light" : "dark";
   });
   useEffect(() => {
     Promise.all([
@@ -296,7 +292,7 @@ function Workspace({
     triageJournals.current.set(authorityKey, triageJournal);
   }
   const currentJournal = triageJournal;
-  const [theme, setTheme] = useState<"dark" | "light">(() => { const saved = browserSetting("aether-atlas:theme"); return saved === "light" || saved === "dark" ? saved : matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark"; });
+  const [theme, setTheme] = useState<"dark" | "light">(() => browserSetting("aether-atlas:theme") === "light" ? "light" : "dark");
   const [density, setDensity] = useState<"comfortable" | "compact">(() => (browserSetting("aether-atlas:density") === "compact" ? "compact" : "comfortable"));
   const currentWorkspace = useRef(workspace);
   currentWorkspace.current = workspace;
@@ -938,7 +934,7 @@ function Workspace({
           <button type="button" className="button sidebar-collapse" aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"} aria-expanded={!sidebarCollapsed} title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"} onClick={() => setSidebarCollapsed(value => !value)}><Icon name="panel" /><span>{sidebarCollapsed ? "Expand" : "Collapse"}</span></button>
         </div>
         <div className="deployment-label">
-          <span className="status-dot" />
+          <Icon name="server" width="12" height="12" />
           On-premises installation
         </div>
         {view !== "overview" && <WorkspaceSelector value={workspace} members={principal.workspaces} onChange={setWorkspace} />}
@@ -986,7 +982,7 @@ function Workspace({
       )}
       <div className="main-shell" inert={sidebarOpen}>
         <header className="topbar">
-          <div className="breadcrumb">
+          <nav className="breadcrumb" aria-label="Breadcrumb">
             <button
               className="icon-button mobile-toggle"
               aria-label={sidebarOpen ? "Close navigation" : "Open navigation"}
@@ -1003,8 +999,9 @@ function Workspace({
                 {active.sites.length === 1 ? active.sites[0] : `${active.sites.length} sites`}
               </span>
             ) : null}
-          </div>
+          </nav>
           <div className="topbar-actions">
+            <button type="button" className="icon-button notification-center-trigger" aria-label="Open paging outbox" title="Paging outbox" onClick={() => setView("notifications")}><Icon name="bell" width="16" height="16" /></button>
             <span className="command-environment">{config.training_data ? "Training" : config.development ? "Development" : "Self-hosted"}</span>
             {view === "logs" && <div className="log-operator-status" aria-label="Log explorer status"><span className={`connection-state ${connection}`} role="status" title={`Workspace snapshot: ${dateLabel(data?.server_time, true)}. ${connection === "disconnected" ? "Live updates disconnected; refresh to check current state." : "Log search freshness is reported separately by the query controls."}`}><span className="status-dot" />{connection === "live" ? "Live updates" : connection === "connecting" ? "Connecting" : connection === "paused" ? "Retained evidence" : "Updates disconnected"}</span><div id="log-update-controls" /><OperatorClock zone={clockZone} onChange={() => setClockZone(value => value === "UTC" ? "local" : "UTC")} />{operational && <OncallStatus key={authorityKey} base={base} site={active?.sites?.length ? active.sites.length === 1 ? active.sites[0] : null : ""} refreshKey={String(data?.cursor || "")} />}</div>}
             {view !== "logs" && <span className={`connection-state ${connection}`} role="status" title={`Workspace updates only; infrastructure health and query freshness are reported by their evidence views. Snapshot: ${dateLabel(data?.server_time, true)}`}>
@@ -1222,8 +1219,8 @@ function Workspace({
               ) : view === "logs" && active ? (
                 <LogIntelligence key={authorityKey} base={base} user={principal} membership={active} statusTargetId="log-update-controls"
                   siteSuggestions={[...new Set(data.assets.map((row) => row.site || "").filter(Boolean))]}
-                  incidents={data.incidents} initialQuery={search} onQueryChanged={setSearch}
-                  onOpenIncident={(id) => openRecord("incidents", id)}
+                  incidents={data.incidents} assets={data.assets} initialQuery={search} onQueryChanged={setSearch}
+                  onOpenIncident={(id) => openRecord("incidents", id)} onOpenAsset={(id) => openRecord("assets", id)} onOpenAlert={(id) => openRecord("alerts", id)}
                   intent={recallIntent(evidenceWindows.current, "logs", authorityKey)}
                   onIntent={(next) => { rememberIntent(evidenceWindows.current, "logs", authorityKey, next); }} />
               ) : view === "metrics" ? (

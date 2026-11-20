@@ -230,13 +230,25 @@ func (s *Server) runAnomalyCycle(ctx context.Context, ws string, authorize func(
 		if d.WindowSeconds > windowSeconds {
 			windowSeconds = d.WindowSeconds
 		}
+		if d.Type == logintel.TypeSequence {
+			sequences := d.Sequences
+			if len(sequences) == 0 {
+				sequences = logintel.DefaultAnomalySequences()
+			}
+			for _, spec := range sequences {
+				if spec.WindowSecs > windowSeconds {
+					windowSeconds = spec.WindowSecs
+				}
+			}
+		}
 	}
 	from := now.Add(-time.Duration(windowSeconds*2) * time.Second)
 	needsLearning := len(baselines) == 0
 	for _, detector := range enabled {
 		known := false
 		for _, baseline := range baselines {
-			if strings.HasPrefix(Str(baseline, "key"), detectorNamespace(detector)) && !decodeBaseline(baseline).Superseded {
+			prior := decodeBaseline(baseline)
+			if strings.HasPrefix(Str(baseline, "key"), detectorNamespace(detector)) && !prior.Superseded && (prior.ExpiresAt.IsZero() || now.Before(prior.ExpiresAt)) {
 				known = true
 				break
 			}
@@ -469,6 +481,7 @@ func (s *Server) runAnomalyCycle(ctx context.Context, ws string, authorize func(
 		seen := map[string]bool{}
 		var detected []logintel.Anomaly
 		var records []Object
+		var owners []detectorRecord
 		for index, res := range results {
 			for _, anomaly := range res.Anomalies {
 				if len(res.Baselines) > 0 && !baselineKnown[detectorNamespace(completed[index])+anomaly.Type+"|"+anomaly.GroupKey] {
@@ -488,6 +501,7 @@ func (s *Server) runAnomalyCycle(ctx context.Context, ws string, authorize func(
 				stats.Emitted++
 				detected = append(detected, anomaly)
 				records = append(records, record)
+				owners = append(owners, completed[index])
 			}
 		}
 		// Cross-source correlation: only identity-backed links become
@@ -501,6 +515,16 @@ func (s *Server) runAnomalyCycle(ctx context.Context, ws string, authorize func(
 		// observations stay in the anomaly queue and do not page anyone.
 		for index, anomaly := range detected {
 			if anomaly.Severity == logintel.SeverityInfo {
+				continue
+			}
+			previous, err := t.anomalyCooldown(commitCtx, owners[index], anomaly)
+			if err != nil {
+				return err
+			}
+			if previous != nil {
+				if err := t.suppressAnomalyNotification(commitCtx, records[index], previous, owners[index].CooldownSeconds); err != nil {
+					return err
+				}
 				continue
 			}
 			if _, err := t.fireAnomalyAlert(commitCtx, records[index], anomaly); err != nil {
@@ -518,7 +542,7 @@ func (s *Server) runAnomalyCycle(ctx context.Context, ws string, authorize func(
 }
 
 func detectorNamespace(detector detectorRecord) string {
-	hash := sha256.Sum256(Marshal(Object{"definition": detector.Config, "site": detector.Site}))
+	hash := sha256.Sum256(Marshal(Object{"definition": detector.Config, "site": detector.Site, "algorithm": logintel.ModelVersion}))
 	return fmt.Sprintf("%s|%x|", detector.ID, hash)
 }
 

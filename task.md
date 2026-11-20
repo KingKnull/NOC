@@ -3393,3 +3393,61 @@ work on synchronized `master`; local documentation remains uncommitted.
 - Qualification: `NOT_APPLICABLE`. Blocker: `NONE`.
 - Evidence: pull exit0 and successful autostash restoration; original files, hashes and local patch retained in `/tmp/noc-git-pull-71vaooxj`. Initial sandbox read-only refusal and overlapping `task.md` refusal resolved.
 - Next action: resume existing local work; no migration or deployment executed.
+
+## DET-013 — anomaly correctness and linked-dataset review — 20 November 2026
+
+- Implementation: `IMPLEMENTED` for the requested review; remediation `NOT_STARTED`.
+- Verification: `PASSED` for current-source inspection and eight synthetic defect/limit probes in a Go overlay. Full logintel package:121 top-level passes, zero failures, two explicit opt-in VictoriaLogs skips. Initial five sandbox socket failures retained; permitted retry exit0. Product fixes and new linked-dataset benchmark `NOT_RUN`.
+- Qualification: `NOT_APPLICABLE` for the review; DET-013 product remains `UNQUALIFIED`. Existing BGL adverse accuracy measurements remain historical evidence.
+- Blocker: `NONE` for safe corrective development; representative reviewed estate cohorts absent for estate accuracy.
+- Evidence: [correctness/dataset report](docs/reports/LOG-ANOMALY-REVIEW.md), [source identities/results](artifacts/verification/log-anomaly-review-20261120/attempt002/summary.json), revision `5b58f574b742e295fbc28c386e1b1c1b0a1c047a`. Confirmed history/cooldown/occurrence/sequence/controls/budget gaps recorded under the existing DET-013 backlog. Loghub2.0/AIT pages, source samples and license/metadata inspected; neither external archive downloaded nor new benchmark executed. Application source and concurrent frontend work preserved; no migration/deployment/live configuration change.
+- Next action: when implementation is authorized, repair incremental numeric/behavioral history, stable occurrences/cooldown and sequence bounds with current-authority/store/restart evidence, then independently evaluate parser annotations and chronological labeled sequence cohorts.
+
+
+### UI-SYSTEM-012 — unified enterprise visual system — 20 November 2026
+
+- Implementation: `IN_PROGRESS` — exact shared color/typography/spacing/radius
+  tokens, dark default/light theme, 232/64px navigation, compact shell and controls,
+  three local table densities, separate operational statuses, copyable technical
+  fields, neutral chart palette and mobile/reduced-motion presentation.
+- Verification: `PARTIAL` — 330 component assertions pass; baseline source/captures
+  retained; dark/light route, responsive and full browser regressions are being
+  reconciled against changed styling and existing fixture expectations.
+- Qualification: `UNQUALIFIED` for installed/production data, workload and human
+  accessibility acceptance; all current browser records are labeled fixtures.
+- Blocker: `NONE`; no new backend/API/schema/dependency or production operation.
+- Evidence: [phase audit/specification](docs/reports/ENTERPRISE-UI-SYSTEM.md),
+  [route inventory](docs/reports/ENTERPRISE-UI-ROUTES.md),
+  [plan](docs/plans/ENTERPRISE-UI-SYSTEM.md),
+  [retained results/captures](artifacts/enterprise-ui-20261120/).
+- Next action: finish the isolated production-build browser regressions, visual
+  review and performance/source manifest, then record exact acceptance limits.
+
+## SEN-REVIEW-20261120 — Sentinel gaps, duplicate instance and alert channels
+
+- Implementation: `IMPLEMENTED` for the requested review and read-only diagnosis;
+  corrective product work `NOT_STARTED` by this review.
+- Verification: `PASSED` for current-source inspection, native starter-YAML
+  rejection/private valid-example comparison,269 Go top-level tests/929 passing
+  test events,40 named Sentinel frontend cases, scoped vet and native CLI build.
+  Native/API retries have34 explicit installed/kernel/store/host skips. Initial
+  sandbox TLS-listener failures retained; permitted retries exit0. Initial Node
+  result reports seven file wrappers; explicit isolation follow-up reports40
+  named cases. No race, new installed/browser/provider or full-suite acceptance.
+- Qualification: `NOT_APPLICABLE` for review; full Sentinel remains `UNQUALIFIED`.
+- Blocker: `NONE` for assessment. Channel implementation needs the selected mail/
+  Microsoft365 authentication and Telegram/SMS gateway/destination contracts;
+  sustained/estate qualification needs representative disposable environments.
+- Evidence: [current-source review](docs/reports/SENTINEL-REVIEW-20261120.md),
+  [195 source identities](artifacts/verification/sentinel-review-20261120/source-identities.json),
+  [commands/results/limits](artifacts/verification/sentinel-review-20261120/summary.json),
+  revision `5b58f574b742e295fbc28c386e1b1c1b0a1c047a` plus preserved concurrent work.
+  Host `ps` found PID3370926 already using the requested configuration; locks and
+  existing daemon/import were preserved. Dashboard has revoke, no archive/delete;
+  paging has HTTPS primary/fallback gateway routes, no direct requested adapters.
+  Current80-record worker exists; SEN-INDEX-037/standalone005 completion remains
+  independently pending. Review/backlog/history navigation updated only.
+- Next action: bounded invalid starter/exact-revision and duplicate-instance
+  guidance fixes, then scoped audited agent-removal and existing PAG-010/011/013
+  channel onboarding design when implementation is authorized. Preserve retention,
+  receipts, credentials and current authority; do not silently start the roadmap.

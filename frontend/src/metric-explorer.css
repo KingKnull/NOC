@@ -162,13 +162,13 @@
 }
 
 .metric-line {
-  stroke: var(--accent);
+  stroke: var(--chart-1);
   stroke-width: 2;
   fill: none;
 }
 
 .metric-point {
-  fill: var(--accent);
+  fill: var(--chart-1);
   cursor: crosshair;
 }
 
@@ -245,19 +245,19 @@
 }
 
 .metric-overlay.series-0 {
-  --series-color: var(--accent);
+  --series-color: var(--chart-1);
 }
 
 .metric-overlay.series-1 {
-  --series-color: var(--status-ok);
+  --series-color: var(--chart-2);
 }
 
 .metric-overlay.series-2 {
-  --series-color: var(--warning);
+  --series-color: var(--chart-3);
 }
 
 .metric-overlay.series-3 {
-  --series-color: var(--suppressed);
+  --series-color: var(--chart-4);
 }
 
 .metric-overlay .metric-line {

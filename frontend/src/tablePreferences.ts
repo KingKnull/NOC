@@ -1,6 +1,7 @@
 export type RecordColumn = "record" | "context" | "status" | "owner";
 export type TableColumn = { id: RecordColumn; label: string; width: number; min: number; required?: boolean };
-export type TablePreferences = { hidden: RecordColumn[]; widths: Partial<Record<RecordColumn, number>> };
+export type TableDensity = "compact" | "standard" | "comfortable";
+export type TablePreferences = { hidden: RecordColumn[]; widths: Partial<Record<RecordColumn, number>>; density?: TableDensity };
 export const emptyTablePreferences = (): TablePreferences => ({ hidden: [], widths: {} });
 
 // Presentation preferences only: no telemetry, record IDs, workspace identity,
@@ -8,7 +9,8 @@ export const emptyTablePreferences = (): TablePreferences => ({ hidden: [], widt
 export function normalizeTablePreferences(value: unknown, columns: TableColumn[]): TablePreferences {
   const result = emptyTablePreferences();
   if (!value || typeof value !== "object" || Array.isArray(value)) return result;
-  const candidate = value as { hidden?: unknown; widths?: unknown };
+  const candidate = value as { hidden?: unknown; widths?: unknown; density?: unknown };
+  if (typeof candidate.density === "string" && ["compact", "standard", "comfortable"].includes(candidate.density)) result.density = candidate.density as TableDensity;
   for (const column of columns) {
     if (!column.required && Array.isArray(candidate.hidden) && candidate.hidden.includes(column.id)) result.hidden.push(column.id);
     const width = candidate.widths && typeof candidate.widths === "object"

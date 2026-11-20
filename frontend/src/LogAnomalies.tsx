@@ -15,7 +15,7 @@ export type LogAnomaly = {
   explanation: string; detection_method: string; model_version: string;
   baseline_state: string; event_ids?: string[]; template?: string; template_id?: string;
   alert_id?: string; alert_routing?: string; feedback?: string; feedback_note?: string;
-  investigation_id?: string;
+  investigation_id?: string; cooldown_until?: string; cooldown_alert_id?: string;
 };
 export type AnomalyOverview = {
   total_anomalies: number; open_anomalies: number; critical_anomalies: number; warning_anomalies: number;
@@ -33,7 +33,7 @@ export type LogBaseline = {
 };
 export type LogDetector = {
   id: string; version: number; state: string;
-  definition: { type: string; name?: string; group_by?: string[]; window_seconds: number; threshold: number; min_samples: number; learning_seconds?: number; cooldown_seconds?: number; severity?: string; enabled?: boolean };
+  definition: { type: string; name?: string; group_by?: string[]; window_seconds: number; threshold: number; min_samples: number; learning_seconds?: number; cooldown_seconds?: number; severity?: string; enabled?: boolean; novelty_min_count?: number; rare_share?: number; min_repetitions?: number; baseline_update?: string; exclude_templates?: string[]; sequences?: Record<string, unknown>[] };
 };
 export type LogTemplate = { id: string; version: number; count: number; first_seen?: string; last_seen?: string; definition?: { template?: string; application?: string; source_type?: string; namespace?: string } };
 type Investigation = { id: string; anomaly_id: string; state: string; owner_id: string; rationale?: string; note?: string; event_ids?: string[]; explanation?: string; created_at: string; window_start?: string; window_end?: string; assets?: string[]; users?: string[] };
@@ -43,7 +43,7 @@ const text = (value: unknown) => value === null || value === undefined ? "" : St
 // Persisted definitions contain server-owned identity fields. Only authored
 // configuration belongs in the version-fenced update request.
 export function detectorUpdateBody(detector: LogDetector, patch: Record<string, unknown>): Record<string, unknown> {
-  const allowed = new Set(["type", "name", "group_by", "window_seconds", "threshold", "min_samples", "learning_seconds", "cooldown_seconds", "severity", "enabled", "exclude_templates", "sequences"]);
+  const allowed = new Set(["type", "name", "group_by", "window_seconds", "threshold", "min_samples", "learning_seconds", "cooldown_seconds", "severity", "enabled", "exclude_templates", "sequences", "novelty_min_count", "rare_share", "min_repetitions", "baseline_update"]);
   return { ...Object.fromEntries(Object.entries(detector.definition).filter(([key]) => allowed.has(key))), ...patch };
 }
 const num = (value: unknown, digits = 2) => typeof value === "number" && Number.isFinite(value) ? value.toLocaleString(undefined, { maximumFractionDigits: digits }) : "Unavailable";
@@ -147,7 +147,7 @@ export function AnomalyQueue({ anomalies, count, canWrite, canConfigure, busy, o
           <div><dt>Model version</dt><dd><bdi className="technical-value" dir="ltr">{item.model_version}</bdi></dd></div>
           <div><dt>Baseline state</dt><dd>{item.baseline_state}</dd></div>
           <div><dt>Group key</dt><dd><code>{item.group_key}</code></dd></div>
-          <div><dt>Alert</dt><dd>{item.alert_id ? `${item.alert_id} · ${text(item.alert_routing)}` : "Not paged (info level or suppressed)"}</dd></div>
+          <div><dt>Alert</dt><dd>{item.alert_routing === "cooldown_suppressed" ? `Paging cooldown until ${dateLabel(item.cooldown_until, true)} · prior alert ${item.cooldown_alert_id || "unavailable"}` : item.alert_id ? `${item.alert_id} · ${text(item.alert_routing)}` : "Not paged (info level or suppressed)"}</dd></div>
           {item.template && <div><dt>Template</dt><dd><code>{item.template}</code></dd></div>}
           {item.investigation_id && <div><dt>Investigation</dt><dd><code>{item.investigation_id}</code></dd></div>}
         </dl>
@@ -236,41 +236,97 @@ export function DetectorConfig({ detectors, canConfigure, busy, onSave }: { dete
 }
 
 function DetectorRow({ detector, canConfigure, busy, onSave }: { detector: LogDetector; canConfigure: boolean; busy: boolean; onSave: (detector: LogDetector, patch: Record<string, unknown>) => Promise<void> }) {
-  const [threshold, setThreshold] = useState(String(detector.definition.threshold ?? ""));
-  const [window, setWindow] = useState(String(detector.definition.window_seconds ?? ""));
-  const [minSamples, setMinSamples] = useState(String(detector.definition.min_samples ?? ""));
-  const [learning, setLearning] = useState(String(detector.definition.learning_seconds ?? 86400));
+  const definition = detector.definition;
+  const [threshold, setThreshold] = useState(String(definition.threshold));
+  const [window, setWindow] = useState(String(definition.window_seconds));
+  const [minSamples, setMinSamples] = useState(String(definition.min_samples));
+  const [learning, setLearning] = useState(String(definition.learning_seconds ?? 86400));
+  const [cooldown, setCooldown] = useState(String(definition.cooldown_seconds ?? 0));
+  const [minimum, setMinimum] = useState(String(definition.type === "novelty" ? definition.novelty_min_count || 1 : definition.min_repetitions || 2));
+  const [rareShare, setRareShare] = useState(String(definition.rare_share || 0.02));
+  const [update, setUpdate] = useState(definition.baseline_update || "rolling");
+  const [excluded, setExcluded] = useState((definition.exclude_templates || []).join("\n"));
+  const [sequences, setSequences] = useState(JSON.stringify(definition.sequences || [], null, 2));
   const [error, setError] = useState("");
   const enabled = detector.state === "enabled";
+  const numeric = ["volume", "frequency", "statistical"].includes(definition.type);
+  const baseline = definition.type !== "novelty" && definition.type !== "sequence";
+  useEffect(() => {
+    setThreshold(String(definition.threshold)); setWindow(String(definition.window_seconds)); setMinSamples(String(definition.min_samples));
+    setLearning(String(definition.learning_seconds ?? 86400)); setCooldown(String(definition.cooldown_seconds ?? 0));
+    setMinimum(String(definition.type === "novelty" ? definition.novelty_min_count || 1 : definition.min_repetitions || 2));
+    setRareShare(String(definition.rare_share || 0.02)); setUpdate(definition.baseline_update || "rolling");
+    setExcluded((definition.exclude_templates || []).join("\n")); setSequences(JSON.stringify(definition.sequences || [], null, 2)); setError("");
+  }, [detector.id, detector.version]);
+  async function save(state?: string) {
+    setError("");
+    try {
+      const integer = (value: string, min: number, max: number, label: string) => {
+        const parsed = Number(value);
+        if (!value.trim() || !Number.isInteger(parsed) || parsed < min || parsed > max) throw new Error(`${label} must be a whole number between ${min} and ${max}.`);
+        return parsed;
+      };
+      const patch: Record<string, unknown> = {
+        window_seconds: integer(window, 10, 86400, "Observation window"), min_samples: integer(minSamples, 2, 720, "Minimum retained samples"),
+        learning_seconds: integer(learning, 0, 2678400, "History validity"), cooldown_seconds: integer(cooldown, 0, 86400, "Paging cooldown"),
+        ...(state ? { state } : {}),
+      };
+      if (numeric) {
+        const value = Number(threshold);
+        if (!threshold.trim() || !Number.isFinite(value) || value <= 0 || value > 100) throw new Error("Robust threshold must be greater than 0 and at most 100.");
+        patch.threshold = value;
+      }
+      if (baseline) patch.baseline_update = update;
+      if (definition.type === "frequency") patch.min_repetitions = integer(minimum, 2, 50000, "Minimum repeated events");
+      if (definition.type === "novelty") {
+        patch.novelty_min_count = integer(minimum, 1, 50000, "Minimum template events");
+        const share = Number(rareShare);
+        if (!rareShare.trim() || !Number.isFinite(share) || share <= 0 || share > 1) throw new Error("Rare template share must be greater than 0 and at most 1.");
+        patch.rare_share = share;
+        const templates = excluded.split("\n").map(value => value.trim()).filter(Boolean);
+        if (templates.length > 128 || templates.some(value => value.length > 2048)) throw new Error("Supply at most 128 excluded templates, each at most 2048 characters.");
+        patch.exclude_templates = templates;
+      }
+      if (definition.type === "sequence") {
+        const value: unknown = JSON.parse(sequences);
+        if (!Array.isArray(value) || value.length > 8 || value.some(item => !item || typeof item !== "object" || Array.isArray(item))) throw new Error("Supply a JSON array of at most eight sequence definitions.");
+        patch.sequences = value;
+      }
+      await onSave(detector, patch);
+    } catch (cause) { setError((cause as Error).message); }
+  }
   return <article className="log-record">
-    <header><h3>{detector.definition.name || detector.definition.type}</h3><span className={`log-status ${enabled ? "" : "log-warning"}`}>{detector.state}</span></header>
-    <p className="measurement-copy">{detector.definition.type} detector · groups by {detector.definition.group_by?.length ? detector.definition.group_by.join(", ") : "workspace-wide identity"}</p>
-    {canConfigure ? <form className="log-field-grid" onSubmit={async event => {
-      event.preventDefault();
-      setError("");
-      const parsedThreshold = Number(threshold), parsedWindow = Number(window), parsedSamples = Number(minSamples), parsedLearning = Number(learning);
-      if (![parsedThreshold, parsedWindow, parsedSamples, parsedLearning].every(Number.isFinite)) { setError("Every value must be a number."); return; }
-      if (parsedWindow < 10 || parsedWindow > 86400) { setError("Observation window must be 10–86400 seconds."); return; }
-      if (parsedThreshold <= 0 || parsedThreshold > 100) { setError("Threshold must be greater than 0 and at most 100."); return; }
-      if (parsedSamples < 2) { setError("Minimum samples must be at least 2; a detector may not invent a baseline."); return; }
-      await onSave(detector, { threshold: parsedThreshold, window_seconds: parsedWindow, min_samples: parsedSamples, learning_seconds: parsedLearning });
-    }}>
-      <label>Robust threshold<input type="number" step="0.1" min="0.1" max="100" value={threshold} onChange={event => setThreshold(event.target.value)} required /></label>
+    <header><h3>{definition.name || definition.type}</h3><span className={`log-status ${enabled ? "" : "log-warning"}`}>{detector.state}</span></header>
+    <p className="measurement-copy">{definition.type} detector · groups by {definition.group_by?.length ? definition.group_by.join(", ") : "configured event identities"}</p>
+    {canConfigure ? <form className="log-field-grid" onSubmit={async event => { event.preventDefault(); await save(); }}>
+      {numeric && <label>Robust threshold<input type="number" step="0.1" min="0.1" max="100" value={threshold} onChange={event => setThreshold(event.target.value)} required /></label>}
       <label>Observation window · seconds<input type="number" min="10" max="86400" value={window} onChange={event => setWindow(event.target.value)} required /></label>
-      <label>Minimum samples<input type="number" min="2" max="100000" value={minSamples} onChange={event => setMinSamples(event.target.value)} required /></label>
-      <label>Learning period · seconds<input type="number" min="0" max="2678400" value={learning} onChange={event => setLearning(event.target.value)} required /></label>
+      <label>Minimum retained samples<input type="number" min="2" max="720" value={minSamples} onChange={event => setMinSamples(event.target.value)} required /></label>
+      <label>History validity · seconds<input type="number" min="0" max="2678400" value={learning} onChange={event => setLearning(event.target.value)} required /></label>
+      <label>Paging cooldown · seconds<input type="number" min="0" max="86400" value={cooldown} onChange={event => setCooldown(event.target.value)} required /></label>
+      {baseline && <label>Baseline updates<select value={update} onChange={event => setUpdate(event.target.value)}><option value="rolling">Rolling prior observations</option><option value="frozen">Freeze after readiness</option></select></label>}
+      {definition.type === "frequency" && <label>Minimum repeated events<input type="number" min="2" max="50000" value={minimum} onChange={event => setMinimum(event.target.value)} required /></label>}
+      {definition.type === "novelty" && <>
+        <label>Minimum template events<input type="number" min="1" max="50000" value={minimum} onChange={event => setMinimum(event.target.value)} required /></label>
+        <label>Rare template share<input type="number" min="0.000001" max="1" step="any" value={rareShare} onChange={event => setRareShare(event.target.value)} required /></label>
+        <label>Excluded templates · one literal per line<textarea value={excluded} rows={4} onChange={event => setExcluded(event.target.value)} /></label>
+        <p className="measurement-copy">Novelty compares unseen templates and rare template frequency. Minimum events and rare share control sensitivity; exclusions retain observations while omitting detections.</p>
+      </>}
+      {definition.type === "sequence" && <label>Sequence definitions · JSON<textarea className="log-code-editor" rows={10} value={sequences} onChange={event => setSequences(event.target.value)} spellCheck={false} /><span>Each definition supports a total window, per-event gap, minimum occurrences and identity_fields: user_name, source_ip or source_id. Missing required identity abstains. An empty array uses the built-in definitions.</span></label>}
+      {definition.type === "behavioral" && <p className="measurement-copy">Compares source IPs, observed UTC hours and privilege actions with retained user history. These are explicit identity checks; a robust numeric threshold does not adjust their sensitivity.</p>}
       {error && <p className="error-banner" role="alert">{error}</p>}
       <div className="log-actions">
         <button className="button secondary" disabled={busy} type="submit">Save configuration</button>
-        <button className="button primary" type="button" disabled={busy} onClick={() => onSave(detector, { threshold: Number(threshold), window_seconds: Number(window), min_samples: Number(minSamples), learning_seconds: Number(learning), state: enabled ? "disabled" : "enabled" })}>{enabled ? "Disable detector" : "Enable detector"}</button>
+        <button className="button primary" type="button" disabled={busy} onClick={() => save(enabled ? "disabled" : "enabled")}>{enabled ? "Disable detector" : "Enable detector"}</button>
       </div>
     </form> : <dl className="log-inline-facts">
-      <div><dt>Threshold</dt><dd className="numeric-value">{num(detector.definition.threshold)}</dd></div>
-      <div><dt>Window</dt><dd className="numeric-value">{detector.definition.window_seconds}s</dd></div>
-      <div><dt>Min samples</dt><dd className="numeric-value">{detector.definition.min_samples}</dd></div>
-      <div><dt>Learning</dt><dd className="numeric-value">{detector.definition.learning_seconds}s</dd></div>
+      {numeric && <div><dt>Threshold</dt><dd className="numeric-value">{num(definition.threshold)}</dd></div>}
+      <div><dt>Window</dt><dd className="numeric-value">{definition.window_seconds}s</dd></div>
+      <div><dt>Min samples</dt><dd className="numeric-value">{definition.min_samples}</dd></div>
+      <div><dt>Paging cooldown</dt><dd className="numeric-value">{definition.cooldown_seconds ?? 0}s</dd></div>
+      {definition.type === "novelty" && <><div><dt>Minimum template events</dt><dd>{definition.novelty_min_count || 1}</dd></div><div><dt>Rare share</dt><dd>{definition.rare_share || 0.02}</dd></div></>}
     </dl>}
-    <p className="measurement-copy">Configuration changes are audited with the operator identity. Enabling a detector does not fabricate a baseline: it starts learning from retained events.</p>
+    <p className="measurement-copy">Changes require the current configuration version and are audited. Cooldown retains deviations and suppresses repeat paging; a new critical deviation can escalate a warning.</p>
   </article>;
 }
 

@@ -58,7 +58,8 @@ export const modeFor = (view: View) => navigationModes.find((mode) => mode.desti
 // Domain identification is separate from severity and never adds capabilities.
 export function domainFor(view: View): { id: string; label: string } {
   if (["network", "sentinel"].includes(view)) return { id: "soc", label: "SOC" };
-  if (["logs", "quarantine", "collection_dashboard"].includes(view)) return { id: "observability", label: "SIEM / observability" };
+  if (view === "logs") return { id: "siem", label: "SIEM / observability" };
+  if (["quarantine", "collection_dashboard"].includes(view)) return { id: "observability", label: "SIEM / observability" };
   if (["metrics", "connectors", "monitoring_templates", "custom_dashboards"].includes(view)) return { id: "observability", label: "Observability" };
   if (["alerts", "incidents", "response_dashboard", "problems"].includes(view)) return { id: "noc", label: "NOC / SOC operations" };
   if (["overview", "assets", "infrastructure", "inventory_candidates", "flows", "services", "service_dashboard", "topology", "dashboards"].includes(view)) return { id: "noc", label: "NOC" };

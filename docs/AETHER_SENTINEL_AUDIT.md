@@ -1,5 +1,12 @@
 # AETHER SENTINEL: implementation and specification gap audit
 
+20 November 2026: [current-source review](reports/SENTINEL-REVIEW-20261120.md)
+reconciles later renewal/configuration/FIM/packaging and 80-record index work with
+the archived absence claims below. It records the duplicate-instance diagnosis,
+missing dashboard removal and email/Outlook/Telegram/SMS adapters, invalid starter
+YAML, finite retention and remaining qualification gates. Review IMPLEMENTED /
+PASSED / NOT_APPLICABLE; remediation NOT_STARTED; full Sentinel UNQUALIFIED.
+
 14 November 2026. **The specification is a credible engineering direction, not a description of delivered software. The first production-capable native Linux release is unfinished.**
 
 This audit follows the latest 22-section AETHER SENTINEL specification. It supersedes the companion-only delivery proposal in [the earlier Atlas audit](ATLAS_SENTINEL_AUDIT.md), while retaining its historical evidence. AETHER-SENTINEL-001 identifies the component specification; it must not be the shared identity of every installed agent.

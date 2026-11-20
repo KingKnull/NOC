@@ -1,5 +1,15 @@
 # AETHER ATLAS implementation and verification status
 
+20 November 2026 — **DET-013 correctness/dataset review.** Eight synthetic Go
+overlay probes confirm ignored persisted numeric/behavioral history, repeated
+rare-event identities despite configured cooldown, ineffective novelty threshold
+sensitivity, unenforced sequence duration, cross-user host chains and a direct
+numeric event-budget gap; zero-input volume abstention remains explicit.
+Logintel package121 top-level passes/zero failures/two live VictoriaLogs skips
+after a permitted retry of sandbox-denied loopback tests. Source unchanged;
+remediation NOT_STARTED. Loghub2.0/AIT metadata and samples reviewed, no new
+dataset benchmark run. [Report](reports/LOG-ANOMALY-REVIEW.md).
+
 20 November 2026 — **Resource read states (NOC-12).** New `frontend/src/resourceState.ts` models platform health, the audit trail and the quarantine backlog as loading, ready or failed, so only a completed successful read can render an empty result. A failed platform read now reports unavailability with a retry instead of claiming to be reading indefinitely; audit and quarantine failures no longer render as empty tables with the reason confined to a dismissible shared banner. Frontend tests passed (322, zero skipped) with five cases, three mutation-checked; TypeScript and Vite build passed; integration 450 tests OK (185 skipped). No browser case executed because browser downloads are blocked here. No API, schema or dependency change.
 
 20 November 2026 — **Investigation evidence window, metrics and log round trip (NOC-10, completed slice).** Metrics joins logs as absolute-capable, so a carried window maps onto the metric control's own ranges and back. Span limits are per tool: logs remember up to 31 days, flows and metrics 24 hours, and an interval that is real for logs but too long for the investigation tools is reported in words rather than shortened. The log tool remembers the exact evaluated UTC bounds instead of a rounded hour label. Frontend tests passed (317, zero skipped) with eleven cases, five mutation-checked; TypeScript and Vite build passed; integration 450 tests OK (185 skipped). No browser case executed because browser downloads are blocked here; installed workspaces and live metric queries not run. No API, schema or dependency change.
@@ -2945,3 +2955,21 @@ independent held-out and sustained/multi-replica acceptance.
 [Results/protocol/attribution](reports/LOG-ANOMALY-COMPLETION.md#loghub-bgl-public-benchmark--20-november-2026),
 [summary](../artifacts/verification/loghub-bgl-20261120/summary.json),
 [verification](../artifacts/verification/loghub-bgl-20261120/verification.json).
+
+20 November 2026 — **Sentinel current-source review (SEN-REVIEW-20261120).**
+Review IMPLEMENTED/PASSED/NOT_APPLICABLE; product remediation NOT_STARTED and
+full Sentinel UNQUALIFIED. Read-only host diagnosis found PID3370926 already
+running the user's configuration. Native/API component checks pass269 top-level
+tests/929 test events with34 explicit opt-in skips;40 named frontend cases,
+scoped vet and native CLI build pass. Initial sandbox localhost failures and
+Node file-wrapper-only output remain retained; permitted Go retries and explicit
+Node isolation checks supply the reported passes. Reproduced invalid dashboard
+starter YAML; recorded finite retention, typed-head blocking, under-reported
+renewal blockers, absent dashboard archive/remove and direct email/Outlook/
+Telegram/SMS adapters. Current80-record indexing, signed config/renewal/Debian/FIM
+work supersede old absence claims; installed/fleet/recovery gates stay open.
+Documentation/backlog only; no live agent/credential/import/service/migration or
+outbound notification change. Next: bounded starter/exact-revision/startup
+guidance correction, then scoped lifecycle/channel implementation when authorized.
+[Review](reports/SENTINEL-REVIEW-20261120.md),
+[results and limits](../artifacts/verification/sentinel-review-20261120/summary.json).

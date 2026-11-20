@@ -417,7 +417,7 @@ test("dense inventory keeps IPv6 isolated in both themes and both density modes"
   await expect(address).toHaveCSS("direction", "ltr");
   await expect(address).toHaveCSS("unicode-bidi", "isolate");
   await expect(address).toHaveCSS("font-family", /JetBrains Mono/);
-  await expect(page.locator("th").first()).toHaveCSS("font-size", "12px");
+  await expect(page.locator("th").first()).toHaveCSS("font-size", "11px");
   await expect(page.locator(".record-link strong").first()).toHaveCSS("font-family", /Inter/);
   await expect(page.locator(".record-link strong").first()).toHaveCSS("white-space", "normal");
   await accountAction(page, /Switch theme/);
@@ -425,7 +425,7 @@ test("dense inventory keeps IPv6 isolated in both themes and both density modes"
   await expect(address).toHaveCSS("font-family", /JetBrains Mono/);
   await accountAction(page, /Switch table density/);
   await expect(page.locator(".app-shell")).toHaveClass(/density-compact/);
-  await expect(page.locator("td").first()).toHaveCSS("font-size", "13px");
+  await expect(page.locator("td").first()).toHaveCSS("font-size", "12px");
   for (const theme of ["light", "dark"]) {
     if (theme === "dark") await accountAction(page, /Switch theme/);
     for (const [width, height] of [[1366,768], [1920,1080], [2560,1440]]) {
@@ -486,12 +486,10 @@ test("Arabic language boundaries preserve technical order and responsive type si
     expect(scaled.navigationHeight).toBeGreaterThanOrEqual(scaled.controlHeight + 24);
     expect(scaled.reflow).toBe(true);
   }
-  const wordRects = await page.locator(".command-counter > span").evaluateAll(labels => labels.flatMap(label =>
-    [...label.childNodes].filter(n => n.nodeType === Node.TEXT_NODE && n.textContent?.includes("Unacknowledged")).map(node => {
-      const range = document.createRange(), start = node.textContent!.indexOf("Unacknowledged");
-      range.setStart(node, start); range.setEnd(node, start + "Unacknowledged".length);
-      return range.getClientRects().length;
-    })));
+  const wordRects = await page.locator(".command-counter-label").evaluateAll(labels => labels.filter(label => label.textContent === "Unknown assets").map(label => {
+    const range = document.createRange(); range.selectNodeContents(label);
+    return range.getBoundingClientRect().height <= parseFloat(getComputedStyle(label).lineHeight) + 1 ? 1 : 2;
+  }));
   expect(wordRects).toEqual([1]);
 });
 

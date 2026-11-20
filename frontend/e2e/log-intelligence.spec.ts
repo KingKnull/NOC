@@ -533,7 +533,7 @@ test("refined explorer retains full paths, expands long values and uses a full-w
   await expect(histogram).toHaveAttribute("preserveAspectRatio", "none");
   await expect(histogram.locator(".histogram-grid")).toHaveCount(3);
   await expect(page.locator('tr[data-severity="warning"]')).toHaveCSS("background-color", "rgba(234, 179, 8, 0.04)");
-  await expect(page.locator('tr[data-severity="error"]')).toHaveCSS("background-color", "rgba(239, 68, 68, 0.04)");
+  await expect(page.locator('tr[data-severity="error"]')).toHaveCSS("background-color", "rgba(240, 82, 82, 0.04)");
   const distribution = page.locator(".field-distribution-value").filter({ hasText: "Fixture warning: reading" });
   const expand = distribution.locator(".field-value-expand");
   await expect(expand).toBeVisible();

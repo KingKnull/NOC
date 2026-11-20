@@ -18,7 +18,7 @@ import (
 )
 
 // ModelVersion identifies the deterministic algorithm revision.
-const ModelVersion = "anomaly-stats-v1"
+const ModelVersion = "anomaly-stats-v2"
 
 // Detector types.
 const (
@@ -61,9 +61,16 @@ type Config struct {
 	CooldownSeconds  int                   `json:"cooldown_seconds"`
 	ExcludeTemplates []string              `json:"exclude_templates,omitempty"`
 	Sequences        []AnomalySequenceSpec `json:"sequences,omitempty"`
+	NoveltyMinCount  int                   `json:"novelty_min_count,omitempty"`
+	RareShare        float64               `json:"rare_share,omitempty"`
+	MinRepetitions   int                   `json:"min_repetitions,omitempty"`
+	BaselineUpdate   string                `json:"baseline_update,omitempty"`
 }
 
 func (c Config) Validate() error {
+	if len(c.Name) > 120 {
+		return fmt.Errorf("detector name must be at most 120 bytes")
+	}
 	switch c.Type {
 	case TypeVolume, TypeFrequency, TypeNovelty, TypeStatistical, TypeBehavioral, TypeSequence:
 	default:
@@ -72,11 +79,11 @@ func (c Config) Validate() error {
 	if c.WindowSeconds < 10 || c.WindowSeconds > 86400 {
 		return fmt.Errorf("window_seconds must be 10..86400")
 	}
-	if c.Threshold <= 0 || c.Threshold > 100 {
+	if math.IsNaN(c.Threshold) || math.IsInf(c.Threshold, 0) || c.Threshold <= 0 || c.Threshold > 100 {
 		return fmt.Errorf("threshold must be (0,100]")
 	}
-	if c.MinSamples < 2 || c.MinSamples > 100000 {
-		return fmt.Errorf("min_samples must be 2..100000")
+	if c.MinSamples < 2 || c.MinSamples > MaxBaselineSeries {
+		return fmt.Errorf("min_samples must be 2..%d retained observations", MaxBaselineSeries)
 	}
 	if c.LearningSeconds < 0 || c.LearningSeconds > 31*86400 {
 		return fmt.Errorf("learning_seconds must be 0..31d")
@@ -84,10 +91,30 @@ func (c Config) Validate() error {
 	if c.CooldownSeconds < 0 || c.CooldownSeconds > 86400 {
 		return fmt.Errorf("cooldown_seconds must be 0..86400")
 	}
+	if c.NoveltyMinCount < 0 || c.NoveltyMinCount > MaxAnomalyEvents || c.MinRepetitions < 0 || c.MinRepetitions == 1 || c.MinRepetitions > MaxAnomalyEvents {
+		return fmt.Errorf("novelty_min_count must be 0..50000; min_repetitions must be 0 or 2..50000")
+	}
+	if math.IsNaN(c.RareShare) || math.IsInf(c.RareShare, 0) || c.RareShare < 0 || c.RareShare > 1 {
+		return fmt.Errorf("rare_share must be 0..1 (zero uses the 0.02 default)")
+	}
+	if c.BaselineUpdate != "" && c.BaselineUpdate != "rolling" && c.BaselineUpdate != "frozen" {
+		return fmt.Errorf("baseline_update must be rolling or frozen")
+	}
+	if len(c.ExcludeTemplates) > 128 {
+		return fmt.Errorf("exclude_templates supports at most 128 literal templates")
+	}
+	for _, template := range c.ExcludeTemplates {
+		if strings.TrimSpace(template) == "" || len(template) > 2048 {
+			return fmt.Errorf("excluded templates must be nonempty and at most 2048 bytes")
+		}
+	}
 	if len(c.Sequences) > 8 {
 		return fmt.Errorf("sequences supports at most 8 definitions")
 	}
 	for _, spec := range c.Sequences {
+		if len(spec.Description) > 512 {
+			return fmt.Errorf("sequence description must be at most 512 bytes")
+		}
 		if strings.TrimSpace(spec.Name) == "" || len(spec.Name) > 120 {
 			return fmt.Errorf("each sequence needs a name of at most 120 characters")
 		}
@@ -102,6 +129,21 @@ func (c Config) Validate() error {
 		}
 		if spec.MaxGapSecs < 0 || spec.MaxGapSecs > 86400 || spec.WindowSecs < 0 || spec.WindowSecs > 604800 {
 			return fmt.Errorf("sequence %q gap/window bounds are out of range", spec.Name)
+		}
+		if len(spec.IdentityFields) > 3 {
+			return fmt.Errorf("sequence identity_fields supports at most three fields")
+		}
+		seen := map[string]bool{}
+		for _, field := range spec.IdentityFields {
+			if seen[field] || field != "user_name" && field != "source_ip" && field != "source_id" {
+				return fmt.Errorf("sequence identity_fields requires distinct user_name/source_ip/source_id fields")
+			}
+			seen[field] = true
+		}
+		for _, step := range spec.Steps {
+			if step.MinCount < 0 || step.MinCount > 1000 || len(step.Category) > 256 || len(step.Action) > 256 || len(step.Outcome) > 256 || len(step.User) > 256 {
+				return fmt.Errorf("sequence step exceeds count or text bounds")
+			}
 		}
 	}
 	if len(c.GroupBy) > 4 {
@@ -147,7 +189,19 @@ type Baseline struct {
 	LastBucketEnd time.Time `json:"last_bucket_end"`
 	// Superseded marks a baseline that an operator reset; it is retained for
 	// audit but is not used or extended.
-	Superseded bool `json:"superseded,omitempty"`
+	Superseded     bool                  `json:"superseded,omitempty"`
+	Observations   []BaselineObservation `json:"observations,omitempty"`
+	HistoryThrough time.Time             `json:"history_through,omitempty"`
+}
+
+// Bounded sufficient observations for numeric and behavioral history. Original
+// events remain in the journal/index; this is not a second original store.
+type BaselineObservation struct {
+	ID     string    `json:"id"`
+	At     time.Time `json:"at"`
+	Value  float64   `json:"value,omitempty"`
+	IP     string    `json:"ip,omitempty"`
+	Action string    `json:"action,omitempty"`
 }
 
 // Anomaly is one explainable detection.
@@ -259,6 +313,8 @@ func LearnBaseline(key string, groupValues map[string]string, samples []float64,
 		b.Series = append([]float64(nil), samples...)
 		trimSeries(&b, MaxBaselineSeries)
 	}
+	samples = b.Series
+	b.SampleCount = len(samples)
 	if ttl > 0 {
 		b.ExpiresAt = now.Add(ttl)
 	}

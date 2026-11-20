@@ -214,11 +214,11 @@ func TestSequenceDetectorFailureBurstThenSuccess(t *testing.T) {
 	// The built-in "auth failure burst then success" sequence requires five
 	// failures before the success (Steps[0].MinCount), not merely "a burst".
 	for i := 0; i < 5; i++ {
-		events = append(events, Event{EventID: AnomalyID("q", "f", at), Timestamp: at, Hostname: "bastion",
+		events = append(events, Event{EventID: AnomalyID("q", "f", at), Timestamp: at, Hostname: "bastion", UserName: "alice",
 			EventCategory: "authentication", EventAction: "ssh_login", EventOutcome: "failure", Message: "fixture"})
 		at = at.Add(time.Minute)
 	}
-	events = append(events, Event{EventID: AnomalyID("q", "s", at), Timestamp: at, Hostname: "bastion",
+	events = append(events, Event{EventID: AnomalyID("q", "s", at), Timestamp: at, Hostname: "bastion", UserName: "alice",
 		EventCategory: "authentication", EventAction: "ssh_login", EventOutcome: "success", Message: "fixture"})
 	cfg := baseConfig(TypeSequence)
 	res, err := sequenceDetector{}.Detect(context.Background(), AnomalyInput{Config: cfg, Events: events, From: now.Add(-time.Hour), To: now, Now: now})
@@ -252,11 +252,11 @@ func TestSequenceFirstStepConsumesItsWholeMinimum(t *testing.T) {
 		events := make([]Event, 0, failures+1)
 		at := now.Add(-20 * time.Minute)
 		for i := 0; i < failures; i++ {
-			events = append(events, Event{EventID: AnomalyID("q", "f", at), Timestamp: at, Hostname: "bastion",
+			events = append(events, Event{EventID: AnomalyID("q", "f", at), Timestamp: at, Hostname: "bastion", UserName: "alice",
 				EventCategory: "authentication", EventAction: "ssh_login", EventOutcome: "failure", Message: "fixture"})
 			at = at.Add(time.Minute)
 		}
-		return append(events, Event{EventID: AnomalyID("q", "s", at), Timestamp: at, Hostname: "bastion",
+		return append(events, Event{EventID: AnomalyID("q", "s", at), Timestamp: at, Hostname: "bastion", UserName: "alice",
 			EventCategory: "authentication", EventAction: "ssh_login", EventOutcome: "success", Message: "fixture"})
 	}
 	cfg := baseConfig(TypeSequence)

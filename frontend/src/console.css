@@ -20,3 +20,5 @@
 @import url("./typography.css") layer(typography);
 @import url("./console-usability.css") layer(utilities);
 @import url("./log-explorer-refinement.css") layer(utilities);
+@import url("./enterprise-workbench.css") layer(utilities);
+@import url("./log-workspace.css") layer(utilities);

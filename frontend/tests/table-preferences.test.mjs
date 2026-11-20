@@ -25,6 +25,16 @@ test("each operational table retains identity and state; optional owner column i
   }
 });
 
+test("density preferences remain presentation-only and legacy preferences stay compatible", () => {
+  const columns = recordTableColumns("alerts");
+  for (const density of ["compact", "standard", "comfortable"]) {
+    assert.equal(normalizeTablePreferences({ density, workspace: "foreign", record: "secret" }, columns).density, density);
+  }
+  for (const density of [null, {}, [], 32, "tiny", "", "COMPACT"]) {
+    assert.deepEqual(normalizeTablePreferences({ density }, columns), { hidden: [], widths: {} });
+  }
+});
+
 test("the live sidebar accurately labels OIDC, local and unavailable identity methods", () => {
   for (const [authMode, expected] of [["oidc", "OIDC identity"], ["local", "Local identity"], ["other", "Identity method unavailable"]]) {
     const markup = renderToStaticMarkup(createElement(AccountPreferences, { name: "Operator", role: "lead", authMode, theme: "dark", density: "comfortable", onTheme() {}, onDensity() {}, onSignOut() {} }));

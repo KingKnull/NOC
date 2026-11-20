@@ -45,12 +45,12 @@ async function fixture(page: Page, view = "alerts", role = "lead", metrics: Metr
   await page.goto(`/?workspace=${ws}&view=${view}`); await expect(page.locator("h1")).toBeVisible(); await page.evaluate(() => document.fonts.ready); return calls;
 }
 
-test("account popover, system theme and sidebar rail preserve the active route", async ({ page }) => {
+test("account popover, dark default and sidebar rail preserve the active route", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light" });
   await page.addInitScript(() => localStorage.setItem("aether-atlas:direction", "rtl")); await fixture(page);
   await expect(page.locator(".app-shell")).toHaveAttribute("dir", "ltr");
   await expect.poll(() => page.evaluate(() => localStorage.getItem("aether-atlas:direction"))).toBeNull();
-  await expect(page.locator(".app-shell")).toHaveClass(/theme-light/);
+  await expect(page.locator(".app-shell")).toHaveClass(/theme-dark/);
   await page.locator(".identity").click();
   await expect(page.getByRole("region", { name: "Account preferences" })).toBeVisible();
   await expect(page.getByRole("button", { name: /Switch layout direction|RTL layout|LTR layout/ })).toHaveCount(0);
@@ -79,7 +79,7 @@ test("keyboard triage preserves CSRF/version fences and pauses in forms", async 
 
 test("viewer shortcuts and palette never expose mutation actions", async ({ page }) => {
   const calls = await fixture(page, "alerts", "viewer"); await page.keyboard.press("j"); await page.keyboard.press("a"); await page.keyboard.press("x");
-  expect(calls.filter(call => call.method === "POST")).toHaveLength(0); await expect(page.locator('.queue-panel input[type="checkbox"]')).toHaveCount(0);
+  expect(calls.filter(call => call.method === "POST")).toHaveLength(0); await expect(page.locator('.queue-panel .select-column input[type="checkbox"]')).toHaveCount(0);
   await page.keyboard.press("Control+k"); await expect(page.getByRole("dialog", { name: "Search operations" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Acknowledge selected alert" })).toHaveCount(0);
   await page.getByRole("searchbox", { name: "Search views and actions" }).fill("Fixture router");
@@ -147,15 +147,18 @@ test("metric revalidation retains compatible intent, not old readings or authori
   expect(reads().length).toBeGreaterThan(initial);
   expect(reads().at(-1)!.path).toContain("metric=telegraf_cpu_usage_idle&window=6h");
 
-  // A different revision invalidates intent even when the hash is unchanged.
+  // A different revision invalidates readings and refresh cadence. The shell's
+  // explicit time-window preference remains available for a new reviewed query.
   const beforeChange = reads().length;
   metrics.cursor = "3"; metrics.revision = 2;
   await refresh.click();
-  await expect(form.getByLabel("Time window")).toHaveValue("1h");
+  await expect(form.getByLabel("Time window")).toHaveValue("6h");
   await expect(form.getByLabel("Refresh")).toHaveValue("0");
   await expect(page.locator(".metric-chart")).toHaveCount(0);
   expect(reads()).toHaveLength(beforeChange);
 
+  // The new binding has no applied metric; review an explicit metric before Run.
+  await form.getByLabel("Metric", { exact: true }).fill("telegraf_cpu_usage_idle");
   await run.click();
   await expect(series).toHaveCount(5);
   const beforeDenial = reads().length;

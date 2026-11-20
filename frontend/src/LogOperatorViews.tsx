@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { dateLabel, request } from "./api";
 import type { LogEvent } from "./LogIntelligence";
 
@@ -22,16 +22,28 @@ export function sessionQuery(event: LogEvent) {
   return terms.length ? `${field("hostname", event.hostname)} AND ${field("source_id", event.source_id)} AND (${terms.join(" OR ")})` : null;
 }
 
-type TailSnapshot = { events: LogEvent[]; as_of: string; complete: boolean; overflow: boolean; limit: number; query: { q: string; hours: number; case_sensitive: boolean } };
+export type TailSnapshot = { events: LogEvent[]; as_of: string; complete: boolean; overflow: boolean; limit: number; query: { q: string; hours: number; case_sensitive: boolean } };
 export function validTailSnapshot(value: TailSnapshot, query: string, hours: number, caseSensitive: boolean) {
-  return value?.query?.q === query && value.query.hours === hours && value.query.case_sensitive === caseSensitive && value.limit === 100 && typeof value.overflow === "boolean" && typeof value.complete === "boolean" && Number.isFinite(Date.parse(value.as_of)) && Array.isArray(value.events) && value.events.length <= 100 && new Set(value.events.map(e => e.event_id)).size === value.events.length && value.events.every(e => typeof e.event_id === "string" && typeof e.message === "string" && !!e.structured_fields && Number.isFinite(Date.parse(e.timestamp)));
+  return value?.query?.q === query && value.query.hours === hours && value.query.case_sensitive === caseSensitive && value.limit === 100 && typeof value.overflow === "boolean" && typeof value.complete === "boolean" && Number.isFinite(Date.parse(value.as_of)) && Array.isArray(value.events) && value.events.length <= 100 && value.events.every(e => !!e && typeof e.event_id === "string" && !!e.event_id && typeof e.message === "string" && !!e.structured_fields && typeof e.structured_fields === "object" && !Array.isArray(e.structured_fields) && Number.isFinite(Date.parse(e.timestamp))) && new Set(value.events.map(e => e.event_id)).size === value.events.length;
 }
-export function useLogTail(root: string, enabled: boolean, parameters: string) {
+export function observedTailRate(previous: TailSnapshot | undefined, next: TailSnapshot) {
+  if (!previous || previous.query.q !== next.query.q || previous.query.hours !== next.query.hours || previous.query.case_sensitive !== next.query.case_sensitive) return undefined;
+  const seconds = (Date.parse(next.as_of) - Date.parse(previous.as_of)) / 1000;
+  if (!Number.isFinite(seconds) || seconds <= 0) return undefined;
+  const ids = new Set(previous.events.map(e => e.event_id));
+  return next.events.filter(e => !ids.has(e.event_id)).length / seconds;
+}
+export function useLogTail(root: string, enabled: boolean, parameters: string, options: { paused?: boolean; pauseOnCritical?: boolean; onCritical?: () => void } = {}) {
   const p = new URLSearchParams(parameters), query = p.get("q") || "", hours = Math.round((Date.parse(p.get("to") || "") - Date.parse(p.get("from") || "")) / 3600000), sensitive = p.get("case_sensitive") === "true";
   const key = `${root}:${query}:${hours}:${sensitive}`;
-  const [state, setState] = useState<{ key: string; data?: TailSnapshot; status: string }>({ key: "", status: "Stopped" });
+  const [state, setState] = useState<{ key: string; data?: TailSnapshot; status: string; rate?: number; error?: string }>({ key: "", status: "Stopped" });
+  const previous = useRef<{ key: string; data?: TailSnapshot }>({ key: "" });
+  const criticalIDs = useRef<{ key: string; ids: Set<string> }>({ key: "", ids: new Set() });
+  const { paused = false, pauseOnCritical = false, onCritical } = options;
   useEffect(() => {
-    if (!enabled || !Number.isInteger(hours) || hours < 1 || hours > 744) return;
+    if (!enabled || paused || !Number.isInteger(hours) || hours < 1 || hours > 744) return;
+    if (previous.current.key !== key) previous.current = { key };
+    if (criticalIDs.current.key !== key) criticalIDs.current = { key, ids: new Set() };
     let source: EventSource | null = null, timer: ReturnType<typeof setTimeout> | undefined, stopped = false, attempts = 0;
     function connect() {
       setState({ key, status: attempts ? "Reconnecting…" : "Connecting…" });
@@ -41,8 +53,26 @@ export function useLogTail(root: string, enabled: boolean, parameters: string) {
         try {
           const data: TailSnapshot = JSON.parse((event as MessageEvent).data);
           if (!validTailSnapshot(data, query, hours, sensitive)) throw new Error();
-          attempts = 0; setState({ key, data, status: "Streaming" });
+          const rate = observedTailRate(previous.current.data, data);
+          previous.current = { key, data };
+          const critical = data.events.filter(e => ["emergency", "alert", "critical"].includes(e.severity?.toLowerCase()));
+          const newCritical = critical.some(e => !criticalIDs.current.ids.has(e.event_id));
+          criticalIDs.current.ids = new Set(critical.map(e => e.event_id));
+          attempts = 0; setState({ key, data, rate, status: "Streaming" });
+          if (pauseOnCritical && newCritical) { source?.close(); onCritical?.(); }
         } catch { source?.close(); setState({ key, status: "Invalid stream evidence; run the query again." }); }
+      });
+      source.addEventListener("failure", event => {
+        if (stopped) return;
+        source?.close();
+        try {
+          const value = JSON.parse((event as MessageEvent).data);
+          if (typeof value.message !== "string" || typeof value.retryable !== "boolean" || !["access_changed", "log_query_unavailable"].includes(value.code)) throw new Error();
+          setState({ key, status: value.retryable ? "Disconnected · retrying" : "Access changed", error: value.message });
+          previous.current = { key };
+          if (value.retryable) timer = setTimeout(connect, Math.min(30000, 3000 * 2 ** Math.min(attempts++, 4)));
+          else stopped = true;
+        } catch { stopped = true; setState({ key, status: "Invalid stream failure evidence; reload the workspace." }); }
       });
       source.onerror = () => {
         source?.close(); if (stopped) return;
@@ -52,8 +82,8 @@ export function useLogTail(root: string, enabled: boolean, parameters: string) {
     }
     connect();
     return () => { stopped = true; source?.close(); clearTimeout(timer); };
-  }, [root, enabled, key, query, hours, sensitive]);
-  return enabled && state.key === key ? state : { key, status: "Stopped", data: undefined };
+  }, [root, enabled, paused, pauseOnCritical, onCritical, key, query, hours, sensitive]);
+  return enabled && state.key === key ? { ...state, status: paused ? "Paused" : state.status } : { key, status: "Stopped", data: undefined, rate: undefined, error: undefined };
 }
 
 type Patterns = { items: { id: string; template: string; application: string; count: number; rarity_bits: number; event_ids: string[]; timeline: number[] }[]; examined: number; complete: boolean; as_of: string; query: { q: string; from: string; to: string; as_of: string; case_sensitive: boolean }; method: string };

@@ -4,10 +4,10 @@ import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import { ErrorBoundary } from "./ErrorBoundary";
 
-// Apply the saved or system theme before the first React paint, including login.
+// Apply the saved theme before first paint; disconnected installations default to dark.
 let initialTheme: string | null = null;
 try { initialTheme = localStorage.getItem("aether-atlas:theme"); } catch { /* Browser setting unavailable. */ }
-const light = initialTheme === "light" || (initialTheme !== "dark" && matchMedia("(prefers-color-scheme: light)").matches);
+const light = initialTheme === "light";
 document.documentElement.classList.add(light ? "theme-light" : "theme-dark");
 document.querySelector('meta[name="theme-color"]')?.setAttribute("content", getComputedStyle(document.documentElement).getPropertyValue("--bg").trim());
 
