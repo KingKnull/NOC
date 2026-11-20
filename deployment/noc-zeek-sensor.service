@@ -1,0 +1,50 @@
+[Unit]
+Description=AETHER ATLAS Zeek sensor evidence agent (TEL-024)
+Documentation=file:///usr/share/doc/aether-atlas/ZEEK_SENSOR.md
+Wants=network-online.target
+After=network-online.target
+ConditionPathExists=/etc/aether-zeek-sensor/sensor.json
+
+[Service]
+Type=simple
+User=aether-zeek-sensor
+Group=aether-zeek-sensor
+StateDirectory=aether-zeek-sensor
+StateDirectoryMode=0700
+WorkingDirectory=/var/lib/aether-zeek-sensor
+ExecStart=/usr/lib/aether-zeek-sensor/noc-zeek-sensor run --config /etc/aether-zeek-sensor/sensor.json
+# The sensor exits non-zero rather than dropping a capture, so a transient
+# transport failure must not become an unnoted collection gap.
+Restart=on-failure
+RestartSec=30
+TimeoutStopSec=30
+KillMode=control-group
+UMask=0077
+Environment=GOMEMLIMIT=64MiB GOMAXPROCS=1
+LimitCORE=0
+NoNewPrivileges=yes
+# The sensor only reads the logs Zeek already wrote. It needs no packet capture
+# capability of its own: an agent able to sniff could see more than its
+# enrollment declared, and an agent able to run Zeek could change what the
+# reviewed script set produced.
+CapabilityBoundingSet=
+AmbientCapabilities=
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=read-only
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+ReadWritePaths=/var/lib/aether-zeek-sensor
+# The Zeek log directory is the one place the sensor reads from; it is mounted
+# read-only so a capture can never alter the record it reports.
+
+[Install]
+WantedBy=multi-user.target

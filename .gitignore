@@ -11,3 +11,5 @@ bin/
 coverage/
 artifacts/
 __pycache__/
+# Local go build output written by `cd backend && go build ./cmd/...`.
+backend/noc-*

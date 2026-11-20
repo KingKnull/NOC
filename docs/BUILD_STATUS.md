@@ -1,5 +1,34 @@
 # AETHER ATLAS implementation and verification status
 
+17 November 2026 (p) — TEL-024 M5 IMPLEMENTED: the sensor agent. `cmd/noc-zeek-sensor`
+reads the connection records a Zeek deployment already wrote and submits them as
+one signed observation. It does not run Zeek, decode packets or interpret anything:
+the reviewed script set produced the records and the platform decides what they
+mean. That split is the point — an agent able to run Zeek could change what the
+script set produced, and an agent able to sniff could see more than its enrollment
+declared, so the unit runs it unprivileged with an empty capability set and the log
+directory read-only. The capture rules mirror the osquery agent's because the same
+mistakes are available: only in-window records are evidence (a session from another
+hour would silently widen the claimed vantage point); a repeated UID inside one
+window is one session with cumulative counters, and a counter that goes backwards
+is a continuity break excluded rather than summed; Zeek's `-` means unavailable and
+is **never read as zero**, because zero would understate the flow; every exclusion
+is counted by reason and the observation marked `truncated`, which the platform
+then excludes from correlation; loss is always `unknown`, because a file-reading
+sensor did not see the interface and reporting zero would be a measurement it never
+made; and a missing log is an error, never an empty observation, since an empty
+observation would read as an hour of no traffic. Key handling was extracted into
+`agentproof.WriteNewKey`/`LoadKeyFile` so the two binaries cannot disagree about
+what an acceptable key file is. Verification: `zeekintel` 21/21 (five new capture
+cases), the sensor binary 5/5 (configuration refusal matrix, real log lines with
+three exclusion categories, missing log as an error, a sensor-domain envelope that
+the osquery verifier refuses, and a payload whose run reports unknown loss),
+`make sensor SENSOR_VERSION=0.1.0` producing a stamped binary that generates a
+`0600` key and refuses to replace it, `go vet`/`gofmt` clean, and the full
+`go test ./...` at **30 packages ok** with only the four known environmental
+sentinel/fixture and superuser-lab admission failures. Contract unchanged (no new
+routes). Still open: installed sensor evidence from a real deployment.
+
 17 November 2026 (o) — TEL-024 M4 IMPLEMENTED: cross-sensor correlation (ADR-045).
 `GET /zeek/correlation` correlates retained observations across the sensors that
 reported, optionally narrowed by deployment and an overlapping capture window

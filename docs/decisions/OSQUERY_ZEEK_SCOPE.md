@@ -387,5 +387,40 @@ guessing, cross-deployment coverage), platform correlation 2/2 including two rea
 sensors' retained evidence and a truncated observation contributing nothing, and
 the contract at 289 schemas / 237 paths / 274 operations with no unresolved refs.
 
-Still open for TEL-024: a sensor-side capture agent for a live Zeek deployment
-and installed sensor evidence from a real sensor.
+#### The sensor agent (TEL-024 M5, 17 November 2026)
+
+`cmd/noc-zeek-sensor` reads the connection records a Zeek deployment **already
+wrote**. It does not run Zeek, decode packets or interpret anything: the reviewed
+script set produced the records, and the platform decides what they mean. That
+split is the point — an agent able to run Zeek could change what the script set
+produced, and an agent able to sniff could see more than its enrollment declared.
+The systemd unit therefore runs it unprivileged with an empty capability set and
+only the log directory readable.
+
+The capture rules mirror the osquery agent's, because the same three mistakes are
+available:
+
+- **Only in-window records are evidence.** A session from another hour would
+  silently widen what the sensor claims to have seen, so it is excluded by name.
+- **A repeated UID inside one window is one session.** Counters are cumulative and
+  the later record wins; a counter that goes backwards is a continuity break and is
+  excluded rather than summed.
+- **Unavailable is not zero.** Zeek writes `-` when a counter is unavailable. That
+  is a refusal, not a zero, because zero would understate the flow.
+- **Every exclusion is counted by reason and the observation is marked
+  `truncated`.** The platform then excludes a truncated observation from
+  correlation, because a known-incomplete session list would understate how many
+  sensors saw a flow.
+- **Loss is `unknown`, always.** The sensor reads files; it did not see the
+  interface, so it cannot measure drops. Reporting zero would be a measurement it
+  never made.
+- **A missing log is an error, never an empty capture.** An empty observation would
+  read as an hour of no traffic.
+
+Verified: `zeekintel` 21/21 (five new capture cases), the sensor binary 5/5
+(configuration refusals, real log lines with three exclusion categories, a missing
+log as an error, a sensor-domain envelope that the osquery verifier refuses, and a
+payload whose run reports unknown loss), and `make sensor SENSOR_VERSION=0.1.0`
+producing a stamped binary that generates a `0600` key and refuses to replace it.
+
+Still open for TEL-024: installed sensor evidence from a real sensor deployment.

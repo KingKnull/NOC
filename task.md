@@ -1,5 +1,16 @@
 # AETHER ATLAS — project task status
 
+## TEL-024 M5 — the Zeek sensor agent — 17 November 2026
+
+| Field | Current record |
+| --- | --- |
+| Implementation | `IMPLEMENTED` — `backend/cmd/noc-zeek-sensor` reads the connection records a Zeek deployment already wrote and submits one signed observation. Commands: `version`, `generate-key`, `check-config`, `capture`, `submit`, `run`. It never runs Zeek, decodes packets or interprets records; the reviewed script set produced them and the platform decides what they mean. Only in-window records are evidence, a repeated UID inside one window is one session with cumulative counters (a decreasing counter is a continuity break, excluded not summed), Zeek's `-` is unavailable and never read as zero, every exclusion is counted by reason with the observation marked `truncated` (which the platform then excludes from correlation), loss is always `unknown` because a file-reading sensor did not see the interface, and a missing log is an error rather than an empty observation. Packaging: `make sensor SENSOR_VERSION=…` and `deployment/noc-zeek-sensor.service`, unprivileged with an empty capability set and the log directory read-only. Key handling is shared with the osquery agent via `agentproof.WriteNewKey`/`LoadKeyFile`. |
+| Verification | `PASSED` for `go test ./cmd/noc-zeek-sensor/` (5/5: configuration refusal matrix, real log lines with three exclusion categories, missing-log-is-an-error, sensor-domain envelope refused by the osquery verifier with a payload whose run reports unknown loss, generate-key/usage edges), `go test ./internal/zeekintel/` (21/21 including five capture cases), `go test ./internal/agentproof/` (10/10 including the two new key-file cases), a real stamped binary (`make sensor SENSOR_VERSION=0.1.0`) generating a `0600` key and refusing to replace it, `gofmt`/`go vet` clean, and the full `go test ./...` at **30 packages ok**. `PARTIAL` overall: the same four pre-existing environmental sentinel/superuser-lab admission failures reproduce on the base commit |
+| Qualification | `UNQUALIFIED` — no installed evidence from a real sensor deployment. A refused submission never implies a sensor saw nothing; a truncated observation is excluded from correlation rather than treated as a complete hour |
+| Blocker | `NONE` for the sensor agent; installed evidence from a real deployment remains open |
+| Evidence | [ADR-045](docs/decisions/OSQUERY_ZEEK_SCOPE.md), [Build status](docs/BUILD_STATUS.md), [Sensor guide](docs/ZEEK_SENSOR.md), `backend/cmd/noc-zeek-sensor/`, `backend/internal/zeekintel/capture.go`, `backend/internal/agentproof/keyfile.go`, `deployment/noc-zeek-sensor.service` |
+| Next action | Collect installed evidence from a real Zeek deployment; TEL-024 stays **partial** until a real sensor delivers a capture through this path |
+
 ## TEL-024 M4 — cross-sensor correlation — 17 November 2026
 
 | Field | Current record |
