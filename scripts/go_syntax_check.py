@@ -2,7 +2,14 @@
 """Advisory Go syntax check (the sandbox has no Go toolchain).
 
 This is NOT a substitute for `go build`/`go vet`; it parses each file with the
-tree-sitter Go grammar and reports ERROR/MISSING nodes. Run it from anywhere:
+tree-sitter Go grammar and reports ERROR/MISSING nodes.
+
+Known blind spot, confirmed by a CI round trip: tree-sitter accepts a composite
+literal written with a bare type name in an if/for/switch header
+(`if _, err := T{}.Call(); err != nil`), which Go rejects with "expected boolean
+expression". Parenthesize such literals. A textual rule for this was tried and
+discarded -- it could not separate it from legal `if x == T{}.f` and produced
+hundreds of false positives, which is worse than an honest gap. Run it from anywhere:
 
     python3 scripts/go_syntax_check.py backend/internal/logintel
 """

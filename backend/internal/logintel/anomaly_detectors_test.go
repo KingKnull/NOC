@@ -35,7 +35,7 @@ func TestVolumeDetectorSpikeAndQuiet(t *testing.T) {
 	now := time.Date(2026, 1, 2, 12, 0, 0, 0, time.UTC)
 	from := now.Add(-60 * time.Minute)
 	steady := fixtureEvents(now, "host1", 55, 5, "system", "heartbeat", "success")
-	if _, err := volumeDetector{}.Detect(context.Background(), AnomalyInput{Config: baseConfig(TypeVolume), Events: steady, From: from, To: now, Now: now}); err != nil {
+	if _, err := (volumeDetector{}).Detect(context.Background(), AnomalyInput{Config: baseConfig(TypeVolume), Events: steady, From: from, To: now, Now: now}); err != nil {
 		t.Fatal(err)
 	}
 	quiet, _ := volumeDetector{}.Detect(context.Background(), AnomalyInput{Config: baseConfig(TypeVolume), Events: steady, From: from, To: now, Now: now})
