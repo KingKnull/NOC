@@ -319,3 +319,64 @@ test("flow exporter lookup distinguishes pending, denied, failed and completed e
   }
   await expect(panel.getByRole("status")).toHaveText("No IPFIX exporters match this permitted connector search.");
 });
+
+test("runbook reads distinguish pending, failed, filtered-empty and empty library", async ({ page }) => {
+  await fixture(page);
+  let release!: () => void;
+  const hold = new Promise<void>(resolve => { release = resolve; });
+  let denied = true;
+  await page.route(`**/workspaces/${ws}/runbooks?**`, async route => {
+    await hold;
+    return route.fulfill(denied ? { status: 403, json: { message: "Fixture guidance lookup denied" } } : { json: { items: [] } });
+  });
+  await page.goto(`/?workspace=${ws}&view=runbooks&q=missing`);
+  const library = page.getByRole("region", { name: "Runbook library" });
+  await expect(library.getByRole("status")).toHaveText("Reading runbooks…");
+  await expect(library).not.toContainText(/no (matching )?runbooks/i);
+  release();
+  await expect(library.getByRole("alert")).toContainText("Fixture guidance lookup denied");
+  await expect(library).not.toContainText(/no (matching )?runbooks/i);
+  denied = false;
+  await library.getByRole("button", { name: "Retry runbooks" }).click();
+  await expect(library.getByRole("status")).toContainText("No matching runbooks");
+  await library.getByRole("button", { name: "Clear search" }).click();
+  await expect(library.getByRole("status")).toContainText("No runbooks in your permitted library");
+});
+
+test("runbook card and history preserve page, search, version and focus", async ({ page }) => {
+  await fixture(page);
+  const rows = Array.from({ length: 201 }, (_, n) => ({ id: id(4000+n), name: `Transit procedure ${n+1}`, site: "Core", owner: "Fixture lead", version: 7, summary: "Fixture guidance", content: "Fixture reviewed procedure" }));
+  await page.route(`**/workspaces/${ws}/runbooks?**`, route => {
+    const params = new URL(route.request().url()).searchParams;
+    const matching = rows.filter(row => row.name.includes(params.get("q") || ""));
+    const start = matching.findIndex(row => row.id === params.get("cursor")) + 1;
+    const items = matching.slice(start, start + Number(params.get("limit")));
+    return route.fulfill({ json: { items, next_cursor: start + items.length < matching.length ? items.at(-1)!.id : "" } });
+  });
+  const last = rows[200];
+  await page.route(`**/workspaces/${ws}/runbooks/${last.id}`, route => route.fulfill({ json: last }));
+  await page.goto(`/?workspace=${ws}&view=runbooks`);
+  const library = page.getByRole("region", { name: "Runbook library" });
+  const search = library.getByLabel("Search runbooks");
+  await search.fill("Transit");
+  const pager = library.getByRole("navigation", { name: "Record pagination" });
+  await expect(pager).toContainText("Page 1 · 200 records");
+  await pager.getByRole("button", { name: "Next" }).click();
+  await expect(pager).toContainText("Page 2 · 1 record");
+  const pageURL = page.url();
+  const card = library.getByRole("button", { name: /Transit procedure 201/ });
+  const modal = page.getByRole("dialog", { name: last.name });
+  for (const close of ["button", "history"]) {
+    await card.click();
+    await expect(modal).toContainText("Version 7");
+    await expect(modal).toContainText(last.content);
+    if (close === "button") await modal.getByRole("button", { name: "Close dialog" }).click();
+    else await page.goBack();
+    await expect(modal).toHaveCount(0);
+    await expect(page).toHaveURL(pageURL);
+    await expect(card).toBeFocused();
+    await expect(search).toHaveValue("Transit");
+  }
+  await pager.getByRole("button", { name: "Previous" }).click();
+  await expect(pager).toContainText("Page 1 · 200 records");
+});
