@@ -242,3 +242,61 @@ func TestGenerateKeyAndUsage(t *testing.T) {
 		t.Fatalf("version output: %s", out.String())
 	}
 }
+
+func TestSelfTestReportsTheLocalPathAndNeverSubmits(t *testing.T) {
+	dir := t.TempDir()
+	keyPath := filepath.Join(dir, "sensor.key")
+	var out, diagnostics bytes.Buffer
+	if code := run([]string{"generate-key", "--out", keyPath}, &out, &diagnostics); code != 0 {
+		t.Fatal(diagnostics.String())
+	}
+	config := validConfig(t)
+	config.PrivateKeyFile = keyPath
+	configPath := filepath.Join(dir, "sensor.json")
+	raw, _ := json.Marshal(config)
+	if err := os.WriteFile(configPath, raw, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
+	diagnostics.Reset()
+	// No server is running: the self-test must still pass, because it submits
+	// nothing. A self-test that needed the platform would confound transport with
+	// local correctness.
+	if code := run([]string{"selftest", "--config", configPath}, &out, &diagnostics); code != 0 {
+		t.Fatalf("selftest must pass without a server: %d %s", code, diagnostics.String())
+	}
+	var evidence map[string]any
+	if err := json.Unmarshal(out.Bytes(), &evidence); err != nil {
+		t.Fatal(err)
+	}
+	if evidence["binary"] != "noc-zeek-sensor" || evidence["failed"].(float64) != 0 {
+		t.Fatalf("record: %v", evidence)
+	}
+	names := map[string]bool{}
+	for _, raw := range evidence["checks"].([]any) {
+		check := raw.(map[string]any)
+		names[check["name"].(string)] = check["pass"].(bool)
+	}
+	for _, want := range []string{"configuration", "key", "capture", "envelope"} {
+		if pass, ok := names[want]; !ok || !pass {
+			t.Fatalf("%s must pass: %v", want, names)
+		}
+	}
+	// The record proves the local path only.
+	proves := evidence["proves"].([]any)
+	for _, raw := range proves {
+		if strings.Contains(strings.ToLower(raw.(string)), "accepted") {
+			t.Fatalf("a self-test must not claim acceptance: %v", proves)
+		}
+	}
+	// A missing log is a real local failure.
+	config.LogPath = filepath.Join(dir, "absent.log")
+	raw, _ = json.Marshal(config)
+	if err := os.WriteFile(configPath, raw, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
+	if code := run([]string{"selftest", "--config", configPath}, &out, &diagnostics); code != 1 {
+		t.Fatal("a missing log must fail the self-test")
+	}
+}

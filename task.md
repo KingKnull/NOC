@@ -1,5 +1,16 @@
 # AETHER ATLAS — project task status
 
+## TEL-023 / TEL-024 — installed-evidence harness — 17 November 2026
+
+| Field | Current record |
+| --- | --- |
+| Implementation | `selftest` on both `cmd/noc-osquery-agent` and `cmd/noc-zeek-sensor`, emitting one digest-sealed `agentproof.Evidence` record covering configuration, key, capture and envelope sealing/verification. Scope is bounded by fixed `proves`/`does_not_prove` text (never operator-supplied), the digest covers every field so an edited check invalidates the record, and `selftest` submits nothing. `docs/INSTALLED_EVIDENCE.md` is the runbook that pairs a self-test record with the server's own answers to produce real installed evidence, and states what each artefact does and does not prove. |
+| Verification | `PASSED` for the self-test cases in both binaries (including "a self-test must not claim acceptance", "a world-readable key fails the self-test" and "a missing log is a real local failure"), `go test ./internal/agentproof/` (12/12 with two new digest-immutability cases), `gofmt`/`go vet` clean, and the full `go test ./...` at **30 packages ok**. |
+| Qualification | `UNQUALIFIED` — a self-test proves the local path only. Enrollment, acceptance and completeness exist only server-side, and the record states so in its own scope fields |
+| Blocker | `NONE`; the harness exists and the runbook is written. What is outstanding is an operator running it on a real host and a real sensor deployment |
+| Evidence | [ADR-045](docs/decisions/OSQUERY_ZEEK_SCOPE.md), [Installed evidence runbook](docs/INSTALLED_EVIDENCE.md), `backend/internal/agentproof/selftest.go`, `backend/cmd/noc-osquery-agent/main.go`, `backend/cmd/noc-zeek-sensor/main.go` |
+| Next action | Run `docs/INSTALLED_EVIDENCE.md` on a real osquery host and a real Zeek sensor, then file the result and set Qualification to exactly the scope it supports |
+
 ## TEL-024 M5 — the Zeek sensor agent — 17 November 2026
 
 | Field | Current record |

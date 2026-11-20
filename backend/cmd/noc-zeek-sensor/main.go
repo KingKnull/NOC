@@ -243,6 +243,69 @@ func newClient() *http.Client {
 		TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS13}, MaxIdleConnsPerHost: 2}}
 }
 
+// selfTest exercises the whole local path and reports one sealed record. It
+// never submits: a self-test that submitted would turn a diagnostic into an
+// evidence claim, and enrollment is the operator's explicit act.
+func selfTest(config Config, out io.Writer) int {
+	evidence := agentproof.NewEvidence("noc-zeek-sensor", buildVersion, runtime.GOOS, runtime.GOARCH, time.Now())
+	check := func(name string, err error, detail string) {
+		evidence.Checks = append(evidence.Checks, agentproof.Check{Name: name, Pass: err == nil, Detail: detail})
+	}
+	check("configuration", config.Validate(), "deployment, script hash and visibility paths are declared")
+	key, keyErr := agentproof.LoadKeyFile(config.PrivateKeyFile)
+	check("key", keyErr, "the private key loads and is owner-only")
+	result := zeekintel.Capture{}
+	var captureErr error
+	if keyErr == nil {
+		result, captureErr = capture(config, 1, false)
+	}
+	// An unreadable log is a real failure here, unlike a failing osqueryi in the
+	// capture test: the sensor has nothing to report at all, which is a broken
+	// installation rather than an honest report about a broken one.
+	check("capture", captureErr, "the declared log path yields an interpretable observation")
+	sealed := false
+	if keyErr == nil && captureErr == nil {
+		payload, err := json.Marshal(struct {
+			Run         zeekintel.RunProposal `json:"run"`
+			Observation zeekintel.Observation `json:"observation"`
+		}{Run: zeekintel.RunProposal{SensorKey: config.SensorKey, RunKey: result.Observation.RunKey,
+			Deployment: config.Deployment, EngineVersion: "9.0.1", ScriptHash: config.ScriptHash,
+			WindowFrom: result.Observation.WindowFrom, WindowTo: result.Observation.WindowTo,
+			ObservedAt: result.Observation.ObservedAt, Packets: zeekintel.Packets{State: "unknown"},
+			Paths: config.Paths, Reason: "Self-test"}, Observation: result.Observation})
+		if err == nil {
+			nonce, nonceErr := agentproof.NewNonce(rand.Read)
+			if nonceErr == nil {
+				envelope, sealErr := agentproof.Seal(agentproof.DomainZeek, config.SensorKey, config.KeyID,
+					config.Deployment, zeekintel.ScriptSetRevision(config.ScriptHash), config.ScriptHash,
+					1, nonce, time.Now().UTC(), 120*time.Second, payload, key)
+				if sealErr == nil {
+					raw, _ := json.Marshal(envelope)
+					_, verifyErr := agentproof.Verify(agentproof.DomainZeek, raw, agentproof.Key{
+						HostKey: config.SensorKey, KeyID: config.KeyID,
+						Public: key.Public().(ed25519.PublicKey)}, time.Now().UTC(), false)
+					sealed = verifyErr == nil
+				}
+			}
+		}
+	}
+	var sealErr error
+	if !sealed {
+		sealErr = errors.New("the envelope did not seal and verify with this key")
+	}
+	check("envelope", sealErr, "a sensor-domain envelope seals and verifies with this key")
+	sealedrecord, err := evidence.Sealed()
+	if err != nil {
+		fmt.Fprintf(out, "sensor_selftest_invalid: %v\n", err)
+		return 1
+	}
+	_ = json.NewEncoder(out).Encode(sealedrecord)
+	if sealedrecord.Failed > 0 {
+		return 1
+	}
+	return 0
+}
+
 func main() { os.Exit(run(os.Args[1:], os.Stdout, os.Stderr)) }
 
 func run(args []string, out, diagnostics io.Writer) int {
@@ -255,12 +318,12 @@ func run(args []string, out, diagnostics io.Writer) int {
 		return 0
 	}
 	if len(args) == 0 {
-		fmt.Fprintln(diagnostics, "usage: noc-zeek-sensor version | generate-key --out PATH | check-config --config PATH | capture --config PATH | submit --config PATH --sequence N | run --config PATH [--sequence N]")
+		fmt.Fprintln(diagnostics, "usage: noc-zeek-sensor version | generate-key --out PATH | check-config --config PATH | capture --config PATH | selftest --config PATH | submit --config PATH --sequence N | run --config PATH [--sequence N]")
 		return 2
 	}
 	command := args[0]
 	switch command {
-	case "generate-key", "check-config", "capture", "submit", "run":
+	case "generate-key", "check-config", "capture", "selftest", "submit", "run":
 	default:
 		fmt.Fprintln(diagnostics, "sensor_command_invalid")
 		return 2
@@ -306,6 +369,8 @@ func run(args []string, out, diagnostics io.Writer) int {
 			"sensor_key": config.SensorKey, "key_id": config.KeyID, "deployment": config.Deployment,
 			"script_hash": config.ScriptHash, "paths": len(config.Paths), "valid": true})
 		return 0
+	case "selftest":
+		return selfTest(config, out)
 	case "capture":
 		result, err := capture(config, 1, false)
 		if err != nil {
