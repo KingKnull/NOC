@@ -2,7 +2,7 @@
 
 Updated: 20 November 2026. This is a navigation and continuity index, not a second implementation registry or a production certification. Read current source and the evidence relevant to the active task; historical summaries can lag ongoing development.
 
-20 November topology: [NET-004 parallel-link regression](reports/TOPOLOGY-INTEGRATION.md#parallel-links-regression--20-november-2026) verified at the Go package boundary. Installed API-to-graph verification of this correction remains open.
+20 November topology: [NET-004 parallel-link regression](reports/TOPOLOGY-INTEGRATION.md#parallel-links-regression--20-november-2026) verified at the Go package boundary and through the HTTPS API on disposable PostgreSQL 17.12, including exact peer ordinals and site isolation. Native-device and production qualification remain open.
 
 20 November explorer: [Log Intelligence refinement](reports/LOG-EXPLORER-REFINEMENT.md)
 is IMPLEMENTED/PASSED for the existing React/Vite visual scope. Type/build,
