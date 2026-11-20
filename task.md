@@ -19,6 +19,10 @@ The merged test subsequently passed once normally and three times under race det
 | Evidence | [Report](docs/reports/LOG-EXPLORER-REFINEMENT.md), [plan](docs/plans/LOG-EXPLORER-REFINEMENT.md), [final source/results/captures](artifacts/verification/log-explorer-20261120/summary.json); Node 24.16.0 / Chrome 157.0.8103.78 / disposable preview 9361. Shared changes and concurrent HEAD advancement preserved. No backend/schema/migration/dependency/deployment change. |
 | Next action | Independently review the refined explorer with representative permitted installed logs when authorized; unrelated roadmap work is not activated. |
 
+## TEL-021 follow-up — audit visibility — 20 November 2026
+
+The audit table now shows the recorded detector rejection reason and original sample timestamp separately from the audit record time. Only `condition.evidence_rejected` rows render these two fields; absent or malformed values do not fall back to the audit clock. This uses the existing workspace-authorized audit response, with no new read path or changes to detection state. TypeScript and all 294 frontend component tests passed (zero skips), including the new fixtures in `frontend/tests/metric-rejection-audit.test.mjs`. This verifies rendering, not installed browser acceptance or producer/store restart behavior; TEL-021 remains partial.
+
 ## TEL-021 — duplicate, delayed and out-of-order telemetry — 17 November 2026
 
 | Field | Current record |

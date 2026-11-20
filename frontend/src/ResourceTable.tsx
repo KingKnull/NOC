@@ -69,6 +69,16 @@ export function QueueDeadline({ row }: { row: Entity }) {
   );
 }
 
+function MetricRejectionSummary({ row }: { row: Entity }) {
+  if (row.action !== "condition.evidence_rejected") return null;
+  const data = row.data && typeof row.data === "object" && !Array.isArray(row.data)
+    ? row.data as Record<string, unknown> : {};
+  const reason = typeof data.reason === "string" && data.reason.trim() ? data.reason : "not recorded";
+  const at = typeof data.sampled_at === "string" && Number.isFinite(Date.parse(data.sampled_at))
+    ? data.sampled_at : "not recorded";
+  return <span className="cell-secondary">Rejection reason: <bdi>{reason}</bdi> · Sample time: <bdi dir="ltr">{at}</bdi></span>;
+}
+
 export function ResourceTable({
   kind,
   rows,
@@ -161,6 +171,7 @@ export function ResourceTable({
                     </small>
                   </span>
                 </button>
+                {kind === "audit" && <MetricRejectionSummary row={row} />}
                 {alerts && <span className="cell-secondary">{String(row.origin || row.detection_clock || "Detection source not recorded")}</span>}
               </td>
               <td>
