@@ -1,5 +1,7 @@
 # AETHER ATLAS implementation and verification status
 
+20 November 2026 — **Investigation evidence window (NOC-10, partial).** New `frontend/src/evidenceWindow.ts` keeps a bounded window intent (relative or absolute) per authorized workspace and tool in memory only, never in the URL. Malformed or over-long intent is rejected, not defaulted. Carrying an absolute interval into the relative-only flow tool is reported as unsupported with the nearest supported range and is not applied, so the tools are never presented as equivalent. Flows remember the chosen range and show evaluated UTC bounds; logs seed from a carried window and display the applied UTC bounds beside the result. Frontend tests passed (312, zero skipped) with seven new cases, three mutation-checked; TypeScript and Vite build passed; integration 450 tests OK (185 skipped). No browser case executed because browser downloads are blocked here; the metric handoff and a full log-range round trip are not done. No API, schema or dependency change.
+
 20 November 2026 — **Independent operational status labels (NOC-09).** All 303 frontend tests, typecheck/production build and six targeted Chromium tests passed. Dark/light fixtures checked critical, major, warning, unknown and maintenance badge contrast; queue and inspector retained severity after recovery. A warning-only wallboard group had no critical styling. Complete visible queue-row counts at both NOC-08 viewports were unchanged. Stale and conflicting topology regressions passed. No backend, schema or dependency changes; no installed-data or full WCAG qualification.
 
 20 November 2026 — **Flow investigation refresh identity (NOC-11).** `frontend/src/FlowInvestigation.tsx` now separates reading identity from the refresh attempt, so a 30-second poll or manual refresh revalidates in place instead of unmounting evidence and open receipt disclosures. Retained readings are labelled stale and explicitly not current after a failed refresh; a failure with no evidence reports unavailability instead of an empty-looking result; identity changes still clear prior evidence. Frontend tests passed (302, zero skipped) with two new regressions, TypeScript and Vite production build passed, integration suite 450 tests OK (185 skipped). No browser case executed because browser downloads are blocked here; installed telemetry and operator acceptance not run. No API, schema, auth or validation change.
@@ -95,6 +97,53 @@ subtests pass on current master, three consecutive runs.
 
 
 20 November 2026 — **Metric query continuity (NOC-03).** On base `a361de4`, frontend tests passed (300, zero skipped), TypeScript and Vite production build passed, and two targeted metric explorer Playwright cases passed against the production bundle in Chromium 153 with fixture API responses. No new runtime dependency, backend change or installed-data qualification.
+
+20 November 2026 (ab) — `/summary` COUNTED OPEN INCIDENTS AS CLOSED, AND ONLY ON
+POSTGRESQL. `SummaryCounts` has two branches: SQL for a deployed instance and a
+memory path for tests. They disagreed about the same retained row, and the SQL
+one — the only branch a real deployment executes — was wrong twice.
+
+`data->>'state' NOT IN ('resolved','closed')` is unknown, not true, when `state`
+is absent, so a state-less incident was **excluded** and reported as closed.
+Nothing else in the system reads it that way: the memory branch of the same
+function treats it as open, `ArchiveReadiness` already used
+`coalesce(data->>'state','open')`, the workspace-lifecycle constraint in
+migration 006 uses the same coalesce, and the `/summary` completeness guard
+fails when a row is unclassified. The second defect was the acknowledgement
+predicate: `data->>'acknowledged'='false'` only matches a *string*, so an alert
+carrying the JSON boolean `false` — which is what the callback path writes —
+counted as acknowledged.
+
+Both are reproduced with the exact predicates and Postgres `->>` text semantics
+(the distinction matters: an emulation that preserves JSON types gives the wrong
+answer for the boolean case):
+
+```
+incidents  old NOT IN = 2   fixed coalesce = 4   (want 4)
+alerts     old ='false' = 2   fixed <>'true'  = 3   (want 3)
+```
+
+The row shapes are not invented. `recovery/physical_backup_live_test.go` and
+`platform/preservation_live_test.go` both insert incidents with a summary and no
+state, so this is the shape a restored or physically-held original actually has.
+
+Both branches now share one predicate each, and two tests pin it:
+`TestSummaryCountsTreatsMissingIncidentStateAsOpen` and
+`TestSummaryCountsTreatsNonTrueAcknowledgementAsUnacknowledged` drive the memory
+branch and are honest about their limit — they pass on the pre-fix code for the
+incident case, because that branch was already right, and fail on it for the
+acknowledgement case (`unacknowledged_alerts = 1, want 3`), which is recorded
+rather than glossed. The SQL branch is covered by
+`TestSummaryCountsLivePGXAgreesWithRetainedRowSemantics` against a disposable
+database, which **skipped here** (no PostgreSQL on this runner) and therefore is
+written, compiled and unexecuted.
+
+Also fixed: four files failed `gofmt -l` on master before this change
+(`logintel/anomaly_detectors{,_test}.go`, `logintel/anomaly_stats{,_test}.go`)
+plus `platform/logs_anomaly_pipeline.go`. Whitespace alignment only, no semantic
+change; the whole backend is now `gofmt -l` clean. Verified afterwards with
+`go vet ./...` clean and `go test -count=1 ./internal/logintel/ ./internal/platform/`
+passing (204s). CI remains billing-blocked, so none of this is a CI result.
 
 20 November 2026 (aa) — TWO FILE-INTEGRITY SUBTESTS COULD NOT PASS IN THE
 AUTHORING SANDBOX, AND THE CAUSE RECORDED WAS THE CLOCK, NOT THE CODE.
