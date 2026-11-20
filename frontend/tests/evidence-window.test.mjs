@@ -4,9 +4,11 @@ import { loadUI } from "./support/load-ui.mjs";
 const {
   RELATIVE_WINDOWS, MAX_WINDOW_MS, boundsLabel, carryIntent, describeSpan,
   intentBounds, isRelativeWindow, recallIntent, rememberIntent, validIntent,
+  metricWindowFields, intentFromFields, portableIntent, carryNotice, LOG_MAX_WINDOW_MS,
 } = await loadUI(`export {
   RELATIVE_WINDOWS, MAX_WINDOW_MS, boundsLabel, carryIntent, describeSpan,
   intentBounds, isRelativeWindow, recallIntent, rememberIntent, validIntent,
+  metricWindowFields, intentFromFields, portableIntent, carryNotice, LOG_MAX_WINDOW_MS,
 } from './src/evidenceWindow';`);
 
 const NOW = Date.parse("2026-11-20T12:00:00Z");
@@ -111,4 +113,71 @@ test("the displayed bounds are the ones actually evaluated", () => {
   const applied = { kind: "absolute", from: "2026-11-20T10:00:00Z", to: "2026-11-20T11:00:00Z" };
   assert.equal(carryIntent(applied, "logs", NOW).state, "applied");
   assert.equal(carryIntent(applied, "flows", NOW).state, "unsupported");
+});
+
+test("a window carries into the metric tool in both of its forms", () => {
+  // Metrics can express a relative window directly.
+  assert.deepEqual(metricWindowFields({ kind: "relative", window: "6h" }, NOW),
+    { window: "6h", start: "", end: "" });
+  // And an absolute interval as a custom range, exactly as requested.
+  const applied = { kind: "absolute", from: "2026-11-20T10:00:00Z", to: "2026-11-20T11:00:00Z" };
+  assert.deepEqual(metricWindowFields(applied, NOW),
+    { window: "custom", start: applied.from, end: applied.to });
+  // The metric control holds up to 24h, matching the contract; a longer span is
+  // already rejected by validIntent, so nothing approximates it here.
+  // Exactly 24 hours is the maximum and is accepted; one second more is not.
+  assert.ok(validIntent({ kind: "absolute", from: "2026-11-01T00:00:00Z", to: "2026-11-02T00:00:00Z" }));
+  assert.equal(validIntent({ kind: "absolute", from: "2026-11-01T00:00:00Z", to: "2026-11-02T00:00:01Z" }), null);
+  // A 24h absolute interval is still expressible exactly.
+  const day = { kind: "absolute", from: "2026-11-19T12:00:00Z", to: "2026-11-20T12:00:00Z" };
+  assert.deepEqual(metricWindowFields(day, NOW), { window: "custom", start: day.from, end: day.to });
+  assert.equal(metricWindowFields(null, NOW), null);
+});
+test("a tool's own applied fields read back into the same intent", () => {
+  // Round trip: what the operator applied is what gets remembered.
+  assert.deepEqual(intentFromFields("1h", "", ""), { kind: "relative", window: "1h" });
+  const applied = intentFromFields("custom", "2026-11-20T10:00:00Z", "2026-11-20T11:00:00Z");
+  assert.deepEqual(applied, { kind: "absolute", from: "2026-11-20T10:00:00Z", to: "2026-11-20T11:00:00Z" });
+  // A malformed custom range is not remembered as evidence.
+  assert.equal(intentFromFields("custom", "", ""), null);
+  assert.equal(intentFromFields("custom", "2026-11-20T11:00:00Z", "2026-11-20T10:00:00Z"), null);
+  assert.equal(intentFromFields("2h", "", ""), null);
+  // Every metric range the control offers is expressible as intent.
+  for (const window of RELATIVE_WINDOWS) assert.deepEqual(intentFromFields(window, "", ""), { kind: "relative", window });
+});
+
+test("a log interval longer than the investigation window is not carried as comparable", () => {
+  // Logs legitimately search up to 31 days; the window contract is bounded at 24h.
+  const week = { kind: "absolute", from: "2026-11-13T12:00:00Z", to: "2026-11-20T12:00:00Z" };
+  // It is a real interval for the log tool, which searches up to 31 days...
+  assert.ok(validIntent(week, LOG_MAX_WINDOW_MS));
+  assert.equal(validIntent(week), null);
+  // ...but it is not portable to flows or metrics.
+  assert.equal(portableIntent(week), null);
+  assert.match(carryNotice(week, "flows"), /longer than flows accepts/);
+  assert.match(carryNotice(week, "flows"), /168h/);
+  // A 24h interval is portable and produces no notice.
+  const day = { kind: "absolute", from: "2026-11-19T12:00:00Z", to: "2026-11-20T12:00:00Z" };
+  assert.deepEqual(portableIntent(day), day);
+  assert.equal(carryNotice(day, "flows"), null);
+  // Relative windows carry unconditionally and say nothing.
+  assert.deepEqual(portableIntent({ kind: "relative", window: "24h" }), { kind: "relative", window: "24h" });
+  assert.equal(carryNotice({ kind: "relative", window: "24h" }, "metrics"), null);
+  assert.equal(carryNotice(null, "flows"), null);
+});
+
+test("each tool remembers intent under its own span limit", () => {
+  const week = { kind: "absolute", from: "2026-11-13T12:00:00Z", to: "2026-11-20T12:00:00Z" };
+  const store = new Map();
+  // The log tool searches up to 31 days, so a 7-day applied interval is kept.
+  assert.deepEqual(rememberIntent(store, "logs", "ws-core", week), week);
+  assert.deepEqual(recallIntent(store, "logs", "ws-core"), week);
+  // The investigation tools accept at most 24h, so the same value is refused
+  // there rather than silently shortened.
+  assert.equal(rememberIntent(store, "flows", "ws-core", week), null);
+  assert.equal(recallIntent(store, "flows", "ws-core"), null);
+  assert.equal(rememberIntent(store, "metrics", "ws-core", week), null);
+  // Exactly 31 days is the log maximum.
+  assert.ok(rememberIntent(store, "logs", "ws-core", { kind: "absolute", from: "2026-10-20T12:00:00Z", to: "2026-11-20T12:00:00Z" }));
+  assert.equal(rememberIntent(store, "logs", "ws-core", { kind: "absolute", from: "2026-10-19T12:00:00Z", to: "2026-11-20T12:00:00Z" }), null);
 });

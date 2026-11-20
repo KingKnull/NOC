@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { boundedSearch } from "./consoleLocation";
-import { RELATIVE_WINDOWS, boundsLabel, carryIntent, isRelativeWindow, recallIntent, rememberIntent, type RelativeWindow, type WindowIntent } from "./evidenceWindow";
+import { RELATIVE_WINDOWS, boundsLabel, carryIntent, carryNotice, isRelativeWindow, recallIntent, rememberIntent, type RelativeWindow, type WindowIntent } from "./evidenceWindow";
 import { validQueuePage, type QueuePage } from "./commandQueue";
 import { dateLabel, request, type Entity } from "./api";
 
@@ -246,6 +246,7 @@ export function FlowWorkspace({ base, authorityKey, sites, refreshKey, onAsset, 
         {page && <button className="button secondary" type="button" onClick={onOpenCollectors}>Manage collectors</button>}
       </div>
     </div>
+    {carryNotice(intent, "flows") && <p className="measurement-copy" role="status">{carryNotice(intent, "flows")}</p>}
     {carried.state === "unsupported" && <p className="measurement-copy" role="status">
       This interval was carried from another tool but cannot be applied here — {carried.detail} Choose a supported range above; no window has been changed for you.
     </p>}

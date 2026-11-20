@@ -378,12 +378,11 @@ export function LogIntelligence({ statusTargetId, base, user, membership, siteSu
     const params = new URLSearchParams({ q: buildLogQuery(appliedQuery, appliedFilters), from: since.toISOString(), to: until.toISOString(), limit: "100", case_sensitive: String(caseSensitive), ascending: String(appliedAscending) });
     setLiveHours(range === "custom" ? null : Number(range));
     // Remember exactly the interval that was evaluated, per authorized scope.
-    onIntent?.(range === "custom"
-      ? { kind: "absolute", from: since.toISOString(), to: until.toISOString() }
-      // The log form selects whole hours; a 15-minute flow window has no exact
-      // equivalent here, so the evaluated bounds are remembered instead of a
-      // rounded hour count that would misdescribe the interval.
-      : { kind: "absolute", from: since.toISOString(), to: until.toISOString() });
+    // Remember exactly the bounds that were evaluated, whether they came from a
+    // preset range or a custom interval. A preset is not remembered as its hour
+    // count: the search may run up to 31 days, past the investigation window, and
+    // rounding it back to a label would misdescribe the interval.
+    onIntent?.({ kind: "absolute", from: since.toISOString(), to: until.toISOString() });
     if (appliedSavedID && params.get("q") === appliedQuery.trim()) params.set("saved_search_id", appliedSavedID);
     setSearchParameters(params.toString()); setSearchPath(`${root}/search?${params}`); setPageTrail([]); setSelected([]); setEventID(""); onQueryChanged?.(appliedQuery); setTab("explorer");
   }
