@@ -352,7 +352,6 @@ func (volumeDetector) Detect(ctx context.Context, in AnomalyInput) (AnomalyResul
 		if b := byIndex[lastIndex]; b != nil {
 			current, currentEvents = len(b.events), b.events
 		}
-		fresh := make([]float64, 0, len(byIndex))
 		var freshIndexes []int
 		for index := range byIndex {
 			if index >= lastIndex {
@@ -626,7 +625,6 @@ func (noveltyDetector) Detect(ctx context.Context, in AnomalyInput) (AnomalyResu
 	type aggregate struct {
 		template TemplateStat
 		events   []Event
-		fields   []string
 	}
 	recent := map[string]*aggregate{}
 	historical := map[string]int{}
@@ -657,8 +655,7 @@ func (noveltyDetector) Detect(ctx context.Context, in AnomalyInput) (AnomalyResu
 			if previous.ID != "" && previous.FirstSeen.Before(first) {
 				first = previous.FirstSeen
 			}
-			hashed := []string{"source_type", "application"}
-			a = &aggregate{template: TemplateStat{ID: id, Template: template, Application: e.Application, SourceType: e.SourceType, FirstSeen: first, State: state, Version: previous.Version + 1}, fields: hashed}
+			a = &aggregate{template: TemplateStat{ID: id, Template: template, Application: e.Application, SourceType: e.SourceType, FirstSeen: first, State: state, Version: previous.Version + 1}}
 			recent[id] = a
 		}
 		a.template.Count++
@@ -708,7 +705,7 @@ func (noveltyDetector) Detect(ctx context.Context, in AnomalyInput) (AnomalyResu
 			Type:            cfg.Type,
 			Description:     "Previously unseen log template",
 			GroupKey:        id,
-			GroupValues:     a.fields,
+			GroupValues:     map[string]string{"source_type": a.template.SourceType, "application": a.template.Application},
 			WindowStart:     in.To.Add(-size),
 			WindowEnd:       in.To,
 			ObservedValue:   float64(a.template.Count),
