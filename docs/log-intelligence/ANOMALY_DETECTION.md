@@ -307,12 +307,16 @@ Deterministic synthetic fixtures only — no recorded production telemetry.
 
 ## 12. Known limits
 
-* **No live qualification.** The Go toolchain is unavailable in this sandbox
-  (`go` not installed; only the module registry hosts are reachable), so
-  `go build`, `go vet` and `go test` could not be executed here. Syntax was
-  checked with `scripts/go_syntax_check.py` (tree-sitter Go grammar) and the
-  TypeScript project compiles; the Go test suites above are written to run in
-  CI (`make check`, `make test`).
+* **No live qualification.** `go vet`, the backend build and `go test -race`
+  now run in CI and pass for every `internal/logintel` and `logs_*` platform
+  test; that first real execution is what exposed the nine defects recorded in
+  the build status, several of which a syntax-only check cannot see. What
+  remains unqualified is behavioural, not mechanical: no event stream and no
+  labelled normal/abnormal cohorts, so no false-positive or miss rate exists.
+  Note that a sandbox without a Go binary can only reach the module registries
+  (`go.dev`, `proxy.golang.org` and the release-asset host are unreachable), and
+  `scripts/go_syntax_check.py` is syntax-only -- it accepted
+  `if _, err := T{}.Call(); err != nil`, which Go rejects.
 * **No benchmark claims.** Cycle cost is bounded by construction
   (`MaxAnomalyEvents`, per-detector 5s deadline, 7s worker slice), but no
   throughput or latency numbers have been measured.
