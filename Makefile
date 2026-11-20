@@ -1,4 +1,10 @@
 GO ?= go
+# The agent stamps this into its own build identity so `noc-osquery-agent
+# version` answers "which agent is installed here" without guessing.
+AGENT_VERSION ?= development
+# Same stamping for the Zeek sensor, whose build identity must also be readable
+# from the host that runs it.
+SENSOR_VERSION ?= development
 NODE ?= node
 COMPOSE = docker compose --env-file .local/deployment/compose.env -f deployment/compose.yaml
 
@@ -26,8 +32,20 @@ build:
 	cd backend && $(GO) build -buildvcs=false -trimpath -o ../bin/noc-wal-decode ./cmd/noc-wal-decode
 	cd backend && $(GO) build -buildvcs=false -trimpath -o ../bin/aether-sentinel ./cmd/aether-sentinel
 	cd backend && $(GO) build -buildvcs=false -trimpath -o ../bin/noc-neighbor-capture ./cmd/noc-neighbor-capture
+	cd backend && $(GO) build -buildvcs=false -trimpath -o ../bin/noc-osquery-agent ./cmd/noc-osquery-agent
+	cd backend && $(GO) build -buildvcs=false -trimpath -o ../bin/noc-zeek-sensor ./cmd/noc-zeek-sensor
 	npm --prefix frontend run build
 	@printf '%s\n' "Build complete: bin/* and frontend/dist updated. If serving via Docker Compose, run 'make redeploy'. If running 'make dev', restart the dev server."
+agent:
+	mkdir -p bin
+	cd backend && $(GO) build -buildvcs=false -trimpath \
+		-ldflags "-X main.buildVersion=$(AGENT_VERSION)" -o ../bin/noc-osquery-agent ./cmd/noc-osquery-agent
+	@printf '%s\n' "Agent built: bin/noc-osquery-agent ($(AGENT_VERSION)). Verify with 'bin/noc-osquery-agent version'."
+sensor:
+	mkdir -p bin
+	cd backend && $(GO) build -buildvcs=false -trimpath \
+		-ldflags "-X main.buildVersion=$(SENSOR_VERSION)" -o ../bin/noc-zeek-sensor ./cmd/noc-zeek-sensor
+	@printf '%s\n' "Sensor built: bin/noc-zeek-sensor ($(SENSOR_VERSION)). Verify with 'bin/noc-zeek-sensor version'."
 configure:
 	$(NODE) deployment/configure.mjs
 images:

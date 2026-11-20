@@ -341,3 +341,54 @@ test("unified design system keeps semantic indicators visible and preserves quer
   assert.match(usability, /@media\s*\(max-width:\s*960px\),\s*\(pointer:\s*coarse\)/);
 });
 
+test("modular shell decomposition, metric-explorer stylesheet extraction, and duplicate-free design-system rules", async () => {
+  const postcss = (await import("../node_modules/postcss/lib/postcss.mjs")).default;
+  const appSource = fs.readFileSync(path.join(srcDir, "App.tsx"), "utf8");
+  const consoleCss = fs.readFileSync(path.join(srcDir, "console.css"), "utf8");
+  const metricExplorerCss = fs.readFileSync(path.join(srcDir, "metric-explorer.css"), "utf8");
+  const designSystem = fs.readFileSync(path.join(srcDir, "design-system.css"), "utf8");
+
+  assert.ok(
+    appSource.split("\n").length <= 1900,
+    `App.tsx should remain decomposed below 1,900 lines (found ${appSource.split("\n").length})`,
+  );
+  assert.ok(fs.existsSync(path.join(srcDir, "ResourceTable.tsx")), "ResourceTable.tsx module exists");
+  assert.ok(fs.existsSync(path.join(srcDir, "InvestigationDetail.tsx")), "InvestigationDetail.tsx module exists");
+  assert.match(appSource, /export\s*\{\s*Empty,\s*QueueDeadline,\s*ResourceTable\s*\}/);
+
+  assert.match(consoleCss, /@import url\("\.\/metric-explorer\.css"\)\s*layer\(components\);/);
+  for (const selector of [
+    ".metrics-page",
+    ".metric-explorer",
+    ".metric-chart",
+    ".metric-overlay.series-0",
+    ".metric-zoom-controls",
+  ]) {
+    assert.ok(metricExplorerCss.includes(selector), `metric-explorer.css defines ${selector}`);
+  }
+
+  for (const selector of [
+    ".priority-matrix",
+    ".service-dimensions",
+    ".coverage-total",
+    ".coverage-history-entry",
+    ".inventory-batch",
+    ".inventory-batch-picker",
+    ".shared-view-history",
+    ".runbook-content",
+  ]) {
+    assert.ok(designSystem.includes(selector), `design-system.css defines ${selector}`);
+  }
+
+  const root = postcss.parse(designSystem);
+  const counts = new Map();
+  for (const node of root.nodes) {
+    if (node.type !== "rule") continue;
+    const selector = node.selector.replace(/\s+/g, " ").trim();
+    counts.set(selector, (counts.get(selector) || 0) + 1);
+  }
+  const duplicates = [...counts.entries()].filter(([, count]) => count > 1);
+  assert.deepEqual(duplicates, [], "design-system.css must have zero duplicate top-level selectors");
+});
+
+

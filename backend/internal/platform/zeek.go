@@ -54,6 +54,8 @@ func (s *Server) registerZeekRoutes() {
 	s.mux.HandleFunc("POST /api/v1/workspaces/{ws}/zeek/runs/{id}/observations", s.zeekObservationCreate)
 	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/zeek/runs/{id}/observations", s.zeekRunObservationsGet)
 	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/zeek/runs/{id}/projection", s.zeekRunProjection)
+	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/zeek/correlation", s.zeekCorrelation)
+	s.registerZeekTransportRoutes()
 }
 
 // zeekSensorPublic adds coverage computed from the sensor's own receipts. A
@@ -505,25 +507,8 @@ func (s *Server) zeekRunCreate(w http.ResponseWriter, r *http.Request) {
 				return zeekintel.ErrInput
 			}
 		}
-		paths := make([]any, 0, len(body.Paths))
-		for _, path := range body.Paths {
-			paths = append(paths, path)
-		}
-		loss := zeekintel.Account(body.Packets)
-		packets := Object{"state": body.Packets.State}
-		if loss.State == "measured" {
-			packets["total"], packets["dropped"] = loss.Total, loss.Dropped
-			packets["per_mille"], packets["capture_lag_seconds"] = *loss.Permille, *loss.CaptureLagSeconds
-		}
-		run := NewObject(t.now, Object{
-			"schema_version": 1, "record_type": "zeek_run",
-			"sensor_key": body.SensorKey, "run_key": body.RunKey, "deployment": body.Deployment,
-			"engine_version": body.EngineVersion, "script_hash": body.ScriptHash,
-			"window_from": body.WindowFrom, "window_to": body.WindowTo, "observed_at": body.ObservedAt,
-			"packets": packets, "paths": paths, "state": zeekintel.RunState(body.Packets),
-			"received_at": Stamp(t.now), "reason": body.Reason, "submitted_by": p.ID,
-		})
-		if err = t.discoveryPut(r.Context(), "zeek_runs", run, 0); err != nil {
+		run, err := t.zeekStoreRun(r.Context(), sensor, body, p.ID)
+		if err != nil {
 			return err
 		}
 		if err = t.Audit(r.Context(), p.Name, "zeek_run.retained", Str(run, "id"), Object{"sensor_key": body.SensorKey, "run_key": body.RunKey, "state": Str(run, "state"), "window_from": body.WindowFrom, "window_to": body.WindowTo, "reason": body.Reason}); err != nil {
@@ -543,6 +528,98 @@ func (s *Server) zeekRunCreate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	respond(w, 201, result)
+}
+
+// zeekStoreRun retains one run receipt. It is shared by the operator route and
+// the signed sensor route so the two paths cannot drift in what they retain: a
+// capture accepted over either route must produce the same row.
+func (t *Tx) zeekStoreRun(ctx context.Context, sensor Object, body zeekintel.RunProposal, submittedBy string) (Object, error) {
+	if sensor == nil || Str(sensor, "state") != "enrolled" {
+		return nil, zeekintel.ErrInput
+	}
+	paths := make([]any, 0, len(body.Paths))
+	for _, path := range body.Paths {
+		paths = append(paths, path)
+	}
+	loss := zeekintel.Account(body.Packets)
+	packets := Object{"state": body.Packets.State}
+	if loss.State == "measured" {
+		packets["total"], packets["dropped"] = loss.Total, loss.Dropped
+		packets["per_mille"], packets["capture_lag_seconds"] = *loss.Permille, *loss.CaptureLagSeconds
+	}
+	run := NewObject(t.now, Object{
+		"schema_version": 1, "record_type": "zeek_run",
+		"sensor_key": body.SensorKey, "run_key": body.RunKey, "deployment": body.Deployment,
+		"engine_version": body.EngineVersion, "script_hash": body.ScriptHash,
+		"window_from": body.WindowFrom, "window_to": body.WindowTo, "observed_at": body.ObservedAt,
+		"packets": packets, "paths": paths, "state": zeekintel.RunState(body.Packets),
+		"received_at": Stamp(t.now), "reason": body.Reason, "submitted_by": submittedBy,
+	})
+	if err := t.discoveryPut(ctx, "zeek_runs", run, 0); err != nil {
+		return nil, err
+	}
+	return run, nil
+}
+
+// zeekStoreObservationRow retains one in-progress observation. It is shared by
+// the operator route and the signed sensor route: an epoch accepted over either
+// route must be the same row, with the same fold applied before it is kept.
+func (t *Tx) zeekStoreObservationRow(ctx context.Context, body zeekintel.Observation, submittedBy string) (Object, error) {
+	sessions := make([]any, 0, len(body.Sessions))
+	for _, session := range body.Sessions {
+		sessions = append(sessions, Object{"uid": session.UID, "origin": session.Origin,
+			"respond": session.Respond, "service": session.Service, "state": session.State,
+			"bytes": session.Bytes, "packets": session.Packets, "duration_ms": session.Duration})
+	}
+	observation := NewObject(t.now, Object{
+		"schema_version": 1, "record_type": "zeek_observation",
+		"sensor_key": body.SensorKey, "run_key": body.RunKey, "epoch": body.Epoch,
+		"state": body.State, "observed_at": body.ObservedAt,
+		"window_from": body.WindowFrom, "window_to": body.WindowTo,
+		"sessions": sessions, "truncated": body.Truncated,
+		"received_at": Stamp(t.now), "reason": body.Reason, "submitted_by": submittedBy,
+	})
+	if err := t.discoveryPut(ctx, "zeek_observations", observation, 0); err != nil {
+		return nil, err
+	}
+	// The audit actor is derived from the observation, not from a caller: an
+	// operator route and a signed sensor route must not disagree about who
+	// produced the same row.
+	if err := t.Audit(ctx, submittedBy, "zeek_observation.retained", Str(observation, "id"),
+		Object{"sensor_key": body.SensorKey, "run_key": body.RunKey, "epoch": body.Epoch,
+			"state": body.State, "sessions": len(body.Sessions), "truncated": body.Truncated}); err != nil {
+		return nil, err
+	}
+	if err := t.Change(ctx, "zeek_observations", Str(observation, "id"), ""); err != nil {
+		return nil, err
+	}
+	return observation, nil
+}
+
+// zeekStoreObservation retains the first observation of a run that is being
+// stored right now. The run does not exist yet from the caller's point of view,
+// so the ordering rules reduce to "this epoch must be the first one".
+func (t *Tx) zeekStoreObservation(ctx context.Context, sensor, run Object, body zeekintel.Observation) error {
+	if sensor == nil || Str(sensor, "state") != "enrolled" {
+		return zeekintel.ErrIncremental
+	}
+	if Str(run, "sensor_key") != body.SensorKey || Str(run, "run_key") != body.RunKey {
+		return zeekintel.ErrIncremental
+	}
+	if Str(run, "window_from") != body.WindowFrom || Str(run, "window_to") != body.WindowTo {
+		return zeekintel.ErrIncremental
+	}
+	// A capture carries the observation it was signed with, so it can only be the
+	// opening epoch of that run. A later epoch arriving in the same envelope would
+	// claim history the platform never received.
+	if body.Epoch != 1 {
+		return zeekintel.ErrIncremental
+	}
+	if _, err := zeekintel.Fold([]zeekintel.Observation{body}); err != nil {
+		return zeekintel.ErrIncremental
+	}
+	_, err := t.zeekStoreObservationRow(ctx, body, Str(sensor, "sensor_key"))
+	return err
 }
 
 // zeekSessionKey derives the only safe cross-run session name. Callers must
@@ -775,29 +852,8 @@ func (s *Server) zeekObservationCreate(w http.ResponseWriter, r *http.Request) {
 		if _, err := zeekintel.Fold(proposed); err != nil {
 			return zeekintel.ErrIncremental
 		}
-		sessions := make([]any, 0, len(body.Sessions))
-		for _, session := range body.Sessions {
-			sessions = append(sessions, Object{"uid": session.UID, "origin": session.Origin,
-				"respond": session.Respond, "service": session.Service, "state": session.State,
-				"bytes": session.Bytes, "packets": session.Packets, "duration_ms": session.Duration})
-		}
-		observation := NewObject(t.now, Object{
-			"schema_version": 1, "record_type": "zeek_observation",
-			"sensor_key": body.SensorKey, "run_key": body.RunKey, "epoch": body.Epoch,
-			"state": body.State, "observed_at": body.ObservedAt,
-			"window_from": body.WindowFrom, "window_to": body.WindowTo,
-			"sessions": sessions, "truncated": body.Truncated,
-			"received_at": Stamp(t.now), "reason": body.Reason, "submitted_by": p.ID,
-		})
-		if err = t.discoveryPut(r.Context(), "zeek_observations", observation, 0); err != nil {
-			return err
-		}
-		if err = t.Audit(r.Context(), p.Name, "zeek_observation.retained", Str(observation, "id"),
-			Object{"sensor_key": body.SensorKey, "run_key": body.RunKey, "epoch": body.Epoch,
-				"state": body.State, "sessions": len(body.Sessions), "truncated": body.Truncated}); err != nil {
-			return err
-		}
-		if err = t.Change(r.Context(), "zeek_observations", Str(observation, "id"), ""); err != nil {
+		observation, err := t.zeekStoreObservationRow(r.Context(), body, p.ID)
+		if err != nil {
 			return err
 		}
 		if err = t.CacheMutation(r.Context(), p.ID, r.URL.Path, key, hash, Object{"id": observation["id"]}); err != nil {

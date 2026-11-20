@@ -1,5 +1,71 @@
 # AETHER ATLAS — project task status
 
+## TEL-023 / TEL-024 — installed-evidence harness — 17 November 2026
+
+| Field | Current record |
+| --- | --- |
+| Implementation | `selftest` on both `cmd/noc-osquery-agent` and `cmd/noc-zeek-sensor`, emitting one digest-sealed `agentproof.Evidence` record covering configuration, key, capture and envelope sealing/verification. Scope is bounded by fixed `proves`/`does_not_prove` text (never operator-supplied), the digest covers every field so an edited check invalidates the record, and `selftest` submits nothing. `docs/INSTALLED_EVIDENCE.md` is the runbook that pairs a self-test record with the server's own answers to produce real installed evidence, and states what each artefact does and does not prove. |
+| Verification | `PASSED` for the self-test cases in both binaries (including "a self-test must not claim acceptance", "a world-readable key fails the self-test" and "a missing log is a real local failure"), `go test ./internal/agentproof/` (12/12 with two new digest-immutability cases), `gofmt`/`go vet` clean, and the full `go test ./...` at **30 packages ok**. |
+| Qualification | `UNQUALIFIED` — a self-test proves the local path only. Enrollment, acceptance and completeness exist only server-side, and the record states so in its own scope fields |
+| Blocker | `NONE`; the harness exists and the runbook is written. What is outstanding is an operator running it on a real host and a real sensor deployment |
+| Evidence | [ADR-045](docs/decisions/OSQUERY_ZEEK_SCOPE.md), [Installed evidence runbook](docs/INSTALLED_EVIDENCE.md), `backend/internal/agentproof/selftest.go`, `backend/cmd/noc-osquery-agent/main.go`, `backend/cmd/noc-zeek-sensor/main.go` |
+| Next action | Run `docs/INSTALLED_EVIDENCE.md` on a real osquery host and a real Zeek sensor, then file the result and set Qualification to exactly the scope it supports |
+
+## TEL-024 M5 — the Zeek sensor agent — 17 November 2026
+
+| Field | Current record |
+| --- | --- |
+| Implementation | `IMPLEMENTED` — `backend/cmd/noc-zeek-sensor` reads the connection records a Zeek deployment already wrote and submits one signed observation. Commands: `version`, `generate-key`, `check-config`, `capture`, `submit`, `run`. It never runs Zeek, decodes packets or interprets records; the reviewed script set produced them and the platform decides what they mean. Only in-window records are evidence, a repeated UID inside one window is one session with cumulative counters (a decreasing counter is a continuity break, excluded not summed), Zeek's `-` is unavailable and never read as zero, every exclusion is counted by reason with the observation marked `truncated` (which the platform then excludes from correlation), loss is always `unknown` because a file-reading sensor did not see the interface, and a missing log is an error rather than an empty observation. Packaging: `make sensor SENSOR_VERSION=…` and `deployment/noc-zeek-sensor.service`, unprivileged with an empty capability set and the log directory read-only. Key handling is shared with the osquery agent via `agentproof.WriteNewKey`/`LoadKeyFile`. |
+| Verification | `PASSED` for `go test ./cmd/noc-zeek-sensor/` (5/5: configuration refusal matrix, real log lines with three exclusion categories, missing-log-is-an-error, sensor-domain envelope refused by the osquery verifier with a payload whose run reports unknown loss, generate-key/usage edges), `go test ./internal/zeekintel/` (21/21 including five capture cases), `go test ./internal/agentproof/` (10/10 including the two new key-file cases), a real stamped binary (`make sensor SENSOR_VERSION=0.1.0`) generating a `0600` key and refusing to replace it, `gofmt`/`go vet` clean, and the full `go test ./...` at **30 packages ok**. `PARTIAL` overall: the same four pre-existing environmental sentinel/superuser-lab admission failures reproduce on the base commit |
+| Qualification | `UNQUALIFIED` — no installed evidence from a real sensor deployment. A refused submission never implies a sensor saw nothing; a truncated observation is excluded from correlation rather than treated as a complete hour |
+| Blocker | `NONE` for the sensor agent; installed evidence from a real deployment remains open |
+| Evidence | [ADR-045](docs/decisions/OSQUERY_ZEEK_SCOPE.md), [Build status](docs/BUILD_STATUS.md), [Sensor guide](docs/ZEEK_SENSOR.md), `backend/cmd/noc-zeek-sensor/`, `backend/internal/zeekintel/capture.go`, `backend/internal/agentproof/keyfile.go`, `deployment/noc-zeek-sensor.service` |
+| Next action | Collect installed evidence from a real Zeek deployment; TEL-024 stays **partial** until a real sensor delivers a capture through this path |
+
+## TEL-024 M4 — cross-sensor correlation — 17 November 2026
+
+| Field | Current record |
+| --- | --- |
+| Implementation | `IMPLEMENTED` — `zeekintel.Correlate` and `GET /zeek/correlation` over retained observations, optionally narrowed by deployment and an overlapping capture window; schema unchanged, because correlation reads retained evidence and stores nothing new. Flows are grouped by **five-tuple, never a bare Zeek UID**, and each sighting is named by its namespaced key. Every flow states `sensor_count` and `sighting_count` separately, so a one-sensor flow stays visible and is never promoted or suppressed; a closure disagreement is `conflicted` with an open count rather than resolved; truncated observations are excluded because an incomplete session list would understate how many sensors saw a flow; every unusable sighting is listed with a reason; cross-deployment answers are flagged; an empty window is an empty answer, never coverage of zero traffic. |
+| Verification | `PASSED` for `go test ./internal/zeekintel/` (16/16, five new correlation cases), `go test ./internal/platform/ -run ZeekCorrelation` (2/2 over two real sensors' retained evidence plus a truncated observation contributing nothing), `scripts/generate-openapi.py --check` (289 schemas / 237 paths / 274 operations, 0 unresolved refs), and the full `go test ./...` at 29 packages ok. `PARTIAL` overall: the same four pre-existing environmental sentinel/superuser-lab admission failures reproduce on the base commit |
+| Qualification | `UNQUALIFIED` — no sensor-side capture agent for a live Zeek deployment and no installed sensor evidence. Correlation is a statement about what was observed by whom; it never asserts that a flow absent from every observation did not happen |
+| Blocker | `NONE` for cross-sensor correlation; the sensor-side capture agent remains open |
+| Evidence | [ADR-045](docs/decisions/OSQUERY_ZEEK_SCOPE.md), [Build status](docs/BUILD_STATUS.md), `backend/internal/zeekintel/correlation.go`, `backend/internal/zeekintel/correlation_test.go`, `backend/internal/platform/zeek_transport.go`, `scripts/zeek_openapi.py` |
+| Next action | Build the sensor-side capture agent (live Zeek log/session reading with deployment pinning), then installed sensor evidence; TEL-024 stays **partial** until a real sensor delivers a capture |
+
+## TEL-024 M3 (transport) — signed sensor enrollment and capture submission — 17 November 2026
+
+| Field | Current record |
+| --- | --- |
+| Implementation | `IMPLEMENTED` — schema 42 `zeek_sensor_keys` (one Ed25519 public key per enrolled sensor, public half and fingerprint only, immutable identity, terminal retirement, unique per sensor) and `zeek_sensor_receipts` (append-only, unique per sensor/key/sequence and unique per nonce workspace-wide), five routes under `/zeek` (key list/enroll/retire, submission stream, `POST /zeek/sensor-submissions`), and a submission route authenticated by the **sensor's signature over TLS 1.3** rather than an engineer session. `agentproof` now carries a signed `Domain` plus a per-domain wire format, so an osquery envelope can never be read as a sensor capture even when one host holds both keys. The envelope's signed "pack" fields carry the sensor's deployment and its script-set revision and hash, the revision derived from the digest, so a sensor cannot assert a revision it was never enrolled with. A run and its opening observation are retained in one transaction; a later epoch inside the same envelope is refused. Shared `zeekStoreRun`/`zeekStoreObservationRow` keep the operator and signed routes from drifting in what they retain. |
+| Verification | `PASSED` for `go test ./internal/agentproof/` (8/8, including cross-domain refusal in both directions and an unknown domain refused rather than defaulted), `go test ./internal/zeekintel/` (13/13), `go test ./internal/platform/ -run Zeek` (3/3, including `TestZeekSensorSubmitsOverSignedTransport`: a real capture over a real TLS 1.3 listener with no session and no CSRF token, reading back the retained run plus its opening observation and the contiguous receipt stream, and confirming replay, sequence-gap, cross-domain and plain-HTTP refusals), migration chain applied and replayed idempotently through **42** on PostgreSQL 17.11, `scripts/generate-openapi.py --check` (287 schemas / 236 paths / 273 operations, 0 unresolved refs), and the full `go test ./...` at 29 packages ok. `PARTIAL` overall: the same four pre-existing environmental sentinel/superuser-lab admission failures reproduce on the base commit |
+| Qualification | `UNQUALIFIED` — no sensor-side capture agent for a live Zeek deployment, no cross-sensor correlation and no installed sensor evidence. Transport confidentiality is still TLS; a signature proves authorship, not secrecy. A refused submission never implies a sensor saw nothing, and a gap is named, never closed |
+| Blocker | `NONE` for enrollment transport and capture submission; the sensor-side capture agent remains open |
+| Evidence | [ADR-045](docs/decisions/OSQUERY_ZEEK_SCOPE.md), [Build status](docs/BUILD_STATUS.md), `backend/db/migrations/042_zeek_sensor_transport.sql`, `backend/internal/platform/zeek_transport.go`, `backend/internal/zeekintel/transport.go`, `backend/internal/agentproof/agentproof.go`, `scripts/zeek_openapi.py` |
+| Next action | Build the sensor-side capture agent (live Zeek log/session reading + deployment pinning), then cross-sensor correlation, then installed sensor evidence; TEL-024 stays **partial** until a real sensor delivers a capture |
+
+## TEL-023 M3 (agent) — installed osquery agent and interval scheduling — 17 November 2026
+
+| Field | Current record |
+| --- | --- |
+| Implementation | `IMPLEMENTED` — `backend/cmd/noc-osquery-agent` runs the declared reviewed revision against a configured `osqueryi`, honours each query's declared interval (`osquery.Due`), assembles one capture with `osquery.Capture` and seals it with the host's enrolled Ed25519 key (`agentproof.Seal`) before posting to the agent submission route. The route now authenticates the **agent**, not an operator: it requires TLS 1.3 at the edge and then the envelope's own signature, key and contiguous sequence, refusing plain HTTP before any proof is evaluated — a headless agent has no session cookie or CSRF token and must never be handed an operator credential. The agent validates its own configuration against the platform's revision validator (never a looser local copy), refuses group/world-readable config or key files and short/non-base64 keys, reports every declared query in every capture (an unexecuted one is `error` with a reason, never omitted into `absent`), keeps `error`/`missing` distinct (an unrunnable binary is never `missing`), and stops on a failed submission instead of skipping a sequence. Commands: `version`, `generate-key`, `check-config`, `capture`, `submit`, `run`. Packaging: `make agent AGENT_VERSION=…` stamps the build identity, and `deployment/noc-osquery-agent.service` runs it unprivileged with an empty capability set. |
+| Verification | `PASSED` for `go test ./cmd/noc-osquery-agent/` (7/7: config refusal matrix, missing-binary-is-an-error, real execution with three distinct states, interval honouring, sealed submission with a visible refusal, CLI edges, key loading), `go test ./internal/osquery/` (18/18 including five new agent cases), `go test ./internal/platform/ -run Osquery` (4/4 including `TestOsqueryAgentEndToEndSubmitsRealCapture`, which drives a real capture through a real TLS 1.3 listener with no session and no CSRF token, reads back projected host state and the contiguous receipt stream, and confirms both a replay and a plain-HTTP submission are refused), contract check (282 schemas / 233 paths, 0 unresolved refs), and the full `go test ./...` at 29 packages ok. `PARTIAL` overall: the same four pre-existing environmental `sentinel`/superuser-lab admission failures reproduce on the base commit |
+| Qualification | `UNQUALIFIED` — no installed evidence from a real host running real `osqueryi`. Transport confidentiality is still TLS; a signature proves authorship, not secrecy. A failed capture is an error about the agent, never a fact about the host |
+| Blocker | `NONE` — the agent, scheduling, key generation and packaging all exist; only real installed evidence is outstanding |
+| Evidence | [ADR-045](docs/decisions/OSQUERY_ZEEK_SCOPE.md), [Build status](docs/BUILD_STATUS.md), `backend/cmd/noc-osquery-agent/`, `backend/internal/osquery/agent.go`, `backend/internal/platform/osquery_agent.go`, `docs/OSQUERY_AGENT.md` |
+| Next action | Collect installed evidence from a real enrolled host running real `osqueryi`; TEL-023 stays **partial** until a real host reports through this path |
+
+## TEL-023 M3 (transport) — signed osquery agent submissions — 17 November 2026
+
+| Field | Current record |
+| --- | --- |
+| Implementation | `IMPLEMENTED` (transport half) — `agentproof` Ed25519 envelope verification whose signature covers host, key id, pack id/revision/hash, sequence, nonce, both clocks and payload digest, over a length-prefixed encoding rather than JSON; contiguous-sequence and installation-wide single-use-nonce replay protection; hard expiry with future-clock refusal; and schema 41 `osquery_agent_keys` (public half + fingerprint, immutable identity, terminal retirement, no key-id rebinding) and `osquery_agent_receipts` (append-only, unique sequence and nonce). Four governed routes under `/osquery/agent`; one public key authorizes exactly one host, a key never creates a host, rotation starts a fresh sequence, and a revoked host stops using a live key. `osqueryStoreRun` is shared with the operator route so the two paths cannot drift in what they retain. |
+| Verification | `PASSED` for `go test ./internal/agentproof/` (6/6 adversarial), `go test ./internal/platform/ -run Osquery` (3/3 including the full agent lifecycle), `gofmt`/`go vet`, live migration chain through 41 on PostgreSQL 17.11, eleven DDL fence behaviours confirmed against real PostgreSQL, and `scripts/generate-openapi.py --check` (282 schemas / 233 paths / 268 operations, 0 unresolved refs). `PARTIAL` overall: the same four pre-existing environmental failures (`sentinel` same-second mtime, two live-PostgreSQL installation tests) reproduce on base `b70b6e3` |
+| Qualification | `UNQUALIFIED` — no agent binary, no scheduled execution and no installed host evidence. A signature proves authorship, never secrecy: transport confidentiality is still TLS. A refused submission never implies a host did not run |
+| Blocker | `NONE` for the transport and its governance; the agent binary and scheduling remain open |
+| Evidence | [ADR-045](docs/decisions/OSQUERY_ZEEK_SCOPE.md), [Build status](docs/BUILD_STATUS.md), `backend/internal/agentproof/`, `backend/internal/platform/osquery_agent.go`, `backend/db/migrations/041_osquery_agent_transport.sql`, `scripts/osquery_openapi.py` |
+| Next action | Ship the agent binary (osquery query execution + interval honouring + sealing), then scheduled execution, then installed evidence from a real enrolled host; TEL-023 stays **partial** until a real host reports |
+
 ## TEL-024 M2 — periodic incremental in-progress Zeek observations — 17 November 2026
 
 | Field | Current record |
@@ -2833,6 +2899,21 @@ collector configurations were not changed. AI features remain retired by ADR-011
   ten `/osquery` routes, contract 269 schemas/228 paths/261 operations.
   Remaining for TEL-023: agent + TLS/CA transport, scheduled execution and
   installed host evidence.
+- TEL-023 M3 transport (17 November 2026): signed agent submissions
+  IMPLEMENTED. Ed25519 signature over every acted-on field (host, key, pack
+  id/revision/hash, sequence, nonce, both clocks, payload digest) with a
+  length-prefixed encoding; contiguous sequence and installation-wide
+  single-use nonce, so a gap is refused rather than skipped; hard expiry and
+  future-clock refusal; schema 41 `osquery_agent_keys`/`osquery_agent_receipts`
+  make replay protection a database guarantee, not per-process memory. One
+  public key authorizes one host, a key never creates a host, retirement is
+  terminal for in-flight submissions, rotation restarts the sequence, and a
+  revoked host stops using a live key. Four `/osquery/agent` routes; all
+  refusals share one error. Found and fixed a real defect: the endpoint checked
+  only `sequence > last`, so 3 was accepted after 1 and the gap vanished.
+  agentproof 6/6, platform agent workflow 1/1, live migration chain 41, eleven
+  fence behaviours, contract 282 schemas/233 paths. Remaining for TEL-023: the
+  agent binary, scheduled execution and installed evidence.
 - TEL-024 M2 (17 November 2026): periodic incremental in-progress
   observations IMPLEMENTED. Schema 40 adds append-only `zeek_observations`
   (`live`/`final` epoch per sensor+run, ordered by the sensor's epoch and never

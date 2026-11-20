@@ -70,21 +70,6 @@ body {
   transform: translateY(0.5px);
 }
 
-.button.primary {
-  background-color: var(--accent-fill);
-  background-image: none;
-  border-color: var(--accent-fill);
-  color: var(--on-accent);
-  box-shadow: none;
-}
-
-.button.primary:hover:not(:disabled) {
-  background: var(--accent-hover);
-  border-color: var(--accent-hover);
-  color: var(--on-accent);
-  box-shadow: none;
-}
-
 .button.secondary {
   background-color: var(--surface);
   background-image: none;
@@ -238,15 +223,6 @@ textarea:focus-visible {
 /* --------------------------------------------------------------------------
    3. Command Sidebar & Brand Lockup
    -------------------------------------------------------------------------- */
-.sidebar {
-  background-color: var(--shell);
-  background-image: none;
-  border-inline-end: 1px solid var(--border-card);
-  padding: var(--space-4) var(--space-3);
-  gap: 0;
-  box-shadow: 1px 0 0 var(--surface-sheen);
-  transition: width 180ms var(--ease-out), padding 180ms var(--ease-out), transform 200ms var(--ease-out);
-}
 
 .sidebar-brand-row {
   display: flex;
@@ -260,18 +236,6 @@ textarea:focus-visible {
 .brand {
   gap: var(--space-3);
   min-inline-size: 0;
-}
-
-.brand-mark {
-  width: 36px;
-  height: 36px;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--border-highlight);
-  background-color: var(--surface-raised);
-  background-image: none;
-  color: var(--accent);
-  box-shadow: 0 1px 0 var(--surface-sheen-strong) inset, 0 6px 18px var(--accent-soft);
-  flex-shrink: 0;
 }
 
 .brand-atlas {
@@ -448,17 +412,6 @@ textarea:focus-visible {
 /* --------------------------------------------------------------------------
    4. Sticky Glassmorphic Topbar, Page Hero & Operational Banners
    -------------------------------------------------------------------------- */
-.topbar {
-  position: sticky;
-  inset-block-start: 0;
-  z-index: 18;
-  background: color-mix(in srgb, var(--shell) 86%, transparent);
-  backdrop-filter: blur(14px) saturate(135%);
-  -webkit-backdrop-filter: blur(14px) saturate(135%);
-  border-block-end: 1px solid var(--border-card);
-  padding-inline: var(--space-6);
-  box-shadow: 0 4px 20px -12px var(--shadow-color);
-}
 
 .breadcrumb {
   gap: var(--space-2);
@@ -687,30 +640,6 @@ textarea:focus-visible {
   border-radius: 0;
   background: transparent;
   overflow: visible;
-}
-
-.command-counter {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-3);
-  min-height: 112px;
-  padding: var(--space-4);
-  border: 1px solid var(--border-card);
-  border-radius: var(--radius-lg);
-  background-color: var(--surface);
-  background-image: none;
-  color: var(--subtle);
-  text-align: start;
-  overflow: hidden;
-  box-shadow: var(--elevation-card);
-  transition:
-    transform 160ms var(--ease-out),
-    border-color 160ms var(--ease-out),
-    box-shadow 160ms var(--ease-out),
-    background 160ms var(--ease-out);
 }
 
 .command-counter::before {
@@ -1126,16 +1055,6 @@ textarea:focus-visible {
   color: var(--subtle);
 }
 
-.table-controls {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  padding: var(--space-3) var(--space-4);
-  background: var(--surface);
-  border-block-end: 1px solid var(--border-subtle);
-}
-
 /* Modern recessed segmented filter control. */
 .filter-tabs {
   display: inline-flex;
@@ -1194,13 +1113,6 @@ textarea:focus-visible {
   outline: none;
 }
 
-.queue-tools {
-  background: var(--surface-deep);
-  border-block-end: 1px solid var(--border-subtle);
-  padding: var(--space-3) var(--space-4);
-  gap: var(--space-2) var(--space-3);
-}
-
 .saved-view-controls input,
 .saved-view-controls select,
 .sort-control select {
@@ -1215,20 +1127,6 @@ textarea:focus-visible {
   border: 0;
 }
 
-.log-metrics {
-  gap: var(--space-3);
-  background: transparent;
-  border: 0;
-}
-
-.log-metrics > div {
-  border: 1px solid var(--border-card);
-  border-radius: var(--radius-lg);
-  background-color: var(--surface);
-  background-image: none;
-  box-shadow: var(--elevation-card);
-}
-
 .operator-queue-tools {
   margin-block-end: var(--space-4);
   padding: var(--space-4) var(--space-5);
@@ -1237,13 +1135,6 @@ textarea:focus-visible {
   background-color: var(--surface);
   background-image: none;
   box-shadow: var(--elevation-card);
-}
-
-.operator-rule-counts > div {
-  padding: var(--space-3);
-  border-radius: var(--radius-md);
-  border: 1px solid var(--border-card);
-  background: var(--surface-deep);
 }
 
 .queue-panel thead th,
@@ -1258,25 +1149,9 @@ textarea:focus-visible {
   padding-block: var(--space-3);
 }
 
-.queue-panel tbody tr {
-  border-block-end: 1px solid var(--border-subtle);
-  transition: background 120ms var(--ease-out);
-}
-
-.queue-panel tbody tr:hover {
-  background: var(--hover);
-}
-
 .queue-panel tbody tr.selected {
   background: var(--accent-bg);
   box-shadow: 3px 0 0 var(--accent-fill) inset;
-}
-
-.table-footer {
-  background: var(--surface-raised);
-  border-block-start: 1px solid var(--border-subtle);
-  padding: var(--space-3) var(--space-5);
-  color: var(--muted-fg);
 }
 
 .bulk-action-bar {
@@ -1305,13 +1180,6 @@ textarea:focus-visible {
   background: var(--accent-bg);
 }
 
-.investigation-steps > span {
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-md);
-  border: 1px solid var(--border-subtle);
-  background: var(--surface-deep);
-}
-
 .investigation-shortcuts {
   display: flex;
   flex-wrap: wrap;
@@ -1326,22 +1194,6 @@ textarea:focus-visible {
   color: var(--muted-fg);
 }
 
-.detail-header {
-  padding-block-end: var(--space-3);
-  border-block-end: 1px solid var(--border-subtle);
-}
-
-.detail-facts {
-  border: 1px solid var(--border-card);
-  border-radius: var(--radius-lg);
-  background: var(--surface-deep);
-  padding: var(--space-1) var(--space-3);
-}
-
-.detail-facts > div {
-  padding: var(--space-2) var(--space-1);
-}
-
 .detail-facts > div:last-child {
   border-block-end: 0;
 }
@@ -1349,11 +1201,6 @@ textarea:focus-visible {
 .timeline li {
   border-inline-start: 2px solid var(--border-highlight);
   padding-inline-start: var(--space-3);
-}
-
-.bulk-triage {
-  background: var(--surface-raised);
-  border-block: 1px solid var(--border-highlight);
 }
 
 .credential-block {
@@ -1366,58 +1213,11 @@ textarea:focus-visible {
 /* --------------------------------------------------------------------------
    8. Dashboards, Wallboard & Knowledge / Platform Cards
    -------------------------------------------------------------------------- */
-.dashboard-card {
-  position: relative;
-  border: 1px solid var(--border-card);
-  border-radius: var(--radius-xl);
-  background-color: var(--surface);
-  background-image: none;
-  padding: var(--space-5);
-  box-shadow: var(--elevation-card);
-  transition:
-    transform 160ms var(--ease-out),
-    border-color 160ms var(--ease-out),
-    box-shadow 160ms var(--ease-out);
-}
 
 .dashboard-card:hover {
   transform: translateY(-2px);
   border-color: var(--accent-border);
   box-shadow: var(--elevation-hover);
-}
-
-.dashboard-card-label {
-  color: var(--accent);
-}
-
-.dashboard-metric {
-  border: 1px solid var(--border-card);
-  border-radius: var(--radius-lg);
-  background-color: var(--surface);
-  background-image: none;
-  box-shadow: var(--elevation-card);
-  transition: transform 150ms var(--ease-out), border-color 150ms var(--ease-out), box-shadow 150ms var(--ease-out);
-}
-
-.dashboard-metric:hover {
-  transform: translateY(-2px);
-  border-color: var(--accent-border);
-  box-shadow: var(--elevation-hover);
-}
-
-.dashboard-panel {
-  border: 1px solid var(--border-card);
-  border-radius: var(--radius-xl);
-  background-color: var(--surface);
-  background-image: none;
-  padding: var(--space-5);
-  box-shadow: var(--elevation-card);
-}
-
-.dashboard-panel > header {
-  padding-block-end: var(--space-3);
-  margin-block-end: var(--space-3);
-  border-block-end: 1px solid var(--border-subtle);
 }
 
 .dashboard-records li button {
@@ -1428,13 +1228,6 @@ textarea:focus-visible {
 .dashboard-records li button:hover,
 .dashboard-pivot:hover {
   background: var(--hover);
-}
-
-.dashboard-freshness {
-  border-radius: var(--radius-lg);
-  border-color: var(--border-card);
-  background: var(--surface);
-  box-shadow: var(--elevation-card);
 }
 
 .knowledge-card,
@@ -1448,25 +1241,6 @@ textarea:focus-visible {
   background-color: var(--surface);
   background-image: none;
   box-shadow: var(--elevation-card);
-}
-
-.knowledge-card {
-  transition: transform 160ms var(--ease-out), border-color 160ms var(--ease-out), box-shadow 160ms var(--ease-out);
-}
-
-.knowledge-card:hover {
-  transform: translateY(-2px);
-  border-color: var(--accent-border);
-  background-color: var(--surface-raised);
-  background-image: none;
-  box-shadow: var(--elevation-hover);
-}
-
-.knowledge-symbol {
-  border-color: var(--border-highlight);
-  background: var(--accent-bg);
-  color: var(--accent);
-  border-radius: var(--radius-md);
 }
 
 .metric-readout {
@@ -1494,34 +1268,6 @@ textarea:focus-visible {
   border-radius: var(--radius-lg);
   background: var(--surface);
   box-shadow: var(--elevation-card);
-}
-
-.wallboard-panel {
-  border: 1px solid var(--border-card);
-  border-radius: var(--radius-xl);
-  background-color: var(--surface);
-  background-image: none;
-  box-shadow: var(--elevation-card);
-}
-
-.wallboard-panel.critical {
-  border-color: var(--critical-border);
-  border-block-start: 4px solid var(--critical);
-  background:
-    var(--surface);
-}
-
-.wallboard-panel.warning {
-  border-color: var(--warning-border);
-  border-block-start: 4px solid var(--warning);
-  background:
-    var(--surface);
-}
-
-.wallboard-record-state {
-  border-radius: var(--radius-pill);
-  padding: 2px 10px;
-  border: 1px solid var(--border-card);
 }
 
 .wallboard-record-state.critical,
@@ -1552,14 +1298,6 @@ textarea:focus-visible {
 /* --------------------------------------------------------------------------
    9. Topology, Sentinel Fleet, Connectors, Discovery & SNMP
    -------------------------------------------------------------------------- */
-.topology-canvas {
-  border-color: var(--border-card);
-  border-radius: var(--radius-xl);
-  background-color: var(--surface-deep);
-  background-image: none;
-  background-size: 20px 20px;
-  box-shadow: 0 2px 12px var(--shadow-soft) inset;
-}
 
 .topology-graph-controls,
 .topology-detail,
@@ -1573,31 +1311,9 @@ textarea:focus-visible {
   box-shadow: var(--elevation-card);
 }
 
-.topology-node rect {
-  fill: var(--surface-raised);
-  stroke: var(--border-highlight);
-}
-
 .topology-edge rect {
   fill: var(--surface-raised);
   stroke: var(--border-card);
-}
-
-.topology-link-list button {
-  border-color: var(--border-card);
-  border-radius: var(--radius-lg);
-  transition: background 140ms var(--ease-out), border-color 140ms var(--ease-out);
-}
-
-.topology-link-list button:hover {
-  background: var(--hover);
-  border-color: var(--border-highlight);
-}
-
-.topology-link-list button.selected {
-  background: var(--accent-bg);
-  border-color: var(--accent-border);
-  border-inline-start: 4px solid var(--accent-fill);
 }
 
 .sentinel-integration,
@@ -1629,15 +1345,6 @@ textarea:focus-visible {
   box-shadow: var(--elevation-card);
 }
 
-.fleet-command-bar {
-  padding: var(--space-4);
-  border: 1px solid var(--border-card);
-  border-radius: var(--radius-xl);
-  background-color: var(--surface);
-  background-image: none;
-  box-shadow: var(--elevation-card);
-}
-
 .fleet-tabs {
   gap: var(--space-1);
   border-block-end: 1px solid var(--border-card);
@@ -1654,40 +1361,6 @@ textarea:focus-visible {
   color: var(--text);
 }
 
-.fleet-count {
-  padding: 4px 10px;
-  border-radius: var(--radius-pill);
-  border: 1px solid var(--border-card);
-  background: var(--surface);
-  transition: background 140ms var(--ease-out), border-color 140ms var(--ease-out);
-}
-
-.fleet-count strong {
-  border-radius: var(--radius-pill);
-  padding: 1px 7px;
-  background: var(--surface-deep);
-  border-color: var(--border-card);
-}
-
-.fleet-count:hover {
-  background: var(--hover);
-  border-color: var(--border-highlight);
-}
-
-.fleet-count[aria-pressed="true"] {
-  background: var(--accent-bg);
-  border-color: var(--accent-border);
-  color: var(--text);
-  text-decoration: none;
-}
-
-.fleet-status-strip {
-  height: 6px;
-  border-radius: var(--radius-pill);
-  overflow: hidden;
-  background: var(--surface-deep);
-}
-
 .fleet-table tbody tr:hover,
 .fleet-table tbody tr:hover td:first-child {
   background: var(--hover);
@@ -1700,19 +1373,6 @@ textarea:focus-visible {
 
 .fleet-table td:first-child {
   background: var(--surface);
-}
-
-.fleet-badge {
-  border-radius: var(--radius-pill);
-  border: 1px solid color-mix(in srgb, var(--fleet-color) 35%, transparent);
-}
-
-.sentinel-fleet-drawer {
-  border: 1px solid var(--border-highlight);
-  border-radius: var(--radius-xl);
-  background-color: var(--surface);
-  background-image: none;
-  box-shadow: var(--elevation-drawer);
 }
 
 /* --------------------------------------------------------------------------
@@ -1749,27 +1409,6 @@ textarea:focus-visible {
   box-shadow: var(--elevation-card);
 }
 
-.log-query-workbench {
-  border-color: var(--border-card);
-  border-block-start: 3px solid var(--accent-fill);
-  border-radius: var(--radius-xl);
-  background-color: var(--surface);
-  background-image: none;
-  box-shadow: var(--elevation-card);
-}
-
-.log-query-editor {
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-lg);
-  background: var(--surface-deep);
-  transition: border-color 150ms var(--ease-out), box-shadow 150ms var(--ease-out);
-}
-
-.log-query-editor:focus-within {
-  border-color: var(--accent-border);
-  box-shadow: 0 0 0 3px var(--accent-soft);
-}
-
 .log-query-editor textarea,
 .log-query-editor textarea:hover,
 .log-query-editor textarea:focus-visible {
@@ -1800,10 +1439,6 @@ textarea:focus-visible {
   border-radius: var(--radius-lg);
   background: var(--surface-raised);
   box-shadow: var(--elevation-popover);
-}
-
-.query-completions button {
-  border-radius: var(--radius-sm);
 }
 
 .query-completions button:hover,
@@ -1838,36 +1473,6 @@ textarea:focus-visible {
 
 .log-start-pivot:hover {
   border-color: var(--accent-border);
-  background: var(--hover);
-}
-
-.log-status {
-  border-radius: var(--radius-pill);
-  padding: 2px 10px;
-  border-color: var(--border-card);
-  background: var(--surface-deep);
-}
-
-.log-status.log-critical {
-  background: var(--critical-bg);
-  border-color: var(--critical-border);
-  color: var(--critical-fg);
-}
-
-.log-status.log-warning {
-  background: var(--warning-bg);
-  border-color: var(--warning-border);
-  color: var(--warning-fg);
-}
-
-.log-table-scroll {
-  border-color: var(--border-card);
-  border-radius: var(--radius-lg);
-  background: var(--surface);
-  box-shadow: var(--elevation-card);
-}
-
-.log-events-table tbody tr:hover {
   background: var(--hover);
 }
 
@@ -1967,36 +1572,6 @@ textarea:focus-visible {
   border: 0;
 }
 
-.metric-chart {
-  border: 1px solid var(--border-card);
-  border-radius: var(--radius-lg);
-  background: var(--surface-deep);
-  padding: var(--space-3);
-}
-
-.metric-tile {
-  background-color: var(--surface);
-  background-image: none;
-  transition: border-color 150ms var(--ease-out), box-shadow 150ms var(--ease-out);
-}
-
-.metric-tile:hover {
-  border-color: var(--border-highlight);
-  box-shadow: var(--elevation-hover);
-}
-
-.flow-rail {
-  height: 5px;
-  border-radius: var(--radius-pill);
-  background: var(--surface-deep);
-  overflow: hidden;
-}
-
-.flow-rail > span {
-  border-radius: var(--radius-pill);
-  background: var(--accent-fill);
-}
-
 .standalone-workspace {
   display: grid;
   gap: var(--space-4);
@@ -2055,18 +1630,6 @@ textarea:focus-visible {
   background: var(--backdrop);
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
-}
-
-.palette-search {
-  background: var(--surface-deep);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-lg);
-}
-
-.palette-search:focus-within {
-  border-color: var(--accent-border);
-  box-shadow: 0 0 0 3px var(--accent-soft);
-  outline: none;
 }
 
 .palette-search input,
@@ -2139,11 +1702,6 @@ textarea:focus-visible {
 /* --------------------------------------------------------------------------
    12. Login Command Portal
    -------------------------------------------------------------------------- */
-.login-page {
-  background-color: var(--bg);
-  background-image:
-    none;
-}
 
 .login-form {
   background-color: var(--shell);
@@ -2200,11 +1758,6 @@ textarea:focus-visible {
   box-shadow: var(--elevation-card);
 }
 
-.login-visual {
-  background:
-    var(--accent-bg);
-}
-
 .login-form > footer svg {
   color: var(--accent);
 }
@@ -2241,6 +1794,9 @@ textarea:focus-visible {
    14. Command Cockpit 3.0 — Obsidian + Electric Teal Structural Architecture
    -------------------------------------------------------------------------- */
 .topbar {
+  z-index: 18;
+  -webkit-backdrop-filter: blur(14px) saturate(135%);
+  padding-inline: var(--space-6);
   position: sticky;
   inset-block-start: 0;
   background: color-mix(in srgb, var(--shell) 86%, transparent);
@@ -2262,6 +1818,8 @@ textarea:focus-visible {
 }
 
 .login-page {
+  background-color: var(--bg);
+  background-image: none;
   position: relative;
 }
 
@@ -2285,6 +1843,10 @@ textarea:focus-visible {
 }
 
 .brand-mark {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-md);
+  flex-shrink: 0;
   background-color: var(--surface-raised);
   background-image: none;
   border: 1px solid var(--border-highlight);
@@ -2293,8 +1855,12 @@ textarea:focus-visible {
 }
 
 .sidebar {
-  background:
-    var(--shell);
+  padding: var(--space-4) var(--space-3);
+  gap: 0;
+  box-shadow: 1px 0 0 var(--surface-sheen);
+  transition: width 180ms var(--ease-out), padding 180ms var(--ease-out), transform 200ms var(--ease-out);
+  background-color: var(--shell);
+  background-image: none;
   border-inline-end: 1px solid var(--border-card);
 }
 
@@ -2395,14 +1961,23 @@ textarea:focus-visible {
 
 /* Command Center 3.0 KPI Tiles & Live Signal Distribution Bar */
 .command-counter {
+  position: relative;
+  min-height: 112px;
+  color: var(--subtle);
+  overflow: hidden;
+  box-shadow: var(--elevation-card);
+  transition: transform 160ms var(--ease-out),
+    border-color 160ms var(--ease-out),
+    box-shadow 160ms var(--ease-out),
+    background 160ms var(--ease-out);
   display: grid;
   align-content: start;
   gap: 6px;
   padding: var(--space-4);
   border-radius: var(--radius-xl);
   border: 1px solid var(--border-card);
-  background:
-    var(--accent-bg);
+  background-color: var(--surface);
+  background-image: none;
   text-align: start;
 }
 
@@ -2536,13 +2111,20 @@ textarea:focus-visible {
 
 /* Dashboard Directory Bento Icon Polish */
 .dashboard-card {
+  position: relative;
+  border: 1px solid var(--border-card);
+  box-shadow: var(--elevation-card);
+  transition: transform 160ms var(--ease-out),
+    border-color 160ms var(--ease-out),
+    box-shadow 160ms var(--ease-out);
   border-radius: var(--radius-xl);
   padding: var(--space-5);
-  background:
-    var(--accent-bg);
+  background-color: var(--surface);
+  background-image: none;
 }
 
 .dashboard-card-label {
+  color: var(--accent);
   display: flex;
   align-items: center;
   gap: var(--space-2);
@@ -2721,8 +2303,7 @@ textarea:focus-visible {
 }
 
 .login-visual {
-  background:
-    var(--accent-bg);
+  background: var(--accent-bg);
 }
 
 .visual-node {
@@ -2782,22 +2363,8 @@ textarea:focus-visible {
   background: var(--surface-deep);
 }
 
-.incident-closure-metrics > .incident-closure-mean {
-  border-inline-start-color: var(--accent);
-  background-color: var(--surface);
-  background-image: none;
-}
-
-.metric-tile {
-  border-radius: var(--radius-lg);
-  border-color: var(--border-card);
-  background-color: var(--surface);
-  background-image: none;
-  box-shadow: var(--elevation-card);
-  transition: border-color 140ms var(--ease-out), transform 140ms var(--ease-out);
-}
-
 .metric-tile:hover {
+  box-shadow: var(--elevation-hover);
   border-color: var(--border-highlight);
   transform: translateY(-1px);
 }
@@ -2836,6 +2403,7 @@ textarea:focus-visible {
 }
 
 .queue-panel tbody tr {
+  border-block-end: 1px solid var(--border-subtle);
   transition: background 120ms var(--ease-out);
 }
 
@@ -2876,6 +2444,8 @@ textarea:focus-visible {
 }
 
 .table-footer {
+  padding: var(--space-3) var(--space-5);
+  color: var(--muted-fg);
   background: var(--surface-deep);
   border-block-start: 1px solid var(--border-card);
 }
@@ -2946,6 +2516,9 @@ textarea:focus-visible {
 }
 
 .detail-facts {
+  border: 0;
+  background: transparent;
+  padding: 0;
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(10.5rem, 100%), 1fr));
   gap: var(--space-2);
@@ -2991,6 +2564,7 @@ textarea:focus-visible {
 }
 
 .investigation-steps > span {
+  padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-md);
   border: 1px solid var(--border-card);
   background: color-mix(in srgb, var(--surface-deep) 72%, var(--surface));
@@ -3169,8 +2743,8 @@ textarea:focus-visible {
   border-radius: var(--radius-xl);
   border: 1px solid var(--border-card);
   border-block-start: 2px solid var(--accent);
-  background:
-    var(--accent-bg);
+  background-color: var(--surface);
+  background-image: none;
   box-shadow: var(--elevation-card);
 }
 
@@ -3271,6 +2845,7 @@ textarea:focus-visible {
 }
 
 .log-status {
+  border-color: var(--border-card);
   border-radius: var(--radius-pill);
   padding: 2px 10px;
   background: var(--surface-deep);
@@ -3507,6 +3082,7 @@ textarea:focus-visible {
 }
 
 .bulk-triage {
+  border-block: 1px solid var(--border-highlight);
   border-radius: var(--radius-lg);
   border-color: var(--border-highlight);
   background-color: var(--surface-raised);
@@ -3530,13 +3106,14 @@ textarea:focus-visible {
 .knowledge-card {
   border-radius: var(--radius-xl);
   border: 1px solid var(--border-card);
-  background:
-    var(--accent-bg);
+  background: var(--accent-bg);
   box-shadow: var(--elevation-card);
   transition: border-color 150ms var(--ease-out), transform 150ms var(--ease-out), box-shadow 150ms var(--ease-out);
 }
 
 .knowledge-card:hover {
+  background-color: var(--surface-raised);
+  background-image: none;
   border-color: var(--border-highlight);
   box-shadow: var(--elevation-hover);
   transform: translateY(-2px);
@@ -3649,6 +3226,7 @@ textarea:focus-visible {
 }
 
 .wallboard-panel {
+  border: 1px solid var(--border-card);
   border-radius: var(--radius-xl);
   border-color: var(--border-card);
   border-block-start: 3px solid var(--border-highlight);
@@ -3658,15 +3236,19 @@ textarea:focus-visible {
 }
 
 .wallboard-panel.critical {
+  border-color: var(--critical-border);
+  border-block-start: 4px solid var(--critical);
   border-block-start-color: var(--critical);
-  background:
-    var(--surface);
+  background-color: var(--surface);
+  background-image: none;
 }
 
 .wallboard-panel.warning {
+  border-color: var(--warning-border);
+  border-block-start: 4px solid var(--warning);
   border-block-start-color: var(--warning);
-  background:
-    var(--surface);
+  background-color: var(--surface);
+  background-image: none;
 }
 
 .wallboard-record-state {
@@ -3688,6 +3270,7 @@ textarea:focus-visible {
 }
 
 .palette-search:focus-within {
+  outline: none;
   border-color: var(--accent);
   box-shadow: 0 0 0 3px var(--accent-soft);
 }
@@ -3934,6 +3517,7 @@ textarea:focus-visible {
 }
 
 .dashboard-panel > header {
+  margin-block-end: var(--space-3);
   padding-block-end: var(--space-3);
   border-block-end: 1px solid var(--border-subtle);
 }
@@ -4074,6 +3658,7 @@ textarea:focus-visible {
 
 /* Infrastructure Metrics, Rule Health & Incident Closure Analytics */
 .metric-tile {
+  transition: border-color 140ms var(--ease-out), transform 140ms var(--ease-out);
   position: relative;
   padding: var(--space-4);
   border: 1px solid var(--border-card);
@@ -4630,8 +4215,154 @@ textarea:focus-visible {
   margin-block-end: var(--space-3);
 }
 
+/* --------------------------------------------------------------------------
+   17. Deep Governance, Priority Matrix, Coverage History & Batch Studio
+   -------------------------------------------------------------------------- */
 
+.priority-matrix {
+  inline-size: 100%;
+  margin-block: var(--space-3);
+  border-collapse: separate;
+  border-spacing: 0;
+  border: 1px solid var(--border-card);
+  border-radius: var(--radius-lg);
+  background: var(--surface-deep);
+  overflow: hidden;
+}
 
+.priority-matrix caption {
+  caption-side: top;
+  text-align: start;
+  padding-block-end: var(--space-2);
+  color: var(--subtle);
+}
+
+.priority-matrix th,
+.priority-matrix td {
+  padding: var(--space-2) var(--space-3);
+  border-block-end: 1px solid var(--border-subtle);
+  border-inline-end: 1px solid var(--border-subtle);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.priority-matrix thead th {
+  background: var(--surface);
+  color: var(--subtle);
+}
+
+.priority-matrix tbody th {
+  background: color-mix(in srgb, var(--surface) 75%, var(--surface-deep));
+  color: var(--subtle);
+  text-align: start;
+}
+
+.priority-matrix tr:last-child :is(th, td) {
+  border-block-end: 0;
+}
+
+.priority-matrix :is(th, td):last-child {
+  border-inline-end: 0;
+}
+
+.service-dimensions {
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-subtle);
+  background: color-mix(in srgb, var(--surface-deep) 68%, var(--surface));
+}
+
+.coverage-total {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-card);
+  border-inline-start: 3px solid var(--accent);
+  background-color: var(--surface);
+  background-image: none;
+  box-shadow: var(--elevation-card);
+}
+
+.coverage-history-controls {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-deep);
+}
+
+.coverage-history-entry {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-card);
+  background-color: var(--surface);
+  background-image: none;
+  box-shadow: var(--elevation-card);
+}
+
+.coverage-panel > details,
+.problem-links > details {
+  margin-block-start: var(--space-3);
+  padding: var(--space-3);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-subtle);
+  background: color-mix(in srgb, var(--surface-deep) 62%, var(--surface));
+}
+
+.coverage-panel > details > summary,
+.problem-links > details > summary {
+  cursor: pointer;
+  color: var(--text);
+}
+
+.inventory-batch {
+  padding: var(--space-5);
+  border-radius: var(--radius-xl);
+  border: 1px solid var(--border-card);
+  background-color: var(--surface);
+  background-image: none;
+  box-shadow: var(--elevation-card);
+}
+
+.inventory-batch-picker {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-deep);
+}
+
+.inventory-batch fieldset {
+  padding: var(--space-4);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-card);
+  background: color-mix(in srgb, var(--surface-deep) 55%, var(--surface));
+}
+
+.inventory-batch legend {
+  padding-inline: var(--space-2);
+  color: var(--text);
+}
+
+.shared-view-history {
+  margin-block: var(--space-3) 0;
+  padding-inline-start: var(--space-5);
+}
+
+.shared-view-history li {
+  padding-block: var(--space-2);
+  border-block-end: 1px solid var(--border-subtle);
+}
+
+.shared-view-history li:last-child {
+  border-block-end: 0;
+}
+
+.runbook-content {
+  padding: var(--space-4);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-card);
+  background: var(--surface-deep);
+  box-shadow: var(--inset-well);
+}
 
 
 
@@ -4646,8 +4377,17 @@ textarea:focus-visible {
 .infrastructure-metrics, .metric-explorer, .topology-panel { --module-accent: var(--module-infrastructure-fg); }
 :is(.log-intelligence, .network-workspace, .sentinel-panel, .infrastructure-metrics, .metric-explorer, .topology-panel) > header > h2,
 .sentinel-heading h3 { color: var(--module-accent); }
-.button.primary { background: var(--accent-fill); background-image: none; color: var(--on-accent); border-color: var(--accent-fill); box-shadow: none; }
-.button.primary:hover:not(:disabled) { background: var(--accent-hover); box-shadow: none; }
+.button.primary {
+  background-color: var(--accent-fill);
+  background-image: none;
+  border-color: var(--accent-fill);
+  color: var(--on-accent);
+  box-shadow: none; background: var(--accent-fill); background-image: none; color: var(--on-accent); border-color: var(--accent-fill); box-shadow: none; }
+.button.primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+  color: var(--on-accent);
+  box-shadow: none; background: var(--accent-hover); box-shadow: none; }
 .button.primary:active:not(:disabled) { background: var(--accent-fill); }
 :is(button, input, select, textarea, a, summary):focus-visible { outline-color: var(--focus-ring); }
 .button:disabled { color: var(--disabled-fg); background: var(--disabled-bg); border-color: var(--border-strong); box-shadow: none; }

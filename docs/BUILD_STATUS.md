@@ -1,5 +1,179 @@
 # AETHER ATLAS implementation and verification status
 
+17 November 2026 (q) — TEL-023/TEL-024 QUALIFICATION HARNESS: both agent binaries
+expose `selftest`, which exercises the whole local path — configuration, key,
+capture, envelope sealing and verification against the key's own public half — and
+emits one digest-sealed record (`agentproof.Evidence`). The scope of that record is
+bounded on purpose, because installed evidence is the one thing a repository cannot
+produce for itself: `proves` and `does_not_prove` are **fixed text rather than
+operator-supplied**, so a record cannot be made to claim more than the harness
+proved; the digest covers every field so editing one check invalidates the record
+(`VerifyEvidenceDigest` re-computes it); a record never states that a host is
+enrolled, that a submission was accepted, or that a capture was complete; and
+`selftest` submits nothing, because a self-test that submitted would turn a
+diagnostic into an evidence claim. `docs/INSTALLED_EVIDENCE.md` is the runbook that
+produces the real thing — the self-test record paired with the server's own answers
+(accepted sequence with no gap, projected state or run projection, correlation),
+filed with exactly the scope it supports. A defective test fixture was found while
+writing the osquery self-test: my first attempt asserted that a *world-readable* key
+file still passed, which would have documented a security regression as expected
+behaviour; the check fails correctly and the test now asserts that. Verification:
+agent `selftest` cases 1/1 each in both binaries (including "a self-test must not
+claim acceptance" and "a missing log is a real local failure"), `agentproof` 12/12
+with the two new digest-immutability cases, `gofmt`/`go vet` clean, and the full
+`go test ./...` at **30 packages ok** with only the four known environmental
+sentinel/fixture and superuser-lab admission failures. Still open for both tasks:
+installed evidence from a real host and a real sensor deployment.
+
+17 November 2026 (p) — TEL-024 M5 IMPLEMENTED: the sensor agent. `cmd/noc-zeek-sensor`
+reads the connection records a Zeek deployment already wrote and submits them as
+one signed observation. It does not run Zeek, decode packets or interpret anything:
+the reviewed script set produced the records and the platform decides what they
+mean. That split is the point — an agent able to run Zeek could change what the
+script set produced, and an agent able to sniff could see more than its enrollment
+declared, so the unit runs it unprivileged with an empty capability set and the log
+directory read-only. The capture rules mirror the osquery agent's because the same
+mistakes are available: only in-window records are evidence (a session from another
+hour would silently widen the claimed vantage point); a repeated UID inside one
+window is one session with cumulative counters, and a counter that goes backwards
+is a continuity break excluded rather than summed; Zeek's `-` means unavailable and
+is **never read as zero**, because zero would understate the flow; every exclusion
+is counted by reason and the observation marked `truncated`, which the platform
+then excludes from correlation; loss is always `unknown`, because a file-reading
+sensor did not see the interface and reporting zero would be a measurement it never
+made; and a missing log is an error, never an empty observation, since an empty
+observation would read as an hour of no traffic. Key handling was extracted into
+`agentproof.WriteNewKey`/`LoadKeyFile` so the two binaries cannot disagree about
+what an acceptable key file is. Verification: `zeekintel` 21/21 (five new capture
+cases), the sensor binary 5/5 (configuration refusal matrix, real log lines with
+three exclusion categories, missing log as an error, a sensor-domain envelope that
+the osquery verifier refuses, and a payload whose run reports unknown loss),
+`make sensor SENSOR_VERSION=0.1.0` producing a stamped binary that generates a
+`0600` key and refuses to replace it, `go vet`/`gofmt` clean, and the full
+`go test ./...` at **30 packages ok** with only the four known environmental
+sentinel/fixture and superuser-lab admission failures. Contract unchanged (no new
+routes). Still open: installed sensor evidence from a real deployment.
+
+17 November 2026 (o) — TEL-024 M4 IMPLEMENTED: cross-sensor correlation (ADR-045).
+`GET /zeek/correlation` correlates retained observations across the sensors that
+reported, optionally narrowed by deployment and an overlapping capture window
+(schema unchanged: it reads retained evidence and stores nothing new, so it cannot
+become a second source of truth). Flows are grouped by **five-tuple, never by Zeek
+UID** — a UID is unique only inside one analysis run and changes on replay, so
+sightings are named by their namespaced keys and a bare UID never identifies a
+flow. Each flow states how many distinct sensors saw it, so a one-sensor sighting
+stays visible as one sighting, is not promoted to a correlation and is never
+suppressed; an empty window is an empty answer, never coverage of zero traffic. A
+disagreement about whether a flow closed is reported as `conflicted` with the open
+count rather than resolved, because one sensor ending a session does not close it
+as another sensor saw it. Truncated observations are excluded — a known-incomplete
+session list would understate how many sensors saw a flow — and every exclusion is
+named with a reason rather than silently dropped. Cross-deployment answers are
+flagged, because two segments are not guaranteed to share a clock or a vantage
+point. A half-specified or backwards window is refused rather than guessed.
+Verification: `zeekintel` 16/16 (five correlation cases), platform correlation 2/2
+driving two real sensors' retained evidence plus a truncated observation that
+contributes nothing, contract regenerated to **289 schemas / 237 paths / 274
+operations** with no unresolved refs, and the full `go test ./...` at 29 packages
+ok with only the four known environmental sentinel/fixture and superuser-lab
+admission failures. Two defects were found and fixed while probing: `Correlate`
+accepted sensor identities that no enrollment could ever produce (it relied on the
+permissive `SessionKey` rather than the enrollment-shape check), and the route read
+`deployment` from the observation row instead of the run, which silently excluded
+every sighting while refusing correctly. Still open: a sensor-side capture agent
+for a live Zeek deployment, and installed sensor evidence.
+
+17 November 2026 (n) — TEL-024 M3 IMPLEMENTED: signed sensor transport (ADR-045).
+Schema 42 adds `zeek_sensor_keys` (one Ed25519 public key per enrolled sensor, only
+the public half and its fingerprint, immutable identity, terminal retirement,
+unique per sensor) and `zeek_sensor_receipts` (append-only, unique per sensor/key/
+sequence and unique per nonce workspace-wide). Five routes under `/zeek`: key
+list/enroll/retire, the accepted submission stream, and `POST
+/zeek/sensor-submissions`. The submission route authenticates the **sensor**, not
+an operator: TLS 1.3 at the edge plus the envelope's own signature, the same shape
+the osquery agent uses, because an unattended sensor has no cookie and must never
+be handed an engineer credential. A sensor gains no operator authority by holding
+a key — the signed route can only submit evidence, never enroll, retire or read.
+The proof core now carries a signed `Domain` and a per-domain wire format, so an
+osquery envelope can never be read as a sensor capture even when one host holds
+both keys; an unknown domain is refused rather than defaulted. The envelope's
+signed "pack" fields carry the sensor's **deployment** and its **script-set
+revision and hash** (the revision derived from the digest), which is exactly what
+a sensor must not be able to change about itself mid-run. A run and its opening
+observation are retained in one transaction: a receipt for a run whose sessions
+were never stored would be evidence of nothing, and a later epoch inside the same
+envelope would claim history the platform never received, so both are refused.
+Sequence and nonce governance is unchanged — contiguous per key, gaps refused not
+skipped, one nonce workspace-wide, retirement terminal, revocation not outlived by
+a key, and every proof failure returned as the same error so the route is not an
+oracle. The run and observation storage was extracted into shared
+`zeekStoreRun`/`zeekStoreObservationRow` functions so the operator and signed
+routes cannot drift in what they retain. Verification: `agentproof` 8/8
+(including cross-domain refusal), `zeekintel` 13/13, a full end-to-end capture over
+real TLS 1.3 with no session and no CSRF token (replay, sequence gap,
+cross-domain and plain-HTTP refusals all confirmed), migration chain applied and
+replayed idempotently through **42** on PostgreSQL 17.11, and contract
+regenerated to **287 schemas / 236 paths / 273 operations** with no unresolved
+refs. Two genuine defects were found and fixed on the way: migration 42 initially
+shipped without the ledger insert and migration-set guard bridge (which broke
+runtime admission), and `CheckpointSupported` did not list the newly non-current
+version 41. Full `go test ./...` at 29 packages ok with only the four known
+environmental sentinel/fixture and superuser-lab admission failures. Still open:
+a sensor-side capture agent for a live Zeek deployment, cross-sensor correlation,
+and installed sensor evidence.
+
+17 November 2026 (m) — TEL-023 M4 PACKAGING: the agent is installable. `make agent
+AGENT_VERSION=…` stamps the build identity so `version` answers "which agent is
+on this host" without guessing, `generate-key` writes a fresh Ed25519 key at mode
+`0600` and prints only the public half to enroll (refusing to overwrite, because
+replacing a key in place would orphan the old sequence — a lost key means
+enrolling a new key id), and `deployment/noc-osquery-agent.service` runs it
+unprivileged with an empty capability set, `UMask=0077`, `StateDirectoryMode=0700`
+and `Restart=on-failure`. The empty capability set and the non-root user are the
+point: the governed tables need no privileges, and an agent holding root could run
+statements its revision never reviewed. `Restart=on-failure` pairs with the
+agent's refusal to drop a capture — it exits non-zero rather than silently
+skipping a sequence, so a transient transport failure must not become an unnoted
+collection gap. Verification: agent 8/8 (the new case confirms the written key is
+owner-only, the private key never reaches stdout or stderr, the printed public key
+matches the written private key, and a second run refuses to overwrite), a real
+built binary stamped `0.1.0` generating a `0600` key and refusing to replace it.
+Still open: installed evidence from a real host running real `osqueryi` — TEL-023
+stays partial until that exists.
+
+17 November 2026 (l) — TEL-023 M3 AGENT IMPLEMENTED: `cmd/noc-osquery-agent`
+executes the declared reviewed revision on a real host, honours each query's
+declared interval, and signs every capture with the host's enrolled Ed25519 key.
+The submission route had to change for this to mean anything: it previously
+demanded an engineer session cookie and a CSRF token, which no headless agent
+has, and issuing an agent an operator credential would be worse than the problem
+it solves. It now resolves its own authority — TLS 1.3 or newer at the edge,
+then the envelope's signature, key and sequence, the same shape the Sentinel
+agent already uses — and refuses plain HTTP before evaluating any proof. The
+agent is deliberately dumb: it runs what it was told to run and reports exactly
+what happened, never deciding what is fresh, true or absent. Three failure modes
+stay distinct, because each masquerades as another when handled lazily: an
+unrunnable `osqueryi` reports `error` for every declared query and never
+`missing` (which would claim the host was examined and had nothing), a query
+that matched no rows reports `missing`, and a capture that cannot be signed or
+delivered exits non-zero and writes nothing so a supervisor sees it instead of
+it silently becoming a collection gap. Every declared query appears in every
+capture, so a query the agent did not run is `error` with a reason rather than
+`absent`. The agent validates against the platform's own revision validator,
+refuses group/world-readable configuration or key files, rejects a short or
+non-base64 key instead of padding it, and stops on a failed submission rather
+than skipping a sequence — a skip is precisely the gap the server refuses, so
+stopping is the honest alternative to fabricating order. Verification: agent
+7/7, `osquery` package 18/18 including `Due` and `Capture`, platform osquery 4/4,
+an end-to-end test driving a real capture through a real TLS 1.3 listener with
+no session and no CSRF token (then reading back projected host state, the
+contiguous receipt stream and a replay refusal), and the full `go test ./...`
+run at 29 packages ok with only the four known environmental
+sentinel/fixture and superuser-lab admission failures. Contract regenerated to
+282 schemas / 233 paths, no unresolved refs. Still open: a release/packaging
+path for the binary and installed evidence from a real host running real
+osqueryi.
+
 17 November 2026 (i) — TEL-024 M1 IMPLEMENTED: Zeek sensor governance and
 run receipts (ADR-045). Schema 39 adds `zeek_sensors` (deliberate
 enrollments with an immutable reviewed script set — name, version and digest
@@ -64,6 +238,39 @@ eight fence behaviours confirmed against real PostgreSQL, contract regenerated
 `go test ./...` unchanged apart from the four known environmental failures that
 fail identically on the base commit. Still open: live capture, enrollment
 transport, cross-sensor correlation and installed sensor evidence.
+UNQUALIFIED for estate, production or device operation.
+
+17 November 2026 (k) — TEL-023 M3 IMPLEMENTED (transport half): signed osquery
+agent submissions. An enrolled host can now prove a submission is its own.
+Schema 41 adds `osquery_agent_keys` (the public half and its fingerprint only,
+identity and public bytes immutable, retirement terminal, one key id never
+rebound to different bytes, undeletable) and `osquery_agent_receipts`
+(append-only, unique `(host, key, sequence)` and unique nonce). Four routes:
+`POST /osquery/agent/keys`, `POST /osquery/agent/keys/{id}/retire`, and
+`GET`/`POST /osquery/agent/submissions`. The Ed25519 signature covers the host,
+key id, pack id, revision, hash, sequence, nonce, both clocks and the payload
+digest — every field the server acts on — encoded as a length-prefixed field
+list rather than JSON, because JSON has many encodings for one value. Sequence
+must be exactly the next one and the nonce unused installation-wide: a gap is
+refused, never skipped, because accepting 3 after 1 would erase the collection
+gap. Expiry is a hard bound and a future-dated envelope is refused. One public
+key authorizes exactly one host; a key never creates a host; a retired key
+refuses in-flight submissions on arrival; rotation starts a new key id whose
+sequence begins at 1; and a revoked host cannot submit through a key that
+outlived it. Every refusal returns the same error, because distinguishing
+"wrong signature" from "replayed" hands an attacker an oracle. A real defect
+was found by these tests: the endpoint checked only `sequence > last`, so
+sequence 3 was accepted after 1 and the gap vanished — contiguity is now
+enforced before the run is stored. Verification: `agentproof` 6/6 (per-field
+tamper, forgery, retargeting, replay, gap, expiry, future clock, retirement,
+encoding ambiguity), platform agent workflow 1/1 spanning enrol/reuse/ghost/
+retired/rotated/revoked and a genuine gap, migration chain applied live through
+41 on PostgreSQL 17.11, eleven fence behaviours confirmed against real
+PostgreSQL, contract regenerated (282 schemas / 233 paths / 268 operations, no
+unresolved refs), full `go test ./...` unchanged apart from the four known
+environmental failures. Nothing here encrypts anything: a signature proves
+authorship, not secrecy, so transport confidentiality is still TLS. Still open:
+the agent binary, scheduled execution and installed host evidence.
 UNQUALIFIED for estate, production or device operation.
 
 17 November 2026 (i) — TEL-023 M2 IMPLEMENTED: osquery differential/removal
