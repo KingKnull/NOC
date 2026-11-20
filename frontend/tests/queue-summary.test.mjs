@@ -28,7 +28,7 @@ test("missing or invalid aggregates never fall back to a sample or a healthy zer
     const html = render("alerts", { alerts: [{ state: "firing" }], counts: { active_alerts: value, critical_alerts: 0 } });
     assert.deepEqual(metric(html, "Active signals"), ["—", "Scoped total unavailable"]);
     assert.deepEqual(metric(html, "Critical firing"), ["0", scoped]);
-    assert.doesNotMatch(html, /stat-card (healthy|critical)/);
+    assert.doesNotMatch(html, /queue-metric (healthy|critical)/);
   }
 });
 test("incident breakdowns count open records in the sample, not the scope", () => {

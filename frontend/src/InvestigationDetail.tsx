@@ -111,7 +111,7 @@ export function InvestigationDetail({
                 window.setTimeout(() => setCopiedId(false), 1800);
               });
             }}
-            aria-label={`Copy record identifier ${entity.id}`}
+            aria-label={`${copiedId ? "Copied" : "Copy ID"}: ${entity.id}`}
             title={`Copy ID: ${entity.id}`}
           >
             <Icon name={copiedId ? "check" : "copy"} width="12" height="12" />
