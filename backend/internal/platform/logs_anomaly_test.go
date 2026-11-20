@@ -384,12 +384,12 @@ func TestAnomalyDetectorCreationAndManualEvaluationAreGuarded(t *testing.T) {
 	}
 	id := Str(created, "id")
 	// A definition flag alone cannot start detection: `state` is the control.
-	if w := f.do("PUT", path+"/"+id, Object{"type": logintel.TypeVolume, "window_seconds": 600, "threshold": 4, "min_samples": 5, "enabled": true}, Num(created, "version")); w.Code != 400 || !strings.Contains(w.Body.String(), "disabled detector") {
+	if w := f.do("PUT", path+"/"+id, Object{"type": logintel.TypeVolume, "window_seconds": 600, "threshold": 4, "min_samples": 5, "enabled": true}, Num(created, "version"), true); w.Code != 400 || !strings.Contains(w.Body.String(), "disabled detector") {
 		t.Fatalf("enable without state: %d %s", w.Code, w.Body.String())
 	}
 	// The mirror contradiction is rejected too, in the state that would
 	// otherwise disable a running detector while its definition claims it runs.
-	if w := f.do("PUT", path+"/"+id, Object{"type": logintel.TypeVolume, "window_seconds": 300, "threshold": 3.5, "min_samples": 5, "state": "disabled", "enabled": true}, Num(created, "version")); w.Code != 400 || !strings.Contains(w.Body.String(), "disabled detector") {
+	if w := f.do("PUT", path+"/"+id, Object{"type": logintel.TypeVolume, "window_seconds": 300, "threshold": 3.5, "min_samples": 5, "state": "disabled", "enabled": true}, Num(created, "version"), true); w.Code != 400 || !strings.Contains(w.Body.String(), "disabled detector") {
 		t.Fatalf("disable with enabled flag: %d %s", w.Code, w.Body.String())
 	}
 	// Both rejections rolled back: the stored detector is unchanged.
