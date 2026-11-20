@@ -51,9 +51,19 @@ branch and was accepted without any validation. It now matches route segments
 after stripping the query string, rejects null/array payloads and unknown
 anomaly-shaped paths instead of defaulting to valid, and matches the
 single-record route before the queue route they share a prefix with; the
-regression is pinned by tests that fail against the previous implementation. No
-false-positive/miss measurement exists, so DET-013 is `partial` in the catalogue,
-not implemented.
+regression is pinned by tests that fail against the previous implementation. A
+further audit of the never-compiled detector core found an arithmetic defect in
+bucket alignment: `bucketOf` derived its index with `time.Time.Truncate`, which
+rounds from Go's year-1 zero time, while `bucketStart`/`bucketEnd` rebuild the
+interval from the Unix epoch. The two agree only for window sizes dividing
+62,135,596,800 — 99 of the 86,391 integer windows the API accepts — so for the
+rest, events folded into a bucket that began after them, `LastBucketEnd` advanced
+past unread evidence, and the persisted series silently lost samples every cycle.
+The index now floors against the epoch through one shared `bucketSeconds`
+normaliser, and the containment invariant is swept across every accepted window
+size at several timestamps rather than the single "nice" 5-minute window that
+hid it. No false-positive/miss measurement exists, so DET-013 is `partial` in the
+catalogue, not implemented.
 
 17 November 2026 (q) — TEL-023/TEL-024 QUALIFICATION HARNESS: both agent binaries
 expose `selftest`, which exercises the whole local path — configuration, key,

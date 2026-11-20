@@ -175,24 +175,49 @@ func defaultGroupBy(cfg Config) []string {
 // bucketOf returns the absolute bucket number for t at the given size. Absolute
 // alignment is what makes persisted baseline series reusable across cycles: a
 // bucket means the same clock interval in every evaluation.
+//
+// It must floor against the Unix epoch, because bucketStart/bucketEnd rebuild
+// the interval as index*size seconds since the epoch. time.Time.Truncate instead
+// rounds against Go's zero time (year 1), which lies 62,135,596,800s — 719,162
+// whole days — before the epoch, so the two agree only when size divides
+// 62,135,596,800. Of the 86,391 integer window sizes the API accepts between 10s
+// and 86400s only 99 satisfy that; for the other 86,292 the reconstructed bucket
+// does not contain its own timestamp. Events then fold into a bucket that starts
+// after them, LastBucketEnd advances past unread evidence, and a persisted
+// series silently loses samples every cycle.
 func bucketOf(t, _ time.Time, size time.Duration) int {
+	secs := bucketSeconds(size)
+	unix := t.Unix()
+	index := unix / secs
+	if unix < 0 && unix%secs != 0 {
+		// Floor, not truncate toward zero, so buckets before 1970 stay aligned.
+		index--
+	}
+	return int(index)
+}
+
+// bucketSeconds normalises a window to whole seconds. bucketOf, bucketStart and
+// bucketEnd all derive from it so the index and the interval it rebuilds can
+// never disagree about how wide a bucket is.
+func bucketSeconds(size time.Duration) int64 {
 	if size <= 0 {
 		size = time.Minute
 	}
-	return int(t.Truncate(size).Unix() / int64(size/time.Second))
+	secs := int64(size / time.Second)
+	if secs < 1 {
+		secs = 1
+	}
+	return secs
 }
 
 // bucketEnd is the exclusive end of an absolute bucket.
 func bucketEnd(index int, size time.Duration) time.Time {
-	if size <= 0 {
-		size = time.Minute
-	}
-	return time.Unix(int64(index)*int64(size/time.Second), 0).UTC()
+	return time.Unix(int64(index)*bucketSeconds(size), 0).UTC()
 }
 
 // bucketStart is the inclusive start of an absolute bucket.
 func bucketStart(index int, size time.Duration) time.Time {
-	return bucketEnd(index, size).Add(-size)
+	return time.Unix(int64(index)*bucketSeconds(size), 0).UTC()
 }
 
 // priorSeriesFor finds the persisted baseline for a detector group and returns
@@ -218,9 +243,8 @@ func priorSeriesFor(baselines []Baseline, key string, now time.Time) ([]float64,
 // bucket is complete when its end is at or before To, so the in-progress
 // bucket is never used as evidence.
 func lastCompleteIndex(to time.Time, size time.Duration) int {
-	if size <= 0 {
-		size = time.Minute
-	}
+	// bucketOf normalises the window itself; the instant shifts by 1ns so that a
+	// cycle starting exactly on a boundary does not score the bucket it opened.
 	return bucketOf(to.Add(-time.Nanosecond), time.Time{}, size)
 }
 

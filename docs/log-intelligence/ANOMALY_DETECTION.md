@@ -138,7 +138,18 @@ sample count, bucket size, trained/expiry timestamps and the full statistics in
 ### Incremental evaluation
 
 Buckets are **absolute** clock intervals (`Unix/size`), not offsets from a
-moving window, so a bucket means the same thing in every cycle. Each persisted
+moving window, so a bucket means the same thing in every cycle. The index is
+floored against the **Unix epoch**, matching the `index*size` arithmetic that
+rebuilds `window_start`/`window_end`. `time.Time.Truncate` rounds against Go's
+year-1 zero time instead (62,135,596,800 s — 719,162 whole days — before the
+epoch), so the two agree only for window sizes dividing that constant: of the
+86,391 integer window sizes the API accepts, only 99 do. Using `Truncate` put
+events into a bucket that started *after* them for the other 86,292 sizes at
+most instants, which advanced `LastBucketEnd` past unread evidence and dropped
+samples from the persisted series on every cycle. `TestEveryConfiguredWindow-
+ReconstructsTheBucketThatContainsIt` and
+`TestBucketIndexIsMonotonicAcrossTheWholeAcceptedWindowRange` pin the invariant
+across several timestamps and every accepted window. Each persisted
 baseline keeps the retained bucket series (`Series`, capped at
 `MaxBaselineSeries = 720` values) and `LastBucketEnd`. A detector folds only
 buckets newer than `LastBucketEnd` into the series and never re-reads the

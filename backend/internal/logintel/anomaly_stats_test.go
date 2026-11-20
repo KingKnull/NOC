@@ -243,3 +243,59 @@ func TestAssetCriticalityOnlyUsesDeclaredContext(t *testing.T) {
 		t.Fatalf("group got %v", got)
 	}
 }
+
+func TestEveryConfiguredWindowReconstructsTheBucketThatContainsIt(t *testing.T) {
+	// A bucket number is only meaningful if bucketStart/bucketEnd rebuild the
+	// interval that actually contains the timestamp. time.Truncate rounds from
+	// Go's year-1 zero time rather than the Unix epoch, so this used to hold for
+	// a given window only at timestamps where the two happen to agree: the sizes
+	// dividing 62,135,596,800 always agreed, and 86,292 of the 86,391 accepted
+	// sizes disagreed at most instants. A 5-minute window passed while 301s
+	// placed events after their own bucket, which is why a single "nice" window
+	// (or a timestamp on an exact boundary) hides the defect: several stamps are
+	// checked, including ones that are and are not bucket boundaries.
+	stamps := []time.Time{
+		time.Date(2026, 11, 20, 10, 7, 23, 0, time.UTC),
+		time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC),
+		time.Date(2026, 6, 1, 12, 0, 0, 0, time.UTC),
+		time.Date(1969, 12, 31, 23, 59, 30, 0, time.UTC), // before the epoch
+	}
+	for _, size := range []time.Duration{
+		10 * time.Second, 7 * time.Second, 17 * time.Second, 61 * time.Second,
+		301 * time.Second, 3607 * time.Second, 86399 * time.Second,
+		5 * time.Minute, 6 * time.Hour, 24 * time.Hour,
+	} {
+		for _, stamp := range stamps {
+			index := bucketOf(stamp, time.Time{}, size)
+			start, end := bucketStart(index, size), bucketEnd(index, size)
+			if stamp.Before(start) || !stamp.Before(end) {
+				t.Fatalf("window=%s stamp=%s falls outside its own bucket [%s,%s)",
+					size, stamp.Format(time.RFC3339), start.Format(time.RFC3339), end.Format(time.RFC3339))
+			}
+			if end.Sub(start) != size {
+				t.Fatalf("window=%s bucket spans %s", size, end.Sub(start))
+			}
+			// Adjacent instants must land in the same bucket unless they cross an
+			// exact boundary, and the bucket must be stable across repeated calls.
+			if again := bucketOf(stamp, time.Time{}, size); again != index {
+				t.Fatalf("window=%s bucketOf is not deterministic", size)
+			}
+			if next := bucketOf(end, time.Time{}, size); next != index+1 {
+				t.Fatalf("window=%s bucket end maps to %d, want %d", size, next, index+1)
+			}
+		}
+	}
+}
+
+func TestBucketIndexIsMonotonicAcrossTheWholeAcceptedWindowRange(t *testing.T) {
+	// Every integer window from 10s to 86400s is accepted by Config.Validate, so
+	// the containment invariant is checked over the whole range, not a sample.
+	stamp := time.Date(2026, 11, 20, 10, 7, 23, 0, time.UTC)
+	for seconds := 10; seconds <= 86400; seconds++ {
+		size := time.Duration(seconds) * time.Second
+		index := bucketOf(stamp, time.Time{}, size)
+		if start := bucketStart(index, size); stamp.Before(start) || !stamp.Before(bucketEnd(index, size)) {
+			t.Fatalf("window=%ds places %s outside its own bucket starting %s", seconds, stamp.Format(time.RFC3339), start.Format(time.RFC3339))
+		}
+	}
+}
