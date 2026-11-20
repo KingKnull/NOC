@@ -76,6 +76,11 @@ jobs:
         run: make build
       - name: Test console components
         run: npm --prefix frontend run test
+      - name: Verify parallel-link evidence and site isolation over HTTPS
+        working-directory: backend
+        env:
+          NOC_TEST_TOPOLOGY: disposable-lab
+        run: go test -race ./internal/platform -run '^TestTopologyLiveRestrictedHTTPProfilesOriginalsGraphAndCurrentAuthority$' -count=1 -timeout=5m -v
       - name: Test backend with race detection and live PostgreSQL
         working-directory: backend
         run: go test -race ./... -count=1 -timeout=25m

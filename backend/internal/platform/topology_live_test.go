@@ -143,9 +143,11 @@ func TestTopologyLiveRestrictedHTTPProfilesOriginalsGraphAndCurrentAuthority(t *
 	aC, aAsset, aP, aToken, aApprovalKey := makeObserver("Tripoli DC", "observer-a")
 	bC, bAsset, bP, bToken, _ := makeObserver("Benghazi DC", "observer-b")
 	at := time.Now().UTC()
-	aBatch := topologyBatch(aP, at, 2)
+	aBatch := topologyBatch(aP, at, 3)
 	aBatch.Observations[0].RemoteChassis = topology.Identity{Kind: "local", Value: "observer-b"}
 	aBatch.Observations[0].RemotePort = topology.Identity{Kind: "interface_name", Value: "Eth9"}
+	aBatch.Observations[1].RemoteChassis = aBatch.Observations[0].RemoteChassis
+	aBatch.Observations[1].RemotePort.Value = "Eth8"
 	aRaw := json.RawMessage(Marshal(aBatch))
 	ingest := func(connector, token string, raw json.RawMessage, code int) Object {
 		return monitoringLoopCall(t, ctx, client, api.URL, monitoringLoopActor{}, "POST", "/api/v1/ingest/"+connector+"/neighbors", raw, 0, token, code)
@@ -156,14 +158,20 @@ func TestTopologyLiveRestrictedHTTPProfilesOriginalsGraphAndCurrentAuthority(t *
 		t.Fatal("exact durable receipt changed")
 	}
 	ingest(Str(aC, "id"), aToken, append(json.RawMessage(" "), aRaw...), 409)
-	bBatch := topologyBatch(bP, at, 1)
+	bBatch := topologyBatch(bP, at, 2)
 	bBatch.Observations[0].LocalChassis.Value = "observer-b"
 	bBatch.Observations[0].LocalPort.Value = "Eth9"
 	bBatch.Observations[0].RemoteChassis.Value = "observer-a"
 	bBatch.Observations[0].RemotePort.Value = "Eth0"
+	bBatch.Observations[1].LocalChassis = bBatch.Observations[0].LocalChassis
+	bBatch.Observations[1].LocalPort.Value = "Eth8"
+	bBatch.Observations[1].RemoteChassis = bBatch.Observations[0].RemoteChassis
+	bBatch.Observations[1].RemotePort.Value = "Eth1"
+	// Reverse the row order so the peer evidence ordinal is never the local one.
+	bBatch.Observations[0], bBatch.Observations[1] = bBatch.Observations[1], bBatch.Observations[0]
 	ingest(Str(bC, "id"), bToken, Marshal(bBatch), 202)
 	graph := call(requester, "GET", base+"/topology/graph?limit=1", nil, 0, 200)
-	if Num(graph, "total") != 3 || len(topologyItems(t, graph, "links")) != 1 || Str(graph, "next_cursor") == "" {
+	if Num(graph, "total") != 5 || len(topologyItems(t, graph, "links")) != 1 || Str(graph, "next_cursor") == "" {
 		t.Fatal("actual persisted graph", graph)
 	}
 	pagePath := base + "/topology/graph?limit=1&cursor=" + url.QueryEscape(Str(graph, "next_cursor"))
@@ -175,24 +183,45 @@ func TestTopologyLiveRestrictedHTTPProfilesOriginalsGraphAndCurrentAuthority(t *
 	full := call(requester, "GET", base+"/topology/graph?limit=50", nil, 0, 200)
 	relations := topologyItems(t, full, "links")
 	reciprocal := 0
-	for _, l := range relations {
-		if Str(l, "relation_state") == "reciprocal" {
-			reciprocal++
-		}
-	}
-	if reciprocal != 2 {
-		t.Fatal("typed reciprocity not integrated", relations)
-	}
-	var originalObserverLink Object
-	for _, link := range relations {
-		if Str(link, "local_node_id") == Str(aAsset, "id") && Str(link, "relation_state") == "reciprocal" {
-			originalObserverLink = link
+	observerLinks := map[string]string{}
+	for _, pair := range []struct {
+		asset       string
+		batch, peer topology.Batch
+	}{{Str(aAsset, "id"), aBatch, bBatch}, {Str(bAsset, "id"), bBatch, aBatch}} {
+		for ordinal, row := range pair.batch.Observations[:2] {
+			matches := 0
+			for _, link := range relations {
+				if Str(link, "local_node_id") != pair.asset || string(Marshal(link["local_port"])) != string(Marshal(row.LocalPort)) {
+					continue
+				}
+				matches++
+				path := base + "/topology/links/" + Str(link, "id") + "?generation_id=" + url.QueryEscape(Str(full, "generation_id"))
+				got := call(requester, "GET", path, nil, 0, 200)
+				if string(Marshal(got["link"])) != string(Marshal(link)) || Str(link, "relation_state") != "reciprocal" ||
+					string(Marshal(link["evidence"])) != string(Marshal(topology.Evidence{BatchID: pair.batch.BatchID, ItemOrdinal: ordinal})) ||
+					string(Marshal(link["corroboration"])) != string(Marshal(topology.Evidence{BatchID: pair.peer.BatchID, ItemOrdinal: 1 - ordinal})) {
+					t.Fatalf("incorrect parallel-link detail for %s port %v: %v", pair.asset, row.LocalPort, got)
+				}
+				reciprocal++
+				if pair.asset == Str(aAsset, "id") {
+					observerLinks[Str(link, "id")] = string(Marshal(link))
+				}
+			}
+			if matches != 1 {
+				t.Fatalf("expected one link for %s port %v, got %d", pair.asset, row.LocalPort, matches)
+			}
 		}
 	}
 	siteGraph := call(requester, "GET", base+"/topology/graph?site=Tripoli%20DC&relation_state=reciprocal", nil, 0, 200)
 	siteLinks := topologyItems(t, siteGraph, "links")
-	if Num(siteGraph, "total") != 1 || len(siteLinks) != 1 || string(Marshal(siteLinks[0])) != string(Marshal(originalObserverLink)) {
-		t.Fatal("actual site query changed permitted relationship/corroboration", originalObserverLink, siteGraph)
+	if Num(siteGraph, "total") != 2 || len(siteLinks) != 2 {
+		t.Fatal("site filter lost parallel links", siteGraph)
+	}
+	for _, link := range siteLinks {
+		if observerLinks[Str(link, "id")] != string(Marshal(link)) {
+			t.Fatal("site filter changed parallel link", link)
+		}
+		delete(observerLinks, Str(link, "id"))
 	}
 	detail := call(requester, "GET", base+"/topology/links/"+Str(relations[0], "id")+"?generation_id="+url.QueryEscape(Str(full, "generation_id")), nil, 0, 200)
 	batchDetail := call(requester, "GET", base+"/topology/batches/"+aBatch.BatchID, nil, 0, 200)
@@ -244,11 +273,11 @@ func TestTopologyLiveRestrictedHTTPProfilesOriginalsGraphAndCurrentAuthority(t *
 	}
 	scoped := monitoringLoopSession(t, ctx, auth, reader)
 	hidden := call(scoped, "GET", base+"/topology/graph", nil, 0, 200)
-	if Num(hidden, "total") != 2 || strings.Contains(string(Marshal(hidden)), Str(bAsset, "id")) || strings.Contains(string(Marshal(hidden)), "Benghazi DC") {
+	if Num(hidden, "total") != 3 || strings.Contains(string(Marshal(hidden)), Str(bAsset, "id")) || strings.Contains(string(Marshal(hidden)), "Benghazi DC") {
 		t.Fatal("hidden mapped endpoint metadata", hidden)
 	}
 	for _, l := range topologyItems(t, hidden, "links") {
-		if Str(l, "relation_state") != "unresolved" || Str(l, "resolution") != "unresolved" {
+		if Str(l, "relation_state") != "unresolved" || Str(l, "resolution") != "unresolved" || l["corroboration"] != nil {
 			t.Fatal("hidden/unknown endpoint distinction", l)
 		}
 	}
