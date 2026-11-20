@@ -23,6 +23,8 @@ The merged test subsequently passed once normally and three times under race det
 
 The audit table now shows the recorded detector rejection reason and original sample timestamp separately from the audit record time. Only `condition.evidence_rejected` rows render these two fields; absent or malformed values do not fall back to the audit clock. This uses the existing workspace-authorized audit response, with no new read path or changes to detection state. TypeScript and all 294 frontend component tests passed (zero skips), including the new fixtures in `frontend/tests/metric-rejection-audit.test.mjs`. This verifies rendering, not installed browser acceptance or producer/store restart behavior; TEL-021 remains partial.
 
+Browser follow-up: the production Vite build passed the Playwright case `authorized audit view distinguishes delayed and replayed sample evidence` in Chromium 153 (1 passed, zero skips). An unscoped auditor fixture sees the exact nanosecond sample clock on a delayed row and “not recorded” on a replay row with only an audit clock. The first launch lacked Chromium runtime libraries; the next attempt reached the view but the test expected the heading without its decorative slash. Both were resolved without changing product code. This uses routed API fixtures, not a live authorized backend or producer/store restart.
+
 ## TEL-021 — duplicate, delayed and out-of-order telemetry — 17 November 2026
 
 | Field | Current record |
