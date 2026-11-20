@@ -55,9 +55,17 @@ func TestConsoleLivePGXBrowserKeyboardReloadAndAccessibility(t *testing.T) {
 	if err := os.WriteFile(secret, []byte(password), 0600); err != nil {
 		t.Fatal(err)
 	}
+	// NOC_NODE wins when set; otherwise resolve node from PATH rather than
+	// guessing one developer's version-manager layout, which cannot exist on a
+	// runner or another workstation. Skipping is honest: the opt-in was given,
+	// but the interpreter this test needs is genuinely absent.
 	node := os.Getenv("NOC_NODE")
 	if node == "" {
-		node = "/home/maverick/.nvm/versions/node/v24.16.0/bin/node"
+		resolved, err := exec.LookPath("node")
+		if err != nil {
+			t.Skip("NOC_NODE unset and no node on PATH")
+		}
+		node = resolved
 	}
 	cmd := exec.CommandContext(ctx, node, filepath.Join(root, "frontend", "scripts", "live-console.mjs"))
 	cmd.Dir = root
