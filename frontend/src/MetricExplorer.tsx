@@ -1,6 +1,6 @@
 import { formatMetricDisplay, metricNumber } from "./operationalFormatting";
-import { useEffect, useId, useRef, useState } from "react";
-import { dateLabel, request, type Entity } from "./api";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { APIError, dateLabel, request, type Entity } from "./api";
 import { collectorResponseCurrent, type SampleFreshness } from "./collectorEvidence";
 
 export type RatePoint = { at: number; value: number; text: string };
@@ -139,12 +139,27 @@ function MetricChart({ series, overlays = [], reading }: { series: Series; overl
   </div>;
 }
 
-export function CollectorMetricExplorer({ connector, base, live }: { connector: Entity; base: string; live: boolean }) {
+type MetricIntent = { draft: Query | null; query: Query | null; interval: number; overlays: string[] };
+const emptyIntent: MetricIntent = { draft: null, query: null, interval: 0, overlays: [] };
+const seriesKey = (series: Series) => JSON.stringify(Object.entries(series.metric).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0));
+
+// This component is keyed to the authorized binding. Only operator intent
+// survives revalidation; unmounting the workbench aborts reads and drops samples.
+export function CollectorMetricExplorer({ connector, base, live }: { connector: Entity | null; base: string; live: boolean }) {
+  const [intent, setIntent] = useState<MetricIntent>(emptyIntent);
+  return connector ? <MetricWorkbench connector={connector} base={base} live={live} intent={intent} setIntent={setIntent} />
+    : <p role="status">Checking selected collector authority…</p>;
+}
+
+function MetricWorkbench({ connector, base, live, intent, setIntent }: {
+  connector: Entity; base: string; live: boolean; intent: MetricIntent; setIntent: React.Dispatch<React.SetStateAction<MetricIntent>>;
+}) {
   const definition = connector.collector_config as Definition;
-  const initial: Query = { metric: defaults[definition.template] || suggestions[0], window: "1h", start: "", end: "" };
-  const [draft, setDraft] = useState(initial), [query, setQuery] = useState<Query | null>(null);
+  const { query, interval } = intent;
+  const draft = intent.draft ?? { metric: defaults[definition.template] || suggestions[0], window: "1h", start: "", end: "" };
+  const setDraft = (draft: Query) => setIntent(prev => ({ ...prev, draft }));
   const [reading, setReading] = useState<Reading | null>(null), [error, setError] = useState("");
-  const [refresh, setRefresh] = useState(0), [interval, setIntervalSeconds] = useState(0), [pending, setPending] = useState(false), [seriesIndex, setSeriesIndex] = useState(0), [overlayIndices, setOverlayIndices] = useState<number[]>([0]), [seriesPage, setSeriesPage] = useState(0);
+  const [refresh, setRefresh] = useState(0), [pending, setPending] = useState(false), [seriesPage, setSeriesPage] = useState(0);
   const [online, setOnline] = useState(navigator.onLine), [foreground, setForeground] = useState(document.visibilityState === "visible");
   const [completed, setCompleted] = useState(0), [clock, setClock] = useState(Date.now());
   const datalist = useId();
@@ -161,8 +176,18 @@ export function CollectorMetricExplorer({ connector, base, live }: { connector: 
     const params = new URLSearchParams({metric:query.metric});
     if (query.window === "custom") { params.set("start",query.start); params.set("end",query.end); } else params.set("window",query.window);
     request<Reading>(`${base}/connectors/${connector.id}/telemetry?${params}`, {signal:abort.signal})
-      .then((value) => { if (abort.signal.aborted || ticket !== generation.current) return; if (!verifyReading(value, connector, definition, query, base.split("/").at(-1) || "")) throw new Error("The returned query does not match the current collector and time window. Refresh the collector."); setReading(value); setSeriesIndex(0); setOverlayIndices([0]); setSeriesPage(0); })
-      .catch((cause: Error) => { if (!abort.signal.aborted && ticket === generation.current) { setReading(null); setError(cause.message); } })
+      .then(value => {
+        if (abort.signal.aborted || ticket !== generation.current) return;
+        if (!verifyReading(value, connector, definition, query, base.split("/").at(-1) || "")) throw new Error("The returned query does not match the current collector and time window. Refresh the collector.");
+        setReading(value); setSeriesPage(0);
+        const first = value.series.data.result[0];
+        if (first) setIntent(prev => prev.overlays.length || prev.query !== query ? prev : { ...prev, overlays: [seriesKey(first)] });
+      })
+      .catch((cause: Error) => {
+        if (abort.signal.aborted || ticket !== generation.current) return;
+        setReading(null); setError(cause.message);
+        if (cause instanceof APIError && [401, 403, 404].includes(cause.status)) { setPending(false); setIntent(emptyIntent); }
+      })
       .finally(() => { if (!abort.signal.aborted && ticket === generation.current) { setPending(false); setCompleted(Date.now()); } });
     return () => { abort.abort(); generation.current++; };
   }, [query, refresh, base, connector.id, definition.definition_hash, online, foreground]);
@@ -177,6 +202,11 @@ export function CollectorMetricExplorer({ connector, base, live }: { connector: 
     return () => clearInterval(timer);
   }, [reading, foreground]);
   const series = reading?.series.data.result || [];
+  // Indexes are response-local. Re-match by labels, in operator selection order.
+  const keys = useMemo(() => reading?.series.data.result.map(seriesKey) ?? [], [reading]);
+  const matched = intent.overlays.map(key => keys.indexOf(key)).filter(i => i >= 0);
+  const overlayIndices = matched.length ? matched : [0];
+  const seriesIndex = overlayIndices[0];
   const expired = !!reading && (clock - Date.parse(reading.as_of) > Math.max(interval || 60, 60)*1000);
   function submit(event: React.FormEvent) {
     event.preventDefault(); setError("");
@@ -189,13 +219,13 @@ export function CollectorMetricExplorer({ connector, base, live }: { connector: 
       if (!Number.isFinite(start) || !Number.isFinite(end) || end-start < 300000 || end-start > 86400000 || end > now || start < now-30*86400000) { setError("Choose a timezone interval of 5 minutes to 24 hours within the past 30 days."); return; }
       next.start = new Date(start).toISOString(); next.end = new Date(end).toISOString();
     }
-    setQuery(next); setRefresh((value) => value+1);
+    setIntent(prev => ({ ...prev, query: next, overlays: next.metric === prev.query?.metric ? prev.overlays : [] })); setRefresh((value) => value+1);
   }
   return <section className="metric-explorer" aria-label="Metric explorer">
     <form className="metric-query" onSubmit={submit}>
       <label>Metric<input data-technical dir="ltr" list={datalist} required maxLength={140} value={draft.metric} onChange={(event) => setDraft({...draft, metric:event.target.value})} /><datalist id={datalist}>{suggestions.map((name) => <option key={name} value={name} />)}</datalist></label>
       <label>Time window<select value={draft.window} onChange={(event) => setDraft({...draft, window:event.target.value, ...(event.target.value === "custom" ? { start: new Date(Date.now() - 3600000).toISOString(), end: new Date(Date.now() - 60000).toISOString() } : {})})}><option value="15m">Last 15 minutes</option><option value="1h">Last hour</option><option value="6h">Last 6 hours</option><option value="24h">Last 24 hours</option><option value="custom">Historical interval</option></select></label>
-      <label>Refresh<select value={interval} disabled={!live || draft.window === "custom"} onChange={(event) => setIntervalSeconds(Number(event.target.value))}><option value={0}>Manual</option><option value={30}>Every 30 seconds</option><option value={60}>Every minute</option><option value={300}>Every 5 minutes</option></select></label>
+      <label>Refresh<select value={interval} disabled={!live || draft.window === "custom"} onChange={(event) => { const seconds = Number(event.target.value); setIntent(prev => ({ ...prev, interval: seconds })); }}><option value={0}>Manual</option><option value={30}>Every 30 seconds</option><option value={60}>Every minute</option><option value={300}>Every 5 minutes</option></select></label>
       <button className="button primary" disabled={pending || !online || !foreground}>{pending ? "Reading…" : "Run query"}</button>
       {draft.window === "custom" && <div className="metric-range"><label>Start (UTC)<input type="datetime-local" data-technical dir="ltr" required value={draft.start.slice(0,16)} onChange={event => setDraft({...draft, start:event.target.value ? `${event.target.value}:00Z` : ""})} /></label><label>End (UTC)<input type="datetime-local" data-technical dir="ltr" required value={draft.end.slice(0,16)} onChange={event => setDraft({...draft, end:event.target.value ? `${event.target.value}:00Z` : ""})} /></label><p className="form-note">UTC · 5 minutes to 24 hours, within the past 30 days.</p></div>}
     </form>
@@ -206,7 +236,8 @@ export function CollectorMetricExplorer({ connector, base, live }: { connector: 
     {reading && <>
       <div className="metric-summary"><div><strong><bdi className="technical-value" dir="ltr">{reading.query.metric}</bdi></strong><span>{series.length} series · {reading.unit === "unspecified" ? "Unit unverified; raw values" : reading.unit} · {reading.query.step_seconds}s evaluation step</span></div><span className={expired || !online ? "metric-snapshot-stale" : "measurement-copy"}>{expired ? "Aging snapshot" : "Query snapshot"} · <bdi className="technical-value" dir="ltr">{dateLabel(reading.as_of, true)}</bdi></span></div>
       <p className="measurement-copy"><bdi className="technical-value" dir="ltr">{dateLabel(reading.query.start, true)}</bdi> → <bdi className="technical-value" dir="ltr">{dateLabel(reading.query.end, true)}</bdi> · Current collector source freshness: {reading.sample_freshness.status.replaceAll("_"," ")}. </p>
-      {series.length ? <div className="metric-body"><aside className="metric-series" aria-label="Metric series"><h2>Series · overlay up to four</h2>{series.slice(seriesPage*8,seriesPage*8+8).map((item,i) => <button type="button" className={overlayIndices.includes(seriesPage*8+i) ? "is-selected" : ""} aria-pressed={overlayIndices.includes(seriesPage*8+i)} disabled={overlayIndices.length >= 4 && !overlayIndices.includes(seriesPage*8+i)} key={JSON.stringify(item.metric)} onClick={() => { const index = seriesPage*8+i; const next = overlayIndices.includes(index) ? overlayIndices.length > 1 ? overlayIndices.filter(value => value !== index) : overlayIndices : [...overlayIndices, index]; setOverlayIndices(next); setSeriesIndex(next[0]); }}><span>{label(item)}</span><strong><bdi className="technical-value" dir="ltr">{metricNumber(Number(item.values.at(-1)?.[1]), reading.unit)}</bdi></strong></button>)}{series.length > 8 && <div className="report-actions"><button type="button" className="button subtle" disabled={!seriesPage} onClick={() => setSeriesPage((value) => value-1)}>Previous</button><button type="button" className="button subtle" disabled={(seriesPage+1)*8 >= series.length} onClick={() => setSeriesPage((value) => value+1)}>Next</button></div>}<p className="measurement-copy">{Math.min(seriesPage*8+1,series.length)}–{Math.min((seriesPage+1)*8,series.length)} of {series.length}</p></aside><div className="metric-series-detail"><h3>{label(series[seriesIndex])}</h3><MetricChart key={`${reading.as_of}:${seriesIndex}`} series={series[seriesIndex]} overlays={overlayIndices.filter(index => index !== seriesIndex).map(index => series[index])} reading={reading} /></div></div> : <div className="metric-empty" role="status"><strong>No returned readings in this time window.</strong><p>Missing data remains unknown. A zero reading would appear as a measured value.</p></div>}
+      {intent.overlays.length > matched.length && <p role="status">Some selected series were not returned.{series.length > 0 && !matched.length ? " Showing the first available series." : ""}</p>}
+      {series.length ? <div className="metric-body"><aside className="metric-series" aria-label="Metric series"><h2>Series · overlay up to four</h2>{series.slice(seriesPage*8,seriesPage*8+8).map((item,i) => <button type="button" className={overlayIndices.includes(seriesPage*8+i) ? "is-selected" : ""} aria-pressed={overlayIndices.includes(seriesPage*8+i)} disabled={overlayIndices.length >= 4 && !overlayIndices.includes(seriesPage*8+i)} key={JSON.stringify(item.metric)} onClick={() => { const index = seriesPage*8+i; const next = overlayIndices.includes(index) ? overlayIndices.length > 1 ? overlayIndices.filter(value => value !== index) : overlayIndices : [...overlayIndices, index]; setIntent(prev => ({ ...prev, overlays: next.map(i => keys[i]) })); }}><span>{label(item)}</span><strong><bdi className="technical-value" dir="ltr">{metricNumber(Number(item.values.at(-1)?.[1]), reading.unit)}</bdi></strong></button>)}{series.length > 8 && <div className="report-actions"><button type="button" className="button subtle" disabled={!seriesPage} onClick={() => setSeriesPage((value) => value-1)}>Previous</button><button type="button" className="button subtle" disabled={(seriesPage+1)*8 >= series.length} onClick={() => setSeriesPage((value) => value+1)}>Next</button></div>}<p className="measurement-copy">{Math.min(seriesPage*8+1,series.length)}–{Math.min((seriesPage+1)*8,series.length)} of {series.length}</p></aside><div className="metric-series-detail"><h3>{label(series[seriesIndex])}</h3><MetricChart key={`${reading.as_of}:${seriesIndex}`} series={series[seriesIndex]} overlays={overlayIndices.filter(index => index !== seriesIndex).map(index => series[index])} reading={reading} /></div></div> : <div className="metric-empty" role="status"><strong>No returned readings in this time window.</strong><p>Missing data remains unknown. A zero reading would appear as a measured value.</p></div>}
     </>}
   </section>;
 }
@@ -214,7 +245,7 @@ export function CollectorMetricExplorer({ connector, base, live }: { connector: 
 export function MetricExplorer({ base, refreshKey, live }: { base: string; refreshKey: string; live: boolean }) {
   const id = useId();
   const [rows, setRows] = useState<Entity[]>([]), [cursor, setCursor] = useState(""), [next, setNext] = useState("");
-  const [selected, setSelected] = useState(""), [collector, setCollector] = useState<Entity | null>(null), [search, setSearch] = useState(""), [open, setOpen] = useState(false), [active, setActive] = useState(0);
+  const [selected, setSelected] = useState(""), [search, setSearch] = useState(""), [open, setOpen] = useState(false), [active, setActive] = useState(0);
   const [error, setError] = useState(""), [selectionError, setSelectionError] = useState(""), [retry, setRetry] = useState(0), [pending, setPending] = useState(false);
   useEffect(() => {
     const abort = new AbortController(); setPending(true); setError("");
@@ -230,15 +261,24 @@ export function MetricExplorer({ base, refreshKey, live }: { base: string; refre
     return () => { clearTimeout(timer); abort.abort(); };
   }, [base, refreshKey, cursor, search, retry]);
   useEffect(() => { setCursor(""); setNext(""); setRows([]); }, [base, refreshKey]);
+  const checkKey = JSON.stringify([base, selected, refreshKey, retry]);
+  const [selection, setSelection] = useState<{ id: string; binding: string; checked: string; row: Entity | null } | null>(null);
+  const session = selection?.id === selected ? selection : null;
+  const collector = session?.checked === checkKey ? session.row : null;
   useEffect(() => {
-    setCollector(null); setSelectionError(""); if (!selected) return;
+    setSelectionError("");
+    setSelection(prev => prev?.id === selected ? { ...prev, checked: "", row: null } : null);
+    if (!selected) return;
     const abort = new AbortController();
     request<Entity>(`${base}/connectors/${selected}`, { signal: abort.signal }).then(row => {
-      if (row.id !== selected || row.kind !== "telegraf" || !row.collector_config) throw new Error("This collector no longer has an approved metric definition.");
-      if (!abort.signal.aborted) setCollector(row);
-    }).catch((cause: Error) => { if (!abort.signal.aborted) setSelectionError(cause.message); });
+      if (abort.signal.aborted) return;
+      const def = row.collector_config as Definition | undefined;
+      if (row.id !== selected || row.kind !== "telegraf" || !def?.asset_id || !def.definition_hash || !Number.isSafeInteger(def.revision) || def.revision < 1) throw new Error("This collector no longer has an approved metric definition.");
+      const binding = JSON.stringify([base, selected, row.site, def.asset_id, def.template, def.definition_hash, def.revision]);
+      setSelection({ id: selected, binding, checked: checkKey, row });
+    }).catch((cause: Error) => { if (!abort.signal.aborted) { setSelection(null); setSelectionError(cause.message); } });
     return () => abort.abort();
-  }, [base, refreshKey, selected, retry]);
+  }, [base, selected, checkKey]);
   useEffect(() => { if (open) document.getElementById(`${id}-option-${active}`)?.scrollIntoView({ block: "nearest" }); }, [open, active, id]);
   function choose(row: Entity) { setSelected(row.id); setOpen(false); setActive(0); }
   function more() { if (!pending && next) setCursor(next); }
@@ -253,9 +293,9 @@ export function MetricExplorer({ base, refreshKey, live }: { base: string; refre
       else if (e.key === "Enter" && open) { e.preventDefault(); if (rows[active]) choose(rows[active]); else more(); }
     }} />
     {open && <ul className="collector-options" id={`${id}-options`} role="listbox" aria-label="Approved collectors">{rows.map((row,i) => <li key={row.id} id={`${id}-option-${i}`} role="option" aria-selected={active === i} onMouseDown={e => e.preventDefault()} onMouseEnter={() => setActive(i)} onClick={() => choose(row)}><strong>{row.name}</strong><span>{row.site || "Workspace"} · {row.state}</span></li>)}{next && <li role="option" id={`${id}-option-${rows.length}`} aria-selected={active === rows.length} onMouseDown={e => e.preventDefault()} onClick={more}>{pending ? "Loading…" : "Load more matching collectors"}</li>}{!rows.length && <li role="option" aria-selected={false}>{pending ? "Searching authorized collectors…" : "No approved collector matches this search"}</li>}</ul>}
-  </div><p className="measurement-copy">{collector ? `${collector.site || "Workspace"} · ${collector.state}` : selected ? "Checking selected collector authority…" : "Current workspace and site permissions"}</p></div>
+  </div><p className="measurement-copy">{collector ? `${collector.site || "Workspace"} · ${collector.state}` : selectionError ? "Selected collector unavailable" : selected ? "Checking selected collector authority…" : "Current workspace and site permissions"}</p></div>
     {pending && <p role="status">Refreshing scoped collector options…</p>}
     {(error || selectionError) && <p className="error-banner" role="alert">{error || selectionError} <button className="button subtle" onClick={() => setRetry(value => value + 1)}>Retry</button></p>}
-    {collector ? <CollectorMetricExplorer key={`${base}:${collector.id}:${(collector.collector_config as Definition).definition_hash}`} connector={collector} base={base} live={live} /> : <section className="metric-empty"><strong>{selected ? "Reading the selected collector." : "Choose a collector to explore its signals."}</strong><p>{live ? "Workspace event connection is live." : "Workspace event connection is paused or reconnecting."} Collector freshness is verified after a metric query.</p><div className="collector-quick-pivots">{rows.slice(0,5).map(row => <button type="button" className="log-start-pivot" key={row.id} onClick={() => choose(row)}><strong>{row.name}</strong><span>{row.site || "Workspace"} · {row.state}</span></button>)}</div>{!pending && !rows.length && <p>No approved Telegraf collector is visible in these results. Search by name or load further options in the collector picker.</p>}</section>}
+    {session ? <CollectorMetricExplorer key={session.binding} connector={collector} base={base} live={live} /> : <section className="metric-empty"><strong>{selectionError ? "Selected collector unavailable." : selected ? "Reading the selected collector." : "Choose a collector to explore its signals."}</strong><p>{live ? "Workspace event connection is live." : "Workspace event connection is paused or reconnecting."} Collector freshness is verified after a metric query.</p><div className="collector-quick-pivots">{rows.slice(0,5).map(row => <button type="button" className="log-start-pivot" key={row.id} onClick={() => choose(row)}><strong>{row.name}</strong><span>{row.site || "Workspace"} · {row.state}</span></button>)}</div>{!pending && !rows.length && <p>No approved Telegraf collector is visible in these results. Search by name or load further options in the collector picker.</p>}</section>}
   </div>;
 }

@@ -1,5 +1,7 @@
 # AETHER ATLAS implementation and verification status
 
+20 November 2026 — **Metric query continuity (NOC-03).** On base `a361de4`, frontend tests passed (300, zero skipped), TypeScript and Vite production build passed, and two targeted metric explorer Playwright cases passed against the production bundle in Chromium 153 with fixture API responses. No new runtime dependency, backend change or installed-data qualification.
+
 20 November 2026 (y) — I TRIED TO VERIFY THE POSTGRESQL 17 INFERENCE AND COULD
 NOT. The previous note says the three `internal/platform` failures are a
 version gate and "should pass" on CI's `postgres:17`. That has been the one
