@@ -4,19 +4,20 @@ import { accountAction } from "./account-actions";
 const id = (n: number) => `92000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const ws = id(1), actor = id(2), sourceID = id(3), assetID = id(4);
 const collections = ["assets", "services", "alerts", "incidents", "problems", "maintenance", "runbooks", "handovers", "connectors", "notifications", "policies", "oncall_schedules", "notification_routes", "asset_service_links", "monitoring_templates", "inventory_candidates"];
-async function fixture(page: Page, view = "alerts", role = "lead") {
+type MetricFixture = { cursor?: string; delay?: Promise<void>; revision?: number; denied?: boolean; reverse?: boolean };
+async function fixture(page: Page, view = "alerts", role = "lead", metrics: MetricFixture = {}) {
   const calls: { path: string; method: string; headers: Record<string, string>; body: any }[] = [];
   let alerts = Array.from({ length: 36 }, (_, i) => ({ id: id(100+i), version: 7, summary: `Fixture uplink ${i+1}`, asset_name: `edge-${i+1}`, site: "Core", state: "firing", severity: i % 3 === 0 ? "critical" : i % 3 === 1 ? "major" : "warning", acknowledged: false, owner: "", created_at: new Date().toISOString(), timeline: [] }));
   const definition = { template: "host_linux", asset_id: assetID, definition_hash: "fixture-definition", revision: 1 };
   const source = { id: sourceID, version: 1, name: "Fixture collector", site: "Core", kind: "telegraf", state: "active", collector_config: definition };
   const assets = [{ id: assetID, version: 1, name: "Fixture router", site: "Core", type: "Router", state: "active", ip: "2001:db8::1" }];
   await page.addInitScript(() => { window.EventSource = class { close() {} addEventListener(name: string, listener: EventListener) { if (name === "ready") queueMicrotask(() => listener(new Event("ready"))); } } as unknown as typeof EventSource; });
-  await page.route("**/api/v1/**", route => {
+  await page.route("**/api/v1/**", async route => {
     const req = route.request(), url = new URL(req.url()), path = url.pathname;
     calls.push({ path: path+url.search, method: req.method(), headers: req.headers(), body: req.postData() ? req.postDataJSON() : null });
     if (path.endsWith("/auth/config")) return route.fulfill({ json: { mode: "local", development: true, training_data: false, version: "fixture" } });
     if (path.endsWith("/me")) return route.fulfill({ json: { id: actor, name: "Fixture Operator", username: "fixture", csrf_token: "fixture-csrf", workspaces: [{ id: ws, name: "Fixture operations", role, sites: ["Core"], state: "active" }] } });
-    if (path.endsWith("/snapshot")) return route.fulfill({ json: { workspace_id: ws, workspace_state: "active", workspace_version: 1, cursor: "1", server_time: new Date().toISOString(), training_data: false, counts: Object.fromEntries(collections.map(kind => [kind, kind === "alerts" ? alerts.length : 0])), ...Object.fromEntries(collections.map(kind => [kind, []])), alerts, assets } });
+    if (path.endsWith("/snapshot")) return route.fulfill({ json: { workspace_id: ws, workspace_state: "active", workspace_version: 1, cursor: metrics.cursor || "1", server_time: new Date().toISOString(), training_data: false, counts: Object.fromEntries(collections.map(kind => [kind, kind === "alerts" ? alerts.length : 0])), ...Object.fromEntries(collections.map(kind => [kind, []])), alerts, assets } });
     if (path.endsWith("/oncall-calendar")) return route.fulfill({ json: { as_of: new Date().toISOString(), segments: [{ starts_at: url.searchParams.get("from"), ends_at: url.searchParams.get("to"), status: "covered", primary_name: "Fixture responder" }] } });
     if (path.endsWith("/acknowledge")) {
       const row = alerts.find(row => path.includes(row.id))!;
@@ -26,10 +27,14 @@ async function fixture(page: Page, view = "alerts", role = "lead") {
     if (path.endsWith("/alerts/rule-health")) return route.fulfill({ json: { items: [], counts: { total: 0, enabled: 0, disabled: 0, errors: 0, unknown_or_stale: 0 }, complete: true, as_of: new Date().toISOString(), measurement_note: "Fixture" } });
     if (path.endsWith("/response")) return route.fulfill({ status: 403, json: { message: "Fixture response context is excluded" } });
     if (path.endsWith("/connectors")) return route.fulfill({ json: { items: [source] } });
-    if (path.endsWith(`/connectors/${sourceID}`)) return route.fulfill({ json: source });
+    if (path.endsWith(`/connectors/${sourceID}`)) {
+      await metrics.delay;
+      if (metrics.denied) return route.fulfill({ status: 403, json: { message: "Fixture collector access denied" } });
+      return route.fulfill({ json: { ...source, collector_config: { ...definition, revision: metrics.revision ?? definition.revision } } });
+    }
     if (path.endsWith("/telemetry")) {
       const end = url.searchParams.get("end") || new Date().toISOString(), seconds = ({ "15m": 900, "1h": 3600, "6h": 21600, "24h": 86400 } as Record<string, number>)[url.searchParams.get("window") || "1h"], start = url.searchParams.get("start") || new Date(Date.parse(end)-seconds*1000).toISOString(), step = Math.ceil((Date.parse(end)-Date.parse(start))/60000), metric = url.searchParams.get("metric")!;
-      return route.fulfill({ json: { connector_id: sourceID, asset_id: assetID, definition_hash: definition.definition_hash, revision: 1, as_of: end, sample_freshness: { status: "current", age_seconds: 1, freshness_budget_seconds: 3600, ingress_max_sample_age_seconds: 86400, local_backlog_age_status: "unverified" }, heartbeat_status: "current", last_seen: end, last_sample_at: end, last_sample_count: 1, max_age_seconds: 3600, store_configured: true, series: { status: "success", data: { resultType: "matrix", result: Array.from({ length: 5 }, (_, series) => ({ metric: { __name__: metric, workspace_id: ws, connector_id: sourceID, asset_id: assetID, site: "Core", cpu: `cpu${series}` }, values: Array.from({ length: 8 }, (_, point) => [Date.parse(start)/1000+point*8*step, String(10+point+series*5)]) })) } }, query: { metric, start, end, step_seconds: step, max_points_per_series: 61, max_series: 256 }, unit: "percent", unit_status: "template_field_contract" } });
+      return route.fulfill({ json: { connector_id: sourceID, asset_id: assetID, definition_hash: definition.definition_hash, revision: metrics.revision ?? definition.revision, as_of: end, sample_freshness: { status: "current", age_seconds: 1, freshness_budget_seconds: 3600, ingress_max_sample_age_seconds: 86400, local_backlog_age_status: "unverified" }, heartbeat_status: "current", last_seen: end, last_sample_at: end, last_sample_count: 1, max_age_seconds: 3600, store_configured: true, series: { status: "success", data: { resultType: "matrix", result: Array.from({ length: 5 }, (_, series) => ({ metric: { __name__: metric, workspace_id: ws, connector_id: sourceID, asset_id: assetID, site: "Core", cpu: `cpu${metrics.reverse ? 4-series : series}` }, values: Array.from({ length: 8 }, (_, point) => [Date.parse(start)/1000+point*8*step, String(10+point+series*5)]) })) } }, query: { metric, start, end, step_seconds: step, max_points_per_series: 61, max_series: 256 }, unit: "percent", unit_status: "template_field_contract" } });
     }
     const kind = ["alerts", "assets", "incidents"].find(kind => path.endsWith(`/${kind}`));
     if (kind) { const rows = kind === "alerts" ? alerts : kind === "assets" ? assets : []; const q = url.searchParams.get("q")?.toLowerCase() || ""; return route.fulfill({ json: { items: rows.filter(row => JSON.stringify(row).toLowerCase().includes(q)).slice(0, Number(url.searchParams.get("limit") || 200)), next_cursor: "" } }); }
@@ -108,4 +113,59 @@ test("metric overlays, pointer zoom and native UTC historical range keep exact e
   await page.getByLabel("Start (UTC)").fill(start); await page.getByLabel("End (UTC)").fill(end); await page.getByRole("button", { name: "Run query", exact: true }).click();
   await expect.poll(() => calls.filter(call => call.path.includes('/telemetry?') && call.path.includes('start=')).length).toBe(1);
   const result = await new AxeBuilder({ page }).include('.metric-explorer').analyze(); expect(result.violations).toEqual([]);
+});
+
+
+test("metric revalidation retains compatible intent, not old readings or authority", async ({ page }) => {
+  const metrics: MetricFixture = {};
+  const calls = await fixture(page, "metrics", "lead", metrics);
+  const reads = () => calls.filter(call => call.path.includes("/telemetry?"));
+  const run = page.getByRole("button", { name: "Run query", exact: true });
+  const refresh = page.getByRole("button", { name: "Refresh", exact: true }).first();
+  const form = page.locator(".metric-query");
+  await page.locator(".collector-quick-pivots button").first().click();
+  await form.getByLabel("Time window").selectOption("6h");
+  await form.getByLabel("Refresh").selectOption("300");
+  await run.click();
+  const series = page.locator(".metric-series > button");
+  await series.filter({ hasText: "cpu2" }).click();
+  await form.getByLabel("Metric", { exact: true }).fill("telegraf_mem_used_percent"); // unapplied draft
+  const initial = reads().length;
+  let release!: () => void;
+  metrics.cursor = "2"; metrics.reverse = true;
+  metrics.delay = new Promise(resolve => { release = resolve; });
+  await refresh.click();
+  await expect(page.getByRole("status").filter({ hasText: "Checking selected collector authority" })).toBeVisible();
+  await expect(page.locator(".metric-chart")).toHaveCount(0);
+  expect(reads()).toHaveLength(initial);
+  release();
+  await expect(series.filter({ hasText: "cpu2" })).toHaveAttribute("aria-pressed", "true");
+  await expect(series.filter({ hasText: "cpu0" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".metric-overlay")).toHaveCount(2);
+  await expect(form.getByLabel("Metric", { exact: true })).toHaveValue("telegraf_mem_used_percent");
+  await expect(form.getByLabel("Refresh")).toHaveValue("300");
+  expect(reads().length).toBeGreaterThan(initial);
+  expect(reads().at(-1)!.path).toContain("metric=telegraf_cpu_usage_idle&window=6h");
+
+  // A different revision invalidates intent even when the hash is unchanged.
+  const beforeChange = reads().length;
+  metrics.cursor = "3"; metrics.revision = 2;
+  await refresh.click();
+  await expect(form.getByLabel("Time window")).toHaveValue("1h");
+  await expect(form.getByLabel("Refresh")).toHaveValue("0");
+  await expect(page.locator(".metric-chart")).toHaveCount(0);
+  expect(reads()).toHaveLength(beforeChange);
+
+  await run.click();
+  await expect(series).toHaveCount(5);
+  const beforeDenial = reads().length;
+  metrics.denied = true; metrics.cursor = "4";
+  await refresh.click();
+  await expect(page.getByRole("alert").filter({ hasText: "Fixture collector access denied" })).toBeVisible();
+  await expect(page.locator(".metric-chart")).toHaveCount(0);
+  metrics.denied = false;
+  await page.getByRole("button", { name: "Retry", exact: true }).click();
+  await expect(run).toBeVisible();
+  await expect(page.locator(".metric-chart")).toHaveCount(0);
+  expect(reads()).toHaveLength(beforeDenial);
 });
