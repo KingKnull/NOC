@@ -1,5 +1,11 @@
 # AETHER ATLAS — project task status
 
+## Maintenance — review before cancellation (NOC-07) — 20 November 2026
+
+- Implementation: `IMPLEMENTED` — `frontend/src/MaintenanceCancellation.tsx` and `InvestigationDetail.tsx` separate opening a review from dispatch. Operators see the scoped window and asset IDs, site, state, version, absolute UTC interval and future-routing effect. A change of record version discards the review; confirmation uses the existing CSRF/version-checked action. On-call and paging route cancellation are unchanged.
+- Verification: `PASSED` — on base `d77d49b`, all 300 frontend tests, TypeScript/production build and seven targeted maintenance Chromium tests passed. Five cancellation cases in `frontend/e2e/operator-ux.spec.ts` cover Escape/Back focus, duplicate activation, exact request, conflict/denial, changed version and read-only access.
+- Qualification: `UNQUALIFIED` — production bundle with fixture API; no live cancellation or routing qualification. Blocker: `NONE`. Next: NOC-08, measure actionable queue rows at the two roadmap viewports before rearranging auxiliary panels.
+
 ## Runbook library — scoped reads and pagination (NOC-06) — 20 November 2026
 
 - Implementation: `IMPLEMENTED` — `frontend/src/App.tsx` exposes the existing server-backed record search, cursor history and pager alongside runbook cards. Pending reads and failures have local status/retry; a successful zero-row read is labeled by page, query or permitted library. The existing versioned detail modal is unchanged.
