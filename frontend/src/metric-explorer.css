@@ -1,0 +1,352 @@
+/* Metric Explorer — source picker, time-axis readout, multi-series overlays, and brush zoom */
+
+.metrics-page {
+  display: grid;
+  gap: var(--space-6);
+}
+
+.metric-collector-picker,
+.metric-query {
+  display: grid;
+  gap: var(--space-4);
+  align-items: end;
+}
+
+.metric-query {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+}
+
+.metric-collector-picker {
+  grid-template-columns: minmax(160px, 1fr) minmax(220px, 2fr) auto;
+  padding: var(--space-5);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+
+.metric-collector-picker label,
+.metric-query label,
+.metric-range label {
+  display: grid;
+  gap: var(--space-2);
+  color: var(--muted);
+}
+
+.metric-collector-picker input,
+.metric-collector-picker select,
+.metric-query input,
+.metric-query select {
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+
+.metric-explorer {
+  padding: var(--space-6);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+
+.metric-range {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-4);
+}
+
+.metric-summary {
+  display: flex;
+  gap: var(--space-5);
+  justify-content: space-between;
+  align-items: start;
+  margin-block: var(--space-7) var(--space-3);
+  margin-inline: 0;
+}
+
+.metric-summary > div {
+  min-inline-size: 0;
+  display: grid;
+  gap: var(--space-2);
+}
+
+.metric-summary strong {
+  overflow-wrap: break-word;
+}
+
+.metric-summary span {
+  color: var(--muted);
+}
+
+.metric-summary .metric-snapshot-stale {
+  color: var(--warning);
+}
+
+.metric-body {
+  display: grid;
+  grid-template-columns: minmax(150px, 220px) minmax(0, 1fr);
+  gap: var(--space-5);
+  margin-block-start: var(--space-6);
+}
+
+.metric-series {
+  border-inline-end: 1px solid var(--border);
+  padding-inline-end: var(--space-4);
+}
+
+.metric-series h2,
+.metric-series-detail h3 {
+  margin-block: 0 var(--space-3);
+  margin-inline: 0;
+  color: var(--muted);
+  overflow-wrap: break-word;
+}
+
+.metric-series > button {
+  inline-size: 100%;
+  text-align: start;
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  margin-block-end: var(--space-2);
+  border: 1px solid transparent;
+  border-radius: var(--radius-lg);
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.metric-series > button span {
+  overflow-wrap: break-word;
+  color: var(--muted);
+}
+
+.metric-series > button strong {
+  overflow-wrap: break-word;
+}
+
+.metric-series > button.is-selected {
+  background: var(--accent-bg);
+  border-color: var(--accent);
+}
+
+.metric-series > button:focus-visible,
+.metric-series > button:hover {
+  border-color: var(--accent);
+}
+
+.metric-chart {
+  overflow-x: auto;
+}
+
+.metric-chart svg {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+  min-inline-size: 780px;
+  overflow: visible;
+  color: var(--muted);
+  touch-action: pan-y;
+}
+
+.metric-chart svg text {
+  fill: currentColor;
+}
+
+.metric-gridline {
+  stroke: var(--border);
+  stroke-dasharray: 3 5;
+}
+
+.metric-axis {
+  stroke: var(--border);
+}
+
+.metric-line {
+  stroke: var(--accent);
+  stroke-width: 2;
+  fill: none;
+}
+
+.metric-point {
+  fill: var(--accent);
+  cursor: crosshair;
+}
+
+.metric-crosshair {
+  stroke: var(--muted);
+  stroke-dasharray: 3 5;
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+.metric-readout {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-5);
+  padding: var(--space-3);
+  background: var(--hover);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+
+.metric-readout label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.metric-readout input {
+  inline-size: 140px;
+  min-block-size: 24px;
+  padding: 0;
+}
+
+.metric-readout output {
+  overflow-wrap: break-word;
+}
+
+.metric-readout output bdi {
+  color: var(--text);
+}
+
+.metric-empty {
+  padding: 34px var(--space-4);
+  margin-block-start: var(--space-5);
+  border-block-start: 1px solid var(--border);
+}
+
+.metric-empty p {
+  color: var(--muted);
+  max-inline-size: 60ch;
+}
+
+.metric-readings {
+  margin-block-start: var(--space-4);
+}
+
+.metric-table-scroll {
+  overflow-x: auto;
+}
+
+.metric-readings table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  text-align: start;
+  margin-block-start: var(--space-4);
+}
+
+.metric-readings th,
+.metric-readings td {
+  padding: var(--space-2) var(--space-3);
+  border-block-end: 1px solid var(--border);
+  text-align: start;
+}
+
+.metric-overlay.series-0 {
+  --series-color: var(--accent);
+}
+
+.metric-overlay.series-1 {
+  --series-color: var(--status-ok);
+}
+
+.metric-overlay.series-2 {
+  --series-color: var(--warning);
+}
+
+.metric-overlay.series-3 {
+  --series-color: var(--suppressed);
+}
+
+.metric-overlay .metric-line {
+  stroke: var(--series-color);
+}
+
+.metric-overlay .metric-point {
+  fill: var(--series-color);
+}
+
+.metric-overlay.series-1 .metric-line {
+  stroke-dasharray: 8 4;
+}
+
+.metric-overlay.series-2 .metric-line {
+  stroke-dasharray: 2 4;
+}
+
+.metric-overlay.series-3 .metric-line {
+  stroke-dasharray: 10 3 2 3;
+}
+
+.metric-zoom-controls {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  align-items: center;
+  color: var(--muted);
+}
+
+.metric-zoom-selection {
+  fill: var(--accent-bg);
+  stroke: var(--accent);
+  opacity: 0.6;
+}
+
+.metric-overlay-readouts {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.metric-overlay-readouts output > span {
+  display: block;
+  color: var(--subtle);
+  overflow-wrap: break-word;
+}
+
+@media (max-width: 1000px) {
+  .metric-collector-picker {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .metric-collector-picker .report-actions {
+    grid-column: 1 / -1;
+  }
+
+  .metric-body {
+    grid-template-columns: minmax(140px, 180px) minmax(0, 1fr);
+    gap: var(--space-3);
+  }
+}
+
+@media (max-width: 640px) {
+  .metric-query,
+  .metric-collector-picker,
+  .metric-range,
+  .metric-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .metric-explorer {
+    padding: var(--space-4);
+  }
+
+  .metric-series {
+    border-inline-end: 0;
+    border-block-end: 1px solid var(--border);
+    padding-block: 0 var(--space-4);
+    padding-inline: 0;
+  }
+
+  .metric-series > button {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-4);
+  }
+
+  .metric-summary {
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+}
