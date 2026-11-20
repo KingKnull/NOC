@@ -1,5 +1,45 @@
 # AETHER ATLAS implementation and verification status
 
+20 November 2026 (u) — THE SPLIT REVEALED THREE PRE-EXISTING DEFECTS. Splitting
+the Go suite into its own job made steps run that had never completed before, and
+those steps were hiding real problems. Each was fixed on evidence, not on a
+rerun.
+
+*My own regression first*: the new `backend` job dropped things the old job had
+built in earlier steps. `console_live_test.go` needs `frontend/dist/index.html`,
+`NOC_NODE` and Chromium; with `NOC_TEST_CONSOLE_LIVE` still set, their absence
+turned silently-skipped tests into hard failures. The job now installs Node, the
+console dependencies and Playwright's Chromium, exports `NOC_CHROME_BIN`, and
+asserts `test -f dist/index.html` so a missing bundle fails at the build step
+instead of inside a Go test 20 minutes later.
+
+*A genuinely flaky test*: `TestRuntimeDatabaseAdmissionRoleReachabilityAndPooledIsolation`
+failed on a different set of subtests on every run — three different sets in five
+consecutive runs locally, while CI failed on `pg_read_server_files` alone. A test
+that fails differently each time is not testing what it claims. Measured cause:
+`pg_stat_activity` keeps a backend visible for **0.3–7ms** after its client socket
+closes, and the helper counted matching sessions immediately after closing the
+pool, so whichever subtest lost that race failed. It now polls to a 5s deadline.
+The guarantee is unchanged and provably not vacuous: a deliberately leaked
+runtime-role connection still fails with `admission left 1 runtime connection(s)`.
+
+*An oracle that could not fail*: the `replacement` subtest in
+`test_collector_wal_export.py` unlinked the segment and rewrote identical bytes,
+which is only detectable if the inode changes — and this filesystem reuses the
+freed inode, leaving all seven `identity()` fields identical. The assertion was
+right to fail; loosening it would have hidden a real gap. The test now holds the
+original open across the unlink, pinning the old inode: measured `557366 -> 557367`
+pinned versus `557366 -> 557366` unpinned. Full suite now **447 tests, OK**,
+previously 2 failures.
+
+**An important process note:** job logs were unreadable for this entire session.
+`gh api .../jobs/<id>/logs` and `gh run view --log-failed` both fail against the
+`productionresultssa*.blob.core.windows.net` store, so failures could be detected
+but not named. The workflow now converts `go test -json` output into **annotations**
+carrying each failing test's assertion message; annotations are readable through
+the API even when the log blob is not. That is what identified
+`pg_read_server_files` and the three console/admission failures above.
+
 20 November 2026 (t) — CI VERDICT RESTORED: `verify` has never passed, and the
 reason was arithmetic rather than code. The backend step was
 `go test -race ./... -count=1 -timeout=25m` inside a 45-minute job that also ran
