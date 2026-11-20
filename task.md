@@ -1,5 +1,11 @@
 # AETHER ATLAS — project task status
 
+## NET-004 — parallel reported links — 20 November 2026
+
+`IMPLEMENTED` and `VERIFIED` at the reconciliation-package boundary. Two disjoint port pairs on the same assets no longer conflict merely because both are reported in reverse. Each reciprocal report cites its matching observation. No change to asset identity, admission, authorization, persistence or API shape. The graph limitations text now acknowledges passive native capture.
+
+NET-004 remains partial. This correction is neither `PILOT_VALIDATED` nor `PRODUCTION_QUALIFIED`. See the [regression evidence and next acceptance check](docs/reports/TOPOLOGY-INTEGRATION.md#parallel-links-regression--20-november-2026).
+
 ## UI-LOG-011 — Log explorer visual refinement — 20 November 2026
 
 | Field | Current record |

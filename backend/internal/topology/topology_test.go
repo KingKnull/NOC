@@ -42,6 +42,26 @@ func TestReconcileParallelLinksCyclesAndAmbiguity(t *testing.T) {
 		t.Fatal(ls)
 	}
 }
+func TestReconcileParallelLinksBetweenSameAssets(t *testing.T) {
+	a := report("1", "a", "b", "1", "2")
+	b := report("2", "b", "a", "2", "1")
+	c := report("3", "a", "b", "3", "4")
+	d := report("4", "b", "a", "4", "3")
+	for _, r := range []*Report{&a, &b, &c, &d} {
+		r.Evidence = Evidence{BatchID: r.ID}
+	}
+	links := Reconcile([]Report{a, c, d, b}, a.ObservedAt)
+	for i, want := range []Evidence{b.Evidence, a.Evidence, d.Evidence, c.Evidence} {
+		if l := links[i]; l.RelationState != "reciprocal" || l.Corroboration == nil || *l.Corroboration != want {
+			t.Fatalf("link %s: expected reciprocal evidence %+v, got %+v", l.ID, want, l)
+		}
+	}
+	for _, l := range Reconcile([]Report{a, d}, a.ObservedAt) {
+		if l.RelationState != "one_sided" || l.Corroboration != nil {
+			t.Fatalf("disjoint reverse report affected link: %+v", l)
+		}
+	}
+}
 func TestFreshnessPreservesMissingAndZeroTTL(t *testing.T) {
 	r := report("1", "a", "b", "1", "2")
 	r.Observation.AgeSeconds = nil

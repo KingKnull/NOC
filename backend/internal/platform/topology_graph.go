@@ -20,7 +20,7 @@ import (
 	"noc.local/platform/internal/topology"
 )
 
-const topologyLimitations = "Reported LLDP/CDP neighbors only. Poll freshness, relationship agreement and observation completeness are independent. These observations do not certify physical cables, interface inventory or device health. Native collection and ARP/FDB discovery are not implemented by this slice."
+const topologyLimitations = "Reported LLDP/CDP neighbors only. Poll freshness, relationship agreement and observation completeness are independent. These observations do not certify physical cables, interface inventory or device health. Native receive-only LLDP/CDP capture is supported. This graph does not include ARP/FDB discovery."
 
 func topologyExactQuery(r *http.Request, allowed ...string) bool {
 	for k, v := range r.URL.Query() {
