@@ -1,5 +1,35 @@
 # AETHER ATLAS implementation and verification status
 
+20 November 2026 (w) — STATIC CHECKS ON THE UNEXERCISED WORKFLOW. CI still cannot
+start, so the split still has no runner verdict. I did the next best thing and
+checked it statically rather than leaving it assumed:
+
+- **actionlint (WASM v0.0.0, run locally)**: `verify.yml` and
+  `native-neighbor-capture.yml` both produce **zero** findings excluding
+  `runner-label` warnings. All the `${{ }}` expressions, `if:` conditions,
+  service and `GITHUB_ENV` blocks parse and resolve. The two `runner-label`
+  warnings are for `ubuntu-24.04`, which is a valid current label; the WASM
+  build simply predates it, and the label was already on line 18 of the
+  pre-split workflow, so it is neither new nor wrong.
+- **The annotation step's `jq` filters** were exercised against a simulated
+  `go test -json` stream (failing subtest, panicking test, failing package, and
+  an ordinary log line). Each of the three filters emits the expected
+  `::error title=...::...`, the panicking test is captured, and the ordinary
+  log line produces nothing - so the step will not spam false annotations.
+- **The build my job omits**: the `backend` job runs `npm run build` but not
+  `make build`. That is safe because no Go test references `bin/*`; the tests
+  that shell out to `bin/noc-log-collector` and friends need
+  `NOC_TEST_SENTINEL_LOG_BINARY` / `NOC_TEST_VICTORIALOGS_BINARY` /
+  `NOC_LOG_COLLECTOR_BINARY`, none of which any workflow ever set. They skip
+  identically before and after the split.
+- **Go version**: CI installs go 1.26.10 against a `go.mod` requiring 1.26.0 with
+  no `toolchain` directive, so the pinned version satisfies the module.
+
+None of this is a substitute for a green run. It rules out the class of problem
+that would otherwise waste the first post-billing run - a syntax error, a broken
+expression, a step that cannot work - but the timing and resource behaviour of
+the split remains unmeasured.
+
 20 November 2026 (v) — THE MERGED TREE IS UNVERIFIED BY CI, AND THE CURRENT CI
 STATUS IS "CANNOT START". PR #38 merged (`8e5d17c2`), then PR #35 built on it
 (`fae6a0d`). Every workflow run since — including both post-merge runs on master —
