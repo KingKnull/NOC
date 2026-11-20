@@ -46,6 +46,10 @@ const (
 	// Format is the only accepted envelope format. It is part of the signed
 	// message, so a format change cannot be downgraded by an attacker.
 	Format = "aether-osquery-agent/1"
+	// FormatZeek is the sensor envelope format (TEL-024). A distinct format
+	// string means the two routes refuse each other's envelopes at the first
+	// field checked, before any cryptographic work.
+	FormatZeek = "aether-zeek-sensor/1"
 	// MaxEnvelopeBytes bounds one envelope before parsing.
 	MaxEnvelopeBytes = 1 << 20
 	// MaxLifeSeconds bounds how long a signed submission stays acceptable.
@@ -54,14 +58,31 @@ const (
 	MaxSkewSeconds = 120
 	// MaxPayloadBytes bounds the inner run payload.
 	MaxPayloadBytes = 512 << 10
+	// FormatZeek is the wire format of a sensor envelope. It differs from the
+	// osquery format so a sensor envelope is refused by the osquery route even
+	// before the domain check.
 	// NonceHexLength is the hex length of a 16-byte nonce.
 	NonceHexLength = 32
+)
+
+// Domain separates the two agent families that share this proof format. It is
+// signed as the first field, and verification requires the caller's domain to
+// match, so an osquery capture can never be replayed as a Zeek run (or the
+// reverse) even by a host that legitimately holds both keys.
+type Domain string
+
+const (
+	// DomainOsquery is the osquery evidence agent (TEL-023).
+	DomainOsquery Domain = "osquery"
+	// DomainZeek is the passive sensor transport (TEL-024).
+	DomainZeek Domain = "zeek"
 )
 
 // Envelope is one signed submission. Every field except the signature is
 // covered by the signature.
 type Envelope struct {
 	Format        string `json:"format"`
+	Domain        string `json:"domain"`
 	HostKey       string `json:"host_key"`
 	KeyID         string `json:"key_id"`
 	PackID        string `json:"pack_id"`
@@ -79,6 +100,7 @@ type Envelope struct {
 // Verified is the outcome of a successful verification. It is deliberately
 // free of secrets: only the public facts the caller must record.
 type Verified struct {
+	Domain       Domain
 	HostKey      string
 	KeyID        string
 	PackID       string
@@ -109,11 +131,15 @@ type Key struct {
 // or it is not a signature over anything in particular.
 func Message(e Envelope) []byte {
 	fields := []string{
-		e.Format, e.HostKey, e.KeyID, e.PackID, itoa(e.PackRevision),
+		e.Format, e.Domain, e.HostKey, e.KeyID, e.PackID, itoa(e.PackRevision),
 		e.PackHash, itoa(e.Sequence), e.Nonce, e.IssuedAt, e.ExpiresAt, e.PayloadSHA256,
 	}
 	var builder strings.Builder
-	builder.WriteString("aether-osquery-agent\x00")
+	// The prefix names the agent family, and the domain field repeats it inside
+	// the signed bytes. Two independent statements of the same fact is
+	// deliberate: a signature produced for one family must not be readable as a
+	// signature for the other.
+	builder.WriteString("aether-agent-envelope\x00")
 	for _, field := range fields {
 		builder.WriteString(itoa(int64(len(field))))
 		builder.WriteByte(':')
@@ -125,9 +151,13 @@ func Message(e Envelope) []byte {
 
 // Seal signs a payload for an enrolled host. Agents use it; the platform's
 // tests use it to prove verification refuses everything it should.
-func Seal(hostKey, keyID, packID string, revision int64, packHash string, sequence int64,
+func Seal(domain Domain, hostKey, keyID, packID string, revision int64, packHash string, sequence int64,
 	nonce string, issued time.Time, life time.Duration, payload []byte, key ed25519.PrivateKey) (Envelope, error) {
 	if len(key) != ed25519.PrivateKeySize || len(payload) == 0 || len(payload) > MaxPayloadBytes {
+		return Envelope{}, ErrProof
+	}
+	format, ok := formatOf(domain)
+	if !ok {
 		return Envelope{}, ErrProof
 	}
 	if life <= 0 || life > MaxLifeSeconds*time.Second {
@@ -135,7 +165,7 @@ func Seal(hostKey, keyID, packID string, revision int64, packHash string, sequen
 	}
 	sum := sha256.Sum256(payload)
 	envelope := Envelope{
-		Format: Format, HostKey: hostKey, KeyID: keyID, PackID: packID,
+		Format: format, Domain: string(domain), HostKey: hostKey, KeyID: keyID, PackID: packID,
 		PackRevision: revision, PackHash: packHash, Sequence: sequence, Nonce: nonce,
 		IssuedAt:      issued.UTC().Format(time.RFC3339),
 		ExpiresAt:     issued.UTC().Add(life).Format(time.RFC3339),
@@ -152,7 +182,11 @@ func Seal(hostKey, keyID, packID string, revision int64, packHash string, sequen
 //
 // The caller supplies seenNonce so replay protection has one owner. Verify does
 // not remember anything itself; it is the transaction that stores the receipt.
-func Verify(raw []byte, key Key, now time.Time, seenNonce bool) (Verified, error) {
+func Verify(domain Domain, raw []byte, key Key, now time.Time, seenNonce bool) (Verified, error) {
+	format, ok := formatOf(domain)
+	if !ok {
+		return Verified{}, ErrProof
+	}
 	if len(raw) == 0 || len(raw) > MaxEnvelopeBytes || len(key.Public) != ed25519.PublicKeySize {
 		return Verified{}, ErrProof
 	}
@@ -172,7 +206,8 @@ func Verify(raw []byte, key Key, now time.Time, seenNonce bool) (Verified, error
 
 	// The envelope must claim exactly the host and key the caller resolved.
 	// A valid signature for a different host is not a valid submission here.
-	if envelope.Format != Format || envelope.HostKey != key.HostKey || envelope.KeyID != key.KeyID {
+	if envelope.Format != format || envelope.Domain != string(domain) ||
+		envelope.HostKey != key.HostKey || envelope.KeyID != key.KeyID {
 		return Verified{}, ErrProof
 	}
 	if envelope.Sequence < 1 || envelope.Sequence <= key.LastSequence {
@@ -230,7 +265,7 @@ func Verify(raw []byte, key Key, now time.Time, seenNonce bool) (Verified, error
 	// envelope can later be shown to be exactly this one.
 	envelopeSum := sha256.Sum256(raw)
 	return Verified{
-		HostKey: envelope.HostKey, KeyID: envelope.KeyID, PackID: envelope.PackID,
+		Domain: domain, HostKey: envelope.HostKey, KeyID: envelope.KeyID, PackID: envelope.PackID,
 		PackRevision: envelope.PackRevision, PackHash: envelope.PackHash,
 		Sequence: envelope.Sequence, Nonce: envelope.Nonce,
 		IssuedAt: envelope.IssuedAt, ExpiresAt: envelope.ExpiresAt,
@@ -242,7 +277,11 @@ func Verify(raw []byte, key Key, now time.Time, seenNonce bool) (Verified, error
 // It exists so the server can look up the right key before it has the key: the
 // returned values are unverified and must never be trusted, they only decide
 // which public key to check the signature against.
-func PeekEnvelope(raw []byte) (Envelope, error) {
+func PeekEnvelope(domain Domain, raw []byte) (Envelope, error) {
+	format, ok := formatOf(domain)
+	if !ok {
+		return Envelope{}, ErrProof
+	}
 	if len(raw) == 0 || len(raw) > MaxEnvelopeBytes {
 		return Envelope{}, ErrProof
 	}
@@ -256,7 +295,8 @@ func PeekEnvelope(raw []byte) (Envelope, error) {
 	if err := decoder.Decode(&trailing); err != io.EOF {
 		return Envelope{}, ErrProof
 	}
-	if envelope.Format != Format || envelope.HostKey == "" || envelope.KeyID == "" {
+	if envelope.Format != format || envelope.Domain != string(domain) ||
+		envelope.HostKey == "" || envelope.KeyID == "" {
 		return Envelope{}, ErrProof
 	}
 	return envelope, nil
@@ -281,6 +321,20 @@ func NewNonce(random func([]byte) (int, error)) (string, error) {
 		return "", ErrProof
 	}
 	return hex.EncodeToString(buffer), nil
+}
+
+// formatOf maps a domain to its accepted wire format. An unknown domain is a
+// refusal rather than a default, so a new family cannot silently inherit the
+// osquery format.
+func formatOf(domain Domain) (string, bool) {
+	switch domain {
+	case DomainOsquery:
+		return Format, true
+	case DomainZeek:
+		return FormatZeek, true
+	default:
+		return "", false
+	}
 }
 
 func itoa(value int64) string {
