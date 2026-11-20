@@ -1,5 +1,7 @@
 # AETHER ATLAS implementation and verification status
 
+20 November 2026 — **Independent operational status labels (NOC-09).** All 303 frontend tests, typecheck/production build and six targeted Chromium tests passed. Dark/light fixtures checked critical, major, warning, unknown and maintenance badge contrast; queue and inspector retained severity after recovery. A warning-only wallboard group had no critical styling. Complete visible queue-row counts at both NOC-08 viewports were unchanged. Stale and conflicting topology regressions passed. No backend, schema or dependency changes; no installed-data or full WCAG qualification.
+
 20 November 2026 — **Queue-first layout (NOC-08).** Complete actionable rows visible without scrolling, before → after:
 
 | Queue | 1280×720 | 1920×1080 |

@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { APIError, dateLabel, request } from "./api";
 import type { AttentionGroup, AttentionRecord, CommandSummary } from "./CommandCenter";
+import { AlertStatus, Badge, priorityTone, severityTone, stateTone } from "./OperationalStatus";
 import { Icon } from "./icons";
 import { commandSummaryValid, summaryFreshness, validAttentionGroup } from "./commandSummary";
 
@@ -19,12 +20,12 @@ export function wallboardFreshness(asOf: string, now: number): "current" | "stal
 }
 
 const sections = [
-  { key: "priority_alerts", label: "Active faults", icon: "bell", tone: "critical" },
-  { key: "unowned", label: "Without an owner", icon: "incident", tone: "warning" },
-  { key: "overdue_acknowledgements", label: "Past response deadline", icon: "clock", tone: "critical" },
-  { key: "stale_collectors", label: "Collection gaps", icon: "link", tone: "warning" },
-  { key: "major_incidents", label: "Major incidents", icon: "incident", tone: "critical" },
-  { key: "service_health", label: "Service evidence to review", icon: "network", tone: "warning" },
+  { key: "priority_alerts", label: "Active faults", icon: "bell" },
+  { key: "unowned", label: "Without an owner", icon: "incident" },
+  { key: "overdue_acknowledgements", label: "Past response deadline", icon: "clock" },
+  { key: "stale_collectors", label: "Collection gaps", icon: "link" },
+  { key: "major_incidents", label: "Major incidents", icon: "incident" },
+  { key: "service_health", label: "Service evidence to review", icon: "network" },
 ] as const;
 
 function validGroup(group: AttentionGroup | undefined): group is AttentionGroup {
@@ -44,7 +45,9 @@ function WallboardRows({ group, kind }: { group?: AttentionGroup; kind: string }
   if (!group.total) return <p className="wallboard-no-records">No matching records in your permitted scope.</p>;
   return <>
     <ol className="wallboard-records">{group.items.slice(0, 4).map((row) => <li key={`${row.kind}:${row.id}`}>
-      <div className="wallboard-record-heading"><strong>{rowHeading(row)}</strong><span className={`wallboard-record-state ${row.severity || row.state || "unknown"}`}>{row.priority || row.severity || row.state || "Unknown"}</span></div>
+      <div className="wallboard-record-heading"><strong>{rowHeading(row)}</strong>{row.kind === "alerts" ? <AlertStatus row={row} /> : <span className="wallboard-record-status">
+        {row.severity && <Badge text={row.severity} tone={severityTone(row.severity)} />} {row.priority && <Badge text={row.priority} tone={priorityTone(row.priority)} />} <Badge text={row.state || "Unknown"} tone={stateTone(row)} />
+      </span>}</div>
       <p>{row.site || "Site not recorded"}<span aria-hidden="true"> · </span>{row.owner || row.commander_name || row.recipient_name || "Owner not recorded"}</p>
       {kind === "priority_alerts" && <p className="wallboard-evidence">{row.service || "Service impact needs assessment"}<span aria-hidden="true"> · </span>{row.evidence_status === "recorded" ? "Source observation recorded" : "Source evidence needs validation"}</p>}
       {kind === "overdue_acknowledgements" && <p className="wallboard-evidence">Original deadline {row.ack_deadline_at ? <bdi className="technical-value" dir="ltr">{dateLabel(row.ack_deadline_at, true)}</bdi> : "not recorded"}</p>}
@@ -69,12 +72,12 @@ export function OperationsWallboardView({ summary, now, connection, refreshing =
     <div className="wallboard-grid">{sections.map((section) => {
       const group = summary.groups[section.key];
       const hasGroup = validGroup(group);
-      return <section key={section.key} className={`wallboard-panel ${hasGroup && group.total ? section.tone : "quiet"}`} aria-label={section.label}>
+      return <section key={section.key} className="wallboard-panel" aria-label={section.label}>
         <header><h3><Icon name={section.icon} width="18" height="18" />{section.label}</h3><strong className="wallboard-count" aria-label={`${hasGroup ? group.total.toLocaleString() : "Unavailable"} ${section.label.toLowerCase()}`}>{hasGroup ? group.total.toLocaleString() : "—"}</strong></header>
         <WallboardRows group={group} kind={section.key} />
       </section>;
     })}</div>
-    <footer className="wallboard-scope-note">{summary.site_scope?.length ? `Permitted sites: ${summary.site_scope.join(", ")}. ` : "Your permitted workspace scope. "}Counts describe recorded work. An empty queue does not establish healthy infrastructure.</footer>
+    <footer className="wallboard-scope-note">{summary.site_scope?.length ? `Permitted sites: ${summary.site_scope.join(", ")}. ` : "Your permitted workspace scope. "}Counts describe recorded work, not severity. Routing labels reflect the recorded snapshot. An empty queue does not establish healthy infrastructure.</footer>
   </div>;
 }
 

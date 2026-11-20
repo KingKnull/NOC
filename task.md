@@ -1,5 +1,11 @@
 # AETHER ATLAS — project task status
 
+## Operational status — separate severity, lifecycle and routing (NOC-09) — 20 November 2026
+
+- Implementation: `IMPLEMENTED` — `frontend/src/OperationalStatus.tsx` maps the displayed dimension rather than borrowing a tone from another field. The alert queue, investigation and wallboard share severity and lifecycle labels. Acknowledgement and recorded routing remain separate. A recovered signal retains its recorded severity; a nonzero wallboard category count is not a severity. Major/degraded is orange, warning amber and maintenance blue. Topology evidence and query contracts are unchanged.
+- Verification: `PASSED` — base `78fa994`; frontend suite 303/303, TypeScript/Vite build, six production-bundle Chromium cases. `frontend/e2e/signal-status.spec.ts` compares computed badge colors across surfaces in both themes and checks the tested severity and maintenance text/background pairs against 4.5:1. The queue-fold gate at both viewports and the stale/conflicting topology cases passed.
+- Qualification: `UNQUALIFIED` — fixture tests, not a whole-console accessibility audit or installed workspace validation. Blocker: `NONE`. Next: NOC-10, preserve compatible time-window intent across authorized investigation pivots.
+
 ## Queue-first operational layout (NOC-08) — 20 November 2026
 
 - Implementation: `IMPLEMENTED` — `frontend/src/App.tsx`, `QueueSummary.tsx` and `console-usability.css` put the scoped summary, queue filters/search and actionable rows before supporting panels and preferences. Existing deadlines, summary provenance, rule evidence and management actions remain available. Log panel spacing follows the density preference.
