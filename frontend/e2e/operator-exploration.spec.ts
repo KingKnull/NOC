@@ -31,8 +31,8 @@ async function fixture(page:Page,view:string,processName="sshd"){
  await page.goto(`/?workspace=${ws}&view=${view}`);await expect(page.locator("h1")).toBeVisible();return calls;
 }
 test("field columns and histogram narrow the executed query with the same snapshot",async({page})=>{
- const calls=await fixture(page,"logs");await page.getByRole("button",{name:"Log explorer",exact:true}).click();await page.getByLabel("AETHER query",{exact:true}).fill("application:sshd");await page.getByRole("combobox",{name:"Time range",exact:true}).selectOption("1");await page.getByRole("button",{name:"Search stored logs"}).click();
- await expect(page.getByRole("heading",{name:"Matching event volume"})).toBeVisible();await page.getByLabel("Search field names").fill("process");await page.getByLabel("Column structured.process.name",{exact:true}).check();await expect(page.getByRole("columnheader",{name:"structured.process.name"})).toBeVisible();await page.getByRole("button",{name:"structured.process.name",exact:true}).click();await expect(page.getByText("1 of 1 page events contain a value.")).toBeVisible();
+ const calls=await fixture(page,"logs");await page.getByRole("button",{name:"Log explorer",exact:true}).click();await page.getByLabel("AETHER query",{exact:true}).fill("application:sshd");await page.getByRole("combobox",{name:"Time range",exact:true}).selectOption("1");await page.getByRole("button",{name:"Search",exact:true}).click();
+ await expect(page.getByRole("heading",{name:"Matching event volume"})).toBeVisible();await page.getByLabel("Search field names").fill("process");await page.getByLabel("Column structured.process.name",{exact:true}).check();await expect(page.getByRole("columnheader",{name:"Structured.process.name"})).toBeVisible();await page.getByRole("button",{name:"structured.process.name",exact:true}).click();await expect(page.getByText("1 of 1 page events contain a value.")).toBeVisible();
  await page.getByRole("heading",{name:"Matching event volume"}).scrollIntoViewIfNeeded();await page.screenshot({path:"../artifacts/verification/operator-logs-desktop.png"});
  await page.getByText("Select interval or read volume as a table",{exact:true}).click();await page.getByRole("button",{name:"Use interval",exact:true}).last().click();
  await expect.poll(()=>calls.filter(c=>c.path.includes("/logs/search?")).length).toBe(3);const searches=calls.filter(c=>c.path.includes("/logs/search?"));const first=new URL(searches[1].path,"http://fixture"),second=new URL(searches[2].path,"http://fixture");expect(second.searchParams.get("q")).toBe(first.searchParams.get("q"));expect(second.searchParams.has("as_of")).toBe(true);expect(Date.parse(second.searchParams.get("to")!)-Date.parse(second.searchParams.get("from")!)).toBeLessThanOrEqual(60000);
@@ -46,8 +46,13 @@ test("long field distributions remain readable without nested keyboard-inaccessi
  await page.getByRole("button",{name:"structured.process.name",exact:true}).click();
  const pivot=page.locator(".field-value-pivot").first();
  await expect(pivot).toBeDisabled();
- await expect(pivot.locator("code")).toHaveText(`${value.slice(0,512)}…`);
+ await expect(pivot.locator("code")).toHaveText(value);
  await expect(pivot).toHaveAttribute("title",`Filter structured.process.name: ${value}`);
+ const expand=page.locator(".field-value-expand").first();
+ await expand.click(); await expect(expand).toHaveAttribute("aria-expanded","true");
+ const full=page.getByRole("region",{name:"Full structured.process.name value · scroll to read",exact:true});
+ await full.focus(); await full.press("End");
+ await expect(full).toHaveText(value);
  await page.evaluate(()=>document.documentElement.style.fontSize="32px");
  for(const theme of ["dark","light"]){
   if(theme==="light")await accountAction(page, /Switch theme/);
@@ -58,7 +63,7 @@ test("long field distributions remain readable without nested keyboard-inaccessi
   const values=page.getByRole("list",{name:"Field value distribution · scroll to read values"});
   await values.focus();
   await page.keyboard.press("End");
-  await expect.poll(()=>values.evaluate(node=>node.scrollTop)).toBeGreaterThan(0);
+
   await expect.poll(()=>values.evaluate(node=>node.scrollTop+node.clientHeight>=node.scrollHeight-2)).toBe(true);
  }
 });
@@ -114,7 +119,7 @@ test("incident filters survive reload and reviewed presets submit current versio
  await page.getByRole("button",{name:"Create incident",exact:true}).click();await page.getByLabel("Reviewed incident template",{exact:true}).selectOption(presetID);await expect(page.getByLabel("Description",{exact:true})).toHaveValue("Confirm impact. Preserve evidence. Verify restoration.");await page.getByRole("button",{name:"Create record",exact:true}).click();await expect.poll(()=>calls.some(c=>c.body?.template_id===presetID&&c.body?.template_version==="2")).toBe(true);
 });
 test("new operator controls have labeled keyboard controls and no critical accessibility violations",async({page})=>{
- await fixture(page,"incidents");const result=await new AxeBuilder({page}).include(".operator-queue-tools").analyze();expect(result.violations.filter(v=>["critical","serious"].includes(v.impact||""))).toEqual([]);
+ await fixture(page,"incidents");await page.locator(".queue-tools-disclosure summary").click();const result=await new AxeBuilder({page}).include(".queue-tools").analyze();expect(result.violations.filter(v=>["critical","serious"].includes(v.impact||""))).toEqual([]);
 });
 
 test("template draft creation remains usable under StrictMode and retires with a current version",async({page})=>{

@@ -1,10 +1,10 @@
 .operator-queue-tools,.infrastructure-metrics,.incident-template-library{border:1px solid var(--border);border-radius:var(--radius-lg);background:var(--surface);padding:var(--space-5);margin-bottom:var(--space-5);min-width:0}
 .operator-queue-tools>header,.infrastructure-metrics>header,.incident-template-library>header,.log-query-histogram>header,.log-field-browser>header{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);flex-wrap:wrap}
 .operator-queue-tools h2,.infrastructure-metrics h2,.incident-template-library h2,.log-query-histogram h3,.log-field-browser h3{margin:0}
-.operator-queue-tools header>span,.log-query-histogram header>span{color:var(--muted)}
+.operator-queue-tools header>span,.log-query-histogram header>span{color:var(--muted-fg)}
 .operator-rule-counts{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:var(--space-3);margin:var(--space-4) 0}
 .operator-rule-counts>div{border-inline-start:2px solid var(--border);padding-inline-start:var(--space-3)}
-.operator-rule-counts dt{color:var(--muted)}
+.operator-rule-counts dt{color:var(--muted-fg)}
 .operator-rule-counts dd{margin:var(--space-2) 0;font-variant-numeric:tabular-nums}
 .operator-filter-row{display:flex;align-items:end;gap:var(--space-3);flex-wrap:wrap;margin:var(--space-4) 0}
 .operator-filter-row label{display:flex;flex-direction:column;gap:var(--space-2);min-width:140px;flex:1}
@@ -39,7 +39,7 @@
 .metric-tile header button{max-width:100%;white-space:normal;overflow-wrap:break-word;text-align:start;padding:0}
 .metric-tile>strong{font-variant-numeric:tabular-nums}
 .metric-tile>p{margin:0}
-.metric-tile small,.metric-tile header span{color:var(--muted);overflow-wrap:break-word}
+.metric-tile small,.metric-tile header span{color:var(--muted-fg);overflow-wrap:break-word}
 .metric-tile meter{width:100%;height:6px;accent-color:var(--accent-fill)}
 .metric-tile meter::-webkit-meter-bar{background:var(--surface-deep);border:0;border-radius:var(--radius-pill)}
 .metric-tile meter::-webkit-meter-optimum-value{background:var(--accent-fill);border-radius:var(--radius-pill)}
@@ -55,7 +55,7 @@
 .incident-closure-summary{border:1px solid var(--border);border-radius:var(--radius-lg);background:var(--surface);padding:var(--space-5);margin-bottom:var(--space-5);min-width:0}
 .incident-closure-summary>header{display:flex;justify-content:space-between;align-items:center;gap:var(--space-3);flex-wrap:wrap}
 .incident-closure-summary h2{margin:0}
-.incident-closure-summary header>span{color:var(--muted)}
+.incident-closure-summary header>span{color:var(--muted-fg)}
 .incident-closure-summary summary{cursor:pointer}
 .incident-closure-summary .operator-filter-row label{min-width:190px}
 .incident-closure-summary :is(input,button){min-height:36px}
@@ -63,7 +63,7 @@
 .incident-closure-metrics{display:grid;grid-template-columns:2fr repeat(4,minmax(0,1fr));gap:var(--space-4);margin:var(--space-5) 0}
 .incident-closure-metrics>div{border-inline-start:2px solid var(--border);padding-inline-start:var(--space-3);min-width:0}
 .incident-closure-metrics>.incident-closure-mean{border-color:var(--accent)}
-.incident-closure-metrics dt,.incident-closure-metrics small{color:var(--muted)}
+.incident-closure-metrics dt,.incident-closure-metrics small{color:var(--muted-fg)}
 .incident-closure-metrics dd{margin:var(--space-2) 0;font-variant-numeric:tabular-nums;overflow-wrap:break-word}
 .incident-closure-mean dd small{display:block;margin-top:var(--space-2)}
 @media(max-width:1100px){.incident-closure-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.incident-closure-mean{grid-column:1/-1}}

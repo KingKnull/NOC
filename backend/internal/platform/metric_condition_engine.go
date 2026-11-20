@@ -16,11 +16,18 @@ type metricConditionEffects struct {
 
 func advanceMetricCondition(rule MetricConditionRule, state Object, point *conditionPoint, approvedAt, now time.Time, effects metricConditionEffects) (string, bool, error) {
 	last, _ := time.Parse(time.RFC3339Nano, Str(state, "last_sample_at"))
+	rejected, _ := time.Parse(time.RFC3339Nano, Str(state, "rejected_sample_at"))
 	if point.at.Before(approvedAt) {
 		return "before_policy_start", false, nil
 	}
+	// Delayed telemetry is not an error, but it is also not evidence about the
+	// current moment: a sample older than the last accepted one cannot refresh
+	// sustained breach/recovery and must never revive a cleared condition. It is
+	// therefore rejected *and recorded*, because a silently dropped sample is
+	// indistinguishable from a sample that never arrived - and those are different
+	// facts an operator has to be able to tell apart.
 	if point.at.Before(last) {
-		return "out_of_order", false, nil
+		return recordLateMetricSample("out_of_order", point, effects)
 	}
 	reason := point.uncertain
 	if point.at.Equal(last) && point.identity != Str(state, "last_sample_hash") {
@@ -32,37 +39,25 @@ func advanceMetricCondition(rule MetricConditionRule, state Object, point *condi
 	if now.Sub(point.at) > time.Duration(rule.MaxAgeSeconds)*time.Second {
 		return "stale", false, nil
 	}
-	// An exact replay cannot remove uncertainty or refresh sustained evidence.
+	// An exact replay cannot remove uncertainty or refresh sustained evidence. It
+	// is recorded rather than dropped for the same reason as a delayed sample: the
+	// operator must be able to see that the collector re-sent this, and a replay
+	// must never be able to move `last_sample_at` forward.
 	if reason == "" && point.at.Equal(last) && point.identity == Str(state, "last_sample_hash") {
-		return "exact_replay", false, nil
+		return recordLateMetricSample("exact_replay", point, effects)
 	}
-	rejected, _ := time.Parse(time.RFC3339Nano, Str(state, "rejected_sample_at"))
+	// A sample at or below a rejected watermark is refused even though it is newer
+	// than the last accepted sample: the detector already refused to trust this
+	// stretch of time, and accepting a later point inside it would quietly
+	// resurrect the evidence the rejection withdrew. Like the other rejections it
+	// is recorded once, not dropped - but, like them, it is only recorded: it is
+	// not new evidence about being untrustworthy, so it must not reset the
+	// accepted-evidence timers a second time.
 	if reason == "" && !rejected.IsZero() && !point.at.After(rejected) {
-		return "rejected_watermark", false, nil
+		return recordLateMetricSample("rejected_watermark", point, effects)
 	}
 	if reason != "" {
-		if Str(state, "last_rejection_hash") == point.identity && Str(state, "trust_state") == reason {
-			return "duplicate_rejection", false, nil
-		}
-		state["trust_state"], state["last_rejection_hash"], state["rejected_at"] = reason, point.identity, Stamp(now)
-		if reason != "future_clock" && point.at.After(rejected) {
-			state["rejected_sample_at"] = Stamp(point.at)
-		}
-		delete(state, "breach_since")
-		delete(state, "recovery_since")
-		if rule.CounterRate != nil {
-			if point.counterRate == nil {
-				return "", false, ErrConflict
-			}
-			delete(state, "counter_value")
-			delete(state, "last_value")
-			point.counterRate.Status = "rejected"
-			state["counter_rate_evidence"] = *point.counterRate
-		}
-		if err := effects.reject(*point, reason); err != nil {
-			return "", false, err
-		}
-		return reason, true, nil
+		return rejectMetricCondition(rule, state, point, now, reason, rejected, effects)
 	}
 	var rate *big.Rat
 	if rule.CounterRate != nil {
@@ -147,4 +142,84 @@ func advanceMetricCondition(rule MetricConditionRule, state Object, point *condi
 		}
 	}
 	return "accepted", true, nil
+}
+
+// recordRejection writes the sampled-state part of a rejection. It never touches
+// the accepted watermark, and an exact repeat of the same rejection is
+// de-duplicated so a collector retrying a rejected batch cannot grow the audit
+// without bound.
+func recordRejection(state Object, point *conditionPoint, now time.Time, reason string, rejected time.Time) bool {
+	if Str(state, "last_rejection_hash") == point.identity && Str(state, "trust_state") == reason {
+		return false
+	}
+	state["trust_state"], state["last_rejection_hash"], state["rejected_at"] = reason, point.identity, Stamp(now)
+	// Only a sample that is not merely wrong about the clock contributes to the
+	// rejected watermark: a future-dated sample must not lift the watermark above
+	// real evidence.
+	if reason != "future_clock" && point.at.After(rejected) {
+		state["rejected_sample_at"] = Stamp(point.at)
+	}
+	return true
+}
+
+// recordLateMetricSample records a sample that arrived too late to be evidence:
+// delayed, a duplicate replay, or inside a stretch the detector already refused.
+//
+// It deliberately does not touch sampled state. `trust_state` is a verdict about
+// the evidence the detector is currently relying on, not a log of recent traffic,
+// so overwriting it with "out_of_order" would replace a real trust verdict with a
+// transport observation - and a replay that overwrote it could erase a recorded
+// uncertainty, which is the opposite of what a replay is allowed to do. Refreshing
+// nothing is also the whole point: a late sample must not advance `last_sample_at`,
+// must not refresh `breach_since` or `recovery_since`, and must not reset a counter
+// baseline. The counter-rate tests assert sampled state stays byte-identical across
+// a replay for exactly that reason.
+//
+// What changes is the durable evidence: an audit record naming the sample and the
+// reason. Before this the live path answered 204 and left nothing behind, so a
+// delayed sample that was thrown away looked exactly like a sample that never
+// arrived - and for an operator those are different facts. Ingress already keeps a
+// receipt per attempt; this keeps the detector's own refusal next to it.
+func recordLateMetricSample(reason string, point *conditionPoint, effects metricConditionEffects) (string, bool, error) {
+	if err := effects.reject(*point, reason); err != nil {
+		return "", false, err
+	}
+	return reason, false, nil
+}
+
+// rejectMetricCondition records one untrusted sample - one whose own content
+// contradicts the detector, such as uncertainty, a future clock or a conflicting
+// value for an instant already accepted.
+//
+// Two rules matter here:
+//
+//  1. A rejection never advances `last_sample_at`. If it did, a rejected sample
+//     could push the accepted watermark forward and make the next genuine sample
+//     look out of order.
+//  2. A rejection withdraws `breach_since` and `recovery_since`. Both are claims
+//     about a continuous run of evidence, and the run just proved it contained
+//     something that cannot be trusted, so the run has to start again.
+func rejectMetricCondition(rule MetricConditionRule, state Object, point *conditionPoint,
+	now time.Time, reason string, rejected time.Time, effects metricConditionEffects) (string, bool, error) {
+	if !recordRejection(state, point, now, reason, rejected) {
+		return "duplicate_rejection", false, nil
+	}
+	delete(state, "breach_since")
+	delete(state, "recovery_since")
+	if rule.CounterRate != nil {
+		if point.counterRate == nil {
+			return "", false, ErrConflict
+		}
+		// A rejected sample leaves no counter baseline: the next accepted sample
+		// starts a fresh rate window instead of being differenced against a sample
+		// the detector refused.
+		delete(state, "counter_value")
+		delete(state, "last_value")
+		point.counterRate.Status = "rejected"
+		state["counter_rate_evidence"] = *point.counterRate
+	}
+	if err := effects.reject(*point, reason); err != nil {
+		return "", false, err
+	}
+	return reason, true, nil
 }

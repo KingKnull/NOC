@@ -21,7 +21,10 @@ import {
   type Collection,
 } from "./api";
 import { Icon } from "./icons";
-import { OperatorQueueTools, operatorFilterParameters } from "./OperatorQueueTools";
+import { OperatorQueueTools } from "./OperatorQueueTools";
+import { queueParameters, validQueuePage } from "./commandQueue";
+import { CommandQueueStatus } from "./CommandQueueStatus";
+import { WorkspaceSelector } from "./WorkspaceSelector";
 import { IncidentTemplateLibrary } from "./IncidentTemplates";
 import { replacementDraftValues } from "./OncallReplacementPanel";
 import { PRODUCT_NAME, PRODUCT_TAGLINE } from "./brand";
@@ -47,7 +50,7 @@ export { Empty, QueueDeadline, ResourceTable };
 
 // Keep the initial operator shell small; load substantial workspaces only when
 // selected. The shared shell and navigation remain mounted while a view loads.
-const CommandCenter = lazy(() => import("./CommandCenter").then(({ CommandCenter }) => ({ default: CommandCenter })));
+const CommandCenterLayout = lazy(() => import("./CommandCenter").then(({ CommandCenterLayout }) => ({ default: CommandCenterLayout })));
 const DashboardWorkspace = lazy(() => import("./DashboardWorkspace").then(({ DashboardWorkspace }) => ({ default: DashboardWorkspace })));
 const CustomDashboards = lazy(() => import("./CustomDashboards").then(({ CustomDashboards }) => ({ default: CustomDashboards })));
 const OperationsWallboard = lazy(() => import("./OperationsWallboard").then(({ OperationsWallboard }) => ({ default: OperationsWallboard })));
@@ -255,6 +258,7 @@ function Workspace({
     scope: string;
   } | null>(null);
   const [pageLoading, setPageLoading] = useState(false);
+  const [queueFailure, setQueueFailure] = useState<{ scope: string; message: string } | null>(null);
   const [quarantined, setQuarantined] = useState<Entity[]>([]);
   const [audit, setAudit] = useState<Entity[]>([]);
   const [platform, setPlatform] = useState<Record<string, unknown> | null>(
@@ -338,7 +342,7 @@ function Workspace({
   useEffect(() => {
     setTriageSelection(new Map());
   }, [workspace, view, search, filter, sortKey, pageCursor, authorityKey]);
-  useEffect(() => { setBulkLocked(view === "alerts" && (!!currentJournal.attempt || !!currentJournal.error)); }, [authorityKey, view]);
+  useEffect(() => { setBulkLocked((view === "alerts" || view === "overview") && (!!currentJournal.attempt || !!currentJournal.error)); }, [authorityKey, view]);
   const selectionKey = `${authorityKey}:${view}:${selectedID}`;
   const selected = selection?.key === selectionKey ? selection.entity : null;
   const selectedProblem = selectionError?.key === selectionKey ? selectionError.message : "";
@@ -444,7 +448,7 @@ function Workspace({
     }
   }, [workspace, base, onSignOut, authorityKey]);
   const collection = (view === "overview" ? "alerts" : view) as Collection;
-  const pageScope = consolePageScope(authorityKey, collection, pageCursor, search, filter, sortKey);
+  const pageScope = consolePageScope(`${authorityKey}:${view}`, collection, pageCursor, search, filter, sortKey);
   const pageScopeRef = useRef(pageScope); pageScopeRef.current = pageScope;
   const hasCollection = ![
     "topology",
@@ -480,39 +484,29 @@ function Workspace({
     if (!hasCollection || !workspace) return;
     const abort = new AbortController();
     let closed = false;
+    setPageLoading(true);
+    setQueueFailure(null);
     const timeout = setTimeout(
       async () => {
         setPageLoading(true);
-        const params = new URLSearchParams({
-          limit: "200",
-          cursor: pageCursor,
-          q: search.slice(0, 256),
-          sort: sortKey,
-        });
-        for (const [key,value] of Object.entries(operatorFilterParameters(filter))) params.set(key,value);
-        if (view === "problems") {
-          if (filter === "known-error") params.set("known_error", "true");
-          else if (filter !== "all") params.set("status", filter);
-        }
-        if (filter === "critical") params.set("severity", "critical");
-        if (filter === "recovered") params.set("status", "recovered");
-        if (filter === "unacknowledged") {
-          params.set("status", "firing");
-          params.set("acknowledged", "false");
-        }
+        const params = queueParameters(view, filter, search, pageCursor, sortKey);
         try {
           const result = await request<{
             items: Entity[];
             next_cursor?: string;
           }>(`${base}/${collection}?${params}`, { signal: abort.signal });
-          if (!closed && pageScopeRef.current === pageScope)
+          if (!closed && pageScopeRef.current === pageScope) {
+            if (!validQueuePage(result)) throw new Error("The queue returned malformed or duplicate records. Retry the read.");
             setPage({ ...result, scope: pageScope });
+          }
         } catch (error) {
           if (!closed && error instanceof APIError && error.status === 400 && pageCursor && pageScopeRef.current === pageScope) {
             consoleLocation.firstPage();
             setError("The queue query or access changed. Pagination returned to the first page; review the current records.");
-          } else if (!closed && (error as Error).name !== "AbortError")
-            setError((error as Error).message);
+          } else if (!closed && pageScopeRef.current === pageScope && (error as Error).name !== "AbortError") {
+            setPage(null);
+            setQueueFailure({ scope: pageScope, message: (error as Error).message });
+          }
         } finally {
           if (!closed) setPageLoading(false);
         }
@@ -534,6 +528,7 @@ function Workspace({
     search,
     filter,
     sortKey,
+    viewRefresh,
     data?.cursor,
     authorityKey,
   ]);
@@ -702,7 +697,7 @@ function Workspace({
           const row = target?.closest("tr"), focused = row?.querySelector<HTMLButtonElement>(".record-link[data-record-id]");
           if (event.key === "j" || event.key === "k") { if (!buttons.length) return; event.preventDefault(); const index = focused ? buttons.indexOf(focused) : -1; buttons[index < 0 ? (event.key === "j" ? 0 : buttons.length - 1) : Math.max(0, Math.min(buttons.length - 1, index + (event.key === "j" ? 1 : -1)))]?.focus(); return; }
           if (!focused) return;
-          if (event.key === "x" && view === "alerts" && canWrite) { event.preventDefault(); row?.querySelector<HTMLInputElement>("input[type=checkbox]:not(:disabled)")?.click(); return; }
+          if (event.key === "x" && ["alerts", "overview"].includes(view) && canWrite) { event.preventDefault(); row?.querySelector<HTMLInputElement>("input[type=checkbox]:not(:disabled)")?.click(); return; }
           const entity = queueRowsRef.current.find(item => item.id === focused.dataset.recordId);
           if (event.key === "a" && ["alerts", "overview"].includes(view) && canWrite && entity?.state === "firing" && !entity.acknowledged) { event.preventDefault(); void action(entity, "acknowledge"); return; }
         }
@@ -719,7 +714,7 @@ function Workspace({
       }
       if (event.key === "Escape") {
         // Native dialogs own cancellation and restore their opening control.
-        if (event.defaultPrevented || target?.closest("dialog[open]")) return;
+        if (event.defaultPrevented || target?.closest("dialog[open], [popover]:popover-open") || document.querySelector("[popover]:popover-open")) return;
         if (shortcutHelp) { setShortcutHelp(false); return; }
         if (palette) { setPalette(false); return; }
         if (dialog) { setDialog(null); return; }
@@ -815,6 +810,9 @@ function Workspace({
   }
   const currentPage =
     page?.scope === pageScope ? page : null;
+  const queueError = queueFailure?.scope === pageScope ? queueFailure.message : "";
+  const queuePending = hasCollection && (pageLoading || !currentPage && !queueError);
+  const retryQueue = () => { setViewRefresh(value => value + 1); void refreshStreamRef.current(); };
   const rows: Entity[] =
     (data &&
       (view === "overview"
@@ -855,12 +853,10 @@ function Workspace({
   );
   const sortedRows = visibleRows;
   queueRowsRef.current = sortedRows;
-  const activeAlerts =
-    data?.alerts.filter((row) => row.state === "firing") || [];
-  const openIncidents =
-    data?.incidents.filter(
-      (row) => row.state !== "closed" && row.state !== "resolved",
-    ) || [];
+  const activeAlerts = data?.alerts.filter(row => row.state === "firing") || [];
+  const openIncidents = data?.incidents.filter(row => !["resolved", "closed"].includes(row.state || "")) || [];
+  const activeAlertTotal = data?.counts.active_alerts;
+  const openIncidentTotal = data?.counts.open_incidents;
   const heading =
     navigation.find((item) => item.id === view)?.label || "Command center";
   if (!workspace)
@@ -875,7 +871,7 @@ function Workspace({
       </div>
     );
   return (
-    <div className={`app-shell theme-${theme} density-${density} ${sidebarCollapsed ? "sidebar-rail" : ""}`} dir="ltr">
+    <div className={`app-shell theme-${theme} density-${density} ${view === "overview" ? "command-shell" : view === "logs" ? "log-shell" : ""} ${sidebarCollapsed ? "sidebar-rail" : ""}`} dir="ltr">
       <a className="skip-link" href="#workspace-content" onClick={() => document.getElementById("workspace-content")?.focus()}>Skip to content</a>
       <aside ref={navigationPanel} className={`sidebar ${sidebarOpen ? "mobile-open" : ""}`} aria-label="Primary navigation" onKeyDown={(event) => {
         if (!sidebarOpen || event.key !== "Tab") return;
@@ -893,46 +889,22 @@ function Workspace({
           <span className="status-dot" />
           On-premises installation
         </div>
-        <label className="workspace-picker">
-          <span>Operational workspace</span>
-          <select
-            value={workspace}
-            onChange={(event) => setWorkspace(event.target.value)}
-          >
-            {principal.workspaces.filter(canReadWorkspace).map((item) => (
-              <option value={item.id} key={item.id}>
-                {item.name}
-                {item.state === "active" ? "" : ` · ${item.state}`}
-              </option>
-            ))}
-          </select>
-        </label>
+        {view !== "overview" && <WorkspaceSelector value={workspace} members={principal.workspaces} onChange={setWorkspace} />}
         <nav aria-label="Main navigation">
           {navigationModes.map((mode) => {
             const items = visibleDestinations(mode.destinations, active);
             if (!items.length) return null;
             const isActive = modeFor(view)?.id === mode.id;
             const expanded = !!expandedModes[mode.id];
-            const sectionLabel =
-              mode.id === "command"
-                ? "Operations"
-                : mode.id === "assets"
-                  ? "Estate & telemetry"
-                  : mode.id === "response"
-                    ? "Response & knowledge"
-                    : mode.id === "administration"
-                      ? "Administration"
-                      : null;
             return <div className="nav-mode" key={mode.id}>
-              {sectionLabel && <span className="nav-group-label" aria-hidden="true">{sectionLabel}</span>}
               <button type="button" className={`nav-item ${isActive ? "active" : ""}`}
                 aria-current={isActive && items.length === 1 ? "page" : undefined}
                 aria-expanded={items.length > 1 ? expanded : undefined}
                 aria-controls={items.length > 1 ? `mode-${mode.id}` : undefined}
-                title={mode.label} onClick={() => items.length > 1 ? setExpandedModes(current => ({ ...current, [mode.id]: !current[mode.id] })) : setView(items[0].id)}>
-                <Icon name={mode.icon} /><span>{mode.label}</span>
-                {mode.id === "alerts" && activeAlerts.length > 0 && <span className="nav-count" aria-label={`${activeAlerts.length} active alerts`}>{activeAlerts.length > 999 ? "999+" : activeAlerts.length}</span>}
-                {mode.id === "incidents" && openIncidents.length > 0 && <span className="nav-count muted" aria-label={`${openIncidents.length} open incidents`}>{openIncidents.length > 999 ? "999+" : openIncidents.length}</span>}
+                title={mode.id === "command" ? "Workspace views" : mode.label} onClick={() => items.length > 1 ? setExpandedModes(current => ({ ...current, [mode.id]: !current[mode.id] })) : setView(items[0].id)}>
+                <Icon name={mode.icon} /><span>{mode.id === "command" ? "Workspace views" : mode.label}</span>
+                {mode.id === "alerts" && (activeAlertTotal ?? 0) > 0 && <span className="nav-count" aria-label={`${(activeAlertTotal ?? 0)} active alerts`}>{(activeAlertTotal ?? 0) > 999 ? "999+" : (activeAlertTotal ?? 0)}</span>}
+                {mode.id === "incidents" && (openIncidentTotal ?? 0) > 0 && <span className="nav-count muted" aria-label={`${(openIncidentTotal ?? 0)} open incidents`}>{(openIncidentTotal ?? 0) > 999 ? "999+" : (openIncidentTotal ?? 0)}</span>}
                 {items.length > 1 && <Icon name="chevron" width="12" height="12" className={`nav-mode-arrow ${expanded ? "open" : ""}`} />}
               </button>
               {items.length > 1 && expanded && <div className="nav-subitems" id={`mode-${mode.id}`}>
@@ -972,9 +944,8 @@ function Workspace({
               <Icon name="menu" />
             </button>
             <Icon name="network" />
-            <span>{active?.name}</span>
-            <Icon name="chevron" width="12" />
-            <strong>{heading}</strong>
+            {view === "overview" ? <WorkspaceSelector command value={workspace} members={principal.workspaces} onChange={setWorkspace} /> : <span>{active?.name}</span>}
+            {view !== "overview" && <><Icon name="chevron" width="12" /><strong>{heading}</strong></>}
             {active?.sites?.length ? (
               <span className="scope-pill" title={`Restricted to site scope: ${active.sites.join(", ")}`}>
                 {active.sites.length === 1 ? active.sites[0] : `${active.sites.length} sites`}
@@ -982,7 +953,9 @@ function Workspace({
             ) : null}
           </div>
           <div className="topbar-actions">
-            <span className={`connection-state ${connection}`}>
+            {view === "overview" && <span className="command-environment">{config.training_data ? "Training" : config.development ? "Development" : "Self-hosted"}</span>}
+            {view === "logs" && <div className="log-operator-status" aria-label="Log explorer status"><span className={`connection-state ${connection}`} role="status" title={`Workspace snapshot: ${dateLabel(data?.server_time, true)}. ${connection === "disconnected" ? "Live updates disconnected; refresh to check current state." : "Log search freshness is reported separately by the query controls."}`}><span className="status-dot" />{connection === "live" ? "Live updates" : connection === "connecting" ? "Connecting" : connection === "paused" ? "Retained evidence" : "Updates disconnected"}</span><div id="log-update-controls" /><OperatorClock zone={clockZone} onChange={() => setClockZone(value => value === "UTC" ? "local" : "UTC")} />{operational && <OncallStatus key={authorityKey} base={base} site={active?.sites?.length ? active.sites.length === 1 ? active.sites[0] : null : ""} refreshKey={String(data?.cursor || "")} />}</div>}
+            {view !== "logs" && <span className={`connection-state ${connection}`}>
               <span className="status-dot" />
               {connection === "live"
                 ? "Live updates"
@@ -991,10 +964,11 @@ function Workspace({
                   : connection === "paused"
                     ? "Retained evidence"
                     : "Updates disconnected"}
-            </span>
-            <button type="button" className="preference-button wallboard-trigger" onClick={() => { setPalette(false); setSidebarOpen(false); setWallboardOpen(true); }} aria-label="Open operations wallboard" title="Open operations wallboard"><Icon name="wallboard" />Wallboard</button>
-            <OperatorClock zone={clockZone} onChange={() => setClockZone(value => value === "UTC" ? "local" : "UTC")} />
-            {operational && <OncallStatus key={authorityKey} base={base} site={active?.sites?.length ? active.sites.length === 1 ? active.sites[0] : null : ""} refreshKey={String(data?.cursor || "")} />}
+            </span>}
+            {view !== "overview" && <button type="button" className="preference-button wallboard-trigger" onClick={() => { setPalette(false); setSidebarOpen(false); setWallboardOpen(true); }} aria-label="Open operations wallboard" title="Open operations wallboard"><Icon name="wallboard" />Wallboard</button>}
+            {view !== "logs" && <OperatorClock zone={clockZone} onChange={() => setClockZone(value => value === "UTC" ? "local" : "UTC")} />}
+            {view !== "overview" && <>
+            {view !== "logs" && operational && <OncallStatus key={authorityKey} base={base} site={active?.sites?.length ? active.sites.length === 1 ? active.sites[0] : null : ""} refreshKey={String(data?.cursor || "")} />}
             <button
               type="button"
               className="icon-button shortcut-trigger"
@@ -1004,6 +978,7 @@ function Workspace({
             >
               <Icon name="keyboard" width="16" height="16" />
             </button>
+            </>}
             <button
               className="command-trigger"
               title="Search operations"
@@ -1015,21 +990,35 @@ function Workspace({
             </button>
           </div>
         </header>
-        <main id="workspace-content" className="workspace-main" tabIndex={-1}>
+        <main id="workspace-content" className={`workspace-main ${view === "overview" ? "command-page" : ""}`} tabIndex={-1}>
           <div className="page-heading">
             <div>
               <div className="eyebrow">
                 {view === "overview"
-                  ? "Operations / live workspace"
+                  ? "Operations / workspace context"
                   : `${modeFor(view)?.label || "Operations"} / ${heading}`}
               </div>
               <h1>
                 {heading}
-                <span className="heading-marker" aria-hidden="true">/</span>
+                {view !== "logs" && <span className="heading-marker" aria-hidden="true">/</span>}
               </h1>
               <p>{descriptions[view]}</p>
             </div>
             <div className="heading-actions">
+              {view === "overview" && <>
+            <button type="button" className="preference-button wallboard-trigger" onClick={() => { setPalette(false); setSidebarOpen(false); setWallboardOpen(true); }} aria-label="Open operations wallboard" title="Open operations wallboard"><Icon name="wallboard" />Wallboard</button>
+            {operational && <OncallStatus key={authorityKey} base={base} site={active?.sites?.length ? active.sites.length === 1 ? active.sites[0] : null : ""} refreshKey={String(data?.cursor || "")} />}
+            <button
+              type="button"
+              className="icon-button shortcut-trigger"
+              onClick={() => setShortcutHelp(true)}
+              aria-label="Open keyboard shortcut guide"
+              title="Keyboard shortcuts (?)"
+            >
+              <Icon name="keyboard" width="16" height="16" />
+            </button>
+              </>}
+
               {view !== "logs" && <button
                 className={`button subtle ${refreshing ? "refreshing" : ""}`}
                 onClick={() => { setViewRefresh(value => value + 1); void refreshStreamRef.current(); }}
@@ -1051,8 +1040,8 @@ function Workspace({
           </div>
           {(() => {
             const currentMode = modeFor(view);
-            const siblingViews = currentMode ? visibleDestinations(currentMode.destinations, active) : [];
-            if (!currentMode || siblingViews.length <= 1) return null;
+            const siblingViews = currentMode ? visibleDestinations(currentMode.destinations, active).filter(item => view !== "logs" || item.id !== "logs") : [];
+            if (view === "overview" || !currentMode || siblingViews.length <= 1) return null;
             return (
               <div className="mode-tab-strip" role="tablist" aria-label={`${currentMode.label} views`}>
                 {siblingViews.map((item) => (
@@ -1095,7 +1084,7 @@ function Workspace({
               </span>
             </div>
           )}
-          {connection === "disconnected" && (
+          {connection === "disconnected" && view !== "logs" && (
             <div className="warning-banner" role="status">
               <Icon name="pulse" />
               <span><strong>Live updates disconnected.</strong> Last snapshot:{" "}
@@ -1197,9 +1186,6 @@ function Workspace({
               {view === "incidents" && <IncidentClosureSummary key={authorityKey} base={base} sites={[...new Set([...(active?.sites || []), ...data.incidents.map(row => row.site || "")].filter(Boolean))]} refreshKey={data.cursor} />}
               {view === "incidents" && <IncidentTemplateLibrary key={authorityKey} base={base} user={principal} membership={active!} refreshKey={data.cursor} onChanged={load} />}
               {view === "assets" && <InfrastructureMetrics key={authorityKey} base={base} refreshKey={data.cursor} onOpen={(id)=>openRecord("assets",id)} />}
-              {view === "overview" && (
-                <CommandCenter key={authorityKey} base={base} authorityKey={authorityKey} siteScope={active?.sites || []} connection={connection} refreshKey={`${data.cursor}:${data.workspace_version}:${viewRefresh}`} onNavigate={setView} onOpen={openRecord} />
-              )}
               {["dashboards", "service_dashboard", "collection_dashboard", "response_dashboard"].includes(view) ? (
                 <DashboardWorkspace key={authorityKey} view={view as DashboardView} snapshot={data} base={base} authorityKey={authorityKey} refreshKey={`${data.cursor}:${data.workspace_version}:${viewRefresh}`} sites={active?.sites || []} connection={connection} onNavigate={setView} onOpen={openRecord} onWallboard={() => setWallboardOpen(true)} />
               ) : view === "custom_dashboards" && active ? (
@@ -1246,7 +1232,7 @@ function Workspace({
                   />
                 </ErrorBoundary>
               ) : view === "logs" && active ? (
-                <LogIntelligence key={authorityKey} base={base} user={principal} membership={active}
+                <LogIntelligence key={authorityKey} base={base} user={principal} membership={active} statusTargetId="log-update-controls"
                   siteSuggestions={[...new Set(data.assets.map((row) => row.site || "").filter(Boolean))]}
                   incidents={data.incidents} initialQuery={search} onQueryChanged={setSearch}
                   onOpenIncident={(id) => openRecord("incidents", id)} />
@@ -1321,11 +1307,12 @@ function Workspace({
                   )}
                 </div>
               ) : (
+                <CommandCenterLayout overview={view === "overview"} base={base} authorityKey={authorityKey} siteScope={active?.sites || []} connection={connection} refreshKey={`${data.cursor}:${data.workspace_version}:${viewRefresh}`} onNavigate={setView} onOpen={openRecord}>
                 <div
                   className={`operational-grid ${selected || selectedID ? "has-selection" : ""}`}
                   style={{ "--investigation-width": `${panelWidth}px` } as CSSProperties}
                 >
-                    <section className="queue-panel" aria-busy={pageLoading}>
+                    <section className="queue-panel" aria-busy={queuePending}>
                     <header className="panel-heading">
                       <div>
                         <Icon
@@ -1341,7 +1328,7 @@ function Workspace({
                             ? "Actionable alert queue"
                             : heading}
                         </h2>
-                        <span className="quantity">{visibleRows.length}</span>
+                        <span className="quantity">{currentPage ? visibleRows.length : "—"} loaded</span>
                       </div>
                       <span className="panel-meta">
                         {view === "overview"
@@ -1349,11 +1336,12 @@ function Workspace({
                           : "LOCAL OPERATIONAL RECORDS"}
                       </span>
                     </header>
+                    {view === "overview" && <CommandQueueStatus page={currentPage} cursor={pageCursor} search={search} filter={filter} pending={queuePending} error={queueError} onRetry={retryQueue} onReset={() => { setFilter("all"); setSearch(""); }} onOpen={id => openRecord("overview", id)} />}
                     <div className="table-controls">
                       <div className="filter-tabs">
                         {(view === "overview" || view === "alerts"
                           ? [
-                              ["all", "All signals"],
+                              ["all", view === "overview" ? "Active faults" : "All signals"],
                               ["unacknowledged", "Unacknowledged"],
                               ["critical", "Critical"],
                               ["recovered", "Recovered"],
@@ -1372,16 +1360,6 @@ function Workspace({
                         ))}
                       </div>
                       <div className="table-controls-end">
-                        <label className="sort-control"><span>Sort</span>
-                          <select value={sortKey} onChange={(event) => setSortKey(event.target.value as SortKey)} aria-label="Sort records">
-                            <option value="priority">Response priority</option>
-                            <option value="age">Oldest first</option>
-                            <option value="owner">Owner</option>
-                            <option value="updated">Recently updated</option>
-                            {collection === "alerts" && <option value="deadline">Acknowledgement deadline</option>}
-                            <option value="id">Record identifier</option>
-                          </select>
-                        </label>
                         <label className="table-search">
                           <Icon name="search" />
                           <input
@@ -1420,12 +1398,25 @@ function Workspace({
                         </button>
                       </div>
                     )}
+                    <details className="queue-tools-disclosure" open={view !== "overview" || undefined}><summary>Saved views & queue preferences</summary>
                     <div className="queue-tools">
+                        <label className="sort-control"><span>Sort</span>
+                          <select value={sortKey} onChange={(event) => setSortKey(event.target.value as SortKey)} aria-label="Sort records">
+                            <option value="priority">Response priority</option>
+                            <option value="age">Oldest first</option>
+                            <option value="owner">Owner</option>
+                            <option value="updated">Recently updated</option>
+                            {collection === "alerts" && <option value="deadline">Acknowledgement deadline</option>}
+                            <option value="id">Record identifier</option>
+                          </select>
+                        </label>
+
                       <span className="queue-tools-label" aria-hidden="true"><Icon name="layers" width="13" height="13" />Saved views</span>
                       <SavedQueueViews actorId={principal.id} member={active} state={consoleLocation.state} onRestore={(query) => { const restored = consoleLocation.restoreQuery(query); if (restored) setTriageSelection(new Map()); return restored; }} onMessage={setToast} />
                       <SharedQueueViews key={authorityKey} base={base} csrf={principal.csrf_token} member={active} state={consoleLocation.state} density={density} sites={[...new Set([...(active?.sites || []), ...data.assets.map((item) => item.site || "")].filter(Boolean))]} refreshKey={data.cursor} onRestore={(query, nextDensity) => { const restored = consoleLocation.restoreSharedQuery(query); if (restored) { setTriageSelection(new Map()); setDensity(nextDensity); } return restored; }} onMessage={setToast} />
                     </div>
-                    {view === "alerts" && canWrite && <BulkAlertTriage
+                    </details>
+                    {(view === "alerts" || view === "overview") && canWrite && <BulkAlertTriage
                       key={authorityKey} rows={[...triageSelection.values()]} base={base} csrf={principal.csrf_token}
                       actorId={principal.id} authorityKey={authorityKey} onLock={setBulkLocked}
                       initialAttempt={currentJournal.attempt || undefined} storageError={currentJournal.error}
@@ -1489,22 +1480,23 @@ function Workspace({
                         />
                       </details>
                     )}
-                    <ResourceTable
+                    {hasCollection && !currentPage ? <div className="command-queue-loading" role={queueError ? "alert" : "status"}>{queueError ? <><strong>Queue records unavailable</strong><p>{queueError}</p>{view !== "overview" && <button type="button" className="button" onClick={retryQueue}>Retry queue</button>}</> : "Reading operational queue…"}</div> : view === "overview" && !rows.length && !search && filter === "all" ? <div className="command-queue-empty" role="status"><strong>No active faults returned by this queue read</strong><p>Confirm the scoped summary above and review collection coverage before declaring infrastructure healthy.</p></div> : <ResourceTable
                       kind={view === "overview" ? "alerts" : view}
                       rows={sortedRows}
                       selected={selected?.id}
                       onSelect={setSelected}
-                      selectable={view === "alerts" && canWrite}
+                      selectable={(view === "alerts" || view === "overview") && canWrite}
                       selectedRows={selectedRows}
                       selectionDisabled={busy || bulkLocked || !!currentJournal.attempt || !!currentJournal.error}
                       selectionLimit={50}
                       hasQuery={Boolean(search || filter !== "all")}
+                      emptyDetail={view === "overview" ? "No matching alert records. Review monitoring coverage and service evidence; missing telemetry does not establish a healthy estate." : undefined}
                       onToggleRow={(id) => {
                         const row = sortedRows.find((item) => item.id === id);
                         if (row && !busy && !bulkLocked) setTriageSelection((current) => toggleTriageSelection(current, row));
                       }}
                       onToggleAll={() => { if (!busy && !bulkLocked) setTriageSelection((current) => selectTriagePage(current, sortedRows)); }}
-                    />
+                    />}
                     {view === "oncall_schedules" && (
                       <OncallCalendarPanel
                         key={`${workspace}:${active?.sites?.join("|") || ""}`}
@@ -1522,7 +1514,7 @@ function Workspace({
                         <span>
                           {pageLoading
                             ? "Reading records…"
-                            : `${pageCursor && !pageHistory.length ? "Linked page" : `Page ${pageHistory.length + 1}${pageHistory.length === 100 ? "+" : ""}`} · ${rows.length} records`}
+                            : !currentPage ? "Queue page unavailable" : `${pageCursor && !pageHistory.length ? "Linked page" : `Page ${pageHistory.length + 1}${pageHistory.length === 100 ? "+" : ""}`} · ${rows.length} records`}
                         </span>
                         <button
                           className="button subtle"
@@ -1552,7 +1544,7 @@ function Workspace({
                         Snapshot <bdi className="technical-value" dir="ltr">{dateLabel(data.server_time)}</bdi>
                       </span>
                       <span>
-                        {rows.length} loaded
+                        {currentPage ? rows.length : "—"} loaded
                         {view !== "audit" &&
                         view !== "overview" &&
                         data.counts[view] > rows.length
@@ -1562,7 +1554,7 @@ function Workspace({
                       </span>
                     </footer>
                   </section>
-                  {(view === "overview" || selected || selectedID) && (
+                  {(selected || selectedID) && (
                     <aside className="investigation-panel" aria-label="Investigation panel">
                       <InvestigationSplitter width={panelWidth} onChange={consoleLocation.setPanelWidth} />
                       {selected ? (
@@ -1618,17 +1610,6 @@ function Workspace({
                           <h2>{selectedProblem ? "Selected record unavailable" : selectedID ? "Loading selected record" : "Choose the next response"}</h2>
                           <p role={selectedProblem ? "alert" : undefined}>{selectedProblem || (selectedID ? "Reading the current record under your workspace and site permissions." : "Select an alert to check the source observation, assess affected services and establish response ownership.")}</p>
                           {selectedID && <button type="button" className="button subtle" onClick={() => setSelected(null)}>Close selection</button>}
-                          <div className="investigation-steps">
-                            <span>
-                              <b>01</b>Validate observation
-                            </span>
-                            <span>
-                              <b>02</b>Assess service impact
-                            </span>
-                            <span>
-                              <b>03</b>Assign response ownership
-                            </span>
-                          </div>
                           <div className="investigation-shortcuts" aria-label="Quick triage keys">
                             <span><kbd>j</kbd><kbd>k</kbd> Navigate</span>
                             <span><kbd>a</kbd> Acknowledge</span>
@@ -1643,6 +1624,7 @@ function Workspace({
                     </aside>
                   )}
                 </div>
+                </CommandCenterLayout>
               )}
               </Suspense>
             </>

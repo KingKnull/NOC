@@ -12,6 +12,7 @@ from unittest.mock import patch
 from pathlib import Path
 import tempfile
 import unittest
+from collector_fixture import current_contract_fixture
 
 ROOT = Path(__file__).resolve().parents[2]
 SPEC = importlib.util.spec_from_file_location("monitoring_loop_runner", ROOT / "scripts/qualify-monitoring-loop.py")
@@ -19,7 +20,7 @@ RUNNER = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(RUNNER)
 
 
-FIXTURE = json.loads((ROOT/'tests/integration/fixtures/monitoring-loop-stage-current-v2.json').read_text())
+FIXTURE = current_contract_fixture(ROOT/'tests/integration/fixtures/monitoring-loop-stage-current-v2.json', RUNNER.required_database_schema())
 OPTIONS={key:FIXTURE[key] for key in ('run_id','source_manifest_sha256','started_at','finished_at','telegraf_hash')}
 
 

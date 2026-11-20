@@ -4,8 +4,10 @@ export type ThemeMode = "dark" | "light";
 export type DirectionMode = "ltr" | "rtl";
 export type DensityMode = "comfortable" | "compact";
 
-export const DARK_THEME_COLOR = "#0b1015";
-export const LIGHT_THEME_COLOR = "#f1f5f8";
+// Browser chrome follows the same resolved CSS palette as the application.
+export function themeColor(): string {
+  return typeof document === "undefined" ? "" : getComputedStyle(document.documentElement).getPropertyValue("--bg").trim();
+}
 
 export const STORAGE_KEYS = {
   theme: "aether-atlas:theme",
@@ -73,7 +75,7 @@ export function syncDocumentPreferences(theme: ThemeMode, direction: DirectionMo
   root.dir = direction;
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) {
-    meta.setAttribute("content", theme === "light" ? LIGHT_THEME_COLOR : DARK_THEME_COLOR);
+    meta.setAttribute("content", themeColor());
   }
 }
 

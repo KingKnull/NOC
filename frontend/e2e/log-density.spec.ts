@@ -66,7 +66,7 @@ for (const theme of ["dark", "light"]) for (const scale of [1, 2]) for (const [w
     }), JSON.stringify(visible)).toBe(true);
     await opener.press("Enter");
     await expect(page.locator(".log-event-message")).toHaveText(events.at(-1)!.message);
-    for (const label of ["View Surrounding Events · ±5s", "Track Session / PID"]) {
+    for (const label of ["View surrounding events · ±5s", "Track session / PID"]) {
       const action = page.getByRole("button", { name: label, exact: true });
       const shape = await action.evaluate(node => {
         const bounds = node.getBoundingClientRect(), drawer = node.closest(".log-event-drawer")!.getBoundingClientRect();

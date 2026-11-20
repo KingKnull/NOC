@@ -153,12 +153,13 @@ test("deriveCounterRate skips negative counter resets and wide gaps; computeSeri
   assert.equal(extreme.mean, 0);
 });
 
-test("UI components expose compliant combobox, sort buttons, OIDC/dev auth labels and RTL icon mirroring", () => {
+test("UI components expose a labeled multiline query with suggestions, sort buttons, OIDC/dev auth labels and RTL icon mirroring", () => {
   const queryBar = renderToStaticMarkup(
     createElement(LogQueryBar, { query: "severity:error", onQuery() {}, events: [], filters: {}, onRemove() {} }),
   );
-  assert.match(queryBar, /role="combobox"/);
-  assert.match(queryBar, /aria-expanded="false"/);
+  assert.match(queryBar, /<textarea[^>]*aria-label="AETHER query"/);
+  assert.match(queryBar, /aria-autocomplete="list"/);
+  assert.doesNotMatch(queryBar, /role="combobox"|aria-expanded/);
   assert.match(queryBar, /dir="ltr"/);
 
   const fleet = renderToStaticMarkup(
@@ -260,7 +261,7 @@ test("all stylesheets keep color hex literals inside tokens.css and meet WCAG 2.
     ["dark", dark],
     ["light", light],
   ]) {
-    for (const fg of ["--text", "--subtle", "--muted", "--dim", "--accent", "--critical", "--warning", "--status-ok", "--info"]) {
+    for (const fg of ["--text", "--subtle", "--text-secondary", "--dim", "--accent", "--critical-fg", "--warning-fg", "--status-ok-fg", "--info-fg"]) {
       for (const bg of ["--bg", "--shell-bg", "--surface-deep", "--surface", "--surface-raised", "--hover"]) {
         assert.ok(
           ratio(palette[fg], palette[bg]) >= 4.5,
@@ -332,7 +333,7 @@ test("unified design system keeps semantic indicators visible and preserves quer
   }
   assert.match(designSystem, /\.log-query-editor textarea[^{]*\{[^}]*color:\s*transparent/);
   assert.match(designSystem, /\.app-shell \.log-table-scroll:focus-visible\s*\{[^}]*outline-offset:\s*-3px/);
-  assert.match(designSystem, /background-color:\s*var\(--surface\);\s*background-image:\s*linear-gradient/);
+  assert.match(designSystem, /background-color:\s*var\(--surface\);\s*background-image:\s*none/);
   assert.match(designSystem, /\.detail-facts > div:has\(\.technical-address\)\s*\{\s*grid-column:\s*1\s*\/\s*-1/);
   assert.match(designSystem, /\.histogram-legend > span > i\s*\{[^}]*background-color:\s*var\(--hist-sev/);
 

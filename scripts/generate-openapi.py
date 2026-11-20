@@ -62,7 +62,7 @@ paths["/auth/logout"] = {"post": operation("logout", "Revoke current session and
 paths["/api/v1/me"] = {"get": operation("principal", "Current user, CSRF token and current workspace memberships.")}
 paths["/api/v1/platform/health"] = {"get": operation("platformHealth", "Local dependencies and unverified release gates; requires an active workspace-wide administrator.")}
 paths["/api/v1/workspaces/{ws}/snapshot"] = {"get": operation("snapshot", "Atomic scoped snapshot, up to 200 rows per collection plus complete scoped counts and commit-order stream cursor.", workspace)}
-paths["/api/v1/workspaces/{ws}/command-center"] = {"get": operation("commandCenter", "Atomic current-authority projection with complete scoped category totals and at most eight metadata-only rows per category, independently of snapshot pagination. Severity, missing ownership and occurrence age rank active faults. Paging attention requires a currently visible unacknowledged firing alert; acknowledgement deadlines count only original stage-zero intents. Enabled collector freshness uses valid approved Telegraf budgets or 120 seconds; missing/invalid/future clocks need review. Major response and recorded down/degraded/unknown services are included. Recent changes merge latest alert/incident updates within 15 minutes, not a complete ledger. Recorded service names do not prove topology/blast radius. Unknown/query parameters are rejected; dependency errors return no partial summary. No histories, evidence bodies, collector settings, credentials or arbitrary error payloads are exported.", workspace, schema=ref("CommandCenterSummary"))}
+paths["/api/v1/workspaces/{ws}/command-center"] = {"get": operation("commandCenter", "Atomic current-authority projection with complete scoped category totals and at most eight metadata-only rows per category, independently of snapshot pagination. Severity, missing ownership and occurrence age rank active faults. Paging attention requires a currently visible unacknowledged firing alert; acknowledgement deadlines count only original stage-zero intents. Enabled collector freshness uses valid approved Telegraf budgets or 120 seconds; missing/invalid/future clocks need review. Major response and recorded down/degraded/unknown services are included. Recent changes merge latest alert/incident updates within 15 minutes, not a complete ledger. Recorded service names do not prove topology/blast radius. The additive estate aggregate uses at most 2,000 scoped records per inventory collection and batched approved-check evidence. Recent normal availability plus a verified enabled collector binding and complete approved checks qualify healthy; missing/stale evidence is unknown and confirmed down is unavailable. Scan overflow returns an unavailable estate, never partial counts, while complete attention totals remain. Active incidents, critical unacknowledged alerts and monitoring-failure alerts are separate groups. Unknown/query parameters are rejected; dependency errors return no partial summary. No histories, evidence bodies, collector settings, credentials or arbitrary error payloads are exported.", workspace, schema=ref("CommandCenterSummary"))}
 for response_kind in ["alerts", "incidents"]:
     paths[f"/api/v1/workspaces/{{ws}}/{response_kind}/{{id}}/response"] = {"get": operation("alertResponseContext" if response_kind == "alerts" else "incidentResponseContext", "Current authorized response context: owner eligibility, role-dependent assignment/self-claim controls and bounded eligible responder metadata. Alerts include complete scoped paging and related-incident totals, with at most 20 metadata records per group. Incidents include primary and active grouped alert relationships. Both endpoint and link site scopes and restricted-link audiences are enforced; a guessed relationship grants no target access. Historical records remain visible without active assignment controls in retained workspaces. No narratives, collector credentials, arbitrary transport bodies, mutation versions from URLs or discovered blast radius are implied. Request accepts no query parameters. Paging counters/acceptance/delivery/engagement metadata are distinct; this is not a complete transport attempt ledger.", workspace + [param("id", schema=UUID)], schema=ref("ResponseContext"))}
 paths["/api/v1/workspaces/{ws}/lifecycle"] = {
@@ -214,9 +214,30 @@ event_properties.update({"schema_version": {"const": 1}, "state": {"enum": ["fir
 command_fields = ["summary", "name", "site", "state", "severity", "priority", "owner", "service", "created_at", "updated_at", "observed_at", "last_seen", "ack_deadline_at", "delivery_state", "ack_state", "recipient_name", "routing", "next_update_at", "commander_name"]
 command_record = {"type": "object", "additionalProperties": False, "required": ["id", "kind", "version", "acknowledged", "evidence_status"] + command_fields, "properties": {key: STRING for key in command_fields}}
 command_record["properties"].update({"id": UUID, "kind": {"enum": ["alerts", "notifications", "connectors", "incidents", "services"]}, "version": {"type": "integer", "minimum": 1}, "acknowledged": {"type": "boolean"}, "evidence_status": {"enum": ["not_observed", "recorded", "future_clock"]}})
+command_record["properties"].update({key: STRING for key in ["asset_id", "asset_name", "connector_id", "origin", "condition_key", "detected_at", "detection_clock", "signal_kind"]})
 command_group = {"type": "object", "required": ["total", "items", "limit", "more_available"], "additionalProperties": False, "properties": {"total": {"type": "integer", "minimum": 0}, "items": {"type": "array", "maxItems": 8, "items": ref("CommandAttentionRecord")}, "limit": {"const": 8}, "more_available": {"type": "boolean"}}}
 command_categories = ["priority_alerts", "unacknowledged", "unowned", "overdue_acknowledgements", "failed_pages", "stale_collectors", "major_incidents", "service_health", "recent_changes"]
 command_summary = {"type": "object", "additionalProperties": False, "required": ["workspace_id", "workspace_state", "as_of", "site_scope", "groups", "recent_window_seconds", "impact_model", "measurement_note"], "properties": {"workspace_id": UUID, "workspace_state": {"enum": ["active", "suspended", "archived"]}, "as_of": {"type": "string", "format": "date-time"}, "site_scope": {"type": ["array", "null"], "items": STRING}, "groups": {"type": "object", "required": command_categories, "additionalProperties": False, "properties": {key: ref("CommandAttentionGroup") for key in command_categories}}, "recent_window_seconds": {"const": 900}, "impact_model": {"const": "recorded_service_context_only"}, "measurement_note": STRING}}
+command_summary["properties"]["groups"]["properties"].update({key: ref("CommandAttentionGroup") for key in ["active_incidents", "critical_unacknowledged", "monitoring_failures"]})
+nonnegative = {"type": "integer", "minimum": 0}
+def command_counts(keys):
+    return {"type": "object", "additionalProperties": False, "required": keys, "properties": {key: nonnegative for key in keys}}
+count_map = {"type": "object", "additionalProperties": nonnegative}
+estate_record = {"type": "object", "additionalProperties": False, "required": ["id", "kind", "name", "site", "owner", "state", "last_seen"], "properties": {"id": UUID, "kind": {"enum": ["assets", "services"]}, **{key: STRING for key in ["name", "site", "owner", "state", "last_seen", "type", "service", "observed_state", "freshness", "coverage_state", "updated_at"]}}}
+estate_properties = {
+    "status": {"const": "available"}, "limit": {"const": 2000}, "definition": STRING,
+    "asset_total": {"type": "integer", "minimum": 0, "maximum": 2000}, "service_total": {"type": "integer", "minimum": 0, "maximum": 2000},
+    "health": command_counts(["healthy", "degraded", "critical", "unknown", "unavailable"]),
+    "coverage": command_counts(["profiled_assets", "unprofiled_assets", "covered_assets", "expected_checks", "current_checks", "states"]),
+    "collectors": command_counts(["total", "connected", "disconnected", "stale", "unseen", "unverified", "disabled"]),
+    "types": count_map, "assets": {"type": "array", "maxItems": 6, "items": estate_record}, "services": {"type": "array", "maxItems": 6, "items": estate_record},
+}
+estate_properties["coverage"]["properties"]["states"] = count_map
+command_estate = {"anyOf": [
+    {"type": "object", "additionalProperties": False, "required": list(estate_properties), "properties": estate_properties},
+    {"type": "object", "additionalProperties": False, "required": ["status", "reason", "limit"], "properties": {"status": {"const": "unavailable"}, "reason": STRING, "limit": {"const": 2000}}},
+]}
+command_summary["properties"]["estate"] = ref("CommandEstate")
 response_fields = ["owner_id", "number", "channel", "routing_status", "fallback_due_at", "gateway_accepted_at", "delivery_callback_received_at", "acknowledged_at", "next_attempt_at", "root_id", "alert_id", "occurrence_id", "condition_key", "asset_id", "asset_name"]
 response_commitment_owner = {"type": "object", "additionalProperties": False, "required": ["id", "name", "status"], "properties": {"id": STRING, "name": STRING, "status": {"enum": ["missing", "unverified", "eligible", "ineligible", "retained_record"]}}}
 response_commitment = {"type": "object", "additionalProperties": False, "required": ["id", "kind", "name", "due_at", "deadline_status", "owner"], "properties": {"id": UUID, "kind": {"enum": ["communication", "technical", "corrective", "review"]}, "name": STRING, "due_at": STRING, "deadline_status": {"enum": ["pending", "overdue", "invalid"]}, "owner": response_commitment_owner}}
@@ -236,6 +257,7 @@ contract = {"openapi": "3.1.0", "info": {"title": "AETHER ATLAS Infrastructure I
     "CommandAttentionRecord": command_record,
     "CommandAttentionGroup": command_group,
     "CommandCenterSummary": command_summary,
+    "CommandEstate": command_estate,
     "ResponseRelatedRecord": response_record,
     "ResponseRelatedGroup": response_group,
     "ResponseContext": response_context,
@@ -636,6 +658,8 @@ from osquery_openapi import add_osquery_api
 add_osquery_api(contract)
 from zeek_openapi import add_zeek_api
 add_zeek_api(contract)
+from agent_proof_openapi import add_agent_proof_api
+add_agent_proof_api(contract)
 from sentinel_openapi import add_sentinel_api
 add_sentinel_api(contract)
 from operator_openapi import add_operator_api

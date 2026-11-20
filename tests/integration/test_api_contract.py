@@ -351,6 +351,23 @@ class APIContract(unittest.TestCase):
                 self.assertEqual(methods["post"]["security"], [{"gatewayBearer": []}])
                 self.assertEqual(contract["components"]["securitySchemes"]["gatewayBearer"]["scheme"], "bearer")
             if path.startswith("/api/v1/workspaces/") and "post" in methods:
+                signed = {
+                    "/api/v1/workspaces/{ws}/osquery/agent/submissions": ("osquery", "OsqueryAgentEnvelope"),
+                    "/api/v1/workspaces/{ws}/zeek/sensor-submissions": ("zeek", "ZeekSensorEnvelope"),
+                }
+                if path in signed:
+                    domain, schema = signed[path]
+                    operation = methods["post"]
+                    self.assertEqual(operation["security"], [])
+                    self.assertEqual(operation["x-authentication"], {"type": "ed25519-envelope", "domain": domain, "minimum_tls": "1.3", "session_credentials": False, "max_envelope_bytes": 1048576})
+                    self.assertTrue(operation["requestBody"]["required"])
+                    self.assertEqual(operation["requestBody"]["content"]["application/json"]["schema"], {"$ref": "#/components/schemas/" + schema})
+                    envelope = contract["components"]["schemas"][schema]
+                    self.assertFalse(envelope["additionalProperties"])
+                    self.assertIn("signature", envelope["required"])
+                    self.assertEqual(envelope["properties"]["domain"], {"const": domain})
+                    self.assertEqual(envelope["properties"]["signature"]["minLength"], 88)
+                    continue
                 self.assertTrue(any(p["name"] == "X-CSRF-Token" and p["required"] for p in methods["post"]["parameters"]))
 
     def test_recurring_calendar_contract_exposes_review_and_coverage_limits(self):

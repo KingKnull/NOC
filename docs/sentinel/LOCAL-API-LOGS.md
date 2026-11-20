@@ -65,3 +65,49 @@ Follow [enrolled log boundaries](LOGS.md), [transport](TRANSPORT.md) and
 [the local setup plan](../plans/LOCAL-SENTINEL-API-LOGS.md). Installed distribution,
 fleet/resource, signed packages, power/host loss and coordinated stores/keys
 recovery remain separate production gates.
+
+## Expanded host profile — 20 November 2026
+
+This host now has an independently approved expanded log configuration. It keeps
+the original API input and enables discovered current host/application text
+logs plus the entire readable live journal. Installer syslog, partitioning,
+Xorg, hardware/firmware and installed-package records, rotated logs and package
+history are staged for bounded native backfill. Current files' complete retained
+prefixes are preserved before starting their ongoing tails. Live inputs stay
+enabled while historical batches use the remaining32-input slots.
+
+The profile and current approved revision persist across normal `make dev`
+restarts. To resume unfinished finite imports, run
+`python3 scripts/configure-local-host-logs.py --connect`; it reads the retained
+storage profile and checkpoints. Run only one configuration/import controller.
+The current finite importer runs independently and retains its progress/output
+in private `.local/sentinel-dev/host-import.log`.
+The selected home destination is
+`/home/maverick/.local/share/aether-atlas/host-logs-20261120`, separate from the
+older retained home stores. Originals, index and native queue were copied and
+hash-checked while stopped. Original keys and previous copies are retained.
+
+This source uses `Africa/Tripoli` for zone-less local timestamps. Journal entries
+with explicit epoch timestamps keep their source clock. Previously committed
+future-skew events remain unchanged. Use an explicit historic search interval
+of31days or less; May31–June2,2026 includes the OS installer records. A current
+24-hour query does not include correctly dated installer events.
+
+Oversized ClickHouse history is preserved as verified encrypted archives.
+`python3 scripts/archive-local-journal.py` preserves a finite older whole-journal
+export, with independent decryption/hash/count verification, before the fixed
+live boundary. These archives are not automatically indexed. The searchable
+original store remains bounded to one million events; archive preservation and
+finite checkpoint capture do not certify complete searchable history or queue
+drain. Backpressure retains checkpoints and must remain visible.
+
+Administrator authentication through the system dialog successfully ran the
+prepared read-only ACL helper; all60 discovered files and selected directories
+now pass access checks. For a later host that needs access, run
+`sudo python3 scripts/host-log-access.py --user maverick --apply` in its terminal.
+No password is requested or stored by the setup. Installer credential
+databases, sysstat databases and binary journals are not read as text log files.
+Missing/deleted history cannot be recovered by enabling collection.
+
+See [the host-history plan](../plans/LOCAL-HOST-LOG-HISTORY.md) and
+[actual activation evidence](../../artifacts/verification/local-host-logs-20261120.json).

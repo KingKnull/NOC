@@ -11,6 +11,7 @@ const artifactDir = process.env.NOC_DASHBOARD_AUDIT_DIR || "../artifacts/dashboa
 const collections = ["asset_service_links", "monitoring_templates", "inventory_candidates", "assets", "services", "alerts", "incidents", "problems", "maintenance", "runbooks", "handovers", "connectors", "notifications", "policies", "oncall_schedules", "notification_routes"];
 
 export async function dashboardFixture(page: Page) {
+  await page.addInitScript(() => localStorage.setItem("aether-atlas:theme", "dark"));
   const now = new Date().toISOString();
   const row = { id: record, kind: "alerts", version: 1, summary: "Fixture: distribution uplink requires an owner", name: "", site: "Tripoli", state: "firing", severity: "critical", priority: "", owner: "", service: "", created_at: now, updated_at: now, observed_at: "", last_seen: "", acknowledged: false, ack_deadline_at: "", delivery_state: "", ack_state: "", recipient_name: "", routing: "", evidence_status: "not_observed", next_update_at: "", commander_name: "" };
   const group = (items: unknown[] = [], total = items.length) => ({ total, items, limit: 8, more_available: total > items.length });

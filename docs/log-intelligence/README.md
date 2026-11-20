@@ -22,7 +22,7 @@ Core services are self-hosted. Production qualification remains open.
 
 Anomaly detection (volume, frequency, novelty, statistical, behavioral,
 sequence) is implemented with deterministic statistics only; see
-[ANOMALY_DETECTION.md](ANOMALY_DETECTION.md) and ADR-046. Isolation Forest and
+[ANOMALY_DETECTION.md](ANOMALY_DETECTION.md) and ADR-047. Isolation Forest and
 all other ML paths are excluded by ADR-011.
 
 PostgreSQL migration **023** adds `log_records` and immutable

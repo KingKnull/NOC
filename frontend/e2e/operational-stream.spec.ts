@@ -109,7 +109,7 @@ test("resync aborts an obsolete read and starts its replacement from a fresh sna
     await expect.poll(() => state.reads.get(workspace)).toBe(2);
     await emit(page, "resync");
     await streamCount(page, 2);
-    expect(failed.some(path => path.endsWith("/snapshot"))).toBe(true);
+    await expect.poll(() => failed.some(path => path.endsWith("/snapshot"))).toBe(true);
     expect(await page.evaluate(() => (window as Browser).operationalStreams[0].closed)).toBe(true);
     expect(await page.evaluate(() => new URL((window as Browser).operationalStreams[1].url, location.origin).searchParams.get("cursor"))).toBe(`${workspace}:3`);
     release();
@@ -146,7 +146,7 @@ test("logout aborts a pending refresh and suppresses old callbacks after the log
     await expect.poll(() => state.reads.get(workspace)).toBe(2);
     await accountAction(page, /Sign out/);
     await expect(page.getByLabel("Local account")).toBeVisible();
-    expect(failed.some(path => path.endsWith("/snapshot"))).toBe(true);
+    await expect.poll(() => failed.some(path => path.endsWith("/snapshot"))).toBe(true);
     await emit(page, "change"); await emit(page, "resync");
     release(); await page.waitForLoadState("networkidle");
     expect(state.reads.get(workspace)).toBe(2);

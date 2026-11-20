@@ -1,6 +1,26 @@
 # AETHER ATLAS — project-status index
 
-Updated: 17 November 2026. This is a navigation and continuity index, not a second implementation registry or a production certification. Read current source and the evidence relevant to the active task; historical summaries can lag ongoing development.
+Updated: 20 November 2026. This is a navigation and continuity index, not a second implementation registry or a production certification. Read current source and the evidence relevant to the active task; historical summaries can lag ongoing development.
+
+20 November topology: [NET-004 parallel-link regression](reports/TOPOLOGY-INTEGRATION.md#parallel-links-regression--20-november-2026) verified at the Go package boundary. Installed API-to-graph verification of this correction remains open.
+
+20 November explorer: [Log Intelligence refinement](reports/LOG-EXPLORER-REFINEMENT.md)
+is IMPLEMENTED/PASSED for the existing React/Vite visual scope. Type/build,
+290 frontend cases, 38 production-build browser cases and local font/typography
+checks pass; installed/production remains UNQUALIFIED. Compact status, readable
+path-safe previews, complete expansion, truthful totals/parse states and table/chart
+polish preserve operational workflows. Next: separately authorized representative
+installed-data operator acceptance; see UI-LOG-011 in [task.md](../task.md).
+
+20 November local Sentinel: [expanded host-log activation](reports/LOCAL-HOST-LOGS-20261120.md)
+keeps all25 discovered current host files plus API/whole live journal enabled.
+Protected access now passes; all six installer files reached capture checkpoints,
+and exact June originals/historic search are verified. Source timezone is corrected.
+The51-snapshot finite import continues; full receipt/index verification remains
+PARTIAL.7,053,239 older journal records and six large files are verified encrypted
+archives, not complete searchable history under the one-million-record bound.
+Next: monitor/reconcile the already-running finite import. Broader production
+qualification remains open; old stores/concurrent changes are preserved.
 
 17 November repository audit: the targeted centralized-typography lint violation
 in `topology.css` is fixed. Node24 typecheck,256 frontend component tests, production
@@ -1118,3 +1138,14 @@ review; shared services/current concurrent inventory/stream work are preserved.
 [final source/results/captures](../artifacts/typography-acceptance-20261117-manifest.json).
 Next: separately authorized telemetry-boundary qualification and later accountable
 human review with representative permitted data; no unrelated roadmap is started.
+
+
+### Command Center V2, Obsidian and repository repair — 20 November 2026
+
+[Current report](reports/COMMAND-CENTER-V2.md), [plan](plans/COMMAND-CENTER-V2.md)
+and UI-COMMAND-008/UI-COLOR-009/DEV-REPO-010 in [task.md](../task.md) record the
+supported console, global color system and resolved concurrent merge. Source/
+component/schema/production-build browser checks pass with declared external
+skips; installed/production qualification remains open. No release or migration
+execution. Next: representative installed operator acceptance, with separately
+commissioned queue work continuing after handoff.

@@ -1270,7 +1270,7 @@
           "P0",
           "Pilot",
           "M",
-          "Detector tests exist; full producer/store replay contract remains unqualified.",
+          "The live detector records a delayed sample, an exact replay and a sample inside a refused stretch as condition.evidence_rejected instead of discarding the reason, so a dropped sample is distinguishable from one that never arrived; recording never touches sampled state, so a replay cannot advance the accepted watermark, refresh sustained evidence, reset a counter baseline or clear recorded uncertainty, and the refusals hold after a server rebuild against the same store. The producer (WAL) and time-series store replay contract, operator visibility of rejections and installed qualification remain open.",
           "Replay duplicates and stale samples across restart; stale evidence cannot clear a current occurrence.",
           "Sample identity/time/sequence contracts and accepted/rejected replay evidence."
         ],

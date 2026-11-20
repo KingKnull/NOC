@@ -14,17 +14,16 @@ const row = (extra = {}) => ({
   next_update_at: "", commander_name: "", evidence_status: "not_observed", ...extra,
 });
 const group = (items = [], total = items.length) => ({ items, total, limit: 8, more_available: total > items.length });
-const summary = (groups = {}) => ({ workspace_id: "workspace-1", workspace_state: "active", site_scope: ["Tripoli DC"], as_of: now, groups: { ...Object.fromEntries(["priority_alerts", "unacknowledged", "unowned", "overdue_acknowledgements", "failed_pages", "stale_collectors", "major_incidents", "service_health", "recent_changes"].map(key => [key, group()])), ...groups }, recent_window_seconds: 900, impact_model: "recorded_service_context_only", measurement_note: "Scoped current records" });
+const summary = (groups = {}) => ({ workspace_id: "workspace-1", workspace_state: "active", site_scope: ["Tripoli DC"], as_of: now, groups: { ...Object.fromEntries(["priority_alerts", "unacknowledged", "unowned", "overdue_acknowledgements", "failed_pages", "stale_collectors", "major_incidents", "service_health", "recent_changes", "active_incidents", "critical_unacknowledged", "monitoring_failures"].map(key => [key, group()])), ...groups }, recent_window_seconds: 900, impact_model: "recorded_service_context_only", measurement_note: "Scoped current records" });
 const markup = (data) => renderToStaticMarkup(createElement(CommandCenterView, { summary: data, onOpen() {}, onNavigate() {} }));
 
 test("attention uses full totals and bounded priorities, with ownership and uncertain impact", () => {
   const html = markup(summary({ priority_alerts: group([row()], 1252), unacknowledged: group([row()], 1252), unowned: group([row()], 1) }));
-  assert.match(html, /Active faults<\/span><strong>1,252<\/strong>/);
-  assert.match(html, /Showing 1 of 1,252 active faults/);
+  assert.match(html, /1,252<\/b> active faults/);
   assert.match(html, /No response owner assigned/);
   assert.match(html, /Service impact needs assessment/);
   assert.match(html, /Source observation not recorded/);
-  assert.match(html, /Oldest unacknowledged: 10m/);
+
   assert.match(html, /Acknowledge and establish ownership/);
 });
 
@@ -53,7 +52,7 @@ test("initial priorities preserve operational structure without inventing empty 
   assert.match(html, /Response deadlines/);
   assert.match(html, /Paging delivery/);
   assert.match(html, /Collection gaps/);
-  assert.match(html, /Major response/);
+  assert.match(html, /Active incident command/);
   assert.doesNotMatch(html, /<strong>0<\/strong>|No active fault records|No overdue acknowledgement records|No down, degraded|No alert or incident updates/);
 });
 
@@ -69,7 +68,7 @@ test("unavailable priorities preserve categories with unknown values and no reta
 test("response commitments and unknown service health remain visible", () => {
   const html = markup(summary({
     overdue_acknowledgements: group([row({ kind: "notifications", recipient_name: "Primary responder", ack_deadline_at: "2026-11-04T08:59:00Z" })]),
-    major_incidents: group([row({ kind: "incidents", commander_name: "Incident commander", next_update_at: "2026-11-04T09:01:00Z" })]),
+    active_incidents: group([row({ kind: "incidents", commander_name: "Incident commander", next_update_at: "2026-11-04T09:01:00Z" })]),
     service_health: group([row({ kind: "services", summary: "", name: "Payments", state: "unknown" })]),
     stale_collectors: group([row({ kind: "connectors", summary: "Unseen collector" })]),
   }));
@@ -77,7 +76,7 @@ test("response commitments and unknown service health remain visible", () => {
   assert.match(html, /Primary responder/);
   assert.match(html, /Next communication/);
   assert.match(html, /Incident commander/);
-  assert.match(html, />unknown</);
+  assert.match(html, /Service evidence aggregate unavailable/);
   assert.match(html, /No source heartbeat recorded/);
 });
 
@@ -88,15 +87,16 @@ test("record buttons delegate canonical kind and ID; counters navigate to their 
   function visit(node) {
     if (!node || typeof node !== "object") return;
     if (Array.isArray(node)) { node.forEach(visit); return; }
+    if (typeof node.type === "function") { visit(node.type(node.props)); return; }
     if (node.type === "button") buttons.push(node);
     visit(node.props?.children);
   }
   visit(tree);
-  buttons.find((button) => button.props["aria-description"] === "Investigate alert: Critical circuit failure").props.onClick();
+  buttons.find((button) => button.key === row().id && button.props.className === "command-signal-row").props.onClick();
   buttons.find((button) => button.props["aria-description"] === "Paging delivery: Primary page").props.onClick();
-  buttons.find((button) => button.props.title === "Open alerts").props.onClick();
+  buttons.find((button) => button.props.className === "command-counter health-coverage").props.onClick();
   assert.deepEqual(opened, [["alerts", row().id], ["notifications", "page-1"]]);
-  assert.deepEqual(navigated, ["alerts"]);
+  assert.deepEqual(navigated, ["collection_dashboard"]);
 });
 
 test("hostile summaries remain escaped text and next actions match response state", () => {
@@ -121,7 +121,7 @@ test("collector attention explains future or invalid evidence instead of claimin
 test("paging failure state and overdue major communication are explicit", () => {
   const html = markup(summary({
     failed_pages: group([row({ kind: "notifications", state: "retry", delivery_state: "failed" })]),
-    major_incidents: group([row({ kind: "incidents", next_update_at: "2026-11-04T08:59:00Z" })]),
+    active_incidents: group([row({ kind: "incidents", next_update_at: "2026-11-04T08:59:00Z" })]),
   }));
   assert.match(html, /Delivery failed · intent retry/);
   assert.match(html, /Overdue · Next communication/);

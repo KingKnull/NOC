@@ -201,16 +201,18 @@ func Reconcile(reports []Report, at time.Time) []Link {
 				break
 			}
 			if r.ObserverAssetID == s.RemoteAssetID && r.RemoteAssetID == s.ObserverAssetID && o.Protocol == q.Protocol {
+				localMatch := o.LocalPort == q.RemotePort
+				remoteMatch := o.RemotePort == q.LocalPort
+				if !localMatch && !remoteMatch {
+					continue // Disjoint port pairs can connect the same two assets.
+				}
 				e := s.Evidence
 				l.Corroboration = &e
-				if o.LocalPort == q.RemotePort && o.RemotePort == q.LocalPort {
-					if l.RelationState != "conflict" {
-						l.RelationState = "reciprocal"
-					}
-				} else {
+				if !localMatch || !remoteMatch {
 					l.RelationState = "conflict"
 					break
 				}
+				l.RelationState = "reciprocal"
 			}
 		}
 		out = append(out, l)

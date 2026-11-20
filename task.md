@@ -1,14 +1,42 @@
 # AETHER ATLAS — project task status
 
+## NET-004 — parallel reported links — 20 November 2026
+
+`IMPLEMENTED` and `VERIFIED` at the reconciliation-package boundary. Two disjoint port pairs on the same assets no longer conflict merely because both are reported in reverse. Each reciprocal report cites its matching observation. No change to asset identity, admission, authorization, persistence or API shape. The graph limitations text now acknowledges passive native capture.
+
+NET-004 remains partial. This correction is neither `PILOT_VALIDATED` nor `PRODUCTION_QUALIFIED`. See the [regression evidence and next acceptance check](docs/reports/TOPOLOGY-INTEGRATION.md#parallel-links-regression--20-november-2026).
+
+## UI-LOG-011 — Log explorer visual refinement — 20 November 2026
+
+| Field | Current record |
+| --- | --- |
+| Implementation | `IMPLEMENTED` — dark/teal React explorer typography, compact status/navigation, single truthful result summary, conditional parse chip, path-safe two-line log/value previews and complete expansion, grouped paging, one-line source/host, full-width histogram, neutral controls, severity tints and keyboard focus. Existing queries, data, permissions, streaming and custody workflows remain. |
+| Verification | `PASSED` — TypeScript/production build, 290 frontend cases/zero skips, 38 production-build Chrome browser cases/zero skips, 21 local font/typography/packaging checks and diff check. Earlier failed attempts retained; all claims are scoped to local frontend/fixtures. |
+| Qualification | `UNQUALIFIED` — no new installed-data or production qualification; representative human operator acceptance was not run. |
+| Blocker | `NONE` for this authorized visual refinement. |
+| Evidence | [Report](docs/reports/LOG-EXPLORER-REFINEMENT.md), [plan](docs/plans/LOG-EXPLORER-REFINEMENT.md), [final source/results/captures](artifacts/verification/log-explorer-20261120/summary.json); Node 24.16.0 / Chrome 157.0.8103.78 / disposable preview 9361. Shared changes and concurrent HEAD advancement preserved. No backend/schema/migration/dependency/deployment change. |
+| Next action | Independently review the refined explorer with representative permitted installed logs when authorized; unrelated roadmap work is not activated. |
+
+## TEL-021 — duplicate, delayed and out-of-order telemetry — 17 November 2026
+
+| Field | Current record |
+| --- | --- |
+| Implementation | `IMPLEMENTED` in the metric detector. A sample that arrives too late to be evidence — older than the accepted watermark (`out_of_order`), an exact replay of evidence already accepted (`exact_replay`), or inside a stretch the detector already refused (`rejected_watermark`) — is now **recorded as rejected** in the audit trail instead of being dropped after a 204. Before this the three paths returned a reason the caller threw away, so a sample that was discarded looked exactly like a sample that never arrived, and those are different facts. Recording deliberately does **not** touch sampled state: `trust_state` is a verdict about the evidence the detector is relying on, not a log of recent traffic, so a late arrival cannot overwrite it, cannot advance `last_sample_at`, cannot refresh `breach_since`/`recovery_since` and cannot reset a counter baseline — which is also why a replay still leaves sampled state byte-identical and can never clear a recorded uncertainty. Untrusted samples (`unsupported_identity_tags`, `future_clock`, `conflicting_sample`) keep the stronger contract they already had: recorded, with `breach_since`/`recovery_since` withdrawn so the run of evidence has to restart. Both classes share `recordRejection`, so the two paths cannot drift in what they record or in how they de-duplicate a retried batch. |
+| Verification | `PASSED` for four new cases in `metric_condition_replay_test.go` driving the live ingest path: delayed and duplicate samples are recorded and distinguishable in audit, a replayed refusal cannot clear uncertainty, a late clear-valued sample cannot clear a firing occurrence, and a replay plus a delay delivered after a server rebuild against the same store are still refused and still recorded. Each of the three regression cases fails on the pre-change engine and passes on this one. Regression sweep `MetricCondition\|MetricCoverage\|MetricCounter\|MetricBacktest\|Collector\|Coverage\|Alert` clean, `gofmt`/`go vet` clean, and the full `go test ./...` at **30 packages ok** with 3 of the 4 known environmental sentinel/lab failure |
+| Qualification | `PARTIAL` — the replay contract is now qualified in the detector and in ingress receipts, but **the detector is not the only place a sample can be dropped**. Whether the producer (Telegraf WAL) and the time-series store also replay idempotently is a separate claim this increment does not make, and a rejected sample is still not proven to be visible to an operator through the UI |
+| Blocker | `NONE` |
+| Evidence | `backend/internal/platform/metric_condition_engine.go`, `backend/internal/platform/metric_condition_replay_test.go`, [Build status](docs/BUILD_STATUS.md) |
+| Next action | Qualify the producer and store replay contract for TEL-021 acceptance ("replay duplicates and stale samples across restart"), and surface rejected-sample evidence to an operator; TEL-021 stays **partial** until then |
+
 ## DET-013 — deterministic log anomaly detection — 20 November 2026
 
 | Field | Current record |
 | --- | --- |
-| Implementation | `PARTIAL` — native Log Intelligence anomaly subsystem implemented without machine learning, per [ADR-011](docs/ARCHITECTURE_DECISIONS.md#adr-011--ai-free-product-and-principal-engineering-guidance) and the new [ADR-046](docs/ARCHITECTURE_DECISIONS.md#adr-046--statistical-log-anomaly-detection-without-machine-learning). Six detectors (volume, frequency, novelty, statistical, behavioral, sequence) behind one `logintel.AnomalyDetector` interface use median/MAD robust z-score, EWMA, CUSUM, template lifecycle comparison and configured ordered sequences. Baselines persist their own bucket series in PostgreSQL, so evaluation is incremental instead of re-reading history. Explainable records keep anomaly score, deviation, confidence, severity, method and model version separately and state that the score is not a compromise probability. Correlation requires shared asset/host/source/user identity, and alerts reuse the existing alert/notification/maintenance/audit path. Migration 043 adds the `baseline`, `anomaly`, `detector_config`, `template` and `investigation` record kinds; API, console tabs and docs are included. Scoring is published rather than tuned: 60/20/20 for deviation/rarity/criticality, with criticality taken only from declared `asset_criticality` (undeclared is the medium default), so severity cannot be inflated by assuming an unknown host matters. Detector creation always yields a disabled draft (`201`) and enabling requires `state: "enabled"` plus `definition.enabled=true` in the same version-fenced request; a mismatch in either direction is `400` and writes nothing. Isolation Forest and every ML path are intentionally absent |
+| Implementation | `PARTIAL` — native Log Intelligence anomaly subsystem implemented without machine learning, per [ADR-011](docs/ARCHITECTURE_DECISIONS.md#adr-011--ai-free-product-and-principal-engineering-guidance) and the new [ADR-047](docs/ARCHITECTURE_DECISIONS.md#adr-047--statistical-log-anomaly-detection-without-machine-learning). Six detectors (volume, frequency, novelty, statistical, behavioral, sequence) behind one `logintel.AnomalyDetector` interface use median/MAD robust z-score, EWMA, CUSUM, template lifecycle comparison and configured ordered sequences. Baselines persist their own bucket series in PostgreSQL, so evaluation is incremental instead of re-reading history. Explainable records keep anomaly score, deviation, confidence, severity, method and model version separately and state that the score is not a compromise probability. Correlation requires shared asset/host/source/user identity, and alerts reuse the existing alert/notification/maintenance/audit path. Migration 043 adds the `baseline`, `anomaly`, `detector_config`, `template` and `investigation` record kinds; API, console tabs and docs are included. Scoring is published rather than tuned: 60/20/20 for deviation/rarity/criticality, with criticality taken only from declared `asset_criticality` (undeclared is the medium default), so severity cannot be inflated by assuming an unknown host matters. Detector creation always yields a disabled draft (`201`) and enabling requires `state: "enabled"` plus `definition.enabled=true` in the same version-fenced request; a mismatch in either direction is `400` and writes nothing. Isolation Forest and every ML path are intentionally absent |
 | Verification | Go toolchain unavailable in this environment (no `go` binary; only module-registry hosts are reachable), so `go build`/`go vet`/`go test` were **not executed** and are claimed by no one. What did run: `frontend` `tsc --noEmit` clean, `npm --prefix frontend run test` **279/279**, `npm --prefix frontend run build` success, `python3 scripts/generate-openapi.py` (12 new paths) and `--check` clean, `python3 scripts/generate-feature-register.py --check` clean, `python3 -m unittest discover -s tests/integration` **446 tests, 7–9 failures, 184 skipped** — every failing test also fails on the base commit (verified against a pristine `git archive` checkout), and the two `test_collector_wal_export` cases are order-dependent: they pass in isolation and fail inside the full run both here and at base. A new contract case `test_anomaly_detection_contract_is_deterministic_bounded_and_not_a_probability` passes, and tree-sitter Go syntax parsing of all 315 `internal/platform` files plus the 41 `internal/logintel` files via `scripts/go_syntax_check.py`. The Go test suites (`logintel/anomaly_*_test.go`, `platform/logs_anomaly_test.go`) are written for CI and are unexecuted here |
 | Qualification | `UNQUALIFIED` — no live detector run, no false-positive/miss measurement on held-out operational data, no multi-replica worker qualification. A configured-but-disabled engine reports exactly that rather than a green state |
 | Blocker | Go 1.26 toolchain for `go vet`/`go test`; then a real event stream and labelled normal/abnormal cohorts for accuracy measurement |
-| Evidence | [Anomaly detection record](docs/log-intelligence/ANOMALY_DETECTION.md), [ADR-046](docs/ARCHITECTURE_DECISIONS.md#adr-046--statistical-log-anomaly-detection-without-machine-learning), `backend/internal/logintel/anomaly_stats.go`, `backend/internal/logintel/anomaly_detectors.go`, `backend/internal/platform/logs_anomaly_pipeline.go`, `backend/internal/platform/logs_anomaly.go`, `backend/db/migrations/043_log_anomaly.sql`, `frontend/src/LogAnomalies.tsx` |
+| Evidence | [Anomaly detection record](docs/log-intelligence/ANOMALY_DETECTION.md), [ADR-047](docs/ARCHITECTURE_DECISIONS.md#adr-047--statistical-log-anomaly-detection-without-machine-learning), `backend/internal/logintel/anomaly_stats.go`, `backend/internal/logintel/anomaly_detectors.go`, `backend/internal/platform/logs_anomaly_pipeline.go`, `backend/internal/platform/logs_anomaly.go`, `backend/db/migrations/043_log_anomaly.sql`, `frontend/src/LogAnomalies.tsx` |
 | Next action | Run `cd backend && go vet ./... && go test ./... -count=1` with Go 1.26 and fix anything it reports; then benchmark one cycle on a representative workspace before any performance claim |
 
 ## TEL-023 / TEL-024 — installed-evidence harness — 17 November 2026
@@ -317,6 +345,90 @@ Roadmap/code recheck: Implementation `IMPLEMENTED` — reconciled dashboard-rela
   Future `make dev` resumes the same profile after stopping the current launcher;
   run one launcher at a time. API log archival, independent key custody and the
   existing production gates remain separately scoped future work.
+
+### SENTINEL-LOCAL-001 startup follow-up — 20 November 2026
+
+- Implementation: `IMPLEMENTED` for the requested local Sentinel activation.
+  Current runtime had no Sentinel/log-store profile and an empty host inventory;
+  the retained Telegraf asset reference returned404. Prepared private profiles,
+  reused the retained VictoriaLogs1.54.0 executable, registered the actual
+  `debian` host under an explicitly development inventory connector, and enrolled
+  the logs-only endpoint with the existing two development accounts. Historical
+  Telegraf state remains untouched. The ordinary development launcher owns
+  Sentinel PID397906, API397840 and VictoriaLogs397830; launcher PID397583.
+- Verification: `PASSED` for actual native/API preflight builds, configuration/PKI
+  validation, enrollment, searchable exact verification-marker original, process
+  checks and current authenticated heartbeat: active agent, applied revision1,
+  available API-log input, captured3/acknowledged3/queue0. Console visibility is
+  `PARTIAL`: default search returns1 while direct authenticated event reads
+  confirm3 stored originals/indexed events. Both startup events have
+  `timestamp_status=future_skew`: source UTC inference parsed local04:17:52 as
+  04:17:52Z despite receipt at02:17:53Z; the time window excludes them.
+- Qualification: `UNQUALIFIED` for broader installed/production, host-system logs,
+  sustained collection or recovery. This activation checks local API logs only;
+  the one verification marker is labeled development data. No migration or
+  product-source modification was made.
+- Blocker: `NONE` for startup; local-time/default-UTC mismatch remains an open
+  visibility defect. Initial standard connect stopped safely on missing asset404;
+  a diagnostic future-window search returned400 because future windows are bounded.
+  Neither failure was bypassed; direct authorized event reads established clocks.
+- Evidence: [startup and event clocks](artifacts/verification/local-sentinel-start-20261120.json),
+  [delivery](artifacts/verification/local-sentinel-api-logs.json), private
+  `.local/sentinel-dev/activate-local-agent.py`, configuration/identity/logs and
+  `.local/sentinel-dev/host-registration.json`. Revision73adc0176e9850eb171c304eb193f2a74ce76612
+  plus preserved concurrent changes; native SHA256
+  `4f91b37cf7334d864aa249bfc6035540d08805a7c6ffb0f924d70d0fbf397365`.
+  Preparation, local-log setup, activation and final `--status` exited0;
+  API `/health/live` reportsok. Agent240ace36-cb9e-43b7-818c-cf62501b34d4,
+  asset00ea5f16-900b-4f46-bc80-e456030a6ef9,
+  source0f805284-bdbe-47fe-8e8e-797fbd709ff6. Historical15November evidence above
+  retains its separate scope; missing local runtime was not described as recovered.
+- Next action: correct API-log timezone interpretation and define an authorized
+  repair for retained event timestamps without replacing original bytes. Until
+  then the two startup events fall outside current-time searches; Sentinel stays
+  running at `http://127.0.0.1:9258` with TLS receiver127.0.0.1:9443.
+
+## SENTINEL-LOCAL-002 — default host logs and retained installation history — 20 November 2026
+
+- Implementation: `IMPLEMENTED` for expanded approved default scope, exact finite
+  staging, source timezone correction and verified encrypted history preservation;
+  `IN_PROGRESS` for complete51-snapshot finite import.25 host/application files,
+  the existing API file and an explicit whole live journal stay enabled while
+  historical inputs use remaining32-input slots. Previous identity/keys/queues/
+  stores and concurrent product changes are preserved. No migration/new API.
+- Verification: `PASSED` for five Python host-history tests and12 Node retained
+  log/profile tests, zero skips; actual revised approvals/application, source
+  timezone/current API startup visibility, exact sampled June installer original
+  and historical search, copy hashes and independently decrypted archive.
+  All six installer files reached their durable capture checkpoints (27,728
+  source lines); final May31–June2 search10,050 events. `PARTIAL` for complete
+  retained-history capture/receipt/index reconciliation; native10,000-event queue
+  pressure remains measured, and the finite controller continues running.
+- Qualification: bounded `PILOT_VALIDATED` for this actual local observed workflow
+  and archive verification only; full historical searchable capacity, fleet,
+  sustained operation, coordinated restore and production remain `UNQUALIFIED`.
+- Blocker: `NONE` for selected-file access/default activation/finite continuation.
+  Initial sudo/password failures were resolved by actual system-dialog
+  authentication: ACL helper exit0/60files, recheck zero unreadable files/denied
+  directories. Full older journal/ClickHouse indexing exceeds the existing
+  one-million-original bound; encrypted archives are not searchable import.
+  The old controller exited143 during a deliberate controller-only refresh;
+  running services/queues remained intact and checkpoints resumed.
+- Evidence: [report](docs/reports/LOCAL-HOST-LOGS-20261120.md),
+  [actual scope/original/checkpoints](artifacts/verification/local-host-logs-20261120.json),
+  [journal archive](artifacts/verification/local-host-journal-20261120.json),
+  [source identities](artifacts/verification/local-host-logs-20261120-sources.json).
+  New home storage `host-logs-20261120` keeps prior copies separate.51 finite
+  snapshots plus six verified large-file archives/906,858,649 source bytes.
+  Whole older journal export7,053,239 records/8,685,033,821bytes, encrypted gzip
+  825,336,615bytes, exact decryption/count/hash verified/exit0. Recorded approved
+  revision9; same enrolled agent240ace36-cb9e-43b7-818c-cf62501b34d4. Subsequent
+  retained import continues in detached controller PID579111, with private
+  append-only `.local/sentinel-dev/host-import.log`; revision8 keeps the current
+  scopes active and33 finite snapshots remain pending at that observation.
+- Next action: monitor the already-running finite import and reconcile actual
+  receipt/index completion. Keep current capture and retained archives; larger
+  searchable-history capacity requires a separately justified storage decision.
 
 ## LOG-LOCAL-001 — local log store and protected spool — 14 November 2026
 
@@ -2937,3 +3049,145 @@ collector configurations were not changed. AI features remain retired by ADR-011
   No cleanup of shared `/tmp`, database/schema change or production operation.
 - Next action: use ordinary `make dev` at the next intended development restart;
   existing local console remains available at `http://127.0.0.1:9258`.
+
+### DEV-GIT-001 — damaged object recovery and branch reconciliation — 18 November 2026
+
+- Implementation: IMPLEMENTED. Recovered40 empty loose objects (15 trees,
+  23 blobs, two commits) from a separately verified GitHub mirror; quarantined
+  the empty cached remote reference and repaired three NUL-padded reflog tails.
+  Preserved valid objects, index, configuration and all three remote branches.
+  Fast-forwarded clean `master` from `7cfc8e0d029cd22713dea1f65cd573156107db78`
+  to `42713314f9a1a8f79d76a1c8849738b7fe4b8139` by five commits.
+- Verification: PASSED for Git integrity/recovery only. Original `git fsck
+  --full` exited3; isolated trial, applied repair and post-restart checks exit0.
+  Three dangling blobs remain preserved. Both `origin/arena/92a3cb79-noc`
+  (`80140a4`) and `origin/arena/fc5e9133-noc` (`2c89b49`) are ancestors of
+  `master`; no branch deletion is needed. Working tree was clean before this
+  session record. Application suites were not run for Git metadata recovery.
+- Qualification: NOT_APPLICABLE — local repository maintenance.
+- Blocker: NONE for recovery. The underlying cause of the empty files and
+  damaged reflogs is undiagnosed; no storage or infrastructure repair is claimed.
+- Evidence: private `/tmp/noc-git-recovery-20261118-_ilct6d3/` retains the
+  SHA256-verified3361-file original Git metadata and1358-path working snapshot,
+  original fsck output, mirror, trial checks, quarantined metadata, manifests and
+  `applied-commands.jsonl`. The reviewed repair script SHA256 is
+  `4f56250a233a9ad10203ddc3d04f6ae7b4ce5fca8711c7905a72724a2a881551`.
+  Network and protected `.git` writes used approved escalation. No production
+  deployment, database migration or remote branch mutation was performed.
+- Next action: resume normal Git operations on `master`; retain the recovery
+  backup until satisfied with the checkout. Investigate storage/write interruption
+  if corruption recurs. This record is the only new local tracked modification.
+
+19 November 2026 local update follow-up: Implementation `IMPLEMENTED`;
+Verification `PASSED` for `git pull --ff-only --no-rebase --autostash origin
+master` (exit0), exact restoration of the prior local recovery record,
+`HEAD...origin/master` counts0/0, `git fsck --full` and diff whitespace checks.
+Advanced18 commits from4271331 to `d2dd9d800c11782673f6def0d5592c1791281c33`.
+Qualification `NOT_APPLICABLE`; blocker `NONE`. Backup and verification:
+`/tmp/noc-local-update-20261119-51jkj4wu/`. Application suites were not run;
+new migration files were fetched without execution or service restart.
+Next action: resume development on synchronized `master`; `task.md` remains
+the only uncommitted change, including this follow-up record.
+
+### DEV-GIT-002 — OpenCode artifact history purge — 19 November 2026
+
+- Implementation: `IMPLEMENTED` for local history and all nine writable GitHub
+  branches. Removed `.opencode/` throughout history and published the standalone
+  ignore-rule commit `45326918b18b82c93dc2ef6bb68aaac0cce8f13d`. Local `master`
+  matches GitHub and includes the latest original remote snapshot `47104f9`.
+  The screenshot remains an ignored local file; earlier uncommitted recovery
+  records are preserved exactly. Original histories/backups are private and ignored.
+- Verification: `PASSED` for all84 rewritten original commits: every other file
+  entry/blob, mapped parent relationship, author and committer preserved; artifact
+  path/blob absent from cleaned history/object database; explicit atomic push
+  with nine exact old-ID leases succeeded; all nine final remote/local refs match;
+  `git fsck --full`, ignore behavior, local preservation and whitespace checks pass.
+  `PARTIAL` for complete GitHub removal: subsequent `git ls-remote` confirms all15
+  GitHub-owned `refs/pull/1/head` through `refs/pull/15/head` still point to original
+  snapshots containing the screenshot. Application suites were not run for this
+  Git maintenance task; fetched migrations were not executed and services were
+  not restarted. Historical revision evidence was retained with a commit map.
+- Qualification: `NOT_APPLICABLE` — repository maintenance.
+- Blocker: GitHub-owned pull-request refs/cached views cannot be rewritten through
+  Git. Account-owner/GitHub Support action is required for complete server removal.
+- Evidence: [plan](docs/plans/GIT-OPENCODE-PURGE.md); private ignored
+  `.local/git-opencode-purge-20261119-pc9pds7l/` retains original Git metadata,
+  remote mirror, local snapshots/screenshot, retired live Git directory,
+  `cleaned.git/filter-repo/commit-map`, `history-verification.json`,
+  `publication-commands.jsonl`, `publication-verification.json` and
+  `github-pull-ref-limitations.json`. Pinned git-filter-repo v2.47.0 script SHA256
+  `67447413e273fc76809289111748870b6f6072f08b17efe94863a92d810b7d94`.
+  Local/GitHub rewriting was explicitly user-authorized; protected Git/network
+  mutations used approved escalation. No unrestricted mirror push or branch
+  deletion occurred; other repository content was preserved.
+- Next action: account owner submits the prepared private GitHub Support request
+  for retained PR refs/caches, if eligible; other clones resynchronize to rewritten
+  branches before pushing. Review the uncommitted task/plan documentation and keep
+  recovery backups private. No unrelated artifact cleanup or roadmap is started.
+
+20 November 2026 repository sync: Implementation `IMPLEMENTED`; Verification
+`PASSED` for fast-forward/autostash pull (exit0), HEAD/upstream counts0/0,
+exact preservation of previous local task entries and the untracked purge plan,
+Git integrity/whitespace checks and continued absence of `.opencode/` history.
+Advanced7 commits from4532691 to `7dd4aa6134e89010a5fa1f34e71aa8a1a4f76cd6`.
+Qualification `NOT_APPLICABLE`; sync blocker `NONE`. Backup/check evidence:
+`.local/git-pull-20261120-rngnds62/`. Application suites were not executed;
+no migrations or service restarts. Next: resume work on synchronized `master`;
+existing purge-support follow-up remains separate and uncommitted notes remain.
+
+20 November 2026 subsequent repository pull: Implementation `IMPLEMENTED`;
+Verification `PASSED` for `git pull --ff-only --no-rebase --autostash origin
+master` (exit0), HEAD/upstream counts0/0, exact restoration of prior local task
+notes and unchanged untracked purge-plan SHA256, `git fsck --full` (exit0;
+dangling objects retained) and diff whitespace checks. Advanced12 commits from
+`ad8466ffb92dcb137015394a30a14ef6a54d603b` to
+`73adc0176e9850eb171c304eb193f2a74ce76612`. Qualification `NOT_APPLICABLE`;
+blocker `NONE`. Backup and preservation evidence:
+`/tmp/noc-git-pull-20261120-r_i7x7vu/`. Protected Git writes/network required
+approved sandbox escalation. Application suites were not run; fetched migrations
+037–040 were not executed and services were not restarted. Next action: resume
+work on synchronized `master`; local documentation remains uncommitted.
+
+
+### UI-COMMAND-008 / UI-COLOR-009 — Command Center V2 and Obsidian Intelligence — 20 November 2026
+
+- Implementation: `IMPLEMENTED` for the supported command console and global color
+  system. Existing React/Go architecture, queues, saved/shared views, response
+  actions and SSE remain. ADR-046 adds bounded scoped estate/approved-check
+  aggregates; missing metrics and >2,000-record estate scans stay unavailable.
+  Incoming table/inspector extraction is preserved, with evidence/context pivots,
+  readable occurrence clocks, real bulk controls and explicit unknown states.
+- Verification: `PASSED` for Node24 types/build, 288 component tests, 184 contrast
+  checks, 21 font integrity checks, 80 frozen production-browser scenarios,
+  Go1.26.10 full backend (3,001 passes/90 external skips), vet/command builds,
+  Python447 (311 passes/136 external skips) and conflict/whitespace checks.
+  Source/fixture/standalone SQL/browser scopes do not certify installed operation.
+- Qualification: `UNQUALIFIED` for installed/production estate and human acceptance.
+- Blocker: `NONE` for supported implementation; measured service availability,
+  aggregate service coverage, full blast radius, ingestion latency/jobs/drift and
+  large-estate capacity lack qualified sources in this projection.
+- Evidence: [report](docs/reports/COMMAND-CENTER-V2.md),
+  [plan](docs/plans/COMMAND-CENTER-V2.md),
+  [color plan](docs/plans/OBSIDIAN-COLOR-SYSTEM.md),
+  [manifest](artifacts/command-center-v2/evidence/manifest.json).
+  No dependency, runtime authentication change, deployment or migration execution.
+- Next action: representative permitted installed operator acceptance; separately
+  commissioned queue work continues under its own task record after merge handoff.
+
+### DEV-REPO-010 — concurrent merge and validation repair — 20 November 2026
+
+- Implementation: `IMPLEMENTED`; resolved App/design-system/styles conflict texts,
+  retained incoming ResourceTable/InvestigationDetail/metric-style extraction and
+  local command behavior. The shared workspace subsequently finalized the merge;
+  current Git has no unmerged paths. Unrelated local work is preserved.
+- Verification: `PASSED` for the merged suites above. Stale collector unit fixtures
+  adapt only synthetic database declarations to schema42 while historical JSON
+  remains unchanged. Signed transport OpenAPI now documents Ed25519/TLS1.3 and
+  strict body schemas; session mutations still require CSRF. All prior failed
+  attempts remain retained, including merge/source-reload interruptions.
+- Qualification: `NOT_APPLICABLE` for Git/fixture/metadata repair.
+- Blocker: `NONE`; no reset/clean/force push or qualification weakening.
+- Evidence: [report](docs/reports/COMMAND-CENTER-V2.md), private conflict-stage
+  backups `/tmp/noc-command-merge-backup/`, and retained verification logs.
+- Next action: review the local metadata/report changes alongside preserved
+  concurrent work; no production release is implied.

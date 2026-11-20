@@ -1,12 +1,110 @@
 # AETHER ATLAS implementation and verification status
 
+20 November 2026 — UI-LOG-011: existing React/Vite Log Intelligence explorer
+refined around compact status, 24/16/13/12 type, two-line path-safe previews and
+accessible expansion, truthful combined totals/parse state, grouped paging,
+full-width chart/grid/baseline, source/host labels and neutral severity-aware
+controls. TypeScript/build, 290 frontend tests, 38 production-build Chrome browser
+tests and 21 local font/typography/packaging checks pass with zero test skips.
+Earlier failed attempts retained. IMPLEMENTED/PASSED; installed/production
+UNQUALIFIED; blocker NONE. Shared work preserved; no API/schema/migration or
+production operation. [Report](reports/LOG-EXPLORER-REFINEMENT.md). Next: separately
+authorized representative installed operator acceptance.
+
+20 November 2026 (s) — COMMAND CENTER V2 CONSOLE REPAIRS: getting PR #34 to a
+meaningful CI verdict surfaced four console failures that arrived with master's
+`0c5dac1`/`1c68dd9` metric-explorer commits, none of them from the TEL-021 work.
+Proven by tree, not by guesswork: base `e0ae6f3` runs 277/277 console tests, clean
+master `1a1d780` (without any of this branch's commits) runs 284/288 with the same
+four failures, and this branch matched it exactly.
+
+One was a genuine accessibility regression. Master's colour refactor moved the light
+theme's accent into a token and left `--accent` `#0F766E` on `--hover` `#e2e7f0` at
+**4.41:1**, below the WCAG AA floor. The token is fixed rather than the threshold —
+`--accent`, `--accent-fill` and `--secondary-accent-fg` now use `#0C665F`, the same
+teal darkened enough to reach **5.49:1** on `--hover` and 6.82:1 for white text on
+the accent fill. Lowering the assertion would have documented a contrast defect as
+expected behaviour.
+
+The other three were tests still describing the layout Command Center V2 (ADR-046,
+`docs/plans/COMMAND-CENTER-V2.md`) deliberately replaced. The "decorative posture
+strip" was removed and its counters folded into a five-state health strip, so the
+unavailable-slot assertion is six rather than eight, and the
+"unacknowledged critical" counter moved into the queue context text — the test now
+drives the coverage counter, which must still navigate to the projection that
+explains it. What those assertions exist to protect is untouched: an unknown value
+renders as "—" and never as "0", and no empty queue is presented as a healthy
+estate. Verification: console **288/288**, `tsc --noEmit` and the 21 WOFF2
+asset/license checks clean, `make build` producing every binary and the console
+bundle, and the TEL-021 detector tests clean under `-race`. The full backend
+package under `-race` cannot be timed here — `internal/platform` alone exceeds 28
+minutes on this single-core sandbox (one 341 s test accounts for most of it) — so
+that step is left to CI.
+
+20 November2026 — SENTINEL-LOCAL-002: expanded local default host logs and
+retained installer history activated.25 current host files plus API/whole live
+journal, independent development configuration/source timezone review, protected
+read-only access verified for60 selected files, previous stores/identity/keys/
+queues preserved in a separate copied home profile. Five Python/12 Node scoped
+checks pass/zero skips; actual all-six installer checkpoints, sampled exact June
+original/historical search and new current API startup visibility pass. Full
+51-snapshot import continues under measured native queue pressure; complete
+capture/receipt/index qualification remains PARTIAL. Six large files and
+7,053,239 older journal records are encrypted and exact originals independently
+verified; archives are not indexed and exceed the one-million-original store
+bound. No migration/new API/production operation or broad suite claim. See
+[report](reports/LOCAL-HOST-LOGS-20261120.md) and existing task record.
+
+17 November 2026 (r) — TEL-021 DELAYED AND DUPLICATE TELEMETRY RECORDED: the metric
+detector no longer throws away a sample it refuses. A delayed sample
+(`out_of_order`), an exact replay of accepted evidence (`exact_replay`) and a sample
+inside an already-refused stretch (`rejected_watermark`) used to return a reason the
+caller discarded and nothing else — the collector was acknowledged with 204 and no
+evidence was left behind, so a sample that was dropped and a sample that never
+arrived were indistinguishable to an operator. All three are now recorded as
+`condition.evidence_rejected`, naming the sample, its instant and the reason.
+
+The subtle part is what recording must *not* do. `trust_state` is a verdict about
+the evidence the detector is currently relying on, not a log of recent traffic:
+writing `out_of_order` into it would replace a real trust decision with a transport
+observation, and an exact replay overwriting it would **erase a recorded
+uncertainty** — a replay doing the opposite of what a replay is allowed to do.
+So late arrivals are recorded in audit only. They cannot advance `last_sample_at`,
+cannot refresh `breach_since`/`recovery_since`, and cannot reset a counter baseline;
+sampled state stays byte-identical across a replay, which the counter-rate tests
+already assert. Untrusted samples (`unsupported_identity_tags`, `future_clock`,
+`conflicting_sample`) keep the stronger contract they had: recorded, and the run of
+sustained evidence withdrawn so that it has to restart. Both classes share one
+`recordRejection`, so they cannot drift in what they record or in how a retried
+batch is de-duplicated.
+
+Two findings from building the tests are worth keeping. The first probe "failed"
+because its delayed sample predated the policy's own `approved_at`, so the engine
+correctly returned `before_policy_start` — the probe was wrong, not the code. And my
+first attempt at the watermark made `last_sample_at` strictly monotonic in
+`collectors.go`, which broke
+`TestCollectorSampleProvenanceFencesFutureClockFromPreviousConfiguration`: an older
+clock *may* replace a newer one when the configuration changed, because the previous
+configuration's skewed future clock must not be inherited as the new one's evidence.
+That is a real contract, so the change was reverted and this increment stays inside
+the detector. Verification: four new cases in `metric_condition_replay_test.go`
+driving live ingest (delayed/duplicate recorded and distinguishable, a replayed
+refusal cannot clear uncertainty, a late clear-valued sample cannot clear a firing
+occurrence, replay and delay refused and recorded after a server rebuild against the
+same store), three of which fail on the pre-change engine; the
+metric/collector/alert regression sweep is clean, `gofmt`/`go vet` clean, and the
+full `go test ./...` is at **30 packages ok** with 3 of the 4 known environmental
+sentinel/lab failures. TEL-021 stays **partial**: the detector is not the only place
+a sample can be dropped, so the producer/store replay contract and operator
+visibility of rejections remain open.
+
 20 November 2026 (r) — DET-013 DETERMINISTIC LOG ANOMALY DETECTION: the Log
 Intelligence module gained native anomaly detection that contains no machine
 learning at all. Six detectors — volume, frequency, novelty, statistical,
 behavioral and sequence — implement one `AnomalyDetector` interface over
 median/MAD robust z-score, EWMA, CUSUM, template lifecycle comparison and
 configured ordered sequences. This is a deliberate deviation from the requesting
-prompt's Isolation Forest section, recorded as [ADR-046](ARCHITECTURE_DECISIONS.md#adr-046--statistical-log-anomaly-detection-without-machine-learning)
+prompt's Isolation Forest section, recorded as [ADR-047](ARCHITECTURE_DECISIONS.md#adr-047--statistical-log-anomaly-detection-without-machine-learning)
 under ADR-011, and the API rejects unknown detector types rather than offering an
 optional ML path. Two decisions shaped the implementation beyond the obvious
 CRUD: baselines persist their own bucket series, because re-reading a 24 h
@@ -19,19 +117,20 @@ anomalies on different hosts merge. Anomalies reach operators through the
 existing alert table, `classifyAlert`, maintenance suppression, `notificationIntent`
 paging, audit and the UI change feed, deduplicated by a deterministic anomaly id
 and the stored `alert_id`, so a repeating cycle cannot page twice. Migration 043
-adds five `log_records` kinds under the existing RLS boundary. Honest gaps:
-**the Go toolchain is unavailable in this environment**, so `go vet`, `go test`
-and `go build` were not run and no pass is claimed for them; the new Go suites
-(`backend/internal/logintel/anomaly_*_test.go`,
-`backend/internal/platform/logs_anomaly_test.go`) and `scripts/go_syntax_check.py`
-are recorded in [the implementation record](log-intelligence/ANOMALY_DETECTION.md)
-together with what was actually verified (frontend `tsc`, **279** frontend
-component tests, the frontend production build, OpenAPI generation and its
-`--check`, the feature-register check, Go syntax parsing of the 315
-`internal/platform` and 41 `internal/logintel` files, and the integration suite
-— 446 tests, of which 7 fail in a clean run and 9 in a repeated one; every
-failing test also fails on the base commit, including the two order-dependent
-`test_collector_wal_export` cases that pass in isolation). A second
+adds five `log_records` kinds under the existing RLS boundary. The Go toolchain
+is still unavailable in this environment, so the code was at first checked only
+by syntax parsing; CI has since run it for real, and that first real run is what
+found the defects catalogued below. Verified now: `go vet` clean, the backend and
+console build, console component tests, `go test -race` with every
+`internal/logintel` and `logs_*` platform test passing, OpenAPI generation and
+its `--check`, the feature-register check, frontend `tsc`, **279** frontend
+component tests and the frontend production build. The suites are recorded in
+[the implementation record](log-intelligence/ANOMALY_DETECTION.md). Three
+live-database/browser tests still fail in the full run — `TestRuntimeDatabaseAdmission…`,
+`TestInstallationLivePGX…` and `TestConsoleLivePGXBrowser…` — with a failure set
+that differs between runs of byte-identical code, i.e. order-dependent; the base
+commit fails the same CI step, so they are pre-existing and not introduced here.
+A second
 pass tightened the parts an operator would actually hit: scoring is published as
 fixed 60/20/20 weights with criticality taken only from declared
 `asset_criticality`, so severity cannot be inflated by assuming an unknown host
@@ -2336,3 +2435,24 @@ Implementation IMPLEMENTED; scoped verification PASSED; qualification
 NOT_APPLICABLE. [Runbook](DEVELOPMENT.md#local-development) includes scratch
 overrides and byte/inode checks. Shared temporary files, running services,
 unrelated work and database contracts were preserved; no production operation.
+
+
+## 20 November 2026 — Command Center V2, Obsidian and repository repair
+
+UI-COMMAND-008/UI-COLOR-009 supported implementation is IMPLEMENTED; scoped
+verification PASSED and installed/production UNQUALIFIED. Dense real queue,
+scoped backend health/check coverage, context-aware investigations and six route
+groups retain React/Go and authorization. Obsidian tokens/foreground variants
+replace decorative gradients/glows. DEV-REPO-010 resolves concurrent merge texts
+while preserving incoming component extraction and strict qualification tests.
+
+Types/build, 288 components, 184 contrasts/21 fonts, 80 frozen production-browser
+cases, Go3,001 passes/90 explicit skips plus vet/commands, and Python447/136
+explicit skips pass. Synthetic fixture schema adaptation preserves historical
+JSON; signed collector API metadata truthfully declares Ed25519/TLS1.3. No
+production deployment/migration execution. [Report](reports/COMMAND-CENTER-V2.md)
+and [manifest](../artifacts/command-center-v2/evidence/manifest.json) retain
+source identities, actual results, failed attempts, screenshots and limits.
+Next: representative installed operator acceptance; separately commissioned queue
+work remains independently owned. Missing measured sources and estate budget stay
+explicit, without product/production completion claims.

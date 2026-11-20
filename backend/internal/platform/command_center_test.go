@@ -201,6 +201,13 @@ func TestCommandCenterProductionSQLInStandalonePostgres(t *testing.T) {
 		}
 		sql.WriteString("IF jsonb_array_length(items)>8 THEN RAISE EXCEPTION 'unbounded command results'; END IF; END $check$;\n")
 	}
+	for _, table := range []string{"assets", "connectors", "services"} {
+		query := commandEstateSQL(table)
+		for key, value := range map[string]string{"$1": "'" + CoreWorkspace + "'::uuid", "$2": "ARRAY['Tripoli DC']::text[]", "$3": fmt.Sprint(reportRowLimit + 1)} {
+			query = strings.ReplaceAll(query, key, value)
+		}
+		fmt.Fprintf(&sql, "DO $check$ DECLARE items jsonb; BEGIN SELECT jsonb_agg(projected.jsonb_build_object) INTO items FROM (%s) projected; IF items::text LIKE '%%private-marker-722%%' OR items::text LIKE '%%Hidden down service%%' THEN RAISE EXCEPTION 'estate scope/projection leak'; END IF; END $check$;\n", query)
+	}
 	command := exec.Command(filepath.Join(bin, "postgres"), "--single", "-j", "-D", directory, "postgres")
 	command.Stdin = strings.NewReader(sql.String() + "\n\n")
 	output, err := command.CombinedOutput()
