@@ -954,7 +954,7 @@ function Workspace({
           </div>
           <div className="topbar-actions">
             {view === "overview" && <span className="command-environment">{config.training_data ? "Training" : config.development ? "Development" : "Self-hosted"}</span>}
-            {view === "logs" && <div className="log-operator-status" aria-label="Log explorer status"><span className={`connection-state ${connection}`}><span className="status-dot" />{connection === "live" ? "Live updates" : connection === "connecting" ? "Connecting" : connection === "paused" ? "Retained evidence" : "Updates disconnected"}</span><div id="log-update-controls" /><OperatorClock zone={clockZone} onChange={() => setClockZone(value => value === "UTC" ? "local" : "UTC")} />{operational && <OncallStatus key={authorityKey} base={base} site={active?.sites?.length ? active.sites.length === 1 ? active.sites[0] : null : ""} refreshKey={String(data?.cursor || "")} />}</div>}
+            {view === "logs" && <div className="log-operator-status" aria-label="Log explorer status"><span className={`connection-state ${connection}`} role="status" title={`Workspace snapshot: ${dateLabel(data?.server_time, true)}. ${connection === "disconnected" ? "Live updates disconnected; refresh to check current state." : "Log search freshness is reported separately by the query controls."}`}><span className="status-dot" />{connection === "live" ? "Live updates" : connection === "connecting" ? "Connecting" : connection === "paused" ? "Retained evidence" : "Updates disconnected"}</span><div id="log-update-controls" /><OperatorClock zone={clockZone} onChange={() => setClockZone(value => value === "UTC" ? "local" : "UTC")} />{operational && <OncallStatus key={authorityKey} base={base} site={active?.sites?.length ? active.sites.length === 1 ? active.sites[0] : null : ""} refreshKey={String(data?.cursor || "")} />}</div>}
             {view !== "logs" && <span className={`connection-state ${connection}`}>
               <span className="status-dot" />
               {connection === "live"
@@ -1084,7 +1084,7 @@ function Workspace({
               </span>
             </div>
           )}
-          {connection === "disconnected" && (
+          {connection === "disconnected" && view !== "logs" && (
             <div className="warning-banner" role="status">
               <Icon name="pulse" />
               <span><strong>Live updates disconnected.</strong> Last snapshot:{" "}

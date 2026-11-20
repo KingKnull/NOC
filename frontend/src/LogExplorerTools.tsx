@@ -13,6 +13,10 @@ export function logCell(value: unknown): string {
   const text = typeof value === "object" ? JSON.stringify(value) : String(value);
   return text.length > 512 ? `${text.slice(0, 512)}…` : text;
 }
+// Preserve path tokens as a unit while letting surrounding log prose wrap.
+export function LogText({ value }: { value: string }) {
+  return <>{value.split(/((?:[A-Za-z]:\\|\.{0,2}\/)[^\s<>]+)/g).map((part, index) => index % 2 ? <span key={index} className="log-path-token">{part}</span> : part)}</>;
+}
 export function logPageQuality(events: LogEvent[]) {
   return {
     unknownSeverity: events.filter(event => !event.severity || event.severity.toLowerCase() === "unknown").length,
@@ -70,8 +74,9 @@ function FieldDistributionValue({ value, count, present, field, enabled, onFilte
   return <li className={`field-distribution-value ${expanded ? "is-expanded" : ""}`}>
     <button type="button" className="field-value-pivot" disabled={!enabled} onClick={() => onFilter?.(field, value)} title={`Filter ${field}: ${value}`}>
       <span className="field-value-bar" style={{ width: `${present ? count / present * 100 : 0}%` }} />
-      <code ref={content} id={id} className="field-value-text">{value}</code><span>{present ? Math.round(count / present * 100) : 0}%</span>
+      {expanded ? <span>{enabled ? "Filter this value" : "Filtering unavailable"}</span> : <code ref={content} id={id} className="field-value-text"><LogText value={value} /></code>}<span>{present ? Math.round(count / present * 100) : 0}%</span>
     </button>
+    {expanded && <code id={id} tabIndex={0} role="region" aria-label={`Full ${field} value · scroll to read`} className="field-value-text"><LogText value={value} /></code>}
     {(clipped || expanded) && <button type="button" className="field-value-expand" aria-expanded={expanded} aria-controls={id} onClick={() => setExpanded(!expanded)}>{expanded ? "− collapse" : "+ expand"}</button>}
   </li>;
 }
@@ -80,7 +85,7 @@ export function LogFieldBrowser({ events, columns, onColumns, onFilter }: { even
   const [search, setSearch] = useState(""), [focused, setFocused] = useState("message");
   const fields = Array.from(new Set([...observedLogFields(events), ...columns]));
   const stats = pageFieldStats(events, focused);
-  return <aside className="log-field-browser" aria-label="Log fields"><header><h3>Fields</h3><span>{fields.length}</span></header><label>Search field names<input type="search" value={search} maxLength={256} onChange={(e) => setSearch(e.target.value)} /></label><div className="log-field-list">{fields.filter((field) => field.toLowerCase().includes(search.toLowerCase())).map((field) => <div key={field}><input type="checkbox" aria-label={`Column ${field}`} checked={columns.includes(field)} disabled={!columns.includes(field) && columns.length >= 10 || columns.includes(field) && columns.length === 1} onChange={() => onColumns(columns.includes(field) ? columns.filter((item) => item !== field) : [...columns, field])} /><span className="field-type" title={logFieldKind(events,field).label}>{logFieldKind(events,field).icon}</span><button type="button" aria-pressed={focused === field} onClick={() => setFocused(field)} onMouseEnter={() => setFocused(field)} onFocus={() => setFocused(field)} title={field}>{field}</button></div>)}</div><button type="button" className="button subtle" onClick={() => onColumns(defaultLogColumns)}>Reset columns</button><details open className="log-field-stats"><summary>Value distribution</summary><strong>{focused}</strong><p>{stats.present} of {events.length} page events contain a value.</p><ol className="table-scroll field-value-list" tabIndex={0} aria-label="Field value distribution · scroll to read values">{stats.values.map(([value,count]) => <FieldDistributionValue key={`${focused}:${value}`} value={value} count={count} present={stats.present} field={focused} enabled={!!onFilter && !!pivotField(focused) && value.length <= 1024 && logFieldKind(events,focused).label !== "Structured value"} onFilter={onFilter} />)}</ol><p className="measurement-copy">Returned page only · choose a value to filter. Up to 10 columns.</p></details></aside>;
+  return <aside className="log-field-browser" aria-label="Log fields"><header><h2>Fields</h2><span>{fields.length}</span></header><label>Search field names<input type="search" value={search} maxLength={256} onChange={(e) => setSearch(e.target.value)} /></label><div className="log-field-list">{fields.filter((field) => field.toLowerCase().includes(search.toLowerCase())).map((field) => <div key={field}><input type="checkbox" aria-label={`Column ${field}`} checked={columns.includes(field)} disabled={!columns.includes(field) && columns.length >= 10 || columns.includes(field) && columns.length === 1} onChange={() => onColumns(columns.includes(field) ? columns.filter((item) => item !== field) : [...columns, field])} /><span className="field-type" title={logFieldKind(events,field).label}>{logFieldKind(events,field).icon}</span><button type="button" aria-pressed={focused === field} onClick={() => setFocused(field)} onMouseEnter={() => setFocused(field)} onFocus={() => setFocused(field)} title={field}>{field}</button></div>)}</div><button type="button" className="button subtle" onClick={() => onColumns(defaultLogColumns)}>Reset columns</button><details open className="log-field-stats"><summary>Value distribution</summary><strong>{focused}</strong><p>{stats.present} of {events.length} page events contain a value.</p><ol className="table-scroll field-value-list" tabIndex={0} aria-label="Field value distribution · scroll to read values">{stats.values.map(([value,count]) => <FieldDistributionValue key={`${focused}:${value}`} value={value} count={count} present={stats.present} field={focused} enabled={!!onFilter && !!pivotField(focused) && value.length <= 1024 && logFieldKind(events,focused).label !== "Structured value"} onFilter={onFilter} />)}</ol><p className="measurement-copy">Returned page only · choose a value to filter. Up to 10 columns.</p></details></aside>;
 }
 
 type AnalyticsQuery = { q: string; from: string; to: string; as_of: string; case_sensitive: boolean; bucket_seconds: number };

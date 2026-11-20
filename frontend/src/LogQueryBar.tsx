@@ -91,11 +91,9 @@ export function LogQueryBar({
         </pre>
         <textarea
           ref={input}
-          role="combobox"
           dir="ltr"
           aria-label="AETHER query"
           rows={2}
-          aria-expanded={listboxOpen}
           aria-controls={listboxOpen ? listboxId : undefined}
           aria-autocomplete="list"
           aria-activedescendant={listboxOpen && active >= 0 && suggestions[active] ? `${id}-${active}` : undefined}
