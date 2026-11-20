@@ -27,9 +27,13 @@ func TestTEL021LiveProducerWALReplacement(t *testing.T) {
 	if os.Getenv("NOC_TEST_TEL021_WAL") != "disposable-lab" {
 		t.Skip("disposable SQL/store lab and reviewed Telegraf binary required")
 	}
-	binary := os.Getenv("NOC_TEST_TELEGRAF")
-	if !filepath.IsAbs(binary) {
-		t.Fatal("NOC_TEST_TELEGRAF must be an absolute binary path")
+	expected := os.Getenv("NOC_TEST_TELEGRAF_SHA256")
+	if expected == "" {
+		expected = tel021PilotBinarySHA256
+	}
+	binary, err := stageTEL021Binary(os.Getenv("NOC_TEST_TELEGRAF"), t.TempDir(), expected)
+	if err != nil {
+		t.Fatal(err)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
