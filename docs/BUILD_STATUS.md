@@ -1,5 +1,7 @@
 # AETHER ATLAS implementation and verification status
 
+20 November 2026 — **Metric query continuity (NOC-03).** On base `a361de4`, frontend tests passed (300, zero skipped), TypeScript and Vite production build passed, and two targeted metric explorer Playwright cases passed against the production bundle in Chromium 153 with fixture API responses. No new runtime dependency, backend change or installed-data qualification.
+
 20 November 2026 — **Queue summary correctness (NOC-01 / NOC-02).** Frontend typecheck and Vite production build passed; 300 frontend tests passed, zero skipped, including six new rendered-component regressions for scoped totals, partial samples and uncertain evidence. No API, auth or schema changes. Browser and installed-workspace qualification not run.
 
 20 November 2026 (x) — RE-MEASURED THE BUDGET ON CURRENT MASTER. The 2488s figure

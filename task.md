@@ -1,5 +1,11 @@
 # AETHER ATLAS — project task status
 
+## Metric explorer — preserve query intent during authority rechecks (NOC-03) — 20 November 2026
+
+- Implementation: `IMPLEMENTED` — `frontend/src/MetricExplorer.tsx` separates route-local intent from authorized samples. Rechecking a selected collector unmounts the reading, not the operator's compatible query. Overlays match returned series labels rather than array position.
+- Verification: `PASSED` — frontend tests (300/300), production build/typecheck and both production-build Chromium metric cases in `frontend/e2e/operator-ux.spec.ts`. The delayed-read fixture changes the cursor, reorders series, changes the definition revision, denies a collector read and then restores access.
+- Qualification: `UNQUALIFIED` — fixture browser and component coverage only; not installed telemetry. Blocker: `NONE`. Next: scoped, paginated maintenance selection (NOC-04); cross-view time-window handoff (NOC-10) is separate.
+
 ## Operator console — scoped queue summaries (NOC-01 / NOC-02) — 20 November 2026
 
 - Implementation: `IMPLEMENTED` — queue summaries consume permitted snapshot totals and label bounded breakdowns with their sample size and clock. Registration, collector contact and measured availability are not interchangeable.
