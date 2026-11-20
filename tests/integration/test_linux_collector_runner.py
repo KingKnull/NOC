@@ -4,6 +4,7 @@ import importlib.util
 import json
 from pathlib import Path
 import unittest
+from collector_fixture import current_contract_fixture
 
 ROOT = Path(__file__).resolve().parents[2]
 SPEC = importlib.util.spec_from_file_location('linux_collector', ROOT / 'scripts/qualify-linux-collector.py')
@@ -13,7 +14,7 @@ LOOP = RUNNER.LOOP
 
 
 def fixture():
-    source = json.loads((ROOT / 'tests/integration/fixtures/monitoring-loop-stage-current-v2.json').read_text())
+    source = current_contract_fixture(ROOT / 'tests/integration/fixtures/monitoring-loop-stage-current-v2.json', LOOP.required_database_schema())
     db = copy.deepcopy(source['stages'][1]['detail'])
     stamp = lambda second: f'2026-11-13T10:00:{second:02}Z'
     collector = {'template': 'host_linux', 'settings': {}, 'asset_id': '40000000-0000-4000-8000-000000000091',

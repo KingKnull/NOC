@@ -24507,6 +24507,24 @@
           "500": {
             "$ref": "#/components/responses/Internal"
           }
+        },
+        "security": [],
+        "x-authentication": {
+          "type": "ed25519-envelope",
+          "domain": "osquery",
+          "minimum_tls": "1.3",
+          "session_credentials": false,
+          "max_envelope_bytes": 1048576
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OsqueryAgentEnvelope"
+              }
+            }
+          }
         }
       }
     },
@@ -25624,6 +25642,24 @@
           },
           "500": {
             "$ref": "#/components/responses/Internal"
+          }
+        },
+        "security": [],
+        "x-authentication": {
+          "type": "ed25519-envelope",
+          "domain": "zeek",
+          "minimum_tls": "1.3",
+          "session_credentials": false,
+          "max_envelope_bytes": 1048576
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ZeekSensorEnvelope"
+              }
+            }
           }
         }
       }
@@ -46719,6 +46755,168 @@
                 }
               }
             }
+          }
+        }
+      },
+      "OsqueryAgentEnvelope": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "format",
+          "domain",
+          "host_key",
+          "key_id",
+          "pack_id",
+          "pack_revision",
+          "sequence",
+          "pack_hash",
+          "payload_sha256",
+          "nonce",
+          "issued_at",
+          "expires_at",
+          "payload_base64",
+          "signature"
+        ],
+        "properties": {
+          "format": {
+            "const": "aether-osquery-agent/1"
+          },
+          "domain": {
+            "const": "osquery"
+          },
+          "host_key": {
+            "type": "string",
+            "minLength": 1
+          },
+          "key_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "pack_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "pack_revision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "sequence": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "pack_hash": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "payload_sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "nonce": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{32}$"
+          },
+          "issued_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "payload_base64": {
+            "type": "string",
+            "contentEncoding": "base64",
+            "minLength": 4,
+            "maxLength": 699052,
+            "description": "At most 512 KiB of decoded signed run payload."
+          },
+          "signature": {
+            "type": "string",
+            "contentEncoding": "base64",
+            "minLength": 88,
+            "maxLength": 88
+          }
+        }
+      },
+      "ZeekSensorEnvelope": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "format",
+          "domain",
+          "host_key",
+          "key_id",
+          "pack_id",
+          "pack_revision",
+          "sequence",
+          "pack_hash",
+          "payload_sha256",
+          "nonce",
+          "issued_at",
+          "expires_at",
+          "payload_base64",
+          "signature"
+        ],
+        "properties": {
+          "format": {
+            "const": "aether-zeek-sensor/1"
+          },
+          "domain": {
+            "const": "zeek"
+          },
+          "host_key": {
+            "type": "string",
+            "minLength": 1
+          },
+          "key_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "pack_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "pack_revision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "sequence": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "pack_hash": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "payload_sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "nonce": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{32}$"
+          },
+          "issued_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "payload_base64": {
+            "type": "string",
+            "contentEncoding": "base64",
+            "minLength": 4,
+            "maxLength": 699052,
+            "description": "At most 512 KiB of decoded signed run payload."
+          },
+          "signature": {
+            "type": "string",
+            "contentEncoding": "base64",
+            "minLength": 88,
+            "maxLength": 88
           }
         }
       },

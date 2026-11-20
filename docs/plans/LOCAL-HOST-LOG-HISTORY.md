@@ -66,6 +66,15 @@ it failed or has not run. Boot files and gdm3 remain blocked until actual access
 checks pass. Configure discovered unreadable current inputs to report unavailable;
 do not claim protected or unknown directories are collected.
 
+Subsequent authentication through the system dialog succeeded; the prepared ACL
+helper reported60 files, and all selected files/directories now pass access
+checks. All six installer snapshots reached their capture checkpoints; actual
+historical search and sampled exact original verification pass. The finite
+archive independently verifies7,053,239 journal records. Expanded default scope
+and archive preservation IMPLEMENTED; full history capture/index PARTIAL and
+production UNQUALIFIED. The finite import remains running. See the
+[20November report](../reports/LOCAL-HOST-LOGS-20261120.md) for actual outcomes.
+
 Acceptance: scoped helper/security tests; real current approved revision and
 journal/file progress; installer historical timestamps and exact original bytes;
 finite checkpoint/delivery/index outcomes; preserved identity/keys/queues and old

@@ -1,5 +1,19 @@
 # AETHER ATLAS implementation and verification status
 
+20 November2026 — SENTINEL-LOCAL-002: expanded local default host logs and
+retained installer history activated.25 current host files plus API/whole live
+journal, independent development configuration/source timezone review, protected
+read-only access verified for60 selected files, previous stores/identity/keys/
+queues preserved in a separate copied home profile. Five Python/12 Node scoped
+checks pass/zero skips; actual all-six installer checkpoints, sampled exact June
+original/historical search and new current API startup visibility pass. Full
+51-snapshot import continues under measured native queue pressure; complete
+capture/receipt/index qualification remains PARTIAL. Six large files and
+7,053,239 older journal records are encrypted and exact originals independently
+verified; archives are not indexed and exceed the one-million-original store
+bound. No migration/new API/production operation or broad suite claim. See
+[report](reports/LOCAL-HOST-LOGS-20261120.md) and existing task record.
+
 17 November 2026 (r) — TEL-021 DELAYED AND DUPLICATE TELEMETRY RECORDED: the metric
 detector no longer throws away a sample it refuses. A delayed sample
 (`out_of_order`), an exact replay of accepted evidence (`exact_replay`) and a sample
@@ -2304,3 +2318,24 @@ Implementation IMPLEMENTED; scoped verification PASSED; qualification
 NOT_APPLICABLE. [Runbook](DEVELOPMENT.md#local-development) includes scratch
 overrides and byte/inode checks. Shared temporary files, running services,
 unrelated work and database contracts were preserved; no production operation.
+
+
+## 20 November 2026 — Command Center V2, Obsidian and repository repair
+
+UI-COMMAND-008/UI-COLOR-009 supported implementation is IMPLEMENTED; scoped
+verification PASSED and installed/production UNQUALIFIED. Dense real queue,
+scoped backend health/check coverage, context-aware investigations and six route
+groups retain React/Go and authorization. Obsidian tokens/foreground variants
+replace decorative gradients/glows. DEV-REPO-010 resolves concurrent merge texts
+while preserving incoming component extraction and strict qualification tests.
+
+Types/build, 288 components, 184 contrasts/21 fonts, 80 frozen production-browser
+cases, Go3,001 passes/90 explicit skips plus vet/commands, and Python447/136
+explicit skips pass. Synthetic fixture schema adaptation preserves historical
+JSON; signed collector API metadata truthfully declares Ed25519/TLS1.3. No
+production deployment/migration execution. [Report](reports/COMMAND-CENTER-V2.md)
+and [manifest](../artifacts/command-center-v2/evidence/manifest.json) retain
+source identities, actual results, failed attempts, screenshots and limits.
+Next: representative installed operator acceptance; separately commissioned queue
+work remains independently owned. Missing measured sources and estate budget stay
+explicit, without product/production completion claims.

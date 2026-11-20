@@ -48,3 +48,5 @@
 /* Keep native fleet tables and tab strips inside the console at narrow widths. */
 .sentinel-panel { min-inline-size: 0; grid-template-columns: minmax(0, 1fr); }
 .sentinel-panel > *, .fleet-tabs, .fleet-table-scroll { min-inline-size: 0; max-inline-size: 100%; }
+.fleet-column-controls .inline-check { display: flex; flex-direction: row; align-items: flex-start; gap: var(--space-2); min-inline-size: 0; max-inline-size: 100%; }
+.fleet-column-controls .inline-check input[type="checkbox"] { inline-size: 18px; min-inline-size: 18px; block-size: 18px; min-block-size: 18px; flex: 0 0 18px; }
