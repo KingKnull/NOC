@@ -100,7 +100,7 @@ jobs:
           code=${PIPESTATUS[0]}
           set -e
           if [ $code -ne 0 ]; then
-            grep -E "^(ok|FAIL|---|    ---)|^\s+\S+_test\.go:[0-9]+:" /tmp/gotest.log | head -60 | sed 's/%/%25/g; s/\r//g' | while IFS= read -r line; do
+            { grep -E "^(FAIL|panic|---)|^\s+--- FAIL|^\s+\S+_test\.go:[0-9]+:|^\s+\S+\.go:[0-9]+:" /tmp/gotest.log || true; } | head -60 | sed 's/%/%25/g; s/\r//g' | while IFS= read -r line; do
               echo "::error title=go test::$line"
             done
             exit $code
