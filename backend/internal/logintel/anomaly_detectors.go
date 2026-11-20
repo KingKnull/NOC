@@ -50,12 +50,12 @@ type AnomalySequenceStep struct {
 
 // AnomalySequenceSpec is one configured sequence detector definition.
 type AnomalySequenceSpec struct {
-	Name        string         `json:"name"`
+	Name        string                `json:"name"`
 	Steps       []AnomalySequenceStep `json:"steps"`
-	MaxGapSecs  int            `json:"max_gap_seconds"`
-	WindowSecs  int            `json:"window_seconds"`
-	MinOccurs   int            `json:"min_occurrences"`
-	Description string         `json:"description,omitempty"`
+	MaxGapSecs  int                   `json:"max_gap_seconds"`
+	WindowSecs  int                   `json:"window_seconds"`
+	MinOccurs   int                   `json:"min_occurrences"`
+	Description string                `json:"description,omitempty"`
 }
 
 // DefaultAnomalySequences are the built-in deterministic sequences. They mirror the
@@ -106,6 +106,9 @@ type AnomalyDetector interface {
 
 // TemplateStat is the persisted lifecycle record of one extracted template.
 type TemplateStat struct {
+	Site        string    `json:"site,omitempty"`
+	Namespace   string    `json:"namespace,omitempty"`
+	OriginalID  string    `json:"original_id,omitempty"`
 	ID          string    `json:"id"`
 	Template    string    `json:"template"`
 	Application string    `json:"application"`
@@ -1120,20 +1123,20 @@ func (sequenceDetector) Detect(ctx context.Context, in AnomalyInput) (AnomalyRes
 		key := "sequence=" + spec.Name + "|hostname=" + firstChain[0].Hostname
 		score, breakdown := Score(cfg.Threshold, 0.6, 0.5, cfg.Threshold)
 		res.Anomalies = append(res.Anomalies, anomalyIdentity(Anomaly{
-			ID:              AnomalyID(cfg.Type+"|"+key, key, firstChain[len(firstChain)-1].Timestamp),
-			DetectorID:      cfg.ID,
-			Type:            cfg.Type,
-			Description:     "Abnormal event sequence: " + spec.Name,
-			GroupKey:        key,
-			GroupValues:     values,
-			WindowStart:     firstChain[0].Timestamp,
-			WindowEnd:       firstChain[len(firstChain)-1].Timestamp,
-			ObservedValue:   float64(occurrences),
-			DeviationScore:  cfg.Threshold,
-			Confidence:      0.9,
-			Severity:        SeverityFor(score),
-			AnomalyScore:    score,
-			ScoreBreakdown:  breakdown,
+			ID:             AnomalyID(cfg.Type+"|"+key, key, firstChain[len(firstChain)-1].Timestamp),
+			DetectorID:     cfg.ID,
+			Type:           cfg.Type,
+			Description:    "Abnormal event sequence: " + spec.Name,
+			GroupKey:       key,
+			GroupValues:    values,
+			WindowStart:    firstChain[0].Timestamp,
+			WindowEnd:      firstChain[len(firstChain)-1].Timestamp,
+			ObservedValue:  float64(occurrences),
+			DeviationScore: cfg.Threshold,
+			Confidence:     0.9,
+			Severity:       SeverityFor(score),
+			AnomalyScore:   score,
+			ScoreBreakdown: breakdown,
 			Explanation: fmt.Sprintf("Sequence %q matched %d time(s) on host %s with at most %s between consecutive steps (configured minimum %d occurrence(s)). Steps: %s. Sequence detection is separate from deterministic correlation rules and does not assert causality between events sharing timestamps.",
 				spec.Name, occurrences, firstChain[0].Hostname, gap, spec.MinOccurs, describeSteps(spec.Steps)),
 			EventIDs:        eventRefs(firstChain, 10),

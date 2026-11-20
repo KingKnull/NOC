@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { dateLabel, request } from "./api";
 import { Icon } from "./icons";
 
@@ -24,6 +24,7 @@ export type AnomalyOverview = {
   engine_state: string; model_version: string; detection_method: string;
   storage: { available: boolean; backend: string; detail?: string };
   evidence_store: string; attack_chain_claimed: boolean;
+  counts_complete?: boolean;
 };
 export type LogBaseline = {
   id: string; version: number; state: string; key: string; sample_count: number;
@@ -38,6 +39,13 @@ export type LogTemplate = { id: string; version: number; count: number; first_se
 type Investigation = { id: string; anomaly_id: string; state: string; owner_id: string; rationale?: string; note?: string; event_ids?: string[]; explanation?: string; created_at: string; window_start?: string; window_end?: string; assets?: string[]; users?: string[] };
 
 const text = (value: unknown) => value === null || value === undefined ? "" : String(value);
+
+// Persisted definitions contain server-owned identity fields. Only authored
+// configuration belongs in the version-fenced update request.
+export function detectorUpdateBody(detector: LogDetector, patch: Record<string, unknown>): Record<string, unknown> {
+  const allowed = new Set(["type", "name", "group_by", "window_seconds", "threshold", "min_samples", "learning_seconds", "cooldown_seconds", "severity", "enabled", "exclude_templates", "sequences"]);
+  return { ...Object.fromEntries(Object.entries(detector.definition).filter(([key]) => allowed.has(key))), ...patch };
+}
 const num = (value: unknown, digits = 2) => typeof value === "number" && Number.isFinite(value) ? value.toLocaleString(undefined, { maximumFractionDigits: digits }) : "Unavailable";
 
 // Query strings are part of the request path handed to this validator, so
@@ -78,6 +86,7 @@ const engineCopy: Record<string, string> = {
 export function AnomalyOverviewPanel({ overview, onEvaluate, canConfigure, busy }: { overview: AnomalyOverview; onEvaluate: () => void; canConfigure: boolean; busy: boolean }) {
   const baselines = overview.baselines_by_state || {};
   return <>
+    {overview.counts_complete === false && <p className="log-notice" role="status">Counts cover a bounded sample of retained records. Workspace totals may be higher.</p>}
     <dl className="log-metrics">
       {([["Detected anomalies", num(overview.total_anomalies, 0)], ["Open", num(overview.open_anomalies, 0)], ["Critical", num(overview.critical_anomalies, 0)], ["Warning", num(overview.warning_anomalies, 0)], ["Templates tracked", num(overview.templates_tracked, 0)], ["Baselines", num(overview.baselines_total, 0)], ["Detectors enabled", `${num(overview.detectors_enabled, 0)} / ${num(overview.detectors_total, 0)}`]] as [string, string][]).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
     </dl>
@@ -158,7 +167,16 @@ export function AnomalyQueue({ anomalies, count, canWrite, canConfigure, busy, o
 export function AnomalyEvidence({ root, anomaly, canWrite, busy, onInvestigate, onFeedback }: { root: string; anomaly: LogAnomaly; canWrite: boolean; busy: boolean; onInvestigate: (id: string, note: string) => Promise<void>; onFeedback: (id: string, feedback: string) => Promise<void> }) {
   const [events, setEvents] = useState<{ status: string; items: { event_id: string; timestamp: string; hostname: string; message: string; severity: string }[] }>({ status: "", items: [] });
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+  const pending = useRef<AbortController | null>(null);
+  useEffect(() => {
+    setEvents({ status: "", items: [] }); setError(""); setLoading(false);
+    return () => pending.current?.abort();
+  }, [root, anomaly.id, anomaly.version]);
   async function load() {
+    pending.current?.abort();
+    const abort = new AbortController(); pending.current = abort;
+    setEvents({ status: "", items: [] });
     setError("");
     const ids = (anomaly.event_ids || []).slice(0, 5);
     if (!ids.length) {
@@ -166,16 +184,21 @@ export function AnomalyEvidence({ root, anomaly, canWrite, busy, onInvestigate, 
       return;
     }
     try {
-      const found = await Promise.all(ids.map(id => request<{ event_id: string; timestamp: string; hostname: string; message: string; severity: string }>(`${root}/events/${encodeURIComponent(id)}`)));
+      setLoading(true);
+      const found = await Promise.all(ids.map(id => request<{ event_id: string; timestamp: string; hostname: string; message: string; severity: string }>(`${root}/events/${encodeURIComponent(id)}`, { signal: abort.signal })));
+      if (abort.signal.aborted) return;
       setEvents({ status: "loaded", items: found });
     } catch (cause) {
-      setError((cause as Error).message);
+      if (!abort.signal.aborted) setError((cause as Error).message);
+    } finally {
+      if (!abort.signal.aborted) setLoading(false);
     }
   }
   return <section className="log-card">
     <header><h3>Supporting events</h3><span>{anomaly.event_ids?.length || 0} references</span></header>
     <p className="measurement-copy">Reading event detail applies current authorization and scope. Message bodies are normalized; originals require audit permission in the Log explorer.</p>
-    <button className="button secondary" disabled={busy || !anomaly.event_ids?.length} onClick={load}>Read supporting events</button>
+    <button className="button secondary" disabled={busy || loading || !anomaly.event_ids?.length} onClick={load}>Read supporting events</button>
+    {loading && <p role="status">Reading authorized supporting events…</p>}
     {error && <p className="error-banner" role="alert">{error}</p>}
     {events.items.map(item => <article className="log-record" key={item.event_id}><header><h3>{dateLabel(item.timestamp, true)}</h3><span className="log-status">{item.severity}</span></header><p>{dateLabel(item.timestamp, true)} · {item.hostname} · <code>{item.event_id}</code></p><pre className="log-event-message table-scroll" tabIndex={0} role="region" aria-label="Supporting event message">{item.message}</pre></article>)}
     {canWrite && <div className="log-actions">

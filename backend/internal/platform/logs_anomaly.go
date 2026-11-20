@@ -283,10 +283,15 @@ func (s *Server) anomalyFeedback(w http.ResponseWriter, r *http.Request) {
 		problem(w, 400, "invalid_feedback", "note exceeds 2048 characters")
 		return
 	}
+	expected, err := logVersion(r)
+	if err != nil {
+		problem(w, 428, "version_required", "Supply If-Match with the current anomaly version.")
+		return
+	}
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
 	var record Object
-	err := s.Store.With(ctx, m.ID, func(t *Tx) error {
+	err = s.Store.With(ctx, m.ID, func(t *Tx) error {
 		current, err := t.sharedViewMembership(r.Context(), p, false)
 		if err != nil || !allowed(current, "write") {
 			return ErrNotFound
@@ -295,7 +300,9 @@ func (s *Server) anomalyFeedback(w http.ResponseWriter, r *http.Request) {
 		if err != nil || !visible(current, record) {
 			return ErrNotFound
 		}
-		expected := Num(record, "version")
+		if Num(record, "version") != expected {
+			return ErrConflict
+		}
 		record["feedback"], record["feedback_by"], record["feedback_at"], record["feedback_note"] = feedback, p.ID, Stamp(t.now), note
 		// Feedback is advisory for baselines: it never retrains automatically.
 		record["retrain_suggested"] = feedback == "false_positive" || feedback == "expected_behavior"
@@ -329,10 +336,21 @@ func (s *Server) anomalyInvestigate(w http.ResponseWriter, r *http.Request) {
 		problem(w, 400, "invalid_investigation", "note exceeds 4096 characters")
 		return
 	}
+	for field := range body {
+		if field != "note" {
+			problem(w, 400, "invalid_investigation", "unknown field "+field)
+			return
+		}
+	}
+	expected, err := logVersion(r)
+	if err != nil {
+		problem(w, 428, "version_required", "Supply If-Match with the current anomaly version.")
+		return
+	}
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
 	var investigation Object
-	err := s.Store.With(ctx, m.ID, func(t *Tx) error {
+	err = s.Store.With(ctx, m.ID, func(t *Tx) error {
 		current, err := t.sharedViewMembership(r.Context(), p, false)
 		if err != nil || !allowed(current, "write") {
 			return ErrNotFound
@@ -341,7 +359,13 @@ func (s *Server) anomalyInvestigate(w http.ResponseWriter, r *http.Request) {
 		if err != nil || !visible(current, record) {
 			return ErrNotFound
 		}
-		expected := Num(record, "version")
+		if Num(record, "version") != expected {
+			return ErrConflict
+		}
+		if id := Str(record, "investigation_id"); id != "" {
+			investigation, err = t.logGet(ctx, "investigation", id)
+			return err
+		}
 		eventIDs := []string{}
 		if raw, okn := record["event_ids"]; okn {
 			_ = json.Unmarshal(Marshal(raw), &eventIDs)
@@ -408,10 +432,19 @@ func (s *Server) retrainBaseline(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	if !anomalyMutationAllowed(m) {
+		problem(w, 403, "insufficient_role", "Retraining requires administrator or lead permission.")
+		return
+	}
+	expected, err := logVersion(r)
+	if err != nil {
+		problem(w, 428, "version_required", "Supply If-Match with the current baseline version.")
+		return
+	}
 	ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
 	defer cancel()
 	var record Object
-	err := s.Store.With(ctx, m.ID, func(t *Tx) error {
+	err = s.Store.With(ctx, m.ID, func(t *Tx) error {
 		current, err := t.sharedViewMembership(r.Context(), p, false)
 		if err != nil || !allowed(current, "configure") {
 			return ErrNotFound
@@ -420,7 +453,10 @@ func (s *Server) retrainBaseline(w http.ResponseWriter, r *http.Request) {
 		if err != nil || !visible(current, record) {
 			return ErrNotFound
 		}
-		expected := Num(record, "version")
+		if Num(record, "version") != expected {
+			return ErrConflict
+		}
+		priorDefinition := Clone(detectorDefinitionFrom(record["definition"]))
 		// Retraining discards the learned series so the detector re-learns from
 		// new complete windows; nothing is carried over silently.
 		reset := logintel.Baseline{Key: Str(record, "key"), State: logintel.StateLearning, TrainedAt: t.now, Superseded: true}
@@ -433,7 +469,7 @@ func (s *Server) retrainBaseline(w http.ResponseWriter, r *http.Request) {
 		if err := t.logPut(ctx, "baseline", record, expected); err != nil {
 			return err
 		}
-		return t.Audit(ctx, p.ID, "logs.baseline.retrain", Str(record, "id"), Object{"key": Str(record, "key")})
+		return t.Audit(ctx, p.ID, "logs.baseline.retrain", Str(record, "id"), Object{"key": Str(record, "key"), "previous_version": expected, "previous_baseline": priorDefinition})
 	})
 	if err != nil {
 		failure(w, err)
@@ -499,6 +535,9 @@ func (s *Server) createDetector(w http.ResponseWriter, r *http.Request) {
 			return ErrNotFound
 		}
 		record = NewObject(t.now, Object{"site": Str(body, "site"), "owner_id": p.ID, "created_by": p.ID, "state": "disabled"})
+		if !visible(current, record) {
+			return ErrNotFound
+		}
 		cfg.ID = Str(record, "id")
 		record["definition"] = detectorDefinition(cfg)
 		if err := t.logPut(ctx, "detector_config", record, 0); err != nil {
@@ -540,6 +579,14 @@ func (s *Server) decodeDetectorBody(w http.ResponseWriter, r *http.Request) (log
 		if !allowedFields[key] {
 			problem(w, 400, "invalid_detector", "unknown detector field "+key)
 			return logintel.Config{}, nil, false
+		}
+	}
+	for _, field := range []string{"site", "state"} {
+		if value, exists := body[field]; exists {
+			if _, ok := value.(string); !ok || len(StringOf(value)) > 256 {
+				problem(w, 400, "invalid_detector", field+" must be a bounded string")
+				return logintel.Config{}, nil, false
+			}
 		}
 	}
 	var cfg logintel.Config
@@ -639,8 +686,11 @@ func (s *Server) updateDetector(w http.ResponseWriter, r *http.Request) {
 		}
 		record["definition"] = detectorDefinition(cfg)
 		record["state"] = state
-		if site := Str(body, "site"); site != "" {
+		if site, exists := body["site"]; exists {
 			record["site"] = site
+		}
+		if !visible(current, record) {
+			return ErrNotFound
 		}
 		if err := t.logPut(ctx, "detector_config", record, expected); err != nil {
 			return err
@@ -696,7 +746,13 @@ func (s *Server) evaluateDetectors(w http.ResponseWriter, r *http.Request) {
 		failure(w, err)
 		return
 	}
-	stats, err := s.RunAnomalyCycle(ctx, m.ID)
+	stats, err := s.runAnomalyCycle(ctx, m.ID, func(t *Tx) (Membership, error) {
+		current, err := t.sharedViewMembership(context.WithoutCancel(ctx), p, false)
+		if err != nil || !allowed(current, "configure") || !anomalyMutationAllowed(current) {
+			return Membership{}, ErrNotFound
+		}
+		return current, nil
+	})
 	if err != nil {
 		failure(w, err)
 		return

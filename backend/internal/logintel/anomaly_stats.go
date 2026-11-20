@@ -22,12 +22,12 @@ const ModelVersion = "anomaly-stats-v1"
 
 // Detector types.
 const (
-	TypeVolume     = "volume"
-	TypeFrequency  = "frequency"
-	TypeNovelty    = "novelty"
+	TypeVolume      = "volume"
+	TypeFrequency   = "frequency"
+	TypeNovelty     = "novelty"
 	TypeStatistical = "statistical"
-	TypeBehavioral = "behavioral"
-	TypeSequence   = "sequence"
+	TypeBehavioral  = "behavioral"
+	TypeSequence    = "sequence"
 )
 
 // Baseline states.
@@ -48,18 +48,18 @@ const (
 
 // Config configures one detector instance. All fields are bounded by Validate.
 type Config struct {
-	ID               string   `json:"id"`
-	Type             string   `json:"type"`
-	Name             string   `json:"name"`
-	GroupBy          []string `json:"group_by"` // e.g. hostname, source_id, event_category, service
-	WindowSeconds    int      `json:"window_seconds"`
-	Threshold        float64  `json:"threshold"` // robust-z / deviation threshold
-	MinSamples       int      `json:"min_samples"`
-	LearningSeconds  int      `json:"learning_seconds"`
-	Enabled          bool     `json:"enabled"`
-	Severity         string   `json:"severity"`
-	CooldownSeconds  int      `json:"cooldown_seconds"`
-	ExcludeTemplates []string       `json:"exclude_templates,omitempty"`
+	ID               string                `json:"id"`
+	Type             string                `json:"type"`
+	Name             string                `json:"name"`
+	GroupBy          []string              `json:"group_by"` // e.g. hostname, source_id, event_category, service
+	WindowSeconds    int                   `json:"window_seconds"`
+	Threshold        float64               `json:"threshold"` // robust-z / deviation threshold
+	MinSamples       int                   `json:"min_samples"`
+	LearningSeconds  int                   `json:"learning_seconds"`
+	Enabled          bool                  `json:"enabled"`
+	Severity         string                `json:"severity"`
+	CooldownSeconds  int                   `json:"cooldown_seconds"`
+	ExcludeTemplates []string              `json:"exclude_templates,omitempty"`
 	Sequences        []AnomalySequenceSpec `json:"sequences,omitempty"`
 }
 
@@ -119,21 +119,22 @@ func (c Config) Validate() error {
 
 // Baseline is a persisted per-group statistical baseline.
 type Baseline struct {
-	Key            string    `json:"key"`
-	GroupValues    map[string]string `json:"group_values"`
-	Median         float64   `json:"median"`
-	MAD            float64   `json:"mad"`
-	Mean           float64   `json:"mean"`
-	StdDev         float64   `json:"stddev"`
-	EWMA           float64   `json:"ewma"`
-	CUSUMPos       float64   `json:"cusum_pos"`
-	CUSUMNeg       float64   `json:"cusum_neg"`
-	SampleCount    int       `json:"sample_count"`
-	State          string    `json:"state"`
-	Version        int       `json:"version"`
-	TrainedAt      time.Time `json:"trained_at"`
-	ExpiresAt      time.Time `json:"expires_at"`
-	HourOfDayMedian map[int]float64 `json:"hour_of_day_median,omitempty"`
+	Site            string            `json:"site,omitempty"`
+	Key             string            `json:"key"`
+	GroupValues     map[string]string `json:"group_values"`
+	Median          float64           `json:"median"`
+	MAD             float64           `json:"mad"`
+	Mean            float64           `json:"mean"`
+	StdDev          float64           `json:"stddev"`
+	EWMA            float64           `json:"ewma"`
+	CUSUMPos        float64           `json:"cusum_pos"`
+	CUSUMNeg        float64           `json:"cusum_neg"`
+	SampleCount     int               `json:"sample_count"`
+	State           string            `json:"state"`
+	Version         int               `json:"version"`
+	TrainedAt       time.Time         `json:"trained_at"`
+	ExpiresAt       time.Time         `json:"expires_at"`
+	HourOfDayMedian map[int]float64   `json:"hour_of_day_median,omitempty"`
 	// BucketSeconds records the aggregation window the statistics describe.
 	BucketSeconds int `json:"bucket_seconds"`
 	// Series holds the retained per-bucket counts that produced these
@@ -151,32 +152,33 @@ type Baseline struct {
 
 // Anomaly is one explainable detection.
 type Anomaly struct {
-	ID               string    `json:"id"`
-	DetectorID       string    `json:"detector_id"`
-	Type             string    `json:"type"`
-	Description      string    `json:"description"`
-	AssetID          string    `json:"asset_id,omitempty"`
-	Hostname         string    `json:"hostname,omitempty"`
-	SourceID         string    `json:"source_id,omitempty"`
-	GroupKey         string    `json:"group_key"`
-	GroupValues      map[string]string `json:"group_values"`
-	WindowStart      time.Time `json:"window_start"`
-	WindowEnd        time.Time `json:"window_end"`
-	ExpectedBaseline float64   `json:"expected_baseline"`
-	ObservedValue    float64   `json:"observed_value"`
-	DeviationScore   float64   `json:"deviation_score"`
-	Confidence       float64   `json:"confidence"`
-	Severity         string    `json:"severity"`
-	Explanation      string    `json:"explanation"`
+	Site             string             `json:"site,omitempty"`
+	ID               string             `json:"id"`
+	DetectorID       string             `json:"detector_id"`
+	Type             string             `json:"type"`
+	Description      string             `json:"description"`
+	AssetID          string             `json:"asset_id,omitempty"`
+	Hostname         string             `json:"hostname,omitempty"`
+	SourceID         string             `json:"source_id,omitempty"`
+	GroupKey         string             `json:"group_key"`
+	GroupValues      map[string]string  `json:"group_values"`
+	WindowStart      time.Time          `json:"window_start"`
+	WindowEnd        time.Time          `json:"window_end"`
+	ExpectedBaseline float64            `json:"expected_baseline"`
+	ObservedValue    float64            `json:"observed_value"`
+	DeviationScore   float64            `json:"deviation_score"`
+	Confidence       float64            `json:"confidence"`
+	Severity         string             `json:"severity"`
+	Explanation      string             `json:"explanation"`
 	ScoreBreakdown   map[string]float64 `json:"score_breakdown"`
-	EventIDs         []string  `json:"event_ids"`
-	ModelVersion     string    `json:"model_version"`
-	DetectedAt       time.Time `json:"detected_at"`
-	BaselineState    string    `json:"baseline_state"`
-	AnomalyScore     float64   `json:"anomaly_score"`
-	DetectionMethod  string    `json:"detection_method"`
-	TemplateID       string    `json:"template_id,omitempty"`
-	Template         string    `json:"template,omitempty"`
+	EventIDs         []string           `json:"event_ids"`
+	ModelVersion     string             `json:"model_version"`
+	DetectedAt       time.Time          `json:"detected_at"`
+	BaselineState    string             `json:"baseline_state"`
+	AnomalyScore     float64            `json:"anomaly_score"`
+	DetectionMethod  string             `json:"detection_method"`
+	TemplateID       string             `json:"template_id,omitempty"`
+	Template         string             `json:"template,omitempty"`
 }
 
 // --- Statistics (pure, deterministic) ---
@@ -387,14 +389,14 @@ func GroupKey(groupBy []string, fields map[string]string) string {
 // are semantically linked (same asset or user or source IP). It does NOT
 // merge unrelated events merely for temporal proximity.
 type Investigation struct {
-	ID             string    `json:"id"`
-	AnomalyIDs     []string  `json:"anomaly_ids"`
-	Assets         []string  `json:"assets"`
-	Users          []string  `json:"users"`
-	WindowStart    time.Time `json:"window_start"`
-	WindowEnd      time.Time `json:"window_end"`
-	Rationale      string    `json:"rationale"`
-	DetectedAt     time.Time `json:"detected_at"`
+	ID          string    `json:"id"`
+	AnomalyIDs  []string  `json:"anomaly_ids"`
+	Assets      []string  `json:"assets"`
+	Users       []string  `json:"users"`
+	WindowStart time.Time `json:"window_start"`
+	WindowEnd   time.Time `json:"window_end"`
+	Rationale   string    `json:"rationale"`
+	DetectedAt  time.Time `json:"detected_at"`
 }
 
 func Correlate(anomalies []Anomaly) []Investigation {
