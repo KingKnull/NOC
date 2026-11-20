@@ -35,7 +35,7 @@ func (s *Server) registerDiscoveryRoutes() {
 // records workflow: native discovery, the approved SNMP workflow and link
 // claims (ADR-044).
 func discoveryTable(table string) bool {
-	return table == "discovery_plans" || table == "discovery_runs" || table == "snmp_plans" || table == "snmp_runs" || table == "link_claims" || table == "interface_entities" || table == "vlan_entities" || table == "osquery_packs" || table == "osquery_hosts" || table == "osquery_runs" || table == "zeek_sensors" || table == "zeek_runs" || table == "zeek_observations" || table == "osquery_agent_keys" || table == "osquery_agent_receipts"
+	return table == "discovery_plans" || table == "discovery_runs" || table == "snmp_plans" || table == "snmp_runs" || table == "link_claims" || table == "interface_entities" || table == "vlan_entities" || table == "osquery_packs" || table == "osquery_hosts" || table == "osquery_runs" || table == "zeek_sensors" || table == "zeek_runs" || table == "zeek_observations" || table == "osquery_agent_keys" || table == "osquery_agent_receipts" || table == "zeek_sensor_keys" || table == "zeek_sensor_receipts"
 }
 
 func (t *Tx) discoveryGet(ctx context.Context, table, id string) (Object, error) {

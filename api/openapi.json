@@ -25290,6 +25290,275 @@
         }
       }
     },
+    "/api/v1/workspaces/{ws}/zeek/sensor-keys": {
+      "get": {
+        "operationId": "listZeekSensorKeys",
+        "summary": "Enrolled sensor keys",
+        "description": "Current read authority lists enrolled and retired sensor keys without returning the public key itself: listing a key is not an operation that needs it, and returning it would put every enrolled identity in one response. A key is enrolled or retired for a stated reason, never both and never deleted.",
+        "tags": [
+          "network-metadata"
+        ],
+        "parameters": [
+          {
+            "name": "ws",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "sensor_key",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_.:-]{1,120}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Enrolled sensor keys",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ZeekSensorKeyList"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        }
+      },
+      "post": {
+        "operationId": "createZeekSensorKey",
+        "summary": "Enroll the public key of one sensor",
+        "description": "Current engineer authority enrolls one Ed25519 public key for one already-enrolled sensor. A key never creates a sensor, one public key authorizes exactly one sensor, and a key id is never rebound to a different key. Only the public half is stored, so no database read can forge a capture. Required reason and Idempotency-Key; replay returns the retained key.",
+        "tags": [
+          "network-metadata"
+        ],
+        "parameters": [
+          {
+            "name": "ws",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Enroll the public key of one sensor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ZeekSensorKey"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{ws}/zeek/sensor-keys/{id}/retire": {
+      "post": {
+        "operationId": "retireZeekSensorKey",
+        "summary": "Retire one sensor key",
+        "description": "Current engineer authority retires one key with a reason. Retirement is terminal: a retired key cannot be re-enrolled, and the sensor cannot resume an old sequence through it. Retained receipts stay readable.",
+        "tags": [
+          "network-metadata"
+        ],
+        "parameters": [
+          {
+            "name": "ws",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Retire one sensor key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ZeekSensorKey"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{ws}/zeek/sensor-submissions": {
+      "get": {
+        "operationId": "listZeekSensorSubmissions",
+        "summary": "Accepted sensor submission stream",
+        "description": "Current read authority lists accepted sensor envelopes and, per sensor and key, the highest consumed sequence and every sequence missing below it. A gap means an accepted submission is missing: it is named, never closed by accepting the next number.",
+        "tags": [
+          "network-metadata"
+        ],
+        "parameters": [
+          {
+            "name": "ws",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "sensor_key",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_.:-]{1,120}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Accepted sensor submission stream",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ZeekSensorSubmissionList"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        }
+      },
+      "post": {
+        "operationId": "submitZeekSensorCapture",
+        "summary": "Submit one signed sensor capture",
+        "description": "Accepts one Ed25519 envelope from an enrolled sensor. Authentication is the signature, not a session: a sensor has no cookie and must never be given an operator credential, so the route resolves its own authority from TLS 1.3 at the edge plus the envelope. The signed fields carry the sensor's deployment and reviewed script-set revision and hash, and the capture must match that sensor's enrollment exactly, including every declared visibility path. Sequence must be exactly the next one (a gap is refused, never skipped) and the nonce must be unused workspace-wide. The run and its opening observation are retained in one transaction, so a receipt never outlives the evidence it describes. An osquery envelope is refused by domain, and plain HTTP is refused before any proof is evaluated. Required Idempotency-Key; replay of the same bytes returns the retained run.",
+        "tags": [
+          "network-metadata"
+        ],
+        "parameters": [
+          {
+            "name": "ws",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Submit one signed sensor capture",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ZeekRun"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        }
+      }
+    },
     "/api/v1/workspaces/{ws}/zeek/session-keys": {
       "get": {
         "operationId": "getZeekSessionKey",
@@ -39573,7 +39842,7 @@
             "format": "uuid"
           },
           "database_schema": {
-            "const": 41
+            "const": 42
           },
           "operation": {
             "enum": [
@@ -45177,6 +45446,242 @@
           "duration_ms": {
             "type": "integer",
             "minimum": 0
+          }
+        }
+      },
+      "ZeekSensorKey": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "workspace_id",
+          "version",
+          "schema_version",
+          "record_type",
+          "sensor_key",
+          "key_id",
+          "fingerprint",
+          "algorithm",
+          "state",
+          "reason",
+          "created_at",
+          "created_by"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "workspace_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "schema_version": {
+            "const": 1
+          },
+          "record_type": {
+            "const": "zeek_sensor_key"
+          },
+          "sensor_key": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_.:-]{1,120}$"
+          },
+          "key_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_.:-]{1,120}$"
+          },
+          "fingerprint": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "algorithm": {
+            "const": "ed25519"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "enrolled",
+              "retired"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "created_by": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "ZeekSensorKeyProposal": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "sensor_key",
+          "key_id",
+          "public_key",
+          "reason"
+        ],
+        "properties": {
+          "sensor_key": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_.:-]{1,120}$"
+          },
+          "key_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_.:-]{1,120}$"
+          },
+          "public_key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 88
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000
+          }
+        }
+      },
+      "ZeekSensorKeyList": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "items",
+          "count"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ZeekSensorKey"
+            }
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "ZeekSensorSubmission": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "sensor_key",
+          "key_id",
+          "sequence",
+          "nonce",
+          "deployment",
+          "script_hash",
+          "envelope_sha256",
+          "accepted_at",
+          "run_id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sensor_key": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_.:-]{1,120}$"
+          },
+          "key_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_.:-]{1,120}$"
+          },
+          "sequence": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "nonce": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{32}$"
+          },
+          "deployment": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_.:-]{1,120}$"
+          },
+          "script_hash": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "envelope_sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "accepted_at": {
+            "type": "string"
+          },
+          "run_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "ZeekSensorSubmissionList": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "items",
+          "count",
+          "streams"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ZeekSensorSubmission"
+            }
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "streams": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "stream",
+                "accepted",
+                "highest_sequence",
+                "missing_sequences"
+              ],
+              "properties": {
+                "stream": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 520
+                },
+                "accepted": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "highest_sequence": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "missing_sequences": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                }
+              }
+            }
           }
         }
       },
@@ -51024,7 +51529,8 @@
               38,
               39,
               40,
-              41
+              41,
+              42
             ]
           },
           "installation_id": {
@@ -51276,7 +51782,8 @@
               38,
               39,
               40,
-              41
+              41,
+              42
             ]
           },
           "installation_id": {
