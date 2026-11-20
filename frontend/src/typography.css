@@ -313,7 +313,7 @@ body:lang(ar), :lang(ar):is(p, label, button, input, textarea, select, small,
 .wallboard-panel h3 { font: var(--type-component-title); font-size: var(--font-size-wallboard-title); }
 .wallboard-count { font: var(--type-kpi); font-size: var(--font-size-wallboard-kpi); }
 .wallboard-record-heading strong { font-size: var(--font-size-lg); line-height: var(--line-height-data); }
-.wallboard-record-state { font-size: var(--font-size-wallboard-meta); }
+.wallboard-record-heading :is(.badge, .alert-dimensions) { font-size: var(--font-size-wallboard-meta); }
 .wallboard-records .wallboard-evidence { font-size: var(--font-size-wallboard-meta); }
 .wallboard-no-records, .wallboard-more { line-height: var(--line-height-ui); }
 .wallboard-more { font-size: var(--font-size-wallboard-meta); }

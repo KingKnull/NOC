@@ -18,7 +18,7 @@
 .command-v2 .command-counter-label { color: var(--subtle); text-transform: none; letter-spacing: var(--tracking-normal); }
 .command-v2 .command-counter small { color: var(--muted-fg); }
 .command-v2 .command-counter.health-healthy strong, .command-v2 .command-state.healthy { color: var(--status-ok-fg); }
-.command-v2 .command-counter.health-degraded strong, .command-v2 .command-state.degraded { color: var(--warning-fg); }
+.command-v2 .command-counter.health-degraded strong, .command-v2 .command-state.degraded { color: var(--high-fg); }
 .command-v2 .command-counter.health-critical strong, .command-v2 .command-state.critical, .command-v2 .command-state.unavailable, .command-v2 .command-counter.health-unavailable strong { color: var(--critical-fg); }
 .command-v2 .command-counter.health-unknown strong { color: var(--muted-fg); }
 .command-v2 .command-counter.health-coverage strong { color: var(--accent); }

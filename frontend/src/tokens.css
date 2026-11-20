@@ -69,10 +69,10 @@
   --critical-fg: #FCA5A5;
   --critical-bg: #351E2A;
   --critical-border: #EF4444;
-  --high: #F59E0B;
-  --high-fg: #FBBF24;
-  --high-bg: #36291F;
-  --high-border: #F59E0B;
+  --high: #FB923C;
+  --high-fg: #FDBA74;
+  --high-bg: #3B2619;
+  --high-border: #FB923C;
   --warning: #F59E0B;
   --warning-fg: #FBBF24;
   --warning-bg: #322D1D;
@@ -85,7 +85,7 @@
   --suppressed-fg: #C4B5FD;
   --suppressed-bg: #2A2440;
   --suppressed-border: #A78BFA;
-  --maintenance: var(--suppressed);
+  --maintenance: var(--info);
   --neutral-fg: var(--subtle);
   --neutral-bg: var(--surface-deep);
   --neutral-border: var(--border-strong);
@@ -140,7 +140,7 @@
   --chart-2: var(--info-fg);
   --chart-3: var(--warning);
   --chart-4: var(--suppressed);
-  --chart-5: var(--high);
+  --chart-5: #F59E0B;
 
   /* Obsidian Intelligence: base palette and accessible small-text variants. */
   --text-secondary: #94A3B8;
@@ -211,7 +211,7 @@
   --critical-bg: #fde6ea;
   --critical-border: #be5b6b;
   --high: #a14311;
-  --high-bg: #ffefe3;
+  --high-bg: #FFEDD5;
   --high-border: #b57442;
   --warning: #7e5207;
   --warning-bg: #fff3d6;
@@ -256,7 +256,7 @@
   --secondary-accent-fg: #0C665F;
   --status-ok-fg: #126944;
   --critical-fg: #B42338;
-  --high-fg: #A14311;
+  --high-fg: #9A3412;
   --warning-fg: #7E5207;
   --info-fg: #155B9E;
   --suppressed-fg: #6D419E;
@@ -288,7 +288,7 @@
   --border: var(--border-subtle);
   --accent-fg: var(--accent);
   --accent-border: var(--accent);
-  --maintenance: var(--suppressed);
+  --maintenance: var(--info);
   --neutral-fg: var(--subtle);
   --neutral-bg: var(--surface-deep);
   --neutral-border: var(--border-strong);
