@@ -194,8 +194,14 @@ jobs:
         run: |
           for f in /tmp/go-fast.json /tmp/go-platform.json; do
             [ -f "$f" ] || continue
-            # One annotation per failing test/subtest, with the first line of its
-            # output, so the name and reason are both visible on the PR.
+            # 1. One annotation per failing test and subtest, by name.
             jq -r 'select(.Action=="fail" and .Test!=null) | "::error title=\(.Test)::failed"' "$f" 2>/dev/null | head -40 || true
-            jq -r 'select(.Action=="output" and (.Output|test("^(\\s*)(--- FAIL|panic:|FAIL|DATA RACE)"))) | "::error title=go-test::\(.Output|gsub("\n";" ")|.[0:180])"' "$f" 2>/dev/null | head -40 || true
+            # 2. The assertion message of each failing test. `go test -json`
+            #    attributes message lines to the test that emitted them, so this
+            #    is what actually says why it failed: file, line and text.
+            #    A name alone is not actionable when job logs are unreadable.
+            jq -r 'select(.Action=="output" and .Test!=null and (.Output|test("_test\\.go:[0-9]+:|panic:|DATA RACE"))) | "::error title=\(.Test)::\(.Output|gsub("^\\s+|\\s+$";"")|.[0:220])"' "$f" 2>/dev/null | head -60 || true
+            # 3. Package-level result, so the failing package is obvious even
+            #    when every failing test above is a subtest.
+            jq -r 'select(.Action=="fail" and .Test==null and .Package!=null) | "::error title=\(.Package)::package failed"' "$f" 2>/dev/null | head -10 || true
           done
