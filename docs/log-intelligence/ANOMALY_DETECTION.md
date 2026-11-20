@@ -95,6 +95,13 @@ Every detector:
 * emits `StateLearning` / `StateInsufficientData` rather than a `ready`
   baseline when samples are insufficient (cold start is explicit).
 
+A configured sequence takes 1 to `MaxSequenceSteps` steps. A single step is
+valid and is not degenerate: `repeated service failure` is exactly that, with
+the repetition carried by the step's `min_count`. Validation originally required
+at least two steps, which made the built-in definitions unrepresentable -- they
+could not be round-tripped through `Validate()` at all. Ordering across steps
+only has meaning from two steps upward.
+
 ## 5. Explainable scoring
 
 `Score(deviation, rarity, criticality, threshold)` returns a 0–100 score and a

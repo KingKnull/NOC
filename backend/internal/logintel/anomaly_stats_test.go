@@ -94,8 +94,15 @@ func TestEWMAAndCUSUM(t *testing.T) {
 	if math.Abs(e-15) > 1e-9 {
 		t.Fatalf("ewma=%v", e)
 	}
+	// One observation above the mean charges the positive accumulator and
+	// leaves the negative one at its floor of zero.
 	p, n := CUSUMUpdate(0, 0, 20, 10, 1)
-	if p <= 0 || n >= 0 {
+	if math.Abs(p-9) > 1e-9 || n != 0 {
+		t.Fatalf("cusum pos=%v neg=%v", p, n)
+	}
+	// One observation below the mean is the mirror image.
+	p, n = CUSUMUpdate(0, 0, 0, 10, 1)
+	if p != 0 || math.Abs(n+9) > 1e-9 {
 		t.Fatalf("cusum pos=%v neg=%v", p, n)
 	}
 }
@@ -139,7 +146,8 @@ func TestBucketAlignmentIsAbsoluteAndMonotonic(t *testing.T) {
 	size := 5 * time.Minute
 	a := time.Date(2026, 6, 1, 12, 3, 0, 0, time.UTC)
 	// Same clock interval, different caller window: the bucket number must match.
-	if bucketOf(a, time.Time{}, size) != bucketOf(a.Add(2*time.Minute), time.Time{}, size) {
+	// 12:03 sits in the 12:00 bucket, so the second stamp must stay inside it.
+	if bucketOf(a, time.Time{}, size) != bucketOf(a.Add(-2*time.Minute), time.Time{}, size) {
 		t.Fatal("bucket identity depends on the caller window")
 	}
 	if bucketOf(a, time.Time{}, size) == bucketOf(a.Add(size), time.Time{}, size) {

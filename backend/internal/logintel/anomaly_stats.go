@@ -91,8 +91,11 @@ func (c Config) Validate() error {
 		if strings.TrimSpace(spec.Name) == "" || len(spec.Name) > 120 {
 			return fmt.Errorf("each sequence needs a name of at most 120 characters")
 		}
-		if len(spec.Steps) < 2 || len(spec.Steps) > MaxSequenceSteps {
-			return fmt.Errorf("sequence %q needs 2..%d steps", spec.Name, MaxSequenceSteps)
+		// A single step is a legitimate sequence: "repeated service failure"
+		// is one built-in definition whose step carries MinCount. Ordering
+		// across steps only matters when there are two or more.
+		if len(spec.Steps) < 1 || len(spec.Steps) > MaxSequenceSteps {
+			return fmt.Errorf("sequence %q needs 1..%d steps", spec.Name, MaxSequenceSteps)
 		}
 		if spec.MinOccurs < 1 || spec.MinOccurs > 1000 {
 			return fmt.Errorf("sequence %q min_occurrences must be 1..1000", spec.Name)

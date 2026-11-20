@@ -128,11 +128,14 @@ func TestFrequencyDetectorRepeatedFailures(t *testing.T) {
 func TestNoveltyDetectorNewTemplate(t *testing.T) {
 	now := time.Now().UTC()
 	from := now.Add(-30 * time.Minute)
-	known := []Event{{EventID: AnomalyID("k", "t", now.Add(-10*time.Minute)), Timestamp: now.Add(-10 * time.Minute),
+	// Both events must fall inside the detector window: an event older than
+	// WindowSeconds is counted as history and produces no recent template, so
+	// placing it outside would silently reduce the expectation to one.
+	known := []Event{{EventID: AnomalyID("k", "t", now.Add(-10*time.Minute)), Timestamp: now.Add(-10 * time.Second),
 		Hostname: "h", Application: "app", SourceType: "linux", Message: "worker started successfully", Severity: "info"}}
 	knownTemplate := TemplateID("linux", "app", Fingerprint("worker started successfully"))
 	prior := []TemplateStat{{ID: knownTemplate, Template: Fingerprint("worker started successfully"), Count: 500, LastSeen: now.Add(-time.Hour), FirstSeen: now.Add(-24 * time.Hour), State: "active"}}
-	novel := []Event{{EventID: AnomalyID("n", "t", now), Timestamp: now.Add(-time.Minute), Hostname: "h", Application: "app",
+	novel := []Event{{EventID: AnomalyID("n", "t", now), Timestamp: now.Add(-time.Second), Hostname: "h", Application: "app",
 		SourceType: "linux", Message: "kernel module bpf_probe loaded by unknown caller", Severity: "warning"}}
 	res, err := noveltyDetector{}.Detect(context.Background(), AnomalyInput{Config: baseConfig(TypeNovelty), Events: append(known, novel...), From: from, To: now, Now: now, Templates: prior})
 	if err != nil {
@@ -208,7 +211,9 @@ func TestSequenceDetectorFailureBurstThenSuccess(t *testing.T) {
 	now := time.Now().UTC()
 	events := []Event{}
 	at := now.Add(-20 * time.Minute)
-	for i := 0; i < 4; i++ {
+	// The built-in "auth failure burst then success" sequence requires five
+	// failures before the success (Steps[0].MinCount), not merely "a burst".
+	for i := 0; i < 5; i++ {
 		events = append(events, Event{EventID: AnomalyID("q", "f", at), Timestamp: at, Hostname: "bastion",
 			EventCategory: "authentication", EventAction: "ssh_login", EventOutcome: "failure", Message: "fixture"})
 		at = at.Add(time.Minute)
