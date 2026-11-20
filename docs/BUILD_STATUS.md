@@ -1,5 +1,7 @@
 # AETHER ATLAS implementation and verification status
 
+20 November 2026 — **Queue summary correctness (NOC-01 / NOC-02).** Frontend typecheck and Vite production build passed; 300 frontend tests passed, zero skipped, including six new rendered-component regressions for scoped totals, partial samples and uncertain evidence. No API, auth or schema changes. Browser and installed-workspace qualification not run.
+
 20 November 2026 (x) — RE-MEASURED THE BUDGET ON CURRENT MASTER. The 2488s figure
 the job split was designed around was measured before PRs #35, #39, #40, #42 and
 #43 landed, and those added ~1200 lines of test code. Since CI cannot run, I
