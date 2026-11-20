@@ -1,5 +1,20 @@
 # AETHER ATLAS implementation and verification status
 
+20 November 2026 — **Queue-first layout (NOC-08).** Complete actionable rows visible without scrolling, before → after:
+
+| Queue | 1280×720 | 1920×1080 |
+|---|---:|---:|
+| Command center | 0 → 1 | 3 → 3 |
+| Alerts | 0 → 1 | 0 → 3 |
+| Incidents | 0 → 2 | 0 → 7 |
+| Assets | 0 → 3 | 0 → 7 |
+| Services | 0 → 3 | 4 → 7 |
+| Connectors | 0 → 2 | 0 → 7 |
+
+Method: production build of base `0fbea1c` versus working tree; identical fixture, Chromium 153, expanded rail, default comfortable density, training banner visible, fonts loaded. `frontend/e2e/queue-fold.spec.ts` counts rows fully inside the vertical viewport and ancestor scroll regions, not partial rows. At 1280×720 the first command-center row ended at 768px before and 710px after; Alerts went from 1392px to 705px. Search, scoped status and first record control were also checked in the viewport. These are fixture geometry results, not a promise for arbitrarily long text, error banners or installed data.
+
+All 300 frontend tests, TypeScript and production build passed. Six targeted Chromium cases passed, including saved query restoration, search/sort/pagination, investigation keyboard/pointer resizing with scoped axe check, and compact log padding with a 44px minimum tested touch control. No backend or schema change.
+
 20 November 2026 — **Maintenance cancellation review (NOC-07).** TypeScript/production build and all 300 frontend tests passed. Seven production-bundle Chromium maintenance tests passed with fixture data, including one versioned cancellation after explicit confirmation, no dispatch on dismissal, and no success after HTTP 412/403. No backend, migration or dependency change; no live maintenance window cancelled.
 
 20 November 2026 — **Runbook library (NOC-06).** All 300 frontend tests passed, TypeScript and production build passed, and three targeted Chromium tests passed with fixture API responses. Runbook 201 opened on page two with its version; both closing the dialog and browser Back restored the card focus, page and search. A delayed or denied read was not rendered as an empty library. No backend, dependency or schema changes; no installed-data qualification.

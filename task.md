@@ -1,5 +1,11 @@
 # AETHER ATLAS — project task status
 
+## Queue-first operational layout (NOC-08) — 20 November 2026
+
+- Implementation: `IMPLEMENTED` — `frontend/src/App.tsx`, `QueueSummary.tsx` and `console-usability.css` put the scoped summary, queue filters/search and actionable rows before supporting panels and preferences. Existing deadlines, summary provenance, rule evidence and management actions remain available. Log panel spacing follows the density preference.
+- Verification: `PASSED` — see the measured per-route table in `docs/BUILD_STATUS.md`. Production bundles of base `0fbea1c` and the working tree were measured with the same `frontend/e2e/queue-fold.spec.ts` fixture. Frontend suite: 300 passed, zero skipped; TypeScript/production build passed; six targeted Chromium cases passed (geometry, saved views, keyboard/pointer investigation and coarse-pointer log density).
+- Qualification: `UNQUALIFIED` — CSS viewport measurements on fixture data in Chromium, not installed-workspace performance or cross-browser qualification. Blocker: `NONE`. Next: NOC-09, distinguish severity, lifecycle and routing encodings without conflating unknown evidence with warning.
+
 ## Maintenance — review before cancellation (NOC-07) — 20 November 2026
 
 - Implementation: `IMPLEMENTED` — `frontend/src/MaintenanceCancellation.tsx` and `InvestigationDetail.tsx` separate opening a review from dispatch. Operators see the scoped window and asset IDs, site, state, version, absolute UTC interval and future-routing effect. A change of record version discards the review; confirmation uses the existing CSRF/version-checked action. On-call and paging route cancellation are unchanged.
