@@ -447,9 +447,9 @@ td.numeric-value { font: var(--type-code); font-variant-numeric: tabular-nums; f
 .scope-pill, .login-capabilities > span, .investigation-shortcuts > span,
 .page-subtitle { font: var(--type-secondary); }
 .nav-group-label, .queue-tools-label { font: var(--type-metadata); }
-.command-age, .quantity, .count-tag, .nav-count, .command-signal-count, .command-posture-legend b { font: var(--type-code); font-size: var(--font-size-xs); }
-.mode-tab, .active-filter-label, .filter-chip, .filter-reset-link, .command-posture-legend, .command-counter-label { font: var(--type-secondary); }
-.mode-tab.active, .filter-chip { font: var(--type-body-emphasized); font-size: var(--font-size-sm); }
+.command-age, .quantity, .count-tag, .nav-count, .command-signal-count, .command-posture-legend b, .detail-version-pill, .topology-graph-controls output { font: var(--type-code); font-size: var(--font-size-xs); }
+.mode-tab, .active-filter-label, .filter-chip, .filter-reset-link, .command-posture-legend, .command-counter-label, .detail-copy-id, .palette-current-pill { font: var(--type-secondary); }
+.mode-tab.active, .filter-chip, .fleet-tabs button[aria-current="page"], .log-tabs button.active { font: var(--type-body-emphasized); font-size: var(--font-size-sm); }
 .stat-card-action { font: inherit; }
 
 
