@@ -1,5 +1,78 @@
 # AETHER ATLAS implementation and verification status
 
+20 November 2026 (u) — THE SPLIT REVEALED THREE PRE-EXISTING DEFECTS. Splitting
+the Go suite into its own job made steps run that had never completed before, and
+those steps were hiding real problems. Each was fixed on evidence, not on a
+rerun.
+
+*My own regression first*: the new `backend` job dropped things the old job had
+built in earlier steps. `console_live_test.go` needs `frontend/dist/index.html`,
+`NOC_NODE` and Chromium; with `NOC_TEST_CONSOLE_LIVE` still set, their absence
+turned silently-skipped tests into hard failures. The job now installs Node, the
+console dependencies and Playwright's Chromium, exports `NOC_CHROME_BIN`, and
+asserts `test -f dist/index.html` so a missing bundle fails at the build step
+instead of inside a Go test 20 minutes later.
+
+*A genuinely flaky test*: `TestRuntimeDatabaseAdmissionRoleReachabilityAndPooledIsolation`
+failed on a different set of subtests on every run — three different sets in five
+consecutive runs locally, while CI failed on `pg_read_server_files` alone. A test
+that fails differently each time is not testing what it claims. Measured cause:
+`pg_stat_activity` keeps a backend visible for **0.3–7ms** after its client socket
+closes, and the helper counted matching sessions immediately after closing the
+pool, so whichever subtest lost that race failed. It now polls to a 5s deadline.
+The guarantee is unchanged and provably not vacuous: a deliberately leaked
+runtime-role connection still fails with `admission left 1 runtime connection(s)`.
+
+*An oracle that could not fail*: the `replacement` subtest in
+`test_collector_wal_export.py` unlinked the segment and rewrote identical bytes,
+which is only detectable if the inode changes — and this filesystem reuses the
+freed inode, leaving all seven `identity()` fields identical. The assertion was
+right to fail; loosening it would have hidden a real gap. The test now holds the
+original open across the unlink, pinning the old inode: measured `557366 -> 557367`
+pinned versus `557366 -> 557366` unpinned. Full suite now **447 tests, OK**,
+previously 2 failures.
+
+**An important process note:** job logs were unreadable for this entire session.
+`gh api .../jobs/<id>/logs` and `gh run view --log-failed` both fail against the
+`productionresultssa*.blob.core.windows.net` store, so failures could be detected
+but not named. The workflow now converts `go test -json` output into **annotations**
+carrying each failing test's assertion message; annotations are readable through
+the API even when the log blob is not. That is what identified
+`pg_read_server_files` and the three console/admission failures above.
+
+20 November 2026 (t) — CI VERDICT RESTORED: `verify` has never passed, and the
+reason was arithmetic rather than code. The backend step was
+`go test -race ./... -count=1 -timeout=25m` inside a 45-minute job that also ran
+install, frontend checks, vet, build, console tests, Python integration and browser
+workflows. I measured the suite instead of guessing: on a 2-core runner,
+`go test -race ./internal/platform` alone takes **2488s (41.5 minutes)** and
+**passes** — no data race, no failing test beyond the four known PG-version
+environmental ones. Everything else in the repository finishes in about **60
+seconds** under `-race`. So the step needed ~52 minutes of wall clock inside a
+45-minute job with a 25-minute per-run budget: it could not succeed on any tree,
+which is exactly what the run history showed (master `3a79b53` failed at the same
+step in 28m51s; the same commit an hour earlier failed in 3m13s at a different
+step). My earlier suggestion to raise `-timeout` to 40m would **not** have worked,
+because the job's own cap is lower than the requirement.
+
+The cause of the 41 minutes is one test, not a hang. `deliveryHistory` retires a
+full delivery snapshot per revision, so reaching the 64-revision bound is
+inherently quadratic: measured, each snapshot is a fixed 3437 bytes and the record
+grows 3639 bytes per row, so per-approval cost climbs from ~94ms to ~598ms by the
+eighth revision and the test costs **428s** under `-race`. That is the price of
+actually preserving 64 retired snapshots — it is a property of the guarantee, not
+a defect to optimise away, so the fix is to give it a budget, not to shrink the
+test.
+
+`verify` is now two jobs: the existing one (frontend, vet, build, console, Python,
+browser, register gate) and a dedicated `backend` job with a 75-minute budget and
+its own disposable PostgreSQL. The Go suite is split into `internal/platform` and
+everything else so a failure points at one half. Coverage is provably unchanged:
+the two package lists were diffed against `go list ./...` and are identical — no
+package skipped, none run twice. `NOC_TEST_GPG` and `NOC_TEST_CONSOLE_LIVE` were
+carried into the new job deliberately, because dropping them would have silently
+skipped live recovery and console coverage rather than failing.
+
 20 November 2026 — UI-LOG-011: existing React/Vite Log Intelligence explorer
 refined around compact status, 24/16/13/12 type, two-line path-safe previews and
 accessible expansion, truthful combined totals/parse state, grouped paging,
