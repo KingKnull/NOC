@@ -134,6 +134,29 @@ class CommitEvidence(unittest.TestCase):
         self.reject(edit)
         self.reject(lambda s: edit(s, True))
 
+    def test_float_clocks_do_not_qualify_as_integer_evidence(self):
+        # Python compares an exactly representable float equal to an integer;
+        # neither the ns collector payload nor the ms export permits that type.
+        def change(stages, key):
+            cycle = stages[3]['detail']['cycles'][0]
+            if key == 'batch_json':
+                batch = json.loads(cycle[key])
+                batch['metrics'][0]['timestamp'] = float(batch['metrics'][0]['timestamp'])
+                raw = json.dumps(batch)
+                cycle.update(batch_json=raw, batch_sha256=LOOP.sha(raw), replay_batch_sha256=LOOP.sha(raw))
+                # Exercise the original-body oracle directly, not admission byte cost.
+                return RUNNER.original_samples(cycle, stages[2]['detail'])
+            rows = [json.loads(line) for line in cycle[key + '_export'].splitlines()]
+            rows[0]['timestamps'][0] = float(rows[0]['timestamps'][0])
+            raw = '\n'.join(map(json.dumps, rows))
+            cycle[key + '_export'] = raw
+            cycle[key + '_sha256'] = LOOP.sha(raw)
+            RUNNER.stored_samples(cycle, key, RUNNER.original_samples(cycle, stages[2]['detail']))
+
+        for key in ('batch_json', 'store_before_retry', 'store_after_retry'):
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                change(fixture()[0], key)
+
     def test_incomplete_snapshot_or_unreaped_process_rejected(self):
         self.reject(lambda s: s[3]['detail']['cycles'][0]['workspace_tables'].remove('observation_receipts'))
         self.reject(lambda s: s[3]['detail']['cycles'][0].update(duplicate_domain_sha256=LOOP.sha('changed')))
