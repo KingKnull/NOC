@@ -1,5 +1,16 @@
 # AETHER ATLAS — project task status
 
+## UI-LOG-011 — Log explorer visual refinement — 20 November 2026
+
+| Field | Current record |
+| --- | --- |
+| Implementation | `IMPLEMENTED` — dark/teal React explorer typography, compact status/navigation, single truthful result summary, conditional parse chip, path-safe two-line log/value previews and complete expansion, grouped paging, one-line source/host, full-width histogram, neutral controls, severity tints and keyboard focus. Existing queries, data, permissions, streaming and custody workflows remain. |
+| Verification | `PASSED` — TypeScript/production build, 290 frontend cases/zero skips, 38 production-build Chrome browser cases/zero skips, 21 local font/typography/packaging checks and diff check. Earlier failed attempts retained; all claims are scoped to local frontend/fixtures. |
+| Qualification | `UNQUALIFIED` — no new installed-data or production qualification; representative human operator acceptance was not run. |
+| Blocker | `NONE` for this authorized visual refinement. |
+| Evidence | [Report](docs/reports/LOG-EXPLORER-REFINEMENT.md), [plan](docs/plans/LOG-EXPLORER-REFINEMENT.md), [final source/results/captures](artifacts/verification/log-explorer-20261120/summary.json); Node 24.16.0 / Chrome 157.0.8103.78 / disposable preview 9361. Shared changes and concurrent HEAD advancement preserved. No backend/schema/migration/dependency/deployment change. |
+| Next action | Independently review the refined explorer with representative permitted installed logs when authorized; unrelated roadmap work is not activated. |
+
 ## TEL-021 — duplicate, delayed and out-of-order telemetry — 17 November 2026
 
 | Field | Current record |

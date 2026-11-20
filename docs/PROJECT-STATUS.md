@@ -2,6 +2,14 @@
 
 Updated: 20 November 2026. This is a navigation and continuity index, not a second implementation registry or a production certification. Read current source and the evidence relevant to the active task; historical summaries can lag ongoing development.
 
+20 November explorer: [Log Intelligence refinement](reports/LOG-EXPLORER-REFINEMENT.md)
+is IMPLEMENTED/PASSED for the existing React/Vite visual scope. Type/build,
+290 frontend cases, 38 production-build browser cases and local font/typography
+checks pass; installed/production remains UNQUALIFIED. Compact status, readable
+path-safe previews, complete expansion, truthful totals/parse states and table/chart
+polish preserve operational workflows. Next: separately authorized representative
+installed-data operator acceptance; see UI-LOG-011 in [task.md](../task.md).
+
 20 November local Sentinel: [expanded host-log activation](reports/LOCAL-HOST-LOGS-20261120.md)
 keeps all25 discovered current host files plus API/whole live journal enabled.
 Protected access now passes; all six installer files reached capture checkpoints,

@@ -9,7 +9,7 @@
 .log-operator-status .connection-state .status-dot { background: currentColor; box-shadow: none; }
 .log-operator-status .operator-clock { padding: 4px 0; border: 0; background: transparent; }
 .log-operator-status .oncall-status { padding: 0; border: 0; background: transparent; }
-.log-update-controls .log-checkbox { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; color: var(--muted-fg); }
+.log-update-controls .log-checkbox { display: inline-flex; flex-direction: row; align-items: center; gap: 6px; white-space: nowrap; color: var(--muted-fg); }
 .log-update-controls input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; margin: 0; min-height: 16px; }
 .log-update-controls .log-runtime-status:empty { display: none; }
 .log-intelligence { gap: 16px; }
@@ -36,7 +36,7 @@
 .log-intelligence .log-result-scope { margin-block: -8px 0; color: var(--muted-fg); }
 .log-intelligence .log-parsing-chip { justify-self: start; display: inline-flex; align-items: center; border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; color: var(--subtle); background: var(--surface); }
 .log-intelligence .log-field-availability h2 { margin-bottom: 12px; }
-.log-intelligence .log-query-histogram { margin: 0; padding-block: 16px; }
+.log-intelligence .log-query-histogram { margin: 0; }
 .log-intelligence .log-query-histogram h2 { margin: 0; }
 .log-intelligence .log-query-histogram svg { height: 100px; margin-top: 12px; fill: var(--subtle); }
 .log-intelligence .histogram-grid { stroke: var(--border); stroke-opacity: .45; stroke-width: 1; vector-effect: non-scaling-stroke; pointer-events: none; }
@@ -68,8 +68,8 @@
 .log-intelligence .log-events-table td[data-field=message] { min-width: 200px; max-width: none; }
 .log-intelligence .log-events-table td { overflow-wrap: normal; word-break: normal; }
 .log-intelligence .log-events-table th { text-transform: none; letter-spacing: normal; color: var(--muted-fg); }
-.log-intelligence .log-events-table tr[data-severity=error], .log-intelligence .log-events-table tr[data-severity=critical], .log-intelligence .log-events-table tr[data-severity=alert], .log-intelligence .log-events-table tr[data-severity=emergency] { background: rgba(239, 68, 68, .04); }
-.log-intelligence .log-events-table tr[data-severity=warning] { background: rgba(234, 179, 8, .04); }
+.log-intelligence .log-events-table tr[data-severity=error], .log-intelligence .log-events-table tr[data-severity=critical], .log-intelligence .log-events-table tr[data-severity=alert], .log-intelligence .log-events-table tr[data-severity=emergency] { background: var(--log-error-row); }
+.log-intelligence .log-events-table tr[data-severity=warning] { background: var(--log-warning-row); }
 .log-intelligence .log-events-table tbody tr:hover td, .log-intelligence .log-events-table tbody tr:focus-within td { background: color-mix(in srgb, var(--subtle) 5%, transparent); }
 .log-intelligence .log-message-button { overflow-wrap: normal; word-break: normal; }
 .log-intelligence .log-message-preview { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; white-space: pre-wrap; }
@@ -84,3 +84,10 @@
 .log-intelligence .log-notice { border-inline-start-color: var(--border-strong); }
 @media(max-width:1100px) { .log-intelligence .log-field-workspace { grid-template-columns: 224px minmax(0,1fr); } }
 @media(max-width:760px) { .log-intelligence .log-field-workspace { grid-template-columns: minmax(0,1fr); } .log-intelligence .log-field-list { max-height: 180px; } .log-operator-status { width: 100%; margin-inline-start: 0; } .log-shell .topbar-actions { width: 100%; } .log-intelligence .log-pagination { gap: 8px; } }
+
+.log-intelligence .log-table-scroll:focus-visible, .log-intelligence .field-value-list:focus-visible, .log-intelligence .log-event-message:focus-visible { outline-offset: -2px; }
+.log-shell.theme-dark { --text-secondary: var(--log-secondary-fg); --muted-fg: var(--text-secondary); }
+.log-shell .page-heading .eyebrow { color: var(--muted-fg); }
+.log-intelligence :is(code, pre, time, .technical-value, .log-message-button) { letter-spacing: normal; }
+
+.log-intelligence .log-path-token { white-space: nowrap; }

@@ -92,7 +92,7 @@ test("log explorer executes scoped queries, escapes events and handles original 
   expect(new URL(`https://fixture${applied.path}`).searchParams.get("q")).toBe("application:sshd");
   expect(new URL(`https://fixture${applied.path}`).searchParams.get("saved_search_id")).toBe("saved-one");
   await page.getByLabel("AETHER query", { exact: true }).fill("severity:warning");
-  await page.getByRole("button", { name: "Search" }).click();
+  await page.getByRole("button", { name: "Search", exact: true }).click();
   await expect.poll(() => calls.filter((call) => call.path.includes("/logs/search?")).length).toBe(3);
   expect(new URL(`https://fixture${calls.filter((call) => call.path.includes("/logs/search?")).at(-1)!.path}`).searchParams.has("saved_search_id")).toBe(false);
 });
@@ -109,7 +109,7 @@ test("automatic explorer updates slide relative windows and pause for historical
   expect(new URL('https://fixture' + after.path).searchParams.get('to')).not.toBe(new URL('https://fixture' + before.path).searchParams.get('to'));
   await page.clock.resume();
   await page.getByRole('combobox', { name: 'Time range', exact: true }).selectOption('custom');
-  await expect(page.getByText(/Automatic updates paused/)).toBeVisible();
+  await expect(page.getByText(/Updates paused/)).toBeVisible();
   await page.clock.runFor(20_100);
   expect(calls.filter(c => c.path.includes('/logs/search?')).length).toBe(2);
 });
@@ -188,11 +188,11 @@ test("background updates keep log rows and edited controls mounted without page 
   let navigations = 0;
   page.on('framenavigated', frame => { if (frame === page.mainFrame()) navigations++; });
   await page.clock.runFor(10_100);
-  await expect(page.getByText(/Updating in background/)).toBeVisible();
+  await expect(page.getByText(/Updating…/)).toBeVisible();
   await expect(page.getByRole('button', { name: event.message, exact: true })).toBeAttached();
   await expect(page.getByLabel('AETHER query', { exact: true })).toHaveValue('unsent draft');
   release();
-  await expect(page.getByText(/Updating in background/)).toHaveCount(0);
+  await expect(page.getByText(/Updating…/)).toHaveCount(0);
   expect(navigations).toBe(0);
 });
 
@@ -224,7 +224,7 @@ test("source credentials are transient and rule activation follows historical te
 test("selected event evidence links to the current incident version and preserves custody", async ({ page }) => {
   const calls = await installation(page);
   await page.getByRole("button", { name: "Log explorer", exact: true }).click();
-  await page.getByRole("button", { name: "Search" }).click();
+  await page.getByRole("button", { name: "Search", exact: true }).click();
   await page.getByLabel(`Select event ${eventID}`).check();
   await page.getByRole("button", { name: "Link or preserve evidence" }).click();
   await page.getByLabel("Incident ID", { exact: true }).fill(incidentID);
@@ -261,7 +261,7 @@ test("viewer permissions and responsive dashboard preserve accessible controls",
   await page.getByRole("button", { name: "Sources", exact: true }).click();
   await expect(page.getByRole("button", { name: "Save source draft" })).toHaveCount(0);
   await page.getByRole("button", { name: "Log explorer", exact: true }).click();
-  await page.getByRole("button", { name: "Search" }).click();
+  await page.getByRole("button", { name: "Search", exact: true }).click();
   await expect(page.getByRole("button", { name: /Export this page/ })).toHaveCount(0);
   await page.getByRole("button", { name: event.message, exact: true }).click();
   await expect(page.getByRole("button", { name: "Load authorized original" })).toHaveCount(0);
@@ -270,11 +270,11 @@ test("viewer permissions and responsive dashboard preserve accessible controls",
 test("storage errors remain visible and failed searches cannot expose retained results", async ({ page }) => {
   await installation(page);
   await page.getByRole("button", { name: "Log explorer", exact: true }).click();
-  await page.getByRole("button", { name: "Search" }).click();
+  await page.getByRole("button", { name: "Search", exact: true }).click();
   await expect(page.getByRole("button", { name: event.message, exact: true })).toBeVisible();
   await page.route("**/logs/search?**", (route) => route.fulfill({ status: 503, json: { message: "Log store is unavailable." } }));
   await page.getByLabel("AETHER query", { exact: true }).fill("severity:critical");
-  await page.getByRole("button", { name: "Search" }).click();
+  await page.getByRole("button", { name: "Search", exact: true }).click();
   await expect(page.getByRole("alert")).toHaveText("Log store is unavailable.");
   await expect(page.getByRole("button", { name: event.message, exact: true })).toHaveCount(0);
 });
@@ -339,7 +339,7 @@ test("surrounding events keep the main query and freeze opens real evidence acqu
 test("empty results offer actual source, storage and saved query pivots", async ({ page }) => {
   await installation(page);
   await page.route("**/logs/search?**", r => r.fulfill({ json: { events: [], count: 0, count_exact: true, complete: true, as_of: event.received_timestamp, duration_ms: 1 } }));
-  await page.getByRole("button", { name: "Search" }).click();
+  await page.getByRole("button", { name: "Search", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Find your next signal" })).toBeVisible();
   await expect(page.locator(".log-start").getByText("fixture-victorialogs · asynchronous")).toBeVisible();
   await expect(page.locator(".log-start").getByRole("button", { name: /Authentication failures/ })).toBeVisible();
@@ -357,7 +357,7 @@ test("live snapshot freeze retains streamed IDs rather than an earlier stored pa
     Object.assign(window, { EventSource: FixtureEventSource, fixtureSources: sources });
   });
   const calls = await installation(page), streamedID = "00000000-0000-0000-0000-000000000061";
-  await page.getByLabel("Live Stream", { exact: true }).check();
+  await page.getByLabel("Live stream", { exact: true }).check();
   await expect.poll(() => page.evaluate(() => (window as any).fixtureSources.filter((s: any) => s.url.includes('/logs/tail')).length)).toBe(1);
   await page.evaluate(({ event, streamedID }) => {
     const source = (window as any).fixtureSources.find((s: any) => s.url.includes('/logs/tail'));
@@ -387,7 +387,7 @@ test("query-bound patterns render fixed templates, measured rarity and severity 
     return r.fulfill({ json: { items: [{ id: "a".repeat(64), template: "Failed password for <*> from <*> port <*> ssh2", application: "sshd", count: 1, rarity_bits: 0, event_ids: [eventID], timeline: Array(24).fill(0).map((_,i) => i === 23 ? 1 : 0) }], examined: 1, complete: true, as_of: p.get("as_of"), method: "fixed_lexical_fingerprint_v1", query: { q: p.get("q"), from: p.get("from"), to: p.get("to"), as_of: p.get("as_of"), case_sensitive: false } } });
   });
   await page.getByRole("combobox", { name: "Time range", exact: true }).selectOption("1");
-  await page.getByRole("button", { name: "Search" }).click();
+  await page.getByRole("button", { name: "Search", exact: true }).click();
   await expect(page.locator(".histogram-legend").getByText("Error", { exact: true })).toBeVisible();
   await page.getByLabel("Patterns", { exact: true }).check();
   await expect(page.getByRole("heading", { name: "Structural patterns" })).toBeVisible();
@@ -473,7 +473,7 @@ test("31-day history and oldest ordering reveal older structured records without
 
 test("unknown and unparsed pivots are removable current-query filters and access errors clear the old page", async ({ page }) => {
   const calls = await installation(page);
-  await page.route("**/logs/search?**", route => route.fulfill({ json: { events: [{ ...event, severity: "unknown", parse_status: "unparsed" }], count: 1, count_exact: true, complete: true, as_of: event.received_timestamp, duration_ms: 5 } }));
+  await page.route("**/logs/search?**", route => { const req = route.request(); calls.push({ path: new URL(req.url()).pathname + new URL(req.url()).search, method: req.method(), body: null, headers: req.headers() }); return route.fulfill({ json: { events: [{ ...event, severity: "unknown", parse_status: "unparsed" }], count: 1, count_exact: true, complete: true, as_of: event.received_timestamp, duration_ms: 5 } }); });
   await page.getByRole("button", { name: "Search", exact: true }).click();
   await page.getByLabel("Auto refresh · 10 seconds").uncheck();
   await page.getByLabel("AETHER query", { exact: true }).fill("application:sshd");
@@ -488,4 +488,75 @@ test("unknown and unparsed pivots are removable current-query filters and access
   await expect(page.getByRole("alert").filter({ hasText: "Fixture current-site access revoked" })).toBeVisible();
   await expect(page.getByRole("button", { name: event.message, exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Next page", exact: true })).toHaveCount(0);
+});
+
+test("refined explorer retains full paths, expands long values and uses a full-width histogram", async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.addInitScript(() => localStorage.setItem("aether-atlas:theme", "dark"));
+  await installation(page);
+  const path = "/var/log/sentinel/retained-installer-history/installer-2026-06-17-events.log";
+  const longMessage = `Fixture warning: reading ${path} ` + "Retained diagnostic text for the operator. ".repeat(20) + "END OF FULL MESSAGE";
+  const events = [
+    { ...event, source_name: "SENTINEL", hostname: "debian", message: longMessage, severity: "warning" },
+    { ...event, event_id: "00000000-0000-0000-0000-000000000061", source_name: "SENTINEL", hostname: "debian", message: "Fixture error: collector failed to read its source", severity: "error" },
+  ];
+  await page.route(`**/logs/events/${eventID}`, route => route.fulfill({ json: events[0] }));
+  const now = new Date(), at = new Date(Math.floor(now.getTime() / 60000) * 60000 - 60000).toISOString();
+  await page.route("**/logs/search?**", route => route.fulfill({ json: { events, count: 155310, count_exact: true, complete: false, next_cursor: "fixture-next", as_of: now.toISOString(), duration_ms: 541 } }));
+  await page.route("**/logs/analytics/overview?**", route => {
+    const p = new URL(route.request().url()).searchParams;
+    return route.fulfill({ json: { total_events: 155310, events_per_second: 1, critical_events: 0, warning_events: 155310, sources: [], hosts: [], severities: [], categories: [], applications: [], timeline: [{ timestamp: at, count: 155310 }], severity_timeline: [{ timestamp: at, severity: "warning", count: 155310 }], complete: true, as_of: p.get("as_of"), query: { q: p.get("q"), from: p.get("from"), to: p.get("to"), as_of: p.get("as_of"), case_sensitive: false, bucket_seconds: 60 } } });
+  });
+  await page.getByLabel("Auto refresh · 10 seconds").uncheck();
+  await page.getByRole("combobox", { name: "Time range", exact: true }).selectOption("1");
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await expect(page.getByText("155,310 events · 541 ms · Page 1 of 1,554", { exact: true })).toHaveCount(1);
+  await expect(page.locator(".page-heading h1")).toHaveText("Log Intelligence");
+  await expect(page.getByRole("tab", { name: "Log Intelligence", exact: true })).toHaveCount(0);
+  await expect(page.locator(".log-operator-status .operator-clock")).toHaveCount(1);
+  await expect(page.locator(".warning-banner").filter({ hasText: "Live updates disconnected." })).toHaveCount(0);
+  await expect(page.locator(".log-operator-status .connection-state")).toHaveAttribute("title", /Workspace snapshot:/);
+  await expect(page.locator(".log-operator-status").getByLabel("Auto refresh · 10 seconds")).toBeVisible();
+  await expect(page.getByText("✓ All events parsed", { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Field availability", exact: true })).toHaveCount(0);
+  await expect(page.locator("td[data-field=hostname]").first()).toHaveText("SENTINEL · debian");
+  const preview = page.locator(".log-message-preview").first();
+  await expect(preview).toHaveText(longMessage);
+  expect(await preview.evaluate(node => node.scrollHeight > node.clientHeight)).toBe(true);
+  await expect(preview).toHaveCSS("-webkit-line-clamp", "2");
+  await expect(preview).toHaveCSS("overflow-wrap", "normal");
+  await expect(preview.locator(".log-path-token")).toHaveText(path);
+  await expect(preview.locator(".log-path-token")).toHaveCSS("white-space", "nowrap");
+  const histogram = page.locator(".log-query-histogram svg");
+  await expect(histogram).toBeVisible();
+  expect(await histogram.evaluate(node => ({ width: node.getBoundingClientRect().width, parent: node.parentElement!.clientWidth - 48 }))).toEqual({ width: (await histogram.boundingBox())!.width, parent: (await histogram.boundingBox())!.width });
+  await expect(histogram).toHaveAttribute("preserveAspectRatio", "none");
+  await expect(histogram.locator(".histogram-grid")).toHaveCount(3);
+  await expect(page.locator('tr[data-severity="warning"]')).toHaveCSS("background-color", "rgba(234, 179, 8, 0.04)");
+  await expect(page.locator('tr[data-severity="error"]')).toHaveCSS("background-color", "rgba(239, 68, 68, 0.04)");
+  const distribution = page.locator(".field-distribution-value").filter({ hasText: "Fixture warning: reading" });
+  const expand = distribution.locator(".field-value-expand");
+  await expect(expand).toBeVisible();
+  await expand.click();
+  await expect(expand).toHaveAttribute("aria-expanded", "true");
+  await expect(distribution.locator(".field-value-text")).toHaveText(longMessage);
+  await expect(distribution.locator(".field-value-text")).toHaveCSS("overflow-wrap", "normal");
+  await expand.click();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.screenshot({ path: `${process.env.NOC_LOG_BROWSER_ARTIFACT_DIR || "../artifacts/verification/log-explorer-20261120"}/explorer-desktop.png`, fullPage: true });
+  await page.keyboard.press("Tab");
+  await preview.focus();
+  const focus = await preview.evaluate(node => getComputedStyle(node).outlineStyle);
+  expect(focus).toBe("solid");
+  await preview.press("Enter");
+  await expect(page.locator(".log-event-message")).toHaveText(longMessage);
+  await page.getByRole("button", { name: "Close event detail", exact: true }).press("Escape");
+  await expect(preview).toBeFocused();
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.screenshot({ path: `${process.env.NOC_LOG_BROWSER_ARTIFACT_DIR || "../artifacts/verification/log-explorer-20261120"}/explorer-mobile.png`, fullPage: true });
+  const violations = await new AxeBuilder({ page }).analyze();
+  await testInfo.attach("accessibility.json", { body: JSON.stringify(violations.violations), contentType: "application/json" });
+  expect(violations.violations).toEqual([]);
 });

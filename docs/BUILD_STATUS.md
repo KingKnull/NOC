@@ -1,5 +1,16 @@
 # AETHER ATLAS implementation and verification status
 
+20 November 2026 — UI-LOG-011: existing React/Vite Log Intelligence explorer
+refined around compact status, 24/16/13/12 type, two-line path-safe previews and
+accessible expansion, truthful combined totals/parse state, grouped paging,
+full-width chart/grid/baseline, source/host labels and neutral severity-aware
+controls. TypeScript/build, 290 frontend tests, 38 production-build Chrome browser
+tests and 21 local font/typography/packaging checks pass with zero test skips.
+Earlier failed attempts retained. IMPLEMENTED/PASSED; installed/production
+UNQUALIFIED; blocker NONE. Shared work preserved; no API/schema/migration or
+production operation. [Report](reports/LOG-EXPLORER-REFINEMENT.md). Next: separately
+authorized representative installed operator acceptance.
+
 20 November 2026 (s) — COMMAND CENTER V2 CONSOLE REPAIRS: getting PR #34 to a
 meaningful CI verdict surfaced four console failures that arrived with master's
 `0c5dac1`/`1c68dd9` metric-explorer commits, none of them from the TEL-021 work.

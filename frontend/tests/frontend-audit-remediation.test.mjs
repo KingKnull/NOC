@@ -153,12 +153,13 @@ test("deriveCounterRate skips negative counter resets and wide gaps; computeSeri
   assert.equal(extreme.mean, 0);
 });
 
-test("UI components expose compliant combobox, sort buttons, OIDC/dev auth labels and RTL icon mirroring", () => {
+test("UI components expose a labeled multiline query with suggestions, sort buttons, OIDC/dev auth labels and RTL icon mirroring", () => {
   const queryBar = renderToStaticMarkup(
     createElement(LogQueryBar, { query: "severity:error", onQuery() {}, events: [], filters: {}, onRemove() {} }),
   );
-  assert.match(queryBar, /role="combobox"/);
-  assert.match(queryBar, /aria-expanded="false"/);
+  assert.match(queryBar, /<textarea[^>]*aria-label="AETHER query"/);
+  assert.match(queryBar, /aria-autocomplete="list"/);
+  assert.doesNotMatch(queryBar, /role="combobox"|aria-expanded/);
   assert.match(queryBar, /dir="ltr"/);
 
   const fleet = renderToStaticMarkup(

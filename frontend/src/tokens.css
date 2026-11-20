@@ -144,6 +144,9 @@
 
   /* Obsidian Intelligence: base palette and accessible small-text variants. */
   --text-secondary: #94A3B8;
+  --log-secondary-fg: #A6AFBF;
+  --log-error-row: rgba(239, 68, 68, .04);
+  --log-warning-row: rgba(234, 179, 8, .04);
   --text-muted: #64748B;
   --muted-fg: var(--text-secondary);
   --secondary-accent: #14B8A6;
