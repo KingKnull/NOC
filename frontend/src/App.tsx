@@ -854,6 +854,28 @@ function Workspace({
   );
   const sortedRows = visibleRows;
   queueRowsRef.current = sortedRows;
+  const inventoryQueue = ["alerts", "incidents", "assets", "services", "connectors"].includes(view);
+  const queueFirst = inventoryQueue || view === "overview";
+  const queuePreferences = data && (
+    <details className="queue-tools-disclosure" open={view !== "overview" || undefined}><summary>Saved views & queue preferences</summary>
+      <div className="queue-tools">
+        <label className="sort-control"><span>Sort</span>
+            <select value={sortKey} onChange={(event) => setSortKey(event.target.value as SortKey)} aria-label="Sort records">
+              <option value="priority">Response priority</option>
+              <option value="age">Oldest first</option>
+              <option value="owner">Owner</option>
+              <option value="updated">Recently updated</option>
+              {collection === "alerts" && <option value="deadline">Acknowledgement deadline</option>}
+              <option value="id">Record identifier</option>
+            </select>
+          </label>
+
+        <span className="queue-tools-label" aria-hidden="true"><Icon name="layers" width="13" height="13" />Saved views</span>
+        <SavedQueueViews actorId={principal.id} member={active} state={consoleLocation.state} onRestore={(query) => { const restored = consoleLocation.restoreQuery(query); if (restored) setTriageSelection(new Map()); return restored; }} onMessage={setToast} />
+        <SharedQueueViews key={authorityKey} base={base} csrf={principal.csrf_token} member={active} state={consoleLocation.state} density={density} sites={[...new Set([...(active?.sites || []), ...data.assets.map((item) => item.site || "")].filter(Boolean))]} refreshKey={data.cursor} onRestore={(query, nextDensity) => { const restored = consoleLocation.restoreSharedQuery(query); if (restored) { setTriageSelection(new Map()); setDensity(nextDensity); } return restored; }} onMessage={setToast} />
+      </div>
+    </details>
+  );
   const pageLabel = pageCursor && !pageHistory.length ? "Linked page" : `Page ${pageHistory.length + 1}${pageHistory.length === 100 ? "+" : ""}`;
   const pageControls = hasCollection && (
     <nav className="page-controls" aria-label="Record pagination">
@@ -1007,7 +1029,7 @@ function Workspace({
             </button>
           </div>
         </header>
-        <main id="workspace-content" className={`workspace-main ${view === "overview" ? "command-page" : ""}`} tabIndex={-1}>
+        <main id="workspace-content" className={`workspace-main ${view === "overview" ? "command-page" : inventoryQueue ? "inventory-page" : ""}`} tabIndex={-1}>
           <div className="page-heading">
             <div>
               <div className="eyebrow">
@@ -1137,10 +1159,6 @@ function Workspace({
             <>
               <Suspense fallback={<div className="loading-panel" role="status" aria-label="Loading selected view"><div className="loading-line" /><p>Loading selected operational view…</p></div>}>
               <QueueSummary view={view} snapshot={data} heading={heading} />
-              {(view === "alerts" || view === "incidents") && <OperatorQueueTools key={authorityKey} view={view} base={base} filter={filter} onFilter={setFilter} refreshKey={data.cursor} />}
-              {view === "incidents" && <IncidentClosureSummary key={authorityKey} base={base} sites={[...new Set([...(active?.sites || []), ...data.incidents.map(row => row.site || "")].filter(Boolean))]} refreshKey={data.cursor} />}
-              {view === "incidents" && <IncidentTemplateLibrary key={authorityKey} base={base} user={principal} membership={active!} refreshKey={data.cursor} onChanged={load} />}
-              {view === "assets" && <InfrastructureMetrics key={authorityKey} base={base} refreshKey={data.cursor} onOpen={(id)=>openRecord("assets",id)} />}
               {["dashboards", "service_dashboard", "collection_dashboard", "response_dashboard"].includes(view) ? (
                 <DashboardWorkspace key={authorityKey} view={view as DashboardView} snapshot={data} base={base} authorityKey={authorityKey} refreshKey={`${data.cursor}:${data.workspace_version}:${viewRefresh}`} sites={active?.sites || []} connection={connection} onNavigate={setView} onOpen={openRecord} onWallboard={() => setWallboardOpen(true)} />
               ) : view === "custom_dashboards" && active ? (
@@ -1292,11 +1310,11 @@ function Workspace({
                         </h2>
                         <span className="quantity">{currentPage ? visibleRows.length : "—"} loaded</span>
                       </div>
-                      <span className="panel-meta">
+                      {view === "alerts" || view === "incidents" ? <a className="button subtle" href="#queue-refinements">{view === "alerts" ? "Rules & filters" : "Incident filters"}</a> : <span className="panel-meta">
                         {view === "overview"
                           ? "OBSERVATION → RESPONSE"
                           : "LOCAL OPERATIONAL RECORDS"}
-                      </span>
+                      </span>}
                     </header>
                     {view === "overview" && <CommandQueueStatus page={currentPage} cursor={pageCursor} search={search} filter={filter} pending={queuePending} error={queueError} onRetry={retryQueue} onReset={() => { setFilter("all"); setSearch(""); }} onOpen={id => openRecord("overview", id)} />}
                     <div className="table-controls">
@@ -1345,24 +1363,7 @@ function Workspace({
                         </button>
                       </div>
                     )}
-                    <details className="queue-tools-disclosure" open={view !== "overview" || undefined}><summary>Saved views & queue preferences</summary>
-                    <div className="queue-tools">
-                        <label className="sort-control"><span>Sort</span>
-                          <select value={sortKey} onChange={(event) => setSortKey(event.target.value as SortKey)} aria-label="Sort records">
-                            <option value="priority">Response priority</option>
-                            <option value="age">Oldest first</option>
-                            <option value="owner">Owner</option>
-                            <option value="updated">Recently updated</option>
-                            {collection === "alerts" && <option value="deadline">Acknowledgement deadline</option>}
-                            <option value="id">Record identifier</option>
-                          </select>
-                        </label>
-
-                      <span className="queue-tools-label" aria-hidden="true"><Icon name="layers" width="13" height="13" />Saved views</span>
-                      <SavedQueueViews actorId={principal.id} member={active} state={consoleLocation.state} onRestore={(query) => { const restored = consoleLocation.restoreQuery(query); if (restored) setTriageSelection(new Map()); return restored; }} onMessage={setToast} />
-                      <SharedQueueViews key={authorityKey} base={base} csrf={principal.csrf_token} member={active} state={consoleLocation.state} density={density} sites={[...new Set([...(active?.sites || []), ...data.assets.map((item) => item.site || "")].filter(Boolean))]} refreshKey={data.cursor} onRestore={(query, nextDensity) => { const restored = consoleLocation.restoreSharedQuery(query); if (restored) { setTriageSelection(new Map()); setDensity(nextDensity); } return restored; }} onMessage={setToast} />
-                    </div>
-                    </details>
+                    {!queueFirst && queuePreferences}
                     {(view === "alerts" || view === "overview") && canWrite && <BulkAlertTriage
                       key={authorityKey} rows={[...triageSelection.values()]} base={base} csrf={principal.csrf_token}
                       actorId={principal.id} authorityKey={authorityKey} onLock={setBulkLocked}
@@ -1381,51 +1382,6 @@ function Workspace({
                         authorityKey={authorityKey}
                         onChanged={load}
                       />
-                    )}
-                    {view === "connectors" && (
-                      <details open className="sentinel-integration">
-                        <summary>Sentinel fleet · endpoint enrollment and configuration</summary>
-                        <SentinelPanel
-                          base={base}
-                          authorityKey={authorityKey}
-                          actorId={principal.id}
-                          csrf={principal.csrf_token}
-                          canEngineer={canEngineer}
-                          canApprove={canConfigure}
-                          assets={data.assets}
-                        />
-                      </details>
-                    )}
-                    {view === "connectors" && (
-                      <details className="discovery-integration">
-                        <summary>Network discovery and inventory review</summary>
-                        <DiscoveryPanel
-                          key={authorityKey}
-                          base={base}
-                          authorityKey={authorityKey}
-                          actorId={principal.id}
-                          csrf={principal.csrf_token}
-                          canEngineer={canEngineer}
-                          canApprove={canConfigure}
-                          sites={[...new Set([...(active?.sites || []), ...data.assets.map((row) => row.site || "")].filter(Boolean))]}
-                          onInventory={() => { setView("inventory_candidates"); setSearch(""); setFilter("all"); void load(); }}
-                        />
-                      </details>
-                    )}
-                    {view === "connectors" && (
-                      <details className="snmp-integration">
-                        <summary>SNMP collection workflow</summary>
-                        <SnmpPanel
-                          key={`${authorityKey}-snmp`}
-                          base={base}
-                          authorityKey={authorityKey}
-                          actorId={principal.id}
-                          csrf={principal.csrf_token}
-                          canEngineer={canEngineer}
-                          canApprove={canConfigure}
-                          sites={[...new Set([...(active?.sites || []), ...data.assets.map((row) => row.site || "")].filter(Boolean))]}
-                        />
-                      </details>
                     )}
                     {hasCollection && !currentPage ? <div className="command-queue-loading" role={queueError ? "alert" : "status"}>{queueError ? <><strong>Queue records unavailable</strong><p>{queueError}</p>{view !== "overview" && <button type="button" className="button" onClick={retryQueue}>Retry queue</button>}</> : "Reading operational queue…"}</div> : view === "overview" && !rows.length && !search && filter === "all" ? <div className="command-queue-empty" role="status"><strong>No active faults returned by this queue read</strong><p>Confirm the scoped summary above and review collection coverage before declaring infrastructure healthy.</p></div> : <ResourceTable
                       kind={view === "overview" ? "alerts" : view}
@@ -1454,6 +1410,7 @@ function Workspace({
                       />
                     )}
                     {pageControls}
+                    {queueFirst && queuePreferences}
                     <footer className="table-footer">
                       <span>
                         <span className="status-dot" />
@@ -1542,6 +1499,57 @@ function Workspace({
                 </div>
                 </CommandCenterLayout>
               )}
+              <Suspense fallback={<p role="status">Loading supporting tools…</p>}>
+                {(view === "alerts" || view === "incidents") && <OperatorQueueTools key={`filters:${authorityKey}`} view={view} base={base} filter={filter} onFilter={setFilter} refreshKey={data.cursor} />}
+                {view === "incidents" && <IncidentClosureSummary key={`closure:${authorityKey}`} base={base} sites={[...new Set([...(active?.sites || []), ...data.incidents.map(row => row.site || "")].filter(Boolean))]} refreshKey={data.cursor} />}
+                {view === "incidents" && <IncidentTemplateLibrary key={`templates:${authorityKey}`} base={base} user={principal} membership={active!} refreshKey={data.cursor} onChanged={load} />}
+                {view === "assets" && <InfrastructureMetrics key={authorityKey} base={base} refreshKey={data.cursor} onOpen={(id)=>openRecord("assets",id)} />}
+                {view === "connectors" && (
+                  <details open className="sentinel-integration">
+                    <summary>Sentinel fleet · endpoint enrollment and configuration</summary>
+                    <SentinelPanel
+                      base={base}
+                      authorityKey={authorityKey}
+                      actorId={principal.id}
+                      csrf={principal.csrf_token}
+                      canEngineer={canEngineer}
+                      canApprove={canConfigure}
+                      assets={data.assets}
+                    />
+                  </details>
+                )}
+                {view === "connectors" && (
+                  <details className="discovery-integration">
+                    <summary>Network discovery and inventory review</summary>
+                    <DiscoveryPanel
+                      key={authorityKey}
+                      base={base}
+                      authorityKey={authorityKey}
+                      actorId={principal.id}
+                      csrf={principal.csrf_token}
+                      canEngineer={canEngineer}
+                      canApprove={canConfigure}
+                      sites={[...new Set([...(active?.sites || []), ...data.assets.map((row) => row.site || "")].filter(Boolean))]}
+                      onInventory={() => { setView("inventory_candidates"); setSearch(""); setFilter("all"); void load(); }}
+                    />
+                  </details>
+                )}
+                {view === "connectors" && (
+                  <details className="snmp-integration">
+                    <summary>SNMP collection workflow</summary>
+                    <SnmpPanel
+                      key={`${authorityKey}-snmp`}
+                      base={base}
+                      authorityKey={authorityKey}
+                      actorId={principal.id}
+                      csrf={principal.csrf_token}
+                      canEngineer={canEngineer}
+                      canApprove={canConfigure}
+                      sites={[...new Set([...(active?.sites || []), ...data.assets.map((row) => row.site || "")].filter(Boolean))]}
+                    />
+                  </details>
+                )}
+              </Suspense>
               </Suspense>
             </>
           )}

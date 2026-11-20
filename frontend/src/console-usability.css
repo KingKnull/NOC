@@ -252,6 +252,7 @@
 }
 @media (max-width: 1100px) { .investigation-splitter { display: none; } }
 @media (pointer: coarse) {
+  .app-shell.density-compact { --control-height: 44px; --target-size: 44px; }
   .app-shell.density-compact :is(button, a, input, select, textarea, summary) { min-height: 44px; min-block-size: 44px; }
   .app-shell .table-search-clear { min-inline-size: 44px; }
 }
@@ -294,3 +295,34 @@
 .app-shell [aria-label="Graph viewport controls"] button { min-block-size: 44px; min-inline-size: 44px; }
 
 .command-shell :is(.table-controls, .panel-heading) { padding-block: var(--space-1); }
+
+/* Keep snapshot provenance and every value visible in a single, wrapping strip. */
+.queue-summary .measurement-copy { margin: 0 0 var(--space-1); }
+.queue-summary .queue-kpi-strip { gap: 1px; padding: 1px; background: var(--border-card); margin-bottom: var(--space-2); }
+.queue-metric { min-width: 0; display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: baseline; gap: 0 var(--space-2); padding: var(--space-2) var(--space-3); background: var(--surface); }
+.queue-metric strong { font: var(--type-section-title); font-variant-numeric: tabular-nums; }
+.queue-metric .stat-note { grid-column: 1 / -1; margin: 0; }
+.queue-metric.critical strong { color: var(--critical-fg); }
+.queue-metric.warning strong { color: var(--warning-fg); }
+.inventory-page .page-heading, .inventory-page .training-banner, .inventory-page .mode-tab-strip { margin-block: 0 var(--space-2); padding-block: var(--space-2); }
+.inventory-page .panel-heading, .inventory-page .table-controls { padding-block: var(--space-2); }
+@media (min-width: 1101px) {
+  .inventory-page .investigation-panel > .detail-content { max-block-size: calc(100dvh - 96px); overflow: auto; }
+  .inventory-page { padding-block-start: var(--space-3); }
+  .inventory-page .page-heading > div:first-child { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--space-1) var(--space-3); }
+  .inventory-page .page-heading h1 { order: -1; }
+  .inventory-page .page-heading p { flex-basis: 100%; margin: 0; }
+  .command-shell .command-counter { min-height: 0; display: grid; grid-template-columns: 1fr auto; gap: var(--space-1); align-content: start; align-items: baseline; }
+  .command-shell .command-counter small { grid-column: 1 / -1; }
+  .inventory-page .mode-tab-strip, .inventory-page .training-banner, .inventory-page .page-heading { padding-block: var(--space-1); }
+  .main-shell:has(.inventory-page) .breadcrumb { flex: 1 1 10rem; }
+  .main-shell:has(.inventory-page) .command-trigger { min-inline-size: 6rem; }
+  .inventory-page .page-heading { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+  .inventory-page .table-controls-end { flex: 1 1 18rem; justify-content: flex-end; }
+  .inventory-page .table-controls { gap: var(--space-2); }
+  .command-page .training-banner, .command-page .dashboard-freshness { padding-block: var(--space-1); }
+  .command-health-overview .command-service-health { margin-block: var(--space-1); }
+}
+
+.inventory-page .table-scroll { max-block-size: max(60vh, 22rem); overflow: auto; }
+#queue-refinements { scroll-margin-block-start: 7rem; }
