@@ -103,6 +103,7 @@ exactly one sensor, and retirement is terminal.
 | `generate-key --out F` | Writes an Ed25519 key at mode `0600` and prints **only** the public half. Refuses to overwrite |
 | `check-config --config F` | Validates the configuration and prints what it will do. Reads no logs |
 | `capture --config F` | Builds one observation and prints it with the exclusions. Submits nothing |
+| `selftest --config F` | Exercises configuration, key, capture and envelope sealing, and emits one digest-sealed record. **Proves only the local path** — see [installed evidence](INSTALLED_EVIDENCE.md). Submits nothing |
 | `submit --config F --sequence N` | One capture, sealed and submitted |
 | `run --config F [--sequence N]` | Capture-and-submit on the declared interval until interrupted |
 

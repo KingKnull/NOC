@@ -235,3 +235,71 @@ func TestRunVersionAndUsage(t *testing.T) {
 		t.Fatal("a command without a config must be refused")
 	}
 }
+
+func TestSelfTestProvesOnlyTheLocalPath(t *testing.T) {
+	// A working host: every check passes, and the record still says what it does
+	// not prove, so it cannot be cited as installed evidence.
+	dir := t.TempDir()
+	keyPath := filepath.Join(dir, "agent.key")
+	var out, diagnostics bytes.Buffer
+	if code := run([]string{"generate-key", "--out", keyPath}, &out, &diagnostics); code != 0 {
+		t.Fatal(diagnostics.String())
+	}
+	stub := filepath.Join(dir, "osqueryi")
+	if err := os.WriteFile(stub, []byte("#!/bin/sh\nprintf '[]\\n'\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	config := validConfig(t)
+	config.PrivateKeyFile, config.OsqueryPath = keyPath, stub
+	configPath := filepath.Join(dir, "agent.json")
+	raw, _ := json.Marshal(config)
+	if err := os.WriteFile(configPath, raw, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
+	diagnostics.Reset()
+	if code := run([]string{"selftest", "--config", configPath}, &out, &diagnostics); code != 0 {
+		t.Fatalf("selftest must pass on a working host: %d %s", code, diagnostics.String())
+	}
+	var evidence map[string]any
+	if err := json.Unmarshal(out.Bytes(), &evidence); err != nil {
+		t.Fatal(err)
+	}
+	if evidence["failed"].(float64) != 0 || evidence["passed"].(float64) < 3 {
+		t.Fatalf("every local check must run: %v", evidence)
+	}
+	// The envelope check must be real: it sealed and verified with this key.
+	names := map[string]bool{}
+	for _, raw := range evidence["checks"].([]any) {
+		check := raw.(map[string]any)
+		names[check["name"].(string)] = check["pass"].(bool)
+	}
+	for _, want := range []string{"configuration", "key", "capture", "envelope"} {
+		if pass, ok := names[want]; !ok || !pass {
+			t.Fatalf("%s must pass: %v", want, names)
+		}
+	}
+	if evidence["digest"] == "" || evidence["digest"] == nil {
+		t.Fatal("the record must be sealed")
+	}
+	// The scope statement is what stops a self-test being cited as enrollment or
+	// acceptance evidence.
+	if len(evidence["does_not_prove"].([]any)) < 3 {
+		t.Fatalf("the record must say what it does not prove: %v", evidence["does_not_prove"])
+	}
+	// A broken key is a failing check, never a silent pass.
+	if err := os.Chmod(keyPath, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
+	if code := run([]string{"selftest", "--config", configPath}, &out, &diagnostics); code != 1 {
+		t.Fatal("a world-readable key must fail the self-test")
+	}
+	var failed map[string]any
+	if err := json.Unmarshal(out.Bytes(), &failed); err != nil {
+		t.Fatal(err)
+	}
+	if failed["failed"].(float64) < 1 {
+		t.Fatalf("a failing check must be reported: %v", failed)
+	}
+}

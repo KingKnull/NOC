@@ -324,6 +324,66 @@ func main() {
 	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
 }
 
+// selfTest exercises the whole local path and reports one sealed record.
+//
+// It proves the configuration parses, the key loads, a capture builds and an
+// envelope seals and verifies with this key on this host. It does NOT prove
+// enrollment, acceptance or completeness, and the record says so in its own
+// scope fields. Nothing is submitted: a self-test that submitted would turn a
+// diagnostic into an evidence claim.
+func selfTest(config Config, out io.Writer) int {
+	evidence := agentproof.NewEvidence("noc-osquery-agent", buildVersion, runtime.GOOS, runtime.GOARCH, time.Now())
+	check := func(name string, err error, detail string) {
+		evidence.Checks = append(evidence.Checks, agentproof.Check{Name: name, Pass: err == nil, Detail: detail})
+	}
+	check("configuration", config.Validate(), "declared revision, host identity and interval are valid")
+	key, keyErr := loadKey(config.PrivateKeyFile)
+	check("key", keyErr, "the private key loads and is owner-only")
+	proposal := osquery.RunProposal{}
+	var captureErr error
+	if keyErr == nil {
+		proposal, captureErr = capture(context.Background(), config)
+	}
+	// A capture that reports a failing osqueryi is a working capture: it reported
+	// the truth about a broken binary. Only a capture that cannot be built at all
+	// is a self-test failure.
+	check("capture", captureErr, "a capture builds from the declared revision")
+	sealed := false
+	if keyErr == nil && captureErr == nil {
+		payload, err := json.Marshal(proposal)
+		if err == nil {
+			nonce, nonceErr := agentproof.NewNonce(rand.Read)
+			if nonceErr == nil {
+				envelope, sealErr := agentproof.Seal(agentproof.DomainOsquery, config.HostKey, config.KeyID,
+					config.PackID, config.PackRevision, config.PackHash, 1, nonce, time.Now().UTC(),
+					120*time.Second, payload, key)
+				if sealErr == nil {
+					raw, _ := json.Marshal(envelope)
+					_, verifyErr := agentproof.Verify(agentproof.DomainOsquery, raw, agentproof.Key{
+						HostKey: config.HostKey, KeyID: config.KeyID,
+						Public: key.Public().(ed25519.PublicKey)}, time.Now().UTC(), false)
+					sealed = verifyErr == nil
+				}
+			}
+		}
+	}
+	var sealErr error
+	if !sealed {
+		sealErr = errors.New("the envelope did not seal and verify with this key")
+	}
+	check("envelope", sealErr, "an envelope seals and verifies with this key")
+	sealedrecord, err := evidence.Sealed()
+	if err != nil {
+		fmt.Fprintf(out, "agent_selftest_invalid: %v\n", err)
+		return 1
+	}
+	_ = json.NewEncoder(out).Encode(sealedrecord)
+	if sealedrecord.Failed > 0 {
+		return 1
+	}
+	return 0
+}
+
 // generateKey writes a fresh Ed25519 private key and prints only its public
 // half. The public key is what an operator enrolls; the private key never leaves
 // the host and is never printed.
@@ -361,7 +421,7 @@ func run(args []string, out, diagnostics io.Writer) int {
 		return 0
 	}
 	if len(args) == 0 {
-		fmt.Fprintln(diagnostics, "usage: noc-osquery-agent version | generate-key --out PATH | check-config --config PATH | capture --config PATH | submit --config PATH --sequence N | run --config PATH [--sequence N]")
+		fmt.Fprintln(diagnostics, "usage: noc-osquery-agent version | generate-key --out PATH | check-config --config PATH | capture --config PATH | selftest --config PATH | submit --config PATH --sequence N | run --config PATH [--sequence N]")
 		return 2
 	}
 	command := args[0]
@@ -369,7 +429,7 @@ func run(args []string, out, diagnostics io.Writer) int {
 	// command with no --config would be reported as a missing config, which
 	// sends an operator looking in the wrong place.
 	switch command {
-	case "generate-key", "check-config", "capture", "submit", "run":
+	case "generate-key", "check-config", "capture", "selftest", "submit", "run":
 	default:
 		fmt.Fprintln(diagnostics, "agent_command_invalid")
 		return 2
@@ -399,6 +459,8 @@ func run(args []string, out, diagnostics io.Writer) int {
 			"key_id": config.KeyID, "pack_id": config.PackID, "pack_revision": config.PackRevision,
 			"queries": len(config.Queries), "valid": true})
 		return 0
+	case "selftest":
+		return selfTest(config, out)
 	case "capture":
 		proposal, err := capture(context.Background(), config)
 		if err != nil {

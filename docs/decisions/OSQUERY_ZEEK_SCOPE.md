@@ -423,4 +423,30 @@ log as an error, a sensor-domain envelope that the osquery verifier refuses, and
 payload whose run reports unknown loss), and `make sensor SENSOR_VERSION=0.1.0`
 producing a stamped binary that generates a `0600` key and refuses to replace it.
 
-Still open for TEL-024: installed sensor evidence from a real sensor deployment.
+#### Installed evidence and the self-test (17 November 2026)
+
+Both agent binaries now expose `selftest`, which exercises the whole *local* path
+— configuration, key, capture, envelope sealing and verification against the key's
+own public half — and emits one digest-sealed record.
+
+The scope of that record is bounded on purpose, because "installed evidence" is the
+one thing a repository cannot produce for itself:
+
+- The record's `proves` and `does_not_prove` text is **fixed, not
+  operator-supplied**. A record that let the operator describe its own scope could
+  be made to claim anything.
+- The digest covers every field, so editing one check's result invalidates the
+  record. `agentproof.VerifyEvidenceDigest` re-computes it.
+- A record never says a host is enrolled, a submission was accepted, or a capture
+  was complete. Those facts exist only server-side.
+- `selftest` submits nothing. A self-test that submitted would turn a diagnostic
+  into an evidence claim.
+
+`docs/INSTALLED_EVIDENCE.md` is the runbook that produces the real thing: the
+`selftest` record **paired with** the server's own answers (accepted sequence with
+no gap, projected state or run projection, correlation), filed with the exact scope
+they support and never wider.
+
+Still open for TEL-023 and TEL-024: installed evidence from a real host and a real
+sensor deployment. That is the only thing standing between both tasks and
+`qualified`.

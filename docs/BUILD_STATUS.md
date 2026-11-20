@@ -1,5 +1,30 @@
 # AETHER ATLAS implementation and verification status
 
+17 November 2026 (q) — TEL-023/TEL-024 QUALIFICATION HARNESS: both agent binaries
+expose `selftest`, which exercises the whole local path — configuration, key,
+capture, envelope sealing and verification against the key's own public half — and
+emits one digest-sealed record (`agentproof.Evidence`). The scope of that record is
+bounded on purpose, because installed evidence is the one thing a repository cannot
+produce for itself: `proves` and `does_not_prove` are **fixed text rather than
+operator-supplied**, so a record cannot be made to claim more than the harness
+proved; the digest covers every field so editing one check invalidates the record
+(`VerifyEvidenceDigest` re-computes it); a record never states that a host is
+enrolled, that a submission was accepted, or that a capture was complete; and
+`selftest` submits nothing, because a self-test that submitted would turn a
+diagnostic into an evidence claim. `docs/INSTALLED_EVIDENCE.md` is the runbook that
+produces the real thing — the self-test record paired with the server's own answers
+(accepted sequence with no gap, projected state or run projection, correlation),
+filed with exactly the scope it supports. A defective test fixture was found while
+writing the osquery self-test: my first attempt asserted that a *world-readable* key
+file still passed, which would have documented a security regression as expected
+behaviour; the check fails correctly and the test now asserts that. Verification:
+agent `selftest` cases 1/1 each in both binaries (including "a self-test must not
+claim acceptance" and "a missing log is a real local failure"), `agentproof` 12/12
+with the two new digest-immutability cases, `gofmt`/`go vet` clean, and the full
+`go test ./...` at **30 packages ok** with only the four known environmental
+sentinel/fixture and superuser-lab admission failures. Still open for both tasks:
+installed evidence from a real host and a real sensor deployment.
+
 17 November 2026 (p) — TEL-024 M5 IMPLEMENTED: the sensor agent. `cmd/noc-zeek-sensor`
 reads the connection records a Zeek deployment already wrote and submits them as
 one signed observation. It does not run Zeek, decode packets or interpret anything:
