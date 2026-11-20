@@ -38,6 +38,12 @@ The merged test subsequently passed once normally and three times under race det
 | Evidence | [Report](docs/reports/LOG-EXPLORER-REFINEMENT.md), [plan](docs/plans/LOG-EXPLORER-REFINEMENT.md), [final source/results/captures](artifacts/verification/log-explorer-20261120/summary.json); Node 24.16.0 / Chrome 157.0.8103.78 / disposable preview 9361. Shared changes and concurrent HEAD advancement preserved. No backend/schema/migration/dependency/deployment change. |
 | Next action | Independently review the refined explorer with representative permitted installed logs when authorized; unrelated roadmap work is not activated. |
 
+## TEL-021 — native producer replay acceptance harness — 20 November 2026
+
+`IMPLEMENTED`, live execution pending. `TestTEL021LiveProducerWALReplacement` extends the API restart scenario: a real Telegraf process with a synced disk buffer reads a synthetic duplicate and an older clear-valued measurement. The test interrupts its unacknowledged write after store acceptance, stops both processes, empties the file input and requires byte-identical redelivery by the restarted collector. The same occurrence, detector state, authorized audit verdicts and store export checks apply. The initial firing batch is test-client supplied. No power-loss or production claim.
+
+Run `go test ./internal/platform -run '^TestTEL021LiveProducerWALReplacement$' -v -count=1` from `backend` with `NOC_TEST_TEL021_WAL=disposable-lab`, `NOC_TEST_TELEGRAF` pointing to the reviewed Telegraf 1.40.3 binary, and the dedicated loopback PostgreSQL and authenticated VictoriaMetrics settings below. Local Go 1.26.0 TEL-021 run: four detector tests passed; both installed tests explicitly skipped. No Telegraf binary was installed here. A skip is not acceptance evidence.
+
 ## TEL-021 — fired occurrence across a real API restart — 20 November 2026
 
 `VERIFIED` from the HTTPS ingest boundary through PostgreSQL 17.12, the detector, the authorized audit endpoint and authenticated VictoriaMetrics v1.154.0 (1 ms deduplication). A separately approved synthetic collector fires a CPU rule. A replacement API process receives the identical batch and an older clear-valued batch: the same alert stays firing, all accepted detector state remains unchanged, both rejection reasons retain their source clocks, and the store exports the four expected CPU/heartbeat points without an extra replay copy. This case does not start Telegraf or prove native WAL redelivery.
