@@ -62,8 +62,18 @@ past unread evidence, and the persisted series silently lost samples every cycle
 The index now floors against the epoch through one shared `bucketSeconds`
 normaliser, and the containment invariant is swept across every accepted window
 size at several timestamps rather than the single "nice" 5-minute window that
-hid it. No false-positive/miss measurement exists, so DET-013 is `partial` in the
-catalogue, not implemented.
+hid it. Getting the suite to compile and run for the first time then exposed
+four more defects that syntax-only checking cannot see. `bucketEnd` returned its
+own bucket's start, making every interval empty; `lastCompleteIndex` returned the
+bucket still accumulating, so a half-filled window could be compared with a full
+baseline; `matchSequence` capped a first step's `min_count` at two, leaving the
+built-in "five failures then a success" sequence unsatisfiable in silence; and
+`Config.Validate` required two steps while the built-in defaults contain a
+single-step sequence, so the shipped definitions could not validate at all.
+Migration 043 also failed to bridge the recovery migration-set guard that every
+migration since 038 rewrites, which broke installation and recovery paths with
+SQLSTATE 23514. No false-positive/miss measurement exists, so DET-013 is
+`partial` in the catalogue, not implemented.
 
 17 November 2026 (q) — TEL-023/TEL-024 QUALIFICATION HARNESS: both agent binaries
 expose `selftest`, which exercises the whole local path — configuration, key,
