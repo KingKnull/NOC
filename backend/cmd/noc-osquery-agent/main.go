@@ -341,6 +341,47 @@ func main() {
 	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
 }
 
+// generateKey writes a fresh Ed25519 private key and prints only its public
+// half. The public key is what an operator enrolls; the private key never leaves
+// the host and is never printed.
+//
+// It refuses to overwrite an existing file. Replacing a key in place would
+// silently orphan every envelope in the old sequence, and an operator who lost
+// the file needs to enroll a new key id, not reuse the old one.
+func generateKey(path string, out io.Writer, diagnostics io.Writer) int {
+	if path == "" {
+		fmt.Fprintln(diagnostics, "agent_key_output_required")
+		return 2
+	}
+	if _, err := os.Stat(path); err == nil {
+		fmt.Fprintln(diagnostics, "agent_key_exists: refusing to replace an existing key file")
+		return 1
+	}
+	public, private, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		fmt.Fprintf(diagnostics, "agent_key_generation_failed: %v\n", err)
+		return 1
+	}
+	// O_EXCL so a race cannot produce two keys where the operator expects one.
+	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if err != nil {
+		fmt.Fprintf(diagnostics, "agent_key_write_failed: %v\n", err)
+		return 1
+	}
+	encoded := base64.StdEncoding.EncodeToString(private.Seed()) + "\n"
+	if _, err := file.WriteString(encoded); err != nil {
+		file.Close()
+		return 1
+	}
+	if err := file.Close(); err != nil {
+		return 1
+	}
+	_ = json.NewEncoder(out).Encode(map[string]any{"schema_version": 1,
+		"private_key_file": path, "public_key": base64.StdEncoding.EncodeToString(public),
+		"algorithm": "ed25519", "next_step": "enroll this public key for exactly one host"})
+	return 0
+}
+
 func run(args []string, out, diagnostics io.Writer) int {
 	if len(args) > 0 && args[0] == "version" {
 		if len(args) != 1 {
@@ -351,7 +392,7 @@ func run(args []string, out, diagnostics io.Writer) int {
 		return 0
 	}
 	if len(args) == 0 {
-		fmt.Fprintln(diagnostics, "usage: noc-osquery-agent version | check-config --config PATH | capture --config PATH | submit --config PATH --sequence N | run --config PATH [--sequence N]")
+		fmt.Fprintln(diagnostics, "usage: noc-osquery-agent version | generate-key --out PATH | check-config --config PATH | capture --config PATH | submit --config PATH --sequence N | run --config PATH [--sequence N]")
 		return 2
 	}
 	command := args[0]
@@ -359,7 +400,7 @@ func run(args []string, out, diagnostics io.Writer) int {
 	// command with no --config would be reported as a missing config, which
 	// sends an operator looking in the wrong place.
 	switch command {
-	case "check-config", "capture", "submit", "run":
+	case "generate-key", "check-config", "capture", "submit", "run":
 	default:
 		fmt.Fprintln(diagnostics, "agent_command_invalid")
 		return 2
@@ -367,8 +408,15 @@ func run(args []string, out, diagnostics io.Writer) int {
 	flags := flag.NewFlagSet(command, flag.ContinueOnError)
 	flags.SetOutput(diagnostics)
 	path := flags.String("config", "", "Explicit agent configuration JSON")
+	keyOut := flags.String("out", "", "Path to write a new private key to (generate-key only)")
 	sequence := flags.Int64("sequence", 0, "Submission sequence; required for submit, optional for run")
-	if flags.Parse(args[1:]) != nil || flags.NArg() != 0 || *path == "" {
+	if flags.Parse(args[1:]) != nil || flags.NArg() != 0 {
+		return 2
+	}
+	if command == "generate-key" {
+		return generateKey(*keyOut, out, diagnostics)
+	}
+	if *path == "" {
 		return 2
 	}
 	config, err := loadConfig(*path)

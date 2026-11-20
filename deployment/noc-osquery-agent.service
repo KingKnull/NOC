@@ -1,0 +1,50 @@
+[Unit]
+Description=AETHER ATLAS osquery evidence agent (TEL-023)
+Documentation=file:///usr/share/doc/aether-atlas/OSQUERY_AGENT.md
+Wants=network-online.target
+After=network-online.target
+ConditionPathExists=/etc/aether-osquery-agent/agent.json
+
+[Service]
+Type=simple
+User=aether-osquery
+Group=aether-osquery
+StateDirectory=aether-osquery-agent
+StateDirectoryMode=0700
+WorkingDirectory=/var/lib/aether-osquery-agent
+ExecStart=/usr/lib/aether-osquery-agent/noc-osquery-agent run --config /etc/aether-osquery-agent/agent.json
+# The agent exits non-zero rather than dropping a capture. Restarting keeps a
+# transient transport failure from becoming an unnoted collection gap.
+Restart=on-failure
+RestartSec=30
+TimeoutStopSec=30
+KillMode=control-group
+# The configuration and key files are owner-only; UMask makes anything the agent
+# writes owner-only too, so a private key can never be created group-readable.
+UMask=0077
+Environment=GOMEMLIMIT=64MiB GOMAXPROCS=1
+LimitCORE=0
+NoNewPrivileges=yes
+# osqueryi needs no privileges for the governed tables; an agent holding root
+# would be able to run statements its revision never reviewed.
+CapabilityBoundingSet=
+AmbientCapabilities=
+PrivateTmp=yes
+PrivateDevices=no
+ProtectSystem=strict
+ProtectHome=read-only
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+# The submission transport is TCP only; osqueryi is executed from ProtectSystem's
+# read-only view, so no writable path beyond the state directory is exposed.
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+ReadWritePaths=/var/lib/aether-osquery-agent
+
+[Install]
+WantedBy=multi-user.target

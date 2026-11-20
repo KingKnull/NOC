@@ -1,5 +1,24 @@
 # AETHER ATLAS implementation and verification status
 
+17 November 2026 (m) — TEL-023 M4 PACKAGING: the agent is installable. `make agent
+AGENT_VERSION=…` stamps the build identity so `version` answers "which agent is
+on this host" without guessing, `generate-key` writes a fresh Ed25519 key at mode
+`0600` and prints only the public half to enroll (refusing to overwrite, because
+replacing a key in place would orphan the old sequence — a lost key means
+enrolling a new key id), and `deployment/noc-osquery-agent.service` runs it
+unprivileged with an empty capability set, `UMask=0077`, `StateDirectoryMode=0700`
+and `Restart=on-failure`. The empty capability set and the non-root user are the
+point: the governed tables need no privileges, and an agent holding root could run
+statements its revision never reviewed. `Restart=on-failure` pairs with the
+agent's refusal to drop a capture — it exits non-zero rather than silently
+skipping a sequence, so a transient transport failure must not become an unnoted
+collection gap. Verification: agent 8/8 (the new case confirms the written key is
+owner-only, the private key never reaches stdout or stderr, the printed public key
+matches the written private key, and a second run refuses to overwrite), a real
+built binary stamped `0.1.0` generating a `0600` key and refusing to replace it.
+Still open: installed evidence from a real host running real `osqueryi` — TEL-023
+stays partial until that exists.
+
 17 November 2026 (l) — TEL-023 M3 AGENT IMPLEMENTED: `cmd/noc-osquery-agent`
 executes the declared reviewed revision on a real host, honours each query's
 declared interval, and signs every capture with the host's enrolled Ed25519 key.
