@@ -1,5 +1,9 @@
 # AETHER ATLAS implementation and verification status
 
+20 November 2026 — **Runbook library (NOC-06).** All 300 frontend tests passed, TypeScript and production build passed, and three targeted Chromium tests passed with fixture API responses. Runbook 201 opened on page two with its version; both closing the dialog and browser Back restored the card focus, page and search. A delayed or denied read was not rendered as an empty library. No backend, dependency or schema changes; no installed-data qualification.
+
+20 November 2026 — **Flow exporter discovery (NOC-05).** Frontend suite (300 passed, zero skipped), TypeScript/production build and two targeted Chromium tests passed. Production-bundle browser fixtures exercised paged/searchable discovery of connector 201, a delayed recheck, mismatched site and denied/failed reads with retry. No backend, migration or dependency change; real exporter qualification not run.
+
 20 November 2026 — **Maintenance target lookup (NOC-04).** Frontend tests (300 passed, zero skipped), TypeScript/production build and two targeted production-bundle Chromium tests passed. Browser fixtures exercised a 202-asset inventory, selection reset, namesake IDs, site restriction and retry. No API or approval change; installed workspace acceptance not run.
 
 20 November 2026 — **Metric query continuity (NOC-03).** On base `a361de4`, frontend tests passed (300, zero skipped), TypeScript and Vite production build passed, and two targeted metric explorer Playwright cases passed against the production bundle in Chromium 153 with fixture API responses. No new runtime dependency, backend change or installed-data qualification.

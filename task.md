@@ -1,5 +1,13 @@
 # AETHER ATLAS — project task status
 
+## Repository merge recovery — 20 November 2026
+
+- Implementation: `IMPLEMENTED` — resolved the sole `task.md` conflict by retaining the local pull record and both incoming NOC-05/NOC-06 records. Local migration/startup fixes from `d34abec` and incoming changes from `251360b` are preserved.
+- Verification: `PASSED` for conflict-marker and whitespace inspection; application tests `NOT_RUN` for this documentation conflict resolution.
+- Qualification: `NOT_APPLICABLE`. Blocker: `NONE` for the resolved conflict.
+- Evidence: original three index stages retained in `/tmp/noc-merge-resolution-bfk0jhox`; no reset, discard or replacement of either parent’s records.
+- Next action: continue the user-authorized log anomaly completion after merge/fetch reconciliation.
+
 ## Repository pull — 20 November 2026
 
 - Implementation: `IMPLEMENTED` — fast-forwarded `master` from `37d6358` to `8c4bdcb` using `git pull --ff-only --autostash`; existing local edits restored.
@@ -7,6 +15,18 @@
 - Qualification: `NOT_APPLICABLE`. Blocker: `NONE`.
 - Evidence: pull exit0 and successful autostash restoration; original files, hashes and local patch retained in `/tmp/noc-git-pull-71vaooxj`. Initial sandbox read-only refusal and overlapping `task.md` refusal resolved.
 - Next action: resume existing local work; no migration or deployment executed.
+
+## Runbook library — scoped reads and pagination (NOC-06) — 20 November 2026
+
+- Implementation: `IMPLEMENTED` — `frontend/src/App.tsx` exposes the existing server-backed record search, cursor history and pager alongside runbook cards. Pending reads and failures have local status/retry; a successful zero-row read is labeled by page, query or permitted library. The existing versioned detail modal is unchanged.
+- Verification: `PASSED` — on base `43990f9`, 300 frontend tests, TypeScript/Vite build and three production-bundle Chromium fixture tests passed: two runbook cases in `frontend/e2e/operator-ux.spec.ts` and the existing command-center search/pagination/pivot case. Denied reads, empty searches, a 201-row inventory, modal close and browser Back were exercised.
+- Qualification: `UNQUALIFIED` — no installed workspace acceptance. Blocker: `NONE`. Next: NOC-07, require deliberate confirmation before maintenance cancellation.
+
+## Flow analytics — scoped exporter discovery (NOC-05) — 20 November 2026
+
+- Implementation: `IMPLEMENTED` — `FlowWorkspace` in `frontend/src/FlowInvestigation.tsx` now searches and pages permitted connector records rather than inferring exporter absence from the workspace snapshot. Search is applied by the server; IPFIX matching is page-local. A pending or failed lookup does not offer enrollment or display prior readings. Existing server binding and flow-response checks remain in force.
+- Verification: `PASSED` — on base `8c4bdcb`, 300 frontend regressions passed, TypeScript/Vite production build passed, and both exporter cases in `frontend/e2e/operator-ux.spec.ts` passed in Chromium. Coverage: exporter after 200 unrelated connectors, search reset, compatible recheck, scope mismatch, 403/503 retry and completed empty result.
+- Qualification: `UNQUALIFIED` — fixture browser evidence, not installed collector or device evidence. Blocker: `NONE`. Next: NOC-06, runbook loading, retry and scoped pagination.
 
 ## Maintenance target selection (NOC-04) — 20 November 2026
 
@@ -45,6 +65,16 @@ The merged test subsequently passed once normally and three times under race det
 | Blocker | `NONE` for this authorized visual refinement. |
 | Evidence | [Report](docs/reports/LOG-EXPLORER-REFINEMENT.md), [plan](docs/plans/LOG-EXPLORER-REFINEMENT.md), [final source/results/captures](artifacts/verification/log-explorer-20261120/summary.json); Node 24.16.0 / Chrome 157.0.8103.78 / disposable preview 9361. Shared changes and concurrent HEAD advancement preserved. No backend/schema/migration/dependency/deployment change. |
 | Next action | Independently review the refined explorer with representative permitted installed logs when authorized; unrelated roadmap work is not activated. |
+
+## TEL-021 — native producer replay acceptance harness — 20 November 2026
+
+`IMPLEMENTED`, live execution pending. `TestTEL021LiveProducerWALReplacement` extends the API restart scenario: a real Telegraf process with a synced disk buffer reads a synthetic duplicate and an older clear-valued measurement. The test interrupts its unacknowledged write after store acceptance, stops both processes, empties the file input and requires byte-identical redelivery by the restarted collector. The same occurrence, detector state, authorized audit verdicts and store export checks apply. The initial firing batch is test-client supplied. No power-loss or production claim.
+
+Binary identity preflight: before `--version` or either producer launch, the harness copies the binary into private test storage and checks its bytes against the Linux amd64 SHA-256 in [the installed pilot report](docs/reports/ROADMAP-INSTALLED-LOOP.md). For a separately reviewed build, set `NOC_TEST_TELEGRAF_SHA256` from independent provenance, not by hashing the candidate and trusting that result. Only the verified copy is executable. Three isolated race-enabled identity-test runs passed using inert fixture bytes; no Telegraf process was exercised.
+
+Package-level follow-up: `go vet ./internal/platform` passed; the focused `-race -run '^TestTEL021'` run passed five cases and explicitly skipped both live cases. Negative opt-in check: a disposable executable that would report the expected version was rejected for a digest mismatch, and its execution marker was absent. Thus the integrated harness refused it before the version probe or service setup. No native redelivery claim.
+
+Run `go test ./internal/platform -run '^TestTEL021LiveProducerWALReplacement$' -v -count=1` from `backend` with `NOC_TEST_TEL021_WAL=disposable-lab`, `NOC_TEST_TELEGRAF` pointing to the reviewed Telegraf 1.40.3 binary, and the dedicated loopback PostgreSQL and authenticated VictoriaMetrics settings below. Local Go 1.26.0 TEL-021 run: four detector tests passed; both installed tests explicitly skipped. No Telegraf binary was installed here. A skip is not acceptance evidence.
 
 ## TEL-021 — fired occurrence across a real API restart — 20 November 2026
 

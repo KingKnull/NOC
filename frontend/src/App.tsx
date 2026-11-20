@@ -854,6 +854,24 @@ function Workspace({
   );
   const sortedRows = visibleRows;
   queueRowsRef.current = sortedRows;
+  const pageLabel = pageCursor && !pageHistory.length ? "Linked page" : `Page ${pageHistory.length + 1}${pageHistory.length === 100 ? "+" : ""}`;
+  const pageControls = hasCollection && (
+    <nav className="page-controls" aria-label="Record pagination">
+      <span>{queuePending ? "Reading records…" : !currentPage ? "Page unavailable" : `${pageLabel} · ${rows.length} ${rows.length === 1 ? "record" : "records"}`}</span>
+      <button type="button" className="button subtle" disabled={!pageHistory.length || queuePending} onClick={consoleLocation.previousPage}>Previous</button>
+      <button type="button" className="button subtle" disabled={!currentPage?.next_cursor || queuePending} onClick={() => { if (currentPage?.next_cursor) consoleLocation.nextPage(currentPage.next_cursor); }}>Next</button>
+    </nav>
+  );
+  const recordSearch = (
+    <div className="table-search">
+      <Icon name="search" />
+      <input ref={searchInput} value={search} onChange={event => setSearch(event.target.value)}
+        placeholder={view === "runbooks" ? "Search permitted runbooks…" : hasCollection ? "Search workspace records…" : "Filter loaded records…"}
+        aria-label={view === "runbooks" ? "Search runbooks" : "Search operational records"} />
+      {search && <button type="button" className="table-search-clear" onClick={() => { setSearch(""); searchInput.current?.focus(); }} aria-label="Clear search"><Icon name="close" width="12" height="12" /></button>}
+      <kbd>/</kbd>
+    </div>
+  );
   const activeAlertTotal = data?.counts.active_alerts;
   const openIncidentTotal = data?.counts.open_incidents;
   const heading =
@@ -1151,7 +1169,8 @@ function Workspace({
                   <FlowWorkspace
                     base={base}
                     authorityKey={authorityKey}
-                    connectors={data.connectors}
+                    sites={active.sites || []}
+                    refreshKey={`${data.cursor}:${viewRefresh}`}
                     onAsset={(id) => openRecord("assets", id)}
                     onOpenCollectors={() => setView("connectors")}
                   />
@@ -1214,35 +1233,41 @@ function Workspace({
               ) : view === "platform" ? (
                 <PlatformPanel state={platform} />
               ) : view === "runbooks" ? (
-                <div className="knowledge-grid">
-                  {rows.map((row) => (
-                    <button
-                      className="knowledge-card"
-                      key={row.id}
-                      onClick={() => setSelected(row)}
-                    >
-                      <span className="knowledge-symbol">
-                        <Icon name="book" />
-                      </span>
-                      <Badge text={row.risk || "Guidance"} tone="neutral" />
-                      <h2>{row.name}</h2>
-                      <p>{row.summary}</p>
-                      <footer>
-                        {row.owner}
-                        <span>
-                          v{row.version}
-                          <Icon name="arrow" />
+                <section className="runbook-library" aria-label="Runbook library">
+                  {recordSearch}
+                  {queueError ? <div className="command-queue-loading" role="alert">
+                    <strong>Runbooks unavailable</strong><p>{queueError}</p>
+                    <button type="button" className="button" onClick={retryQueue}>Retry runbooks</button>
+                  </div> : queuePending ? <p role="status">{rows.length ? "Refreshing runbooks…" : "Reading runbooks…"}</p>
+                    : currentPage && !rows.length && <div role="status"><Empty
+                      title={pageCursor || currentPage.next_cursor ? "No runbooks on this page" : search ? "No matching runbooks" : "No runbooks in your permitted library"}
+                      detail={pageCursor || currentPage.next_cursor ? "Use pagination or change the search to review other records." : search ? "Change or clear the search to review other guidance." : "No guidance was returned for your current workspace and site permissions."}
+                    /></div>}
+                  {rows.length > 0 && <div className="knowledge-grid">
+                    {rows.map((row) => (
+                      <button
+                        className="knowledge-card"
+                        key={row.id}
+                        onClick={() => setSelected(row)}
+                      >
+                        <span className="knowledge-symbol">
+                          <Icon name="book" />
                         </span>
-                      </footer>
-                    </button>
-                  ))}
-                  {rows.length === 0 && (
-                    <Empty
-                      title="No runbooks yet"
-                      detail="Add owned, reviewed guidance for the operational checks your team performs."
-                    />
-                  )}
-                </div>
+                        <Badge text={row.risk || "Guidance"} tone="neutral" />
+                        <h2>{row.name}</h2>
+                        <p>{row.summary}</p>
+                        <footer>
+                          {row.owner}
+                          <span>
+                            v{row.version}
+                            <Icon name="arrow" />
+                          </span>
+                        </footer>
+                      </button>
+                    ))}
+                  </div>}
+                  {pageControls}
+                </section>
               ) : (
                 <CommandCenterLayout overview={view === "overview"} base={base} authorityKey={authorityKey} siteScope={active?.sites || []} connection={connection} refreshKey={`${data.cursor}:${data.workspace_version}:${viewRefresh}`} onNavigate={setView} onOpen={openRecord}>
                 <div
@@ -1297,22 +1322,7 @@ function Workspace({
                         ))}
                       </div>
                       <div className="table-controls-end">
-                        <label className="table-search">
-                          <Icon name="search" />
-                          <input
-                            ref={searchInput}
-                            value={search}
-                            onChange={(event) => setSearch(event.target.value)}
-                            placeholder={
-                              hasCollection
-                                ? "Search workspace records…"
-                                : "Filter loaded records…"
-                            }
-                            aria-label="Search operational records"
-                          />
-                          {search && <button type="button" className="table-search-clear" onClick={() => setSearch("")} aria-label="Clear search"><Icon name="close" width="12" height="12" /></button>}
-                          <kbd>/</kbd>
-                        </label>
+                        {recordSearch}
                       </div>
                     </div>
                     {(filter !== "all" || search.trim() !== "") && (
@@ -1443,38 +1453,7 @@ function Workspace({
                         refreshKey={String(data.cursor)}
                       />
                     )}
-                    {hasCollection && (
-                      <div
-                        className="page-controls"
-                        aria-label="Record pagination"
-                      >
-                        <span>
-                          {pageLoading
-                            ? "Reading records…"
-                            : !currentPage ? "Queue page unavailable" : `${pageCursor && !pageHistory.length ? "Linked page" : `Page ${pageHistory.length + 1}${pageHistory.length === 100 ? "+" : ""}`} · ${rows.length} records`}
-                        </span>
-                        <button
-                          className="button subtle"
-                          disabled={!pageHistory.length || pageLoading}
-                          onClick={() => {
-                            consoleLocation.previousPage();
-                          }}
-                        >
-                          Previous
-                        </button>
-                        <button
-                          className="button subtle"
-                          disabled={!currentPage?.next_cursor || pageLoading}
-                          onClick={() => {
-                            if (currentPage?.next_cursor) {
-                              consoleLocation.nextPage(currentPage.next_cursor);
-                            }
-                          }}
-                        >
-                          Next
-                        </button>
-                      </div>
-                    )}
+                    {pageControls}
                     <footer className="table-footer">
                       <span>
                         <span className="status-dot" />
