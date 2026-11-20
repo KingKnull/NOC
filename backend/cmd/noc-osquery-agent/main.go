@@ -120,27 +120,10 @@ func loadConfig(path string) (Config, error) {
 	return config, config.Validate()
 }
 
+// loadKey uses the shared key-file rules so the agent and the sensor cannot
+// disagree about what an acceptable key file is.
 func loadKey(path string) (ed25519.PrivateKey, error) {
-	raw, err := os.ReadFile(path)
-	if err != nil {
-		return nil, err
-	}
-	if info, err := os.Stat(path); err == nil && info.Mode().Perm()&0o077 != 0 {
-		return nil, errors.New("private key file must not be group or world readable")
-	}
-	// Accept either raw base64 or a hex string, and require exactly one key.
-	decoded, err := base64.StdEncoding.DecodeString(strings.TrimSpace(string(raw)))
-	if err != nil {
-		return nil, errors.New("private key file is not base64")
-	}
-	switch len(decoded) {
-	case ed25519.SeedSize:
-		return ed25519.NewKeyFromSeed(decoded), nil
-	case ed25519.PrivateKeySize:
-		return ed25519.PrivateKey(decoded), nil
-	default:
-		return nil, errors.New("private key file does not hold an Ed25519 key")
-	}
+	return agentproof.LoadKeyFile(path)
 }
 
 // runQuery executes one declared statement. It never interprets: a non-zero exit
@@ -357,23 +340,9 @@ func generateKey(path string, out io.Writer, diagnostics io.Writer) int {
 		fmt.Fprintln(diagnostics, "agent_key_exists: refusing to replace an existing key file")
 		return 1
 	}
-	public, private, err := ed25519.GenerateKey(rand.Reader)
-	if err != nil {
-		fmt.Fprintf(diagnostics, "agent_key_generation_failed: %v\n", err)
-		return 1
-	}
-	// O_EXCL so a race cannot produce two keys where the operator expects one.
-	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	public, err := agentproof.WriteNewKey(path)
 	if err != nil {
 		fmt.Fprintf(diagnostics, "agent_key_write_failed: %v\n", err)
-		return 1
-	}
-	encoded := base64.StdEncoding.EncodeToString(private.Seed()) + "\n"
-	if _, err := file.WriteString(encoded); err != nil {
-		file.Close()
-		return 1
-	}
-	if err := file.Close(); err != nil {
 		return 1
 	}
 	_ = json.NewEncoder(out).Encode(map[string]any{"schema_version": 1,
