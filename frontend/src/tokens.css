@@ -196,9 +196,9 @@
   --subtle: #283142;
   --muted: #64748B;
   --dim: #475569;
-  --accent: #0F766E;
+  --accent: #0C665F;
   --accent-bg: #CCFBF1;
-  --accent-fill: #0F766E;
+  --accent-fill: #0C665F;
   --accent-hover: #115E59;
   --on-accent: #ffffff;
   --status-ok: #126944;
@@ -250,7 +250,7 @@
   --text-secondary: #475569;
   --text-muted: #64748B;
   --muted-fg: var(--text-secondary);
-  --secondary-accent-fg: #0F766E;
+  --secondary-accent-fg: #0C665F;
   --status-ok-fg: #126944;
   --critical-fg: #B42338;
   --high-fg: #A14311;

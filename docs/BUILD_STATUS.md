@@ -1,5 +1,35 @@
 # AETHER ATLAS implementation and verification status
 
+20 November 2026 (s) — COMMAND CENTER V2 CONSOLE REPAIRS: getting PR #34 to a
+meaningful CI verdict surfaced four console failures that arrived with master's
+`0c5dac1`/`1c68dd9` metric-explorer commits, none of them from the TEL-021 work.
+Proven by tree, not by guesswork: base `e0ae6f3` runs 277/277 console tests, clean
+master `1a1d780` (without any of this branch's commits) runs 284/288 with the same
+four failures, and this branch matched it exactly.
+
+One was a genuine accessibility regression. Master's colour refactor moved the light
+theme's accent into a token and left `--accent` `#0F766E` on `--hover` `#e2e7f0` at
+**4.41:1**, below the WCAG AA floor. The token is fixed rather than the threshold —
+`--accent`, `--accent-fill` and `--secondary-accent-fg` now use `#0C665F`, the same
+teal darkened enough to reach **5.49:1** on `--hover` and 6.82:1 for white text on
+the accent fill. Lowering the assertion would have documented a contrast defect as
+expected behaviour.
+
+The other three were tests still describing the layout Command Center V2 (ADR-046,
+`docs/plans/COMMAND-CENTER-V2.md`) deliberately replaced. The "decorative posture
+strip" was removed and its counters folded into a five-state health strip, so the
+unavailable-slot assertion is six rather than eight, and the
+"unacknowledged critical" counter moved into the queue context text — the test now
+drives the coverage counter, which must still navigate to the projection that
+explains it. What those assertions exist to protect is untouched: an unknown value
+renders as "—" and never as "0", and no empty queue is presented as a healthy
+estate. Verification: console **288/288**, `tsc --noEmit` and the 21 WOFF2
+asset/license checks clean, `make build` producing every binary and the console
+bundle, and the TEL-021 detector tests clean under `-race`. The full backend
+package under `-race` cannot be timed here — `internal/platform` alone exceeds 28
+minutes on this single-core sandbox (one 341 s test accounts for most of it) — so
+that step is left to CI.
+
 20 November2026 — SENTINEL-LOCAL-002: expanded local default host logs and
 retained installer history activated.25 current host files plus API/whole live
 journal, independent development configuration/source timezone review, protected
