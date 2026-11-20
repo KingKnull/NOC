@@ -1,0 +1,190 @@
+"""Implemented Zeek sensor governance and run receipts (TEL-024, ADR-045)."""
+
+
+def add_zeek_api(contract):
+    paths, schemas = contract["paths"], contract["components"]["schemas"]
+    ref = lambda name: {"$ref": "#/components/schemas/" + name}
+    uuid = {"type": "string", "format": "uuid"}
+    text = lambda maximum: {"type": "string", "minLength": 1, "maxLength": maximum}
+    obj = lambda properties, required=None: {"type": "object", "additionalProperties": False, "required": list(properties) if required is None else required, "properties": properties}
+    def param(name, location="path", schema=None, required=True):
+        return {"name": name, "in": location, "required": required, "schema": schema or {"type": "string"}}
+
+    workspace = [param("ws", schema=uuid)]
+    identity = workspace + [param("id", schema=uuid)]
+    csrf = param("X-CSRF-Token", "header")
+    key = param("Idempotency-Key", "header", {"type": "string", "minLength": 1, "maxLength": 128})
+    sensor_key = {"type": "string", "pattern": "^[A-Za-z0-9_.:-]{1,120}$"}
+
+    def operation(operation_id, summary, description, parameters, response_schema, status="200"):
+        return {
+            "operationId": operation_id, "summary": summary, "description": description,
+            "tags": ["network-metadata"], "parameters": parameters,
+            "responses": {
+                status: {"description": summary, "content": {"application/json": {"schema": ref(response_schema)}}},
+                "400": {"$ref": "#/components/responses/BadRequest"},
+                "403": {"$ref": "#/components/responses/Forbidden"},
+                "500": {"$ref": "#/components/responses/Internal"},
+            },
+        }
+
+    schemas["ZeekScript"] = obj({
+        "name": text(160), "version": text(64),
+        "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    })
+    schemas["ZeekSensor"] = {
+        "type": "object",
+        "description": (
+            "One deliberately enrolled passive Zeek sensor with an immutable reviewed script "
+            "set (name, version and digest only - never script bodies) and declared visibility "
+            "paths. Retirement is terminal and enrollments are never deleted. A sensor with no "
+            "receipt has no coverage; that is not evidence of clean traffic."
+        ),
+        "required": ["id", "workspace_id", "record_type", "sensor_key", "name", "deployment", "engine_version", "scripts", "script_hash", "paths", "state"],
+        "properties": {
+            "id": uuid, "workspace_id": uuid,
+            "record_type": {"const": "zeek_sensor"}, "schema_version": {"const": 1},
+            "sensor_key": sensor_key, "name": text(120), "site": text(120),
+            "deployment": sensor_key, "engine_version": text(64),
+            "mode": {"enum": ["offline", "passive"]},
+            "scripts": {"type": "array", "minItems": 1, "maxItems": 32, "items": ref("ZeekScript")},
+            "script_hash": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+            "paths": {"type": "array", "minItems": 1, "maxItems": 16, "items": {"type": "string"}},
+            "state": {"enum": ["enrolled", "retired"]},
+            "reason": text(4000),
+            "runs": {"type": "integer"}, "measured_runs": {"type": "integer"},
+            "unknown_loss_runs": {"type": "integer"},
+            "latest_window_to": {"type": "string"}, "stale": {"type": "boolean"},
+            "coverage": {"const": "no_receipts"},
+        },
+    }
+    schemas["ZeekSensorProposal"] = obj({
+        "sensor_key": sensor_key, "name": text(120), "site": text(120),
+        "deployment": sensor_key, "engine_version": text(64),
+        "mode": {"enum": ["offline", "passive"]},
+        "scripts": {"type": "array", "minItems": 1, "maxItems": 32, "items": ref("ZeekScript")},
+        "paths": {"type": "array", "minItems": 1, "maxItems": 16, "items": {"type": "string", "maxLength": 160}},
+        "reason": text(4000),
+    })
+    schemas["ZeekSensorList"] = obj({
+        "workspace_id": uuid,
+        "items": {"type": "array", "maxItems": 100, "items": ref("ZeekSensor")},
+        "limit": {"const": 100}, "limitations": {"type": "string"},
+    })
+    schemas["ZeekPackets"] = {
+        "type": "object",
+        "description": (
+            "Packet accounting for one run. measured requires exact counters; unknown "
+            "carries no counters at all, because an unmeasurable sensor must never report "
+            "numbers. per_mille is integer arithmetic (dropped*1000/total, rounded) and is "
+            "absent exactly when the state is unknown."
+        ),
+        "required": ["state"],
+        "properties": {
+            "state": {"enum": ["measured", "unknown"]},
+            "total": {"type": "integer", "minimum": 0},
+            "dropped": {"type": "integer", "minimum": 0},
+            "per_mille": {"type": "integer", "minimum": 0, "maximum": 1000},
+            "capture_lag_seconds": {"type": "integer", "minimum": 0, "maximum": 3600},
+        },
+    }
+    schemas["ZeekRun"] = {
+        "type": "object",
+        "description": (
+            "One immutable analysis-run receipt: exact capture window, engine and script-set "
+            "identity, measured-or-unknown loss and capture lag. A run with unmeasurable loss "
+            "is unknown_loss, never complete. Receipts are never edited or deleted."
+        ),
+        "required": ["id", "workspace_id", "record_type", "sensor_key", "run_key", "deployment", "engine_version", "script_hash", "window_from", "window_to", "packets", "paths", "state"],
+        "properties": {
+            "id": uuid, "workspace_id": uuid,
+            "record_type": {"const": "zeek_run"}, "schema_version": {"const": 1},
+            "sensor_key": sensor_key, "run_key": sensor_key, "deployment": sensor_key,
+            "engine_version": text(64), "script_hash": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+            "window_from": {"type": "string", "format": "date-time"},
+            "window_to": {"type": "string", "format": "date-time"},
+            "observed_at": {"type": "string", "format": "date-time"},
+            "packets": ref("ZeekPackets"),
+            "paths": {"type": "array", "items": {"type": "string"}},
+            "state": {"enum": ["complete", "partial", "unknown_loss"]},
+            "received_at": {"type": "string"}, "reason": text(4000),
+        },
+    }
+    schemas["ZeekRunProposal"] = obj({
+        "sensor_key": sensor_key, "run_key": sensor_key, "deployment": sensor_key,
+        "engine_version": text(64), "script_hash": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "window_from": {"type": "string", "format": "date-time"},
+        "window_to": {"type": "string", "format": "date-time"},
+        "observed_at": {"type": "string", "format": "date-time"},
+        "packets": ref("ZeekPackets"),
+        "paths": {"type": "array", "minItems": 1, "maxItems": 16, "items": {"type": "string", "maxLength": 160}},
+        "reason": text(4000),
+    })
+    schemas["ZeekRunList"] = obj({
+        "workspace_id": uuid,
+        "items": {"type": "array", "maxItems": 100, "items": ref("ZeekRun")},
+        "limit": {"const": 100}, "limitations": {"type": "string"},
+    })
+    schemas["ZeekCoverage"] = obj({
+        "workspace_id": uuid, "sensor": ref("ZeekSensor"),
+        "coverage": obj({
+            "runs": {"type": "integer"}, "measured_runs": {"type": "integer"},
+            "unknown_runs": {"type": "integer"},
+            "latest_window_to": {"type": "string"}, "latest_observed_at": {"type": "string"},
+            "visible_from": {"type": "string"}, "stale": {"type": "boolean"},
+            "worst_per_mille": {"type": ["integer", "null"]},
+            "max_capture_lag_seconds": {"type": ["integer", "null"]},
+            "engine_versions": {"type": "array", "items": {"type": "string"}},
+            "script_hashes": {"type": "array", "items": {"type": "string"}},
+            "freshness_seconds": {"type": "integer"},
+        }, ["runs", "measured_runs", "unknown_runs", "stale", "freshness_seconds"]),
+        "limitations": {"type": "string"},
+    })
+    schemas["ZeekSessionKey"] = obj({
+        "workspace_id": uuid, "session_key": {"type": "string"},
+        "deployment": {"type": "string"}, "sensor_key": {"type": "string"},
+        "run_key": {"type": "string"}, "run_retained": {"type": "boolean"},
+        "limitations": {"type": "string"},
+    })
+    schemas["ZeekReason"] = obj({"reason": text(4000)})
+
+    base = "/api/v1/workspaces/{ws}/zeek"
+    paths[base + "/sensors"] = {
+        "get": operation("listZeekSensors", "Enrolled passive Zeek sensors",
+            "Current read authority lists at most 100 sensor enrollments (state filter optional) with receipt counts, measured versus unknown-loss runs and a staleness flag. A sensor with no receipt reports no_receipts, never health.",
+            workspace + [param("state", "query", {"enum": ["enrolled", "retired"]}, False)], "ZeekSensorList"),
+        "post": operation("createZeekSensor", "Enroll one passive Zeek sensor",
+            "Current engineer authority enrolls one sensor with its deployment, engine version, mode and an immutable reviewed script set (name, version and digest only) plus declared visibility paths. One key is one enrollment: duplicate, retired or re-declared keys fail closed. Required reason and Idempotency-Key. No capture, no script execution, no automatic adoption.",
+            workspace + [csrf, key], "ZeekSensor", "201"),
+    }
+    paths[base + "/sensors/{id}"] = {
+        "get": operation("getZeekSensor", "One enrolled sensor",
+            "Current read authority reads one enrollment with its receipt counts and staleness.", identity, "ZeekSensor"),
+    }
+    paths[base + "/sensors/{id}/retire"] = {
+        "post": operation("retireZeekSensor", "Retire one sensor enrollment",
+            "Current engineer authority retires one enrollment with a reason. Retirement is terminal: the sensor can no longer submit receipts and is never revived or deleted. Retained receipts stay readable.",
+            identity + [csrf], "ZeekSensor"),
+    }
+    paths[base + "/sensors/{id}/coverage"] = {
+        "get": operation("getZeekCoverage", "Measured sensor coverage",
+            "Current read authority serves what the sensor actually delivered: measured versus unknown-loss runs, worst measured loss in per mille and worst measured capture lag, the exact visible window, engine versions and script hashes, and staleness against a bounded freshness budget (60-86400 seconds, default 3600). Unknown loss is never reported as zero, and no window establishes that unobserved traffic did not occur.",
+            identity + [param("fresh_seconds", "query", {"type": "integer", "minimum": 60, "maximum": 86400}, False)], "ZeekCoverage"),
+    }
+    paths[base + "/runs"] = {
+        "get": operation("listZeekRuns", "Retained analysis-run receipts",
+            "Current read authority lists at most 100 immutable receipts newest window first, optionally filtered by sensor_key.",
+            workspace + [param("sensor_key", "query", sensor_key, False)], "ZeekRunList"),
+        "post": operation("createZeekRun", "Retain one analysis-run receipt",
+            "Current engineer authority retains one immutable receipt. Only an enrolled sensor may report, and the receipt must match that sensor's deployment, engine version and script-set hash with every path declared: a sensor cannot silently run a different script set or widen its own visibility. One run key per sensor, so a replayed capture must use a new key and its UIDs never collide with the original analysis. Measured loss is stored as exact counters; unknown loss stores none. Required reason and Idempotency-Key; replay returns the retained receipt.",
+            workspace + [csrf, key], "ZeekRun", "201"),
+    }
+    paths[base + "/runs/{id}"] = {
+        "get": operation("getZeekRun", "One retained receipt",
+            "Current read authority reads one immutable receipt verbatim.", identity, "ZeekRun"),
+    }
+    paths[base + "/session-keys"] = {
+        "get": operation("getZeekSessionKey", "Namespaced Zeek session key",
+            "Current read authority derives the only safe cross-run session name from deployment, sensor_key, run_key and uid together. A bare UID is refused, because a Zeek UID is unique only inside one analysis run and changes on replay; run_retained reports whether that run has a retained receipt, and a key for an unretained run is never evidence that the session existed.",
+            workspace + [param("deployment", "query", sensor_key, True), param("sensor_key", "query", sensor_key, True), param("run_key", "query", sensor_key, True), param("uid", "query", {"type": "string", "maxLength": 200}, True)], "ZeekSessionKey"),
+    }

@@ -109,3 +109,39 @@ The evidence layer of this decision is IMPLEMENTED; collection from a real host 
 Still open for TEL-023: the agent and its TLS/CA enrollment transport,
 scheduled execution, differential/removal semantics, host-state projection and
 installed evidence with real hosts.
+
+### TEL-024 M1 — sensor governance and run receipts (17 November 2026)
+
+IMPLEMENTED as the governance and accounting layer; live capture is not.
+
+- Schema 39 adds `zeek_sensors` (deliberate enrollments carrying an immutable
+  reviewed script set — name, version and digest only — plus declared
+  visibility paths) and `zeek_runs` (immutable per-analysis-run receipts).
+  SQL fences reject script-set or identity edits, revival of a retired sensor,
+  any change or deletion of a receipt, and deletion of either table's rows.
+- Eight routes under `/api/v1/workspaces/{ws}/zeek`: sensor list, enroll and
+  get, retirement, coverage, run list, retain and get, and session keys.
+- Loss is measured or unknown, never assumed. A measured receipt stores exact
+  counters, integer per-mille loss and capture lag; an `unknown` receipt stores
+  no counters at all and the run state is `unknown_loss` — never `complete`.
+  Coverage reports measured versus unknown runs, worst measured loss and lag,
+  the exact visible window, engine versions, script hashes and staleness
+  against a bounded freshness budget.
+- A receipt must match its sensor's deployment, engine version and script-set
+  hash and may only name declared paths, so a sensor cannot silently run a
+  different script set or widen its own visibility. One run key per sensor
+  keeps a replayed capture's UIDs out of the original analysis.
+- Sessions are named only through `GET /zeek/session-keys`, which requires
+  deployment, sensor, run and UID together; a bare UID is refused. The key
+  reports whether that run has a retained receipt, so a key is never evidence
+  that a session existed.
+- Verification: package 6/6 (validation, set hashing, unmeasured-number
+  refusal, exact integer loss, replay-safe keys, coverage folding), platform
+  workflow 1/1, migration chain applied live through 39 on PostgreSQL 17.11
+  after two real index defects were found and fixed, eleven fence behaviours
+  confirmed against real PostgreSQL, contract regenerated (266 schemas / 227
+  paths, 260 unique operations, no unresolved refs).
+
+Still open for TEL-024: live sensor capture and enrollment transport,
+periodic in-progress session observations, cross-sensor correlation and
+installed sensor evidence.

@@ -24390,6 +24390,526 @@
         }
       }
     },
+    "/api/v1/workspaces/{ws}/zeek/sensors": {
+      "get": {
+        "operationId": "listZeekSensors",
+        "summary": "Enrolled passive Zeek sensors",
+        "description": "Current read authority lists at most 100 sensor enrollments (state filter optional) with receipt counts, measured versus unknown-loss runs and a staleness flag. A sensor with no receipt reports no_receipts, never health.",
+        "tags": [
+          "network-metadata"
+        ],
+        "parameters": [
+          {
+            "name": "ws",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "enrolled",
+                "retired"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Enrolled passive Zeek sensors",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ZeekSensorList"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        }
+      },
+      "post": {
+        "operationId": "createZeekSensor",
+        "summary": "Enroll one passive Zeek sensor",
+        "description": "Current engineer authority enrolls one sensor with its deployment, engine version, mode and an immutable reviewed script set (name, version and digest only) plus declared visibility paths. One key is one enrollment: duplicate, retired or re-declared keys fail closed. Required reason and Idempotency-Key. No capture, no script execution, no automatic adoption.",
+        "tags": [
+          "network-metadata"
+        ],
+        "parameters": [
+          {
+            "name": "ws",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Enroll one passive Zeek sensor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ZeekSensor"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{ws}/zeek/sensors/{id}": {
+      "get": {
+        "operationId": "getZeekSensor",
+        "summary": "One enrolled sensor",
+        "description": "Current read authority reads one enrollment with its receipt counts and staleness.",
+        "tags": [
+          "network-metadata"
+        ],
+        "parameters": [
+          {
+            "name": "ws",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One enrolled sensor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ZeekSensor"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{ws}/zeek/sensors/{id}/retire": {
+      "post": {
+        "operationId": "retireZeekSensor",
+        "summary": "Retire one sensor enrollment",
+        "description": "Current engineer authority retires one enrollment with a reason. Retirement is terminal: the sensor can no longer submit receipts and is never revived or deleted. Retained receipts stay readable.",
+        "tags": [
+          "network-metadata"
+        ],
+        "parameters": [
+          {
+            "name": "ws",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Retire one sensor enrollment",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ZeekSensor"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{ws}/zeek/sensors/{id}/coverage": {
+      "get": {
+        "operationId": "getZeekCoverage",
+        "summary": "Measured sensor coverage",
+        "description": "Current read authority serves what the sensor actually delivered: measured versus unknown-loss runs, worst measured loss in per mille and worst measured capture lag, the exact visible window, engine versions and script hashes, and staleness against a bounded freshness budget (60-86400 seconds, default 3600). Unknown loss is never reported as zero, and no window establishes that unobserved traffic did not occur.",
+        "tags": [
+          "network-metadata"
+        ],
+        "parameters": [
+          {
+            "name": "ws",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "fresh_seconds",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 60,
+              "maximum": 86400
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Measured sensor coverage",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ZeekCoverage"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{ws}/zeek/runs": {
+      "get": {
+        "operationId": "listZeekRuns",
+        "summary": "Retained analysis-run receipts",
+        "description": "Current read authority lists at most 100 immutable receipts newest window first, optionally filtered by sensor_key.",
+        "tags": [
+          "network-metadata"
+        ],
+        "parameters": [
+          {
+            "name": "ws",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "sensor_key",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_.:-]{1,120}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Retained analysis-run receipts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ZeekRunList"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        }
+      },
+      "post": {
+        "operationId": "createZeekRun",
+        "summary": "Retain one analysis-run receipt",
+        "description": "Current engineer authority retains one immutable receipt. Only an enrolled sensor may report, and the receipt must match that sensor's deployment, engine version and script-set hash with every path declared: a sensor cannot silently run a different script set or widen its own visibility. One run key per sensor, so a replayed capture must use a new key and its UIDs never collide with the original analysis. Measured loss is stored as exact counters; unknown loss stores none. Required reason and Idempotency-Key; replay returns the retained receipt.",
+        "tags": [
+          "network-metadata"
+        ],
+        "parameters": [
+          {
+            "name": "ws",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Retain one analysis-run receipt",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ZeekRun"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{ws}/zeek/runs/{id}": {
+      "get": {
+        "operationId": "getZeekRun",
+        "summary": "One retained receipt",
+        "description": "Current read authority reads one immutable receipt verbatim.",
+        "tags": [
+          "network-metadata"
+        ],
+        "parameters": [
+          {
+            "name": "ws",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One retained receipt",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ZeekRun"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{ws}/zeek/session-keys": {
+      "get": {
+        "operationId": "getZeekSessionKey",
+        "summary": "Namespaced Zeek session key",
+        "description": "Current read authority derives the only safe cross-run session name from deployment, sensor_key, run_key and uid together. A bare UID is refused, because a Zeek UID is unique only inside one analysis run and changes on replay; run_retained reports whether that run has a retained receipt, and a key for an unretained run is never evidence that the session existed.",
+        "tags": [
+          "network-metadata"
+        ],
+        "parameters": [
+          {
+            "name": "ws",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "deployment",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_.:-]{1,120}$"
+            }
+          },
+          {
+            "name": "sensor_key",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_.:-]{1,120}$"
+            }
+          },
+          {
+            "name": "run_key",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_.:-]{1,120}$"
+            }
+          },
+          {
+            "name": "uid",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Namespaced Zeek session key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ZeekSessionKey"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        }
+      }
+    },
     "/api/v1/workspaces/{ws}/sentinel": {
       "get": {
         "operationId": "sentinelList",
@@ -38595,7 +39115,7 @@
             "format": "uuid"
           },
           "database_schema": {
-            "const": 38
+            "const": 39
           },
           "operation": {
             "enum": [
@@ -43096,6 +43616,596 @@
         }
       },
       "OsqueryReason": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "reason"
+        ],
+        "properties": {
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000
+          }
+        }
+      },
+      "ZeekScript": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "version",
+          "sha256"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "version": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        }
+      },
+      "ZeekSensor": {
+        "type": "object",
+        "description": "One deliberately enrolled passive Zeek sensor with an immutable reviewed script set (name, version and digest only - never script bodies) and declared visibility paths. Retirement is terminal and enrollments are never deleted. A sensor with no receipt has no coverage; that is not evidence of clean traffic.",
+        "required": [
+          "id",
+          "workspace_id",
+          "record_type",
+          "sensor_key",
+          "name",
+          "deployment",
+          "engine_version",
+          "scripts",
+          "script_hash",
+          "paths",
+          "state"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "workspace_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "record_type": {
+            "const": "zeek_sensor"
+          },
+          "schema_version": {
+            "const": 1
+          },
+          "sensor_key": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_.:-]{1,120}$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "site": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "deployment": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_.:-]{1,120}$"
+          },
+          "engine_version": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "mode": {
+            "enum": [
+              "offline",
+              "passive"
+            ]
+          },
+          "scripts": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 32,
+            "items": {
+              "$ref": "#/components/schemas/ZeekScript"
+            }
+          },
+          "script_hash": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "paths": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 16,
+            "items": {
+              "type": "string"
+            }
+          },
+          "state": {
+            "enum": [
+              "enrolled",
+              "retired"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000
+          },
+          "runs": {
+            "type": "integer"
+          },
+          "measured_runs": {
+            "type": "integer"
+          },
+          "unknown_loss_runs": {
+            "type": "integer"
+          },
+          "latest_window_to": {
+            "type": "string"
+          },
+          "stale": {
+            "type": "boolean"
+          },
+          "coverage": {
+            "const": "no_receipts"
+          }
+        }
+      },
+      "ZeekSensorProposal": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "sensor_key",
+          "name",
+          "site",
+          "deployment",
+          "engine_version",
+          "mode",
+          "scripts",
+          "paths",
+          "reason"
+        ],
+        "properties": {
+          "sensor_key": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_.:-]{1,120}$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "site": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "deployment": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_.:-]{1,120}$"
+          },
+          "engine_version": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "mode": {
+            "enum": [
+              "offline",
+              "passive"
+            ]
+          },
+          "scripts": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 32,
+            "items": {
+              "$ref": "#/components/schemas/ZeekScript"
+            }
+          },
+          "paths": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 16,
+            "items": {
+              "type": "string",
+              "maxLength": 160
+            }
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000
+          }
+        }
+      },
+      "ZeekSensorList": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "workspace_id",
+          "items",
+          "limit",
+          "limitations"
+        ],
+        "properties": {
+          "workspace_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "items": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "$ref": "#/components/schemas/ZeekSensor"
+            }
+          },
+          "limit": {
+            "const": 100
+          },
+          "limitations": {
+            "type": "string"
+          }
+        }
+      },
+      "ZeekPackets": {
+        "type": "object",
+        "description": "Packet accounting for one run. measured requires exact counters; unknown carries no counters at all, because an unmeasurable sensor must never report numbers. per_mille is integer arithmetic (dropped*1000/total, rounded) and is absent exactly when the state is unknown.",
+        "required": [
+          "state"
+        ],
+        "properties": {
+          "state": {
+            "enum": [
+              "measured",
+              "unknown"
+            ]
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "dropped": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "per_mille": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "capture_lag_seconds": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 3600
+          }
+        }
+      },
+      "ZeekRun": {
+        "type": "object",
+        "description": "One immutable analysis-run receipt: exact capture window, engine and script-set identity, measured-or-unknown loss and capture lag. A run with unmeasurable loss is unknown_loss, never complete. Receipts are never edited or deleted.",
+        "required": [
+          "id",
+          "workspace_id",
+          "record_type",
+          "sensor_key",
+          "run_key",
+          "deployment",
+          "engine_version",
+          "script_hash",
+          "window_from",
+          "window_to",
+          "packets",
+          "paths",
+          "state"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "workspace_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "record_type": {
+            "const": "zeek_run"
+          },
+          "schema_version": {
+            "const": 1
+          },
+          "sensor_key": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_.:-]{1,120}$"
+          },
+          "run_key": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_.:-]{1,120}$"
+          },
+          "deployment": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_.:-]{1,120}$"
+          },
+          "engine_version": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "script_hash": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "window_from": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "window_to": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "observed_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "packets": {
+            "$ref": "#/components/schemas/ZeekPackets"
+          },
+          "paths": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "state": {
+            "enum": [
+              "complete",
+              "partial",
+              "unknown_loss"
+            ]
+          },
+          "received_at": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000
+          }
+        }
+      },
+      "ZeekRunProposal": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "sensor_key",
+          "run_key",
+          "deployment",
+          "engine_version",
+          "script_hash",
+          "window_from",
+          "window_to",
+          "observed_at",
+          "packets",
+          "paths",
+          "reason"
+        ],
+        "properties": {
+          "sensor_key": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_.:-]{1,120}$"
+          },
+          "run_key": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_.:-]{1,120}$"
+          },
+          "deployment": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_.:-]{1,120}$"
+          },
+          "engine_version": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "script_hash": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "window_from": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "window_to": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "observed_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "packets": {
+            "$ref": "#/components/schemas/ZeekPackets"
+          },
+          "paths": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 16,
+            "items": {
+              "type": "string",
+              "maxLength": 160
+            }
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000
+          }
+        }
+      },
+      "ZeekRunList": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "workspace_id",
+          "items",
+          "limit",
+          "limitations"
+        ],
+        "properties": {
+          "workspace_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "items": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "$ref": "#/components/schemas/ZeekRun"
+            }
+          },
+          "limit": {
+            "const": 100
+          },
+          "limitations": {
+            "type": "string"
+          }
+        }
+      },
+      "ZeekCoverage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "workspace_id",
+          "sensor",
+          "coverage",
+          "limitations"
+        ],
+        "properties": {
+          "workspace_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sensor": {
+            "$ref": "#/components/schemas/ZeekSensor"
+          },
+          "coverage": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "runs",
+              "measured_runs",
+              "unknown_runs",
+              "stale",
+              "freshness_seconds"
+            ],
+            "properties": {
+              "runs": {
+                "type": "integer"
+              },
+              "measured_runs": {
+                "type": "integer"
+              },
+              "unknown_runs": {
+                "type": "integer"
+              },
+              "latest_window_to": {
+                "type": "string"
+              },
+              "latest_observed_at": {
+                "type": "string"
+              },
+              "visible_from": {
+                "type": "string"
+              },
+              "stale": {
+                "type": "boolean"
+              },
+              "worst_per_mille": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "max_capture_lag_seconds": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "engine_versions": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "script_hashes": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "freshness_seconds": {
+                "type": "integer"
+              }
+            }
+          },
+          "limitations": {
+            "type": "string"
+          }
+        }
+      },
+      "ZeekSessionKey": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "workspace_id",
+          "session_key",
+          "deployment",
+          "sensor_key",
+          "run_key",
+          "run_retained",
+          "limitations"
+        ],
+        "properties": {
+          "workspace_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "session_key": {
+            "type": "string"
+          },
+          "deployment": {
+            "type": "string"
+          },
+          "sensor_key": {
+            "type": "string"
+          },
+          "run_key": {
+            "type": "string"
+          },
+          "run_retained": {
+            "type": "boolean"
+          },
+          "limitations": {
+            "type": "string"
+          }
+        }
+      },
+      "ZeekReason": {
         "type": "object",
         "additionalProperties": false,
         "required": [
@@ -48487,7 +49597,8 @@
               35,
               36,
               37,
-              38
+              38,
+              39
             ]
           },
           "installation_id": {
@@ -48736,7 +49847,8 @@
               35,
               36,
               37,
-              38
+              38,
+              39
             ]
           },
           "installation_id": {

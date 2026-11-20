@@ -634,6 +634,8 @@ from network_openapi import add_network_api
 add_network_api(contract)
 from osquery_openapi import add_osquery_api
 add_osquery_api(contract)
+from zeek_openapi import add_zeek_api
+add_zeek_api(contract)
 from sentinel_openapi import add_sentinel_api
 add_sentinel_api(contract)
 from operator_openapi import add_operator_api

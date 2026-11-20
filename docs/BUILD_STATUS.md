@@ -1,5 +1,35 @@
 # AETHER ATLAS implementation and verification status
 
+17 November 2026 (i) — TEL-024 M1 IMPLEMENTED: Zeek sensor governance and
+run receipts (ADR-045). Schema 39 adds `zeek_sensors` (deliberate
+enrollments with an immutable reviewed script set — name, version and digest
+only, never bodies — plus declared visibility paths; retirement terminal and
+never deleted) and `zeek_runs` (immutable per-analysis-run receipts bound to
+the sensor's deployment, engine version and script-set hash with the exact
+capture window). Eight governed routes under `/zeek`: sensor list/enroll/get,
+retirement, coverage, run list/retain/get and namespaced session keys. Loss
+is measured or unknown and never assumed: a measured receipt stores exact
+counters, integer per-mille loss and capture lag; an `unknown` receipt stores
+no counters at all and the run state is `unknown_loss`, never `complete`.
+Coverage reports measured versus unknown runs, worst measured loss and lag,
+the exact visible window, engine versions, script hashes and staleness
+against a bounded freshness budget. A receipt cannot run a different script
+set or widen its visibility, and one run key per sensor keeps a replayed
+capture's UIDs out of the original analysis; sessions are named only through
+`GET /zeek/session-keys`, which requires deployment, sensor, run and UID
+together. Verification: package 6/6, platform workflow 1/1, migration chain
+applied live through 39 on PostgreSQL 17.11 after two genuine index defects
+were found and fixed (a nonexistent column, then a non-IMMUTABLE cast in an
+index expression), eleven DDL fence behaviours confirmed against real
+PostgreSQL, contract regenerated to 266 schemas / 227 paths (260 unique
+operations, no unresolved refs), and the full `go test ./...` run leaves only
+the known environmental sentinel/fixture and superuser-lab admission
+failures. OpenAPI: ZeekSensor[Proposal/List], ZeekScript, ZeekRun[Proposal/
+List], ZeekPackets, ZeekCoverage, ZeekSessionKey, ZeekReason. Still open:
+live capture and enrollment transport, periodic in-progress session
+observations, cross-sensor correlation and installed sensor evidence.
+UNQUALIFIED for estate, production or device operation.
+
 17 November 2026 (h) — TEL-023 M1 IMPLEMENTED: governed osquery evidence
 contract (ADR-045). Schema 38 adds `osquery_packs` (immutable reviewed
 revisions: 1-32 single read-only statements with declared result columns,

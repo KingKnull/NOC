@@ -2741,10 +2741,22 @@ collector configurations were not changed. AI features remain retired by ADR-011
   chain 38, nine DDL fences verified against PostgreSQL 17.11, contract
   255 schemas/220 paths). Half of TEL-023 remains: agent/transport,
   scheduled execution, differential semantics and host-state projection.
-- Next action: dependency discovery and estate qualification, then TEL-024
-  Zeek live sensor enrollment and script-set governance (per ADR-045), and
-  the TEL-023 remaining halves (agent transport, scheduled execution,
-  differential/removal semantics, host-state projection).
+- TEL-024 M1 (17 November 2026): Zeek sensor governance and run receipts
+  IMPLEMENTED (schema 39 `zeek_sensors`/`zeek_runs`; eight `/zeek` routes;
+  immutable reviewed script sets and declared visibility paths; immutable
+  per-run receipts bound to deployment/engine/script hash and capture window;
+  measured-or-unknown loss with exact integer per-mille and capture lag,
+  `unknown_loss` never `complete`; coverage with measured/unknown counts,
+  worst loss/lag, visible window and staleness; run-namespaced session keys
+  that refuse a bare UID; internal/zeekintel 6/6, platform workflow 1/1, live
+  migration chain 39 after fixing two real index defects, eleven DDL fences
+  verified against PostgreSQL 17.11, contract 266 schemas/227 paths).
+  Remaining: live capture/transport, periodic in-progress observations,
+  cross-sensor correlation, installed evidence.
+- Next action: dependency discovery and estate qualification, then the
+  TEL-023 remaining halves (agent transport, scheduled execution,
+  differential/removal semantics, host-state projection) and TEL-024 live
+  sensor capture with periodic in-progress observations.
 
 ### DEV-BUILD-001 — development Go scratch filesystem — 17 November 2026
 
