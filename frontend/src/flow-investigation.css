@@ -5,16 +5,16 @@
 .flow-filters input, .flow-filters select { min-width: 0; width: 100%; min-height: 44px; }
 .flow-visibility { padding: var(--space-3) var(--space-4); border-inline-start: 2px solid var(--warning); background: var(--surface-deep); }
 .flow-totals { display: flex; flex-wrap: wrap; gap: var(--space-5) 36px; margin-block: var(--space-6); }
-.flow-totals dt { color: var(--muted); }
+.flow-totals dt { color: var(--muted-fg); }
 .flow-totals dd { margin-block: var(--space-1) 0; margin-inline: 0 0; font-variant-numeric: tabular-nums; overflow-wrap: break-word; }
 .flow-talkers { list-style: none; padding: 0; }
 .flow-talkers li { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: var(--space-3); padding: var(--space-4) 0; border-bottom: 1px solid var(--border); align-items: center; }
-.flow-rank { color: var(--muted); font-variant-numeric: tabular-nums; }
+.flow-rank { color: var(--muted-fg); font-variant-numeric: tabular-nums; }
 .flow-talkers bdi { display: block; overflow-wrap: break-word; }
 .flow-rail { display: block; height: 3px; background: var(--surface-deep); margin-top: var(--space-3); }
 .flow-rail > span { display: block; height: 100%; background: var(--accent); max-width: 100%; }
 .flow-talker-total { font-variant-numeric: tabular-nums; text-align: end; }
-.flow-talker-total small { display: block; color: var(--muted); margin-top: var(--space-1); }
+.flow-talker-total small { display: block; color: var(--muted-fg); margin-top: var(--space-1); }
 .flow-receipts { margin-block: var(--space-5); }
 .flow-receipts ul { list-style: none; padding: 0; }
 .flow-receipts li { padding: var(--space-3) 0; border-bottom: 1px solid var(--border); overflow-wrap: break-word; }

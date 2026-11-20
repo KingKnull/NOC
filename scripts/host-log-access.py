@@ -16,10 +16,10 @@ import stat
 import subprocess
 
 LOG = Path('/var/log')
-SERVICES = ('apt', 'nginx', 'postgresql', 'cups', 'zabbix', 'vmware',
+SERVICES = ('apt', 'nginx', 'postgresql', 'cups', 'zabbix', 'vmware', 'libvirt', 'openvpn', 'runit', 'telegraf',
             'clickhouse-server', 'clickhouse-keeper', 'forticlient', 'gdm3',
             'opensearch', 'speech-dispatcher')
-TOP = re.compile(r'^(syslog|auth\.log|kern\.log|ufw\.log|dpkg\.log|daemon\.log|messages|debug|boot\.log)([.\d-]*(\.gz|\.xz)?)?$')
+TOP = re.compile(r'^(syslog|auth\.log|kern\.log|ufw\.log|dpkg\.log|daemon\.log|messages|debug|boot\.log|alternatives\.log|dmesg|vnetlib|Xorg\.\d+\.log)([.\d-]*(\.gz|\.xz)?)?$')
 TEXT = re.compile(r'^.*(?:\.log|_log)(?:[.\d-]*(?:\.gz|\.xz)?)?$')
 
 def selected(path):
@@ -27,10 +27,10 @@ def selected(path):
     if len(relative.parts) == 1:
         return bool(TOP.fullmatch(path.name))
     if relative.parts[0] == 'installer':
-        return path.name in ('syslog', 'partman') or bool(re.fullmatch(r'Xorg.*\.log', path.name))
+        return len(relative.parts) == 2 and (path.name in ('syslog', 'partman', 'hardware-summary', 'firmware-summary', 'status') or bool(re.fullmatch(r'Xorg.*\.log', path.name)))
     if relative.parts[0] == 'apt':
         return bool(re.fullmatch(r'(history|term)\.log(?:\.\d+)?(?:\.gz|\.xz)?', path.name))
-    return relative.parts[0] in SERVICES and bool(TEXT.fullmatch(path.name))
+    return relative.parts[0] in SERVICES and (bool(TEXT.fullmatch(path.name)) or relative.parts[0] == 'runit' and path.name == 'current')
 
 def sources():
     files, directories, denied = [], [LOG], []

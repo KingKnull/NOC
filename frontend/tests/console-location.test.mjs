@@ -52,15 +52,15 @@ test("unreadable workspace and hostile lookup fields cannot restore foreign inve
   assert.doesNotMatch(consoleQuery(hostile), /DELETE/);
 });
 
-test("eight primary modes retain dashboard and contextual destinations exactly once", () => {
-  assert.deepEqual(navigationModes.map((mode) => mode.label), ["Command center", "Alerts", "Incidents", "Services", "Infrastructure", "Response", "Knowledge", "Administration"]);
+test("six operational groups retain dashboard and contextual destinations exactly once", () => {
+  assert.deepEqual(navigationModes.map((mode) => mode.label), ["Command center", "Operations", "Infrastructure", "Observability", "Service intelligence", "Knowledge & governance"]);
   assert.equal(navigation.length, 34);
   assert.equal(new Set(navigation.map((item) => item.id)).size, navigation.length);
-  assert.equal(modeFor("notifications").id, "response");
-  assert.equal(modeFor("policies").id, "administration");
-  for (const view of ["inventory_candidates", "logs", "topology", "sentinel", "flows", "network", "metrics"]) {
-    assert.equal(modeFor(view).id, "assets");
-  }
+  assert.equal(modeFor("notifications").id, "operations");
+  assert.equal(modeFor("policies").id, "governance");
+  for (const view of ["inventory_candidates", "flows", "network", "infrastructure", "assets"]) assert.equal(modeFor(view).id, "infrastructure");
+  for (const view of ["logs", "sentinel", "metrics", "connectors", "collection_dashboard"]) assert.equal(modeFor(view).id, "observability");
+  for (const view of ["topology", "services", "service_dashboard"]) assert.equal(modeFor(view).id, "services");
   for (const view of ["sentinel", "flows", "network"]) {
     const state = readConsoleLocation(`?workspace=${ws}&view=${view}&record=${record}&cursor=${first}&sort=owner`, members);
     assert.equal(state.view, view);
@@ -68,7 +68,7 @@ test("eight primary modes retain dashboard and contextual destinations exactly o
     assert.equal(state.cursor, "");
     assert.doesNotMatch(consoleQuery(state), /sort=|record=|cursor=/);
   }
-  for (const view of ["dashboards", "service_dashboard", "collection_dashboard", "response_dashboard", "infrastructure", "custom_dashboards"]) assert.equal(modeFor(view).id, "command");
+  for (const view of ["dashboards", "custom_dashboards"]) assert.equal(modeFor(view).id, "command");
   assert.equal(visibleDestinations(navigation, members[0]).some((item) => item.id === "retention"), false);
   assert.equal(visibleDestinations(navigation, { ...members[0], role: "admin", sites: [] }).some((item) => item.id === "retention"), true);
 });

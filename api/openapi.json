@@ -933,7 +933,7 @@
     "/api/v1/workspaces/{ws}/command-center": {
       "get": {
         "operationId": "commandCenter",
-        "description": "Atomic current-authority projection with complete scoped category totals and at most eight metadata-only rows per category, independently of snapshot pagination. Severity, missing ownership and occurrence age rank active faults. Paging attention requires a currently visible unacknowledged firing alert; acknowledgement deadlines count only original stage-zero intents. Enabled collector freshness uses valid approved Telegraf budgets or 120 seconds; missing/invalid/future clocks need review. Major response and recorded down/degraded/unknown services are included. Recent changes merge latest alert/incident updates within 15 minutes, not a complete ledger. Recorded service names do not prove topology/blast radius. Unknown/query parameters are rejected; dependency errors return no partial summary. No histories, evidence bodies, collector settings, credentials or arbitrary error payloads are exported.",
+        "description": "Atomic current-authority projection with complete scoped category totals and at most eight metadata-only rows per category, independently of snapshot pagination. Severity, missing ownership and occurrence age rank active faults. Paging attention requires a currently visible unacknowledged firing alert; acknowledgement deadlines count only original stage-zero intents. Enabled collector freshness uses valid approved Telegraf budgets or 120 seconds; missing/invalid/future clocks need review. Major response and recorded down/degraded/unknown services are included. Recent changes merge latest alert/incident updates within 15 minutes, not a complete ledger. Recorded service names do not prove topology/blast radius. The additive estate aggregate uses at most 2,000 scoped records per inventory collection and batched approved-check evidence. Recent normal availability plus a verified enabled collector binding and complete approved checks qualify healthy; missing/stale evidence is unknown and confirmed down is unavailable. Scan overflow returns an unavailable estate, never partial counts, while complete attention totals remain. Active incidents, critical unacknowledged alerts and monitoring-failure alerts are separate groups. Unknown/query parameters are rejected; dependency errors return no partial summary. No histories, evidence bodies, collector settings, credentials or arbitrary error payloads are exported.",
         "parameters": [
           {
             "name": "ws",
@@ -35553,6 +35553,30 @@
               "recorded",
               "future_clock"
             ]
+          },
+          "asset_id": {
+            "type": "string"
+          },
+          "asset_name": {
+            "type": "string"
+          },
+          "connector_id": {
+            "type": "string"
+          },
+          "origin": {
+            "type": "string"
+          },
+          "condition_key": {
+            "type": "string"
+          },
+          "detected_at": {
+            "type": "string"
+          },
+          "detection_clock": {
+            "type": "string"
+          },
+          "signal_kind": {
+            "type": "string"
           }
         }
       },
@@ -35664,6 +35688,15 @@
               },
               "recent_changes": {
                 "$ref": "#/components/schemas/CommandAttentionGroup"
+              },
+              "active_incidents": {
+                "$ref": "#/components/schemas/CommandAttentionGroup"
+              },
+              "critical_unacknowledged": {
+                "$ref": "#/components/schemas/CommandAttentionGroup"
+              },
+              "monitoring_failures": {
+                "$ref": "#/components/schemas/CommandAttentionGroup"
               }
             }
           },
@@ -35675,8 +35708,321 @@
           },
           "measurement_note": {
             "type": "string"
+          },
+          "estate": {
+            "$ref": "#/components/schemas/CommandEstate"
           }
         }
+      },
+      "CommandEstate": {
+        "anyOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "status",
+              "limit",
+              "definition",
+              "asset_total",
+              "service_total",
+              "health",
+              "coverage",
+              "collectors",
+              "types",
+              "assets",
+              "services"
+            ],
+            "properties": {
+              "status": {
+                "const": "available"
+              },
+              "limit": {
+                "const": 2000
+              },
+              "definition": {
+                "type": "string"
+              },
+              "asset_total": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 2000
+              },
+              "service_total": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 2000
+              },
+              "health": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "healthy",
+                  "degraded",
+                  "critical",
+                  "unknown",
+                  "unavailable"
+                ],
+                "properties": {
+                  "healthy": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "degraded": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "critical": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "unknown": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "unavailable": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                }
+              },
+              "coverage": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "profiled_assets",
+                  "unprofiled_assets",
+                  "covered_assets",
+                  "expected_checks",
+                  "current_checks",
+                  "states"
+                ],
+                "properties": {
+                  "profiled_assets": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "unprofiled_assets": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "covered_assets": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "expected_checks": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "current_checks": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "states": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  }
+                }
+              },
+              "collectors": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "total",
+                  "connected",
+                  "disconnected",
+                  "stale",
+                  "unseen",
+                  "unverified",
+                  "disabled"
+                ],
+                "properties": {
+                  "total": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "connected": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "disconnected": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "stale": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "unseen": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "unverified": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "disabled": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                }
+              },
+              "types": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "assets": {
+                "type": "array",
+                "maxItems": 6,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "id",
+                    "kind",
+                    "name",
+                    "site",
+                    "owner",
+                    "state",
+                    "last_seen"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "kind": {
+                      "enum": [
+                        "assets",
+                        "services"
+                      ]
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "site": {
+                      "type": "string"
+                    },
+                    "owner": {
+                      "type": "string"
+                    },
+                    "state": {
+                      "type": "string"
+                    },
+                    "last_seen": {
+                      "type": "string"
+                    },
+                    "type": {
+                      "type": "string"
+                    },
+                    "service": {
+                      "type": "string"
+                    },
+                    "observed_state": {
+                      "type": "string"
+                    },
+                    "freshness": {
+                      "type": "string"
+                    },
+                    "coverage_state": {
+                      "type": "string"
+                    },
+                    "updated_at": {
+                      "type": "string"
+                    }
+                  }
+                }
+              },
+              "services": {
+                "type": "array",
+                "maxItems": 6,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "id",
+                    "kind",
+                    "name",
+                    "site",
+                    "owner",
+                    "state",
+                    "last_seen"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "kind": {
+                      "enum": [
+                        "assets",
+                        "services"
+                      ]
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "site": {
+                      "type": "string"
+                    },
+                    "owner": {
+                      "type": "string"
+                    },
+                    "state": {
+                      "type": "string"
+                    },
+                    "last_seen": {
+                      "type": "string"
+                    },
+                    "type": {
+                      "type": "string"
+                    },
+                    "service": {
+                      "type": "string"
+                    },
+                    "observed_state": {
+                      "type": "string"
+                    },
+                    "freshness": {
+                      "type": "string"
+                    },
+                    "coverage_state": {
+                      "type": "string"
+                    },
+                    "updated_at": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "status",
+              "reason",
+              "limit"
+            ],
+            "properties": {
+              "status": {
+                "const": "unavailable"
+              },
+              "reason": {
+                "type": "string"
+              },
+              "limit": {
+                "const": 2000
+              }
+            }
+          }
+        ]
       },
       "ResponseRelatedRecord": {
         "type": "object",
@@ -35809,6 +36155,30 @@
               "future_clock"
             ]
           },
+          "asset_id": {
+            "type": "string"
+          },
+          "asset_name": {
+            "type": "string"
+          },
+          "connector_id": {
+            "type": "string"
+          },
+          "origin": {
+            "type": "string"
+          },
+          "condition_key": {
+            "type": "string"
+          },
+          "detected_at": {
+            "type": "string"
+          },
+          "detection_clock": {
+            "type": "string"
+          },
+          "signal_kind": {
+            "type": "string"
+          },
           "owner_id": {
             "type": "string"
           },
@@ -35843,15 +36213,6 @@
             "type": "string"
           },
           "occurrence_id": {
-            "type": "string"
-          },
-          "condition_key": {
-            "type": "string"
-          },
-          "asset_id": {
-            "type": "string"
-          },
-          "asset_name": {
             "type": "string"
           },
           "stage": {

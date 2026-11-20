@@ -114,7 +114,7 @@ def archive_original(entry):
     return {'source': str(source), 'path': str(target), 'bytes': length, 'sha256': plaintext_hash,
             'ciphertext_sha256': digest(target), 'historical': entry['historical'],
             'encrypted': True, 'decrypted_original_verified': True, 'searchable': False,
-            'reason': '22 million retained ClickHouse lines exceed the one-million-event protected-original quota'}
+            'reason': 'Large retained ClickHouse material archived separately; complete historical indexing is not claimed under the one-million-event protected-original quota'}
 
 def private_tree(path):
     if path.is_symlink() or path.resolve() != path: raise RuntimeError('Storage paths cannot contain symlinks')
@@ -183,6 +183,44 @@ def snapshot(entry):
             raise
     return {'source': str(source), 'source_sha256': source_hash, 'path': str(target),
             'sha256': digest(target), 'bytes': target.stat().st_size, 'id': identity}
+
+def current_snapshot(entry):
+    """Preserve a complete, pinned prefix before starting a current file's tail."""
+    source = Path(entry['path'])
+    fd = os.open(source, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    with os.fdopen(fd, 'rb') as stream:
+        info = os.fstat(stream.fileno())
+        if not stat.S_ISREG(info.st_mode): raise RuntimeError('Current source must be a regular file')
+        length = info.st_size
+        if not length: return None
+        stream.seek(max(0, length - 65536))
+        tail = stream.read(min(length, 65536))
+        end = tail.rfind(b'\n')
+        if end < 0: return None
+        length = max(0, length - 65536) + end + 1
+        if length > MAX_SNAPSHOT_BYTES: raise RuntimeError('Current prefix exceeds staging bounds')
+        stream.seek(0)
+        raw = stream.read(length)
+        if len(raw) != length: raise RuntimeError('Current source shrank during capture')
+        source_hash = hashlib.sha256(raw).hexdigest()
+        identity = 'history-' + hashlib.sha256((str(source) + source_hash).encode()).hexdigest()[:24]
+        if source.parent.name == 'apt': identity = 'apt-' + source.name.split('.')[0] + '-' + identity
+        target = STORAGE / 'backfill' / (identity + '.log')
+        if not target.exists():
+            retained = sum(p.stat().st_size for p in target.parent.iterdir())
+            if retained + length > MAX_TOTAL_BYTES or shutil.disk_usage(STORAGE).free < (2 << 30) + length:
+                raise RuntimeError('Current snapshots exceed staging capacity')
+            temporary = target.with_suffix('.partial')
+            out_fd = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+            with os.fdopen(out_fd, 'wb') as output:
+                output.write(raw); output.flush(); os.fsync(output.fileno())
+            stream.seek(0)
+            if hashlib.sha256(stream.read(length)).hexdigest() != source_hash:
+                raise RuntimeError('Current captured prefix changed; partial preserved')
+            os.replace(temporary, target)
+        if digest(target) != source_hash: raise RuntimeError('Retained prefix snapshot changed')
+    return {'source': str(source), 'source_sha256': source_hash, 'path': str(target),
+            'sha256': source_hash, 'bytes': length, 'id': identity}
 
 def migrate():
     private_tree(STORAGE)
@@ -279,6 +317,8 @@ def approve(api, reviewer, base, agent, inputs, journal):
     raise RuntimeError('Approved host configuration not applied; retained previous identity/queue')
 
 def completed(entries):
+    entries = [entry for entry in entries if entry['bytes']]
+    if not entries: return True
     # Atomic native replacement can unlink the opened prior inode before its
     # fstat. Retry the private read; do not weaken retained-file validation.
     for attempt in range(10):
@@ -306,10 +346,15 @@ def connect(restart=False):
     retained = json.loads(setup.private_read(STATE, 1 << 20)) if STATE.exists() else {}
     retained.setdefault('journal_live_since', datetime.datetime.now(datetime.timezone.utc).isoformat())
     archives = {a['source']: a for a in retained.get('archives', [])}
+    old_snapshots = {s['source']: s for s in retained.get('snapshots', [])}
     snapshots, current, unreadable = [], [], []
     for entry in discovered['files']:
         if not entry['readable']:
-            unreadable.append(entry['path']); continue
+            unreadable.append(entry['path'])
+            if not entry['historical']:
+                identity = 'host-file-' + hashlib.sha256(entry['path'].encode()).hexdigest()[:24]
+                current.append(file_input(entry['path'], identity, 'live_recovery'))
+            continue
         if Path(entry['path']).parent.name == 'clickhouse-server' and entry['bytes'] > 64 << 20:
             if entry['path'] not in archives:
                 archives[entry['path']] = archive_original(entry)
@@ -326,28 +371,37 @@ def connect(restart=False):
             snapshots.append(snapshot(entry))
         else:
             identity = 'host-file-' + hashlib.sha256(entry['path'].encode()).hexdigest()[:24]
-            current.append(file_input(entry['path'], identity, 'live_recovery'))
+            item = file_input(entry['path'], identity, 'live_recovery')
+            prefix = old_snapshots.get(entry['path']) or current_snapshot(entry)
+            if prefix:
+                snapshots.append(prefix)
+                item.update(initial_offset=prefix['bytes'], initial_sha256=prefix['source_sha256'])
+            current.append(item)
     total = sum(s['bytes'] for s in snapshots)
     if total > MAX_TOTAL_BYTES: raise RuntimeError('Historical files exceed the reviewed 512 MiB staging budget')
     if len(snapshots) + len(current) + 2 > 120: raise RuntimeError('Host source/checkpoint count exceeds native capacity; no silent omission')
     journal = discovered['system_journal_readable']
     if len(current) + int(journal) + 1 >= 32: raise RuntimeError('Live host source count leaves no bounded historical input slots')
     base = '/api/v1/workspaces/' + state['workspace_id']
-    slots = 31
+    slots = 32 - len(current) - int(journal) - 1
+    snapshots.sort(key=lambda s: (0 if '/installer/' in s['source'] else 1 if '/apt/' in s['source'] else 2,
+                                  0 if Path(s['source']).name in ('syslog', 'partman') else 1, s['source']))
     pending = [entry for entry in snapshots if not completed([entry])]
     evidence = {'captured_at': datetime.datetime.now(datetime.timezone.utc).isoformat(), 'storage': str(STORAGE),
                 'retention_days': 365, 'discovery': discovered, 'snapshots': snapshots,
                 'unreadable_files': unreadable, 'archives': list(archives.values()),
                 'journal_live_since': retained['journal_live_since'],
-                'journal_history_pending': '7,540,512 retained records / 9,287,958,056 exported JSON bytes exceed the one-million-event protected-original quota',
+                'journal_history_pending': 'All-units live collection starts at journal_live_since; older journal requires separately measured archive/import evidence under the one-million-event protected-original quota',
                 'production_qualified': False}
     setup.local.private_write(STATE, json.dumps(evidence, indent=2) + '\n')
+    # Keep every live source active while finite history uses the remaining
+    # input slots. Current prefixes have already been preserved as snapshots.
+    live_revision = approve(api, reviewer, base, state['agent_id'], current, journal)
+    print(f'All readable current sources enabled at revision {live_revision}; {len(pending)} finite snapshots pending', flush=True)
     for start in range(0, len(pending), slots):
         batch = pending[start:start+slots]
-        # Finite capture gets the available slots before starting more current
-        # file histories. Existing queued provenance is retained for delivery.
-        inputs = [file_input(s['path'], s['id'], 'backfill') for s in batch]
-        revision = approve(api, reviewer, base, state['agent_id'], inputs, False)
+        inputs = [*current, *[file_input(s['path'], s['id'], 'backfill') for s in batch]]
+        revision = approve(api, reviewer, base, state['agent_id'], inputs, journal)
         deadline = time.monotonic() + 1800
         while not completed(batch):
             if not api.ready(): raise RuntimeError('Development stack stopped during backfill')
@@ -365,6 +419,13 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--connect', action='store_true')
     parser.add_argument('--restart', action='store_true', help='Rebuild/restart the development stack before applying current collector contracts')
+    parser.add_argument('--storage-directory', type=Path, help='Explicit new private storage destination; existing data is never overwritten')
     args = parser.parse_args()
+    if args.storage_directory:
+        if not args.storage_directory.is_absolute() or args.storage_directory.resolve() != args.storage_directory:
+            raise RuntimeError('Storage directory must be a canonical absolute path')
+        STORAGE = args.storage_directory
+    elif PROFILE.exists():
+        STORAGE = Path(json.loads(setup.private_read(PROFILE))['directory'])
     if args.connect: connect(args.restart)
     else: print(json.dumps(inventory(), indent=2))

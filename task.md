@@ -318,6 +318,48 @@ Roadmap/code recheck: Implementation `IMPLEMENTED` — reconciled dashboard-rela
   run one launcher at a time. API log archival, independent key custody and the
   existing production gates remain separately scoped future work.
 
+### SENTINEL-LOCAL-001 startup follow-up — 20 November 2026
+
+- Implementation: `IMPLEMENTED` for the requested local Sentinel activation.
+  Current runtime had no Sentinel/log-store profile and an empty host inventory;
+  the retained Telegraf asset reference returned404. Prepared private profiles,
+  reused the retained VictoriaLogs1.54.0 executable, registered the actual
+  `debian` host under an explicitly development inventory connector, and enrolled
+  the logs-only endpoint with the existing two development accounts. Historical
+  Telegraf state remains untouched. The ordinary development launcher owns
+  Sentinel PID397906, API397840 and VictoriaLogs397830; launcher PID397583.
+- Verification: `PASSED` for actual native/API preflight builds, configuration/PKI
+  validation, enrollment, searchable exact verification-marker original, process
+  checks and current authenticated heartbeat: active agent, applied revision1,
+  available API-log input, captured3/acknowledged3/queue0. Console visibility is
+  `PARTIAL`: default search returns1 while direct authenticated event reads
+  confirm3 stored originals/indexed events. Both startup events have
+  `timestamp_status=future_skew`: source UTC inference parsed local04:17:52 as
+  04:17:52Z despite receipt at02:17:53Z; the time window excludes them.
+- Qualification: `UNQUALIFIED` for broader installed/production, host-system logs,
+  sustained collection or recovery. This activation checks local API logs only;
+  the one verification marker is labeled development data. No migration or
+  product-source modification was made.
+- Blocker: `NONE` for startup; local-time/default-UTC mismatch remains an open
+  visibility defect. Initial standard connect stopped safely on missing asset404;
+  a diagnostic future-window search returned400 because future windows are bounded.
+  Neither failure was bypassed; direct authorized event reads established clocks.
+- Evidence: [startup and event clocks](artifacts/verification/local-sentinel-start-20261120.json),
+  [delivery](artifacts/verification/local-sentinel-api-logs.json), private
+  `.local/sentinel-dev/activate-local-agent.py`, configuration/identity/logs and
+  `.local/sentinel-dev/host-registration.json`. Revision73adc0176e9850eb171c304eb193f2a74ce76612
+  plus preserved concurrent changes; native SHA256
+  `4f91b37cf7334d864aa249bfc6035540d08805a7c6ffb0f924d70d0fbf397365`.
+  Preparation, local-log setup, activation and final `--status` exited0;
+  API `/health/live` reportsok. Agent240ace36-cb9e-43b7-818c-cf62501b34d4,
+  asset00ea5f16-900b-4f46-bc80-e456030a6ef9,
+  source0f805284-bdbe-47fe-8e8e-797fbd709ff6. Historical15November evidence above
+  retains its separate scope; missing local runtime was not described as recovered.
+- Next action: correct API-log timezone interpretation and define an authorized
+  repair for retained event timestamps without replacing original bytes. Until
+  then the two startup events fall outside current-time searches; Sentinel stays
+  running at `http://127.0.0.1:9258` with TLS receiver127.0.0.1:9443.
+
 ## LOG-LOCAL-001 — local log store and protected spool — 14 November 2026
 
 - Implementation: `IMPLEMENTED` — `.local/logs-dev` contains retained private
@@ -2937,3 +2979,101 @@ collector configurations were not changed. AI features remain retired by ADR-011
   No cleanup of shared `/tmp`, database/schema change or production operation.
 - Next action: use ordinary `make dev` at the next intended development restart;
   existing local console remains available at `http://127.0.0.1:9258`.
+
+### DEV-GIT-001 — damaged object recovery and branch reconciliation — 18 November 2026
+
+- Implementation: IMPLEMENTED. Recovered40 empty loose objects (15 trees,
+  23 blobs, two commits) from a separately verified GitHub mirror; quarantined
+  the empty cached remote reference and repaired three NUL-padded reflog tails.
+  Preserved valid objects, index, configuration and all three remote branches.
+  Fast-forwarded clean `master` from `7cfc8e0d029cd22713dea1f65cd573156107db78`
+  to `42713314f9a1a8f79d76a1c8849738b7fe4b8139` by five commits.
+- Verification: PASSED for Git integrity/recovery only. Original `git fsck
+  --full` exited3; isolated trial, applied repair and post-restart checks exit0.
+  Three dangling blobs remain preserved. Both `origin/arena/92a3cb79-noc`
+  (`80140a4`) and `origin/arena/fc5e9133-noc` (`2c89b49`) are ancestors of
+  `master`; no branch deletion is needed. Working tree was clean before this
+  session record. Application suites were not run for Git metadata recovery.
+- Qualification: NOT_APPLICABLE — local repository maintenance.
+- Blocker: NONE for recovery. The underlying cause of the empty files and
+  damaged reflogs is undiagnosed; no storage or infrastructure repair is claimed.
+- Evidence: private `/tmp/noc-git-recovery-20261118-_ilct6d3/` retains the
+  SHA256-verified3361-file original Git metadata and1358-path working snapshot,
+  original fsck output, mirror, trial checks, quarantined metadata, manifests and
+  `applied-commands.jsonl`. The reviewed repair script SHA256 is
+  `4f56250a233a9ad10203ddc3d04f6ae7b4ce5fca8711c7905a72724a2a881551`.
+  Network and protected `.git` writes used approved escalation. No production
+  deployment, database migration or remote branch mutation was performed.
+- Next action: resume normal Git operations on `master`; retain the recovery
+  backup until satisfied with the checkout. Investigate storage/write interruption
+  if corruption recurs. This record is the only new local tracked modification.
+
+19 November 2026 local update follow-up: Implementation `IMPLEMENTED`;
+Verification `PASSED` for `git pull --ff-only --no-rebase --autostash origin
+master` (exit0), exact restoration of the prior local recovery record,
+`HEAD...origin/master` counts0/0, `git fsck --full` and diff whitespace checks.
+Advanced18 commits from4271331 to `d2dd9d800c11782673f6def0d5592c1791281c33`.
+Qualification `NOT_APPLICABLE`; blocker `NONE`. Backup and verification:
+`/tmp/noc-local-update-20261119-51jkj4wu/`. Application suites were not run;
+new migration files were fetched without execution or service restart.
+Next action: resume development on synchronized `master`; `task.md` remains
+the only uncommitted change, including this follow-up record.
+
+### DEV-GIT-002 — OpenCode artifact history purge — 19 November 2026
+
+- Implementation: `IMPLEMENTED` for local history and all nine writable GitHub
+  branches. Removed `.opencode/` throughout history and published the standalone
+  ignore-rule commit `45326918b18b82c93dc2ef6bb68aaac0cce8f13d`. Local `master`
+  matches GitHub and includes the latest original remote snapshot `47104f9`.
+  The screenshot remains an ignored local file; earlier uncommitted recovery
+  records are preserved exactly. Original histories/backups are private and ignored.
+- Verification: `PASSED` for all84 rewritten original commits: every other file
+  entry/blob, mapped parent relationship, author and committer preserved; artifact
+  path/blob absent from cleaned history/object database; explicit atomic push
+  with nine exact old-ID leases succeeded; all nine final remote/local refs match;
+  `git fsck --full`, ignore behavior, local preservation and whitespace checks pass.
+  `PARTIAL` for complete GitHub removal: subsequent `git ls-remote` confirms all15
+  GitHub-owned `refs/pull/1/head` through `refs/pull/15/head` still point to original
+  snapshots containing the screenshot. Application suites were not run for this
+  Git maintenance task; fetched migrations were not executed and services were
+  not restarted. Historical revision evidence was retained with a commit map.
+- Qualification: `NOT_APPLICABLE` — repository maintenance.
+- Blocker: GitHub-owned pull-request refs/cached views cannot be rewritten through
+  Git. Account-owner/GitHub Support action is required for complete server removal.
+- Evidence: [plan](docs/plans/GIT-OPENCODE-PURGE.md); private ignored
+  `.local/git-opencode-purge-20261119-pc9pds7l/` retains original Git metadata,
+  remote mirror, local snapshots/screenshot, retired live Git directory,
+  `cleaned.git/filter-repo/commit-map`, `history-verification.json`,
+  `publication-commands.jsonl`, `publication-verification.json` and
+  `github-pull-ref-limitations.json`. Pinned git-filter-repo v2.47.0 script SHA256
+  `67447413e273fc76809289111748870b6f6072f08b17efe94863a92d810b7d94`.
+  Local/GitHub rewriting was explicitly user-authorized; protected Git/network
+  mutations used approved escalation. No unrestricted mirror push or branch
+  deletion occurred; other repository content was preserved.
+- Next action: account owner submits the prepared private GitHub Support request
+  for retained PR refs/caches, if eligible; other clones resynchronize to rewritten
+  branches before pushing. Review the uncommitted task/plan documentation and keep
+  recovery backups private. No unrelated artifact cleanup or roadmap is started.
+
+20 November 2026 repository sync: Implementation `IMPLEMENTED`; Verification
+`PASSED` for fast-forward/autostash pull (exit0), HEAD/upstream counts0/0,
+exact preservation of previous local task entries and the untracked purge plan,
+Git integrity/whitespace checks and continued absence of `.opencode/` history.
+Advanced7 commits from4532691 to `7dd4aa6134e89010a5fa1f34e71aa8a1a4f76cd6`.
+Qualification `NOT_APPLICABLE`; sync blocker `NONE`. Backup/check evidence:
+`.local/git-pull-20261120-rngnds62/`. Application suites were not executed;
+no migrations or service restarts. Next: resume work on synchronized `master`;
+existing purge-support follow-up remains separate and uncommitted notes remain.
+
+20 November 2026 subsequent repository pull: Implementation `IMPLEMENTED`;
+Verification `PASSED` for `git pull --ff-only --no-rebase --autostash origin
+master` (exit0), HEAD/upstream counts0/0, exact restoration of prior local task
+notes and unchanged untracked purge-plan SHA256, `git fsck --full` (exit0;
+dangling objects retained) and diff whitespace checks. Advanced12 commits from
+`ad8466ffb92dcb137015394a30a14ef6a54d603b` to
+`73adc0176e9850eb171c304eb193f2a74ce76612`. Qualification `NOT_APPLICABLE`;
+blocker `NONE`. Backup and preservation evidence:
+`/tmp/noc-git-pull-20261120-r_i7x7vu/`. Protected Git writes/network required
+approved sandbox escalation. Application suites were not run; fetched migrations
+037–040 were not executed and services were not restarted. Next action: resume
+work on synchronized `master`; local documentation remains uncommitted.

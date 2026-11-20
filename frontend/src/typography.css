@@ -457,3 +457,11 @@ td.numeric-value { font: var(--type-code); font-variant-numeric: tabular-nums; f
 .stat-card-action { font: inherit; }
 
 
+
+/* Command Center V2 operational roles. */
+.command-v2 .command-counter strong { font-size: var(--font-size-3xl); font-weight: var(--font-weight-semibold); line-height: var(--line-height-heading); }
+.command-v2 .command-counter-label, .command-v2 .command-signal h3, .command-v2 .command-domain h2, .command-v2 .command-activity h2, .investigation-context h3 { font-size: var(--font-size-subsection); font-weight: var(--font-weight-semibold); line-height: var(--line-height-heading); }
+.command-v2 .command-counter-label { font-size: var(--font-size-sm); }
+.command-v2 .command-counter small, .command-definitions, .command-queue-context, .command-domain-link, .command-estate-row small, .command-coverage-facts, .command-text-link, .investigation-workflow { font-size: var(--font-size-sm); line-height: var(--line-height-metadata); }
+.command-estate-row strong, .command-estate-row .command-state { font-size: var(--font-size-base); font-weight: var(--font-weight-medium); }
+.command-coverage-facts dd, .command-queue-context b { font-weight: var(--font-weight-semibold); font-variant-numeric: tabular-nums; }

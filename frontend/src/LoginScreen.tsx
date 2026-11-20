@@ -77,7 +77,7 @@ export function LoginScreen({
               className="preference-button"
               aria-pressed={theme === "light"}
               onClick={onToggleTheme}
-              aria-label={`${theme === "dark" ? "Light" : "Dark"}. Switch theme`}
+              aria-label={`${theme === "dark" ? "Light" : "Dark"} theme. Switch theme`}
               title={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}
             >
               <Icon name={theme === "dark" ? "sun" : "moon"} width="15" height="15" />

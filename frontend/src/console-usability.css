@@ -96,7 +96,7 @@
 .app-shell .modal {
   max-block-size: min(85dvh, calc(100dvh - 32px));
   overscroll-behavior: contain;
-  background: linear-gradient(170deg, var(--surface-raised), var(--surface));
+  background: var(--surface);
   border-color: var(--border-highlight);
 }
 
@@ -119,7 +119,7 @@
 .app-shell .template-library .coverage-heading label { min-inline-size: 0; max-inline-size: 100%; flex: 1 1 14rem; }
 .app-shell .template-library .coverage-heading input { inline-size: 100%; box-sizing: border-box; }
 
-.app-shell .training-banner { background: linear-gradient(90deg, var(--accent-soft), var(--surface)); border-color: var(--border-highlight); color: var(--subtle); }
+.app-shell .training-banner { background: var(--accent-bg); border-color: var(--border-highlight); color: var(--subtle); }
 .app-shell .training-banner strong, .app-shell .training-banner > svg { color: var(--accent); }
 
 @media (max-width: 960px) {
@@ -216,14 +216,14 @@
 .app-shell.density-compact :is(.panel-heading, .table-controls) { padding-block: var(--space-2); }
 .app-shell .table-search { flex: 1 1 18rem; inline-size: min(100%, 22.5rem); max-width: 360px; min-width: min(280px, 100%); }
 .app-shell .table-search input { min-inline-size: 0; }
-.app-shell .account-popover { position: fixed; inset: auto; inset-inline-start: var(--space-3); inset-block-end: 4.75rem; margin: 0; inline-size: min(20rem, calc(100vw - 24px)); padding: var(--space-4); border: 1px solid var(--border-highlight); border-radius: var(--radius-xl); background: linear-gradient(170deg, var(--surface-raised), var(--surface)); color: var(--text); box-shadow: var(--elevation-popover); }
+.app-shell .account-popover { position: fixed; inset: auto; inset-inline-start: var(--space-3); inset-block-end: 4.75rem; margin: 0; inline-size: min(20rem, calc(100vw - 24px)); padding: var(--space-4); border: 1px solid var(--border-highlight); border-radius: var(--radius-xl); background: var(--surface); color: var(--text); box-shadow: var(--elevation-popover); }
 .account-popover:popover-open { display: grid; gap: var(--space-2); }
 .account-popover h2 { margin: 0; }
-.account-popover p { margin: 0 0 var(--space-2); padding-block-end: var(--space-2); border-block-end: 1px solid var(--border-subtle); color: var(--muted); text-transform: capitalize; }
+.account-popover p { margin: 0 0 var(--space-2); padding-block-end: var(--space-2); border-block-end: 1px solid var(--border-subtle); color: var(--muted-fg); text-transform: capitalize; }
 .account-popover .button { width: 100%; justify-content: flex-start; }
 .sidebar-collapse { margin-block: var(--space-1); }
 .nav-subitem { display: flex; align-items: center; gap: var(--space-2); }
-.oncall-status { color: var(--muted); max-inline-size: 26ch; overflow-wrap: break-word; }
+.oncall-status { color: var(--muted-fg); max-inline-size: 26ch; overflow-wrap: break-word; }
 .oncall-status.healthy { color: var(--status-ok-fg); }
 .shortcut-help dl > div { display: grid; grid-template-columns: 8.5rem 1fr; gap: var(--space-3); padding-block: var(--space-2); border-block-end: 1px solid var(--border-subtle); align-items: center; }
 .shortcut-help dl > div:last-child { border-block-end: 0; }

@@ -260,7 +260,7 @@ test("all stylesheets keep color hex literals inside tokens.css and meet WCAG 2.
     ["dark", dark],
     ["light", light],
   ]) {
-    for (const fg of ["--text", "--subtle", "--muted", "--dim", "--accent", "--critical", "--warning", "--status-ok", "--info"]) {
+    for (const fg of ["--text", "--subtle", "--text-secondary", "--dim", "--accent", "--critical-fg", "--warning-fg", "--status-ok-fg", "--info-fg"]) {
       for (const bg of ["--bg", "--shell-bg", "--surface-deep", "--surface", "--surface-raised", "--hover"]) {
         assert.ok(
           ratio(palette[fg], palette[bg]) >= 4.5,
@@ -332,7 +332,7 @@ test("unified design system keeps semantic indicators visible and preserves quer
   }
   assert.match(designSystem, /\.log-query-editor textarea[^{]*\{[^}]*color:\s*transparent/);
   assert.match(designSystem, /\.app-shell \.log-table-scroll:focus-visible\s*\{[^}]*outline-offset:\s*-3px/);
-  assert.match(designSystem, /background-color:\s*var\(--surface\);\s*background-image:\s*linear-gradient/);
+  assert.match(designSystem, /background-color:\s*var\(--surface\);\s*background-image:\s*none/);
   assert.match(designSystem, /\.detail-facts > div:has\(\.technical-address\)\s*\{\s*grid-column:\s*1\s*\/\s*-1/);
   assert.match(designSystem, /\.histogram-legend > span > i\s*\{[^}]*background-color:\s*var\(--hist-sev/);
 

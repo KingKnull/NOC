@@ -5,16 +5,16 @@
 .network-window label, .network-finding label { display: grid; gap: var(--space-2); }
 .network-window input, .network-window select, .network-finding input, .network-finding select, .network-finding textarea { width: 100%; min-width: 0; }
 .network-sensor { border: 1px solid var(--border); border-radius: var(--radius-md); padding: var(--space-4); margin: var(--space-4) 0; }
-.network-uncertain { color: var(--warning); }
+.network-uncertain { color: var(--warning-fg); }
 .network-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
-.network-facts dt, .network-records dt { color: var(--muted); }
+.network-facts dt, .network-records dt { color: var(--muted-fg); }
 .network-facts dd, .network-records dd { margin-block: var(--space-1) 0; margin-inline: 0 0; font-variant-numeric: tabular-nums; overflow-wrap: break-word; }
 .network-records { list-style: none; padding: 0; }
 .network-records > li { display: grid; grid-template-columns: 55px minmax(0, 1fr); gap: var(--space-3); border-top: 1px solid var(--border); padding: var(--space-3) 0; }
 .network-records p { margin-block: 0 var(--space-1); margin-inline: 0 0; overflow-wrap: break-word; }
 .network-kind { color: var(--accent); }
 .network-records dl { display: flex; flex-wrap: wrap; gap: var(--space-3) var(--space-6); }
-.network-records small { color: var(--muted); }
+.network-records small { color: var(--muted-fg); }
 .network-sensor code, .network-sensor details, .network-finding code { overflow-wrap: break-word; }
 .network-finding { border-inline-start: 2px solid var(--warning); padding: 0 var(--space-4); margin: var(--space-6) 0; }
 .network-finding form label:has(textarea) { grid-column: 1 / -1; }
