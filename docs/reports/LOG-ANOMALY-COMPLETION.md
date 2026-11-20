@@ -13,7 +13,10 @@ that the original memory fixtures did not expose:
   development restart. The populated replay regression preserves all 14 kinds,
   exact record/history/ledger content, RLS and rejection of unknown kinds.
 - A cycle rechecks detector versions, workspace/site authority, baseline and
-  template snapshots before committing. Disable/edit, retraining and concurrent
+  template snapshots before committing. The current-definition filter precedes
+  the working-set limit, so retained legacy records cannot crowd out a new
+  definition; unadmitted groups are not scored. Site access is rechecked at commit
+  and human evidence reads carry the actor's site filter. Disable/edit, retraining and concurrent
   evaluation cannot publish stale results. Failed commits report zero persisted
   counters. Human evaluation carries its current scope through both transactions.
 - Baselines/templates are bound to the detector's definition and site. Different
@@ -45,7 +48,7 @@ executables were used. Source/artifact identities and command outcomes are in
 the [evidence manifest](../../artifacts/verification/log-anomaly-completion-20261120/summary.json).
 
 - Final `-race` logintel/dbschema suites, the scoped `nocctl` command tests and
-  anomaly/platform/replay tests: 129 top-level passes, 341 pass events. Two
+  anomaly/platform/replay tests: 131 top-level passes, 344 pass events. Two
   unrelated opt-in VictoriaLogs checks were explicitly skipped; the actual
   anomaly PostgreSQL/VictoriaLogs/HTTPS test ran with no skip.
 - The actual-store lifecycle verifies 30 steady synthetic events then a 130-event
@@ -53,10 +56,10 @@ the [evidence manifest](../../artifacts/verification/log-anomaly-completion-2026
   feedback/investigation/retrain, default-deny RLS, foreign workspace/site denials,
   populated migration replay and recovery/readiness. An injected SQL alert failure
   rolls back the entire anomaly/baseline transaction before a successful retry.
-  Race-instrumented component cycle costs were 0.014804s/0.051165s for those two
+  Race-instrumented component cycle costs were 0.012305s/0.057901s for those two
   particular workloads; these are not throughput or capacity results.
 - API/worker/nocctl production compilation and scoped vet pass. Frontend
-  type/build and 50 reported regression files pass. Three production-preview
+  type/build and 52 reported regression files pass. Three production-preview
   Chromium anomaly workflows pass: exact configuration/evaluation requests,
   feedback/retrain and revoked evidence, and viewer restrictions.
 - 24 API-contract checks pass. Earlier migration verification ran 48 standalone

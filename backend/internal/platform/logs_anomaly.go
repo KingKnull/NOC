@@ -50,7 +50,7 @@ func (s *Server) anomalyOverview(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
-	var anomalies, baselines []Object
+	var anomalies, baselines, engineBaselines []Object
 	var detectors []detectorRecord
 	var templateCount int
 	err := s.Store.With(ctx, m.ID, func(t *Tx) error {
@@ -67,6 +67,16 @@ func (s *Server) anomalyOverview(w http.ResponseWriter, r *http.Request) {
 			return err
 		}
 		detectors, err = decodeDetectors(objects)
+		if err != nil {
+			return err
+		}
+		prefixes := []string{}
+		for _, detector := range detectors {
+			if detector.State == "enabled" && detector.Enabled {
+				prefixes = append(prefixes, detectorNamespace(detector))
+			}
+		}
+		engineBaselines, err = t.anomalyPage(ctx, "baseline", prefixes)
 		if err != nil {
 			return err
 		}
@@ -106,7 +116,7 @@ func (s *Server) anomalyOverview(w http.ResponseWriter, r *http.Request) {
 		if detector.State != "enabled" || !detector.Enabled {
 			continue
 		}
-		for _, baseline := range baselines {
+		for _, baseline := range engineBaselines {
 			if strings.HasPrefix(Str(baseline, "key"), detectorNamespace(detector)) {
 				currentBaselines = append(currentBaselines, baseline)
 			}
@@ -787,6 +797,14 @@ func (s *Server) evaluateDetectors(w http.ResponseWriter, r *http.Request) {
 	// an unrecorded audit would leave an unaudited mutation. Say exactly that
 	// instead of returning a body that looks like a clean, audited run.
 	if err := s.Store.With(ctx, m.ID, func(t *Tx) error {
+		current, err := t.sharedViewMembership(ctx, p, false)
+		if err != nil || !allowed(current, "configure") || !anomalyMutationAllowed(current) {
+			return ErrNotFound
+		}
+		record, err := t.logGet(ctx, "detector_config", r.PathValue("id"))
+		if err != nil || !visible(current, record) {
+			return ErrNotFound
+		}
 		return t.Audit(ctx, p.ID, "logs.detector.evaluated", m.ID, Object{"emitted": stats.Emitted, "examined": stats.Examined, "state": stats.State, "detector_runs": stats.DetectorRuns})
 	}); err != nil {
 		slog.Error("log anomaly evaluation audit failed", "error", err.Error())

@@ -15,6 +15,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"sort"
 	"strings"
 	"time"
 
@@ -140,12 +141,12 @@ func (s *Server) runAnomalyCycle(ctx context.Context, ws string, authorize func(
 		return stats, errors.New("log store is not configured")
 	}
 	var (
-		m         Membership
-		detectors []detectorRecord
+		m          Membership
+		detectors  []detectorRecord
 		namespaces []string
-		baselines []Object
-		templates []Object
-		now       time.Time
+		baselines  []Object
+		templates  []Object
+		now        time.Time
 	)
 	err := s.Store.With(ctx, ws, func(t *Tx) error {
 		if err := t.RequireActive(ctx); err != nil {
@@ -160,6 +161,7 @@ func (s *Server) runAnomalyCycle(ctx context.Context, ws string, authorize func(
 				return err
 			}
 		}
+		m = current
 		detectorObjects, err := t.ensureDetectorDefaults(ctx)
 		if err != nil {
 			return err
@@ -175,7 +177,9 @@ func (s *Server) runAnomalyCycle(ctx context.Context, ws string, authorize func(
 			return err
 		}
 		for _, detector := range detectors {
-			if detector.State == "enabled" && detector.Enabled { namespaces = append(namespaces, detectorNamespace(detector)) }
+			if detector.State == "enabled" && detector.Enabled {
+				namespaces = append(namespaces, detectorNamespace(detector))
+			}
 		}
 		baselines, err = t.anomalyPage(ctx, "baseline", namespaces)
 		if err != nil {
@@ -187,7 +191,7 @@ func (s *Server) runAnomalyCycle(ctx context.Context, ws string, authorize func(
 	if err != nil {
 		return stats, err
 	}
-	m = Membership{ID: ws, State: "active"}
+	m.State = "active"
 	enabled := make([]detectorRecord, 0, len(detectors))
 	for _, d := range detectors {
 		if d.State == "enabled" && d.Enabled {
@@ -271,7 +275,9 @@ func (s *Server) runAnomalyCycle(ctx context.Context, ws string, authorize func(
 	if baselineCapHit {
 		baselines = baselines[:maxBaselinesPerCycle]
 	}
-	for _, b := range baselines { baselineKnown[Str(b, "key")] = true }
+	for _, b := range baselines {
+		baselineKnown[Str(b, "key")] = true
+	}
 	stats.Examined = len(events)
 	if len(events) == 0 {
 		stats.State = "insufficient_data"
@@ -413,14 +419,18 @@ func (s *Server) runAnomalyCycle(ctx context.Context, ws string, authorize func(
 		if authorize != nil {
 			var err error
 			currentScope, err = authorize(commitCtx, t)
-			if err != nil { return err }
+			if err != nil {
+				return err
+			}
 		}
 		for _, detector := range completed {
 			current, err := t.logGet(commitCtx, "detector_config", detector.ID)
 			if err != nil {
 				return err
 			}
-			if !visible(currentScope, current) { return ErrNotFound }
+			if !visible(currentScope, current) {
+				return ErrNotFound
+			}
 			if Num(current, "version") != detector.Version || Str(current, "state") != "enabled" {
 				return ErrConflict
 			}
@@ -434,16 +444,20 @@ func (s *Server) runAnomalyCycle(ctx context.Context, ws string, authorize func(
 			return err
 		}
 		for _, res := range results {
+			sort.Slice(res.Baselines, func(i, j int) bool { return res.Baselines[i].Key < res.Baselines[j].Key })
 			for _, baseline := range res.Baselines {
-				if baselineCapHit && !baselineKnown[baseline.Key] {
+				if !baselineKnown[baseline.Key] && (baselineCapHit || len(baselineKnown) >= maxBaselinesPerCycle) {
 					// Refuse to learn a group whose series cannot be read back:
 					// persisting it would restart its learning period forever.
+					stats.State = "partial"
+					stats.Detail = "baseline working-set limit reached; unadmitted groups are not scored"
 					continue
 				}
 				if err := t.persistBaseline(commitCtx, baseline); err != nil {
 					return err
 				}
 				stats.Baselines++
+				baselineKnown[baseline.Key] = true
 			}
 			for _, template := range res.Templates {
 				if err := t.persistTemplate(commitCtx, template); err != nil {
@@ -455,8 +469,11 @@ func (s *Server) runAnomalyCycle(ctx context.Context, ws string, authorize func(
 		seen := map[string]bool{}
 		var detected []logintel.Anomaly
 		var records []Object
-		for _, res := range results {
+		for index, res := range results {
 			for _, anomaly := range res.Anomalies {
+				if len(res.Baselines) > 0 && !baselineKnown[detectorNamespace(completed[index])+anomaly.Type+"|"+anomaly.GroupKey] {
+					continue
+				}
 				if seen[anomaly.ID] {
 					continue
 				}

@@ -2905,10 +2905,10 @@ rotation, exact feedback/investigation/retrain versions, host-only SQL alerts an
 private offline held-out cohort measurement through `nocctl log-anomaly-validate`.
 [Completion report](reports/LOG-ANOMALY-COMPLETION.md) and
 [evidence](../artifacts/verification/log-anomaly-completion-20261120/summary.json)
-record executed scopes: combined Go races 129 top-level passes/341 pass events
+record executed scopes: combined Go races 131 top-level passes/344 pass events
 with two named unrelated opt-in skips; actual PG17.12/VictoriaLogs/HTTPS lifecycle,
 SQL rollback/retry and tenant denials; API/worker/nocctl builds and scoped vet;
-frontend type/build/50 reported regression files, three production-preview
+frontend type/build/52 reported regression files, three production-preview
 Chromium workflows, 24 API-contract cases and synthetic CLI outcomes. A later
 received-cutoff validation check is itemized separately. Earlier compile/store/
 fixture/browser failures remain retained, including the corrected test-only

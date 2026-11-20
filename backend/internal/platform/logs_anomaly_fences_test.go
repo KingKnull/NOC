@@ -216,3 +216,76 @@ func TestAnomalyCycleRotatesBeyondDetectorBudget(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestAnomalyRetainedLegacyBaselinesDoNotCrowdOutCurrentDefinition(t *testing.T) {
+	f, backend := newLogsFixture(t)
+	source, _ := enabledLogSource(t, f)
+	seedAnomalyEvents(t, backend, Str(source, "site"), 20, 5)
+	enabledVolumeDetector(t, f)
+	ctx := context.Background()
+	if err := f.store.With(ctx, CoreWorkspace, func(tx *Tx) error {
+		for i := 0; i < 1001; i++ {
+			row := NewObject(tx.now, Object{"site": "", "key": "legacy-" + ID(), "state": "ready", "definition": Object{"key": "legacy"}})
+			if err := tx.logPut(ctx, "baseline", row, 0); err != nil {
+				return err
+			}
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	stats, err := f.s.RunAnomalyCycle(ctx, CoreWorkspace)
+	if err != nil || stats.Baselines != 1 || stats.Emitted != 1 {
+		t.Fatalf("legacy retention blocked current detection: %+v %v", stats, err)
+	}
+}
+
+func TestAnomalyManualCycleRechecksSiteAccessBeforeCommit(t *testing.T) {
+	f, backend := newLogsFixture(t)
+	source, _ := enabledLogSource(t, f)
+	seedAnomalyEvents(t, backend, Str(source, "site"), 20, 5)
+	detector := enabledVolumeDetector(t, f)
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if err := f.store.With(ctx, CoreWorkspace, func(tx *Tx) error {
+		row, err := tx.logGet(ctx, "detector_config", Str(detector, "id"))
+		if err != nil {
+			return err
+		}
+		row["site"] = Str(source, "site")
+		return tx.logPut(ctx, "detector_config", row, Num(row, "version"))
+	}); err != nil {
+		t.Fatal(err)
+	}
+	actor, cookie := logsReviewer(t, f)
+	f.auth.mu.Lock()
+	f.auth.Memberships[actor.ID][0].Sites = []string{Str(source, "site")}
+	f.auth.mu.Unlock()
+	blocked := &anomalyBlockedSearch{logTestBackend: backend, started: make(chan struct{}), release: make(chan struct{})}
+	f.s.Logs.Backend = blocked
+	done := make(chan int, 1)
+	go func() {
+		done <- logDoAs(f, actor, cookie, "POST", "/api/v1/workspaces/"+CoreWorkspace+"/logs/detectors/"+Str(detector, "id")+"/evaluate", Object{}, 0).Code
+	}()
+	select {
+	case <-blocked.started:
+	case <-ctx.Done():
+		t.Fatal("manual cycle did not reach search")
+	}
+	expected := anomalyStateSnapshot(t, f.store)
+	f.auth.mu.Lock()
+	f.auth.Memberships[actor.ID][0].Sites = []string{"foreign-site"}
+	f.auth.mu.Unlock()
+	close(blocked.release)
+	select {
+	case status := <-done:
+		if status != 404 {
+			t.Fatalf("revoked site access published results: %d", status)
+		}
+	case <-ctx.Done():
+		t.Fatal("manual evaluation did not finish")
+	}
+	if actual := anomalyStateSnapshot(t, f.store); actual != expected {
+		t.Fatal("revoked site evaluation changed retained state")
+	}
+}
