@@ -455,7 +455,7 @@ func (t *Tx) persistTemplate(ctx context.Context, template logintel.TemplateStat
 	record["definition"] = definition
 	record["state"] = "active"
 	record["last_seen"] = Stamp(template.LastSeen)
-	record["count"] = Num(record, "count") + template.Count
+	record["count"] = Num(record, "count") + int64(template.Count)
 	return t.logPut(ctx, "template", record, Num(record, "version"))
 }
 
