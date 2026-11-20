@@ -45,7 +45,7 @@ func newFixture(t *testing.T) fixture {
 
 func (f fixture) seal(t *testing.T, sequence int64, nonce string) Envelope {
 	t.Helper()
-	envelope, err := Seal("host-1", "key-1", f.packID, 1, f.hash, sequence, nonce,
+	envelope, err := Seal(DomainOsquery, "host-1", "key-1", f.packID, 1, f.hash, sequence, nonce,
 		f.now, 60*time.Second, f.payload, f.private)
 	if err != nil {
 		t.Fatal(err)
@@ -74,7 +74,7 @@ func nonce(t *testing.T, fill byte) string {
 func TestSealedEnvelopeVerifiesAndBindsEveryField(t *testing.T) {
 	f := newFixture(t)
 	envelope := f.seal(t, 1, nonce(t, 1))
-	verified, err := Verify(f.raw(t, envelope), f.key, f.now, false)
+	verified, err := Verify(DomainOsquery, f.raw(t, envelope), f.key, f.now, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -107,14 +107,14 @@ func TestSealedEnvelopeVerifiesAndBindsEveryField(t *testing.T) {
 	} {
 		tampered := envelope
 		mutate(&tampered)
-		if _, err := Verify(f.raw(t, tampered), f.key, f.now, false); err != ErrProof {
+		if _, err := Verify(DomainOsquery, f.raw(t, tampered), f.key, f.now, false); err != ErrProof {
 			t.Fatalf("rewriting %s must be refused, got %v", name, err)
 		}
 	}
 	// Replacing the payload while keeping the old digest must fail too.
 	replaced := envelope
 	replaced.PayloadBase64 = base64.StdEncoding.EncodeToString([]byte(`{"host_key":"host-1","results":[1]}`))
-	if _, err := Verify(f.raw(t, replaced), f.key, f.now, false); err != ErrProof {
+	if _, err := Verify(DomainOsquery, f.raw(t, replaced), f.key, f.now, false); err != ErrProof {
 		t.Fatal("a swapped payload must be refused")
 	}
 }
@@ -126,61 +126,61 @@ func TestVerifyRefusesForgeriesReplaysAndStaleEnvelopes(t *testing.T) {
 	// A different host's key cannot sign for this host, and a valid signature
 	// for another host is not a submission here.
 	otherPublic, otherPrivate := testKey(t)
-	foreign, err := Seal("host-1", "key-1", f.packID, 1, f.hash, 1, nonce(t, 2),
+	foreign, err := Seal(DomainOsquery, "host-1", "key-1", f.packID, 1, f.hash, 1, nonce(t, 2),
 		f.now, 60*time.Second, f.payload, otherPrivate)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Verify(f.raw(t, foreign), f.key, f.now, false); err != ErrProof {
+	if _, err := Verify(DomainOsquery, f.raw(t, foreign), f.key, f.now, false); err != ErrProof {
 		t.Fatal("a signature from an unenrolled key must be refused")
 	}
 	// The same signature presented under a different claimed host fails because
 	// the host is inside the signed message.
 	retargeted := foreign
 	retargeted.HostKey = "host-2"
-	if _, err := Verify(f.raw(t, retargeted), Key{HostKey: "host-2", KeyID: "key-1", Public: otherPublic}, f.now, false); err != ErrProof {
+	if _, err := Verify(DomainOsquery, f.raw(t, retargeted), Key{HostKey: "host-2", KeyID: "key-1", Public: otherPublic}, f.now, false); err != ErrProof {
 		t.Fatal("retargeting a captured envelope at another host must be refused")
 	}
 
 	// Sequence must strictly advance.
-	if _, err := Verify(f.raw(t, envelope), Key{HostKey: "host-1", KeyID: "key-1", Public: f.public, LastSequence: 1}, f.now, false); err != ErrProof {
+	if _, err := Verify(DomainOsquery, f.raw(t, envelope), Key{HostKey: "host-1", KeyID: "key-1", Public: f.public, LastSequence: 1}, f.now, false); err != ErrProof {
 		t.Fatal("a sequence at or below the last accepted must be refused")
 	}
 	// A consumed nonce is a replay even with a fresh sequence.
-	if _, err := Verify(f.raw(t, envelope), f.key, f.now, true); err != ErrProof {
+	if _, err := Verify(DomainOsquery, f.raw(t, envelope), f.key, f.now, true); err != ErrProof {
 		t.Fatal("a consumed nonce must be refused")
 	}
 	// Expiry is a hard bound, not a hint.
 	expired := f.seal(t, 1, nonce(t, 3))
-	if _, err := Verify(f.raw(t, expired), f.key, f.now.Add(61*time.Second), false); err != ErrProof {
+	if _, err := Verify(DomainOsquery, f.raw(t, expired), f.key, f.now.Add(61*time.Second), false); err != ErrProof {
 		t.Fatal("an expired envelope must be refused even when correctly signed")
 	}
 	// A future-dated envelope is not trusted because the server cannot bound it.
 	future := f.seal(t, 1, nonce(t, 4))
-	if _, err := Verify(f.raw(t, future), f.key, f.now.Add(-10*time.Minute), false); err != ErrProof {
+	if _, err := Verify(DomainOsquery, f.raw(t, future), f.key, f.now.Add(-10*time.Minute), false); err != ErrProof {
 		t.Fatal("an envelope issued in the server's future must be refused")
 	}
 	// Lifetime cannot be stretched past the declared maximum. Seal refuses to
 	// build such an envelope at all, and Verify independently refuses one that
 	// was built elsewhere: neither side trusts the other to have checked.
-	if _, err := Seal("host-1", "key-1", f.packID, 1, f.hash, 1, nonce(t, 5),
+	if _, err := Seal(DomainOsquery, "host-1", "key-1", f.packID, 1, f.hash, 1, nonce(t, 5),
 		f.now, 24*time.Hour, f.payload, f.private); err != ErrProof {
 		t.Fatal("Seal must refuse an over-long lifetime")
 	}
 	stretched := envelope
 	stretched.ExpiresAt = f.now.Add(24 * time.Hour).Format(time.RFC3339)
-	if _, err := Verify(f.raw(t, stretched), f.key, f.now, false); err != ErrProof {
+	if _, err := Verify(DomainOsquery, f.raw(t, stretched), f.key, f.now, false); err != ErrProof {
 		t.Fatal("an over-long lifetime must be refused even with a valid signature")
 	}
 	// Structural junk is a refusal, never a panic.
 	for _, raw := range [][]byte{nil, []byte(""), []byte("{"), []byte("[]"),
 		[]byte(`{"format":"aether-osquery-agent/1"}`), []byte(`{"unknown":1}`)} {
-		if _, err := Verify(raw, f.key, f.now, false); err != ErrProof {
+		if _, err := Verify(DomainOsquery, raw, f.key, f.now, false); err != ErrProof {
 			t.Fatalf("structural junk must be refused, got %v for %q", err, raw)
 		}
 	}
 	// A malformed enrolled key cannot authorize anything.
-	if _, err := Verify(f.raw(t, envelope), Key{HostKey: "host-1", KeyID: "key-1"}, f.now, false); err != ErrProof {
+	if _, err := Verify(DomainOsquery, f.raw(t, envelope), Key{HostKey: "host-1", KeyID: "key-1"}, f.now, false); err != ErrProof {
 		t.Fatal("a missing enrolled key must be refused")
 	}
 }
@@ -233,7 +233,7 @@ func TestAcceptRefusesGapsDuplicatesAndMixedKeys(t *testing.T) {
 	f := newFixture(t)
 	var accepted Accepted
 	for sequence := int64(1); sequence <= 3; sequence++ {
-		verified, err := Verify(f.raw(t, f.seal(t, sequence, nonce(t, byte(sequence)))), f.key, f.now, false)
+		verified, err := Verify(DomainOsquery, f.raw(t, f.seal(t, sequence, nonce(t, byte(sequence)))), f.key, f.now, false)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -248,7 +248,7 @@ func TestAcceptRefusesGapsDuplicatesAndMixedKeys(t *testing.T) {
 		t.Fatal("a receipt must name the accepted bytes and when")
 	}
 	// Replayed nonce.
-	replay, err := Verify(f.raw(t, f.seal(t, 4, nonce(t, 1))), Key{HostKey: "host-1", KeyID: "key-1", Public: f.public, LastSequence: 3}, f.now, false)
+	replay, err := Verify(DomainOsquery, f.raw(t, f.seal(t, 4, nonce(t, 1))), Key{HostKey: "host-1", KeyID: "key-1", Public: f.public, LastSequence: 3}, f.now, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -256,7 +256,7 @@ func TestAcceptRefusesGapsDuplicatesAndMixedKeys(t *testing.T) {
 		t.Fatal("a reused nonce must be refused")
 	}
 	// Gap: sequence 6 after 3 would hide 4 and 5.
-	gap, err := Verify(f.raw(t, f.seal(t, 6, nonce(t, 6))), Key{HostKey: "host-1", KeyID: "key-1", Public: f.public, LastSequence: 3}, f.now, false)
+	gap, err := Verify(DomainOsquery, f.raw(t, f.seal(t, 6, nonce(t, 6))), Key{HostKey: "host-1", KeyID: "key-1", Public: f.public, LastSequence: 3}, f.now, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -289,15 +289,15 @@ func TestNewNonceIsBoundedHex(t *testing.T) {
 	// Verify refuses when the caller has seen it.
 	f := newFixture(t)
 	envelope := f.seal(t, 1, nonceValue)
-	if _, err := Verify(f.raw(t, envelope), f.key, f.now, false); err != nil {
+	if _, err := Verify(DomainOsquery, f.raw(t, envelope), f.key, f.now, false); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Verify(f.raw(t, envelope), f.key, f.now, true); err != ErrProof {
+	if _, err := Verify(DomainOsquery, f.raw(t, envelope), f.key, f.now, true); err != ErrProof {
 		t.Fatal("a seen nonce must be refused")
 	}
 	// A short or non-hex nonce is refused outright.
-	short, _ := Seal("host-1", "key-1", f.packID, 1, f.hash, 1, "abc", f.now, 60*time.Second, f.payload, f.private)
-	if _, err := Verify(f.raw(t, short), f.key, f.now, false); err != ErrProof {
+	short, _ := Seal(DomainOsquery, "host-1", "key-1", f.packID, 1, f.hash, 1, "abc", f.now, 60*time.Second, f.payload, f.private)
+	if _, err := Verify(DomainOsquery, f.raw(t, short), f.key, f.now, false); err != ErrProof {
 		t.Fatal("a short nonce must be refused")
 	}
 }

@@ -474,7 +474,7 @@ func TestOsquerySignedAgentSubmissionsGovernReplayAndRetirement(t *testing.T) {
 			mutate(&body)
 		}
 		nonce := strings.Repeat(string("0123456789abcdef"[nonceByte%16]), 32)
-		sealed, err := agentproof.Seal("host-agent", "key-1", Str(pack, "id"), 1,
+		sealed, err := agentproof.Seal(agentproof.DomainOsquery, "host-agent", "key-1", Str(pack, "id"), 1,
 			Str(pack, "definition_hash"), sequence, nonce, now, 60*time.Second, Marshal(body), private)
 		if err != nil {
 			t.Fatal(err)
@@ -512,7 +512,7 @@ func TestOsquerySignedAgentSubmissionsGovernReplayAndRetirement(t *testing.T) {
 	}
 	// A fresh nonce and sequence, but signed by a key that was never enrolled.
 	_, stranger, _ := ed25519.GenerateKey(rand.Reader)
-	strangerEnvelope, err := agentproof.Seal("host-agent", "key-1", Str(pack, "id"), 1,
+	strangerEnvelope, err := agentproof.Seal(agentproof.DomainOsquery, "host-agent", "key-1", Str(pack, "id"), 1,
 		Str(pack, "definition_hash"), 2, strings.Repeat("f", 32), now, 60*time.Second, Marshal(payload), stranger)
 	if err != nil {
 		t.Fatal(err)
@@ -521,7 +521,7 @@ func TestOsquerySignedAgentSubmissionsGovernReplayAndRetirement(t *testing.T) {
 		t.Fatal("a signature from a non-enrolled key must be refused", r.Code, r.Body.String())
 	}
 	// An envelope that claims a different pack revision than the signed one.
-	wrongRevision, err := agentproof.Seal("host-agent", "key-1", Str(pack, "id"), 2,
+	wrongRevision, err := agentproof.Seal(agentproof.DomainOsquery, "host-agent", "key-1", Str(pack, "id"), 2,
 		Str(pack, "definition_hash"), 2, strings.Repeat("e", 32), now, 60*time.Second, Marshal(payload), private)
 	if err != nil {
 		t.Fatal(err)
@@ -584,7 +584,7 @@ func TestOsquerySignedAgentSubmissionsGovernReplayAndRetirement(t *testing.T) {
 		"reason":     "Rotation after rebuild"}); r.Code != 201 {
 		t.Fatal(r.Code, r.Body.String())
 	}
-	rotated, err := agentproof.Seal("host-agent", "key-2", Str(pack, "id"), 1,
+	rotated, err := agentproof.Seal(agentproof.DomainOsquery, "host-agent", "key-2", Str(pack, "id"), 1,
 		Str(pack, "definition_hash"), 1, strings.Repeat("d", 32), now, 60*time.Second, Marshal(payload), rotatedPrivate)
 	if err != nil {
 		t.Fatal(err)
@@ -597,7 +597,7 @@ func TestOsquerySignedAgentSubmissionsGovernReplayAndRetirement(t *testing.T) {
 		Object{"reason": "Host decommissioned"}); r.Code != 200 {
 		t.Fatal(r.Code, r.Body.String())
 	}
-	afterRevoke, err := agentproof.Seal("host-agent", "key-2", Str(pack, "id"), 1,
+	afterRevoke, err := agentproof.Seal(agentproof.DomainOsquery, "host-agent", "key-2", Str(pack, "id"), 1,
 		Str(pack, "definition_hash"), 2, strings.Repeat("c", 32), now, 60*time.Second, Marshal(payload), rotatedPrivate)
 	if err != nil {
 		t.Fatal(err)

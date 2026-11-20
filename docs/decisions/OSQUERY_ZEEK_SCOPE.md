@@ -313,5 +313,41 @@ two ways to be dishonest, and both are refused in code.
   contract regenerated (277 schemas / 230 paths, 262 unique operations, no
   unresolved refs).
 
-Still open for TEL-024: live sensor capture and enrollment transport,
-cross-sensor correlation and installed sensor evidence.
+#### Signed sensor transport (TEL-024 M3, 17 November 2026)
+
+A sensor runs unattended on a network segment. It has no engineer session and
+must never be handed one, so its captures arrive exactly the way the osquery
+agent's do, with one addition and two refusals:
+
+- **Domains, not formats.** The proof core now carries a signed `Domain` field
+  and a per-domain wire format. An osquery envelope and a Zeek envelope are two
+  different statements even when the same host holds both keys, so `Verify` and
+  `PeekEnvelope` take the domain and refuse the other one. An unknown domain is
+  a refusal rather than a default, so a future evidence family cannot inherit
+  the osquery format by accident.
+- **The signed "pack" fields carry the deployment and the script-set revision
+  and hash**, not a policy pack. That is deliberate: it is exactly what a sensor
+  must not be able to change about itself mid-run. The revision number is
+  derived from the script digest, so a sensor cannot assert a revision it was
+  never enrolled with.
+- **One transaction, one capture.** A run and its opening observation are
+  retained together. A receipt for a run whose sessions were never stored would
+  be evidence of nothing, and a later epoch arriving inside the same envelope
+  would claim history the platform never received, so it is refused.
+- **Sequence and nonce governance is unchanged**: strictly contiguous per key,
+  a gap refused rather than skipped, one nonce workspace-wide, retirement
+  terminal, revocation not outlived by a key, and every proof failure returned
+  as the same error so the route is not an oracle for enrolled identities.
+- **The operator routes are unchanged and still require a session.** A sensor
+  gains no engineer authority by holding a key; the signed route can only
+  submit evidence, never enroll, retire or read.
+
+Verification: `agentproof` 8/8 (including cross-domain refusal), `zeekintel`
+13/13 (including transport validation), a full end-to-end capture over real TLS
+1.3 with no session and no CSRF token (replay, gap, cross-domain and plain-HTTP
+refusals all confirmed), migration chain through 42 on PostgreSQL 17.11, and the
+contract regenerated to 287 schemas / 236 paths / 273 operations with no
+unresolved references.
+
+Still open for TEL-024: a sensor-side capture agent for a live Zeek deployment,
+cross-sensor correlation, and installed sensor evidence from a real sensor.

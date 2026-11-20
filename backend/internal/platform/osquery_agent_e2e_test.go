@@ -106,7 +106,7 @@ func TestOsqueryAgentEndToEndSubmitsRealCapture(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	envelope, err := agentproof.Seal("host-e2e", "e2e-key-1", Str(pack, "id"), 1,
+	envelope, err := agentproof.Seal(agentproof.DomainOsquery, "host-e2e", "e2e-key-1", Str(pack, "id"), 1,
 		Str(pack, "definition_hash"), 1, nonce, time.Now().UTC(), 120*time.Second, payload, private)
 	if err != nil {
 		t.Fatal(err)

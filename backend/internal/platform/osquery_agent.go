@@ -349,7 +349,7 @@ func (s *Server) osqueryAgentSubmissionCreate(w http.ResponseWriter, r *http.Req
 		// The envelope names its own host and key; resolving them from the
 		// signed bytes (rather than from a header) is what makes the binding
 		// meaningful.
-		envelope, err := agentproof.PeekEnvelope(raw)
+		envelope, err := agentproof.PeekEnvelope(agentproof.DomainOsquery, raw)
 		if err != nil {
 			return agentproof.ErrProof
 		}
@@ -366,7 +366,7 @@ func (s *Server) osqueryAgentSubmissionCreate(w http.ResponseWriter, r *http.Req
 			return err
 		}
 		lastSequence := t.osqueryLastSequence(r.Context(), key.HostKey, key.KeyID)
-		verified, err := agentproof.Verify(raw, agentproof.Key{HostKey: key.HostKey, KeyID: key.KeyID,
+		verified, err := agentproof.Verify(agentproof.DomainOsquery, raw, agentproof.Key{HostKey: key.HostKey, KeyID: key.KeyID,
 			Public: public, LastSequence: lastSequence}, t.now, seen)
 		if err != nil {
 			return err

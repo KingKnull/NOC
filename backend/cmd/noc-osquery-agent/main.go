@@ -281,7 +281,7 @@ func submit(ctx context.Context, client *http.Client, config Config, key ed25519
 	if err != nil {
 		return err
 	}
-	envelope, err := agentproof.Seal(config.HostKey, config.KeyID, config.PackID, config.PackRevision,
+	envelope, err := agentproof.Seal(agentproof.DomainOsquery, config.HostKey, config.KeyID, config.PackID, config.PackRevision,
 		config.PackHash, sequence, nonce, time.Now().UTC(), 120*time.Second, payload, key)
 	if err != nil {
 		return err

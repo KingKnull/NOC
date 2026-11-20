@@ -1,5 +1,44 @@
 # AETHER ATLAS implementation and verification status
 
+17 November 2026 (n) — TEL-024 M3 IMPLEMENTED: signed sensor transport (ADR-045).
+Schema 42 adds `zeek_sensor_keys` (one Ed25519 public key per enrolled sensor, only
+the public half and its fingerprint, immutable identity, terminal retirement,
+unique per sensor) and `zeek_sensor_receipts` (append-only, unique per sensor/key/
+sequence and unique per nonce workspace-wide). Five routes under `/zeek`: key
+list/enroll/retire, the accepted submission stream, and `POST
+/zeek/sensor-submissions`. The submission route authenticates the **sensor**, not
+an operator: TLS 1.3 at the edge plus the envelope's own signature, the same shape
+the osquery agent uses, because an unattended sensor has no cookie and must never
+be handed an engineer credential. A sensor gains no operator authority by holding
+a key — the signed route can only submit evidence, never enroll, retire or read.
+The proof core now carries a signed `Domain` and a per-domain wire format, so an
+osquery envelope can never be read as a sensor capture even when one host holds
+both keys; an unknown domain is refused rather than defaulted. The envelope's
+signed "pack" fields carry the sensor's **deployment** and its **script-set
+revision and hash** (the revision derived from the digest), which is exactly what
+a sensor must not be able to change about itself mid-run. A run and its opening
+observation are retained in one transaction: a receipt for a run whose sessions
+were never stored would be evidence of nothing, and a later epoch inside the same
+envelope would claim history the platform never received, so both are refused.
+Sequence and nonce governance is unchanged — contiguous per key, gaps refused not
+skipped, one nonce workspace-wide, retirement terminal, revocation not outlived by
+a key, and every proof failure returned as the same error so the route is not an
+oracle. The run and observation storage was extracted into shared
+`zeekStoreRun`/`zeekStoreObservationRow` functions so the operator and signed
+routes cannot drift in what they retain. Verification: `agentproof` 8/8
+(including cross-domain refusal), `zeekintel` 13/13, a full end-to-end capture over
+real TLS 1.3 with no session and no CSRF token (replay, sequence gap,
+cross-domain and plain-HTTP refusals all confirmed), migration chain applied and
+replayed idempotently through **42** on PostgreSQL 17.11, and contract
+regenerated to **287 schemas / 236 paths / 273 operations** with no unresolved
+refs. Two genuine defects were found and fixed on the way: migration 42 initially
+shipped without the ledger insert and migration-set guard bridge (which broke
+runtime admission), and `CheckpointSupported` did not list the newly non-current
+version 41. Full `go test ./...` at 29 packages ok with only the four known
+environmental sentinel/fixture and superuser-lab admission failures. Still open:
+a sensor-side capture agent for a live Zeek deployment, cross-sensor correlation,
+and installed sensor evidence.
+
 17 November 2026 (m) — TEL-023 M4 PACKAGING: the agent is installable. `make agent
 AGENT_VERSION=…` stamps the build identity so `version` answers "which agent is
 on this host" without guessing, `generate-key` writes a fresh Ed25519 key at mode
