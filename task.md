@@ -6,6 +6,8 @@
 - Verification: `PASSED` at the frontend boundary. The new case in `frontend/tests/operator-exploration.test.mjs` failed before the fix (unlabeled mount rendered as zero). From `frontend`, `npm run build` and `npm test` passed (301 tests, zero skips).
 - Qualification: `UNQUALIFIED` for installed host monitoring; fixtures only. Blocker: `NONE` for the display fix. Next: exercise missing/root and ambiguous mount evidence through an approved installed Linux collector and console. TEL-021 native WAL qualification remains open and independent.
 
+Browser follow-up: three Chromium 153 cases in `frontend/e2e/operator-exploration.spec.ts` passed against the production Vite build. Both inventory grid and table distinguish an unlabeled `/dev/root` device (no percentage), one explicit `/` at zero alongside a busy `/var` (measured zero), and two `/` devices (ambiguous, no percentage). The grid omits its meter for both non-measurements. Reproduce with `NOC_UI_PRODUCTION=1 npx playwright test --project=chromium operator-exploration.spec.ts -g 'root disk evidence'` from `frontend`. Responses were routed fixtures; this is browser verification, not installed collector acceptance.
+
 ## Maintenance — review before cancellation (NOC-07) — 20 November 2026
 
 - Implementation: `IMPLEMENTED` — `frontend/src/MaintenanceCancellation.tsx` and `InvestigationDetail.tsx` separate opening a review from dispatch. Operators see the scoped window and asset IDs, site, state, version, absolute UTC interval and future-routing effect. A change of record version discards the review; confirmation uses the existing CSRF/version-checked action. On-call and paging route cancellation are unchanged.
