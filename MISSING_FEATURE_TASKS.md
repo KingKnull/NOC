@@ -4201,3 +4201,18 @@ Qualification: `UNQUALIFIED`. Full Go and native capture acceptance remain pendi
 Verify's generated evidence gate stays strict and is moved after other checks so
 missing historical artifacts do not prevent them from running. Full roadmap remains
 active and incomplete. See [audit report](docs/reports/REPOSITORY-AUDIT-2026-11-17.md).
+
+
+### UI-MODULE-010 — non-command inventory KPI semantics follow-up
+
+- Implementation: `NOT_STARTED`; scope is the existing alerts/assets/services/
+  collectors summary cards outside Command Center V2. Source inspection in
+  `frontend/src/App.tsx` found labels using bounded snapshot arrays and recorded
+  states as if they were full inventory or confirmed monitoring/health totals.
+- Verification: `NOT_RUN` for a corrective implementation; source-inspection
+  finding only. Qualification: `UNQUALIFIED`. Blocker: `NONE`.
+- Next executable action: audit each existing card against its backend count/
+  observation contract, then replace misleading labels or reuse qualified scoped
+  summaries under explicit follow-up authorization. Preserve all current routes.
+- Evidence: [Command Center report](docs/reports/COMMAND-CENTER-V2.md). No catalogue
+  schema or generated feature register was changed for this finding.

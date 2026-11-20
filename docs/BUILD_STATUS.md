@@ -2275,3 +2275,24 @@ Implementation IMPLEMENTED; scoped verification PASSED; qualification
 NOT_APPLICABLE. [Runbook](DEVELOPMENT.md#local-development) includes scratch
 overrides and byte/inode checks. Shared temporary files, running services,
 unrelated work and database contracts were preserved; no production operation.
+
+
+## 20 November 2026 — Command Center V2, Obsidian and repository repair
+
+UI-COMMAND-008/UI-COLOR-009 supported implementation is IMPLEMENTED; scoped
+verification PASSED and installed/production UNQUALIFIED. Dense real queue,
+scoped backend health/check coverage, context-aware investigations and six route
+groups retain React/Go and authorization. Obsidian tokens/foreground variants
+replace decorative gradients/glows. DEV-REPO-010 resolves concurrent merge texts
+while preserving incoming component extraction and strict qualification tests.
+
+Types/build, 288 components, 184 contrasts/21 fonts, 80 frozen production-browser
+cases, Go3,001 passes/90 explicit skips plus vet/commands, and Python447/136
+explicit skips pass. Synthetic fixture schema adaptation preserves historical
+JSON; signed collector API metadata truthfully declares Ed25519/TLS1.3. No
+production deployment/migration execution. [Report](reports/COMMAND-CENTER-V2.md)
+and [manifest](../artifacts/command-center-v2/evidence/manifest.json) retain
+source identities, actual results, failed attempts, screenshots and limits.
+Next: representative installed operator acceptance; separately commissioned queue
+work remains independently owned. Missing measured sources and estate budget stay
+explicit, without product/production completion claims.

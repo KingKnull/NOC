@@ -1128,3 +1128,14 @@ review; shared services/current concurrent inventory/stream work are preserved.
 [final source/results/captures](../artifacts/typography-acceptance-20261117-manifest.json).
 Next: separately authorized telemetry-boundary qualification and later accountable
 human review with representative permitted data; no unrelated roadmap is started.
+
+
+### Command Center V2, Obsidian and repository repair — 20 November 2026
+
+[Current report](reports/COMMAND-CENTER-V2.md), [plan](plans/COMMAND-CENTER-V2.md)
+and UI-COMMAND-008/UI-COLOR-009/DEV-REPO-010 in [task.md](../task.md) record the
+supported console, global color system and resolved concurrent merge. Source/
+component/schema/production-build browser checks pass with declared external
+skips; installed/production qualification remains open. No release or migration
+execution. Next: representative installed operator acceptance, with separately
+commissioned queue work continuing after handoff.

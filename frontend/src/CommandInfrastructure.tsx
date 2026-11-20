@@ -4,6 +4,7 @@ import { verifyReading, type Definition, type Reading } from "./MetricExplorer";
 import { infrastructureValue } from "./infrastructureReading";
 import { metricNumber } from "./operationalFormatting";
 import type { View } from "./navigation";
+import { summaryFreshness } from "./commandSummary";
 
 const metrics = [
   { key: "cpu", label: "Compute", metric: "telegraf_cpu_usage_idle", detail: "Total CPU busy" },
@@ -54,8 +55,10 @@ export function CommandInfrastructure({ base, authorityKey, refreshKey, onNaviga
     void Promise.all(metrics.map(async metric => {
       try {
         const reading = await request<Reading & { last_sample_at?: string }>(`${base}/connectors/${collector.id}/telemetry?${new URLSearchParams({ metric: metric.metric, window: "15m" })}`, { signal: abort.signal });
-        if (!verifyReading(reading, collector, definition, { metric: metric.metric, window: "15m" }, base.split("/").at(-1) || "")) throw new Error("Metric scope or collector revision changed. Refresh the collector.");
-        return { ...infrastructureValue(reading, metric.key), sampleAt: reading.last_sample_at, asOf: reading.as_of };
+        if (!verifyReading(reading, collector, definition, { metric: metric.metric, window: "15m", start: "", end: "" }, base.split("/").at(-1) || "")) throw new Error("Metric scope or collector revision changed. Refresh the collector.");
+        const value = infrastructureValue(reading, metric.key);
+        const freshness = summaryFreshness(reading.as_of, Date.now());
+        return { ...value, state: freshness === "current" ? value.state : freshness === "stale" ? "Query snapshot stale" : "Query clock unverified", sampleAt: reading.last_sample_at, asOf: reading.as_of };
       } catch (e) { return { state: "Unavailable", detail: (e as Error).message }; }
     })).then(values => { if (!abort.signal.aborted) setReadings({ key, values }); });
     return () => abort.abort();

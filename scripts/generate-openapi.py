@@ -658,6 +658,8 @@ from osquery_openapi import add_osquery_api
 add_osquery_api(contract)
 from zeek_openapi import add_zeek_api
 add_zeek_api(contract)
+from agent_proof_openapi import add_agent_proof_api
+add_agent_proof_api(contract)
 from sentinel_openapi import add_sentinel_api
 add_sentinel_api(contract)
 from operator_openapi import add_operator_api

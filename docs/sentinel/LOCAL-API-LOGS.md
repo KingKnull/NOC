@@ -80,6 +80,8 @@ The profile and current approved revision persist across normal `make dev`
 restarts. To resume unfinished finite imports, run
 `python3 scripts/configure-local-host-logs.py --connect`; it reads the retained
 storage profile and checkpoints. Run only one configuration/import controller.
+The current finite importer runs independently and retains its progress/output
+in private `.local/sentinel-dev/host-import.log`.
 The selected home destination is
 `/home/maverick/.local/share/aether-atlas/host-logs-20261120`, separate from the
 older retained home stores. Originals, index and native queue were copied and

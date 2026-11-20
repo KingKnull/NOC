@@ -38,8 +38,9 @@ All six installer files—syslog, partman, Xorg, firmware summary, hardware summ
 and package status—have reached their complete durable capture checkpoints.
 They contain27,728 retained lines; this is a file-line census, not an indexed
 event count. The executed historic query May31–June2 returns8,961 events at its
-observation time. A sampled original matches exact staged installer bytes and
-its SHA256, with a retained timestamp2026-05-31T22:00:42Z. Events without a usable
+observation time. The final detached-continuation check returns10,050 events at
+applied revision9. A sampled original matches exact staged installer bytes and
+its SHA256, with a retained timestamp2026-05-31T22:00:56Z. Events without a usable
 source timestamp keep explicit uncertainty and backfill provenance.
 
 Fifty-one exact snapshots remain staged for finite capture; the full snapshot
@@ -50,6 +51,11 @@ platform/native daemon running, and resumed the same checkpoints after protected
 access succeeded. The current controller remains running and does not require
 manual per-batch approval. Resume after interruption with
 `python3 scripts/configure-local-host-logs.py --connect`; run one controller.
+The continued controller runs detached as PID579111 and retains its output in
+private `.local/sentinel-dev/host-import.log`; observed revision8 current scopes
+remain active with33 finite snapshots pending. Its continuation survives the
+interactive task response. Subsequent captured/indexed counters must be observed,
+not inferred from launch success.
 
 Six oversized ClickHouse files were encrypted and independently decrypted to
 verify their retained compressed/current-prefix originals:906,858,649 source
@@ -66,7 +72,7 @@ claims. Missing/deleted source history cannot be recovered by this activation.
 Commands actually executed: five Python host-history tests and12 Node retained
 profile/log tests passed with zero skips; changed Python sources parse and affected
 diff whitespace checks pass. The actual native/API launcher rebuilt and started,
-approved configurations reached applied revision6, and authenticated original,
+approved configurations reached applied revision9, and authenticated original,
 historical search, current startup and storage/queue observations passed their
 bounded scope. Archive export/decryption exited0. No full backend/frontend/browser
 or production acceptance suite is claimed. Concurrent console/backend/API work

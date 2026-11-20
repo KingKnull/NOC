@@ -21,7 +21,10 @@ import {
   type Collection,
 } from "./api";
 import { Icon } from "./icons";
-import { OperatorQueueTools, operatorFilterParameters } from "./OperatorQueueTools";
+import { OperatorQueueTools } from "./OperatorQueueTools";
+import { queueParameters, validQueuePage } from "./commandQueue";
+import { CommandQueueStatus } from "./CommandQueueStatus";
+import { WorkspaceSelector } from "./WorkspaceSelector";
 import { IncidentTemplateLibrary } from "./IncidentTemplates";
 import { replacementDraftValues } from "./OncallReplacementPanel";
 import { PRODUCT_NAME, PRODUCT_TAGLINE } from "./brand";
@@ -255,6 +258,7 @@ function Workspace({
     scope: string;
   } | null>(null);
   const [pageLoading, setPageLoading] = useState(false);
+  const [queueFailure, setQueueFailure] = useState<{ scope: string; message: string } | null>(null);
   const [quarantined, setQuarantined] = useState<Entity[]>([]);
   const [audit, setAudit] = useState<Entity[]>([]);
   const [platform, setPlatform] = useState<Record<string, unknown> | null>(
@@ -444,7 +448,7 @@ function Workspace({
     }
   }, [workspace, base, onSignOut, authorityKey]);
   const collection = (view === "overview" ? "alerts" : view) as Collection;
-  const pageScope = consolePageScope(authorityKey, collection, pageCursor, search, filter, sortKey);
+  const pageScope = consolePageScope(`${authorityKey}:${view}`, collection, pageCursor, search, filter, sortKey);
   const pageScopeRef = useRef(pageScope); pageScopeRef.current = pageScope;
   const hasCollection = ![
     "topology",
@@ -480,39 +484,29 @@ function Workspace({
     if (!hasCollection || !workspace) return;
     const abort = new AbortController();
     let closed = false;
+    setPageLoading(true);
+    setQueueFailure(null);
     const timeout = setTimeout(
       async () => {
         setPageLoading(true);
-        const params = new URLSearchParams({
-          limit: "200",
-          cursor: pageCursor,
-          q: search.slice(0, 256),
-          sort: sortKey,
-        });
-        for (const [key,value] of Object.entries(operatorFilterParameters(filter))) params.set(key,value);
-        if (view === "problems") {
-          if (filter === "known-error") params.set("known_error", "true");
-          else if (filter !== "all") params.set("status", filter);
-        }
-        if (filter === "critical") params.set("severity", "critical");
-        if (filter === "recovered") params.set("status", "recovered");
-        if (filter === "unacknowledged") {
-          params.set("status", "firing");
-          params.set("acknowledged", "false");
-        }
+        const params = queueParameters(view, filter, search, pageCursor, sortKey);
         try {
           const result = await request<{
             items: Entity[];
             next_cursor?: string;
           }>(`${base}/${collection}?${params}`, { signal: abort.signal });
-          if (!closed && pageScopeRef.current === pageScope)
+          if (!closed && pageScopeRef.current === pageScope) {
+            if (!validQueuePage(result)) throw new Error("The queue returned malformed or duplicate records. Retry the read.");
             setPage({ ...result, scope: pageScope });
+          }
         } catch (error) {
           if (!closed && error instanceof APIError && error.status === 400 && pageCursor && pageScopeRef.current === pageScope) {
             consoleLocation.firstPage();
             setError("The queue query or access changed. Pagination returned to the first page; review the current records.");
-          } else if (!closed && (error as Error).name !== "AbortError")
-            setError((error as Error).message);
+          } else if (!closed && pageScopeRef.current === pageScope && (error as Error).name !== "AbortError") {
+            setPage(null);
+            setQueueFailure({ scope: pageScope, message: (error as Error).message });
+          }
         } finally {
           if (!closed) setPageLoading(false);
         }
@@ -534,6 +528,7 @@ function Workspace({
     search,
     filter,
     sortKey,
+    viewRefresh,
     data?.cursor,
     authorityKey,
   ]);
@@ -815,6 +810,9 @@ function Workspace({
   }
   const currentPage =
     page?.scope === pageScope ? page : null;
+  const queueError = queueFailure?.scope === pageScope ? queueFailure.message : "";
+  const queuePending = hasCollection && (pageLoading || !currentPage && !queueError);
+  const retryQueue = () => { setViewRefresh(value => value + 1); void refreshStreamRef.current(); };
   const rows: Entity[] =
     (data &&
       (view === "overview"
@@ -855,12 +853,10 @@ function Workspace({
   );
   const sortedRows = visibleRows;
   queueRowsRef.current = sortedRows;
-  const activeAlerts =
-    data?.alerts.filter((row) => row.state === "firing") || [];
-  const openIncidents =
-    data?.incidents.filter(
-      (row) => row.state !== "closed" && row.state !== "resolved",
-    ) || [];
+  const activeAlerts = data?.alerts.filter(row => row.state === "firing") || [];
+  const openIncidents = data?.incidents.filter(row => !["resolved", "closed"].includes(row.state || "")) || [];
+  const activeAlertTotal = data?.counts.active_alerts;
+  const openIncidentTotal = data?.counts.open_incidents;
   const heading =
     navigation.find((item) => item.id === view)?.label || "Command center";
   if (!workspace)
@@ -875,7 +871,7 @@ function Workspace({
       </div>
     );
   return (
-    <div className={`app-shell theme-${theme} density-${density} ${sidebarCollapsed ? "sidebar-rail" : ""}`} dir="ltr">
+    <div className={`app-shell theme-${theme} density-${density} ${view === "overview" ? "command-shell" : ""} ${sidebarCollapsed ? "sidebar-rail" : ""}`} dir="ltr">
       <a className="skip-link" href="#workspace-content" onClick={() => document.getElementById("workspace-content")?.focus()}>Skip to content</a>
       <aside ref={navigationPanel} className={`sidebar ${sidebarOpen ? "mobile-open" : ""}`} aria-label="Primary navigation" onKeyDown={(event) => {
         if (!sidebarOpen || event.key !== "Tab") return;
@@ -893,20 +889,7 @@ function Workspace({
           <span className="status-dot" />
           On-premises installation
         </div>
-        <label className="workspace-picker">
-          <span>Operational workspace</span>
-          <select
-            value={workspace}
-            onChange={(event) => setWorkspace(event.target.value)}
-          >
-            {principal.workspaces.filter(canReadWorkspace).map((item) => (
-              <option value={item.id} key={item.id}>
-                {item.name}
-                {item.state === "active" ? "" : ` · ${item.state}`}
-              </option>
-            ))}
-          </select>
-        </label>
+        {view !== "overview" && <WorkspaceSelector value={workspace} members={principal.workspaces} onChange={setWorkspace} />}
         <nav aria-label="Main navigation">
           {navigationModes.map((mode) => {
             const items = visibleDestinations(mode.destinations, active);
@@ -918,10 +901,10 @@ function Workspace({
                 aria-current={isActive && items.length === 1 ? "page" : undefined}
                 aria-expanded={items.length > 1 ? expanded : undefined}
                 aria-controls={items.length > 1 ? `mode-${mode.id}` : undefined}
-                title={mode.label} onClick={() => items.length > 1 ? setExpandedModes(current => ({ ...current, [mode.id]: !current[mode.id] })) : setView(items[0].id)}>
-                <Icon name={mode.icon} /><span>{mode.label}</span>
-                {mode.id === "alerts" && activeAlerts.length > 0 && <span className="nav-count" aria-label={`${activeAlerts.length} active alerts`}>{activeAlerts.length > 999 ? "999+" : activeAlerts.length}</span>}
-                {mode.id === "incidents" && openIncidents.length > 0 && <span className="nav-count muted" aria-label={`${openIncidents.length} open incidents`}>{openIncidents.length > 999 ? "999+" : openIncidents.length}</span>}
+                title={mode.id === "command" ? "Workspace views" : mode.label} onClick={() => items.length > 1 ? setExpandedModes(current => ({ ...current, [mode.id]: !current[mode.id] })) : setView(items[0].id)}>
+                <Icon name={mode.icon} /><span>{mode.id === "command" ? "Workspace views" : mode.label}</span>
+                {mode.id === "alerts" && (activeAlertTotal ?? 0) > 0 && <span className="nav-count" aria-label={`${(activeAlertTotal ?? 0)} active alerts`}>{(activeAlertTotal ?? 0) > 999 ? "999+" : (activeAlertTotal ?? 0)}</span>}
+                {mode.id === "incidents" && (openIncidentTotal ?? 0) > 0 && <span className="nav-count muted" aria-label={`${(openIncidentTotal ?? 0)} open incidents`}>{(openIncidentTotal ?? 0) > 999 ? "999+" : (openIncidentTotal ?? 0)}</span>}
                 {items.length > 1 && <Icon name="chevron" width="12" height="12" className={`nav-mode-arrow ${expanded ? "open" : ""}`} />}
               </button>
               {items.length > 1 && expanded && <div className="nav-subitems" id={`mode-${mode.id}`}>
@@ -961,7 +944,7 @@ function Workspace({
               <Icon name="menu" />
             </button>
             <Icon name="network" />
-            <span>{active?.name}</span>
+            {view === "overview" ? <WorkspaceSelector command value={workspace} members={principal.workspaces} onChange={setWorkspace} /> : <span>{active?.name}</span>}
             <Icon name="chevron" width="12" />
             <strong>{heading}</strong>
             {active?.sites?.length ? (
@@ -971,6 +954,7 @@ function Workspace({
             ) : null}
           </div>
           <div className="topbar-actions">
+            {view === "overview" && <span className="command-environment">{config.training_data ? "Training" : config.development ? "Development" : "Self-hosted"}</span>}
             <span className={`connection-state ${connection}`}>
               <span className="status-dot" />
               {connection === "live"
@@ -1312,7 +1296,7 @@ function Workspace({
                   className={`operational-grid ${selected || selectedID ? "has-selection" : ""}`}
                   style={{ "--investigation-width": `${panelWidth}px` } as CSSProperties}
                 >
-                    <section className="queue-panel" aria-busy={pageLoading}>
+                    <section className="queue-panel" aria-busy={queuePending}>
                     <header className="panel-heading">
                       <div>
                         <Icon
@@ -1328,7 +1312,7 @@ function Workspace({
                             ? "Actionable alert queue"
                             : heading}
                         </h2>
-                        <span className="quantity">{visibleRows.length}</span>
+                        <span className="quantity">{currentPage ? visibleRows.length : "—"} loaded</span>
                       </div>
                       <span className="panel-meta">
                         {view === "overview"
@@ -1336,11 +1320,12 @@ function Workspace({
                           : "LOCAL OPERATIONAL RECORDS"}
                       </span>
                     </header>
+                    {view === "overview" && <CommandQueueStatus page={currentPage} cursor={pageCursor} search={search} filter={filter} pending={queuePending} error={queueError} onRetry={retryQueue} onReset={() => { setFilter("all"); setSearch(""); }} onOpen={id => openRecord("overview", id)} />}
                     <div className="table-controls">
                       <div className="filter-tabs">
                         {(view === "overview" || view === "alerts"
                           ? [
-                              ["all", "All signals"],
+                              ["all", view === "overview" ? "Active faults" : "All signals"],
                               ["unacknowledged", "Unacknowledged"],
                               ["critical", "Critical"],
                               ["recovered", "Recovered"],
@@ -1407,11 +1392,13 @@ function Workspace({
                         </button>
                       </div>
                     )}
+                    <details className="queue-tools-disclosure" open={view !== "overview" || undefined}><summary>Saved views & queue preferences</summary>
                     <div className="queue-tools">
                       <span className="queue-tools-label" aria-hidden="true"><Icon name="layers" width="13" height="13" />Saved views</span>
                       <SavedQueueViews actorId={principal.id} member={active} state={consoleLocation.state} onRestore={(query) => { const restored = consoleLocation.restoreQuery(query); if (restored) setTriageSelection(new Map()); return restored; }} onMessage={setToast} />
                       <SharedQueueViews key={authorityKey} base={base} csrf={principal.csrf_token} member={active} state={consoleLocation.state} density={density} sites={[...new Set([...(active?.sites || []), ...data.assets.map((item) => item.site || "")].filter(Boolean))]} refreshKey={data.cursor} onRestore={(query, nextDensity) => { const restored = consoleLocation.restoreSharedQuery(query); if (restored) { setTriageSelection(new Map()); setDensity(nextDensity); } return restored; }} onMessage={setToast} />
                     </div>
+                    </details>
                     {(view === "alerts" || view === "overview") && canWrite && <BulkAlertTriage
                       key={authorityKey} rows={[...triageSelection.values()]} base={base} csrf={principal.csrf_token}
                       actorId={principal.id} authorityKey={authorityKey} onLock={setBulkLocked}
@@ -1476,7 +1463,7 @@ function Workspace({
                         />
                       </details>
                     )}
-                    {hasCollection && !currentPage ? <div className="command-queue-loading" role="status">{pageLoading ? "Reading operational queue…" : "Queue records unavailable or awaiting a read. Refresh to retry."}</div> : <ResourceTable
+                    {hasCollection && !currentPage ? <div className="command-queue-loading" role={queueError ? "alert" : "status"}>{queueError ? <><strong>Queue records unavailable</strong><p>{queueError}</p>{view !== "overview" && <button type="button" className="button" onClick={retryQueue}>Retry queue</button>}</> : "Reading operational queue…"}</div> : view === "overview" && !rows.length && !search && filter === "all" ? <div className="command-queue-empty" role="status"><strong>No active faults returned by this queue read</strong><p>Confirm the scoped summary above and review collection coverage before declaring infrastructure healthy.</p></div> : <ResourceTable
                       kind={view === "overview" ? "alerts" : view}
                       rows={sortedRows}
                       selected={selected?.id}
@@ -1510,7 +1497,7 @@ function Workspace({
                         <span>
                           {pageLoading
                             ? "Reading records…"
-                            : `${pageCursor && !pageHistory.length ? "Linked page" : `Page ${pageHistory.length + 1}${pageHistory.length === 100 ? "+" : ""}`} · ${rows.length} records`}
+                            : !currentPage ? "Queue page unavailable" : `${pageCursor && !pageHistory.length ? "Linked page" : `Page ${pageHistory.length + 1}${pageHistory.length === 100 ? "+" : ""}`} · ${rows.length} records`}
                         </span>
                         <button
                           className="button subtle"
@@ -1540,7 +1527,7 @@ function Workspace({
                         Snapshot <bdi className="technical-value" dir="ltr">{dateLabel(data.server_time)}</bdi>
                       </span>
                       <span>
-                        {rows.length} loaded
+                        {currentPage ? rows.length : "—"} loaded
                         {view !== "audit" &&
                         view !== "overview" &&
                         data.counts[view] > rows.length
