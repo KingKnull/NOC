@@ -1,5 +1,35 @@
 # AETHER ATLAS implementation and verification status
 
+20 November 2026 (v) — THE MERGED TREE IS UNVERIFIED BY CI, AND THE CURRENT CI
+STATUS IS "CANNOT START". PR #38 merged (`8e5d17c2`), then PR #35 built on it
+(`fae6a0d`). Every workflow run since — including both post-merge runs on master —
+dies in about two seconds with **zero steps executed**:
+
+> The job was not started because recent account payments have failed or your
+> spending limit needs to be increased.
+
+So the split, the console/Chromium provisioning, the `pg_stat_activity` fix, the
+inode-pinning fix and the annotation reporting are all on master **without ever
+having run on a runner**. They were verified locally (448 Python integration tests
+OK, `go vet`/`go build`/`gofmt` clean, register gate 311 rows, and the targeted
+reproductions described above), but local verification is not a CI verdict, and
+this file should not be read as saying the board is green. It is not: CI cannot
+start.
+
+*Coverage after the split, checked against the pre-split workflow rather than
+assumed.* Comparing the env block of master `9a953245` (single job) with the
+current `verify` + `backend` jobs: the pre-split workflow set exactly six `NOC_*`
+variables, and each one the Go suite actually consumes —
+`NOC_TEST_ADMIN_URL`, `NOC_TEST_GPG`, `NOC_TEST_CONSOLE_LIVE` — is carried into
+`backend` (plus `NOC_GO`/`NOC_PG_BIN`). `NOC_TEST_TELEMETRY_WORKLOAD_CLI` stays in
+`verify`, which is correct: it is read only by
+`tests/integration/test_telemetry_workload_cli.py`, a Python test that did not
+move. The other ~60 `NOC_TEST_*` names the Go tests read (sentinel, topology,
+multistore, PITR and so on) were **never set by any workflow before the split**
+either; they require dedicated cluster pairs and auxiliary binaries, and they
+skip on every tree. The split therefore introduced no coverage regression — but
+note that "skip" is the honest description of that coverage, not "verified".
+
 20 November 2026 (u) — THE SPLIT REVEALED THREE PRE-EXISTING DEFECTS. Splitting
 the Go suite into its own job made steps run that had never completed before, and
 those steps were hiding real problems. Each was fixed on evidence, not on a
