@@ -244,3 +244,78 @@ test("maintenance picker fails closed on denied or out-of-scope reads, then retr
   await retry.click();
   await expect(dialog.getByRole("status")).toHaveText("No permitted assets on this results page.");
 });
+
+test("flow exporter discovery pages past 200 connectors and searches the permitted inventory", async ({ page }) => {
+  await fixture(page);
+  const exporter = { id: id(3200), version: 1, name: "Branch exporter", site: "Core", kind: "telegraf", state: "active",
+    collector_config: { template: "flow_ipfix", asset_id: assetID, definition_hash: "fixture-flow" } };
+  const inventory = [...Array.from({ length: 200 }, (_, i) => ({ ...exporter, id: id(3000+i), name: `Host ${i}`, collector_config: { ...exporter.collector_config, template: "host_linux" } })), exporter];
+  let hold: Promise<void> | undefined;
+  let wrongSite = false;
+  await page.route(`**/workspaces/${ws}/connectors?**`, async route => {
+    await hold;
+    const params = new URL(route.request().url()).searchParams;
+    const rows = inventory.filter(row => row.name.includes(params.get("q") || ""));
+    const start = rows.findIndex(row => row.id === params.get("cursor")) + 1;
+    const items = rows.slice(start, start + Number(params.get("limit")));
+    return route.fulfill({ json: { items: wrongSite ? [{ ...exporter, site: "Foreign" }] : items, next_cursor: start + items.length < rows.length ? items.at(-1)!.id : "" } });
+  });
+  await page.route(`**/connectors/${exporter.id}/flows?**`, route => {
+    const time = new Date().toISOString();
+    return route.fulfill({ json: { workspace_id: ws, connector_id: exporter.id, asset_id: assetID, site: "Core", definition_hash: "fixture-flow",
+      filters: { src: "", dst: "", protocol: "", dst_port: "", interface: "" }, group: "source", as_of: time, from: time, to: time, bytes: "0", packets: "0", records: 0,
+      groups_total: 0, retained_records: 0, record_limit: 5000, more_available: false, measurement_note: "Fixture flow evidence", visibility: "not_observed", sampling_status: "unknown", items: [], top_talkers: [] } });
+  });
+  await page.goto(`/?workspace=${ws}&view=flows`);
+  const panel = page.getByRole("region", { name: "Flow analytics workspace" });
+  for (const n of [1, 2]) {
+    await expect(panel.getByRole("status")).toHaveText(`No IPFIX exporters on connector page ${n}. More connectors are available.`);
+    await panel.getByRole("button", { name: "Next connector page" }).click();
+  }
+  await expect(panel.getByLabel("Flow exporter collector")).toHaveValue(exporter.id);
+  await expect(panel.getByText("Fixture flow evidence")).toBeVisible();
+  await panel.getByRole("button", { name: "Previous connector page" }).click();
+  await expect(panel.getByText("Fixture flow evidence")).toHaveCount(0);
+  await panel.getByLabel("Search permitted connectors").fill("Branch");
+  await expect(panel.getByLabel("Flow exporter collector")).toHaveValue(exporter.id);
+  await expect(panel.getByRole("button", { name: "Previous connector page" })).toBeDisabled();
+  const refresh = page.getByRole("button", { name: "Refresh", exact: true }).first();
+  await panel.getByLabel("Time range").selectOption("6h");
+  await expect(panel.getByText("Fixture flow evidence")).toBeVisible();
+  let release!: () => void;
+  hold = new Promise(resolve => { release = resolve; });
+  await refresh.click();
+  await expect(panel.getByText("Reading permitted connectors…")).toBeVisible();
+  await expect(panel.getByText("Fixture flow evidence")).toHaveCount(0);
+  release();
+  await expect(panel.getByLabel("Time range")).toHaveValue("6h");
+  await expect(panel.getByText("Fixture flow evidence")).toBeVisible();
+  wrongSite = true;
+  await refresh.click();
+  await expect(panel.getByRole("alert")).toContainText("does not match your permitted sites");
+  await expect(panel.getByLabel("Flow exporter collector")).toHaveCount(0);
+  await expect(panel.getByText("Fixture flow evidence")).toHaveCount(0);
+});
+
+test("flow exporter lookup distinguishes pending, denied, failed and completed empty searches", async ({ page }) => {
+  await fixture(page);
+  let release!: () => void;
+  const wait = new Promise<void>(resolve => { release = resolve; });
+  let status = 403;
+  await page.route(`**/workspaces/${ws}/connectors?**`, async route => {
+    await wait;
+    return route.fulfill({ status, json: status === 200 ? { items: [] } : { message: `Fixture lookup failure ${status}` } });
+  });
+  await page.goto(`/?workspace=${ws}&view=flows`);
+  const panel = page.getByRole("region", { name: "Flow analytics workspace" });
+  await expect(panel.getByRole("status")).toHaveText("Reading permitted connectors…");
+  await expect(panel).not.toContainText(/enroll|no ipfix/i);
+  release();
+  for (const next of [503, 200]) {
+    await expect(panel.getByRole("alert")).toContainText(`Fixture lookup failure ${status}`);
+    await expect(panel).not.toContainText(/enroll|no ipfix/i);
+    status = next;
+    await panel.getByRole("button", { name: "Retry exporter lookup" }).click();
+  }
+  await expect(panel.getByRole("status")).toHaveText("No IPFIX exporters match this permitted connector search.");
+});

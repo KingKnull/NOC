@@ -1,5 +1,11 @@
 # AETHER ATLAS — project task status
 
+## Flow analytics — scoped exporter discovery (NOC-05) — 20 November 2026
+
+- Implementation: `IMPLEMENTED` — `FlowWorkspace` in `frontend/src/FlowInvestigation.tsx` now searches and pages permitted connector records rather than inferring exporter absence from the workspace snapshot. Search is applied by the server; IPFIX matching is page-local. A pending or failed lookup does not offer enrollment or display prior readings. Existing server binding and flow-response checks remain in force.
+- Verification: `PASSED` — on base `8c4bdcb`, 300 frontend regressions passed, TypeScript/Vite production build passed, and both exporter cases in `frontend/e2e/operator-ux.spec.ts` passed in Chromium. Coverage: exporter after 200 unrelated connectors, search reset, compatible recheck, scope mismatch, 403/503 retry and completed empty result.
+- Qualification: `UNQUALIFIED` — fixture browser evidence, not installed collector or device evidence. Blocker: `NONE`. Next: NOC-06, runbook loading, retry and scoped pagination.
+
 ## Maintenance target selection (NOC-04) — 20 November 2026
 
 - Implementation: `IMPLEMENTED` — the maintenance form searches the existing permitted assets collection using its cursor, outside the 200-record workspace snapshot. Options and the selected-target review identify the asset by name, site and exact ID. Searching or turning a page clears the old selection; no approved window or change to routing is implied by the picker.

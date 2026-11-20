@@ -1151,7 +1151,8 @@ function Workspace({
                   <FlowWorkspace
                     base={base}
                     authorityKey={authorityKey}
-                    connectors={data.connectors}
+                    sites={active.sites || []}
+                    refreshKey={`${data.cursor}:${viewRefresh}`}
                     onAsset={(id) => openRecord("assets", id)}
                     onOpenCollectors={() => setView("connectors")}
                   />
