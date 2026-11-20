@@ -1,5 +1,11 @@
 # AETHER ATLAS — project task status
 
+## Maintenance target selection (NOC-04) — 20 November 2026
+
+- Implementation: `IMPLEMENTED` — the maintenance form searches the existing permitted assets collection using its cursor, outside the 200-record workspace snapshot. Options and the selected-target review identify the asset by name, site and exact ID. Searching or turning a page clears the old selection; no approved window or change to routing is implied by the picker.
+- Verification: `PASSED` — `npm --prefix frontend test` (300 passed), TypeScript/Vite production build and two Chromium fixture cases in `frontend/e2e/operator-ux.spec.ts` (asset after row 200, duplicate names, submitted ID and CSRF, denied lookup, out-of-scope response, retry and empty result). Base `8e04dcb`; source `frontend/src/MaintenanceAssetPicker.tsx`.
+- Qualification: `UNQUALIFIED` — fixture browser coverage, not installed inventory or live maintenance. Blocker: `NONE`. Next: NOC-05, flow exporter lookup beyond the snapshot.
+
 ## Metric explorer — preserve query intent during authority rechecks (NOC-03) — 20 November 2026
 
 - Implementation: `IMPLEMENTED` — `frontend/src/MetricExplorer.tsx` separates route-local intent from authorized samples. Rechecking a selected collector unmounts the reading, not the operator's compatible query. Overlays match returned series labels rather than array position.

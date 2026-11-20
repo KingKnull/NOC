@@ -1404,6 +1404,16 @@ tr.row-selected td:first-child {
   flex-direction: column;
   gap: var(--space-4);
 }
+.maintenance-asset-picker {
+  min-inline-size: 0;
+  display: grid;
+  gap: var(--space-2);
+  border: 1px solid var(--border-card);
+  border-radius: var(--radius-md);
+  padding: var(--space-3);
+}
+.maintenance-asset-picker :is(label, select, input) { min-inline-size: 0; max-inline-size: 100%; }
+.maintenance-asset-picker .form-note { display: block; overflow-wrap: anywhere; }
 .resource-form footer {
   display: flex;
   gap: var(--space-2);

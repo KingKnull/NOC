@@ -1,5 +1,7 @@
 # AETHER ATLAS implementation and verification status
 
+20 November 2026 — **Maintenance target lookup (NOC-04).** Frontend tests (300 passed, zero skipped), TypeScript/production build and two targeted production-bundle Chromium tests passed. Browser fixtures exercised a 202-asset inventory, selection reset, namesake IDs, site restriction and retry. No API or approval change; installed workspace acceptance not run.
+
 20 November 2026 — **Metric query continuity (NOC-03).** On base `a361de4`, frontend tests passed (300, zero skipped), TypeScript and Vite production build passed, and two targeted metric explorer Playwright cases passed against the production bundle in Chromium 153 with fixture API responses. No new runtime dependency, backend change or installed-data qualification.
 
 20 November 2026 (y) — I TRIED TO VERIFY THE POSTGRESQL 17 INFERENCE AND COULD
