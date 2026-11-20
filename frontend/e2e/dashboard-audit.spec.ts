@@ -183,3 +183,25 @@ for (const destination of navigation.filter(d => !typeBaseline || typeScreens.ha
     expect(errors).toEqual([]); expect(failedFonts).toEqual([]);
   });
 }
+
+test("authorized audit view distinguishes delayed and replayed sample evidence", async ({ page }) => {
+  await dashboardFixture(page);
+  await page.route("**/api/v1/me", route => route.fulfill({ json: {
+    id: actor, username: "fixture", name: "Fixture auditor", csrf_token: "fixture",
+    workspaces: [{ id: workspace, name: "Dashboard audit fixture", role: "auditor", sites: [], state: "active" }],
+  } }));
+  const sampledAt = "2026-11-20T10:14:12.123456789Z";
+  const items = ["out_of_order", "exact_replay"].map((reason, i) => ({
+    id: `00000000-0000-0000-0000-00000000010${i}`, actor: "metric-detector",
+    action: "condition.evidence_rejected", resource_id: record, created_at: "2026-11-20T10:15:00Z",
+    data: { reason, ...(i === 0 ? { sampled_at: sampledAt } : {}) },
+  }));
+  await page.route(`**/api/v1/workspaces/${workspace}/audit`, route => route.fulfill({ json: { items } }));
+  await page.goto(`/?workspace=${workspace}&view=audit`);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Audit trail");
+  for (const [index, item] of items.entries()) {
+    const row = page.getByRole("row").filter({ hasText: item.data.reason });
+    await expect(row).toContainText(`Rejection reason: ${item.data.reason}`);
+    await expect(row).toContainText(`Sample time: ${index === 0 ? sampledAt : "not recorded"}`);
+  }
+});
