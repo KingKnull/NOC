@@ -4,6 +4,8 @@
 
 `IMPLEMENTED` and `VERIFIED` at the reconciliation-package boundary. Two disjoint port pairs on the same assets no longer conflict merely because both are reported in reverse. Each reciprocal report cites its matching observation. No change to asset identity, admission, authorization, persistence or API shape. The graph limitations text now acknowledges passive native capture.
 
+Follow-up: extended the opt-in PostgreSQL/HTTPS acceptance test to verify both parallel links in both directions, reversed peer row order, exact batch/ordinal references in graph detail, and no corroboration for a site-restricted reader. The Verify workflow now explicitly enables this case on its disposable PostgreSQL service; adding the test does not itself qualify the change.
+
 NET-004 remains partial. This correction is neither `PILOT_VALIDATED` nor `PRODUCTION_QUALIFIED`. See the [regression evidence and next acceptance check](docs/reports/TOPOLOGY-INTEGRATION.md#parallel-links-regression--20-november-2026).
 
 ## UI-LOG-011 — Log explorer visual refinement — 20 November 2026
