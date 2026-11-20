@@ -236,3 +236,15 @@ limits are recorded in the [integration report](reports/TOPOLOGY-NATIVE-INTEGRAT
 Synthetic local frames do not qualify actual vendor/device estates, SNMP polling,
 passive traffic loss, Windows/macOS, signed collector distribution/upgrades,
 production capacity, local-spool host-loss recovery or full automatic topology.
+
+### Field acceptance: parallel reported links
+
+Use this checklist only for an approved device pilot. The [PostgreSQL/HTTPS
+regression](reports/TOPOLOGY-INTEGRATION.md#parallel-links-regression--20-november-2026)
+verified graph behavior using synthetic reports, not acquisition from field devices.
+
+1. **Agree on scope before capture.** Record the authorization reference, capture window, operator and independent reviewer, device models/firmware, workspace, sites, approved profiles, and the expected typed chassis/port pairs. Confirm that the approved capture points can actually observe both links in both directions. A collector on one ordinary access port cannot attest to the other ports. If the observation points or permissions are missing, record the pilot as blocked; do not move cables, enable mirroring or change a switch to make the check pass.
+2. **Keep the evidence chain.** For each direction of each link, record the local and advertised peer port, selected frame digest, capture time, batch ID, matching ingestion receipt and zero-based original row ordinal. Keep raw frames and originals in approved protected storage; use references in the report, not credentials, packet dumps or session tokens. Record TTL, age, completeness and loss-accounting state as reported, including unknowns.
+3. **Check the graph at one generation.** An authorized reader should find four directed reports for the two expected reciprocal pairs. Open each detail and follow its source and corroborating references to their originals. The witness must reverse the same typed port pair, not merely name the same peer device. Do not expect row ordinals in different batches to match. If either direction was not observed, record what was seen; do not label the pair reciprocal or interpret silence as a failed link.
+4. **Check site isolation separately.** Where approved observers span two sites, repeat the query as a reader authorized for only one. The permitted local reports must not reveal the hidden peer asset, its site, its batch or a reciprocal witness. A site filter on an all-sites account is not this test. If the pilot cannot exercise that authority boundary, report it as not tested.
+5. **Close the window.** Stop capture, retain protected originals under the agreed policy, and record actual versus expected results, discrepancies and reviewer disposition. A pass applies only to the named devices, firmware, protocols and capture points; it does not certify physical cables, device health or production readiness.
