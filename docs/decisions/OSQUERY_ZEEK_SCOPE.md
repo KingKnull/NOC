@@ -107,8 +107,46 @@ The evidence layer of this decision is IMPLEMENTED; collection from a real host 
   sentinel/fixture failures.
 
 Still open for TEL-023: the agent and its TLS/CA enrollment transport,
-scheduled execution, differential/removal semantics, host-state projection and
-installed evidence with real hosts.
+scheduled execution, agent transport,
+scheduled execution and installed evidence with real hosts.
+
+### TEL-023 M2 — differential/removal semantics and host-state projection (17 November 2026)
+
+A snapshot never says what disappeared. Differential and projection are
+IMPLEMENTED; collection from a real host is not.
+
+- A query may declare a `key`, which must be one of its own declared columns; a
+  pack binding any other column as a key is refused. Results carry `key` and
+  `key_ready`.
+- Two snapshots are compared only when **both** are comparable: state `value`,
+  no column drift, not truncated, and a declared key present with no duplicate
+  or empty key values. Anything else yields `unknown` with one explicit reason —
+  `no_comparable_earlier_snapshot`, `incomparable_state`, `column_drift`,
+  `truncated_snapshot`, `no_declared_key` or `duplicate_key` — and **zero**
+  additions or removals. Silence is never converted into a removal.
+- A differential states `added`, `removed`, `changed` (column before/after) and
+  `unchanged` between two clocks, and carries its own limitation: a removal is
+  stated at the later clock, when the key stopped appearing; when it actually
+  disappeared is unknown. It is never an event, never an absence proof, never a
+  health verdict and never grounds to close an incident.
+- `GET /api/v1/workspaces/{ws}/osquery/hosts/{id}/state` projects one host for
+  an exact pack revision and a bounded freshness budget (60–86400 s, default
+  3600). History is ordered by the verbatim source `finished_at`, never by
+  arrival, so a late-delivered older run cannot overwrite a newer one; the
+  newest observation wins even when it is an error, and there is no fallback to
+  an older clean answer. Cancellation, drift, truncation and absence are all
+  reported as themselves.
+- Each query keeps its own clock, expiry, freshness, staleness, row count and
+  drift. Absent queries stay absent, listed, never dropped. A host that never
+  reported has every declared question absent and no observation clock — it is
+  unknown posture, not a clean host.
+- Verification: osquery package 12/12, platform osquery workflow 2/2 over three
+  real runs, contract regenerated (269 schemas / 228 paths / 261 operations, no
+  unresolved refs), full regression unchanged apart from four known
+  environmental failures that fail identically on the base commit.
+
+Still open for TEL-023: the agent and its TLS/CA enrollment transport,
+scheduled execution and installed evidence with real hosts.
 
 ### TEL-024 M1 — sensor governance and run receipts (17 November 2026)
 
@@ -142,6 +180,48 @@ IMPLEMENTED as the governance and accounting layer; live capture is not.
   confirmed against real PostgreSQL, contract regenerated (266 schemas / 227
   paths, 260 unique operations, no unresolved refs).
 
+### TEL-024 M2 — periodic incremental in-progress observations (17 November 2026)
+
+A long capture publishes while its window is still open. That creates exactly
+two ways to be dishonest, and both are refused in code.
+
+- **Re-publishing an open session is not a new session.** Counters inside one
+  observation are cumulative for the session since it was first seen, so a
+  re-sighting folds as a delta and the session is counted once. A decreasing
+  counter, a repeated `first`, a `terminal` with no prior sighting, and a
+  closed session that reappears are *continuity breaks*: named per key,
+  excluded from the fold, never summed across.
+- **Absence is not closure.** A session missing from a later observation is
+  `unreported` (a collection gap); only a `terminal` sighting inside the
+  observed window ends a session. The projection reports unreported sessions
+  and unreported sightings separately.
+- Observations are ordered by a sensor-assigned epoch, never by a wall clock,
+  which replays and buffered flushes reorder. A duplicate, gapped, out-of-order
+  or post-final epoch is refused at write time: the whole stream is folded
+  before an epoch is retained, and schema 40 fences repeat the rule at the
+  database.
+- Schema 40 adds `zeek_observations` (append-only `live`/`final` epochs,
+  unique per sensor and run, immutable, undeletable) and three routes:
+  `GET`/`POST /zeek/runs/{id}/observations` and
+  `GET /zeek/runs/{id}/projection`. An epoch must match its receipt's sensor
+  key, run key and exact capture window, and the sensor must still be enrolled
+  — retirement is terminal for the whole evidence stream, not just new
+  receipts.
+- A truncated observation is retained but excluded from every fold, because it
+  cannot prove which sessions it omitted. An `in_progress` run reports no
+  observed window end; a run with no observation is `unobserved` with a null
+  session count, never an idle window with zero sessions.
+- Defect found and fixed by probing this migration against PostgreSQL 17.11: a
+  `STORED` generated column is still NULL inside a `BEFORE INSERT` trigger, so
+  a fence reading `NEW.epoch` compared against NULL and silently allowed a
+  final epoch to precede an existing one. The fence now reads
+  `NEW.data->>'epoch'` and carries a comment saying why.
+- Verification: package 11/11 (five new fold/projection tests), platform
+  workflow 2/2 over a three-epoch open window with a cumulative re-sighting,
+  an omission and a final close, migration chain applied live through 40 on
+  PostgreSQL 17.11, eight fence behaviours confirmed against real PostgreSQL,
+  contract regenerated (277 schemas / 230 paths, 262 unique operations, no
+  unresolved refs).
+
 Still open for TEL-024: live sensor capture and enrollment transport,
-periodic in-progress session observations, cross-sensor correlation and
-installed sensor evidence.
+cross-sensor correlation and installed sensor evidence.

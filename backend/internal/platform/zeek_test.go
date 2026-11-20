@@ -192,3 +192,175 @@ func TestZeekWorkflowGovernsSensorsAndNeverFabricatesLoss(t *testing.T) {
 		t.Fatal("retained receipts must survive retirement", r.Code, r.Body.String())
 	}
 }
+
+// TestZeekObservationsFoldPeriodicInProgressEvidence exercises TEL-024 M2 end
+// to end: an open window reported three times, a cumulative re-sighting that
+// must not be counted twice, an omission that must not read as a closure, and
+// a final epoch that closes the sequence exactly once.
+func TestZeekObservationsFoldPeriodicInProgressEvidence(t *testing.T) {
+	f := newTopologyFixture(t)
+	base := "/api/v1/workspaces/" + CoreWorkspace + "/zeek"
+	post := func(path, key string, body any) *httptest.ResponseRecorder {
+		raw, _ := json.Marshal(body)
+		r := httptest.NewRequest("POST", path, bytes.NewReader(raw))
+		r.Header.Set("Content-Type", "application/json")
+		r.Header.Set("Origin", "http://noc.test")
+		r.Header.Set("Idempotency-Key", key)
+		r.AddCookie(f.cookie)
+		r.Header.Set("X-CSRF-Token", f.user.CSRF)
+		w := httptest.NewRecorder()
+		f.s.ServeHTTP(w, r)
+		return w
+	}
+	r := post(base+"/sensors", "zeek-obs-sensor", zeekSensorBody())
+	if r.Code != 201 {
+		t.Fatal(r.Code, r.Body.String())
+	}
+	sensor := decodeObject(t, r)
+	from, to := "2026-11-17T10:00:00Z", "2026-11-17T11:00:00Z"
+	r = post(base+"/runs", "zeek-obs-run", zeekRunBody(Str(sensor, "script_hash"), from, to,
+		zeekintel.Packets{State: "measured", Total: 1000, Dropped: 2, CaptureLagSeconds: 5}, []string{"core-a:eth1"}))
+	if r.Code != 201 {
+		t.Fatal(r.Code, r.Body.String())
+	}
+	run := decodeObject(t, r)
+	runID := Str(run, "id")
+
+	observation := func(epoch int64, state, observed string, sessions ...zeekintel.Session) zeekintel.Observation {
+		return zeekintel.Observation{SensorKey: "sensor-1", RunKey: "run-1", Epoch: epoch, State: state,
+			ObservedAt: observed, WindowFrom: from, WindowTo: to, Sessions: sessions,
+			Reason: "Periodic flush while the capture window is open"}
+	}
+	session := func(uid, state string, bytes, packets, duration int64) zeekintel.Session {
+		return zeekintel.Session{UID: uid, Origin: "10.0.0.5", Respond: "10.0.0.9", Service: "http",
+			State: state, Bytes: bytes, Packets: packets, Duration: duration}
+	}
+
+	// Epoch 1: two sessions seen for the first time.
+	if r = post(base+"/runs/"+runID+"/observations", "zeek-obs-1", observation(1, zeekintel.ObservedLive,
+		"2026-11-17T10:05:00Z", session("C1", zeekintel.SeenFirst, 100, 2, 0), session("C2", zeekintel.SeenFirst, 50, 1, 0))); r.Code != 201 {
+		t.Fatal(r.Code, r.Body.String())
+	}
+	first := decodeObject(t, r)
+	if Str(first, "record_type") != "zeek_observation" || Num(first, "epoch") != 1 {
+		t.Fatal("published observation shape", first)
+	}
+	// Epoch 2: C1 grew (cumulative, not a new session), C2 omitted entirely.
+	if r = post(base+"/runs/"+runID+"/observations", "zeek-obs-2", observation(2, zeekintel.ObservedLive,
+		"2026-11-17T10:10:00Z", session("C1", zeekintel.SeenCumulative, 400, 6, 0))); r.Code != 201 {
+		t.Fatal(r.Code, r.Body.String())
+	}
+	// Epoch 3: C1 terminates with its cumulative counters.
+	if r = post(base+"/runs/"+runID+"/observations", "zeek-obs-3", observation(3, zeekintel.ObservedFinal,
+		"2026-11-17T11:00:00Z", session("C1", zeekintel.SeenTerminal, 700, 9, 900))); r.Code != 201 {
+		t.Fatal(r.Code, r.Body.String())
+	}
+
+	// The stream is ordered by epoch and reports the omission as unreported.
+	r = f.do("GET", base+"/runs/"+runID+"/observations", nil, 0, true)
+	if r.Code != 200 {
+		t.Fatal(r.Code, r.Body.String())
+	}
+	stream := decodeObject(t, r)
+	items := stream["items"].([]any)
+	if len(items) != 3 {
+		t.Fatalf("three retained epochs: %v", items)
+	}
+	for index, raw := range items {
+		if Num(Object(raw.(map[string]any)), "epoch") != int64(index+1) {
+			t.Fatalf("epochs are ordered by epoch, not arrival: %v", items)
+		}
+	}
+
+	r = f.do("GET", base+"/runs/"+runID+"/projection", nil, 0, true)
+	if r.Code != 200 {
+		t.Fatal(r.Code, r.Body.String())
+	}
+	projection := Object(decodeObject(t, r)["projection"].(map[string]any))
+	if Str(projection, "state") != "closed" || Num(projection, "epochs") != 3 {
+		t.Fatalf("a final epoch closes the run: %v", projection)
+	}
+	if Num(projection, "distinct_sessions") != 2 {
+		t.Fatalf("C1 re-reported is still one session: %v", projection)
+	}
+	if Num(projection, "closed_sessions") != 1 || Num(projection, "open_sessions") != 1 {
+		t.Fatalf("only the terminal sighting closes a session: %v", projection)
+	}
+	if Num(projection, "unreported_sessions") != 1 {
+		t.Fatalf("C2 is one session that was omitted: %v", projection)
+	}
+	if Num(projection, "unreported_sightings") != 2 {
+		t.Fatalf("C2 was omitted from both remaining observations: %v", projection)
+	}
+	// C1 reaches 700/9 cumulative and C2 was seen once at 50/1, so the honest
+	// total is their sum. Summing every report instead would give 1150/12.
+	if Num(projection, "bytes_delta_total") != 750 || Num(projection, "packets_delta_total") != 10 {
+		t.Fatalf("deltas must not double-count the cumulative re-sightings: %v", projection)
+	}
+	if Str(projection, "window_to") != to {
+		t.Fatalf("a closed run reports the observed window end: %v", projection)
+	}
+	if limitations := Str(projection, "limitations"); limitations == "" {
+		t.Fatal("the projection must carry its limitations")
+	}
+
+	// Ordering and uniqueness are enforced on write, not repaired on read.
+	if r = post(base+"/runs/"+runID+"/observations", "zeek-obs-4", observation(4, zeekintel.ObservedLive,
+		"2026-11-17T11:05:00Z")); r.Code != 400 {
+		t.Fatal("a live epoch cannot follow the final one", r.Code, r.Body.String())
+	}
+	duplicate := observation(2, zeekintel.ObservedLive, "2026-11-17T10:11:00Z")
+	if r = post(base+"/runs/"+runID+"/observations", "zeek-obs-5", duplicate); r.Code != 400 {
+		t.Fatal("an epoch is retained at most once", r.Code, r.Body.String())
+	}
+	// A gap in the epoch sequence would mean lost observations, so it is refused.
+	secondRun := zeekRunBody(Str(sensor, "script_hash"), "2026-11-17T12:00:00Z", "2026-11-17T13:00:00Z",
+		zeekintel.Packets{State: "unknown"}, []string{"core-a:eth1"})
+	// One run key per sensor: a second capture needs its own key, exactly as a
+	// replayed capture does.
+	secondRun.RunKey = "run-2"
+	other := post(base+"/runs", "zeek-obs-run-2", secondRun)
+	if other.Code != 201 {
+		t.Fatal(other.Code, other.Body.String())
+	}
+	second := Str(decodeObject(t, other), "id")
+	gapped := zeekintel.Observation{SensorKey: "sensor-1", RunKey: "run-2", Epoch: 2, State: zeekintel.ObservedLive,
+		ObservedAt: "2026-11-17T12:05:00Z", WindowFrom: "2026-11-17T12:00:00Z", WindowTo: "2026-11-17T13:00:00Z",
+		Reason: "Periodic flush"}
+	if r = post(base+"/runs/"+second+"/observations", "zeek-obs-6", gapped); r.Code != 400 {
+		t.Fatal("an epoch gap means lost observations and must be refused", r.Code, r.Body.String())
+	}
+	// A run with no observation is unobserved, never an idle window.
+	r = f.do("GET", base+"/runs/"+second+"/projection", nil, 0, true)
+	if r.Code != 200 {
+		t.Fatal(r.Code, r.Body.String())
+	}
+	unobserved := decodeObject(t, r)
+	if Str(unobserved, "state") != "unobserved" || unobserved["distinct_sessions"] != nil {
+		t.Fatalf("no observation is unknown, not zero sessions: %v", unobserved)
+	}
+	// An observation cannot be attached to a different run key or widen the
+	// receipted window.
+	wrongRun := observation(1, zeekintel.ObservedLive, "2026-11-17T12:05:00Z")
+	wrongRun.RunKey = "run-9"
+	if r = post(base+"/runs/"+second+"/observations", "zeek-obs-7", wrongRun); r.Code != 400 {
+		t.Fatal("an epoch belongs to exactly one receipted run", r.Code, r.Body.String())
+	}
+	widened := zeekintel.Observation{SensorKey: "sensor-1", RunKey: "run-2", Epoch: 1, State: zeekintel.ObservedLive,
+		ObservedAt: "2026-11-17T12:05:00Z", WindowFrom: "2026-11-17T11:00:00Z", WindowTo: "2026-11-17T13:00:00Z",
+		Reason: "Periodic flush"}
+	if r = post(base+"/runs/"+second+"/observations", "zeek-obs-8", widened); r.Code != 400 {
+		t.Fatal("a sensor cannot widen its receipted capture window", r.Code, r.Body.String())
+	}
+	// Retired sensors stop reporting entirely.
+	if r = post(base+"/sensors/"+Str(sensor, "id")+"/retire", "zeek-obs-retire",
+		Object{"reason": "Replaced by sensor-2"}); r.Code != 200 {
+		t.Fatal(r.Code, r.Body.String())
+	}
+	valid := zeekintel.Observation{SensorKey: "sensor-1", RunKey: "run-2", Epoch: 1, State: zeekintel.ObservedLive,
+		ObservedAt: "2026-11-17T12:05:00Z", WindowFrom: "2026-11-17T12:00:00Z", WindowTo: "2026-11-17T13:00:00Z",
+		Reason: "Periodic flush"}
+	if r = post(base+"/runs/"+second+"/observations", "zeek-obs-9", valid); r.Code != 400 {
+		t.Fatal("a retired sensor cannot append observations", r.Code, r.Body.String())
+	}
+}

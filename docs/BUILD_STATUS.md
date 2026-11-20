@@ -30,6 +30,70 @@ live capture and enrollment transport, periodic in-progress session
 observations, cross-sensor correlation and installed sensor evidence.
 UNQUALIFIED for estate, production or device operation.
 
+17 November 2026 (j) — TEL-024 M2 IMPLEMENTED: periodic incremental
+in-progress Zeek observations. Schema 40 adds append-only `zeek_observations`:
+one `live` or `final` epoch per sensor and run, ordered by a sensor-assigned
+epoch and never by a wall clock, immutable and undeletable. Fences refuse a
+duplicate epoch, a live epoch after the final one, a second final epoch, and a
+final epoch at or below an existing one. `POST`/`GET
+/zeek/runs/{id}/observations` retain and list the stream; an epoch must match
+its receipt's sensor key, run key and exact capture window, and the sensor must
+still be enrolled, so retirement is terminal for the whole evidence stream.
+`GET /zeek/runs/{id}/projection` folds the stream, and the fold is the point of
+this increment: counters inside an observation are cumulative for the session
+since it was first seen, so a re-sighted open session contributes a delta and
+is counted once — a three-epoch window whose reports sum to 1150 bytes / 12
+packets honestly totals 750 / 10. A decreasing counter, a repeated `first`, a
+`terminal` with no prior sighting and a closed session that reappears are
+continuity breaks, named per key, excluded from the fold and never summed
+across. A session missing from a later observation is `unreported`, never
+closed: only a terminal sighting inside the observed window ends a session, and
+unreported sessions and unreported sightings are counted separately. A
+truncated observation is retained but excluded from every fold, because it
+cannot prove which sessions it omitted. An `in_progress` run reports no
+observed window end, a final epoch closes it exactly once, and a run with no
+observation is `unobserved` with a null session count — never an idle window
+with zero sessions. Eleven governed `/zeek` routes. One real defect was found
+by probing this migration against PostgreSQL 17.11: a `STORED` generated column
+is still NULL inside a `BEFORE INSERT` trigger, so a fence reading `NEW.epoch`
+compared against NULL and silently allowed an out-of-order final epoch; the
+fence now reads `NEW.data->>'epoch'` and says why. Verification: zeekintel
+11/11, platform Zeek workflow 2/2, migration chain applied live through 40,
+eight fence behaviours confirmed against real PostgreSQL, contract regenerated
+(277 schemas / 230 paths / 262 operations, no unresolved refs), full
+`go test ./...` unchanged apart from the four known environmental failures that
+fail identically on the base commit. Still open: live capture, enrollment
+transport, cross-sensor correlation and installed sensor evidence.
+UNQUALIFIED for estate, production or device operation.
+
+17 November 2026 (i) — TEL-023 M2 IMPLEMENTED: osquery differential/removal
+semantics and host-state projection. A query may declare a `key` naming one of
+its own columns; every result carries `key`/`key_ready`, and a pack binding a
+key that is not a declared column is refused. Two snapshots are compared only
+when **both** are comparable — state `value`, no column drift, not truncated,
+declared key present and unique — otherwise the pair is `unknown` with an
+explicit reason (`no_comparable_earlier_snapshot`, `incomparable_state`,
+`column_drift`, `truncated_snapshot`, `no_declared_key`, `duplicate_key`) and
+zero adds or removals. A differential states `added`, `removed`, `changed`
+(before/after per column) and `unchanged` between two clocks and carries its
+own limitation: a removal is when a key stopped appearing, never when it
+disappeared. New route `GET /osquery/hosts/{id}/state?pack_id=<revision>&
+fresh_seconds=60..86400` projects one host for an exact revision, ordering
+history by the verbatim source `finished_at` and never by arrival, so a
+late-delivered older run cannot overwrite a newer one. The newest observation
+wins even when it is an error, with no fallback to an older clean answer; each
+query keeps its own state/answered/observed_at/expires_at/fresh/stale/row_count/
+drift; absent queries are listed and never dropped; a host that never reported
+has every declared question absent and no observation clock. Ten governed
+routes. Verification: osquery package 12/12, platform osquery workflow 2/2
+(including a three-run differential sequence), contract regenerated (269
+schemas / 228 paths / 261 operations, no unresolved refs), full `go test ./...`
+unchanged apart from the four known environmental sentinel/live-PostgreSQL
+failures that fail identically on the base commit. Nothing here is a health
+verdict, an absence proof, or grounds to close an incident. Still open: agent
+transport, TLS/CA enrollment, scheduled execution and installed host evidence.
+UNQUALIFIED for estate, production or device operation.
+
 17 November 2026 (h) — TEL-023 M1 IMPLEMENTED: governed osquery evidence
 contract (ADR-045). Schema 38 adds `osquery_packs` (immutable reviewed
 revisions: 1-32 single read-only statements with declared result columns,
@@ -60,7 +124,9 @@ sentinel/fixture failures. OpenAPI: OsqueryPack[Proposal/List],
 OsqueryHost[Proposal/List], OsqueryRun[Proposal/List], OsqueryRunQuery,
 OsqueryObservation, OsqueryPosture, OsqueryReason. Still open: the agent and
 TLS/CA enrollment transport, scheduled execution, differential/removal
-semantics, host-state projection and installed evidence with real hosts.
+semantics, host-state projection and installed evidence with real hosts
+(differential/removal semantics and host-state projection were closed by
+TEL-023 M2, 17 November 2026 (i) above).
 UNQUALIFIED for estate, production or device operation.
 
 17 November 2026 (g) — osquery and Zeek added to the roadmap (ADR-045):

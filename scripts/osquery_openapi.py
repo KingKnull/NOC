@@ -31,6 +31,8 @@ def add_osquery_api(contract):
     query = obj({
         "id": text(64), "sql": text(4096),
         "columns": {"type": "array", "minItems": 1, "maxItems": 64, "items": text(64)},
+        "key": {"type": "string", "minLength": 1, "maxLength": 64,
+                "description": "Declared column identifying a row between two runs. It must be one of the declared columns; without it a result is a snapshot and never a differential."},
         "interval_seconds": {"type": "integer", "minimum": 60, "maximum": 86400},
         "max_age_minutes": {"type": "integer", "minimum": 1, "maximum": 10080},
     })
@@ -170,8 +172,55 @@ def add_osquery_api(contract):
             "observed_at": {"type": "string"}, "expires_at": {"type": "string"},
             "max_age_minutes": {"type": "integer"},
             "truncated": {"type": "boolean"},
+            "key": {"type": "string", "description": "Declared identity column for this query."},
+            "key_ready": {"type": "boolean", "description": "True only when the result answered with a declared key, no drift and no duplicate key values, so it can take part in a differential."},
+            "differential": {"$ref": "#/components/schemas/OsqueryDifferential"},
         },
     }
+    schemas["OsqueryRowChange"] = obj({
+        "key": {"type": "string"}, "column": {"type": "string"},
+        "before": {"type": "string"}, "after": {"type": "string"},
+    }, ["key", "column", "before", "after"])
+    schemas["OsqueryDifferential"] = {
+        "type": "object",
+        "description": (
+            "The exact difference between two host snapshots of one query. Additions and "
+            "removals are differences between two clocks, not events: a removed key stopped "
+            "appearing between them and when it actually disappeared is unknown. Any "
+            "incomparable side (missing, errored, drifted, truncated, keyless or duplicate "
+            "keys) is named in reason instead of producing invented adds or removals."
+        ),
+        "required": ["query_id", "key", "comparable", "reason", "added", "removed", "changed"],
+        "properties": {
+            "query_id": {"type": "string"}, "key": {"type": "string"},
+            "comparable": {"type": "boolean"}, "reason": {"type": "string"},
+            "earlier_observed_at": {"type": "string"}, "later_observed_at": {"type": "string"},
+            "earlier_rows": {"type": "integer"}, "later_rows": {"type": "integer"},
+            "added": {"type": "array", "items": {"type": "string"}},
+            "removed": {"type": "array", "items": {"type": "string"}},
+            "changed": {"type": "array", "items": ref("OsqueryRowChange")},
+            "unchanged": {"type": "integer"},
+            "limitations": {"type": "string"},
+        },
+    }
+    schemas["OsqueryHostState"] = obj({
+        "workspace_id": uuid, "host": ref("OsqueryHost"),
+        "pack_id": uuid, "pack_revision": {"type": "integer"},
+        "pack_hash": {"type": "string"}, "as_of": {"type": "string"},
+        "stale": {"type": "boolean"}, "freshness_seconds": {"type": "integer"},
+        "queries": {"type": "array", "items": obj({
+            "query_id": {"type": "string"}, "state": {"type": "string"},
+            "answered": {"type": "boolean"}, "key": {"type": "string"},
+            "key_ready": {"type": "boolean"},
+            "observed_at": {"type": "string"}, "expires_at": {"type": "string"},
+            "fresh": {"type": "boolean"}, "stale": {"type": "boolean"},
+            "row_count": {"type": "integer"},
+            "drift": {"type": "array", "items": {"type": "string"}},
+            "differential": {"$ref": "#/components/schemas/OsqueryDifferential"},
+        }, ["query_id", "state"])},
+        "absent_queries": {"type": "array", "items": {"type": "string"}},
+        "limitations": {"type": "string"},
+    })
     schemas["OsqueryPosture"] = obj({
         "workspace_id": uuid, "host": ref("OsqueryHost"),
         "items": {"type": "array", "items": obj({
@@ -229,6 +278,11 @@ def add_osquery_api(contract):
         "get": operation("getOsqueryPosture", "Reconciled host evidence posture",
             "Current read authority serves the latest run of each pack the host reported, reconciled against the exact revision and definition hash that run names. value, missing, error and absent stay distinct; every observation carries its own freshness, expiry and column drift, and an absent or errored query never establishes that the host lacks the fact. A run whose revision cannot be read back exactly is reported as unavailable rather than reinterpreted.",
             identity, "OsqueryPosture"),
+    }
+    paths[base + "/hosts/{id}/state"] = {
+        "get": operation("getOsqueryHostState", "Projected host state with differentials",
+            "Current read authority projects one host's evidence for an exact pack revision. History is ordered by the verbatim source clock, so a late-delivered older snapshot can never overwrite a newer one; each query keeps its own observation clock, freshness and expiry, and absent queries are stated rather than dropped. When an earlier comparable snapshot exists the response carries the differential (added, removed, changed) and names why it cannot be computed otherwise. A newest snapshot that errored, drifted or truncated is reported as such and never replaced by an older clean answer. A host that never reported has every declared question absent.",
+            identity + [param("pack_id", "query", uuid, True), param("fresh_seconds", "query", {"type": "integer", "minimum": 60, "maximum": 86400}, False)], "OsqueryHostState"),
     }
     paths[base + "/runs"] = {
         "get": operation("listOsqueryRuns", "Retained osquery runs",
