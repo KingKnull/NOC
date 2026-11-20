@@ -20,6 +20,12 @@
 - Verification: `PASSED` — see the measured per-route table in `docs/BUILD_STATUS.md`. Production bundles of base `0fbea1c` and the working tree were measured with the same `frontend/e2e/queue-fold.spec.ts` fixture. Frontend suite: 300 passed, zero skipped; TypeScript/production build passed; six targeted Chromium cases passed (geometry, saved views, keyboard/pointer investigation and coarse-pointer log density).
 - Qualification: `UNQUALIFIED` — CSS viewport measurements on fixture data in Chromium, not installed-workspace performance or cross-browser qualification. Blocker: `NONE`. Next: NOC-09, distinguish severity, lifecycle and routing encodings without conflating unknown evidence with warning.
 
+## MON-001 — freshness of the selected utilization series — 20 November 2026
+
+- Implementation: `IMPLEMENTED` in `frontend/src/infrastructureReading.ts`. The inventory and command-center utilization views compare the selected series' last evaluation clock with the server snapshot's `as_of` and collector freshness budget. A newer reading for a different series can no longer label an old evaluation as measured. An expired evaluation keeps its timestamp but not a current percentage. A store evaluation clock is not proof of when a physical sensor sampled its value.
+- Verification: `PASSED` at the frontend boundary. `frontend/tests/operator-exploration.test.mjs` reproduced the old `Measured` result for an expired root evaluation beside a current `/var` reading. The test also covers a future clock and a genuine zero at the inclusive freshness boundary. `npm run build` and `npm test` from `frontend` passed (302 tests, zero skips).
+- Qualification: `UNQUALIFIED` for installed hosts. No change to ingestion, detector state, authorization, database or API. Next: exercise a collector that continues sending other measurements while the selected series stops.
+
 ## MON-001 — root filesystem metric identity — 20 November 2026
 
 - Implementation: `IMPLEMENTED` in `frontend/src/infrastructureReading.ts`. The Linux infrastructure tile already queries the scoped `telegraf_disk_used_percent` matrix. It now selects exactly one `path="/"` series. Missing mount labels do not establish root identity, even on a device named `/dev/root`. An actual zero remains a measurement; multiple root series remain ambiguous. No query, authorization, database or collector contract changed.
