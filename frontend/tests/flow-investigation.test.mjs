@@ -40,3 +40,37 @@ test("source and evidence strings render as escaped text", () => {
   assert.match(html(s), /&lt;script&gt;/);
 });
 
+
+// NOC-11: a scheduled poll or refresh must revalidate in place. What a reading is
+// about (identity) is separate from why it is re-read (attempt).
+const { flowReadIdentity, flowReadStatus } = await loadUI(
+  "export { flowReadIdentity, flowReadStatus } from './src/FlowInvestigation';",
+);
+const identityArgs = (over = {}) => ({ base: "/api/v1/workspaces/core", authorityKey: "k", connector, query: "group=source&window=1h", ...over });
+
+test("a refresh attempt does not change reading identity", () => {
+  const base = flowReadIdentity(identityArgs());
+  // Polls and manual refreshes vary the attempt only; identity is untouched.
+  assert.equal(flowReadIdentity(identityArgs()), base);
+  // Anything that changes what the evidence describes must change identity.
+  for (const over of [
+    { base: "/api/v1/workspaces/other" },
+    { authorityKey: "k2" },
+    { query: "group=source&window=6h" },
+    { connector: { ...connector, version: 2 } },
+    { connector: { ...connector, site: "Foreign" } },
+  ]) {
+    assert.notEqual(flowReadIdentity(identityArgs(over)), base, JSON.stringify(over));
+  }
+});
+test("a retained reading is never presented as current after a failed refresh", () => {
+  // First read, nothing yet: reading.
+  assert.equal(flowReadStatus({ hasValue: false, refreshing: true }), "reading");
+  // A poll over existing evidence is a refresh, not a first read.
+  assert.equal(flowReadStatus({ hasValue: true, refreshing: true }), "refreshing");
+  assert.equal(flowReadStatus({ hasValue: true, refreshing: false }), "current");
+  // Failure with retained evidence is stale, never current.
+  assert.equal(flowReadStatus({ hasValue: true, refreshing: false, error: "timeout" }), "stale");
+  // Failure with no evidence explains itself instead of implying an empty estate.
+  assert.equal(flowReadStatus({ hasValue: false, refreshing: false, error: "timeout" }), "unavailable");
+});
