@@ -103,15 +103,15 @@ func (t *Tx) ensureDetectorDefaults(ctx context.Context) ([]Object, error) {
 
 // anomalyCycleStats reports what one workspace cycle actually did.
 type anomalyCycleStats struct {
-	Workspace string `json:"workspace_id"`
-	Detectors int    `json:"detectors"`
-	DetectorRuns int `json:"detector_runs"`
-	Examined  int    `json:"events_examined"`
-	Emitted   int    `json:"anomalies"`
-	Baselines int    `json:"baselines"`
-	Templates int    `json:"templates"`
-	State     string `json:"state"`
-	Detail    string `json:"detail,omitempty"`
+	Workspace    string `json:"workspace_id"`
+	Detectors    int    `json:"detectors"`
+	DetectorRuns int    `json:"detector_runs"`
+	Examined     int    `json:"events_examined"`
+	Emitted      int    `json:"anomalies"`
+	Baselines    int    `json:"baselines"`
+	Templates    int    `json:"templates"`
+	State        string `json:"state"`
+	Detail       string `json:"detail,omitempty"`
 }
 
 // maxDetectorRunsPerCycle bounds how many detectors execute, and therefore the

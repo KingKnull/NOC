@@ -219,16 +219,16 @@ func TestScoreWeightsAndSaturationAreDocumented(t *testing.T) {
 
 func TestAssetCriticalityOnlyUsesDeclaredContext(t *testing.T) {
 	cases := map[string]float64{
-		"":          0.6,
-		"unknown":   0.6,
-		"medium":    0.6,
-		"tier3":     0.6,
-		"low":       0.3,
-		"tier-4":    0.3,
-		"high":      0.8,
-		"TIER_2":    0.8,
-		"critical":  1,
-		"tier-1":    1,
+		"":         0.6,
+		"unknown":  0.6,
+		"medium":   0.6,
+		"tier3":    0.6,
+		"low":      0.3,
+		"tier-4":   0.3,
+		"high":     0.8,
+		"TIER_2":   0.8,
+		"critical": 1,
+		"tier-1":   1,
 	}
 	for declared, want := range cases {
 		e := Event{StructuredFields: map[string]any{"asset_criticality": declared}}
