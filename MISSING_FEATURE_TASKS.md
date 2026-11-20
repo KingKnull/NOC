@@ -161,7 +161,7 @@ Existing increments to verify before implementation: counter rates (DET-008) alr
 
 - [ ] **TEL-021 — Duplicate, delayed and out-of-order telemetry** · partial · Pilot · effort M
 
-  Build: The live detector records delayed, duplicate and already-refused samples as `condition.evidence_rejected` rather than discarding the reason, without disturbing sampled state, accepted watermark, sustained-evidence timers or counter baselines; refusals persist across a server rebuild. The producer/store replay contract remains unqualified.
+  Build: The live detector records delayed, duplicate and already-refused samples as `condition.evidence_rejected` rather than discarding the reason, without disturbing sampled state, accepted watermark, sustained-evidence timers or counter baselines; refusals persist across a server rebuild. A historical frozen run exercised actual Telegraf/API/store retry, and a separate single-node test verifies logical exports across graceful store restarts. The current integrated stale-clear scenario remains open; see the [replay evidence boundaries and acceptance check](docs/METRIC_CONDITIONS.md#tel-021-what-replay-evidence-establishes).
 
   Acceptance: Replay duplicates and stale samples across restart; stale evidence cannot clear a current occurrence.
 
