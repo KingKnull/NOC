@@ -77,7 +77,7 @@ def main(argv=None):
     evidence = args.evidence.resolve()
     launcher_sources = {str(Path(__file__).relative_to(ROOT)): LOOP.file_digest(Path(__file__))}
     environment = dict(os.environ)
-    environment.setdefault('NOC_GO', '/home/maverick/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.26.10.linux-amd64/bin/go')
+    environment.setdefault('NOC_GO', shutil.which('go') or '/usr/local/go/bin/go')
     environment.setdefault('GOCACHE', '/tmp/noc-collector-lab-go-cache')
     container = 'noc-collector-lab-' + secrets.token_hex(8)
     postgres = None

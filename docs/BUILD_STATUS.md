@@ -196,13 +196,15 @@ by syntax parsing; CI has since run it for real, and that first real run is what
 found the defects catalogued below. Verified now: `go vet` clean, the backend and
 console build, console component tests, `go test -race` with every
 `internal/logintel` and `logs_*` platform test passing, OpenAPI generation and
-its `--check`, the feature-register check, frontend `tsc`, **279** frontend
+its `--check`, the feature-register check, frontend `tsc`, **292** frontend
 component tests and the frontend production build. The suites are recorded in
 [the implementation record](log-intelligence/ANOMALY_DETECTION.md). Three
-live-database/browser tests still fail in the full run — `TestRuntimeDatabaseAdmission…`,
+live-database/browser tests failed the same step at the time — `TestRuntimeDatabaseAdmission…`,
 `TestInstallationLivePGX…` and `TestConsoleLivePGXBrowser…` — with a failure set
-that differs between runs of byte-identical code, i.e. order-dependent; the base
-commit fails the same CI step, so they are pre-existing and not introduced here.
+that differed between runs of byte-identical code. They were pre-existing rather
+than introduced here, and entry (u) above records their later fixes: a
+`pg_stat_activity` visibility race, a console-bundle provisioning gap in the
+split job, and an unpinned inode in the WAL replacement oracle.
 A second
 pass tightened the parts an operator would actually hit: scoring is published as
 fixed 60/20/20 weights with criticality taken only from declared

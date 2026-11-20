@@ -80,7 +80,7 @@ def main():
     if output.exists():
         parser.error('evidence exists; choose a new filename')
     pg = Path(os.environ.get('NOC_PG_BIN', '/usr/lib/postgresql/17/bin'))
-    go = os.environ.get('NOC_GO', '/home/maverick/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.26.10.linux-amd64/bin/go')
+    go = os.environ.get('NOC_GO') or shutil.which('go') or '/usr/local/go/bin/go'
     if not (pg / 'initdb').is_file() or not Path(go).is_file():
         parser.error('PostgreSQL 17 and a supported Go executable are required')
     database_only = args.suite == 'recovery-database'
@@ -123,7 +123,11 @@ def main():
             # Explicitly clear ambient connection routing; the lab owns every DB.
             for key in ['PGDATABASE', 'PGHOST', 'PGPORT', 'PGUSER', 'PGSERVICE', 'PGSERVICEFILE']:
                 environment.pop(key, None)
-            environment['PATH'] = '/home/maverick/.nvm/versions/node/v24.16.0/bin:' + environment.get('PATH', '')
+            node_bin = os.environ.get('NOC_NODE_BIN')
+            if node_bin and os.path.isdir(node_bin):
+                # Prepending a directory that does not exist only hides which
+                # node the lab actually used, so it is opt-in.
+                environment['PATH'] = node_bin + os.pathsep + environment.get('PATH', '')
             with (temporary / 'postgres.log').open('wb') as log:
                 process = subprocess.Popen([str(pg / 'postgres'), '-D', str(data), '-h', '127.0.0.1',
                     '-p', str(port), '-k', ''], stdout=log, stderr=log)
