@@ -1,6 +1,6 @@
 # ADR-044: Physical and logical link mapping (NET-005)
 
-- Status: Accepted; M1 (link claims) implemented 19 November 2026; M2 (scoped link graph) and M2b (versioned interface inventory entities, schema 36) implemented 19 November 2026; VLAN entities open.
+- Status: Accepted. M1 (link claims, schema 35), M2 (scoped link graph), M2b (versioned interface inventory entities, schema 36) and M3 (versioned VLAN membership entities, schema 37, plus the graph's native `vlan` origin) implemented 19 November 2026. Family v1 scope complete; estate/device/production qualification open.
 - Scope: NOC only. No vendor estate, device or production operation is claimed.
 
 ## Problem
@@ -54,6 +54,41 @@ two sources disagreeing about the same link without silently dropping one.
   milestones).
 - Any automatic reconciliation of conflicting claims.
 
+## Decision (M3: VLAN membership entities)
+
+1. **One row, one logical relationship.** A `vlan_entities` row (schema 37)
+   governs exactly one statement: VLAN `<vlan_id>` (1..4094) with governed
+   `name` is carried on one interface endpoint (`device` plus if_index and/or
+   if_name). VLAN membership never reuses the cable/circuit claim kinds: a
+   trunk carrying many VLANs is many rows, and a row never claims a cable.
+2. **Versioned, provenance-carrying, immutable identity.** `vlan_id`, the
+   endpoint identity and the provenance (`source` in manual | snmp_run |
+   lldp_observer, `source_ref` required for non-manual, verbatim
+   `observed_at`) are immutable at the SQL fence. Only the governed name
+   changes, under exact If-Match versioning; retraction is terminal and rows
+   are retained as provenance history.
+3. **Conflicts are represented, not resolved.** Active entities with the same
+   `vlan_id` under different governed names surface `conflict: true` with each
+   other's ids on every read and on create. Nothing is renamed, merged or
+   dropped automatically; only explicit rename or retraction changes the
+   picture. Absence of entities never establishes absence of VLANs.
+4. **Three surfaces, never merged.** Governed entity registries, source link
+   claims and retained observed rows remain separate evidence streams. The
+   graph presents them side by side with distinct origins; it never converts
+   one into another.
+5. **Native graph representation.** The scoped link graph carries a third
+   origin `vlan` with `vlan_membership` edges from the carrying device
+   endpoint to the representation node `vlan:<id>`. Label equality is
+   representation, not topology inference.
+
+## Non-goals (M3)
+
+- Protocol-driven VLAN discovery (SNMP bridge/VLAN tables) as an automatic
+  producer; membership is governed evidence only.
+- Cross-device VLAN path/topology inference and per-VLAN span analysis.
+- Any automatic reconciliation of conflicting membership names or precedence
+  between interface inventory, claims and memberships.
+
 ## Consequences
 
 - Operators can record cable and circuit facts with full provenance and
@@ -61,4 +96,9 @@ two sources disagreeing about the same link without silently dropping one.
 - Conflict annotation is computed at read time over active claims (bounded
   workspace scope, cap 100 rows); it never mutates rows.
 - The register line "versioned interface/link/circuit entities and scoped
-  graph queries" stays open beyond M1 until the graph milestone lands.
+  graph queries" is satisfied at v1 scope: claims (M1), the scoped graph (M2),
+  interface inventory (M2b) and VLAN memberships with the native `vlan` graph
+  origin (M3). Estate, device and production qualification remain open.
+- Disagreement is a first-class, permanent state: three registries can
+  disagree about the same endpoint or VLAN and the platform shows it rather
+  than picking a winner.

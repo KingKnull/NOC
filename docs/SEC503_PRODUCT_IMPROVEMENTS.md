@@ -82,6 +82,13 @@ Capacity must be measured in traffic rate, packet rate/size, concurrent flows, p
 
 ### 5. Zeek and behavioral correlation
 
+Register rows: **TEL-024** (Zeek network session metadata, partial) and
+**TEL-023** (osquery host endpoint inventory/posture telemetry, missing) were
+added 17 November 2026 under [ADR-045](decisions/OSQUERY_ZEEK_SCOPE.md). Zeek
+provides the network vantage point; osquery provides the host vantage point.
+Neither sets availability, closes incidents or asserts absence, and both record
+their own loss, staleness and definition revisions.
+
 Pilot one passive sensor producing approved JSON representations of connection, DNS, TLS, notice, and operational-health records. Normalize locally and send bounded findings/metadata references into ATLAS. Keep bulk evidence in a separately qualified local store.
 
 Run protocol/session correlation near the sensor where practical; reserve cross-device/site and service context for ATLAS. Define bounded windows, expiration, state recovery, replay rules, late-arrival handling, and immutable script revisions. The PDF's examples are teaching exercises, not complete production lifecycle contracts.

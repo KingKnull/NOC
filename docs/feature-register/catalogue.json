@@ -1284,6 +1284,28 @@
           "Retained accepting-definition history exists; installed provenance/retention/browser/storage qualification remains open.",
           "Read chronological/exact-check evidence with original admission/profile provenance and current site authorization.",
           "Existing immutable observation receipts with original profile/collector-definition provenance and scoped chronological history."
+        ],
+        [
+          "TEL-023",
+          "osquery endpoint inventory and posture telemetry",
+          "partial",
+          "P1",
+          "v1",
+          "L",
+          "The governed evidence contract is implemented: immutable reviewed pack revisions with declared columns and freshness windows, deliberate exact host enrollments, append-only runs bound to the exact revision and definition hash, and posture that keeps value/missing/error/absent distinct with per-answer freshness. No osquery agent, TLS/CA enrollment transport, scheduled execution, differential/removal semantics or host-state projection exists, so nothing is collected from a real host yet.",
+          "Collect declared osquery queries from enrolled hosts into scope-isolated, provenance-carrying records with explicit result freshness, schema/column drift and collection-loss evidence; never treat a missing row as proof that a host lacks a fact.",
+          "Query packs with immutable revisions, host enrollment identity, per-run receipts, result schemas and per-query freshness/absence state."
+        ],
+        [
+          "TEL-024",
+          "Zeek network session metadata integration",
+          "partial",
+          "P1",
+          "v1",
+          "L",
+          "The offline pilot, accepted `zeek` source handling and a governed sensor layer are implemented: enrolled sensors with an immutable reviewed script set and declared visibility, immutable per-run receipts bound to the exact script-set hash and capture window, measured-or-unknown packet loss with capture lag, coverage that never reports unknown loss as zero, and run-namespaced session keys. Live capture, periodic in-progress session observations, cross-sensor correlation and installed sensor evidence remain open.",
+          "Enroll one declared passive sensor through the approved source/profile contract and carry its session metadata end to end with explicit visibility limits, per-run UID namespacing, incremental-versus-cumulative periodic observations, bounded query budgets and declared loss/lag; correlate only with visible evidence and never infer coverage from silence.",
+          "Sensor/discovery identity with script-set revisions and digests, per-run session keys, periodic incremental observations, loss/lag receipts, correlation windows and visibility/coverage declarations."
         ]
       ]
     },
@@ -5344,9 +5366,19 @@
     ],
     "MON-045": [
       "MON-044"
+    ],
+    "TEL-023": [
+      "INTEG-013",
+      "TEL-004",
+      "SEC-018"
+    ],
+    "TEL-024": [
+      "TEL-009",
+      "INTEG-001",
+      "INTEG-013"
     ]
   },
-  "last_updated": "2026-11-15",
+  "last_updated": "2026-11-17",
   "validation_record": "artifacts/verification/telemetry-workload-021.json",
   "audit_report": "docs/ENTERPRISE_NOC_SOURCE_AUDIT.md"
 }

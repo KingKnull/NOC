@@ -1,10 +1,10 @@
 # AETHER ATLAS — Enterprise Feature Gap Register v1.0
 
-Initial catalogue source review: 2026-11-05; latest catalogue update: 2026-11-15. Production readiness is not established.
+Initial catalogue source review: 2026-11-05; latest catalogue update: 2026-11-17. Production readiness is not established.
 
 Consolidated inventory of the supplied enterprise gap audit, current source implementations, original F-001–F-045 requirements and AC-01–AC-44 release gates. Optional expansions remain explicit; no production capability or vendor compatibility is certified.
 
-This register contains **309 features**: 59 implemented foundations, 78 partial implementations and 172 missing features. All remain unqualified for their full declared release scope. Architectural gaps are an additional classification, not a fourth mutually exclusive implementation state.
+This register contains **311 features**: 59 implemented foundations, 82 partial implementations and 170 missing features. All remain unqualified for their full declared release scope. Architectural gaps are an additional classification, not a fourth mutually exclusive implementation state.
 
 The [complete JSON](feature-register/enterprise-feature-gap-register.v1.json) and [CSV](feature-register/enterprise-feature-gap-register.v1.csv) contain every requested field for every row: dependencies, security, API/database work, acceptance, milestone, complexity, competitive reference and completion evidence. The [catalogue](feature-register/catalogue.json) is the editable source; regenerate with `python3 scripts/generate-feature-register.py` and verify with `python3 scripts/generate-feature-register.py --check`. The [current validation record](../artifacts/verification/telemetry-workload-021.json) records artifact identities and the limits of these checks. The [initial 5 November validation](../artifacts/verification/enterprise-feature-register-020.json) remains historical evidence for that catalogue snapshot.
 
@@ -62,13 +62,13 @@ Counts include the operating-assurance and qualification activities retained in 
 
 | Engine | Implemented foundations | Partial | Missing | Total | Architectural gaps |
 | --- | --- | --- | --- | --- | --- |
-| Discovery | 3 | 3 | 16 | 22 | 4 |
-| Monitoring | 14 | 16 | 54 | 84 | 3 |
+| Discovery | 3 | 5 | 14 | 22 | 4 |
+| Monitoring | 14 | 18 | 54 | 86 | 3 |
 | Intelligence | 2 | 8 | 30 | 40 | 5 |
 | Operations | 30 | 20 | 50 | 100 | 4 |
 | Trust | 10 | 31 | 22 | 63 | 0 |
 
-Priorities: P0: 121; P1: 129; P2: 52; P3: 7. All full-scope qualification remains open.
+Priorities: P0: 121; P1: 131; P2: 52; P3: 7. All full-scope qualification remains open.
 
 The [source audit](../docs/ENTERPRISE_NOC_SOURCE_AUDIT.md) explains the five critical gap families, corrections to the supplied assessment and concrete qualification exits.
 
@@ -83,11 +83,11 @@ The [current project gap audit](../docs/PROJECT_GAP_AUDIT.md) is the decision vi
 | NET-001 | Active network discovery engine | partial | Bounded independently approved literal-IP/CIDR TCP and IPv4 ICMP scans now retain runs and stage reviewed inventory; installed schema25 HTTPS/PostgreSQL evidence covers TCP/exclusions/approval/retry/adoption/RLS. Supported-estate ICMP, broader discovery protocols, stable device identity reconciliation and production acceptance remain open. | P1 / v1 | XL |
 | NET-002 | Reviewed source-neutral inventory import | implemented | Installed source ingestion, absence semantics and operator review remain unqualified. | P0 / Pilot | M |
 | NET-003 | ARP and MAC discovery | missing | No protocol-derived ARP/MAC acquisition or endpoint reconciliation. | P1 / v1 | L |
-| NET-004 | LLDP and CDP neighbor discovery | missing | No neighbor acquisition or qualified chassis/port mapping. | P1 / v1 | L |
+| NET-004 | LLDP and CDP neighbor discovery | partial | Governed normalized LLDP/CDP originals, retained graph reconciliation and bounded Linux passive acquisition with observer-scoped stable rows, private durable exact HTTPS delivery and current-authority denial are implemented. NET-TOPOLOGY-004 adds measured unsigned32 reset-window socket counters, truthful retained summaries and explicit unknown/failure states; synthetic namespace/API/PG evidence is bounded and does not prove total network loss. Remote SNMP polling, actual vendor/device estates, fleet operations and production qualification remain open. | P1 / v1 | L |
 | NET-005 | Physical and logical link mapping | missing | Ports, circuits, VLANs and logical links lack native graph representation. | P1 / v1 | L |
 | NET-006 | Inventory source drift review | implemented | Live source conflict/authority and lifecycle qualification remain open. | P0 / Pilot | M |
 | NET-007 | Topology history and change tracking | missing | No graph history or topology change comparison. | P2 / v2 | L |
-| NET-008 | Automatic network topology | missing | Discovery observations are not reconciled into a qualified topology graph. | P1 / v1 | XL |
+| NET-008 | Automatic network topology | partial | Real approved reported-neighbor graph generations, filters/list/detail/keyboard views and retained source/governance evidence are implemented. The bounded native passive producer feeds that contract. NET-TOPOLOGY-004 adds reauthorized Previous paging, bounded zoom/fit/reset and keyboard/list focus without changing historical-evidence semantics. ARP/FDB and complete interface/cable/circuit/VLAN/dependency discovery, commissioned estate topology and full automatic network acceptance remain open. | P1 / v1 | XL |
 | NET-009 | Redundancy-aware topology and impact | missing | No path/redundancy evaluation for alternate links or HA members. | P1 / v1 | XL |
 | NET-010 | VMware inventory and migrations | partial | Generic inventory and vSphere metrics lack datastore/snapshot/HA/vMotion discovery. | P1 / v1 | L |
 | NET-011 | Native hypervisor resource discovery | missing | No resource-specific VM/host/cluster discovery producer. | P1 / v1 | XL |
@@ -179,6 +179,8 @@ The [current project gap audit](../docs/PROJECT_GAP_AUDIT.md) is the decision vi
 | TEL-020 | Telemetry backlog recovery throughput | partial | Accepted-source freshness, native replay/repair/backout and opt-in storage resume remain distinct from measured oldest queued age. An offline declared model now subtracts ongoing arrivals from successful recovery service and exports conditional drain estimates or explicit non-drain constraints. Postbackout reconciliation/source renewal, custody/holds, duplicate/rejected handling and measured live outage/drain/recovery remain incomplete. | P0 / Production | L |
 | TEL-021 | Duplicate, delayed and out-of-order telemetry | partial | Detector tests exist; full producer/store replay contract remains unqualified. | P0 / Pilot | M |
 | TEL-022 | Retained device check evidence history | implemented | Retained accepting-definition history exists; installed provenance/retention/browser/storage qualification remains open. | P0 / Pilot | M |
+| TEL-023 | osquery endpoint inventory and posture telemetry | partial | The governed evidence contract is implemented: immutable reviewed pack revisions with declared columns and freshness windows, deliberate exact host enrollments, append-only runs bound to the exact revision and definition hash, and posture that keeps value/missing/error/absent distinct with per-answer freshness. No osquery agent, TLS/CA enrollment transport, scheduled execution, differential/removal semantics or host-state projection exists, so nothing is collected from a real host yet. | P1 / v1 | L |
+| TEL-024 | Zeek network session metadata integration | partial | The offline pilot, accepted `zeek` source handling and a governed sensor layer are implemented: enrolled sensors with an immutable reviewed script set and declared visibility, immutable per-run receipts bound to the exact script-set hash and capture window, measured-or-unknown packet loss with capture lag, coverage that never reports unknown loss as zero, and run-namespaced session keys. Live capture, periodic in-progress session observations, cross-sensor correlation and installed sensor evidence remain open. | P1 / v1 | L |
 
 ### E1. Deterministic detection and alert policy
 

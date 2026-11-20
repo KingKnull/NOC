@@ -8,12 +8,12 @@ Source: [project gap audit](docs/PROJECT_GAP_AUDIT.md), [complete feature regist
 
 ## Backlog
 
-The register contains 309 capabilities: 177 missing, 73 partial and 59 implemented foundations. The implementation queue below contains 250 tasks. The final queue contains 59 foundations that still need their declared acceptance evidence. No task is marked complete merely because related code or a fixture exists.
+The register contains 311 capabilities: 170 missing, 82 partial and 59 implemented foundations (TEL-023 osquery and TEL-024 Zeek added 17 November 2026; both are queue tasks, not foundations). The implementation queue below contains 252 tasks. The final queue contains 59 foundations that still need their declared acceptance evidence. No task is marked complete merely because related code or a fixture exists.
 
 | Priority | Implementation tasks | Foundation qualification tasks |
 | --- | ---: | ---: |
 | P0 | 65 | 56 |
-| P1 | 126 | 3 |
+| P1 | 128 | 3 |
 | P2 | 52 | 0 |
 | P3 | 7 | 0 |
 
@@ -33,7 +33,7 @@ A functional task is complete when its stated behavior works through the applica
 
 Historical preference for the earlier reporting/shared-view increment deferred test writing/execution. The current master-roadmap directive supersedes that preference and requires relevant verification; current scoped results are in task.md. Earlier verification never qualifies later source changes.
 
-- [x] Create this task file before new feature implementation; retain all 309 register IDs.
+- [x] Create this task file before new feature implementation; retain all 309 register IDs (311 since TEL-023/TEL-024 were added on 17 November 2026; no original ID was removed).
 - [x] REP-006 implementation: acknowledgement cohort API, exact intervals/durations, scoped metadata exports and console presentation are present. Full verification and installed qualification remain open.
 - [x] REP-007 implementation: independent outcome proposals/approvals, response-episode and grouped-signal binding, separate exact KPI denominators, metadata exports and incident/report console workflows. Verification is deferred.
 - [x] UI-014/local console recovery implementation: immediate browser offline status, stale-stream retirement and authorized snapshot refresh on reconnection. Full accessibility/installed qualification remains open.
@@ -781,7 +781,7 @@ Existing increments to verify before implementation: counter rates (DET-008) alr
 
   Data/API: Versioned interface/link/circuit entities and scoped graph queries.
 
-  Build note (19 November 2026): M1 IMPLEMENTED (ADR-044; schema 35 `link_claims`): versioned cable/circuit claims with exactly two interface endpoints, mandatory provenance and verbatim clocks, with conflicts represented - disagreeing active claims surface each other on every read and only explicit retraction resolves a disagreement. Governed create/list/retract routes plus the LinkClaim contract. M2 IMPLEMENTED (scoped link graph, `GET /link-graph`): bounded traversal over active claims and retained observed neighbor rows with the two origins never merged. M2b IMPLEMENTED (schema 36 `interface_entities`): versioned governed interface inventory with rename under exact If-Match, mandatory provenance, and the same represented-conflicts semantics. VLAN entities remain open as the family's next milestone.
+  Build note (19 November 2026): M1 IMPLEMENTED (ADR-044; schema 35 `link_claims`): versioned cable/circuit claims with exactly two interface endpoints, mandatory provenance and verbatim clocks, with conflicts represented - disagreeing active claims surface each other on every read and only explicit retraction resolves a disagreement. Governed create/list/retract routes plus the LinkClaim contract. M2 IMPLEMENTED (scoped link graph, `GET /link-graph`): bounded traversal over active claims and retained observed neighbor rows with the two origins never merged. M2b IMPLEMENTED (schema 36 `interface_entities`): versioned governed interface inventory with rename under exact If-Match, mandatory provenance, and the same represented-conflicts semantics. M3 IMPLEMENTED (schema 37 `vlan_entities`): versioned VLAN membership entities - one row governs one logical relationship "VLAN <vlan_id> (1-4094, governed name) carried on one interface endpoint" without reusing cable/circuit kinds; rename/retract under exact If-Match; conflicts are active entities with the same vlan_id under a different governed name, always represented and never silently resolved. The scoped link graph now carries the third origin `vlan` with `vlan_membership` edges to native `vlan:<id>` representation nodes, keeping claims, observations and memberships unmerged. This closes the family's v1 scope; estate/production/device qualification remains open.
 
   Prerequisites: NET-004, NET-017
 
@@ -1208,6 +1208,30 @@ Existing increments to verify before implementation: counter rates (DET-008) alr
   Data/API: Collector artifact/version compatibility, rollout cohorts and rollback receipts.
 
   Prerequisites: TEL-008, SEC-018
+
+- [ ] **TEL-023 — osquery endpoint inventory and posture telemetry** · partial · v1 · effort L
+
+  Build: The evidence contract is implemented (schema 38 `osquery_packs`/`osquery_hosts`/`osquery_runs`, nine governed routes and reconciled posture); no osquery agent, TLS/CA enrollment transport or host-state projection exists, so nothing is collected from a real host yet.
+
+  Build note (17 November 2026): M1 IMPLEMENTED - immutable reviewed pack revisions (1-32 read-only statements with declared columns, intervals and freshness windows; a new revision must name its predecessor and keep the query ids, and definitions are immutable at the SQL fence), deliberate exact host enrollments (unique `host_key`, immutable identity, revocation terminal, never deleted), and append-only runs bound to the exact revision and definition hash. Four states stay distinct and are served by `GET /osquery/hosts/{id}/posture`: `value` (rows with schema-clean columns, the only "answered" observation), `missing` (the query ran and matched nothing), `error` (the query failed) and `absent` (the revision asked but the host did not report) - none of which establishes that a host lacks a fact. Freshness and expiry derive from the verbatim finish clock and the declared window; a future clock is never fresh. Column drift names `missing:<column>`/`undeclared:<column>` and is never silently reshaped. A host that never reported is `never_reported`, never healthy. Remaining: agent/transport, TLS+CA enrollment, scheduled execution, differential/removal semantics, host-state projection and installed evidence.
+
+  Acceptance: Collect declared osquery queries from enrolled hosts into scope-isolated, provenance-carrying records with explicit result freshness, schema/column drift and collection-loss evidence; never treat a missing row as proof that a host lacks a fact.
+
+  Data/API: Query packs with immutable revisions, host enrollment identity, per-run receipts, result schemas and per-query freshness/absence state.
+
+  Prerequisites: INTEG-013, TEL-004, SEC-018
+
+- [ ] **TEL-024 — Zeek network session metadata integration** · partial · v1 · effort L
+
+  Build: A pinned offline Zeek 9.0.1 pilot extracts allowlisted connection/DNS/TLS/notice metadata and the application accepts `zeek` sources with validated profiles, bounded metadata projection and network source/finding routes. Sensor governance now exists (schema 39 `zeek_sensors`/`zeek_runs`, eight governed routes, namespaced session keys, measured-or-unknown loss); periodic in-progress session observations and live capture remain open.
+
+  Build note (17 November 2026): M1 IMPLEMENTED - deliberately enrolled sensors with an immutable reviewed script set (name/version/digest only, never bodies) and declared visibility paths, retired explicitly and never deleted; immutable per-analysis-run receipts bound to the sensor's deployment, engine version and script-set hash with the exact capture window. Loss is either measured (exact counters, integer per-mille and capture lag) or explicitly unknown with no counters at all - a run with unmeasurable loss is `unknown_loss`, never complete - and coverage reports measured versus unknown runs, worst measured loss/lag, the visible window and staleness. A receipt cannot run a different script set or widen its own visibility, and one run key per sensor keeps a replayed capture from colliding with the original analysis. Sessions are named only through `GET /zeek/session-keys` (deployment, sensor, run and UID together); a bare UID is refused because a Zeek UID is unique only inside one run. Remaining: live sensor capture, periodic in-progress observations, cross-sensor correlation and installed evidence.
+
+  Acceptance: Enroll one declared passive sensor through the approved source/profile contract and carry its session metadata end to end with explicit visibility limits, per-run UID namespacing, incremental-versus-cumulative periodic observations, bounded query budgets and declared loss/lag; correlate only with visible evidence and never infer coverage from silence.
+
+  Data/API: Sensor/discovery identity with script-set revisions and digests, per-run session keys, periodic incremental observations, loss/lag receipts, correlation windows and visibility/coverage declarations.
+
+  Prerequisites: TEL-009, INTEG-001, INTEG-013
 
 #### E1. Deterministic detection and alert policy
 

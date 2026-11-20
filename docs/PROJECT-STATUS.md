@@ -521,10 +521,15 @@ evidence validators and the OpenAPI contract in this increment. Five platform
 workflow tests, the engine decode suite, the focused topology/discovery
 regression and 267 frontend tests are green. Verification is PARTIAL PASS;
 qualification remains UNQUALIFIED and independent acceptance is pending. Next
-executable action: NET-005 M2 scoped graph queries and VLAN entities
-  (link claims are implemented with represented conflicts and provenance),
-  then dependency discovery and estate qualification, on top of the
-  completed NET-003
+executable action: NET-005 v1 scope is complete (M1 link claims, M2 scoped
+  graph, M2b interface inventory, M3 VLAN membership entities with the native
+  `vlan` graph origin - all with represented conflicts and provenance); next
+  is dependency discovery and estate qualification, then the remaining TEL-023
+  halves (agent transport, scheduled execution, differential/removal semantics,
+  host-state projection — the governed evidence contract M1 is implemented) and
+  TEL-024 live sensor capture with periodic in-progress observations (sensor
+  enrollment, script-set governance, run receipts and namespaced session keys
+  are implemented), on top of the completed NET-003
   (acquisition, reconciliation, routing and the grouped endpoint view with
   conservative group presence and verbatim clocks)
 reconciliation and routing (`backend/internal/endpoint` join, GET

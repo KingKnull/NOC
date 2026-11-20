@@ -1,5 +1,120 @@
 # AETHER ATLAS implementation and verification status
 
+17 November 2026 (i) — TEL-024 M1 IMPLEMENTED: Zeek sensor governance and
+run receipts (ADR-045). Schema 39 adds `zeek_sensors` (deliberate
+enrollments with an immutable reviewed script set — name, version and digest
+only, never bodies — plus declared visibility paths; retirement terminal and
+never deleted) and `zeek_runs` (immutable per-analysis-run receipts bound to
+the sensor's deployment, engine version and script-set hash with the exact
+capture window). Eight governed routes under `/zeek`: sensor list/enroll/get,
+retirement, coverage, run list/retain/get and namespaced session keys. Loss
+is measured or unknown and never assumed: a measured receipt stores exact
+counters, integer per-mille loss and capture lag; an `unknown` receipt stores
+no counters at all and the run state is `unknown_loss`, never `complete`.
+Coverage reports measured versus unknown runs, worst measured loss and lag,
+the exact visible window, engine versions, script hashes and staleness
+against a bounded freshness budget. A receipt cannot run a different script
+set or widen its visibility, and one run key per sensor keeps a replayed
+capture's UIDs out of the original analysis; sessions are named only through
+`GET /zeek/session-keys`, which requires deployment, sensor, run and UID
+together. Verification: package 6/6, platform workflow 1/1, migration chain
+applied live through 39 on PostgreSQL 17.11 after two genuine index defects
+were found and fixed (a nonexistent column, then a non-IMMUTABLE cast in an
+index expression), eleven DDL fence behaviours confirmed against real
+PostgreSQL, contract regenerated to 266 schemas / 227 paths (260 unique
+operations, no unresolved refs), and the full `go test ./...` run leaves only
+the known environmental sentinel/fixture and superuser-lab admission
+failures. OpenAPI: ZeekSensor[Proposal/List], ZeekScript, ZeekRun[Proposal/
+List], ZeekPackets, ZeekCoverage, ZeekSessionKey, ZeekReason. Still open:
+live capture and enrollment transport, periodic in-progress session
+observations, cross-sensor correlation and installed sensor evidence.
+UNQUALIFIED for estate, production or device operation.
+
+17 November 2026 (h) — TEL-023 M1 IMPLEMENTED: governed osquery evidence
+contract (ADR-045). Schema 38 adds `osquery_packs` (immutable reviewed
+revisions: 1-32 single read-only statements with declared result columns,
+intervals and freshness windows; a new revision of a pack name must name its
+active predecessor and keep the query ids, and definitions are immutable at
+the SQL fence), `osquery_hosts` (deliberate exact enrollments with unique
+`host_key`, immutable identity, terminal revocation) and `osquery_runs`
+(append-only host submissions bound to the exact revision and definition
+hash). Nine governed routes under `/osquery`: pack list/create/get,
+withdrawal by supersede, host list/enroll/get, revocation, reconciled
+posture, and run list/retain/get. Four evidence states stay distinct —
+`value` (schema-clean rows, the only `answered` observation), `missing`
+(ran, matched nothing), `error` (failed) and `absent` (declared, not
+reported) — each with its own freshness, expiry, row count, truncation flag
+and column drift (`missing:<column>`/`undeclared:<column>`). A host that
+never reported is `never_reported`, never healthy; a future source clock is
+never fresh; a result naming a query the revision never asked is rejected
+whole, so a host cannot extend what it was asked. Verification: package 6/6,
+platform workflow 1/1 (publish/idempotent replay/silent-supersession
+refusal/enroll/run/absent-and-error posture/withdrawal/revocation),
+migration chain applied live through 38 on PostgreSQL 17.11, nine DDL fence
+behaviours confirmed against real PostgreSQL (immutable definitions and host
+identity, unique host key, whitespace key refused, append-only runs, no
+deletion of packs/hosts/runs, supersede and revoke terminal), contract
+regenerated to 255 schemas / 220 paths with no unresolved refs, and the full
+`go test ./...` run leaves only the three known environmental
+sentinel/fixture failures. OpenAPI: OsqueryPack[Proposal/List],
+OsqueryHost[Proposal/List], OsqueryRun[Proposal/List], OsqueryRunQuery,
+OsqueryObservation, OsqueryPosture, OsqueryReason. Still open: the agent and
+TLS/CA enrollment transport, scheduled execution, differential/removal
+semantics, host-state projection and installed evidence with real hosts.
+UNQUALIFIED for estate, production or device operation.
+
+17 November 2026 (g) — osquery and Zeek added to the roadmap (ADR-045):
+two evidence producers the register never named. TEL-023 (osquery host
+endpoint inventory and posture telemetry) is MISSING — there was no osquery
+reference anywhere in the repository; the row requires declared query packs
+with immutable revisions, host enrollment identity, per-run receipts and
+per-result freshness/collection-loss state, and forbids treating a missing
+row as proof a host lacks a fact. TEL-024 (Zeek network session metadata) is
+PARTIAL — the pinned offline Zeek 9.0.1 pilot and the accepted `zeek` source
+with validated profile, bounded metadata projection and network
+source/finding routes exist, while live sensor enrollment, reviewed script
+sets, replay-safe `sensor/run` UID namespacing, periodic incremental
+in-progress observations and per-sensor loss/lag accounting do not. Both
+rows are in the catalogue (311 rows), the generated JSON/CSV/Markdown, and
+the task queue with prerequisites (TEL-023: INTEG-013/TEL-004/SEC-018;
+TEL-024: TEL-009/INTEG-001/INTEG-013). The catalogue generator now reports —
+instead of failing on — verification artifacts that live in the gitignored
+`artifacts/` tree (7 such references, none fabricated);
+`--check` passes for 311 rows. No collector, adapter, enrollment or
+correlation is implemented by this decision; UNQUALIFIED.
+
+19 November 2026 (f) — NET-005 M3 IMPLEMENTED, closing the family's v1
+scope: versioned VLAN membership entities (ADR-044). `vlan_entities` (schema
+37, full ledger + recovery bridge + SQL-level fence: identity, vlan_id and
+provenance immutable and retracted rows cannot be revived) records one
+logical relationship per row — VLAN `<vlan_id>` (1-4094, governed name)
+carried on one interface endpoint (device label plus if_index and/or
+if_name) — with verbatim observed_at clocks and mandatory provenance
+(manual, or a named run/observer reference). Cable/circuit link-claim kinds
+are never reused. Conflicts are represented, not resolved: active entities
+with the same vlan_id under different governed names surface `conflict:
+true` with each other's ids on every read and on create; only explicit
+retraction resolves a disagreement; absence of entities never establishes
+absence of VLANs. The three surfaces (governed entities, link claims,
+observed rows) are never merged. Governed routes: GET/POST
+/api/v1/workspaces/{ws}/vlan-entities (read/engineer, idempotent create,
+state/vlan_id filters, cap 100), GET/PUT .../vlan-entities/{id} (rename
+under exact If-Match) and POST .../vlan-entities/{id}/retract. The scoped
+link graph gains the third origin `vlan`: `vlan_membership` edges from the
+carrying device endpoint to the native representation node `vlan:<id>`, so
+VLANs have a native graph place without merging any evidence stream.
+OpenAPI: VlanEntity[Proposal/Rename/Reason/List] plus `vlan` in the graph
+origin enums and `vlan_id` on graph edges. Verification: gofmt/vet/build
+clean (dbschema Current=37, duplicate-case repair in
+`CheckpointSupported`); VlanEntity 3/3 (fail-closed validation incl.
+vlan_id bounds, conflict semantics, publish/idempotent-replay/
+conflict-surface/rename-v2/stale-412/vlan-filter/retract workflow);
+LinkClaim 3/3, InterfaceEntity 3/3 and LinkGraph 2/2 (six edges across
+three origins, `vlan:100` node, depth bounding, determinism) green;
+full `go test ./...` leaves only the three known environmental failures
+(signed-fixture review drift, file-integrity and software-inventory
+sentinels). UNQUALIFIED for estate, production or device operation.
+
 19 November 2026 (e) — NET-005 M1 IMPLEMENTED: versioned physical and
 logical link claims (ADR-044). `link_claims` (schema 35, full ledger +
 recovery bridge + SQL-level fence: provenance immutable, retracted claims

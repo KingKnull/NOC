@@ -2702,11 +2702,61 @@ collector configurations were not changed. AI features remain retired by ADR-011
   interface endpoints, mandatory provenance, verbatim clocks; conflicts
   SURFACED not resolved - disagreeing active claims annotate each other
   and only explicit retraction resolves them; GET/POST /link-claims +
-  retract; LinkClaim 3/3, dbschema 3/3). Scoped graph queries and VLAN
-  entities remain open (NET-005 M2+).
-- Next action: NET-005 M2 (scoped graph queries over claims + retained
-  neighbor rows), VLAN entities, then dependency discovery and estate
-  qualification.
+  retract; LinkClaim 3/3, dbschema 3/3).
+- NET-005 M2/M2b/M3 (19 November 2026): M2 scoped link graph IMPLEMENTED
+  (`GET /link-graph`: bounded depth 1-3 traversal over active claims and
+  retained observed neighbor rows, origins never merged, deterministic
+  edge ids, 200/500 caps). M2b versioned interface inventory IMPLEMENTED
+  (schema 36 `interface_entities`: governed name per interface endpoint,
+  rename under exact If-Match, immutable identity/provenance). M3 versioned
+  VLAN membership entities IMPLEMENTED (schema 37 `vlan_entities`: one row
+  governs "VLAN <vlan_id> (1-4094, governed name) carried on one interface
+  endpoint", no cable/circuit kind reuse, conflicts = same vlan_id under a
+  different governed name always represented, never resolved; rename/retract
+  under exact If-Match) and the graph gains the native third origin `vlan`
+  with `vlan_membership` edges to `vlan:<id>` nodes. Verification: gofmt/
+  vet/build clean (dbschema Current=37); VlanEntity 3/3, LinkClaim 3/3,
+  InterfaceEntity 3/3, LinkGraph 2/2; full `go test ./...` leaves only the
+  three known environmental sentinel/fixture failures.
+- osquery/Zeek roadmap addition (17 November 2026): ADR-045 adds TEL-023
+  (osquery endpoint inventory/posture telemetry, MISSING - zero prior
+  repository references) and TEL-024 (Zeek network session metadata, PARTIAL -
+  pinned offline 9.0.1 pilot plus `zeek` source/profile projection and
+  network source/finding routes exist; live enrollment, script-set
+  governance, run-namespaced UIDs, incremental periodic observations and
+  loss/lag accounting do not). Catalogue 309 -> 311 rows with prerequisites,
+  regenerate JSON/CSV/Markdown, task-queue entries, ADR index and SEC503
+  improvement cross-links. `scripts/generate-feature-register.py` now warns
+  about gitignored `artifacts/` references instead of aborting; `--check`
+  passes for 311 rows. Scope only - no collector, adapter or correlation
+  implemented.
+- TEL-023 M1 (17 November 2026): governed osquery evidence contract
+  IMPLEMENTED (schema 38 `osquery_packs`/`osquery_hosts`/`osquery_runs`;
+  nine `/osquery` routes; immutable pack revisions with declared columns and
+  freshness windows and explicit supersession; exact host enrollments with
+  terminal revocation; append-only runs bound to revision + definition hash;
+  posture keeping value/missing/error/absent distinct with per-answer
+  freshness, expiry and column drift; `never_reported` instead of an implied
+  healthy host; internal/osquery 6/6, platform workflow 1/1, live migration
+  chain 38, nine DDL fences verified against PostgreSQL 17.11, contract
+  255 schemas/220 paths). Half of TEL-023 remains: agent/transport,
+  scheduled execution, differential semantics and host-state projection.
+- TEL-024 M1 (17 November 2026): Zeek sensor governance and run receipts
+  IMPLEMENTED (schema 39 `zeek_sensors`/`zeek_runs`; eight `/zeek` routes;
+  immutable reviewed script sets and declared visibility paths; immutable
+  per-run receipts bound to deployment/engine/script hash and capture window;
+  measured-or-unknown loss with exact integer per-mille and capture lag,
+  `unknown_loss` never `complete`; coverage with measured/unknown counts,
+  worst loss/lag, visible window and staleness; run-namespaced session keys
+  that refuse a bare UID; internal/zeekintel 6/6, platform workflow 1/1, live
+  migration chain 39 after fixing two real index defects, eleven DDL fences
+  verified against PostgreSQL 17.11, contract 266 schemas/227 paths).
+  Remaining: live capture/transport, periodic in-progress observations,
+  cross-sensor correlation, installed evidence.
+- Next action: dependency discovery and estate qualification, then the
+  TEL-023 remaining halves (agent transport, scheduled execution,
+  differential/removal semantics, host-state projection) and TEL-024 live
+  sensor capture with periodic in-progress observations.
 
 ### DEV-BUILD-001 — development Go scratch filesystem — 17 November 2026
 

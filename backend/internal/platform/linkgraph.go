@@ -1,9 +1,9 @@
 // NET-005 M2: scoped link graph queries (ADR-044).
 //
-// The graph is a bounded adjacency VIEW over two evidence streams that are
-// never merged: operator/source link claims (M1) and retained observed
-// neighbor rows (LLDP/CDP acquisition). Every edge keeps its origin and
-// verbatim provenance. Nodes share a label only - label equality is
+// The graph is a bounded adjacency VIEW over three evidence streams that are
+// never merged: operator/source link claims (M1), retained observed neighbor
+// rows (LLDP/CDP acquisition) and governed VLAN membership entities (M3).
+// Every edge keeps its origin and verbatim provenance. Nodes share a label only - label equality is
 // representation, not topology inference - and absence of edges can never
 // establish absence of links.
 package platform
@@ -44,12 +44,15 @@ func linkGraphIdentity(raw any) (kind, value string) {
 	return Str(identity, "kind"), Str(identity, "value")
 }
 
-// buildLinkGraph assembles the bounded adjacency view. Claim edges and
-// observed edges are always separate entries: the same pair of devices can
-// legitimately carry both a claim edge and one or more observed edges, and
-// none of them ever merge or overwrite each other. Retracted claims are
-// history and do not appear. Deterministic ordering throughout.
-func buildLinkGraph(claims []Object, observed []Object, device string, depth int, conflicts map[string][]string) ([]Object, []Object) {
+// buildLinkGraph assembles the bounded adjacency view. Claim edges, observed
+// edges and VLAN membership edges are always separate entries: the same pair
+// of devices can legitimately carry a claim edge, one or more observed edges
+// and governed VLAN memberships, and none of them ever merge or overwrite
+// each other. Retracted claims and retracted VLAN entities are history and do
+// not appear. VLAN memberships target the representation node "vlan:<id>" so a
+// VLAN has a native place in the graph; label equality is representation, not
+// topology inference. Deterministic ordering throughout.
+func buildLinkGraph(claims []Object, observed []Object, vlans []Object, device string, depth int, conflicts map[string][]string, vlanConflicts map[string][]string) ([]Object, []Object) {
 	type edge struct {
 		from, to string
 		row      Object
@@ -111,6 +114,34 @@ func buildLinkGraph(claims []Object, observed []Object, device string, depth int
 			"connector_id": Str(row, "connector_id"), "site": Str(row, "site"),
 			"observed_at": Str(row, "observed_at"),
 			"source_ids":  []string{Str(row, "id")},
+		})
+	}
+	for _, vlan := range vlans {
+		if Str(vlan, "state") != "active" {
+			continue
+		}
+		label := Str(vlan, "device")
+		vlanID := Num(vlan, "vlan_id")
+		if label == "" || vlanID < 1 || vlanID > 4094 {
+			continue
+		}
+		var index any
+		if value, ok := vlan["if_index"]; ok && value != nil {
+			index = Num(vlan, "if_index")
+		}
+		ids := vlanConflicts[Str(vlan, "id")]
+		if ids == nil {
+			ids = []string{}
+		}
+		add(label, "vlan:"+strconv.FormatInt(vlanID, 10), Object{
+			"edge_id": linkGraphEdgeID("vlan", Str(vlan, "id")), "origin": "vlan",
+			"kind": "vlan_membership", "name": Str(vlan, "name"), "vlan_id": vlanID,
+			"from_device": label, "from_if_index": index, "from_if_name": Str(vlan, "if_name"),
+			"to_device": "vlan:" + strconv.FormatInt(vlanID, 10),
+			"source":    Str(vlan, "source"), "source_ref": Str(vlan, "source_ref"),
+			"observed_at": Str(vlan, "observed_at"),
+			"conflict":    len(ids) > 0, "conflicting_ids": ids,
+			"source_ids": []string{Str(vlan, "id")},
 		})
 	}
 	sort.Slice(edges, func(i, j int) bool {
@@ -258,7 +289,11 @@ func (s *Server) linkGraph(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return err
 		}
-		nodes, edges := buildLinkGraph(claims, observed, device, depth, linkClaimConflicts(claims))
+		vlans, err := t.discoveryRows(r.Context(), "vlan_entities")
+		if err != nil {
+			return err
+		}
+		nodes, edges := buildLinkGraph(claims, observed, vlans, device, depth, linkClaimConflicts(claims), vlanEntityConflicts(vlans))
 		var focus any
 		if device != "" {
 			focus = device
@@ -267,7 +302,7 @@ func (s *Server) linkGraph(w http.ResponseWriter, r *http.Request) {
 			"workspace_id": t.WS, "device": focus, "depth": depth,
 			"nodes": nodes, "edges": edges,
 			"node_limit": linkGraphNodeLimit, "edge_limit": linkGraphEdgeLimit,
-			"limitations": "Claims and observed adjacency are never merged: every edge keeps its origin and verbatim provenance. Nodes share a device label only; label equality is not topology inference. Bounded view; absence of edges cannot establish absence of links.",
+			"limitations": "Claims, observed adjacency and VLAN memberships are never merged: every edge keeps its origin and verbatim provenance. Nodes are representation keys ('vlan:<id>' for VLANs); label equality is not topology inference. Bounded view; absence of edges cannot establish absence of links.",
 		}
 		return nil
 	})
