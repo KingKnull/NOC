@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { accountAction } from "./account-actions";
 import AxeBuilder from "@axe-core/playwright";
 import { mkdirSync, writeFileSync } from "node:fs";
 
@@ -91,3 +92,19 @@ for (const theme of ["dark", "light"]) for (const scale of [1, 2]) for (const [w
     if (evidenceDir) writeFileSync(`${evidenceDir}/${evidenceName}.png`, screenshot);
   });
 }
+
+// Density reduces panel chrome, not the touch target or the returned evidence.
+test.describe("compact log chrome", () => {
+  test.use({ hasTouch: true });
+  test("account density reduces workbench padding and keeps coarse controls usable", async ({ page }) => {
+    await installation(page);
+    const workbench = page.locator(".log-query-workbench");
+    const padding = () => workbench.evaluate(el => parseFloat(getComputedStyle(el).paddingTop));
+    const comfortable = await padding();
+    await accountAction(page, /Switch table density/);
+    expect(await padding()).toBeLessThan(comfortable);
+    const button = workbench.locator("button:visible").first();
+    expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await expect(page.locator(".log-events-table tbody tr")).toHaveCount(100);
+  });
+});

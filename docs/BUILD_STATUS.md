@@ -1,5 +1,20 @@
 # AETHER ATLAS implementation and verification status
 
+20 November 2026 — **Queue-first layout (NOC-08).** Complete actionable rows visible without scrolling, before → after:
+
+| Queue | 1280×720 | 1920×1080 |
+|---|---:|---:|
+| Command center | 0 → 1 | 3 → 3 |
+| Alerts | 0 → 1 | 0 → 3 |
+| Incidents | 0 → 2 | 0 → 7 |
+| Assets | 0 → 3 | 0 → 7 |
+| Services | 0 → 3 | 4 → 7 |
+| Connectors | 0 → 2 | 0 → 7 |
+
+Method: production build of base `0fbea1c` versus working tree; identical fixture, Chromium 153, expanded rail, default comfortable density, training banner visible, fonts loaded. `frontend/e2e/queue-fold.spec.ts` counts rows fully inside the vertical viewport and ancestor scroll regions, not partial rows. At 1280×720 the first command-center row ended at 768px before and 710px after; Alerts went from 1392px to 705px. Search, scoped status and first record control were also checked in the viewport. These are fixture geometry results, not a promise for arbitrarily long text, error banners or installed data.
+
+All 300 frontend tests, TypeScript and production build passed. Six targeted Chromium cases passed, including saved query restoration, search/sort/pagination, investigation keyboard/pointer resizing with scoped axe check, and compact log padding with a 44px minimum tested touch control. No backend or schema change.
+
 20 November 2026 (z) — THE SENTINEL SOURCE-IDENTITY ORACLE NOW FAILS WHEN IT SHOULD.
 The `THE GO SUITE RAN WITHOUT CI` entry recorded two `internal/sentinel` tests
 failing and left them failing, on the reasoning that the *invariant* was right

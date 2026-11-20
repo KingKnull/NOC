@@ -2,14 +2,14 @@ import type { Reading } from "./MetricExplorer";
 
 export function infrastructureValue(reading: Reading, metric: string) {
   const series = reading.series.data.result.filter((item) =>
-    metric === "cpu" ? item.metric.cpu === "cpu-total" : metric === "disk" ? !item.metric.path || item.metric.path === "/" : true,
+    metric === "cpu" ? item.metric.cpu === "cpu-total" : metric === "disk" ? item.metric.path === "/" : true,
   );
   if (!series.length) {
     return {
       state: reading.series.data.result.length
         ? metric === "cpu"
           ? "Unsupported total CPU identity"
-          : "Select root path in Metrics explorer"
+          : "Root mount not reported"
         : "Missing readings",
     };
   }
