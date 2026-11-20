@@ -24,6 +24,7 @@ import { Icon } from "./icons";
 import { OperatorQueueTools } from "./OperatorQueueTools";
 import { queueParameters, validQueuePage } from "./commandQueue";
 import { QueueSummary } from "./QueueSummary";
+import { errorMessage, failed, loading, ready, type ResourceState } from "./resourceState";
 import { recallIntent, rememberIntent, type WindowIntent } from "./evidenceWindow";
 import { CommandQueueStatus } from "./CommandQueueStatus";
 import { WorkspaceSelector } from "./WorkspaceSelector";
@@ -265,11 +266,11 @@ function Workspace({
   } | null>(null);
   const [pageLoading, setPageLoading] = useState(false);
   const [queueFailure, setQueueFailure] = useState<{ scope: string; message: string } | null>(null);
-  const [quarantined, setQuarantined] = useState<Entity[]>([]);
-  const [audit, setAudit] = useState<Entity[]>([]);
-  const [platform, setPlatform] = useState<Record<string, unknown> | null>(
-    null,
-  );
+  // NOC-12: each separately-loaded resource has an explicit state, so a failed
+  // read cannot render as "still reading" or as an empty result.
+  const [quarantined, setQuarantined] = useState<ResourceState<Entity[]>>(loading());
+  const [audit, setAudit] = useState<ResourceState<Entity[]>>(loading());
+  const [platform, setPlatform] = useState<ResourceState<Record<string, unknown>>>(loading());
   const [rotatedCredential, setRotatedCredential] = useState("");
   const [busy, setBusy] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -563,9 +564,9 @@ function Workspace({
       if (!closed && authorityRef.current === authorityKey) setError((cause as Error).message);
     });
     setData(null);
-    setQuarantined([]);
-    setAudit([]);
-    setPlatform(null);
+    setQuarantined(loading());
+    setAudit(loading());
+    setPlatform(loading());
     setDialog(null);
     setRotatedCredential("");
     setSelection(null);
@@ -655,32 +656,34 @@ function Workspace({
   useEffect(() => {
     let closed = false;
     setSidebarOpen(false);
-    setQuarantined([]);
-    setAudit([]);
-    setPlatform(null);
+    setQuarantined(loading());
+    setAudit(loading());
+    setPlatform(loading());
     if (view === "audit")
       request<{ items: Entity[] }>(`${base}/audit`)
         .then((result) => {
-          if (!closed) setAudit(result.items);
+          if (!closed) setAudit(ready(result.items));
         })
         .catch((error) => {
-          if (!closed) setError(error.message);
+          // The failure is reported by the view itself, not only by the shared
+          // banner, which a later snapshot reload clears.
+          if (!closed) setAudit(failed(errorMessage(error)));
         });
     if (view === "quarantine")
       request<{ items: Entity[] }>(`${base}/quarantine`)
         .then((result) => {
-          if (!closed) setQuarantined(result.items);
+          if (!closed) setQuarantined(ready(result.items));
         })
         .catch((error) => {
-          if (!closed) setError(error.message);
+          if (!closed) setQuarantined(failed(errorMessage(error)));
         });
     if (view === "platform")
       request<Record<string, unknown>>("/api/v1/platform/health")
         .then((result) => {
-          if (!closed) setPlatform(result);
+          if (!closed) setPlatform(ready(result));
         })
         .catch((error) => {
-          if (!closed) setError(error.message);
+          if (!closed) setPlatform(failed(errorMessage(error)));
         });
     return () => {
       closed = true;
@@ -757,7 +760,7 @@ function Workspace({
       await loadRef.current();
       if (view === "quarantine" && workspace === currentWorkspace.current) {
         const result = await request<{ items: Entity[] }>(`${base}/quarantine`);
-        setQuarantined(result.items);
+        setQuarantined(ready(result.items));
       }
       if (authorityRef.current === actionAuthority) {
         const operation = path.split("/").at(-1)?.replaceAll("-", " ").replaceAll("_", " ") || "Change";
@@ -817,6 +820,11 @@ function Workspace({
   const currentPage =
     page?.scope === pageScope ? page : null;
   const queueError = queueFailure?.scope === pageScope ? queueFailure.message : "";
+  // NOC-12: the separately-loaded views report their own failure. A failed audit
+  // or quarantine read must never render as an empty table of results.
+  const localResource = view === "audit" ? audit : view === "quarantine" ? quarantined : null;
+  const localLoading = !!localResource && localResource.status === "loading";
+  const localError = localResource?.status === "failed" ? localResource.message : "";
   const queuePending = hasCollection && (pageLoading || !currentPage && !queueError);
   const retryQueue = () => { setViewRefresh(value => value + 1); void refreshStreamRef.current(); };
   const rows: Entity[] =
@@ -824,9 +832,9 @@ function Workspace({
       (view === "overview"
         ? currentPage?.items || []
         : view === "audit"
-          ? audit
+          ? audit.status === "ready" ? audit.value : []
           : view === "quarantine"
-            ? quarantined
+            ? quarantined.status === "ready" ? quarantined.value : []
             : ["platform", "lifecycle", "retention", "reports", "metrics"].includes(view)
               ? []
               : currentPage?.items || [])) ||
@@ -1259,7 +1267,7 @@ function Workspace({
                   ]}
                 />
               ) : view === "platform" ? (
-                <PlatformPanel state={platform} />
+                <PlatformPanel state={platform} onRetry={() => setViewRefresh((value) => value + 1)} />
               ) : view === "runbooks" ? (
                 <section className="runbook-library" aria-label="Runbook library">
                   {recordSearch}
@@ -1393,7 +1401,8 @@ function Workspace({
                         onChanged={load}
                       />
                     )}
-                    {hasCollection && !currentPage ? <div className="command-queue-loading" role={queueError ? "alert" : "status"}>{queueError ? <><strong>Queue records unavailable</strong><p>{queueError}</p>{view !== "overview" && <button type="button" className="button" onClick={retryQueue}>Retry queue</button>}</> : "Reading operational queue…"}</div> : view === "overview" && !rows.length && !search && filter === "all" ? <div className="command-queue-empty" role="status"><strong>No active faults returned by this queue read</strong><p>Confirm the scoped summary above and review collection coverage before declaring infrastructure healthy.</p></div> : <ResourceTable
+                    {localLoading || localError ? <div className="command-queue-loading" role={localError ? "alert" : "status"}>{localError ? <><strong>{view === "audit" ? "Audit trail unavailable" : "Quarantine backlog unavailable"}</strong><p>{localError}</p><button type="button" className="button" onClick={() => setViewRefresh((value) => value + 1)}>Retry {view === "audit" ? "audit" : "quarantine"} read</button></> : `Reading ${view === "audit" ? "the audit trail" : "the quarantine backlog"}…`}</div>
+                    : hasCollection && !currentPage ? <div className="command-queue-loading" role={queueError ? "alert" : "status"}>{queueError ? <><strong>Queue records unavailable</strong><p>{queueError}</p>{view !== "overview" && <button type="button" className="button" onClick={retryQueue}>Retry queue</button>}</> : "Reading operational queue…"}</div> : view === "overview" && !rows.length && !search && filter === "all" ? <div className="command-queue-empty" role="status"><strong>No active faults returned by this queue read</strong><p>Confirm the scoped summary above and review collection coverage before declaring infrastructure healthy.</p></div> : <ResourceTable
                       kind={view === "overview" ? "alerts" : view}
                       rows={sortedRows}
                       selected={selected?.id}
