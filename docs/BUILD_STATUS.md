@@ -44,8 +44,16 @@ read side effect; manual evaluation validates its path id, re-checks authority,
 carries a 30s bound and is audited; a cycle is capped at 12 detector runs and
 1000 refreshed baselines, reports truncation in `detail`, and commits computed
 results under their own deadline so a slow final detector cannot roll back a
-whole cycle's baselines. No false-positive/miss measurement exists, so DET-013 is
-`partial` in the catalogue, not implemented.
+whole cycle's baselines. A later audit found one more real defect in the console:
+the response-shape validator matched the raw request path with `endsWith`, so the
+anomaly queue — actually requested as `/logs/anomalies?limit=200` — matched no
+branch and was accepted without any validation. It now matches route segments
+after stripping the query string, rejects null/array payloads and unknown
+anomaly-shaped paths instead of defaulting to valid, and matches the
+single-record route before the queue route they share a prefix with; the
+regression is pinned by tests that fail against the previous implementation. No
+false-positive/miss measurement exists, so DET-013 is `partial` in the catalogue,
+not implemented.
 
 17 November 2026 (q) — TEL-023/TEL-024 QUALIFICATION HARNESS: both agent binaries
 expose `selftest`, which exercises the whole local path — configuration, key,

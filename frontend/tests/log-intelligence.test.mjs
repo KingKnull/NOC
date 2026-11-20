@@ -83,12 +83,28 @@ test("anomaly responses are validated before render and malformed payloads are r
   assert.equal(anomalyResponseValid('/logs/anomalies', { items: [] }), false);
   assert.equal(anomalyResponseValid('/logs/anomaly-overview', { total_anomalies: 2, engine_state: 'learning', storage: { available: true, backend: 'victorialogs' } }), true);
   assert.equal(anomalyResponseValid('/logs/anomaly-overview', { total_anomalies: 2 }), false);
-  assert.equal(anomalyResponseValid('/logs/baselines', { items: [{ key: 'volume|hostname=a' }] }), true);
-  assert.equal(anomalyResponseValid('/logs/baselines', { items: [{ id: 'b' }] }), false);
-  assert.equal(anomalyResponseValid('/logs/detectors', { items: [{ id: 'd', definition: { type: 'volume' } }] }), true);
-  assert.equal(anomalyResponseValid('/logs/detectors', { items: [{ id: 'd' }] }), false);
+  assert.equal(anomalyResponseValid('/logs/baselines', { items: [{ key: 'volume|hostname=a' }], count: 1 }), true);
+  assert.equal(anomalyResponseValid('/logs/baselines', { items: [{ id: 'b' }], count: 1 }), false);
+  assert.equal(anomalyResponseValid('/logs/baselines', { items: [{ key: 'k' }] }), false);
+  assert.equal(anomalyResponseValid('/logs/detectors', { items: [{ id: 'd', definition: { type: 'volume' } }], count: 1 }), true);
+  assert.equal(anomalyResponseValid('/logs/detectors', { items: [{ id: 'd' }], count: 1 }), false);
   assert.equal(anomalyResponseValid('/logs/anomalies/abc', { id: 'abc', explanation: 'why' }), true);
   assert.equal(anomalyResponseValid('/logs/anomalies/abc', { id: 'abc' }), false);
+  // Regression: the queue request carries a query string. Matching the raw path
+  // made every shape check miss, so a malformed queue payload was accepted.
+  assert.equal(anomalyResponseValid('/logs/anomalies?limit=200', { items: [], count: 0 }), true);
+  assert.equal(anomalyResponseValid('/logs/anomalies?limit=200', { items: 'nope', count: 0 }), false);
+  assert.equal(anomalyResponseValid('/logs/anomalies?limit=200', { items: [] }), false);
+  assert.equal(anomalyResponseValid('/logs/anomalies?state=open&severity=warning', { items: [{ id: 'a' }], count: 1 }), true);
+  // The detail route must not be confused with the queue route.
+  assert.equal(anomalyResponseValid('/logs/anomalies/a1?limit=1', { id: 'a1', explanation: 'why' }), true);
+  assert.equal(anomalyResponseValid('/logs/anomalies/a1?limit=1', { items: [], count: 0 }), false);
+  // Trailing slashes and non-object payloads are not silently accepted.
+  assert.equal(anomalyResponseValid('/logs/anomalies/', { items: [], count: 0 }), true);
+  assert.equal(anomalyResponseValid('/logs/anomalies', null), false);
+  assert.equal(anomalyResponseValid('/logs/anomalies', []), false);
+  // An anomaly-shaped path with no recognized shape must not default to valid.
+  assert.equal(anomalyResponseValid('/logs/anomalies/unknown-shape', { items: [], count: 0 }), false);
 });
 
 test("anomaly queue renders expected, observed, deviation and method without inventing values", () => {

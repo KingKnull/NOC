@@ -40,17 +40,31 @@ type Investigation = { id: string; anomaly_id: string; state: string; owner_id: 
 const text = (value: unknown) => value === null || value === undefined ? "" : String(value);
 const num = (value: unknown, digits = 2) => typeof value === "number" && Number.isFinite(value) ? value.toLocaleString(undefined, { maximumFractionDigits: digits }) : "Unavailable";
 
+// Query strings are part of the request path handed to this validator, so
+// matching on the raw path would let "/logs/anomalies?limit=200" skip every
+// shape check and be accepted unchecked. Compare route segments only.
+const anomalyRoute = (path: string) => path.split("?")[0].replace(/\/+$/, "");
+
+const anomalyItems = (value: unknown, check: (item: Record<string, unknown>) => boolean): boolean =>
+  Array.isArray(value) && value.every(item => !!item && typeof item === "object" && !Array.isArray(item) && check(item as Record<string, unknown>));
+
 export const anomalyResponseValid = (path: string, data: unknown): boolean => {
-  if (!data || typeof data !== "object") return false;
+  if (!data || typeof data !== "object" || Array.isArray(data)) return false;
   const row = data as Record<string, unknown>;
-  if (path.endsWith("/logs/anomalies")) return Array.isArray(row.items) && typeof row.count === "number";
-  if (path.endsWith("/logs/anomaly-overview")) return typeof row.total_anomalies === "number" && typeof row.engine_state === "string" && !!row.storage;
-  if (path.endsWith("/logs/baselines")) return Array.isArray(row.items) && row.items.every(item => !!item && typeof (item as LogBaseline).key === "string");
-  if (path.endsWith("/logs/detectors")) return Array.isArray(row.items) && row.items.every(item => !!item && typeof (item as LogDetector).definition === "object");
-  if (path.endsWith("/logs/templates")) return Array.isArray(row.items);
-  if (path.endsWith("/logs/anomaly-investigations")) return Array.isArray(row.items);
-  if (path.includes("/logs/anomalies/")) return typeof row.id === "string" && typeof row.explanation === "string";
-  return true;
+  const route = anomalyRoute(path);
+  // The single-anomaly route shares its prefix with the queue, so it is matched
+  // first; the trailing segment of a list route is a fixed name, an id is not.
+  // /logs/anomaly-overview and /logs/anomaly-investigations are distinct exact
+  // routes and do not match either pattern.
+  if (/\/logs\/anomalies\/[^/]+$/.test(route)) return typeof row.id === "string" && typeof row.explanation === "string";
+  if (route.endsWith("/logs/anomalies")) return anomalyItems(row.items, item => typeof item.id === "string") && typeof row.count === "number";
+  if (route.endsWith("/logs/anomaly-overview")) return typeof row.total_anomalies === "number" && typeof row.engine_state === "string" && !!row.storage;
+  if (route.endsWith("/logs/baselines")) return anomalyItems(row.items, item => typeof item.key === "string") && typeof row.count === "number";
+  if (route.endsWith("/logs/detectors")) return anomalyItems(row.items, item => !!item.definition && typeof item.definition === "object") && typeof row.count === "number";
+  if (route.endsWith("/logs/templates")) return anomalyItems(row.items, () => true) && typeof row.count === "number";
+  if (route.endsWith("/logs/anomaly-investigations")) return anomalyItems(row.items, item => typeof item.id === "string") && typeof row.count === "number";
+  // An unrecognized anomaly-shaped path is not evidence of a valid shape.
+  return false;
 };
 
 const severityClass = (severity: string) => severity === "critical" ? "log-critical" : severity === "warning" ? "log-warning" : "";

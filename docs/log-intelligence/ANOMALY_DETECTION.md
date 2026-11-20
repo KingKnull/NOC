@@ -247,6 +247,13 @@ by accident nor leave a draft claiming to run. Sending a contradiction in either
 direction is `400` and writes nothing. Operator-opened investigations also
 return `201`.
 
+Response shapes are validated before render. The validator matches **route
+segments after stripping the query string**: the queue is requested as
+`/logs/anomalies?limit=200`, and matching the raw path would silently skip every
+shape check and accept any object. An unrecognized anomaly-shaped path is
+rejected rather than defaulted to valid, and the single-record route is matched
+before the queue route because they share a prefix.
+
 The tabs are `Anomalies`, `Anomaly detectors` and `Baselines` inside Log
 Intelligence. The dashboard gained an anomaly summary card. No number is
 computed in the browser; all values come from the API and every list renders an
@@ -275,6 +282,10 @@ Deterministic synthetic fixtures only — no recorded production telemetry.
   detector/feedback bodies, bounded windows and sequence counts, `state` as a
   separate enable field, the five feedback values, `201` on creation, and the
   ADR-011 wording that the score is "never a compromise probability".
+* `frontend/tests/log-intelligence.test.mjs` — response-shape validation for
+  every anomaly route, including the query-string regression above, the
+  detail-versus-queue prefix collision, null/array payloads and an unknown
+  anomaly-shaped path.
 
 ## 12. Known limits
 
