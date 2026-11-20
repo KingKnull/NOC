@@ -28,10 +28,19 @@ export function infrastructureValue(reading: Reading, metric: string) {
   ) {
     return { state: "Unverified percentage" };
   }
+  // Source freshness can be advanced by a different series on the same host.
+  const evaluationMs = point[0] * 1000;
+  const ageMs = Date.parse(reading.as_of) - evaluationMs;
+  const budgetMs = reading.sample_freshness.freshness_budget_seconds * 1000;
+  if (!Number.isFinite(ageMs) || ageMs < 0 || !Number.isFinite(budgetMs) || budgetMs <= 0) {
+    return { state: "Evaluation clock unverified" };
+  }
+  const at = new Date(evaluationMs).toISOString();
+  if (ageMs > budgetMs) return { state: "Stale metric evaluation", at };
   return {
     state: reading.sample_freshness.status === "current" ? "Measured" : "Stale / unverified source",
     value: metric === "cpu" ? 100 - raw : raw,
-    at: new Date(point[0] * 1000).toISOString(),
+    at,
   };
 }
 

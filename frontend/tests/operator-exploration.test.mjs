@@ -24,15 +24,15 @@ test("compound queue filters preserve URL/saved choices and reject malformed ide
  for(const filter of ["incident|firing|P2|me","incident|open|P0|me","incident|open|P2|foreign","alert|DROP|logs"]){assert.equal(validOperatorFilter("incidents",filter)||validOperatorFilter("alerts",filter),false)}
 });
 test("metric tiles select explicit total CPU, preserve zero, and reject ambiguity or invalid units",()=>{
- const row=(cpu,value)=>({metric:{cpu},values:[[1763200800,String(value)]]});const reading={series:{data:{result:[row("cpu0",10),row("cpu-total",100)]}},unit:"percent",unit_status:"template_field_contract",sample_freshness:{status:"current"}};
+ const row=(cpu,value)=>({metric:{cpu},values:[[1763200800,String(value)]]});const reading={series:{data:{result:[row("cpu0",10),row("cpu-total",100)]}},unit:"percent",unit_status:"template_field_contract",as_of:new Date(1763200800000).toISOString(),sample_freshness:{status:"current",freshness_budget_seconds:120}};
  assert.equal(infrastructureValue(reading,"cpu").value,0);assert.equal(infrastructureValue({...reading,series:{data:{result:[row("cpu0",10)]}}},"cpu").value,undefined);
  assert.equal(infrastructureValue({...reading,series:{data:{result:[row("cpu-total",10),row("cpu-total",20)]}}},"cpu").state,"Ambiguous series");
- assert.equal(infrastructureValue({...reading,unit:"bytes"},"cpu").value,undefined);assert.equal(infrastructureValue({...reading,sample_freshness:{status:"stale"}},"cpu").state,"Stale / unverified source");
+ assert.equal(infrastructureValue({...reading,unit:"bytes"},"cpu").value,undefined);assert.equal(infrastructureValue({...reading,sample_freshness:{...reading.sample_freshness,status:"stale"}},"cpu").state,"Stale / unverified source");
 });
 
 test("root disk tile requires one explicit root mount and never infers it from device or utilization", () => {
   const disk = (labels, percent) => ({ metric: labels, values: [[1763200800, String(percent)]] });
-  const read = (...rows) => infrastructureValue({ series: { data: { result: rows } }, unit: "percent", unit_status: "template_field_contract", sample_freshness: { status: "current" } }, "disk");
+  const read = (...rows) => infrastructureValue({ series: { data: { result: rows } }, unit: "percent", unit_status: "template_field_contract", as_of: new Date(1763200800000).toISOString(), sample_freshness: { status: "current", freshness_budget_seconds: 120 } }, "disk");
   const unknown = disk({ device: "/dev/root" }, 0);
   for (const row of [unknown, disk({ path: "" }, 42), disk({ path: "/var" }, 99)]) {
     assert.equal(read(row).value, undefined);
@@ -42,4 +42,20 @@ test("root disk tile requires one explicit root mount and never infers it from d
   assert.equal(read(unknown, root, disk({ path: "/var" }, 99)).value, 0);
   assert.equal(read(root, disk({ path: "/", device: "vdb1" }, 1)).state, "Ambiguous series");
   assert.equal(read().state, "Missing readings");
+});
+
+test("a current collector does not make an old root evaluation current", () => {
+  const asOf = "2026-11-20T12:00:00.000Z", end = Date.parse(asOf) / 1000;
+  const row = (path, clock) => ({ metric: { path }, values: [[clock, "0"]] });
+  const read = clock => infrastructureValue({ as_of: asOf,
+    sample_freshness: { status: "current", freshness_budget_seconds: 120 },
+    series: { data: { result: [row("/var", end), row("/", clock)] } },
+    unit: "percent", unit_status: "template_field_contract" }, "disk");
+  const old = read(end - 121);
+  assert.equal(old.state, "Stale metric evaluation");
+  assert.equal(old.value, undefined);
+  assert.equal(old.at, new Date((end - 121) * 1000).toISOString());
+  assert.equal(read(end - 120).state, "Measured");
+  assert.equal(read(end - 120).value, 0);
+  assert.equal(read(end + 1).value, undefined);
 });
