@@ -76,9 +76,6 @@ jobs:
         run: make build
       - name: Test console components
         run: npm --prefix frontend run test
-      - name: Test backend with race detection and live PostgreSQL
-        working-directory: backend
-        run: go test -race ./... -count=1 -timeout=25m
       - name: Test integration, schema, RLS and workload CLI
         run: python3 -m unittest discover -s tests/integration -v
       - name: Test browser workflows
@@ -96,3 +93,64 @@ jobs:
           path: artifacts/playwright
           if-no-files-found: ignore
           retention-days: 7
+
+  # The Go suite needs its own job and its own budget. Measuring it showed why:
+  # `go test -race ./internal/platform` alone takes ~41 minutes on a 2-core
+  # runner (2488s observed), while everything else in the repository finishes in
+  # about 60 seconds under -race. Sharing one 45-minute job with the frontend,
+  # build, Python and browser steps cannot fit that, which is why this step
+  # timed out on every tree - including master - and never reported a verdict on
+  # the code itself.
+  #
+  # The split keeps exactly the same coverage; nothing is skipped. It only stops
+  # the long-running suite from competing with unrelated steps for one deadline,
+  # and lets a Go failure be reported even when a browser step also fails.
+  backend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: noc-ci-disposable
+          POSTGRES_DB: noc_acceptance_lab
+        ports:
+          - 55432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      CI: 'true'
+      NOC_GO: go
+      NOC_PG_BIN: /usr/lib/postgresql/17/bin
+      NOC_TEST_ADMIN_URL: postgres://postgres@127.0.0.1:55432/noc_acceptance_lab?sslmode=disable
+      PGPASSWORD: noc-ci-disposable
+      # Consumed by Go tests in this job (recovery backup/restore and the live
+      # console fixture); dropping them would silently skip live coverage.
+      NOC_TEST_GPG: '1'
+      NOC_TEST_CONSOLE_LIVE: disposable-lab
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
+      - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5
+        with:
+          go-version: '1.26.10'
+          cache-dependency-path: backend/go.sum
+      - name: Install PostgreSQL 17 tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get update
+          sudo apt-get install -y postgresql-17 postgresql-client-17
+      # Split so a failure points at one half. Both run with -race, and the
+      # package lists together are `./...` exactly as before.
+      - name: Test backend packages with race detection
+        working-directory: backend
+        run: |
+          packages=$(go list ./... | grep -v 'internal/platform$')
+          go test -race $packages -count=1 -timeout=20m
+      - name: Test internal/platform with race detection and live PostgreSQL
+        working-directory: backend
+        run: go test -race ./internal/platform/ -count=1 -timeout=60m

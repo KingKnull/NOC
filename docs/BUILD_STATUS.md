@@ -1,5 +1,38 @@
 # AETHER ATLAS implementation and verification status
 
+20 November 2026 (t) — CI VERDICT RESTORED: `verify` has never passed, and the
+reason was arithmetic rather than code. The backend step was
+`go test -race ./... -count=1 -timeout=25m` inside a 45-minute job that also ran
+install, frontend checks, vet, build, console tests, Python integration and browser
+workflows. I measured the suite instead of guessing: on a 2-core runner,
+`go test -race ./internal/platform` alone takes **2488s (41.5 minutes)** and
+**passes** — no data race, no failing test beyond the four known PG-version
+environmental ones. Everything else in the repository finishes in about **60
+seconds** under `-race`. So the step needed ~52 minutes of wall clock inside a
+45-minute job with a 25-minute per-run budget: it could not succeed on any tree,
+which is exactly what the run history showed (master `3a79b53` failed at the same
+step in 28m51s; the same commit an hour earlier failed in 3m13s at a different
+step). My earlier suggestion to raise `-timeout` to 40m would **not** have worked,
+because the job's own cap is lower than the requirement.
+
+The cause of the 41 minutes is one test, not a hang. `deliveryHistory` retires a
+full delivery snapshot per revision, so reaching the 64-revision bound is
+inherently quadratic: measured, each snapshot is a fixed 3437 bytes and the record
+grows 3639 bytes per row, so per-approval cost climbs from ~94ms to ~598ms by the
+eighth revision and the test costs **428s** under `-race`. That is the price of
+actually preserving 64 retired snapshots — it is a property of the guarantee, not
+a defect to optimise away, so the fix is to give it a budget, not to shrink the
+test.
+
+`verify` is now two jobs: the existing one (frontend, vet, build, console, Python,
+browser, register gate) and a dedicated `backend` job with a 75-minute budget and
+its own disposable PostgreSQL. The Go suite is split into `internal/platform` and
+everything else so a failure points at one half. Coverage is provably unchanged:
+the two package lists were diffed against `go list ./...` and are identical — no
+package skipped, none run twice. `NOC_TEST_GPG` and `NOC_TEST_CONSOLE_LIVE` were
+carried into the new job deliberately, because dropping them would have silently
+skipped live recovery and console coverage rather than failing.
+
 20 November 2026 — UI-LOG-011: existing React/Vite Log Intelligence explorer
 refined around compact status, 24/16/13/12 type, two-line path-safe previews and
 accessible expansion, truthful combined totals/parse state, grouped paging,
