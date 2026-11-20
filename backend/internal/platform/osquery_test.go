@@ -2,10 +2,16 @@ package platform
 
 import (
 	"bytes"
+	"crypto/ed25519"
+	"crypto/rand"
+	"encoding/base64"
 	"encoding/json"
 	"net/http/httptest"
+	"strings"
 	"testing"
+	"time"
 
+	"noc.local/platform/internal/agentproof"
 	"noc.local/platform/internal/osquery"
 )
 
@@ -373,5 +379,229 @@ func TestOsqueryHostStateProjectsDifferentialsAndNeverFallsBack(t *testing.T) {
 	}
 	if r = f.do("GET", base+"/hosts/"+Str(host, "id")+"/state?pack_id="+Str(pack, "id")+"&fresh_seconds=1", nil, 0, true); r.Code != 400 {
 		t.Fatal("an unbounded freshness budget must fail closed", r.Code, r.Body.String())
+	}
+}
+
+// TestOsquerySignedAgentSubmissionsGovernReplayAndRetirement exercises TEL-023
+// M3 end to end: a real Ed25519 key per host, a signed submission accepted once,
+// and every attack the transport is supposed to stop.
+func TestOsquerySignedAgentSubmissionsGovernReplayAndRetirement(t *testing.T) {
+	f := newTopologyFixture(t)
+	base := "/api/v1/workspaces/" + CoreWorkspace + "/osquery"
+	post := func(path, key string, body any) *httptest.ResponseRecorder {
+		raw, _ := json.Marshal(body)
+		r := httptest.NewRequest("POST", path, bytes.NewReader(raw))
+		r.Header.Set("Content-Type", "application/json")
+		r.Header.Set("Origin", "http://noc.test")
+		r.Header.Set("Idempotency-Key", key)
+		r.AddCookie(f.cookie)
+		r.Header.Set("X-CSRF-Token", f.user.CSRF)
+		w := httptest.NewRecorder()
+		f.s.ServeHTTP(w, r)
+		return w
+	}
+
+	// One governed pack and one deliberately enrolled host.
+	r := post(base+"/packs", "agent-pack-1", osqueryPackBody())
+	if r.Code != 201 {
+		t.Fatal(r.Code, r.Body.String())
+	}
+	pack := decodeObject(t, r)
+	r = post(base+"/hosts", "agent-host-1", osqueryHostBody("host-agent"))
+	if r.Code != 201 {
+		t.Fatal(r.Code, r.Body.String())
+	}
+	host := decodeObject(t, r)
+
+	// The private key never reaches the server; only the public half is enrolled.
+	public, private, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r = post(base+"/agent/keys", "agent-key-1", Object{
+		"host_key": "host-agent", "key_id": "key-1",
+		"public_key": base64.StdEncoding.EncodeToString(public),
+		"reason":     "Enrolled host signing key"})
+	if r.Code != 201 {
+		t.Fatal(r.Code, r.Body.String())
+	}
+	keyRow := decodeObject(t, r)
+	if Str(keyRow, "record_type") != "osquery_agent_key" || Str(keyRow, "host_key") != "host-agent" {
+		t.Fatal("published key shape", keyRow)
+	}
+	// Re-enrolling the same key is idempotent, not a second enrollment.
+	replay := post(base+"/agent/keys", "agent-key-1b", Object{
+		"host_key": "host-agent", "key_id": "key-1",
+		"public_key": base64.StdEncoding.EncodeToString(public),
+		"reason":     "Same key again"})
+	if replay.Code != 201 || Str(decodeObject(t, replay), "id") != Str(keyRow, "id") {
+		t.Fatal("the same public key must not enroll twice", replay.Code, replay.Body.String())
+	}
+	// The same key enrolled for a different host is refused: it would let one
+	// host submit as another.
+	otherHost := osqueryHostBody("host-other")
+	otherHost.Hostname = "web-02"
+	if r = post(base+"/hosts", "agent-host-2", otherHost); r.Code != 201 {
+		t.Fatal(r.Code, r.Body.String())
+	}
+	if r = post(base+"/agent/keys", "agent-key-2", Object{
+		"host_key": "host-other", "key_id": "key-2",
+		"public_key": base64.StdEncoding.EncodeToString(public),
+		"reason":     "Reuse elsewhere"}); r.Code != 400 {
+		t.Fatal("one key must authorize exactly one host", r.Code, r.Body.String())
+	}
+	// A key for an unenrolled host is refused: a key cannot create a host.
+	if r = post(base+"/agent/keys", "agent-key-3", Object{
+		"host_key": "host-ghost", "key_id": "key-9",
+		"public_key": base64.StdEncoding.EncodeToString(public),
+		"reason":     "Ghost"}); r.Code != 400 {
+		t.Fatal("a key needs an enrolled host", r.Code, r.Body.String())
+	}
+
+	// A signed submission.
+	now := time.Now().UTC()
+	payload := osqueryRunBody(Str(pack, "id"), "2026-11-17T09:59:50Z", "2026-11-17T10:00:00Z", []osquery.Result{
+		{QueryID: "packages", State: "value", Columns: []string{"name", "version"},
+			Rows: [][]string{{"bash", "5.2"}}},
+		{QueryID: "listening", State: "missing", Reason: "no rows"},
+	})
+	payload.HostKey = "host-agent"
+	payload.Hostname = Str(host, "hostname")
+	envelope := func(sequence int64, nonceByte byte, mutate func(*osquery.RunProposal)) []byte {
+		body := payload
+		if mutate != nil {
+			mutate(&body)
+		}
+		nonce := strings.Repeat(string("0123456789abcdef"[nonceByte%16]), 32)
+		sealed, err := agentproof.Seal("host-agent", "key-1", Str(pack, "id"), 1,
+			Str(pack, "definition_hash"), sequence, nonce, now, 60*time.Second, Marshal(body), private)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return Marshal(sealed)
+	}
+	submit := func(key string, raw []byte) *httptest.ResponseRecorder {
+		r := httptest.NewRequest("POST", base+"/agent/submissions", bytes.NewReader(raw))
+		r.Header.Set("Content-Type", "application/json")
+		r.Header.Set("Origin", "http://noc.test")
+		r.Header.Set("Idempotency-Key", key)
+		r.AddCookie(f.cookie)
+		r.Header.Set("X-CSRF-Token", f.user.CSRF)
+		w := httptest.NewRecorder()
+		f.s.ServeHTTP(w, r)
+		return w
+	}
+
+	r = submit("agent-sub-1", envelope(1, 1, nil))
+	if r.Code != 201 {
+		t.Fatal(r.Code, r.Body.String())
+	}
+	run := decodeObject(t, r)
+	if Str(run, "record_type") != "osquery_run" || Str(run, "host_key") != "host-agent" {
+		t.Fatal("accepted run shape", run)
+	}
+	provenance := Object(run["provenance"].(map[string]any))
+	if Num(provenance, "agent_sequence") != 1 || Str(provenance, "agent_key_id") != "key-1" || Str(provenance, "envelope_sha256") == "" {
+		t.Fatalf("an accepted run must carry the receipt it came from: %v", provenance)
+	}
+
+	// The exact same bytes again: same nonce, same sequence. Refused.
+	if r = submit("agent-sub-2", envelope(1, 1, nil)); r.Code != 400 {
+		t.Fatal("a replayed envelope must be refused", r.Code, r.Body.String())
+	}
+	// A fresh nonce and sequence, but signed by a key that was never enrolled.
+	_, stranger, _ := ed25519.GenerateKey(rand.Reader)
+	strangerEnvelope, err := agentproof.Seal("host-agent", "key-1", Str(pack, "id"), 1,
+		Str(pack, "definition_hash"), 2, strings.Repeat("f", 32), now, 60*time.Second, Marshal(payload), stranger)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r = submit("agent-sub-3", Marshal(strangerEnvelope)); r.Code != 400 {
+		t.Fatal("a signature from a non-enrolled key must be refused", r.Code, r.Body.String())
+	}
+	// An envelope that claims a different pack revision than the signed one.
+	wrongRevision, err := agentproof.Seal("host-agent", "key-1", Str(pack, "id"), 2,
+		Str(pack, "definition_hash"), 2, strings.Repeat("e", 32), now, 60*time.Second, Marshal(payload), private)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r = submit("agent-sub-4", Marshal(wrongRevision)); r.Code != 400 {
+		t.Fatal("a revision the pack never had must be refused", r.Code, r.Body.String())
+	}
+	// A payload that names a different host than the signed envelope.
+	if r = submit("agent-sub-5", envelope(2, 2, func(body *osquery.RunProposal) {
+		body.HostKey = "host-other"
+		body.Hostname = "web-02"
+	})); r.Code != 400 {
+		t.Fatal("the payload cannot claim a different host than the envelope", r.Code, r.Body.String())
+	}
+	// A payload naming a query the revision never declared.
+	if r = submit("agent-sub-6", envelope(2, 3, func(body *osquery.RunProposal) {
+		body.Results = append(body.Results, osquery.Result{QueryID: "not-declared", State: "value",
+			Columns: []string{"x"}, Rows: [][]string{{"y"}}})
+	})); r.Code != 400 {
+		t.Fatal("a host cannot extend what it was asked", r.Code, r.Body.String())
+	}
+	// A gap: sequence 3 when 2 was never accepted.
+	if r = submit("agent-sub-7", envelope(3, 4, nil)); r.Code != 400 {
+		t.Fatal("a gap must be refused, not inferred away", r.Code, r.Body.String())
+	}
+	// Sequence 2 now that it is the genuine next one.
+	if r = submit("agent-sub-8", envelope(2, 5, nil)); r.Code != 201 {
+		t.Fatal(r.Code, r.Body.String())
+	}
+
+	// The receipt stream is readable and reports no gaps.
+	r = f.do("GET", base+"/agent/submissions?host_key=host-agent", nil, 0, true)
+	if r.Code != 200 {
+		t.Fatal(r.Code, r.Body.String())
+	}
+	stream := decodeObject(t, r)
+	items := stream["items"].([]any)
+	if len(items) != 2 {
+		t.Fatalf("two accepted submissions: %v", items)
+	}
+	streams := stream["streams"].([]any)
+	first := Object(streams[0].(map[string]any))
+	if Num(first, "highest_sequence") != 2 || len(first["missing_sequences"].([]any)) != 0 {
+		t.Fatalf("a contiguous stream has no gaps: %v", first)
+	}
+
+	// Retirement is terminal: the key can no longer submit, even in order.
+	if r = post(base+"/agent/keys/"+Str(keyRow, "id")+"/retire", "agent-retire",
+		Object{"reason": "Host rebuilt; key rotated"}); r.Code != 200 {
+		t.Fatal(r.Code, r.Body.String())
+	}
+	if r = submit("agent-sub-9", envelope(3, 6, nil)); r.Code != 400 {
+		t.Fatal("a retired key cannot submit", r.Code, r.Body.String())
+	}
+	// Rotation: a new key id works, and its sequence starts at 1 again.
+	rotatedPublic, rotatedPrivate, _ := ed25519.GenerateKey(rand.Reader)
+	if r = post(base+"/agent/keys", "agent-key-rotated", Object{
+		"host_key": "host-agent", "key_id": "key-2",
+		"public_key": base64.StdEncoding.EncodeToString(rotatedPublic),
+		"reason":     "Rotation after rebuild"}); r.Code != 201 {
+		t.Fatal(r.Code, r.Body.String())
+	}
+	rotated, err := agentproof.Seal("host-agent", "key-2", Str(pack, "id"), 1,
+		Str(pack, "definition_hash"), 1, strings.Repeat("d", 32), now, 60*time.Second, Marshal(payload), rotatedPrivate)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r = submit("agent-sub-10", Marshal(rotated)); r.Code != 201 {
+		t.Fatal("a rotated key starts its own sequence", r.Code, r.Body.String())
+	}
+	// Revoking the host stops the key that outlived it.
+	if r = post(base+"/hosts/"+Str(host, "id")+"/revoke", "agent-host-revoke",
+		Object{"reason": "Host decommissioned"}); r.Code != 200 {
+		t.Fatal(r.Code, r.Body.String())
+	}
+	afterRevoke, err := agentproof.Seal("host-agent", "key-2", Str(pack, "id"), 1,
+		Str(pack, "definition_hash"), 2, strings.Repeat("c", 32), now, 60*time.Second, Marshal(payload), rotatedPrivate)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r = submit("agent-sub-11", Marshal(afterRevoke)); r.Code != 400 {
+		t.Fatal("a revoked host cannot submit through a live key", r.Code, r.Body.String())
 	}
 }

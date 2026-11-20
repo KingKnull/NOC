@@ -1,5 +1,16 @@
 # AETHER ATLAS — project task status
 
+## TEL-023 M3 (transport) — signed osquery agent submissions — 17 November 2026
+
+| Field | Current record |
+| --- | --- |
+| Implementation | `IMPLEMENTED` (transport half) — `agentproof` Ed25519 envelope verification whose signature covers host, key id, pack id/revision/hash, sequence, nonce, both clocks and payload digest, over a length-prefixed encoding rather than JSON; contiguous-sequence and installation-wide single-use-nonce replay protection; hard expiry with future-clock refusal; and schema 41 `osquery_agent_keys` (public half + fingerprint, immutable identity, terminal retirement, no key-id rebinding) and `osquery_agent_receipts` (append-only, unique sequence and nonce). Four governed routes under `/osquery/agent`; one public key authorizes exactly one host, a key never creates a host, rotation starts a fresh sequence, and a revoked host stops using a live key. `osqueryStoreRun` is shared with the operator route so the two paths cannot drift in what they retain. |
+| Verification | `PASSED` for `go test ./internal/agentproof/` (6/6 adversarial), `go test ./internal/platform/ -run Osquery` (3/3 including the full agent lifecycle), `gofmt`/`go vet`, live migration chain through 41 on PostgreSQL 17.11, eleven DDL fence behaviours confirmed against real PostgreSQL, and `scripts/generate-openapi.py --check` (282 schemas / 233 paths / 268 operations, 0 unresolved refs). `PARTIAL` overall: the same four pre-existing environmental failures (`sentinel` same-second mtime, two live-PostgreSQL installation tests) reproduce on base `b70b6e3` |
+| Qualification | `UNQUALIFIED` — no agent binary, no scheduled execution and no installed host evidence. A signature proves authorship, never secrecy: transport confidentiality is still TLS. A refused submission never implies a host did not run |
+| Blocker | `NONE` for the transport and its governance; the agent binary and scheduling remain open |
+| Evidence | [ADR-045](docs/decisions/OSQUERY_ZEEK_SCOPE.md), [Build status](docs/BUILD_STATUS.md), `backend/internal/agentproof/`, `backend/internal/platform/osquery_agent.go`, `backend/db/migrations/041_osquery_agent_transport.sql`, `scripts/osquery_openapi.py` |
+| Next action | Ship the agent binary (osquery query execution + interval honouring + sealing), then scheduled execution, then installed evidence from a real enrolled host; TEL-023 stays **partial** until a real host reports |
+
 ## TEL-024 M2 — periodic incremental in-progress Zeek observations — 17 November 2026
 
 | Field | Current record |
@@ -2791,6 +2802,21 @@ collector configurations were not changed. AI features remain retired by ADR-011
   ten `/osquery` routes, contract 269 schemas/228 paths/261 operations.
   Remaining for TEL-023: agent + TLS/CA transport, scheduled execution and
   installed host evidence.
+- TEL-023 M3 transport (17 November 2026): signed agent submissions
+  IMPLEMENTED. Ed25519 signature over every acted-on field (host, key, pack
+  id/revision/hash, sequence, nonce, both clocks, payload digest) with a
+  length-prefixed encoding; contiguous sequence and installation-wide
+  single-use nonce, so a gap is refused rather than skipped; hard expiry and
+  future-clock refusal; schema 41 `osquery_agent_keys`/`osquery_agent_receipts`
+  make replay protection a database guarantee, not per-process memory. One
+  public key authorizes one host, a key never creates a host, retirement is
+  terminal for in-flight submissions, rotation restarts the sequence, and a
+  revoked host stops using a live key. Four `/osquery/agent` routes; all
+  refusals share one error. Found and fixed a real defect: the endpoint checked
+  only `sequence > last`, so 3 was accepted after 1 and the gap vanished.
+  agentproof 6/6, platform agent workflow 1/1, live migration chain 41, eleven
+  fence behaviours, contract 282 schemas/233 paths. Remaining for TEL-023: the
+  agent binary, scheduled execution and installed evidence.
 - TEL-024 M2 (17 November 2026): periodic incremental in-progress
   observations IMPLEMENTED. Schema 40 adds append-only `zeek_observations`
   (`live`/`final` epoch per sensor+run, ordered by the sensor's epoch and never

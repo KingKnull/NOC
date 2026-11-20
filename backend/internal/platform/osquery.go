@@ -16,13 +16,17 @@
 package platform
 
 import (
+	"bytes"
+	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"sort"
 	"strconv"
 	"strings"
 	"time"
 
+	"noc.local/platform/internal/agentproof"
 	"noc.local/platform/internal/osquery"
 )
 
@@ -34,7 +38,10 @@ const (
 )
 
 func osqueryFailure(w http.ResponseWriter, err error) {
-	if err == osquery.ErrInput || err == errSNMPInput {
+	if err == osquery.ErrInput || err == agentproof.ErrProof || err == errSNMPInput {
+		// A refused proof is a client error, and it is deliberately the same
+		// message as any other uninterpretable evidence: telling a submitter
+		// which part of a forgery was closest to working hands them the oracle.
 		problem(w, 400, "invalid_osquery_evidence", "The submitted osquery evidence is not an interpretable bounded shape.")
 		return
 	}
@@ -52,6 +59,11 @@ func (s *Server) registerOsqueryRoutes() {
 	s.mux.HandleFunc("POST /api/v1/workspaces/{ws}/osquery/hosts/{id}/revoke", s.osqueryHostRevoke)
 	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/osquery/hosts/{id}/posture", s.osqueryHostPosture)
 	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/osquery/hosts/{id}/state", s.osqueryHostState)
+	// TEL-023 M3: signed agent transport.
+	s.mux.HandleFunc("POST /api/v1/workspaces/{ws}/osquery/agent/keys", s.osqueryAgentKeyCreate)
+	s.mux.HandleFunc("POST /api/v1/workspaces/{ws}/osquery/agent/keys/{id}/retire", s.osqueryAgentKeyRetire)
+	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/osquery/agent/submissions", s.osqueryAgentSubmissionsGet)
+	s.mux.HandleFunc("POST /api/v1/workspaces/{ws}/osquery/agent/submissions", s.osqueryAgentSubmissionCreate)
 	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/osquery/runs", s.osqueryRuns)
 	s.mux.HandleFunc("POST /api/v1/workspaces/{ws}/osquery/runs", s.osqueryRunCreate)
 	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/osquery/runs/{id}", s.osqueryRunGet)
@@ -969,49 +981,8 @@ func (s *Server) osqueryRunCreate(w http.ResponseWriter, r *http.Request) {
 				return osquery.ErrInput
 			}
 		}
-		results := make([]any, 0, len(body.Results))
-		for _, reported := range body.Results {
-			columns := make([]any, 0, len(reported.Columns))
-			for _, column := range reported.Columns {
-				columns = append(columns, column)
-			}
-			rows := make([]any, 0, len(reported.Rows))
-			for _, line := range reported.Rows {
-				cells := make([]any, 0, len(line))
-				for _, cell := range line {
-					cells = append(cells, cell)
-				}
-				rows = append(rows, cells)
-			}
-			entry := Object{"query_id": reported.QueryID, "state": reported.State,
-				"columns": columns, "rows": rows, "duration_ms": reported.DurationMS}
-			if reported.Reason != "" {
-				entry["reason"] = reported.Reason
-			}
-			results = append(results, entry)
-		}
-		state := "complete"
-		for _, reported := range body.Results {
-			if reported.State == "error" {
-				state = "partial"
-			}
-		}
-		run := NewObject(t.now, Object{
-			"schema_version": 1, "record_type": "osquery_run",
-			"pack_id": body.PackID, "pack_revision": Num(pack, "revision"),
-			"pack_hash": Str(pack, "definition_hash"),
-			"host_key":  body.HostKey, "hostname": body.Hostname, "platform": body.Platform,
-			"started_at": body.StartedAt, "finished_at": body.FinishedAt,
-			"queries": results, "state": state, "received_at": Stamp(t.now),
-			"reason": body.Reason, "submitted_by": p.ID,
-		})
-		if err = t.discoveryPut(r.Context(), "osquery_runs", run, 0); err != nil {
-			return err
-		}
-		if err = t.Audit(r.Context(), p.Name, "osquery_run.retained", Str(run, "id"), Object{"pack_id": body.PackID, "pack_revision": Num(pack, "revision"), "host_key": body.HostKey, "state": state, "finished_at": body.FinishedAt, "reason": body.Reason}); err != nil {
-			return err
-		}
-		if err = t.Change(r.Context(), "osquery_runs", Str(run, "id"), ""); err != nil {
+		run, err := t.osqueryStoreRun(r.Context(), pack, host, body, p.ID, nil)
+		if err != nil {
 			return err
 		}
 		if err = t.CacheMutation(r.Context(), p.ID, r.URL.Path, key, hash, Object{"id": run["id"]}); err != nil {
@@ -1173,4 +1144,90 @@ func (s *Server) osqueryHostState(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	respond(w, 200, out)
+}
+
+// osqueryStoreRun writes one run row from a validated proposal against the
+// stored pack revision. Both the operator route and the signed agent route use
+// it, so the two paths cannot drift in what they retain; extra records the
+// transport wants to keep (key id, sequence, envelope digest) go in provenance
+// and are stored beside the run rather than inside the declared answer fields.
+func (t *Tx) osqueryStoreRun(ctx context.Context, pack, host Object, body osquery.RunProposal,
+	actor string, provenance Object) (Object, error) {
+	results := make([]any, 0, len(body.Results))
+	for _, reported := range body.Results {
+		columns := make([]any, 0, len(reported.Columns))
+		for _, column := range reported.Columns {
+			columns = append(columns, column)
+		}
+		rows := make([]any, 0, len(reported.Rows))
+		for _, line := range reported.Rows {
+			cells := make([]any, 0, len(line))
+			for _, cell := range line {
+				cells = append(cells, cell)
+			}
+			rows = append(rows, cells)
+		}
+		entry := Object{"query_id": reported.QueryID, "state": reported.State,
+			"columns": columns, "rows": rows, "duration_ms": reported.DurationMS}
+		if reported.Reason != "" {
+			entry["reason"] = reported.Reason
+		}
+		results = append(results, entry)
+	}
+	state := "complete"
+	for _, reported := range body.Results {
+		if reported.State == "error" {
+			state = "partial"
+		}
+	}
+	run := NewObject(t.now, Object{
+		"schema_version": 1, "record_type": "osquery_run",
+		"pack_id": body.PackID, "pack_revision": Num(pack, "revision"),
+		"pack_hash": Str(pack, "definition_hash"),
+		"host_key":  body.HostKey, "hostname": body.Hostname, "platform": body.Platform,
+		"started_at": body.StartedAt, "finished_at": body.FinishedAt,
+		"queries": results, "state": state, "received_at": Stamp(t.now),
+		"reason": body.Reason, "submitted_by": actor,
+	})
+	if provenance != nil {
+		run["provenance"] = provenance
+	}
+	if err := t.discoveryPut(ctx, "osquery_runs", run, 0); err != nil {
+		return nil, err
+	}
+	if err := t.Audit(ctx, actor, "osquery_run.retained", Str(run, "id"), Object{
+		"pack_id": body.PackID, "pack_revision": Num(pack, "revision"),
+		"host_key": body.HostKey, "state": state, "finished_at": body.FinishedAt,
+		"reason": body.Reason}); err != nil {
+		return nil, err
+	}
+	if err := t.Change(ctx, "osquery_runs", Str(run, "id"), ""); err != nil {
+		return nil, err
+	}
+	return run, nil
+}
+
+// osqueryDeclared rebuilds the declared question set from a stored revision.
+func osqueryDeclared(pack Object) (osquery.Queries, error) {
+	var raw []any
+	if err := json.Unmarshal([]byte(Marshal(pack["queries"])), &raw); err != nil {
+		return osquery.Queries{}, osquery.ErrInput
+	}
+	return osquery.QueriesFrom(raw)
+}
+
+// decodeBytes decodes one exact JSON document from bytes, rejecting trailing
+// data. The agent payload is already signature-checked, but it still has to be
+// exactly one value or the server would be guessing which part was signed.
+func decodeBytes(raw []byte, out any) error {
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(out); err != nil {
+		return err
+	}
+	var trailing any
+	if err := decoder.Decode(&trailing); err != io.EOF {
+		return osquery.ErrInput
+	}
+	return nil
 }

@@ -145,8 +145,58 @@ IMPLEMENTED; collection from a real host is not.
   unresolved refs), full regression unchanged apart from four known
   environmental failures that fail identically on the base commit.
 
-Still open for TEL-023: the agent and its TLS/CA enrollment transport,
-scheduled execution and installed evidence with real hosts.
+### TEL-023 M3 — signed agent transport (17 November 2026)
+
+An enrolled host can now prove a submission is its own. IMPLEMENTED is the
+transport and its governance; the agent binary and scheduled execution are not.
+
+- **Signature scope.** The Ed25519 signature covers the host, key id, pack id,
+  pack revision, pack hash, sequence, nonce, `issued_at`, `expires_at` and the
+  payload digest — every field the server acts on. A payload-only signature
+  would let a captured capture be re-targeted at a different host or revision.
+- **Message encoding.** The signing input is length-prefixed and NUL-separated,
+  not JSON, because JSON has many encodings for one value and a signature over
+  an ambiguous encoding is a signature over nothing in particular.
+- **Replay.** Sequence must be exactly the next one and the nonce must be
+  unused installation-wide. A gap is **refused**, not skipped: if 3 arrives
+  after 1, then 2 was lost and accepting 3 would erase the collection gap. This
+  is enforced in the endpoint as well as in `agentproof.Accept`, because `Verify`
+  alone only demands `sequence > last`.
+- **Time.** `expires_at` is a hard bound and a future-dated envelope is refused;
+  a clock the server has not reached cannot bound anything.
+- **Key governance.** Only the public half is stored, with its fingerprint. One
+  public key authorizes exactly one host and one key id, across every state, so a
+  retired key cannot be re-enrolled for a second host. Retirement is terminal and
+  a retired key refuses in-flight submissions on arrival. Rotating means enrolling
+  a new key id, which starts its own sequence at 1. A key never creates a host,
+  and a revoked host cannot submit through a key that outlived it.
+- **Authority split.** The operator route still exists and answers "may this
+  person record a run for this host". The agent routes answer "are these exact
+  bytes really from this host, in this order, exactly once" and are usable only
+  by the holder of the private key.
+- **Schema 41** adds `osquery_agent_keys` and `osquery_agent_receipts`. Keys are
+  immutable in identity and public bytes, undeletable, and one key id cannot be
+  rebound to different bytes. Receipts are append-only with unique
+  `(host, key, sequence)` and unique `(workspace, nonce)`, so replay protection
+  is a database guarantee and not a per-process memory. A receipt names the exact
+  envelope digest and the run it produced.
+- **Routes.** `POST /osquery/agent/keys`,
+  `POST /osquery/agent/keys/{id}/retire`, `GET`/`POST
+  /osquery/agent/submissions`.
+- **Defect found and fixed while testing:** the endpoint initially checked only
+  `sequence > last`, so sequence 3 was accepted after 1 and the gap vanished.
+  Contiguity is now enforced before the run is stored.
+- Verification: `agentproof` 6/6 (tamper per field, forgery, retargeting,
+  replay, gap, expiry, future clock, retirement, encoding ambiguity), platform
+  agent workflow 1/1 covering enrol/reuse/ghost/retired/rotated/revoked and a
+  real gap, migration chain applied live through 41 on PostgreSQL 17.11, eleven
+  fence behaviours confirmed against real PostgreSQL, contract regenerated
+  (282 schemas / 233 paths / 268 operations, no unresolved refs).
+
+Nothing here encrypts anything: a signature proves authorship, not secrecy, so
+transport confidentiality is still TLS and this layer adds no confidentiality
+claim of its own. Still open for TEL-023: the agent binary, scheduled execution
+and installed evidence with real hosts.
 
 ### TEL-024 M1 — sensor governance and run receipts (17 November 2026)
 
