@@ -349,5 +349,43 @@ refusals all confirmed), migration chain through 42 on PostgreSQL 17.11, and the
 contract regenerated to 287 schemas / 236 paths / 273 operations with no
 unresolved references.
 
-Still open for TEL-024: a sensor-side capture agent for a live Zeek deployment,
-cross-sensor correlation, and installed sensor evidence from a real sensor.
+#### Cross-sensor correlation (TEL-024 M4, 17 November 2026)
+
+Two sensors seeing the same connection is a *sighting*, not a duplication and not
+proof of anything. Correlation exists to say precisely how many independent
+sensors observed one flow, and to stay silent about everything else:
+
+- **A UID is not a flow.** Zeek assigns a UID per analysis run, so the same
+  connection carries different UIDs on different sensors and reuses them on a
+  replay. Flows are grouped by five-tuple; sightings are named by their
+  namespaced keys, and a bare UID never identifies a flow.
+- **Overlap is not confirmation.** A sensor that dropped packets may miss a flow
+  another sensor saw, and a sensor that saw nothing is not evidence of absence.
+  Coverage is the list of who actually contributed; the unobserved part of a
+  window stays unobserved.
+- **A one-sensor sighting is one sighting.** It is reported as such, not promoted
+  to "correlated" and not suppressed. An empty window is an empty answer, never
+  coverage of zero traffic.
+- **Disagreement is surfaced, not resolved.** If one sensor saw a flow close and
+  another's run ended while it was open, the flow is `conflicted` and the open
+  count is reported. The platform does not pick a winner.
+- **Known-incomplete evidence is excluded.** A truncated observation is dropped
+  from correlation because it would understate how many sensors saw a flow, and
+  every exclusion is named with a reason rather than silently dropped.
+- **Cross-deployment matches are flagged.** Two segments are not guaranteed to
+  share a clock or a vantage point, so an answer spanning deployments says so.
+
+Routes: `GET /zeek/correlation` over retained evidence only, optionally narrowed
+by deployment and an overlapping capture window. A half-specified or backwards
+window is refused rather than guessed. Schema 42 is unchanged: correlation reads
+retained observations and stores nothing new, so it cannot become a second source
+of truth.
+
+Verification: `zeekintel` 16/16 (five correlation cases: sensors-not-UIDs,
+unresolved disagreement, solo sightings kept visible, exclusion rather than
+guessing, cross-deployment coverage), platform correlation 2/2 including two real
+sensors' retained evidence and a truncated observation contributing nothing, and
+the contract at 289 schemas / 237 paths / 274 operations with no unresolved refs.
+
+Still open for TEL-024: a sensor-side capture agent for a live Zeek deployment
+and installed sensor evidence from a real sensor.

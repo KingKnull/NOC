@@ -28,6 +28,7 @@ import (
 	"net/http"
 	"sort"
 	"strings"
+	"time"
 
 	"noc.local/platform/internal/agentproof"
 	"noc.local/platform/internal/zeekintel"
@@ -563,4 +564,124 @@ func (t *Tx) zeekLastSequence(ctx context.Context, sensorKey, keyID string) int6
 		}
 	}
 	return last
+}
+
+// zeekCorrelation answers what the platform actually observed, across the
+// sensors that reported, for one deployment and capture window.
+//
+// It is a read over retained evidence only. It never widens a window, never
+// assumes a sensor saw what it did not report, and returns every sighting it had
+// to exclude with a reason rather than silently dropping it.
+func (s *Server) zeekCorrelation(w http.ResponseWriter, r *http.Request) {
+	p, m, ok := s.scope(w, r, "read")
+	if !ok {
+		return
+	}
+	query := r.URL.Query()
+	deployment := query.Get("deployment")
+	from := query.Get("window_from")
+	to := query.Get("window_to")
+	if from != "" || to != "" {
+		// A partial window would silently correlate a different question than the
+		// one asked, so both bounds are required together or neither is used.
+		if from == "" || to == "" {
+			zeekFailure(w, zeekintel.ErrInput)
+			return
+		}
+		fromAt, fromErr := time.Parse(time.RFC3339, from)
+		toAt, toErr := time.Parse(time.RFC3339, to)
+		if fromErr != nil || toErr != nil || !toAt.After(fromAt) || toAt.Sub(fromAt) > zeekintel.MaxWindow {
+			zeekFailure(w, zeekintel.ErrInput)
+			return
+		}
+	}
+	var result zeekintel.Correlation
+	err := s.Store.With(r.Context(), m.ID, func(t *Tx) error {
+		if _, err := t.discoveryAuthority(r.Context(), p, nil, "read"); err != nil {
+			return err
+		}
+		runs, err := t.discoveryRows(r.Context(), "zeek_runs")
+		if err != nil {
+			return err
+		}
+		// Only runs inside the requested window and deployment contribute, so a
+		// correlation cannot quietly include evidence from a different segment or
+		// a different hour.
+		// Deployment is a property of the run, never of an observation: an
+		// observation row carries no deployment of its own, so reading it from
+		// there would silently produce empty deployments and exclude everything.
+		eligible := map[string]string{}
+		for _, run := range runs {
+			if deployment != "" && Str(run, "deployment") != deployment {
+				continue
+			}
+			if from != "" {
+				// A run must overlap the requested window: entirely outside it, the
+				// run describes a different observation period.
+				if Str(run, "window_to") <= from || Str(run, "window_from") >= to {
+					continue
+				}
+			}
+			eligible[Str(run, "sensor_key")+"/"+Str(run, "run_key")] = Str(run, "deployment")
+		}
+		observations, err := t.discoveryRows(r.Context(), "zeek_observations")
+		if err != nil {
+			return err
+		}
+		sightings := []zeekintel.Sighting{}
+		for _, row := range observations {
+			name := Str(row, "sensor_key") + "/" + Str(row, "run_key")
+			runDeployment, eligibleRun := eligible[name]
+			if !eligibleRun {
+				continue
+			}
+			observation := zeekObservationPublic(row)
+			// A truncated observation is excluded rather than correlated: its
+			// session list is known to be incomplete, so counting it would
+			// understate how many sensors saw a flow.
+			if observation.Truncated {
+				continue
+			}
+			seen := map[string]zeekintel.Session{}
+			order := []string{}
+			for _, session := range observation.Sessions {
+				if _, ok := seen[session.UID]; !ok {
+					order = append(order, session.UID)
+				}
+				// The last report of a UID inside one observation wins; an epoch is
+				// a statement at one moment, so the later entry is the later view.
+				seen[session.UID] = session
+			}
+			for _, uid := range order {
+				session := seen[uid]
+				sightings = append(sightings, zeekintel.Sighting{
+					Deployment: runDeployment, SensorKey: observation.SensorKey,
+					RunKey: observation.RunKey, UID: session.UID, Origin: session.Origin,
+					Respond: session.Respond, Service: session.Service,
+					WindowFrom: observation.WindowFrom, WindowTo: observation.WindowTo,
+					State: session.State,
+				})
+			}
+		}
+		result = zeekintel.Correlate(sightings)
+		return nil
+	})
+	if err != nil {
+		zeekTransportFailure(w, err)
+		return
+	}
+	respond(w, 200, Object{
+		"deployment": result.Deployments, "sensors": anySlice(result.Sensors),
+		"flows": result.Flows, "multi_sensor": result.MultiSensor,
+		"single_sensor": result.SingleSensor, "cross_deployment": result.CrossDeployment,
+		"excluded": result.Excluded,
+	})
+}
+
+func anySlice(values []string) []any {
+	out := make([]any, 0, len(values))
+	for _, value := range values {
+		out = append(out, value)
+	}
+	return out
 }

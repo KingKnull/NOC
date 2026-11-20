@@ -54,6 +54,7 @@ func (s *Server) registerZeekRoutes() {
 	s.mux.HandleFunc("POST /api/v1/workspaces/{ws}/zeek/runs/{id}/observations", s.zeekObservationCreate)
 	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/zeek/runs/{id}/observations", s.zeekRunObservationsGet)
 	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/zeek/runs/{id}/projection", s.zeekRunProjection)
+	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/zeek/correlation", s.zeekCorrelation)
 	s.registerZeekTransportRoutes()
 }
 

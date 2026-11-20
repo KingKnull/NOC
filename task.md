@@ -1,5 +1,16 @@
 # AETHER ATLAS — project task status
 
+## TEL-024 M4 — cross-sensor correlation — 17 November 2026
+
+| Field | Current record |
+| --- | --- |
+| Implementation | `IMPLEMENTED` — `zeekintel.Correlate` and `GET /zeek/correlation` over retained observations, optionally narrowed by deployment and an overlapping capture window; schema unchanged, because correlation reads retained evidence and stores nothing new. Flows are grouped by **five-tuple, never a bare Zeek UID**, and each sighting is named by its namespaced key. Every flow states `sensor_count` and `sighting_count` separately, so a one-sensor flow stays visible and is never promoted or suppressed; a closure disagreement is `conflicted` with an open count rather than resolved; truncated observations are excluded because an incomplete session list would understate how many sensors saw a flow; every unusable sighting is listed with a reason; cross-deployment answers are flagged; an empty window is an empty answer, never coverage of zero traffic. |
+| Verification | `PASSED` for `go test ./internal/zeekintel/` (16/16, five new correlation cases), `go test ./internal/platform/ -run ZeekCorrelation` (2/2 over two real sensors' retained evidence plus a truncated observation contributing nothing), `scripts/generate-openapi.py --check` (289 schemas / 237 paths / 274 operations, 0 unresolved refs), and the full `go test ./...` at 29 packages ok. `PARTIAL` overall: the same four pre-existing environmental sentinel/superuser-lab admission failures reproduce on the base commit |
+| Qualification | `UNQUALIFIED` — no sensor-side capture agent for a live Zeek deployment and no installed sensor evidence. Correlation is a statement about what was observed by whom; it never asserts that a flow absent from every observation did not happen |
+| Blocker | `NONE` for cross-sensor correlation; the sensor-side capture agent remains open |
+| Evidence | [ADR-045](docs/decisions/OSQUERY_ZEEK_SCOPE.md), [Build status](docs/BUILD_STATUS.md), `backend/internal/zeekintel/correlation.go`, `backend/internal/zeekintel/correlation_test.go`, `backend/internal/platform/zeek_transport.go`, `scripts/zeek_openapi.py` |
+| Next action | Build the sensor-side capture agent (live Zeek log/session reading with deployment pinning), then installed sensor evidence; TEL-024 stays **partial** until a real sensor delivers a capture |
+
 ## TEL-024 M3 (transport) — signed sensor enrollment and capture submission — 17 November 2026
 
 | Field | Current record |
