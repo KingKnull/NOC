@@ -66,9 +66,28 @@ revision.
 The private key file holds the Ed25519 seed (base64) or a full base64 private
 key. Anything else — including a truncated key — is refused, never padded.
 
+## Installing
+
+```bash
+make agent AGENT_VERSION=0.1.0          # -> bin/noc-osquery-agent, version stamped
+./bin/noc-osquery-agent version         # answers "which agent is on this host"
+```
+
+On the host, install the binary at `/usr/lib/aether-osquery-agent/`, the
+configuration at `/etc/aether-osquery-agent/agent.json`, and the unit
+`deployment/noc-osquery-agent.service`. The unit runs unprivileged with an empty
+capability set: the governed tables need no privileges, and an agent holding
+root could run statements its revision never reviewed. `UMask=0077` and
+`StateDirectoryMode=0700` keep the key owner-only, and `Restart=on-failure` is
+deliberate — the agent exits non-zero rather than dropping a capture, so a
+transient transport failure must not become an unnoted gap.
+
 ## Enrolling a host
 
 ```bash
+# 0. On the host: create the key. Only the printed public key leaves the host.
+./noc-osquery-agent generate-key --out /etc/aether-osquery-agent/agent.key
+
 # 1. Enroll the host (operator, engineer session).
 curl -X POST "$NOC/api/v1/workspaces/$WS/osquery/hosts" \
   -H 'Content-Type: application/json' -H "X-CSRF-Token: $CSRF" -b "$COOKIE" \
@@ -89,6 +108,7 @@ retirement is terminal.
 | Command | What it does |
 | --- | --- |
 | `version` | Machine-readable build identity |
+| `generate-key --out F` | Writes a fresh Ed25519 key (mode `0600`) and prints **only** the public half to enroll. Refuses to overwrite: replacing a key in place would orphan the old sequence, so a lost key means enrolling a new key id |
 | `check-config --config F` | Validates the configuration and prints what it will run. Reads no host state |
 | `capture --config F` | Runs the revision and prints the capture as JSON. Submits nothing |
 | `submit --config F --sequence N` | One capture, sealed and submitted |

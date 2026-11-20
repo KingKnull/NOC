@@ -1,11 +1,14 @@
 package main
 
 import (
+	"bytes"
 	"crypto/ed25519"
 	"crypto/rand"
 	"encoding/base64"
+	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -54,5 +57,58 @@ func TestLoadKeyRefusesLooseFilesAndWrongSizes(t *testing.T) {
 	}
 	if _, err := loadKey(junk); err == nil {
 		t.Fatal("a non-base64 key file must be refused")
+	}
+}
+
+func TestGenerateKeyWritesOnceAndPrintsOnlyThePublicHalf(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "agent.key")
+	var out, diagnostics bytes.Buffer
+	if code := run([]string{"generate-key", "--out", path}, &out, &diagnostics); code != 0 {
+		t.Fatalf("generate-key must succeed: %d %s", code, diagnostics.String())
+	}
+	// The printed record is what an operator enrolls: a public key and nothing
+	// secret. The private key must never appear on stdout or stderr.
+	var printed map[string]any
+	if err := json.Unmarshal(out.Bytes(), &printed); err != nil {
+		t.Fatal(err)
+	}
+	publicText, _ := printed["public_key"].(string)
+	if publicText == "" || printed["algorithm"] != "ed25519" {
+		t.Fatalf("generated record: %v", printed)
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Mode().Perm() != 0o600 {
+		t.Fatalf("a private key must be owner-only: %v", info.Mode().Perm())
+	}
+	secret, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(out.String(), strings.TrimSpace(string(secret))) ||
+		strings.Contains(diagnostics.String(), strings.TrimSpace(string(secret))) {
+		t.Fatal("the private key must never be printed")
+	}
+	// The file loads back as the same key whose public half was printed.
+	loaded, err := loadKey(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if base64.StdEncoding.EncodeToString(loaded.Public().(ed25519.PublicKey)) != publicText {
+		t.Fatal("the printed public key must match the written private key")
+	}
+	// A second run refuses: replacing a key in place would orphan the old
+	// sequence, and an operator who lost the file must enroll a new key id.
+	out.Reset()
+	diagnostics.Reset()
+	if code := run([]string{"generate-key", "--out", path}, &out, &diagnostics); code != 1 {
+		t.Fatal("generate-key must refuse to overwrite an existing key")
+	}
+	out.Reset()
+	if code := run([]string{"generate-key"}, &out, &diagnostics); code != 2 {
+		t.Fatal("generate-key without --out must be a usage error")
 	}
 }
