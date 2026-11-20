@@ -1,5 +1,12 @@
 # AETHER ATLAS — project task status
 
+## Flow investigation — stable refresh and reading identity (NOC-11) — 20 November 2026
+
+- Implementation: `IMPLEMENTED` — `frontend/src/FlowInvestigation.tsx` separates what a reading describes from why it is re-read. `flowReadIdentity` covers only base, authority, connector identity/version/site/definition and the applied query; the 30-second poll, manual refresh and workspace recheck vary a separate attempt value. Evidence already on screen therefore stays mounted and open receipt disclosures keep their position across a poll instead of being torn down on every cycle. `flowReadStatus` discriminates first read, in-place refresh, current, stale and unavailable: a retained reading is labelled as the last successful one and explicitly not current after a failed refresh, and a failure with no evidence reports unavailability rather than implying an empty estate. Evidence is still dropped whenever identity changes, so denial or scope change never restores a prior reading. No API, schema, auth or response-validation change.
+- Verification: `PASSED` for component/unit and build scope — `npm --prefix frontend test` 302 passed, zero skipped (two new cases in `frontend/tests/flow-investigation.test.mjs`); TypeScript check and Vite production build passed; integration suite 450 tests OK (185 skipped). Mutation-checked: folding the attempt back into identity, or reporting a failed refresh as current, each fails a new case.
+- Qualification: `UNQUALIFIED` — no browser case was executed: Playwright's browser download is blocked here (`cdn.playwright.dev`). Not installed telemetry, a live slow-link poll, or operator acceptance. Disclosure position is reasoned from React identity, not observed in Chromium.
+- Blocker: `NONE` for source delivery; browser observation needs a runner with browser access.
+- Next: NOC-12, distinguish failed resource reads from empty and perpetual-reading states.
 ## Queue-first operational layout (NOC-08) — 20 November 2026
 
 - Implementation: `IMPLEMENTED` — `frontend/src/App.tsx`, `QueueSummary.tsx` and `console-usability.css` put the scoped summary, queue filters/search and actionable rows before supporting panels and preferences. Existing deadlines, summary provenance, rule evidence and management actions remain available. Log panel spacing follows the density preference.
