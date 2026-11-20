@@ -34,7 +34,7 @@ const (
 )
 
 func zeekFailure(w http.ResponseWriter, err error) {
-	if err == zeekintel.ErrInput || err == errSNMPInput {
+	if err == zeekintel.ErrInput || err == zeekintel.ErrIncremental || err == errSNMPInput {
 		problem(w, 400, "invalid_zeek_sensor_evidence", "The submitted Zeek sensor evidence is not an interpretable bounded shape.")
 		return
 	}
@@ -51,6 +51,9 @@ func (s *Server) registerZeekRoutes() {
 	s.mux.HandleFunc("POST /api/v1/workspaces/{ws}/zeek/runs", s.zeekRunCreate)
 	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/zeek/runs/{id}", s.zeekRunGet)
 	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/zeek/session-keys", s.zeekSessionKey)
+	s.mux.HandleFunc("POST /api/v1/workspaces/{ws}/zeek/runs/{id}/observations", s.zeekObservationCreate)
+	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/zeek/runs/{id}/observations", s.zeekRunObservationsGet)
+	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/zeek/runs/{id}/projection", s.zeekRunProjection)
 }
 
 // zeekSensorPublic adds coverage computed from the sensor's own receipts. A
@@ -615,4 +618,286 @@ func (t *Tx) zeekReceipts(ctx context.Context) ([]zeekintel.RunProposal, error) 
 		out = append(out, receipt)
 	}
 	return out, nil
+}
+
+// TEL-024 M2: periodic incremental in-progress observations (ADR-045).
+//
+//	/zeek/runs/{id}/observations  the ordered epoch stream of one run
+//	/zeek/runs/{id}/projection    the folded, refusal-carrying projection
+//
+// An observation is a statement about what the sensor had seen at one moment
+// inside an open window. Re-publishing a still-open session's cumulative
+// counters is folded as a delta, never as another session; a session missing
+// from a later observation is unreported, never closed.
+
+// zeekObservationPublic projects the stored record back into the domain type so
+// folding is done from evidence, not from a caller-supplied summary.
+func zeekObservationPublic(row Object) zeekintel.Observation {
+	observation := zeekintel.Observation{
+		SensorKey: Str(row, "sensor_key"), RunKey: Str(row, "run_key"),
+		Epoch: Num(row, "epoch"), State: Str(row, "state"),
+		ObservedAt: Str(row, "observed_at"), WindowFrom: Str(row, "window_from"),
+		WindowTo: Str(row, "window_to"), Truncated: row["truncated"] == true,
+		Reason: Str(row, "reason"),
+	}
+	if sessions, ok := row["sessions"].([]any); ok {
+		for _, raw := range sessions {
+			object, ok := raw.(map[string]any)
+			if !ok {
+				continue
+			}
+			session := Object(object)
+			observation.Sessions = append(observation.Sessions, zeekintel.Session{
+				UID: Str(session, "uid"), Origin: Str(session, "origin"), Respond: Str(session, "respond"),
+				Service: Str(session, "service"), State: Str(session, "state"),
+				Bytes: Num(session, "bytes"), Packets: Num(session, "packets"), Duration: Num(session, "duration_ms"),
+			})
+		}
+	}
+	return observation
+}
+
+// zeekRunObservations returns one run's epochs in order. It never mixes
+// sensors or runs, because an epoch only has meaning inside one run.
+func (t *Tx) zeekRunObservations(ctx context.Context, sensorKey, runKey string) ([]Object, error) {
+	rows, err := t.discoveryRows(ctx, "zeek_observations")
+	if err != nil {
+		return nil, err
+	}
+	out := []Object{}
+	for _, row := range rows {
+		if Str(row, "sensor_key") != sensorKey || Str(row, "run_key") != runKey {
+			continue
+		}
+		out = append(out, row)
+	}
+	sort.Slice(out, func(i, j int) bool { return Num(out[i], "epoch") < Num(out[j], "epoch") })
+	return out, nil
+}
+
+// zeekObservationCreate appends one immutable epoch to the stream of an
+// enrolled run. The run receipt must already exist, so an observation always
+// has a receipted capture window behind it, and the epoch is refused if it
+// would reorder or re-count history.
+func (s *Server) zeekObservationCreate(w http.ResponseWriter, r *http.Request) {
+	p, m, ok := s.scope(w, r, "engineer")
+	if !ok {
+		return
+	}
+	var body zeekintel.Observation
+	if err := decode(r, &body); err != nil {
+		zeekFailure(w, zeekintel.ErrIncremental)
+		return
+	}
+	key := r.Header.Get("Idempotency-Key")
+	if key == "" || len(key) > 128 {
+		zeekFailure(w, zeekintel.ErrIncremental)
+		return
+	}
+	hash := HashToken(string(Marshal(body)))
+	var result Object
+	err := s.Store.With(r.Context(), m.ID, func(t *Tx) error {
+		if _, err := t.discoveryAuthority(r.Context(), p, nil, "engineer"); err != nil {
+			return err
+		}
+		cached, found, err := t.CachedMutation(r.Context(), p.ID, r.URL.Path, key, hash)
+		if err != nil {
+			return err
+		}
+		if found {
+			stored, err := t.discoveryGet(r.Context(), "zeek_observations", Str(cached, "id"))
+			if err != nil {
+				return err
+			}
+			result = Clone(stored)
+			return nil
+		}
+		run, err := t.discoveryGet(r.Context(), "zeek_runs", r.PathValue("id"))
+		if err != nil {
+			return err
+		}
+		if Str(run, "sensor_key") != body.SensorKey || Str(run, "run_key") != body.RunKey {
+			// An epoch belongs to exactly one receipted run; a mismatch would
+			// attach observations to a capture that never produced them.
+			return zeekintel.ErrIncremental
+		}
+		// The observation must agree with the receipted window. A sensor cannot
+		// widen its own capture window by observing outside it.
+		if body.WindowFrom != Str(run, "window_from") || body.WindowTo != Str(run, "window_to") {
+			return zeekintel.ErrIncremental
+		}
+		// Retirement is terminal for the sensor's whole evidence stream: a
+		// receipt that predates the retirement does not keep it alive.
+		sensors, err := t.discoveryRows(r.Context(), "zeek_sensors")
+		if err != nil {
+			return err
+		}
+		enrolled := false
+		for _, candidate := range sensors {
+			if Str(candidate, "sensor_key") == body.SensorKey {
+				enrolled = Str(candidate, "state") == "enrolled"
+				break
+			}
+		}
+		if !enrolled {
+			return zeekintel.ErrIncremental
+		}
+		if body.Validate() != nil {
+			return zeekintel.ErrIncremental
+		}
+		stored, err := t.zeekRunObservations(r.Context(), body.SensorKey, body.RunKey)
+		if err != nil {
+			return err
+		}
+		if len(stored) >= zeekintel.MaxObservations {
+			return errSNMPBudget
+		}
+		finished := false
+		for _, existing := range stored {
+			if Num(existing, "epoch") == body.Epoch {
+				return zeekintel.ErrIncremental
+			}
+			if Str(existing, "state") == zeekintel.ObservedFinal {
+				finished = true
+			}
+		}
+		if finished {
+			return zeekintel.ErrIncremental
+		}
+		// The fold is the authority on ordering: replay the stream plus this
+		// epoch before retaining it, so an out-of-order or duplicate epoch is
+		// refused instead of corrupting the history.
+		proposed := make([]zeekintel.Observation, 0, len(stored)+1)
+		for _, existing := range stored {
+			proposed = append(proposed, zeekObservationPublic(existing))
+		}
+		proposed = append(proposed, body)
+		if _, err := zeekintel.Fold(proposed); err != nil {
+			return zeekintel.ErrIncremental
+		}
+		sessions := make([]any, 0, len(body.Sessions))
+		for _, session := range body.Sessions {
+			sessions = append(sessions, Object{"uid": session.UID, "origin": session.Origin,
+				"respond": session.Respond, "service": session.Service, "state": session.State,
+				"bytes": session.Bytes, "packets": session.Packets, "duration_ms": session.Duration})
+		}
+		observation := NewObject(t.now, Object{
+			"schema_version": 1, "record_type": "zeek_observation",
+			"sensor_key": body.SensorKey, "run_key": body.RunKey, "epoch": body.Epoch,
+			"state": body.State, "observed_at": body.ObservedAt,
+			"window_from": body.WindowFrom, "window_to": body.WindowTo,
+			"sessions": sessions, "truncated": body.Truncated,
+			"received_at": Stamp(t.now), "reason": body.Reason, "submitted_by": p.ID,
+		})
+		if err = t.discoveryPut(r.Context(), "zeek_observations", observation, 0); err != nil {
+			return err
+		}
+		if err = t.Audit(r.Context(), p.Name, "zeek_observation.retained", Str(observation, "id"),
+			Object{"sensor_key": body.SensorKey, "run_key": body.RunKey, "epoch": body.Epoch,
+				"state": body.State, "sessions": len(body.Sessions), "truncated": body.Truncated}); err != nil {
+			return err
+		}
+		if err = t.Change(r.Context(), "zeek_observations", Str(observation, "id"), ""); err != nil {
+			return err
+		}
+		if err = t.CacheMutation(r.Context(), p.ID, r.URL.Path, key, hash, Object{"id": observation["id"]}); err != nil {
+			return err
+		}
+		result = Clone(observation)
+		return nil
+	})
+	if err != nil {
+		zeekFailure(w, err)
+		return
+	}
+	respond(w, 201, result)
+}
+
+// zeekRunObservationsGet lists the retained epoch stream of one run.
+func (s *Server) zeekRunObservationsGet(w http.ResponseWriter, r *http.Request) {
+	p, m, ok := s.scope(w, r, "read")
+	if !ok {
+		return
+	}
+	var out Object
+	err := s.Store.With(r.Context(), m.ID, func(t *Tx) error {
+		if _, err := t.discoveryAuthority(r.Context(), p, nil, "read"); err != nil {
+			return err
+		}
+		run, err := t.discoveryGet(r.Context(), "zeek_runs", r.PathValue("id"))
+		if err != nil {
+			return err
+		}
+		rows, err := t.zeekRunObservations(r.Context(), Str(run, "sensor_key"), Str(run, "run_key"))
+		if err != nil {
+			return err
+		}
+		items := make([]any, 0, len(rows))
+		for _, row := range rows {
+			items = append(items, Clone(row))
+		}
+		out = Object{"workspace_id": t.WS, "run_id": Str(run, "id"),
+			"sensor_key": Str(run, "sensor_key"), "run_key": Str(run, "run_key"),
+			"items": items, "limit": zeekintel.MaxObservations,
+			"limitations": "Epochs are append-only and ordered by the sensor's epoch, never by a wall clock. Counters inside one epoch are cumulative for the session since it was first seen; a session missing from a later epoch is unreported, never closed."}
+		return nil
+	})
+	if err != nil {
+		zeekFailure(w, err)
+		return
+	}
+	respond(w, 200, out)
+}
+
+// zeekRunProjection folds a run's epoch stream. It reports exactly what it
+// could not account for: unreported sessions, continuity breaks and excluded
+// observations are named, and an in-progress run never reports an observed
+// window end.
+func (s *Server) zeekRunProjection(w http.ResponseWriter, r *http.Request) {
+	p, m, ok := s.scope(w, r, "read")
+	if !ok {
+		return
+	}
+	var out Object
+	err := s.Store.With(r.Context(), m.ID, func(t *Tx) error {
+		if _, err := t.discoveryAuthority(r.Context(), p, nil, "read"); err != nil {
+			return err
+		}
+		run, err := t.discoveryGet(r.Context(), "zeek_runs", r.PathValue("id"))
+		if err != nil {
+			return err
+		}
+		rows, err := t.zeekRunObservations(r.Context(), Str(run, "sensor_key"), Str(run, "run_key"))
+		if err != nil {
+			return err
+		}
+		if len(rows) == 0 {
+			// No observation is not an idle run: the capture may well have
+			// carried traffic nobody reported. Say unknown, never zero.
+			out = Object{"workspace_id": t.WS, "run_id": Str(run, "id"),
+				"sensor_key": Str(run, "sensor_key"), "run_key": Str(run, "run_key"),
+				"state": "unobserved", "epochs": 0, "distinct_sessions": nil,
+				"steps": []any{}, "missing_epochs": []any{},
+				"receipt_window_from": Str(run, "window_from"), "receipt_window_to": Str(run, "window_to"),
+				"limitations": "This run has no in-progress observation, so nothing is known about the sessions inside its capture window. That is unknown, not zero: an empty projection must never be read as an idle window."}
+			return nil
+		}
+		observations := make([]zeekintel.Observation, 0, len(rows))
+		for _, row := range rows {
+			observations = append(observations, zeekObservationPublic(row))
+		}
+		projection, err := zeekintel.Project(observations)
+		if err != nil {
+			return err
+		}
+		out = Object{"workspace_id": t.WS, "run_id": Str(run, "id"),
+			"receipt_state": Str(run, "state"), "receipt_window_from": Str(run, "window_from"),
+			"receipt_window_to": Str(run, "window_to"), "projection": projection}
+		return nil
+	})
+	if err != nil {
+		zeekFailure(w, err)
+		return
+	}
+	respond(w, 200, out)
 }

@@ -1,5 +1,16 @@
 # AETHER ATLAS — project task status
 
+## TEL-024 M2 — periodic incremental in-progress Zeek observations — 17 November 2026
+
+| Field | Current record |
+| --- | --- |
+| Implementation | `IMPLEMENTED` — schema 40 append-only `zeek_observations` (`live`/`final` epoch per sensor+run, epoch-ordered, immutable, undeletable) with fences refusing duplicate epochs, live-after-final, a second final and a final at/below an existing epoch; `POST`/`GET /api/v1/workspaces/{ws}/zeek/runs/{id}/observations` and `GET .../runs/{id}/projection`; `Zeekintel.Fold`/`Project` counting a re-reported open session once via cumulative deltas, naming continuity breaks per key, reading omission as `unreported` rather than closure, excluding truncated observations, withholding an observed window end while `in_progress` and reporting an unobserved run as `unobserved` with a null session count. Epochs must match the receipt's sensor/run/window and the sensor must still be enrolled. |
+| Verification | `PASSED` for `go test ./internal/zeekintel/` (11/11, five new fold/projection tests), `go test ./internal/platform/ -run Zeek` (2/2 over a three-epoch open window with cumulative re-sighting, omission and final close), live migration chain through 40 on PostgreSQL 17.11, eight fence behaviours confirmed against real PostgreSQL, `gofmt`/`go vet`, and `python3 scripts/generate-openapi.py --check` (277 schemas / 230 paths / 262 operations, 0 unresolved refs). `PARTIAL` overall: the same four pre-existing environmental failures (`sentinel` same-second mtime cases, two live-PostgreSQL installation tests) reproduce on base `8c1fad4` |
+| Qualification | `UNQUALIFIED` — no live sensor capture, enrollment transport, cross-sensor correlation or installed sensor evidence. An observation is what a sensor had seen at one moment, never a ledger of traffic; an omission is a collection gap, never a closure; no epoch proves a capture gap was free of traffic |
+| Blocker | `NONE` for the observation stream, fold and projection semantics; live capture and transport remain open |
+| Evidence | [ADR-045](docs/decisions/OSQUERY_ZEEK_SCOPE.md), [Build status](docs/BUILD_STATUS.md), `backend/internal/zeekintel/incremental.go`, `backend/internal/zeekintel/zeek_incremental_test.go`, `backend/db/migrations/040_zeek_observations.sql`, `backend/internal/platform/zeek.go`, `scripts/zeek_openapi.py` |
+| Next action | Implement live Zeek sensor capture and its enrollment transport, then cross-sensor correlation and installed sensor evidence; TEL-024 stays **partial** until a real sensor delivers a capture |
+
 ## TEL-023 M2 — osquery differential/removal semantics & host-state projection — 17 November 2026
 
 | Field | Current record |
@@ -2780,6 +2791,26 @@ collector configurations were not changed. AI features remain retired by ADR-011
   ten `/osquery` routes, contract 269 schemas/228 paths/261 operations.
   Remaining for TEL-023: agent + TLS/CA transport, scheduled execution and
   installed host evidence.
+- TEL-024 M2 (17 November 2026): periodic incremental in-progress
+  observations IMPLEMENTED. Schema 40 adds append-only `zeek_observations`
+  (`live`/`final` epoch per sensor+run, ordered by the sensor's epoch and never
+  a wall clock, immutable; fences refuse duplicate epochs, live-after-final, a
+  second final and a final at or below an existing epoch). Three routes:
+  `POST`/`GET /zeek/runs/{id}/observations` and `GET /zeek/runs/{id}/projection`;
+  an epoch must match its receipt's sensor/run/window and the sensor must still
+  be enrolled, so retirement is terminal for the stream. The fold counts a
+  re-reported open session once via cumulative deltas (three reports summing to
+  1150/12 honestly total 750/10), names continuity breaks per key without
+  summing across them, reads omission as `unreported` rather than closure
+  (counting unreported sessions and sightings separately), excludes truncated
+  observations, withholds an observed window end while `in_progress` and
+  reports an unobserved run as `unobserved` with a null session count. Found
+  and fixed a real defect by probing PostgreSQL 17.11: a `STORED` generated
+  column is NULL inside a `BEFORE INSERT` trigger, so a fence reading
+  `NEW.epoch` allowed an out-of-order final epoch. zeekintel 11/11, platform
+  Zeek workflow 2/2, live migration chain 40, eight fence behaviours, contract
+  277 schemas/230 paths. Remaining for TEL-024: live capture, enrollment
+  transport, cross-sensor correlation and installed evidence.
   Remaining: live capture/transport, periodic in-progress observations,
   cross-sensor correlation, installed evidence.
 - Next action: dependency discovery and estate qualification, then the

@@ -180,6 +180,48 @@ IMPLEMENTED as the governance and accounting layer; live capture is not.
   confirmed against real PostgreSQL, contract regenerated (266 schemas / 227
   paths, 260 unique operations, no unresolved refs).
 
+### TEL-024 M2 — periodic incremental in-progress observations (17 November 2026)
+
+A long capture publishes while its window is still open. That creates exactly
+two ways to be dishonest, and both are refused in code.
+
+- **Re-publishing an open session is not a new session.** Counters inside one
+  observation are cumulative for the session since it was first seen, so a
+  re-sighting folds as a delta and the session is counted once. A decreasing
+  counter, a repeated `first`, a `terminal` with no prior sighting, and a
+  closed session that reappears are *continuity breaks*: named per key,
+  excluded from the fold, never summed across.
+- **Absence is not closure.** A session missing from a later observation is
+  `unreported` (a collection gap); only a `terminal` sighting inside the
+  observed window ends a session. The projection reports unreported sessions
+  and unreported sightings separately.
+- Observations are ordered by a sensor-assigned epoch, never by a wall clock,
+  which replays and buffered flushes reorder. A duplicate, gapped, out-of-order
+  or post-final epoch is refused at write time: the whole stream is folded
+  before an epoch is retained, and schema 40 fences repeat the rule at the
+  database.
+- Schema 40 adds `zeek_observations` (append-only `live`/`final` epochs,
+  unique per sensor and run, immutable, undeletable) and three routes:
+  `GET`/`POST /zeek/runs/{id}/observations` and
+  `GET /zeek/runs/{id}/projection`. An epoch must match its receipt's sensor
+  key, run key and exact capture window, and the sensor must still be enrolled
+  — retirement is terminal for the whole evidence stream, not just new
+  receipts.
+- A truncated observation is retained but excluded from every fold, because it
+  cannot prove which sessions it omitted. An `in_progress` run reports no
+  observed window end; a run with no observation is `unobserved` with a null
+  session count, never an idle window with zero sessions.
+- Defect found and fixed by probing this migration against PostgreSQL 17.11: a
+  `STORED` generated column is still NULL inside a `BEFORE INSERT` trigger, so
+  a fence reading `NEW.epoch` compared against NULL and silently allowed a
+  final epoch to precede an existing one. The fence now reads
+  `NEW.data->>'epoch'` and carries a comment saying why.
+- Verification: package 11/11 (five new fold/projection tests), platform
+  workflow 2/2 over a three-epoch open window with a cumulative re-sighting,
+  an omission and a final close, migration chain applied live through 40 on
+  PostgreSQL 17.11, eight fence behaviours confirmed against real PostgreSQL,
+  contract regenerated (277 schemas / 230 paths, 262 unique operations, no
+  unresolved refs).
+
 Still open for TEL-024: live sensor capture and enrollment transport,
-periodic in-progress session observations, cross-sensor correlation and
-installed sensor evidence.
+cross-sensor correlation and installed sensor evidence.

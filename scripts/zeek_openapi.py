@@ -147,6 +147,109 @@ def add_zeek_api(contract):
         "limitations": {"type": "string"},
     })
     schemas["ZeekReason"] = obj({"reason": text(4000)})
+    schemas["ZeekSession"] = obj({
+        "uid": text(200), "origin": text(200), "respond": text(200), "service": text(200),
+        "state": {"type": "string", "enum": ["first", "cumulative", "terminal"]},
+        "bytes": {"type": "integer", "minimum": 0},
+        "packets": {"type": "integer", "minimum": 0},
+        "duration_ms": {"type": "integer", "minimum": 0},
+    })
+    schemas["ZeekObservation"] = {
+        "type": "object",
+        "description": (
+            "One periodic in-progress statement for one receipted run. Counters inside an "
+            "observation are cumulative for the session since it was first seen, so a session "
+            "re-reported while still open is a delta, not a second session. Epochs order the "
+            "stream and are assigned by the sensor; a wall clock is never trusted for ordering. "
+            "A session missing from a later observation is unreported, never closed."
+        ),
+        "additionalProperties": False,
+        "required": ["id", "workspace_id", "version", "schema_version", "record_type", "sensor_key",
+                     "run_key", "epoch", "state", "observed_at", "window_from", "window_to",
+                     "sessions", "truncated", "received_at", "reason"],
+        "properties": {
+            "id": uuid, "workspace_id": uuid, "version": {"type": "integer", "minimum": 1},
+            "schema_version": {"const": 1}, "record_type": {"const": "zeek_observation"},
+            "sensor_key": sensor_key, "run_key": sensor_key,
+            "epoch": {"type": "integer", "minimum": 1, "maximum": 256},
+            "state": {"type": "string", "enum": ["live", "final"]},
+            "observed_at": {"type": "string"}, "window_from": {"type": "string"}, "window_to": {"type": "string"},
+            "sessions": {"type": "array", "maxItems": 2000, "items": ref("ZeekSession")},
+            "truncated": {"type": "boolean", "description": "The sensor withheld sessions it could not fit. A truncated observation is excluded from every fold, because it cannot prove which sessions it omitted."},
+            "received_at": {"type": "string"}, "reason": text(2000),
+        },
+    }
+    schemas["ZeekObservationProposal"] = obj({
+        "sensor_key": sensor_key, "run_key": sensor_key,
+        "epoch": {"type": "integer", "minimum": 1, "maximum": 256},
+        "state": {"type": "string", "enum": ["live", "final"]},
+        "observed_at": {"type": "string"}, "window_from": {"type": "string"}, "window_to": {"type": "string"},
+        "sessions": {"type": "array", "maxItems": 2000, "items": ref("ZeekSession")},
+        "truncated": {"type": "boolean"}, "reason": text(2000),
+    })
+    schemas["ZeekObservationList"] = obj({
+        "workspace_id": uuid, "run_id": uuid, "sensor_key": sensor_key, "run_key": sensor_key,
+        "items": {"type": "array", "items": ref("ZeekObservation")},
+        "limit": {"type": "integer"}, "limitations": {"type": "string"},
+    })
+    schemas["ZeekDelta"] = obj({
+        "uid": text(200), "state": {"type": "string", "enum": ["first", "cumulative", "terminal"]},
+        "bytes_delta": {"type": "integer"}, "packets_delta": {"type": "integer"},
+        "duration_ms": {"type": "integer"},
+    })
+    schemas["ZeekStep"] = obj({
+        "epoch": {"type": "integer"}, "state": {"type": "string"}, "observed_at": {"type": "string"},
+        "new_sessions": {"type": "integer"}, "continued_sessions": {"type": "integer"},
+        "closed_sessions": {"type": "integer"},
+        "bytes_delta": {"type": "integer"}, "packets_delta": {"type": "integer"},
+        "deltas": {"type": "array", "items": ref("ZeekDelta")},
+        "unreported": {"type": "array", "items": {"type": "string"},
+                       "description": "Sessions open before this observation that it did not mention. A collection gap, never a closure."},
+        "continuity_breaks": {"type": "array", "items": {"type": "string"},
+                              "description": "Keys whose counters or state cannot continue the previous sighting. Excluded from the fold, never summed across."},
+        "excluded": {"type": "string", "description": "Why this observation was not folded at all (e.g. truncated_observation)."},
+    })
+    schemas["ZeekProjection"] = {
+        "type": "object",
+        "description": (
+            "The folded in-progress view of one run. Only a final observation closes a run and "
+            "an observed window end is reported only when one was observed. Distinct sessions, "
+            "unreported sessions, unreported sightings, continuity breaks and excluded "
+            "observations are all named, and nothing here states that unobserved traffic did not "
+            "happen."
+        ),
+        "required": ["sensor_key", "run_key", "epochs", "state", "steps", "limitations"],
+        "properties": {
+            "sensor_key": sensor_key, "run_key": sensor_key,
+            "epochs": {"type": "integer"},
+            "state": {"type": "string", "enum": ["in_progress", "closed"],
+                      "description": "closed only when a final observation exists; never a statement about traffic outside the window."},
+            "window_from": {"type": "string"},
+            "window_to": {"type": "string", "description": "Empty while in_progress: an unobserved window end is not reported as observed."},
+            "latest_observed_at": {"type": "string"},
+            "distinct_sessions": {"type": "integer"},
+            "closed_sessions": {"type": "integer"}, "open_sessions": {"type": "integer"},
+            "unreported_sessions": {"type": "integer"},
+            "unreported_sightings": {"type": "integer"},
+            "continuity_breaks": {"type": "integer"}, "excluded_observations": {"type": "integer"},
+            "bytes_delta_total": {"type": "integer"}, "packets_delta_total": {"type": "integer"},
+            "steps": {"type": "array", "items": ref("ZeekStep")},
+            "missing_epochs": {"type": "array", "items": {"type": "integer"}},
+            "truncated": {"type": "boolean"}, "limitations": {"type": "string"},
+        },
+    }
+    schemas["ZeekRunProjection"] = obj({
+        "workspace_id": uuid, "run_id": uuid, "sensor_key": sensor_key, "run_key": sensor_key,
+        "receipt_state": {"type": "string"}, "receipt_window_from": {"type": "string"},
+        "receipt_window_to": {"type": "string"},
+        "projection": ref("ZeekProjection"),
+        "state": {"type": "string", "description": "unobserved when the run has no in-progress observation at all."},
+        "epochs": {"type": "integer"},
+        "distinct_sessions": {"type": "integer", "description": "null, never 0, when the run is unobserved."},
+        "steps": {"type": "array", "items": ref("ZeekStep")},
+        "missing_epochs": {"type": "array", "items": {"type": "integer"}},
+        "limitations": {"type": "string"},
+    })
 
     base = "/api/v1/workspaces/{ws}/zeek"
     paths[base + "/sensors"] = {
@@ -182,6 +285,19 @@ def add_zeek_api(contract):
     paths[base + "/runs/{id}"] = {
         "get": operation("getZeekRun", "One retained receipt",
             "Current read authority reads one immutable receipt verbatim.", identity, "ZeekRun"),
+    }
+    paths[base + "/runs/{id}/observations"] = {
+        "get": operation("listZeekObservations", "Ordered in-progress observation stream",
+            "Current read authority lists one run's retained epochs in epoch order, never in arrival order. Each epoch is immutable, one sensor cannot retain the same epoch twice, and counters inside an epoch are cumulative for the session since it was first seen. A session missing from a later epoch is unreported, never closed.",
+            identity, "ZeekObservationList"),
+        "post": operation("createZeekObservation", "Retain one incremental in-progress observation",
+            "Current engineer authority appends one immutable epoch to a receipted run. The observation must match the receipt's sensor key, run key and exact capture window, the sensor must still be enrolled, and the whole stream is folded before retention so a duplicate, gapped, out-of-order, post-final or continuity-breaking epoch is refused instead of stored. A truncated observation is retained but excluded from every fold. Required Idempotency-Key; replay returns the retained epoch.",
+            identity + [csrf, key], "ZeekObservation", "201"),
+    }
+    paths[base + "/runs/{id}/projection"] = {
+        "get": operation("getZeekRunProjection", "Folded in-progress projection",
+            "Current read authority folds the run's epochs into per-epoch deltas and an honest summary: distinct sessions counted once however often they were re-reported, closures only from terminal sightings, unreported sessions and unreported sightings counted separately, continuity breaks and excluded observations named, and no observed window end while the run is in_progress. A run with no observation is unobserved with a null session count, never an idle window with zero sessions.",
+            identity, "ZeekRunProjection"),
     }
     paths[base + "/session-keys"] = {
         "get": operation("getZeekSessionKey", "Namespaced Zeek session key",

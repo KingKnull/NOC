@@ -24902,6 +24902,175 @@
         }
       }
     },
+    "/api/v1/workspaces/{ws}/zeek/runs/{id}/observations": {
+      "get": {
+        "operationId": "listZeekObservations",
+        "summary": "Ordered in-progress observation stream",
+        "description": "Current read authority lists one run's retained epochs in epoch order, never in arrival order. Each epoch is immutable, one sensor cannot retain the same epoch twice, and counters inside an epoch are cumulative for the session since it was first seen. A session missing from a later epoch is unreported, never closed.",
+        "tags": [
+          "network-metadata"
+        ],
+        "parameters": [
+          {
+            "name": "ws",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Ordered in-progress observation stream",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ZeekObservationList"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        }
+      },
+      "post": {
+        "operationId": "createZeekObservation",
+        "summary": "Retain one incremental in-progress observation",
+        "description": "Current engineer authority appends one immutable epoch to a receipted run. The observation must match the receipt's sensor key, run key and exact capture window, the sensor must still be enrolled, and the whole stream is folded before retention so a duplicate, gapped, out-of-order, post-final or continuity-breaking epoch is refused instead of stored. A truncated observation is retained but excluded from every fold. Required Idempotency-Key; replay returns the retained epoch.",
+        "tags": [
+          "network-metadata"
+        ],
+        "parameters": [
+          {
+            "name": "ws",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Retain one incremental in-progress observation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ZeekObservation"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{ws}/zeek/runs/{id}/projection": {
+      "get": {
+        "operationId": "getZeekRunProjection",
+        "summary": "Folded in-progress projection",
+        "description": "Current read authority folds the run's epochs into per-epoch deltas and an honest summary: distinct sessions counted once however often they were re-reported, closures only from terminal sightings, unreported sessions and unreported sightings counted separately, continuity breaks and excluded observations named, and no observed window end while the run is in_progress. A run with no observation is unobserved with a null session count, never an idle window with zero sessions.",
+        "tags": [
+          "network-metadata"
+        ],
+        "parameters": [
+          {
+            "name": "ws",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Folded in-progress projection",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ZeekRunProjection"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        }
+      }
+    },
     "/api/v1/workspaces/{ws}/zeek/session-keys": {
       "get": {
         "operationId": "getZeekSessionKey",
@@ -39185,7 +39354,7 @@
             "format": "uuid"
           },
           "database_schema": {
-            "const": 39
+            "const": 40
           },
           "operation": {
             "enum": [
@@ -44497,6 +44666,525 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 4000
+          }
+        }
+      },
+      "ZeekSession": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "uid",
+          "origin",
+          "respond",
+          "service",
+          "state",
+          "bytes",
+          "packets",
+          "duration_ms"
+        ],
+        "properties": {
+          "uid": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "origin": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "respond": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "service": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "first",
+              "cumulative",
+              "terminal"
+            ]
+          },
+          "bytes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "packets": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "duration_ms": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "ZeekObservation": {
+        "type": "object",
+        "description": "One periodic in-progress statement for one receipted run. Counters inside an observation are cumulative for the session since it was first seen, so a session re-reported while still open is a delta, not a second session. Epochs order the stream and are assigned by the sensor; a wall clock is never trusted for ordering. A session missing from a later observation is unreported, never closed.",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "workspace_id",
+          "version",
+          "schema_version",
+          "record_type",
+          "sensor_key",
+          "run_key",
+          "epoch",
+          "state",
+          "observed_at",
+          "window_from",
+          "window_to",
+          "sessions",
+          "truncated",
+          "received_at",
+          "reason"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "workspace_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "schema_version": {
+            "const": 1
+          },
+          "record_type": {
+            "const": "zeek_observation"
+          },
+          "sensor_key": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_.:-]{1,120}$"
+          },
+          "run_key": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_.:-]{1,120}$"
+          },
+          "epoch": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 256
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "live",
+              "final"
+            ]
+          },
+          "observed_at": {
+            "type": "string"
+          },
+          "window_from": {
+            "type": "string"
+          },
+          "window_to": {
+            "type": "string"
+          },
+          "sessions": {
+            "type": "array",
+            "maxItems": 2000,
+            "items": {
+              "$ref": "#/components/schemas/ZeekSession"
+            }
+          },
+          "truncated": {
+            "type": "boolean",
+            "description": "The sensor withheld sessions it could not fit. A truncated observation is excluded from every fold, because it cannot prove which sessions it omitted."
+          },
+          "received_at": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          }
+        }
+      },
+      "ZeekObservationProposal": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "sensor_key",
+          "run_key",
+          "epoch",
+          "state",
+          "observed_at",
+          "window_from",
+          "window_to",
+          "sessions",
+          "truncated",
+          "reason"
+        ],
+        "properties": {
+          "sensor_key": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_.:-]{1,120}$"
+          },
+          "run_key": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_.:-]{1,120}$"
+          },
+          "epoch": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 256
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "live",
+              "final"
+            ]
+          },
+          "observed_at": {
+            "type": "string"
+          },
+          "window_from": {
+            "type": "string"
+          },
+          "window_to": {
+            "type": "string"
+          },
+          "sessions": {
+            "type": "array",
+            "maxItems": 2000,
+            "items": {
+              "$ref": "#/components/schemas/ZeekSession"
+            }
+          },
+          "truncated": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          }
+        }
+      },
+      "ZeekObservationList": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "workspace_id",
+          "run_id",
+          "sensor_key",
+          "run_key",
+          "items",
+          "limit",
+          "limitations"
+        ],
+        "properties": {
+          "workspace_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "run_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sensor_key": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_.:-]{1,120}$"
+          },
+          "run_key": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_.:-]{1,120}$"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ZeekObservation"
+            }
+          },
+          "limit": {
+            "type": "integer"
+          },
+          "limitations": {
+            "type": "string"
+          }
+        }
+      },
+      "ZeekDelta": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "uid",
+          "state",
+          "bytes_delta",
+          "packets_delta",
+          "duration_ms"
+        ],
+        "properties": {
+          "uid": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "first",
+              "cumulative",
+              "terminal"
+            ]
+          },
+          "bytes_delta": {
+            "type": "integer"
+          },
+          "packets_delta": {
+            "type": "integer"
+          },
+          "duration_ms": {
+            "type": "integer"
+          }
+        }
+      },
+      "ZeekStep": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "epoch",
+          "state",
+          "observed_at",
+          "new_sessions",
+          "continued_sessions",
+          "closed_sessions",
+          "bytes_delta",
+          "packets_delta",
+          "deltas",
+          "unreported",
+          "continuity_breaks",
+          "excluded"
+        ],
+        "properties": {
+          "epoch": {
+            "type": "integer"
+          },
+          "state": {
+            "type": "string"
+          },
+          "observed_at": {
+            "type": "string"
+          },
+          "new_sessions": {
+            "type": "integer"
+          },
+          "continued_sessions": {
+            "type": "integer"
+          },
+          "closed_sessions": {
+            "type": "integer"
+          },
+          "bytes_delta": {
+            "type": "integer"
+          },
+          "packets_delta": {
+            "type": "integer"
+          },
+          "deltas": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ZeekDelta"
+            }
+          },
+          "unreported": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Sessions open before this observation that it did not mention. A collection gap, never a closure."
+          },
+          "continuity_breaks": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Keys whose counters or state cannot continue the previous sighting. Excluded from the fold, never summed across."
+          },
+          "excluded": {
+            "type": "string",
+            "description": "Why this observation was not folded at all (e.g. truncated_observation)."
+          }
+        }
+      },
+      "ZeekProjection": {
+        "type": "object",
+        "description": "The folded in-progress view of one run. Only a final observation closes a run and an observed window end is reported only when one was observed. Distinct sessions, unreported sessions, unreported sightings, continuity breaks and excluded observations are all named, and nothing here states that unobserved traffic did not happen.",
+        "required": [
+          "sensor_key",
+          "run_key",
+          "epochs",
+          "state",
+          "steps",
+          "limitations"
+        ],
+        "properties": {
+          "sensor_key": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_.:-]{1,120}$"
+          },
+          "run_key": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_.:-]{1,120}$"
+          },
+          "epochs": {
+            "type": "integer"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "in_progress",
+              "closed"
+            ],
+            "description": "closed only when a final observation exists; never a statement about traffic outside the window."
+          },
+          "window_from": {
+            "type": "string"
+          },
+          "window_to": {
+            "type": "string",
+            "description": "Empty while in_progress: an unobserved window end is not reported as observed."
+          },
+          "latest_observed_at": {
+            "type": "string"
+          },
+          "distinct_sessions": {
+            "type": "integer"
+          },
+          "closed_sessions": {
+            "type": "integer"
+          },
+          "open_sessions": {
+            "type": "integer"
+          },
+          "unreported_sessions": {
+            "type": "integer"
+          },
+          "unreported_sightings": {
+            "type": "integer"
+          },
+          "continuity_breaks": {
+            "type": "integer"
+          },
+          "excluded_observations": {
+            "type": "integer"
+          },
+          "bytes_delta_total": {
+            "type": "integer"
+          },
+          "packets_delta_total": {
+            "type": "integer"
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ZeekStep"
+            }
+          },
+          "missing_epochs": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          },
+          "truncated": {
+            "type": "boolean"
+          },
+          "limitations": {
+            "type": "string"
+          }
+        }
+      },
+      "ZeekRunProjection": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "workspace_id",
+          "run_id",
+          "sensor_key",
+          "run_key",
+          "receipt_state",
+          "receipt_window_from",
+          "receipt_window_to",
+          "projection",
+          "state",
+          "epochs",
+          "distinct_sessions",
+          "steps",
+          "missing_epochs",
+          "limitations"
+        ],
+        "properties": {
+          "workspace_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "run_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sensor_key": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_.:-]{1,120}$"
+          },
+          "run_key": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_.:-]{1,120}$"
+          },
+          "receipt_state": {
+            "type": "string"
+          },
+          "receipt_window_from": {
+            "type": "string"
+          },
+          "receipt_window_to": {
+            "type": "string"
+          },
+          "projection": {
+            "$ref": "#/components/schemas/ZeekProjection"
+          },
+          "state": {
+            "type": "string",
+            "description": "unobserved when the run has no in-progress observation at all."
+          },
+          "epochs": {
+            "type": "integer"
+          },
+          "distinct_sessions": {
+            "type": "integer",
+            "description": "null, never 0, when the run is unobserved."
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ZeekStep"
+            }
+          },
+          "missing_epochs": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          },
+          "limitations": {
+            "type": "string"
           }
         }
       },
@@ -49879,7 +50567,8 @@
               36,
               37,
               38,
-              39
+              39,
+              40
             ]
           },
           "installation_id": {
@@ -50129,7 +50818,8 @@
               36,
               37,
               38,
-              39
+              39,
+              40
             ]
           },
           "installation_id": {
