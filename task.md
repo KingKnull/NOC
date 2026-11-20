@@ -19,6 +19,12 @@ The merged test subsequently passed once normally and three times under race det
 | Evidence | [Report](docs/reports/LOG-EXPLORER-REFINEMENT.md), [plan](docs/plans/LOG-EXPLORER-REFINEMENT.md), [final source/results/captures](artifacts/verification/log-explorer-20261120/summary.json); Node 24.16.0 / Chrome 157.0.8103.78 / disposable preview 9361. Shared changes and concurrent HEAD advancement preserved. No backend/schema/migration/dependency/deployment change. |
 | Next action | Independently review the refined explorer with representative permitted installed logs when authorized; unrelated roadmap work is not activated. |
 
+## TEL-021 — live store replay across restart — 20 November 2026
+
+`VERIFIED` at the single-node VictoriaMetrics import/export boundary with synthetic normalized points and the lab's 1ms deduplication setting. Three independent runs passed with no skips. After a graceful restart, a late sample and an exact replay were imported. Export returned exactly one logical sample at each expected millisecond and value, including a never-replayed baseline; a second restart preserved that result without further writes. This is not proof of physical deduplication, power-loss durability, or end-to-end Telegraf/API delivery.
+
+Reproduce: set `NOC_TEST_VM_REPLAY_BIN` to an absolute path to a trusted VictoriaMetrics executable, then run `python3 -m unittest discover -s tests/integration -p test_telemetry_store_replay_live.py -v`. The test creates its own loopback processes and temporary storage. Executed with v1.154.0 built from tagged vendored source using Go 1.27.2 (binary SHA-256 `85a5a770972afe0cc2c1a33a97fe37916f60d165c104e5f200f50eda239f2115`); not an installed release-image qualification. No product dependencies changed.
+
 ## TEL-021 follow-up — audit visibility — 20 November 2026
 
 The audit table now shows the recorded detector rejection reason and original sample timestamp separately from the audit record time. Only `condition.evidence_rejected` rows render these two fields; absent or malformed values do not fall back to the audit clock. This uses the existing workspace-authorized audit response, with no new read path or changes to detection state. TypeScript and all 294 frontend component tests passed (zero skips), including the new fixtures in `frontend/tests/metric-rejection-audit.test.mjs`. This verifies rendering, not installed browser acceptance or producer/store restart behavior; TEL-021 remains partial.
