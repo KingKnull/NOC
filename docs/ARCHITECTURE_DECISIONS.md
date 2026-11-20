@@ -575,3 +575,58 @@ reads. Old clients ignore additions; new clients show unknown for absent fields.
 No new endpoint/schema/store/dependency. Rollback restores the application version
 without data migration. [Plan](plans/COMMAND-CENTER-V2.md).
 
+
+## ADR-047 — statistical log anomaly detection without machine learning
+
+**Status:** accepted for implementation · 20 November 2026 · implements the
+requested Log Intelligence anomaly subsystem under the AI-free policy of
+[ADR-011](#adr-011--ai-free-product-and-principal-engineering-guidance). This is
+not production qualification.
+
+**Context:** the task specification asks for volume, frequency, novelty,
+statistical, behavioral and sequence anomaly detection, baseline learning,
+explainable risk scoring, cross-source correlation and an anomaly queue, and
+names Isolation Forest as an "optional advanced detector" (§7.5). ADR-011
+forbids machine learning in the product, including optional and local variants.
+The repository already stores normalized events in VictoriaLogs plus an
+encrypted journal, with PostgreSQL `log_records` as the operational metadata
+store; it has no ClickHouse.
+
+**Decision:** implement the anomaly subsystem with deterministic statistics
+only — median/MAD robust z-score, EWMA, CUSUM, template lifecycle comparison
+and configured ordered sequences — behind one `AnomalyDetector` interface in
+`backend/internal/logintel`. Do not implement Isolation Forest, an ML
+framework, model artifacts or any equivalent optional path; reject unknown
+detector types at the API boundary. Persist baselines, anomalies, template
+lifecycle, detector configuration and investigations as new `log_records`
+kinds (migration 043) under the existing RLS workspace boundary. Keep event
+evidence in VictoriaLogs and the journal, referenced by `event_id`; do not add
+a second analytic store. Bridge qualifying anomalies into the existing alert,
+notification, maintenance, audit and incident machinery rather than adding an
+alert system. Keep anomaly score, deviation, confidence, severity and security
+relevance as separate fields, and state explicitly that the score is a triage
+ranking and not a probability of compromise. Correlation requires shared asset,
+host, source or user identity in addition to temporal overlap.
+
+**Alternatives:** implementing Isolation Forest as an optional detector (rejected
+by ADR-011 and would create an unmaintainable second detection paradigm);
+adding ClickHouse for features and aggregates (rejected — duplicates the
+existing VictoriaLogs pipeline and adds unqualified infrastructure); computing
+statistics in the browser or in scheduled reports (rejected — no persistence,
+no audit, no baseline lifecycle); auto-retraining baselines from operator
+feedback (rejected — abnormal activity could silently poison the baseline).
+
+**Consequences:** the requested "advanced ML detector" remains intentionally
+absent and is documented as a policy deviation rather than an unfinished task.
+Statistical detection has known limits — no seasonality stratification for
+volume yet, lexical (not Drain3) template extraction, and single-node baseline
+state. Detectors default to disabled drafts; enabling, retraining and manual
+evaluation are audited and require administration or lead authority.
+
+**Verification:** [implementation and operations record](log-intelligence/ANOMALY_DETECTION.md),
+`backend/internal/logintel/anomaly_stats_test.go`,
+`backend/internal/logintel/anomaly_detectors_test.go`,
+`backend/internal/platform/logs_anomaly_test.go`, regenerated
+`api/openapi.json`. The Go toolchain is unavailable in the change environment,
+so `go build`/`go vet`/`go test` and live qualification remain open (see the
+record's known-limits section).

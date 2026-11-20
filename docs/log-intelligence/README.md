@@ -20,6 +20,11 @@ Core services are self-hosted. Production qualification remains open.
 | Audit/evidence | Existing audit ledger, offline key provisioning and recovery contracts | Receipt/audit metadata, protected snapshots, independent manifest verification |
 | Frontend | React/TypeScript/Vite and existing console components | Dashboard, explorer, sources, rules, saved searches and investigation controls |
 
+Anomaly detection (volume, frequency, novelty, statistical, behavioral,
+sequence) is implemented with deterministic statistics only; see
+[ANOMALY_DETECTION.md](ANOMALY_DETECTION.md) and ADR-047. Isolation Forest and
+all other ML paths are excluded by ADR-011.
+
 PostgreSQL migration **023** adds `log_records` and immutable
 `log_record_history`. The current central database compatibility contract is
 schema30 with the complete ordered migration ledger; see

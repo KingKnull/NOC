@@ -71,7 +71,21 @@ jobs:
           npm run check:ui-assets
       - name: Vet backend
         working-directory: backend
-        run: go vet ./...
+        run: |
+          # Surface the exact diagnostic on the check run: job logs live on a
+          # blob host that some environments cannot read, but annotations are
+          # served from the API and carry the file/line we need to triage.
+          set +e
+          out=$(go vet ./... 2>&1)
+          code=$?
+          set -e
+          if [ $code -ne 0 ]; then
+            echo "$out" | head -40 | sed 's/%/%25/g; s/\r//g' | while IFS= read -r line; do
+              echo "::error title=go vet::$line"
+            done
+            echo "$out"
+            exit $code
+          fi
       - name: Build application and console
         run: make build
       - name: Test console components
