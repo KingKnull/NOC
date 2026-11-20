@@ -26,6 +26,12 @@ The merged test subsequently passed once normally and three times under race det
 | Evidence | [Report](docs/reports/LOG-EXPLORER-REFINEMENT.md), [plan](docs/plans/LOG-EXPLORER-REFINEMENT.md), [final source/results/captures](artifacts/verification/log-explorer-20261120/summary.json); Node 24.16.0 / Chrome 157.0.8103.78 / disposable preview 9361. Shared changes and concurrent HEAD advancement preserved. No backend/schema/migration/dependency/deployment change. |
 | Next action | Independently review the refined explorer with representative permitted installed logs when authorized; unrelated roadmap work is not activated. |
 
+## TEL-021 — fired occurrence across a real API restart — 20 November 2026
+
+`VERIFIED` from the HTTPS ingest boundary through PostgreSQL 17.12, the detector, the authorized audit endpoint and authenticated VictoriaMetrics v1.154.0 (1 ms deduplication). A separately approved synthetic collector fires a CPU rule. A replacement API process receives the identical batch and an older clear-valued batch: the same alert stays firing, all accepted detector state remains unchanged, both rejection reasons retain their source clocks, and the store exports the four expected CPU/heartbeat points without an extra replay copy. This case does not start Telegraf or prove native WAL redelivery.
+
+From `backend`, opt into an **owned disposable** lab with `NOC_TEST_TEL021=disposable-lab`, `NOC_TEST_ADMIN_URL` (dedicated loopback `noc_acceptance_lab`), `NOC_TEST_MONITORING_TELEMETRY_URL` and the corresponding store password in `NOC_TEST_MONITORING_TELEMETRY_PASSWORD`. Run `go test -race ./internal/platform -run '^TestTEL021' -count=2 -v`. Executed with Go 1.27.2 and a temporary module file mapping declared dependencies to their source versions: five tests twice, ten passes, zero skips. Both lab services were stopped. No production/runtime changes.
+
 ## TEL-021 — installed evidence reconciliation — 20 November 2026
 
 [Replay evidence and remaining acceptance check](docs/METRIC_CONDITIONS.md#tel-021-what-replay-evidence-establishes) distinguishes the frozen schema 030 producer/API/store run from the current detector and store component tests. Do not repeat the old retry-only case as proof that a delayed clear cannot recover a current occurrence. No installed rerun or qualification change in this review; TEL-021 remains partial.

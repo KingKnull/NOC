@@ -203,26 +203,8 @@ func TestCollectorCommitCrashLiveInstalledComponents(t *testing.T) {
 	t.Setenv("NOC_TELEMETRY_URL", "")
 	t.Setenv("NOC_TELEMETRY_CAPACITY_FILE", "")
 	dir := t.TempDir()
-	certPath, keyPath := filepath.Join(dir, "api.pem"), filepath.Join(dir, "api.key")
-	commitLabCertificate(t, certPath, keyPath)
-	listener, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal("private port allocation failed")
-	}
-	address := listener.Addr().String()
-	listener.Close()
-	apiURL := "https://" + address
-	cfg := commitAPIConfig{DatabaseURL: store.Pool.Config().ConnString(), StoreURL: vm.URL, StorePassword: vm.Password, Address: address, Certificate: certPath, Key: keyPath}
-	api := &commitLabAPI{t: t, ctx: ctx, dir: dir, cfg: cfg}
+	api, apiURL, certPath, client := startReplayLabAPI(t, ctx, dir, store, vm)
 	defer api.stop(false)
-	api.start(false)
-	trust, _ := os.ReadFile(certPath)
-	roots := x509.NewCertPool()
-	if !roots.AppendCertsFromPEM(trust) {
-		t.Fatal("private TLS trust unavailable")
-	}
-	client := &http.Client{Transport: &http.Transport{Proxy: nil, TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS12, RootCAs: roots}}, Timeout: 15 * time.Second}
-	defer client.CloseIdleConnections()
 	operator, reviewer := monitoringLoopSession(t, ctx, auth, BootstrapUser), monitoringLoopSession(t, ctx, auth, reviewerID)
 	base := "/api/v1/workspaces/" + CoreWorkspace
 	call := func(actor monitoringLoopActor, method, path string, body any, version int64, status int) Object {
@@ -390,6 +372,31 @@ func TestCollectorCommitCrashLiveInstalledComponents(t *testing.T) {
 	api.stop(false)
 	monitoringLoopEvidence(t, "replay", Object{"cycles": cycles, "value_relative_tolerance": 1e-12, "value_absolute_tolerance": 1e-12})
 	monitoringLoopEvidence(t, "complete", Object{"production_ready": false, "full_g1_accepted": false, "api_processes_started": api.runs, "api_processes_reaped": api.reaped, "collector_processes_started": agent.runs, "collector_processes_reaped": agent.reaped, "scope": "separate API processes; actual PostgreSQL COMMIT rejection/API SIGKILL, VictoriaMetrics and Telegraf; synthetic numeric input"})
+}
+
+func startReplayLabAPI(t *testing.T, ctx context.Context, dir string, store *Store, vm *VictoriaMetrics) (*commitLabAPI, string, string, *http.Client) {
+	t.Helper()
+	certPath, keyPath := filepath.Join(dir, "api.pem"), filepath.Join(dir, "api.key")
+	commitLabCertificate(t, certPath, keyPath)
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal("private port allocation failed")
+	}
+	address := listener.Addr().String()
+	listener.Close()
+	apiURL := "https://" + address
+	cfg := commitAPIConfig{DatabaseURL: store.Pool.Config().ConnString(), StoreURL: vm.URL, StorePassword: vm.Password, Address: address, Certificate: certPath, Key: keyPath}
+	api := &commitLabAPI{t: t, ctx: ctx, dir: dir, cfg: cfg}
+	t.Cleanup(func() { api.stop(false) })
+	api.start(false)
+	trust, _ := os.ReadFile(certPath)
+	roots := x509.NewCertPool()
+	if !roots.AppendCertsFromPEM(trust) {
+		t.Fatal("private TLS trust unavailable")
+	}
+	client := &http.Client{Transport: &http.Transport{Proxy: nil, TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS12, RootCAs: roots}}, Timeout: 15 * time.Second}
+	t.Cleanup(client.CloseIdleConnections)
+	return api, apiURL, certPath, client
 }
 
 type commitLabAPI struct {
