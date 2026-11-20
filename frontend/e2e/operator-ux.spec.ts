@@ -380,3 +380,93 @@ test("runbook card and history preserve page, search, version and focus", async 
   await pager.getByRole("button", { name: "Previous" }).click();
   await expect(pager).toContainText("Page 1 · 200 records");
 });
+
+async function maintenanceWindow(page: Page, response = 200, role = "operator", holdDetail?: Promise<void>) {
+  await fixture(page, "alerts", role);
+  let window = { id: id(4500), name: "Transit router upgrade", site: "Core", asset_name: "Transit router", asset_id: id(4501),
+    starts_at: "2026-12-01T02:00:00+02:00", ends_at: "2026-12-01T04:00:00+02:00", state: "requested", version: 7, requester_id: actor };
+  const writes: { headers: Record<string, string>; body: unknown }[] = [];
+  let release!: () => void;
+  const hold = new Promise<void>(resolve => { release = resolve; });
+  const path = `**/workspaces/${ws}/maintenance`;
+  await page.route(`${path}?**`, route => route.fulfill({ json: { items: [window] } }));
+  await page.route(`${path}/${window.id}`, async route => {
+    if (holdDetail) { await holdDetail; window = { ...window, version: 8, state: "approved" }; }
+    return route.fulfill({ json: window });
+  });
+  await page.route(`${path}/${window.id}/cancel`, async route => {
+    expect(route.request().method()).toBe("POST");
+    writes.push({ headers: route.request().headers(), body: route.request().postDataJSON() });
+    await hold;
+    if (response !== 200) return route.fulfill({ status: response, json: { message: `Fixture cancellation rejected (${response})` } });
+    window = { ...window, version: 8, state: "cancelled" };
+    return route.fulfill({ json: window });
+  });
+  await page.goto(`/?workspace=${ws}&view=maintenance`);
+  await page.getByRole("button", { name: window.name, exact: true }).click();
+  const panel = page.getByRole("complementary", { name: "Investigation panel" });
+  return { panel, trigger: panel.getByRole("button", { name: "Cancel window", exact: true }),
+    dialog: page.getByRole("dialog", { name: "Cancel maintenance window?" }), writes, release };
+}
+
+test("maintenance cancellation reviews the target, restores focus and sends one versioned write", async ({ page }) => {
+  const { panel, trigger, dialog, writes, release } = await maintenanceWindow(page);
+  await expect(panel.getByRole("button", { name: "Approve maintenance" })).toBeDisabled();
+  for (const dismissal of ["escape", "back"]) {
+    await trigger.click();
+    const back = dialog.getByRole("button", { name: "Back to window" });
+    await expect(back).toBeFocused();
+    for (const text of ["Transit router upgrade", id(4500), "Transit router", id(4501), "Core", "v7", "2026-12-01T00:00:00.000Z", "2026-12-01T02:00:00.000Z", "does not undo earlier routing decisions"]) await expect(dialog).toContainText(text);
+    if (dismissal === "escape") await page.keyboard.press("Escape"); else await back.click();
+    await expect(trigger).toBeFocused();
+    expect(writes).toHaveLength(0);
+  }
+  await trigger.click();
+  await dialog.getByRole("button", { name: "Confirm cancellation" }).evaluate((button: HTMLButtonElement) => { button.click(); button.click(); });
+  await expect.poll(() => writes.length).toBe(1);
+  await expect(dialog.getByRole("button", { name: "Cancelling…" })).toBeDisabled();
+  expect(writes[0].headers["if-match"]).toBe("7");
+  expect(writes[0].headers["x-csrf-token"]).toBe("fixture-csrf");
+  expect(writes[0].body).toEqual({});
+  release();
+  await expect(dialog).toHaveCount(0);
+  await expect(panel).toContainText(/cancelled/i);
+  await expect(trigger).toBeDisabled();
+  expect(writes).toHaveLength(1);
+});
+
+for (const status of [412, 403]) test(`maintenance cancellation does not report success after HTTP ${status}`, async ({ page }) => {
+  const { trigger, dialog, writes, release } = await maintenanceWindow(page, status);
+  await trigger.click();
+  release();
+  await dialog.getByRole("button", { name: "Confirm cancellation" }).click();
+  await expect(dialog.getByRole("alert")).toContainText("Cancellation was not confirmed");
+  await expect(dialog.getByRole("button", { name: "Confirm cancellation" })).toBeDisabled();
+  await dialog.getByRole("button", { name: "Close review" }).click();
+  await expect(trigger).toBeFocused();
+  await expect(page.getByRole("alert").filter({ hasText: `Fixture cancellation rejected (${status})` })).toBeVisible();
+  await expect(page.locator(".toast")).toHaveCount(0);
+  expect(writes).toHaveLength(1);
+});
+
+test("maintenance cancellation requires a fresh review if a newer version arrives", async ({ page }) => {
+  let update!: () => void;
+  const holdDetail = new Promise<void>(resolve => { update = resolve; });
+  const { dialog, trigger, writes } = await maintenanceWindow(page, 200, "lead", holdDetail);
+  await trigger.click();
+  await expect(dialog).toContainText("v7");
+  update();
+  await expect(dialog).toHaveCount(0);
+  expect(writes).toHaveLength(0);
+  await trigger.click();
+  await expect(dialog).toContainText("v8 · approved");
+  await dialog.getByRole("button", { name: "Back to window" }).click();
+  expect(writes).toHaveLength(0);
+});
+
+test("maintenance cancellation is not offered to a read-only operator", async ({ page }) => {
+  const { panel, trigger, writes } = await maintenanceWindow(page, 200, "viewer");
+  await expect(panel.getByRole("heading", { name: "Transit router upgrade" })).toBeVisible();
+  await expect(trigger).toHaveCount(0);
+  expect(writes).toHaveLength(0);
+});

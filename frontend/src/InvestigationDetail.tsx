@@ -1,6 +1,7 @@
 import { lazy, useEffect, useState } from "react";
 import { copyText, dateLabel, value, type Collection, type Entity, type Snapshot } from "./api";
 import { Icon } from "./icons";
+import { MaintenanceCancellation } from "./MaintenanceCancellation";
 import { InvestigationContext } from "./InvestigationContext";
 import { InvestigationActions } from "./InvestigationActions";
 import type { View } from "./navigation";
@@ -580,20 +581,15 @@ export function InvestigationDetail({
                     ? "on-call shift"
                     : "paging route"}
               </button>}
-              <button
-                className="button"
-                disabled={
-                  busy ||
-                  entity.state === "cancelled" ||
-                  (kind !== "maintenance" && !canConfigure)
-                }
+              {kind === "maintenance" ? <MaintenanceCancellation
+                key={JSON.stringify([authorityKey, entity.id, entity.version, entity.state, entity.asset_id, entity.site, entity.starts_at, entity.ends_at])}
+                entity={entity} busy={busy} sites={sites} onCancel={reviewed => onAction(reviewed, "cancel")} /> : <button
+                className="button" disabled={busy || entity.state === "cancelled" || !canConfigure}
                 onClick={() => void onAction(entity, "cancel")}
-              >
-                Cancel {kind === "maintenance" ? "window" : "request"}
-              </button>
+              >Cancel request</button>}
               {kind === "oncall_schedules" && canConfigure && <button type="button" className="button" disabled={busy || entity.state !== "approved" || Boolean(entity.active_until || entity.replaced_by_id)} onClick={() => onDutyReplacement(entity)}>Plan reviewed replacement</button>}
               <p className="form-note">
-                Approval requires a different authorized person.
+                {kind === "maintenance" ? "Only a lead or administrator other than the requester can approve a requested maintenance window." : "Approval requires a different authorized person."}
               </p>
             </>
           )}
