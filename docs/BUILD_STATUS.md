@@ -2894,3 +2894,28 @@ source identities, actual results, failed attempts, screenshots and limits.
 Next: representative installed operator acceptance; separately commissioned queue
 work remains independently owned. Missing measured sources and estate budget stay
 explicit, without product/production completion claims.
+
+
+20 November 2026 — DET-013 implementation completion. Six deterministic log
+families and existing PostgreSQL/VictoriaLogs/originals/API/console paths now have
+definition/site-bound baselines, atomic version/snapshot fences, bounded fair
+rotation, exact feedback/investigation/retrain versions, host-only SQL alerts and
+private offline held-out cohort measurement through `nocctl log-anomaly-validate`.
+[Completion report](reports/LOG-ANOMALY-COMPLETION.md) and
+[evidence](../artifacts/verification/log-anomaly-completion-20261120/summary.json)
+record executed scopes: combined Go races 129 top-level passes/341 pass events
+with two named unrelated opt-in skips; actual PG17.12/VictoriaLogs/HTTPS lifecycle,
+SQL rollback/retry and tenant denials; API/worker/nocctl builds and scoped vet;
+frontend type/build/50 reported regression files, three production-preview
+Chromium workflows, 24 API-contract cases and synthetic CLI outcomes. A later
+received-cutoff validation check is itemized separately. Earlier compile/store/
+fixture/browser failures remain retained, including the corrected test-only
+helper reference. Catalogue outputs are regenerated from their source.
+Implementation IMPLEMENTED; declared verification PASSED; full operational and
+production qualification UNQUALIFIED. No reviewed operational dataset is
+available; synthetic rates and single component timings are not estate accuracy
+or capacity. Existing local API/Sentinel are healthy and preserved; the duplicate
+launcher correctly refused an active instance, so no fresh full-stack restart is
+claimed. Owned labs stopped; no new schema/dependency/destructive execution,
+production operation or live detector enablement. Next: approved representative
+labeled cohorts, then sustained/multi-replica/accountable acceptance.

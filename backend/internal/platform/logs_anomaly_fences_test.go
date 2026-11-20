@@ -175,3 +175,44 @@ func TestAnomalyBaselineIdentitySeparatesDefinitions(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestAnomalyCycleRotatesBeyondDetectorBudget(t *testing.T) {
+	f, backend := newLogsFixture(t)
+	source, _ := enabledLogSource(t, f)
+	seedAnomalyEvents(t, backend, Str(source, "site"), 20, 5)
+	ctx := context.Background()
+	if err := f.store.With(ctx, CoreWorkspace, func(tx *Tx) error {
+		for i := 0; i < maxDetectorRunsPerCycle+1; i++ {
+			cfg := DefaultDetectorConfigs()[0]
+			cfg.ID = ID()
+			cfg.Enabled = true
+			cfg.MinSamples = 4
+			row := detectorObject(tx, "synthetic fixture", cfg, "enabled")
+			row["id"] = cfg.ID
+			if err := tx.logPut(ctx, "detector_config", row, 0); err != nil {
+				return err
+			}
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 2; i++ {
+		stats, err := f.s.RunAnomalyCycle(ctx, CoreWorkspace)
+		if err != nil || stats.DetectorRuns != maxDetectorRunsPerCycle || stats.State != "partial" {
+			t.Fatalf("bounded rotation: %+v %v", stats, err)
+		}
+	}
+	if err := f.store.With(ctx, CoreWorkspace, func(tx *Tx) error {
+		rows, err := tx.logPage(ctx, "baseline", "", "", Membership{ID: CoreWorkspace}, 100)
+		if err != nil {
+			return err
+		}
+		if len(rows) != maxDetectorRunsPerCycle+1 {
+			t.Fatalf("a detector was starved: %d baselines", len(rows))
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+}

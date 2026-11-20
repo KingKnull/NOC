@@ -28,3 +28,9 @@ old unbound baselines remain evidence and are not silently treated as statistics
 for a new definition. The existing private development database backup is
 `.local/log-migration-backup-f6j91ob4/database.dump`; it is not a multi-store
 restore certification. Disposable labs own and clean up their own services.
+
+Completion: implementation delivered; scoped verification passed. See the
+[report](../reports/LOG-ANOMALY-COMPLETION.md) for executed source/store/browser/CLI
+checks, failures and limits. Operational accuracy/capacity remains unqualified;
+no reviewed dataset is available. Existing local services and unrelated work
+remain intact. The next qualification action is a reviewed held-out cohort.

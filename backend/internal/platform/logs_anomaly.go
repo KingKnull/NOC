@@ -15,6 +15,7 @@ import (
 	"net/http"
 	"sort"
 	"strconv"
+	"strings"
 	"time"
 
 	"noc.local/platform/internal/logintel"
@@ -100,6 +101,21 @@ func (s *Server) anomalyOverview(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	health := s.Logs.Backend.Health(ctx)
+	currentBaselines := []Object{}
+	for _, detector := range detectors {
+		if detector.State != "enabled" || !detector.Enabled {
+			continue
+		}
+		for _, baseline := range baselines {
+			if strings.HasPrefix(Str(baseline, "key"), detectorNamespace(detector)) {
+				currentBaselines = append(currentBaselines, baseline)
+			}
+		}
+	}
+	engineState := anomalyEngineState(enabled, currentBaselines, nil)
+	if !health.Available {
+		engineState = "unavailable"
+	}
 	respond(w, 200, Object{
 		"total_anomalies":      len(anomalies),
 		"open_anomalies":       open,
@@ -111,7 +127,7 @@ func (s *Server) anomalyOverview(w http.ResponseWriter, r *http.Request) {
 		"baselines_by_state":   baselineStates,
 		"detectors_total":      len(detectors),
 		"detectors_enabled":    enabled,
-		"engine_state":         anomalyEngineState(enabled, baselines, anomalies),
+		"engine_state":         engineState,
 		"model_version":        logintel.ModelVersion,
 		"detection_method":     "median/MAD robust z-score, EWMA, CUSUM, template lifecycle, ordered sequences (deterministic; AI-free per ADR-011)",
 		"storage":              health,
@@ -446,7 +462,7 @@ func (s *Server) retrainBaseline(w http.ResponseWriter, r *http.Request) {
 	var record Object
 	err = s.Store.With(ctx, m.ID, func(t *Tx) error {
 		current, err := t.sharedViewMembership(r.Context(), p, false)
-		if err != nil || !allowed(current, "configure") {
+		if err != nil || !allowed(current, "configure") || !anomalyMutationAllowed(current) {
 			return ErrNotFound
 		}
 		record, err = t.logGet(ctx, "baseline", r.PathValue("id"))
@@ -531,7 +547,7 @@ func (s *Server) createDetector(w http.ResponseWriter, r *http.Request) {
 	var record Object
 	err := s.Store.With(ctx, m.ID, func(t *Tx) error {
 		current, err := t.sharedViewMembership(r.Context(), p, false)
-		if err != nil || !allowed(current, "configure") {
+		if err != nil || !allowed(current, "configure") || !anomalyMutationAllowed(current) {
 			return ErrNotFound
 		}
 		record = NewObject(t.now, Object{"site": Str(body, "site"), "owner_id": p.ID, "created_by": p.ID, "state": "disabled"})
@@ -583,11 +599,21 @@ func (s *Server) decodeDetectorBody(w http.ResponseWriter, r *http.Request) (log
 	}
 	for _, field := range []string{"site", "state"} {
 		if value, exists := body[field]; exists {
-			if _, ok := value.(string); !ok || len(StringOf(value)) > 256 {
+			if text, ok := value.(string); !ok || len(text) > 256 {
 				problem(w, 400, "invalid_detector", field+" must be a bounded string")
 				return logintel.Config{}, nil, false
 			}
 		}
+	}
+	if value, exists := body["enabled"]; exists {
+		if _, ok := value.(bool); !ok {
+			problem(w, 400, "invalid_detector", "enabled must be a boolean")
+			return logintel.Config{}, nil, false
+		}
+	}
+	if state := Str(body, "state"); state != "" && state != "enabled" && state != "disabled" {
+		problem(w, 400, "invalid_detector", "state must be enabled or disabled")
+		return logintel.Config{}, nil, false
 	}
 	var cfg logintel.Config
 	if err := json.Unmarshal(Marshal(body), &cfg); err != nil {
@@ -650,7 +676,7 @@ func (s *Server) updateDetector(w http.ResponseWriter, r *http.Request) {
 	var record Object
 	err = s.Store.With(ctx, m.ID, func(t *Tx) error {
 		current, err := t.sharedViewMembership(r.Context(), p, false)
-		if err != nil || !allowed(current, "configure") {
+		if err != nil || !allowed(current, "configure") || !anomalyMutationAllowed(current) {
 			return ErrNotFound
 		}
 		record, err = t.logGet(ctx, "detector_config", r.PathValue("id"))
@@ -746,8 +772,8 @@ func (s *Server) evaluateDetectors(w http.ResponseWriter, r *http.Request) {
 		failure(w, err)
 		return
 	}
-	stats, err := s.runAnomalyCycle(ctx, m.ID, func(t *Tx) (Membership, error) {
-		current, err := t.sharedViewMembership(context.WithoutCancel(ctx), p, false)
+	stats, err := s.runAnomalyCycle(ctx, m.ID, func(authorityCtx context.Context, t *Tx) (Membership, error) {
+		current, err := t.sharedViewMembership(authorityCtx, p, false)
 		if err != nil || !allowed(current, "configure") || !anomalyMutationAllowed(current) {
 			return Membership{}, ErrNotFound
 		}

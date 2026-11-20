@@ -40,7 +40,7 @@ import { isAppleModifierPlatform } from "./consolePreferences";
 import { InvestigationDetail } from "./InvestigationDetail";
 import { Badge, Empty, QueueDeadline, ResourceTable } from "./ResourceTable";
 
-import { navigation, navigationModes, modeFor, visibleDestinations, canReadWorkspace, type View } from "./navigation";
+import { navigation, navigationModes, modeFor, domainFor, visibleDestinations, canReadWorkspace, type View } from "./navigation";
 import { useConsoleLocation, recordCollection, consoleAuthorityKey, consolePageScope, type SortKey } from "./consoleLocation";
 import { SavedQueueViews } from "./SavedQueueViews";
 import { SharedQueueViews } from "./SharedQueueViews";
@@ -958,7 +958,7 @@ function Workspace({
           })}
         </nav>
         <div className="sidebar-footer">
-          <AccountPreferences name={user.name} role={active?.role || ""} theme={theme} density={density}
+          <AccountPreferences name={user.name} role={active?.role || ""} authMode={config.mode} theme={theme} density={density}
             onTheme={() => setTheme(value => value === "dark" ? "light" : "dark")}
             onDensity={() => setDensity(value => value === "comfortable" ? "compact" : "comfortable")}
             onSignOut={() => void signOut()} />
@@ -997,9 +997,9 @@ function Workspace({
             ) : null}
           </div>
           <div className="topbar-actions">
-            {view === "overview" && <span className="command-environment">{config.training_data ? "Training" : config.development ? "Development" : "Self-hosted"}</span>}
+            <span className="command-environment">{config.training_data ? "Training" : config.development ? "Development" : "Self-hosted"}</span>
             {view === "logs" && <div className="log-operator-status" aria-label="Log explorer status"><span className={`connection-state ${connection}`} role="status" title={`Workspace snapshot: ${dateLabel(data?.server_time, true)}. ${connection === "disconnected" ? "Live updates disconnected; refresh to check current state." : "Log search freshness is reported separately by the query controls."}`}><span className="status-dot" />{connection === "live" ? "Live updates" : connection === "connecting" ? "Connecting" : connection === "paused" ? "Retained evidence" : "Updates disconnected"}</span><div id="log-update-controls" /><OperatorClock zone={clockZone} onChange={() => setClockZone(value => value === "UTC" ? "local" : "UTC")} />{operational && <OncallStatus key={authorityKey} base={base} site={active?.sites?.length ? active.sites.length === 1 ? active.sites[0] : null : ""} refreshKey={String(data?.cursor || "")} />}</div>}
-            {view !== "logs" && <span className={`connection-state ${connection}`}>
+            {view !== "logs" && <span className={`connection-state ${connection}`} role="status" title={`Workspace updates only; infrastructure health and query freshness are reported by their evidence views. Snapshot: ${dateLabel(data?.server_time, true)}`}>
               <span className="status-dot" />
               {connection === "live"
                 ? "Live updates"
@@ -1038,6 +1038,7 @@ function Workspace({
           <div className="page-heading">
             <div>
               <div className="eyebrow">
+                <span className="domain-label" data-domain={domainFor(view).id}>{domainFor(view).label}</span>
                 {view === "overview"
                   ? "Operations / workspace context"
                   : `${modeFor(view)?.label || "Operations"} / ${heading}`}
@@ -1084,24 +1085,23 @@ function Workspace({
           </div>
           {(() => {
             const currentMode = modeFor(view);
-            const siblingViews = currentMode ? visibleDestinations(currentMode.destinations, active).filter(item => view !== "logs" || item.id !== "logs") : [];
+            const siblingViews = currentMode ? visibleDestinations(currentMode.destinations, active) : [];
             if (view === "overview" || !currentMode || siblingViews.length <= 1) return null;
             return (
-              <div className="mode-tab-strip" role="tablist" aria-label={`${currentMode.label} views`}>
+              <nav className="mode-tab-strip" aria-label={`${currentMode.label} views`}>
                 {siblingViews.map((item) => (
                   <button
                     type="button"
-                    role="tab"
                     key={item.id}
                     className={`mode-tab ${view === item.id ? "active" : ""}`}
-                    aria-selected={view === item.id}
+                    aria-current={view === item.id ? "page" : undefined}
                     onClick={() => setView(item.id)}
                   >
                     <Icon name={item.icon} width="14" height="14" />
                     <span>{item.label}</span>
                   </button>
                 ))}
-              </div>
+              </nav>
             );
           })()}
           {config.training_data && (

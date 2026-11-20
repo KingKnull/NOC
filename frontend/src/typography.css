@@ -495,3 +495,9 @@ td.numeric-value { font: var(--type-code); font-variant-numeric: tabular-nums; f
 
 .command-utilization dd.command-utilization-detail { font: var(--type-secondary); }
 @media (min-width: 1001px) and (max-width: 1200px) { .command-shell .command-counter strong { font-size: var(--font-size-kpi); } }
+/* Shared operational workbench roles. */
+.resource-table-tools, .column-chooser-panel p, .column-chooser-panel small { font: var(--type-secondary); }
+.column-chooser-panel > strong { font: var(--type-component-title); }
+.column-chooser-panel label, .column-chooser > summary { font: var(--type-body); }
+.domain-label { font: var(--type-metadata); }
+.queue-metric strong { font: var(--type-section-title); }

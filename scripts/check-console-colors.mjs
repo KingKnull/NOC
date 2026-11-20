@@ -50,7 +50,8 @@ const report = { checks: results.length, results, failures };
 // must match the authoritative dark tokens rather than silently drifting.
 const icon = readFileSync(resolve(root, "frontend/public/favicon.svg"), "utf8");
 for (const [attribute, token] of [["fill", "--bg"], ["stroke", "--accent"]]) {
-  if (!icon.includes(`${attribute}="${dark[token]}"`)) failures.push({ asset: "favicon.svg", token, reason: "Static icon must match its source palette token", passed: false });
+  const hex = "#" + color(dark, token).map(channel => Math.round(channel * 255).toString(16).padStart(2, "0")).join("");
+  if (!icon.toLowerCase().includes(`${attribute}="${hex}"`)) failures.push({ asset: "favicon.svg", token, reason: "Static icon must match its source palette token", passed: false });
 }
 if (process.argv[2]) writeFileSync(resolve(root, process.argv[2]), JSON.stringify(report, null, 2) + "\n");
 if (failures.length) { console.error(JSON.stringify(failures, null, 2)); process.exitCode = 1; }

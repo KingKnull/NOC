@@ -3,7 +3,7 @@ package platform
 import (
 	"bytes"
 	"context"
- "encoding/json"
+	"encoding/json"
 	"fmt"
 	"net"
 	"net/http/httptest"
@@ -157,6 +157,27 @@ func TestAnomalyPostgresVictoriaLogsLifecycle(t *testing.T) {
 	t.Logf("synthetic steady cycle: %d events, %0.6fs", stats.Examined, time.Since(start).Seconds())
 	add(now.Add(-time.Minute), 100)
 	writeAndWait()
+	ownerURL := *origin
+	ownerURL.Path = "/" + store.Pool.Config().ConnConfig.Database
+	owner, err := pgx.Connect(ctx, ownerURL.String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer owner.Close(context.Background())
+	beforeFailure := anomalyStateSnapshot(t, store)
+	if _, err := owner.Exec(ctx, `CREATE FUNCTION anomaly_fixture_failure() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'labelled anomaly commit failure'; END $$; CREATE TRIGGER anomaly_fixture_failure BEFORE INSERT ON alerts FOR EACH ROW EXECUTE FUNCTION anomaly_fixture_failure()`); err != nil {
+		t.Fatal(err)
+	}
+	failed, failureErr := server.RunAnomalyCycle(ctx, CoreWorkspace)
+	if failureErr == nil || failed.Emitted != 0 || failed.Baselines != 0 || failed.State != "commit_failed" {
+		t.Fatalf("failed SQL commit was reported successful: %+v %v", failed, failureErr)
+	}
+	if after := anomalyStateSnapshot(t, store); after != beforeFailure {
+		t.Fatal("failed SQL alert commit retained partial baseline/anomaly state")
+	}
+	if _, err := owner.Exec(ctx, `DROP TRIGGER anomaly_fixture_failure ON alerts; DROP FUNCTION anomaly_fixture_failure()`); err != nil {
+		t.Fatal(err)
+	}
 	start = time.Now()
 	stats, err = server.RunAnomalyCycle(ctx, CoreWorkspace)
 	if err != nil || stats.Emitted != 1 {
@@ -215,13 +236,6 @@ func TestAnomalyPostgresVictoriaLogsLifecycle(t *testing.T) {
 	if err := store.Pool.QueryRow(ctx, "SELECT count(*) FROM log_records").Scan(&count); err != nil || count != 0 {
 		t.Fatal("default-deny RLS failed", err, count)
 	}
-	ownerURL := *origin
-	ownerURL.Path = "/" + store.Pool.Config().ConnConfig.Database
-	owner, err := pgx.Connect(ctx, ownerURL.String())
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer owner.Close(context.Background())
 	if _, err = owner.Exec(ctx, "UPDATE memberships SET sites='[\"foreign-site\"]' WHERE user_id=$1", reviewer); err != nil {
 		t.Fatal(err)
 	}

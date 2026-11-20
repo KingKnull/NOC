@@ -198,6 +198,9 @@ func TestAnomalyDetectorValidationRejectsUnsafeConfig(t *testing.T) {
 	path := "/api/v1/workspaces/" + CoreWorkspace + "/logs/detectors"
 	reviewer, cookie := logsReviewer(t, f)
 	cases := []Object{
+		{"type": logintel.TypeVolume, "window_seconds": 300, "threshold": 3.5, "min_samples": 5, "site": true},
+		{"type": logintel.TypeVolume, "window_seconds": 300, "threshold": 3.5, "min_samples": 5, "enabled": nil},
+		{"type": logintel.TypeVolume, "window_seconds": 300, "threshold": 3.5, "min_samples": 5, "state": "archived"},
 		{"type": "machine-learning", "window_seconds": 300, "threshold": 3.5, "min_samples": 5},
 		{"type": logintel.TypeVolume, "window_seconds": 300, "threshold": 3.5},
 		{"type": logintel.TypeVolume, "window_seconds": 300, "threshold": 3.5, "min_samples": 5, "group_by": []any{"message"}},

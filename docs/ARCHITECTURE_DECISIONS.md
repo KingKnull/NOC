@@ -623,6 +623,24 @@ volume yet, lexical (not Drain3) template extraction, and single-node baseline
 state. Detectors default to disabled drafts; enabling, retraining and manual
 evaluation are audited and require administration or lead authority.
 
+**20 November completion supplement:** bind persisted baseline/template identities
+to the detector definition and site; retain legacy unbound evidence without
+reusing incompatible statistics. Recheck detector and baseline/template versions
+inside the existing serialized workspace commit. Manual evaluation rechecks
+the actor and site scope at read and commit. Feedback, investigation and retraining
+require current `If-Match` versions; mismatches preserve state. Detector scheduling
+rotates in bounded process memory and carries no mutation authority.
+
+The existing `nocctl` gains a pure local `log-anomaly-validate` command, with no
+deployment secrets or database/network access. It reads bounded normalized-event
+cohorts, freezes training, rejects overlapping/foreign/late-received evidence,
+requires explicit held-out labels and reports abstentions and denominator-aware
+rates. Cohort/configuration/input hashes identify the declared data; they do not
+prove its labels. Reports remain private and never overwrite an existing output.
+No additional migration, storage engine, dependency or automatic tuning is added.
+The actual source/store/browser evidence and remaining operational qualification
+are in [the completion report](reports/LOG-ANOMALY-COMPLETION.md).
+
 **Verification:** [implementation and operations record](log-intelligence/ANOMALY_DETECTION.md),
 `backend/internal/logintel/anomaly_stats_test.go`,
 `backend/internal/logintel/anomaly_detectors_test.go`,

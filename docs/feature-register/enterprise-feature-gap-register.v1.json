@@ -8987,7 +8987,8 @@
         "backend/internal/platform/metric_condition_backtest.go",
         "backend/internal/platform/metric_condition_backtest_test.go",
         "frontend/src/NumericBacktestPanel.tsx",
-        "docs/NUMERIC_POLICY_BACKTEST.md"
+        "docs/NUMERIC_POLICY_BACKTEST.md",
+        "docs/reports/LOG-ANOMALY-COMPLETION.md"
       ],
       "implementation_evidence_note": "Source and test references establish the named foundation only; installed acceptance is unproven.",
       "evidence_required_to_complete": [
@@ -9072,7 +9073,8 @@
         "backend/internal/platform/metric_condition_backtest.go",
         "backend/internal/platform/metric_condition_backtest_test.go",
         "frontend/src/NumericBacktestPanel.tsx",
-        "docs/NUMERIC_POLICY_BACKTEST.md"
+        "docs/NUMERIC_POLICY_BACKTEST.md",
+        "docs/reports/LOG-ANOMALY-COMPLETION.md"
       ],
       "implementation_evidence_note": "Source and test references establish the named foundation only; installed acceptance is unproven.",
       "evidence_required_to_complete": [
@@ -9157,7 +9159,8 @@
         "backend/internal/platform/metric_condition_backtest.go",
         "backend/internal/platform/metric_condition_backtest_test.go",
         "frontend/src/NumericBacktestPanel.tsx",
-        "docs/NUMERIC_POLICY_BACKTEST.md"
+        "docs/NUMERIC_POLICY_BACKTEST.md",
+        "docs/reports/LOG-ANOMALY-COMPLETION.md"
       ],
       "implementation_evidence_note": "Source and test references establish the named foundation only; installed acceptance is unproven.",
       "evidence_required_to_complete": [
@@ -9243,7 +9246,8 @@
         "backend/internal/platform/metric_condition_backtest.go",
         "backend/internal/platform/metric_condition_backtest_test.go",
         "frontend/src/NumericBacktestPanel.tsx",
-        "docs/NUMERIC_POLICY_BACKTEST.md"
+        "docs/NUMERIC_POLICY_BACKTEST.md",
+        "docs/reports/LOG-ANOMALY-COMPLETION.md"
       ],
       "implementation_evidence_note": "Source and test references establish the named foundation only; installed acceptance is unproven.",
       "evidence_required_to_complete": [
@@ -9328,7 +9332,8 @@
         "backend/internal/platform/metric_condition_backtest.go",
         "backend/internal/platform/metric_condition_backtest_test.go",
         "frontend/src/NumericBacktestPanel.tsx",
-        "docs/NUMERIC_POLICY_BACKTEST.md"
+        "docs/NUMERIC_POLICY_BACKTEST.md",
+        "docs/reports/LOG-ANOMALY-COMPLETION.md"
       ],
       "implementation_evidence_note": "Source and test references establish the named foundation only; installed acceptance is unproven.",
       "evidence_required_to_complete": [
@@ -9414,7 +9419,8 @@
         "backend/internal/platform/metric_condition_backtest.go",
         "backend/internal/platform/metric_condition_backtest_test.go",
         "frontend/src/NumericBacktestPanel.tsx",
-        "docs/NUMERIC_POLICY_BACKTEST.md"
+        "docs/NUMERIC_POLICY_BACKTEST.md",
+        "docs/reports/LOG-ANOMALY-COMPLETION.md"
       ],
       "implementation_evidence_note": "Source and test references establish the named foundation only; installed acceptance is unproven.",
       "evidence_required_to_complete": [
@@ -9500,7 +9506,8 @@
         "backend/internal/platform/metric_condition_backtest.go",
         "backend/internal/platform/metric_condition_backtest_test.go",
         "frontend/src/NumericBacktestPanel.tsx",
-        "docs/NUMERIC_POLICY_BACKTEST.md"
+        "docs/NUMERIC_POLICY_BACKTEST.md",
+        "docs/reports/LOG-ANOMALY-COMPLETION.md"
       ],
       "implementation_evidence_note": "No implementation is claimed for this feature; references describe requirements and related foundations.",
       "evidence_required_to_complete": [
@@ -9586,7 +9593,8 @@
         "backend/internal/platform/metric_condition_backtest.go",
         "backend/internal/platform/metric_condition_backtest_test.go",
         "frontend/src/NumericBacktestPanel.tsx",
-        "docs/NUMERIC_POLICY_BACKTEST.md"
+        "docs/NUMERIC_POLICY_BACKTEST.md",
+        "docs/reports/LOG-ANOMALY-COMPLETION.md"
       ],
       "implementation_evidence_note": "No implementation is claimed for this feature; references describe requirements and related foundations.",
       "evidence_required_to_complete": [
@@ -9672,7 +9680,8 @@
         "backend/internal/platform/metric_condition_backtest.go",
         "backend/internal/platform/metric_condition_backtest_test.go",
         "frontend/src/NumericBacktestPanel.tsx",
-        "docs/NUMERIC_POLICY_BACKTEST.md"
+        "docs/NUMERIC_POLICY_BACKTEST.md",
+        "docs/reports/LOG-ANOMALY-COMPLETION.md"
       ],
       "implementation_evidence_note": "No implementation is claimed for this feature; references describe requirements and related foundations.",
       "evidence_required_to_complete": [
@@ -9759,7 +9768,8 @@
         "backend/internal/platform/metric_condition_backtest.go",
         "backend/internal/platform/metric_condition_backtest_test.go",
         "frontend/src/NumericBacktestPanel.tsx",
-        "docs/NUMERIC_POLICY_BACKTEST.md"
+        "docs/NUMERIC_POLICY_BACKTEST.md",
+        "docs/reports/LOG-ANOMALY-COMPLETION.md"
       ],
       "implementation_evidence_note": "Source and test references establish the named foundation only; installed acceptance is unproven.",
       "evidence_required_to_complete": [
@@ -9846,7 +9856,8 @@
         "backend/internal/platform/metric_condition_backtest.go",
         "backend/internal/platform/metric_condition_backtest_test.go",
         "frontend/src/NumericBacktestPanel.tsx",
-        "docs/NUMERIC_POLICY_BACKTEST.md"
+        "docs/NUMERIC_POLICY_BACKTEST.md",
+        "docs/reports/LOG-ANOMALY-COMPLETION.md"
       ],
       "implementation_evidence_note": "Source and test references establish the named foundation only; installed acceptance is unproven.",
       "evidence_required_to_complete": [
@@ -9932,7 +9943,8 @@
         "backend/internal/platform/metric_condition_backtest.go",
         "backend/internal/platform/metric_condition_backtest_test.go",
         "frontend/src/NumericBacktestPanel.tsx",
-        "docs/NUMERIC_POLICY_BACKTEST.md"
+        "docs/NUMERIC_POLICY_BACKTEST.md",
+        "docs/reports/LOG-ANOMALY-COMPLETION.md"
       ],
       "implementation_evidence_note": "No implementation is claimed for this feature; references describe requirements and related foundations.",
       "evidence_required_to_complete": [
@@ -9947,20 +9959,19 @@
     {
       "id": "DET-013",
       "feature": "Anomaly detection",
-      "implementation": "partial",
+      "implementation": "implemented",
       "priority": "P2",
       "milestone": "v2",
       "complexity": "XL",
-      "missing_functionality": "Deterministic statistics implemented for log volume/frequency/novelty/statistical/behavioral/sequence with persisted baselines, feedback and explainable scoring; no held-out false-positive/miss measurement and no ML by ADR-011.",
+      "missing_functionality": "Six deterministic log detectors, definition/site-bound baselines and commit fences, alert/feedback/investigation UI and offline held-out cohort validation are implemented and verified with scoped source/store/browser evidence. Reviewed operational accuracy, sustained workload and multi-replica qualification remain open; no ML by ADR-011.",
       "acceptance_criteria": "Measure false positives and misses on held-out operational data and expose confidence/limitations; statistical detectors must expose expected, observed, deviation and method. Isolation Forest is excluded by ADR-011.",
       "data_requirement": "Persisted baseline series/versions, anomaly evidence (event references), operator feedback and validation cohorts. No ML model artifacts exist and none may be added.",
       "functional_domain": "E1. Deterministic detection and alert policy",
       "engine": "Monitoring",
       "qualification": "unqualified",
       "architectural_gap": false,
-      "gap_kind": "partial_implementation",
+      "gap_kind": "unqualified_feature",
       "gap_kinds": [
-        "partial_implementation",
         "unqualified_feature"
       ],
       "technical_dependencies": [
@@ -10018,7 +10029,8 @@
         "backend/internal/platform/metric_condition_backtest.go",
         "backend/internal/platform/metric_condition_backtest_test.go",
         "frontend/src/NumericBacktestPanel.tsx",
-        "docs/NUMERIC_POLICY_BACKTEST.md"
+        "docs/NUMERIC_POLICY_BACKTEST.md",
+        "docs/reports/LOG-ANOMALY-COMPLETION.md"
       ],
       "implementation_evidence_note": "Source and test references establish the named foundation only; installed acceptance is unproven.",
       "evidence_required_to_complete": [
@@ -10103,7 +10115,8 @@
         "backend/internal/platform/metric_condition_backtest.go",
         "backend/internal/platform/metric_condition_backtest_test.go",
         "frontend/src/NumericBacktestPanel.tsx",
-        "docs/NUMERIC_POLICY_BACKTEST.md"
+        "docs/NUMERIC_POLICY_BACKTEST.md",
+        "docs/reports/LOG-ANOMALY-COMPLETION.md"
       ],
       "implementation_evidence_note": "Source and test references establish the named foundation only; installed acceptance is unproven.",
       "evidence_required_to_complete": [
@@ -10190,7 +10203,8 @@
         "backend/internal/platform/metric_condition_backtest.go",
         "backend/internal/platform/metric_condition_backtest_test.go",
         "frontend/src/NumericBacktestPanel.tsx",
-        "docs/NUMERIC_POLICY_BACKTEST.md"
+        "docs/NUMERIC_POLICY_BACKTEST.md",
+        "docs/reports/LOG-ANOMALY-COMPLETION.md"
       ],
       "implementation_evidence_note": "Source and test references establish the named foundation only; installed acceptance is unproven.",
       "evidence_required_to_complete": [
@@ -10276,7 +10290,8 @@
         "backend/internal/platform/metric_condition_backtest.go",
         "backend/internal/platform/metric_condition_backtest_test.go",
         "frontend/src/NumericBacktestPanel.tsx",
-        "docs/NUMERIC_POLICY_BACKTEST.md"
+        "docs/NUMERIC_POLICY_BACKTEST.md",
+        "docs/reports/LOG-ANOMALY-COMPLETION.md"
       ],
       "implementation_evidence_note": "Source and test references establish the named foundation only; installed acceptance is unproven.",
       "evidence_required_to_complete": [
@@ -10361,7 +10376,8 @@
         "backend/internal/platform/metric_condition_backtest.go",
         "backend/internal/platform/metric_condition_backtest_test.go",
         "frontend/src/NumericBacktestPanel.tsx",
-        "docs/NUMERIC_POLICY_BACKTEST.md"
+        "docs/NUMERIC_POLICY_BACKTEST.md",
+        "docs/reports/LOG-ANOMALY-COMPLETION.md"
       ],
       "implementation_evidence_note": "Source and test references establish the named foundation only; installed acceptance is unproven.",
       "evidence_required_to_complete": [

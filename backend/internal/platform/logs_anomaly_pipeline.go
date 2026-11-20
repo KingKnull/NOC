@@ -134,7 +134,7 @@ func (s *Server) RunAnomalyCycle(ctx context.Context, ws string) (anomalyCycleSt
 }
 
 // Manual cycles recheck the actor and scope inside both transactions.
-func (s *Server) runAnomalyCycle(ctx context.Context, ws string, authorize func(*Tx) (Membership, error)) (anomalyCycleStats, error) {
+func (s *Server) runAnomalyCycle(ctx context.Context, ws string, authorize func(context.Context, *Tx) (Membership, error)) (anomalyCycleStats, error) {
 	stats := anomalyCycleStats{Workspace: ws, State: "skipped"}
 	if s.Logs == nil || s.Logs.Backend == nil {
 		return stats, errors.New("log store is not configured")
@@ -142,6 +142,7 @@ func (s *Server) runAnomalyCycle(ctx context.Context, ws string, authorize func(
 	var (
 		m         Membership
 		detectors []detectorRecord
+		namespaces []string
 		baselines []Object
 		templates []Object
 		now       time.Time
@@ -154,7 +155,7 @@ func (s *Server) runAnomalyCycle(ctx context.Context, ws string, authorize func(
 		current := Membership{ID: ws}
 		if authorize != nil {
 			var err error
-			current, err = authorize(t)
+			current, err = authorize(ctx, t)
 			if err != nil {
 				return err
 			}
@@ -173,11 +174,14 @@ func (s *Server) runAnomalyCycle(ctx context.Context, ws string, authorize func(
 		if err != nil {
 			return err
 		}
-		baselines, err = t.logPage(ctx, "baseline", "", "", Membership{ID: ws}, 1001)
+		for _, detector := range detectors {
+			if detector.State == "enabled" && detector.Enabled { namespaces = append(namespaces, detectorNamespace(detector)) }
+		}
+		baselines, err = t.anomalyPage(ctx, "baseline", namespaces)
 		if err != nil {
 			return err
 		}
-		templates, err = t.logPage(ctx, "template", "", "", Membership{ID: ws}, 1001)
+		templates, err = t.anomalyPage(ctx, "template", namespaces)
 		return err
 	})
 	if err != nil {
@@ -196,6 +200,21 @@ func (s *Server) runAnomalyCycle(ctx context.Context, ws string, authorize func(
 		stats.Detail = "no detector is enabled for this workspace; defaults exist as disabled drafts"
 		return stats, nil
 	}
+	// Scheduling is process-local and never supplies mutation authority. Rotate
+	// even failed attempts so a slow first detector cannot starve later ones.
+	s.Logs.anomalyRotationMu.Lock()
+	if s.Logs.anomalyRotation == nil {
+		s.Logs.anomalyRotation = map[string]int{}
+	}
+	rotation, known := s.Logs.anomalyRotation[ws]
+	if !known && len(s.Logs.anomalyRotation) >= 1000 {
+		s.Logs.anomalyRotationMu.Unlock()
+		return stats, errors.New("anomaly workspace scheduling budget exceeded")
+	}
+	start := rotation % len(enabled)
+	s.Logs.anomalyRotation[ws] = (start + 1) % len(enabled)
+	s.Logs.anomalyRotationMu.Unlock()
+	enabled = append(append([]detectorRecord(nil), enabled[start:]...), enabled[:start]...)
 	// Two shapes of read:
 	//  * cold start (no persisted baseline yet) reads the configured learning
 	//    period once so a baseline can actually be learned;
@@ -249,12 +268,10 @@ func (s *Server) runAnomalyCycle(ctx context.Context, ws string, authorize func(
 	baselineKnown := map[string]bool{}
 	baselineSnapshot := baselines
 	baselineCapHit := len(baselines) > maxBaselinesPerCycle
-	for _, b := range baselines {
-		baselineKnown[Str(b, "key")] = true
-	}
 	if baselineCapHit {
 		baselines = baselines[:maxBaselinesPerCycle]
 	}
+	for _, b := range baselines { baselineKnown[Str(b, "key")] = true }
 	stats.Examined = len(events)
 	if len(events) == 0 {
 		stats.State = "insufficient_data"
@@ -302,7 +319,9 @@ func (s *Server) runAnomalyCycle(ctx context.Context, ws string, authorize func(
 		detectorFrom := from
 		for _, baseline := range baselines {
 			if strings.HasPrefix(Str(baseline, "key"), namespace) {
-				if resetAt, err := time.Parse(time.RFC3339Nano, Str(baseline, "retrained_at")); err == nil && resetAt.After(detectorFrom) { detectorFrom = resetAt }
+				if resetAt, err := time.Parse(time.RFC3339Nano, Str(baseline, "retrained_at")); err == nil && resetAt.After(detectorFrom) {
+					detectorFrom = resetAt
+				}
 			}
 		}
 		detectorEvents := events
@@ -367,6 +386,14 @@ func (s *Server) runAnomalyCycle(ctx context.Context, ws string, authorize func(
 		details = append(details, fmt.Sprintf("baseline read cap (%d) reached: only the first %d persisted baselines are refreshed this cycle, and new groups are not admitted until older baselines expire", maxBaselinesPerCycle, maxBaselinesPerCycle))
 	}
 	stats.State = anomalyCycleState(states)
+	if len(results) == 0 {
+		stats.State = "evaluation_failed"
+		stats.Detail = strings.Join(details, "; ")
+		return stats, fmt.Errorf("no anomaly detector completed: %s", stats.Detail)
+	}
+	if len(completed) < len(enabled) {
+		stats.State = "partial"
+	}
 	if len(details) > 0 {
 		stats.Detail = strings.Join(details, "; ")
 	}
@@ -382,26 +409,28 @@ func (s *Server) runAnomalyCycle(ctx context.Context, ws string, authorize func(
 		if err := t.RequireActive(commitCtx); err != nil {
 			return err
 		}
+		currentScope := Membership{ID: ws}
 		if authorize != nil {
-			if _, err := authorize(t); err != nil {
-				return err
-			}
+			var err error
+			currentScope, err = authorize(commitCtx, t)
+			if err != nil { return err }
 		}
 		for _, detector := range completed {
 			current, err := t.logGet(commitCtx, "detector_config", detector.ID)
 			if err != nil {
 				return err
 			}
+			if !visible(currentScope, current) { return ErrNotFound }
 			if Num(current, "version") != detector.Version || Str(current, "state") != "enabled" {
 				return ErrConflict
 			}
 		}
 		// Workspace serialization fences concurrent cycles and operator retraining
 		// before any metadata, alert, notification or audit writes.
-		if err := t.anomalySnapshotUnchanged(commitCtx, "baseline", baselineSnapshot); err != nil {
+		if err := t.anomalySnapshotUnchanged(commitCtx, "baseline", namespaces, baselineSnapshot); err != nil {
 			return err
 		}
-		if err := t.anomalySnapshotUnchanged(commitCtx, "template", templates); err != nil {
+		if err := t.anomalySnapshotUnchanged(commitCtx, "template", namespaces, templates); err != nil {
 			return err
 		}
 		for _, res := range results {
@@ -464,6 +493,8 @@ func (s *Server) runAnomalyCycle(ctx context.Context, ws string, authorize func(
 		return nil
 	})
 	if err != nil {
+		stats.Emitted, stats.Baselines, stats.Templates = 0, 0, 0
+		stats.State = "commit_failed"
 		return stats, err
 	}
 	return stats, nil
@@ -474,8 +505,8 @@ func detectorNamespace(detector detectorRecord) string {
 	return fmt.Sprintf("%s|%x|", detector.ID, hash)
 }
 
-func (t *Tx) anomalySnapshotUnchanged(ctx context.Context, kind string, original []Object) error {
-	current, err := t.logPage(ctx, kind, "", "", Membership{ID: t.WS}, 1001)
+func (t *Tx) anomalySnapshotUnchanged(ctx context.Context, kind string, namespaces []string, original []Object) error {
+	current, err := t.anomalyPage(ctx, kind, namespaces)
 	if err != nil {
 		return err
 	}
@@ -672,7 +703,9 @@ func (t *Tx) fireAnomalyAlert(ctx context.Context, record Object, anomaly logint
 	})
 	// Optional UUID relationships must be absent when unknown: PostgreSQL's
 	// generated asset_id column casts a present empty string as an invalid UUID.
-	if assetID == "" { delete(alert, "asset_id") }
+	if assetID == "" {
+		delete(alert, "asset_id")
+	}
 	policies, err := t.All(ctx, "policies")
 	if err != nil {
 		return "", err

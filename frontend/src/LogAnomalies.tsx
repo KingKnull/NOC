@@ -35,7 +35,7 @@ export type LogDetector = {
   id: string; version: number; state: string;
   definition: { type: string; name?: string; group_by?: string[]; window_seconds: number; threshold: number; min_samples: number; learning_seconds?: number; cooldown_seconds?: number; severity?: string; enabled?: boolean };
 };
-export type LogTemplate = { id: string; version: number; count: number; first_seen?: string; last_seen?: string; definition?: { template?: string; application?: string; source_type?: string } };
+export type LogTemplate = { id: string; version: number; count: number; first_seen?: string; last_seen?: string; definition?: { template?: string; application?: string; source_type?: string; namespace?: string } };
 type Investigation = { id: string; anomaly_id: string; state: string; owner_id: string; rationale?: string; note?: string; event_ids?: string[]; explanation?: string; created_at: string; window_start?: string; window_end?: string; assets?: string[]; users?: string[] };
 
 const text = (value: unknown) => value === null || value === undefined ? "" : String(value);
@@ -80,7 +80,8 @@ const engineCopy: Record<string, string> = {
   disabled: "No detector is enabled. Defaults exist as disabled drafts that need review.",
   learning: "Detectors are enabled but baselines have not accumulated enough complete windows yet.",
   insufficient_data: "Enabled detectors have no retained evidence in the window; nothing is inferred.",
-  detecting: "At least one baseline is ready and anomalies are being evaluated on the log worker cycle.",
+  detecting: "Ready baselines exist. New detections require a successful evaluation of retained events.",
+  unavailable: "Log storage is unavailable. Detection cannot be confirmed until storage access recovers.",
 };
 
 export function AnomalyOverviewPanel({ overview, onEvaluate, canConfigure, busy }: { overview: AnomalyOverview; onEvaluate: () => void; canConfigure: boolean; busy: boolean }) {
@@ -275,7 +276,7 @@ function DetectorRow({ detector, canConfigure, busy, onSave }: { detector: LogDe
 
 export function TemplateTable({ templates }: { templates: LogTemplate[] }) {
   if (!templates.length) return <p className="log-empty">No templates recorded. Templates are extracted from retained events during detector evaluation.</p>;
-  return <div className="table-scroll log-table-scroll" tabIndex={0} role="region" aria-label="Extracted log templates"><table className="log-events-table"><thead><tr><th scope="col">Template</th><th scope="col">Application</th><th scope="col">Source type</th><th scope="col" className="numeric-value">Events</th><th scope="col">First seen</th><th scope="col">Last seen</th></tr></thead><tbody>{templates.map(row => <tr key={row.id}><td><code>{row.definition?.template || ""}</code></td><td>{row.definition?.application || "Unknown"}</td><td>{row.definition?.source_type || "Unknown"}</td><td className="numeric-value">{num(row.count, 0)}</td><td>{row.first_seen ? dateLabel(row.first_seen, true) : "Unknown"}</td><td>{row.last_seen ? dateLabel(row.last_seen, true) : "Unknown"}</td></tr>)}</tbody></table></div>;
+  return <div className="table-scroll log-table-scroll" tabIndex={0} role="region" aria-label="Extracted log templates"><table className="log-events-table"><thead><tr><th scope="col">Template</th><th scope="col">Application</th><th scope="col">Source type</th><th scope="col" className="numeric-value">Events · last evaluated window</th><th scope="col">First seen</th><th scope="col">Last seen</th></tr></thead><tbody>{templates.map(row => <tr key={row.id}><td><code>{row.definition?.template || ""}</code></td><td>{row.definition?.application || "Unknown"}</td><td>{row.definition?.source_type || "Unknown"}</td><td className="numeric-value">{num(row.count, 0)}{!row.definition?.namespace && <span> · legacy count scope unverified</span>}</td><td>{row.first_seen ? dateLabel(row.first_seen, true) : "Unknown"}</td><td>{row.last_seen ? dateLabel(row.last_seen, true) : "Unknown"}</td></tr>)}</tbody></table></div>;
 }
 
 export function InvestigationList({ investigations }: { investigations: Investigation[] }) {

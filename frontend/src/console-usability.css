@@ -19,6 +19,9 @@
   white-space: nowrap;
 }
 
+.app-shell .workspace-picker { min-inline-size: 0; }
+.app-shell .workspace-picker select { inline-size: 100%; min-inline-size: 0; max-inline-size: 100%; }
+
 .app-shell .breadcrumb > svg {
   flex-shrink: 0;
 }
@@ -240,7 +243,7 @@
 .investigation-splitter:hover::before, .investigation-splitter.dragging::before, .investigation-splitter:focus-visible::before { background: var(--accent); opacity: 1; }
 .queue-panel tbody tr:focus-within { background: var(--accent-bg); }
 @media (min-width: 961px) {
-  .app-shell.sidebar-rail { --sidebar-width: 4.5rem; }
+  .app-shell.sidebar-rail { --sidebar-width: var(--layout-rail); }
   .sidebar-rail .sidebar { padding-inline: var(--space-2); }
   .sidebar-rail .sidebar-brand-row { flex-direction: column; justify-content: center; gap: var(--space-2); padding-inline: 0; }
   .sidebar-rail .sidebar :is(.brand-copy, .deployment-label, .workspace-picker, .sidebar-version, .identity-copy, .nav-count, .nav-mode-arrow, .nav-group-label), .sidebar-rail .sidebar-collapse > span { display: none; }
@@ -300,7 +303,7 @@
 .queue-summary .measurement-copy { margin: 0 0 var(--space-1); }
 .queue-summary .queue-kpi-strip { gap: 1px; padding: 1px; background: var(--border-card); margin-bottom: var(--space-2); }
 .queue-metric { min-width: 0; display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: baseline; gap: 0 var(--space-2); padding: var(--space-2) var(--space-3); background: var(--surface); }
-.queue-metric strong { font: var(--type-section-title); font-variant-numeric: tabular-nums; }
+.queue-metric strong { font-variant-numeric: tabular-nums; }
 .queue-metric .stat-note { grid-column: 1 / -1; margin: 0; }
 .queue-metric.critical strong { color: var(--critical-fg); }
 .queue-metric.warning strong { color: var(--warning-fg); }
@@ -326,3 +329,54 @@
 
 .inventory-page .table-scroll { max-block-size: max(60vh, 22rem); overflow: auto; }
 #queue-refinements { scroll-margin-block-start: 7rem; }
+
+/* Shared workbench controls belong to the table, outside its overflow viewport. */
+.resource-table { min-inline-size: 0; }
+.resource-table-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); padding: var(--space-1) var(--space-3); border-block-end: 1px solid var(--border); color: var(--muted-fg); background: var(--surface); }
+.column-chooser { position: relative; margin-inline-start: auto; }
+.column-chooser > summary { cursor: pointer; padding: var(--space-1) var(--space-2); border: 1px solid var(--border-strong); border-radius: var(--radius-xs); color: var(--text); min-block-size: var(--control-height-compact); display: flex; align-items: center; }
+.column-chooser > summary::marker { content: ""; }
+.column-chooser > summary:hover { background: var(--hover); }
+.column-chooser-panel { position: absolute; inset-inline-end: 0; inset-block-start: calc(100% + var(--space-1)); z-index: var(--layer-popover); inline-size: min(20rem, calc(100vw - 48px)); display: grid; gap: var(--space-3); padding: var(--space-4); border: 1px solid var(--border-strong); border-radius: var(--radius-md); background: var(--surface-raised); color: var(--text); box-shadow: var(--elevation-popover); }
+.column-chooser-panel label { display: flex; align-items: center; gap: var(--space-2); min-block-size: var(--target-size); }
+.column-chooser-panel small { margin-inline-start: auto; color: var(--muted-fg); }
+.column-chooser-panel p { margin: 0; color: var(--muted-fg); }
+.app-shell .resource-table-scroll table { table-layout: fixed; inline-size: 100%; min-inline-size: var(--table-min-width); }
+.app-shell .resource-table-scroll th { position: relative; padding-block: var(--space-2); background: var(--table-header-bg); }
+.app-shell .resource-table-scroll thead { position: sticky; inset-block-start: 0; z-index: var(--layer-sticky); }
+.app-shell .resource-table-scroll td { padding-block: var(--table-cell-padding); vertical-align: top; white-space: normal; overflow-wrap: anywhere; }
+.app-shell .resource-table-scroll .record-link { inline-size: 100%; align-items: flex-start; }
+.app-shell .resource-table-scroll .record-link > span:last-child { min-inline-size: 0; max-inline-size: none; flex: 1; }
+.app-shell .resource-table-scroll .record-link strong { white-space: normal; max-inline-size: none; }
+.app-shell .resource-table-scroll .select-column { vertical-align: middle; }
+.app-shell .resource-table-scroll .signal-indicator { flex-shrink: 0; margin-block-start: var(--space-1); box-shadow: none; }
+.column-resizer { position: absolute; inset-inline-end: 0; inset-block: 0; inline-size: 12px; cursor: col-resize; touch-action: none; }
+.column-resizer::after { content: ""; position: absolute; inset-inline-end: 3px; inset-block: var(--space-2); inline-size: 2px; background: var(--border-highlight); }
+.column-resizer:is(:hover, :focus-visible, .resizing)::after { background: var(--accent); }
+.app-shell .resource-table-scroll .column-resizer:focus-visible { outline-offset: -3px; }
+.app-shell .resource-table-scroll td[data-column="owner"] > .cell-primary { display: inline; }
+.app-shell .resource-table-scroll td[data-column="owner"] > .cell-primary + .cell-secondary { display: inline; margin-inline-start: var(--space-2); }
+.app-shell.density-compact .resource-table-scroll td { padding-block: var(--space-2); }
+.domain-label { color: var(--domain-infrastructure); display: inline-flex; align-items: center; gap: var(--space-1); margin-inline-end: var(--space-2); }
+.domain-label::before { content: ""; inline-size: 3px; block-size: 10px; background: currentColor; }
+.domain-label[data-domain="noc"] { color: var(--domain-noc); }
+.domain-label[data-domain="soc"] { color: var(--domain-soc); }
+.domain-label[data-domain="observability"] { color: var(--domain-observability); }
+.domain-label[data-domain="automation"] { color: var(--domain-automation); }
+.domain-label[data-domain="identity"] { color: var(--domain-identity); }
+.app-shell .deployment-label { background: transparent; color: var(--muted-fg); border-color: var(--border-card); }
+.app-shell .deployment-label .status-dot { background: var(--unknown-fg); }
+.app-shell .mode-tab-strip { border-radius: var(--radius-sm); background: var(--surface); box-shadow: none; }
+.app-shell .mode-tab { border-radius: var(--radius-xs); }
+.app-shell .heading-marker { display: none; }
+.app-shell :is(.button, .preference-button, .command-trigger) { box-shadow: none; border-radius: var(--radius-sm); }
+@media (min-width: 1101px) {
+  .app-shell .workspace-main { padding-inline: var(--space-4); }
+  .app-shell .page-heading { gap: var(--space-3); margin-block-end: var(--space-2); }
+}
+@media (max-width: 960px), (pointer: coarse) {
+  .app-shell .column-chooser > summary { min-block-size: 44px; }
+  .app-shell .column-chooser-panel label { min-block-size: 44px; }
+  .app-shell .column-resizer { inline-size: 24px; }
+  .app-shell .command-environment { display: none; }
+}

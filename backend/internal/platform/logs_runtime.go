@@ -15,6 +15,8 @@ import (
 )
 
 type LogRuntime struct {
+	anomalyRotationMu           sync.Mutex
+	anomalyRotation             map[string]int
 	Backend                     logintel.Backend
 	Journal                     *logintel.Journal
 	Indexed                     atomic.Int64

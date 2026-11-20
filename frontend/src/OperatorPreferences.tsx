@@ -9,18 +9,19 @@ export function OperatorClock({ zone, onChange }: { zone: "UTC" | "local"; onCha
   return <button type="button" className="preference-button operator-clock" onClick={onChange} aria-label={`${text}. Switch timezone`} title="Switch the global clock between UTC and browser local time. Evidence timestamps retain their explicit UTC labels."><bdi dir="ltr">{text}</bdi></button>;
 }
 
-export function AccountPreferences({ name, role, theme, density, onTheme, onDensity, onSignOut }: {
-  name: string; role: string; theme: "dark" | "light"; density: "comfortable" | "compact";
+export function AccountPreferences({ name, role, authMode, theme, density, onTheme, onDensity, onSignOut }: {
+  name: string; role: string; authMode: string; theme: "dark" | "light"; density: "comfortable" | "compact";
   onTheme: () => void; onDensity: () => void; onSignOut: () => void;
 }) {
   const id = useId(), title = useId();
+  const identity = authMode === "oidc" ? "OIDC identity" : authMode === "local" ? "Local identity" : "Identity method unavailable";
   return <>
     <button type="button" className="identity" popoverTarget={id} title="Account preferences">
       <span className="avatar" aria-hidden="true">{name.split(" ").map(word => word[0]).slice(0, 2).join("")}</span>
-      <span className="identity-copy"><strong>{name}</strong><small>{role} · Local identity</small></span><Icon name="settings" />
+      <span className="identity-copy"><strong>{name}</strong><small>{role} · {identity}</small></span><Icon name="settings" />
     </button>
     <div id={id} popover="auto" className="account-popover" role="region" aria-labelledby={title}>
-      <h2 id={title}>Account preferences</h2><p>{name} · {role}</p>
+      <h2 id={title}>Account preferences</h2><p>{name} · {role} · {identity}</p>
       <button type="button" className="button" onClick={onTheme} aria-label={`${theme === "dark" ? "Light" : "Dark"} theme. Switch theme`}><Icon name={theme === "dark" ? "sun" : "moon"} />{theme === "dark" ? "Light" : "Dark"} theme</button>
       <button type="button" className="button" onClick={onDensity} aria-label={`${density === "comfortable" ? "Dense" : "Roomy"} tables. Switch table density`}><Icon name="sliders" />{density === "comfortable" ? "Dense" : "Roomy"} tables</button>
       <button type="button" className="button" onClick={onSignOut}><Icon name="logout" />Sign out</button>
