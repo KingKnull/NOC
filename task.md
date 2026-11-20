@@ -6,7 +6,7 @@
 
 Follow-up: extended the opt-in PostgreSQL/HTTPS acceptance test to verify both parallel links in both directions, reversed peer row order, exact batch/ordinal references in graph detail, and no corroboration for a site-restricted reader. The Verify workflow now explicitly enables this case on its disposable PostgreSQL service; adding the test does not itself qualify the change.
 
-NET-004 remains partial. This correction is neither `PILOT_VALIDATED` nor `PRODUCTION_QUALIFIED`. See the [regression evidence and next acceptance check](docs/reports/TOPOLOGY-INTEGRATION.md#parallel-links-regression--20-november-2026).
+The merged test subsequently passed once normally and three times under race detection on disposable PostgreSQL 17.12 over HTTPS. This verifies the API-to-graph scenario with synthetic reports, not native discovery. NET-004 remains partial. This correction is neither `PILOT_VALIDATED` nor `PRODUCTION_QUALIFIED`. See the [regression and live execution evidence](docs/reports/TOPOLOGY-INTEGRATION.md#parallel-links-regression--20-november-2026).
 
 ## UI-LOG-011 — Log explorer visual refinement — 20 November 2026
 
