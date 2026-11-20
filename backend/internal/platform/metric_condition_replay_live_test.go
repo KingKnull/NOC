@@ -6,7 +6,11 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -16,6 +20,28 @@ func TestTEL021LiveAPIReplacement(t *testing.T) {
 	if os.Getenv("NOC_TEST_TEL021") != "disposable-lab" {
 		t.Skip("dedicated loopback PostgreSQL and VictoriaMetrics required")
 	}
+	runTEL021Replay(t, "")
+}
+
+func TestTEL021LiveProducerWALReplacement(t *testing.T) {
+	if os.Getenv("NOC_TEST_TEL021_WAL") != "disposable-lab" {
+		t.Skip("disposable SQL/store lab and reviewed Telegraf binary required")
+	}
+	binary := os.Getenv("NOC_TEST_TELEGRAF")
+	if !filepath.IsAbs(binary) {
+		t.Fatal("NOC_TEST_TELEGRAF must be an absolute binary path")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	version, err := exec.CommandContext(ctx, binary, "--version").Output()
+	if err != nil || !strings.HasPrefix(string(version), "Telegraf 1.40.3 ") {
+		t.Fatal("reviewed Telegraf 1.40.3 required")
+	}
+	runTEL021Replay(t, binary)
+}
+
+func runTEL021Replay(t *testing.T, binary string) {
+	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 	dsn := os.Getenv("NOC_TEST_ADMIN_URL")
@@ -33,7 +59,7 @@ func TestTEL021LiveAPIReplacement(t *testing.T) {
 	}
 	defer vm.Client.CloseIdleConnections()
 	store, second := disposableMonitoringDatabase(t, ctx, dsn, origin, false)
-	api, baseURL, _, client := startReplayLabAPI(t, ctx, t.TempDir(), store, vm)
+	api, baseURL, cert, client := startReplayLabAPI(t, ctx, t.TempDir(), store, vm)
 	defer api.stop(false)
 	auth := NewAuth(store)
 	op, reviewer := monitoringLoopSession(t, ctx, auth, BootstrapUser), monitoringLoopSession(t, ctx, auth, second)
@@ -46,7 +72,12 @@ func TestTEL021LiveAPIReplacement(t *testing.T) {
 	id, token := Str(c, "id"), Str(c, "credential_token")
 	path := "/connectors/" + id
 	asset := call(op, "POST", "/assets", Object{"name": "Controlled replay host", "source_id": "replay-host", "connector_id": id, "site": "Replay lab", "type": "server"}, 0, 201)
-	c = call(op, "POST", path+"/collector-propose", Object{"template": "host_linux", "asset_id": asset["id"], "settings_json": "{}", "max_age_seconds": "180", "reason": "Verify delayed evidence across API replacement"}, Num(c, "version"), 200)
+	proposal := Object{"template": "host_linux", "asset_id": asset["id"], "settings_json": "{}", "max_age_seconds": "180", "reason": "Verify delayed evidence across API replacement"}
+	if binary != "" {
+		proposal["buffer_mode"] = "disk"
+		proposal["buffer_evidence"] = "Disposable synced WAL; measure redelivery across process replacement, not power loss"
+	}
+	c = call(op, "POST", path+"/collector-propose", proposal, Num(c, "version"), 200)
 	c = call(reviewer, "POST", path+"/collector-approve", Object{}, Num(c, "version"), 200)
 	rule := numericRule()
 	rule.FireSeconds, rule.RecoverySeconds = 0, 0
@@ -72,9 +103,15 @@ func TestTEL021LiveAPIReplacement(t *testing.T) {
 	}
 	api.stop(false)
 	client.CloseIdleConnections()
-	api.start(false)
-	send(raw)
-	send(Marshal(clear))
+	if binary == "" {
+		api.start(false)
+		send(raw)
+		send(Marshal(clear))
+	} else {
+		api.start(true) // Pause after VM accepts the write, before the detector can commit.
+		config := Str(call(op, "GET", path+"/collector-config", nil, 0, 200), "config")
+		replayTEL021FromDisk(t, api, binary, cert, config, token, Str(monitoringProfile(c, "collector_config"), "definition_hash"), older, newest)
+	}
 	if !bytes.Equal(Marshal(before), Marshal(state())) || Str(call(op, "GET", "/alerts/"+alertID, nil, 0, 200), "state") != "firing" {
 		t.Fatal("replacement API changed firing occurrence or accepted evidence")
 	}
@@ -119,4 +156,74 @@ func TestTEL021LiveAPIReplacement(t *testing.T) {
 	if n != len(expected) {
 		t.Fatalf("store exported %d points, want %d", n, len(expected))
 	}
+}
+
+// After the first attempt, remove all file input. Only the restarted producer's
+// WAL can supply the previously attempted bytes to the replacement HTTPS API.
+func replayTEL021FromDisk(t *testing.T, api *commitLabAPI, binary, cert, exported, token, revision string, older, newest time.Time) {
+	t.Helper()
+	_, output, ok := strings.Cut(exported, "[[outputs.http]]")
+	if !ok {
+		t.Fatal("approved HTTP output missing")
+	}
+	dir := t.TempDir()
+	input, spool, config := filepath.Join(dir, "samples.lp"), filepath.Join(dir, "wal"), filepath.Join(dir, "telegraf.conf")
+	if err := os.Mkdir(spool, 0700); err != nil {
+		t.Fatal(err)
+	}
+	lp := fmt.Sprintf("cpu,host=approved-host,cpu=cpu-total usage_idle=5 %d\ninternal_agent metrics_gathered=100i %d\ncpu,host=approved-host,cpu=cpu-total usage_idle=90 %d\ninternal_agent metrics_gathered=100i %d\n", newest.UnixNano(), newest.UnixNano(), older.UnixNano(), older.UnixNano())
+	if err := os.WriteFile(input, []byte(lp), 0600); err != nil {
+		t.Fatal(err)
+	}
+	cfg := fmt.Sprintf(`[global_tags]
+  noc_config_revision = %q
+[agent]
+  interval = "1h"
+  round_interval = false
+  precision = "1ns"
+  flush_interval = "1s"
+  omit_hostname = true
+  metric_batch_size = 4
+  metric_buffer_limit = 1000
+  buffer_strategy = "disk"
+  buffer_disk_sync = true
+  buffer_directory = %q
+[[inputs.file]]
+  files = [%q]
+  data_format = "influx"
+[[outputs.http]]
+  tls_ca = %q
+`, revision, spool, input, cert) + output
+	if err := os.WriteFile(config, []byte(cfg), 0600); err != nil {
+		t.Fatal(err)
+	}
+	agent := &commitLabAgent{t: t, ctx: api.ctx, executable: binary, config: config, token: token}
+	defer agent.stop(false)
+	agent.start()
+	monitoringLoopAwait(t, api.ctx, "unacknowledged producer attempt accepted by store", func() bool { _, err := os.Stat(api.cfg.Barrier); return err == nil })
+	attempt := commitLabFrame(api.frames(), 0)
+	if attempt == nil {
+		t.Fatal("missing original request")
+	}
+	original := Str(attempt, "batch_json")
+	batch, err := parseTelegrafBatch([]byte(original), 262144)
+	if err != nil || len(batch.Metrics) != 4 {
+		t.Fatal("expected four original measurements")
+	}
+	api.stop(true)
+	agent.stop(true)
+	linuxCollectorWAL(t, spool)
+	if err := os.WriteFile(input, nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	api.start(false)
+	agent.start()
+	monitoringLoopAwait(t, api.ctx, "byte-identical WAL redelivery", func() bool {
+		for _, frame := range api.frames() {
+			if Num(frame, "http_status") == 204 && Str(frame, "batch_json") == original {
+				return true
+			}
+		}
+		return false
+	})
 }
