@@ -100,6 +100,39 @@ either; they require dedicated cluster pairs and auxiliary binaries, and they
 skip on every tree. The split therefore introduced no coverage regression — but
 note that "skip" is the honest description of that coverage, not "verified".
 
+20 November 2026 (x) — THE GO SUITE RAN WITHOUT CI. Every earlier entry in this
+file recorded that the Go toolchain could not be obtained here, so `go vet` and
+`go test` were run only by CI. That premise was wrong: PyPI and its file host
+stay reachable even when `go.dev`, `proxy.golang.org`, `sum.golang.org` and the
+release-asset host do not, and `go-bin` publishes a real prebuilt Go distribution
+as a wheel. Extracting `go_bin-1.27.4-py3-none-manylinux_2_17_x86_64.whl` yields
+a working 1.27.4 compiler. Modules hosted on GitHub then resolve with
+`GOPROXY=direct`; the `golang.org/x/*` and `gopkg.in/*` trees were fetched from
+`codeload.github.com` and wired in through throwaway `replace` directives, so no
+`go.mod` change is committed.
+
+Results on the merged tree: `go vet ./...` clean, `go build ./...` succeeds,
+`go test -race ./internal/logintel/` passes, and all six
+`internal/platform` anomaly tests pass. The whole `internal/platform` package
+passes too, but takes ~333s under `-race` — `TestPagingReconciliationRetainsBoundedHistoryAndRejectsProofDrift`
+alone is 30s plain and 333s raced — which is exactly why entry (u)'s CI split
+gives that package its own job.
+
+Two `internal/sentinel` tests still fail here, and they are not a flake. The
+fixture writes the file and mutates it microseconds later; on this filesystem
+`st_ctime` has ~2ms granularity, so both land in the same tick. Measured
+directly: after an in-place same-size rewrite with the mtime restored, all seven
+identity fields (`dev`, `ino`, `size`, `mode`, `uid`, `gid`, `mtim`, `ctim`) are
+byte-identical. `softwareSourceUnchanged` therefore cannot see the edit and the
+collector publishes a snapshot with `State: complete` where the test requires
+`partial/source_changed`. This is the same class as (u)'s inode-reuse finding: an
+oracle that cannot fail on some platforms. The invariant is still correct; what
+is missing is a defence for same-tick mutation — either a monotonicity check on
+`ctim/size` or comparing the buffered bytes against the source when the
+directory mtime does not move. Not guessed at here: the fix needs a decision
+about cost, and the honest statement is that detection is platform-dependent
+until then.
+
 20 November 2026 (u) — THE SPLIT REVEALED THREE PRE-EXISTING DEFECTS. Splitting
 the Go suite into its own job made steps run that had never completed before, and
 those steps were hiding real problems. Each was fixed on evidence, not on a
@@ -296,7 +329,7 @@ by syntax parsing; CI has since run it for real, and that first real run is what
 found the defects catalogued below. Verified now: `go vet` clean, the backend and
 console build, console component tests, `go test -race` with every
 `internal/logintel` and `logs_*` platform test passing, OpenAPI generation and
-its `--check`, the feature-register check, frontend `tsc`, **292** frontend
+its `--check`, the feature-register check, frontend `tsc`, **294** frontend
 component tests and the frontend production build. The suites are recorded in
 [the implementation record](log-intelligence/ANOMALY_DETECTION.md). Three
 live-database/browser tests failed the same step at the time — `TestRuntimeDatabaseAdmission…`,
