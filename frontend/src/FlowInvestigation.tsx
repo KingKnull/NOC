@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { boundedSearch } from "./consoleLocation";
+import { RELATIVE_WINDOWS, boundsLabel, carryIntent, isRelativeWindow, recallIntent, rememberIntent, type RelativeWindow, type WindowIntent } from "./evidenceWindow";
 import { validQueuePage, type QueuePage } from "./commandQueue";
 import { dateLabel, request, type Entity } from "./api";
 
@@ -107,8 +108,15 @@ export function flowReadStatus(state: { hasValue: boolean; error?: string; refre
   return state.error ? "unavailable" : "reading";
 }
 
-export function FlowInvestigation({ connector, base, authorityKey, onAsset, checking = false, refreshKey = "" }: { checking?: boolean; refreshKey?: string; connector: Entity; base: string; authorityKey: string; onAsset: (id: string) => void }) {
-  const [window, setWindow] = useState("1h"), [group, setGroup] = useState("source");
+export function FlowInvestigation({ connector, base, authorityKey, onAsset, checking = false, refreshKey = "", intent, onIntent }: {
+  checking?: boolean; refreshKey?: string; connector: Entity; base: string; authorityKey: string;
+  onAsset: (id: string) => void; intent?: WindowIntent | null; onIntent?: (next: WindowIntent) => void;
+}) {
+  // A carried window is applied only when this tool can express it; a mismatch
+  // is surfaced by the caller instead of being substituted silently.
+  const carried = carryIntent(intent ?? null, "flows", Date.now());
+  const applied = carried.state === "applied" ? carried.intent : null;
+  const [window, setWindow] = useState<RelativeWindow>(applied?.kind === "relative" ? applied.window : "1h"), [group, setGroup] = useState("source");
   const [draft, setDraft] = useState({ src: "", dst: "", dst_port: "", protocol: "", interface: "" });
   const [filters, setFilters] = useState(draft), [cycle, setCycle] = useState(0);
   const [result, setResult] = useState<{ identity: string; value?: FlowSnapshot; error?: string } | null>(null);
@@ -150,7 +158,14 @@ export function FlowInvestigation({ connector, base, authorityKey, onAsset, chec
   return <section className="flow-investigation" aria-label="IPFIX traffic investigation">
     <header className="coverage-heading"><div><span className="eyebrow">Traffic investigation</span><h3>Who used the network</h3></div><button className="button" type="button" onClick={() => setCycle((v) => v + 1)}>Refresh flows</button></header>
     <form className="flow-filters" onSubmit={(e) => { e.preventDefault(); setFilters({ ...draft }); setCycle((v) => v + 1); }}>
-      <label>Time range<select value={window} onChange={(e) => setWindow(e.target.value)}>{["15m","1h","6h","24h"].map((v) => <option key={v}>{v}</option>)}</select></label>
+      <label>Time range<select value={window} onChange={(e) => {
+        const next = e.target.value;
+        if (!isRelativeWindow(next)) return;
+        setWindow(next);
+        // Report the operator's choice so leaving and returning keeps it.
+        onIntent?.({ kind: "relative", window: next });
+      }}>{(RELATIVE_WINDOWS as readonly string[]).map((v) => <option key={v}>{v}</option>)}</select></label>
+      <p className="measurement-copy">{boundsLabel({ kind: "relative", window }, Date.now())}</p>
       <label>Group by<select value={group} onChange={(e) => setGroup(e.target.value)}>{Object.entries(groups).map(([v,label]) => <option value={v} key={v}>{label}</option>)}</select></label>
       {Object.entries({ src: "Source IP", dst: "Destination IP", dst_port: "Destination port", interface: "Ingress interface" }).map(([k,label]) => <label key={k}>{label}<input dir="ltr" value={draft[k as keyof typeof draft]} maxLength={64} onChange={(e) => setDraft((v) => ({ ...v, [k]: e.target.value.trim() }))} /></label>)}
       <label>Protocol<select value={draft.protocol} onChange={(e) => setDraft((v) => ({ ...v, protocol: e.target.value }))}><option value="">All supported</option>{["tcp","udp","icmp","ipv6-icmp"].map((v) => <option key={v}>{v}</option>)}</select></label>
@@ -165,15 +180,24 @@ export function FlowInvestigation({ connector, base, authorityKey, onAsset, chec
   </section>;
 }
 
-export function FlowWorkspace({ base, authorityKey, sites, refreshKey, onAsset, onOpenCollectors }: {
+export function FlowWorkspace({ base, authorityKey, sites, refreshKey, onAsset, onOpenCollectors, windows: shared }: {
   base: string; authorityKey: string; sites: string[]; refreshKey: string;
   onAsset: (id: string) => void; onOpenCollectors: () => void;
+  windows?: Map<string, WindowIntent>;
 }) {
+  const workspaceScope = authorityKey;
   const [search, setSearch] = useState("");
   const [trail, setTrail] = useState([""]);
   const [selectedId, setSelectedId] = useState("");
   const [retry, setRetry] = useState(0);
   const [result, setResult] = useState<{ key: string; page?: QueuePage; error?: string } | null>(null);
+  // NOC-10: window intent is held in memory, keyed by authorized workspace and
+  // tool, and is never written to the URL - a shared link must not restore
+  // another operator's evidence window as though it were their own.
+  const local = useRef(new Map<string, WindowIntent>());
+  const windows = shared ? { current: shared } : local;
+  const [intent, setIntent] = useState<WindowIntent | null>(() => recallIntent(windows.current, "flows", workspaceScope));
+  const carried = carryIntent(intent ?? null, "flows", Date.now());
   const cursor = trail[trail.length - 1];
   const url = `${base}/connectors?${new URLSearchParams({ q: search, sort: "id", limit: "100", cursor })}`;
   const key = JSON.stringify([authorityKey, url, refreshKey, retry]);
@@ -222,6 +246,10 @@ export function FlowWorkspace({ base, authorityKey, sites, refreshKey, onAsset, 
         {page && <button className="button secondary" type="button" onClick={onOpenCollectors}>Manage collectors</button>}
       </div>
     </div>
-    {workbench && <FlowInvestigation key={`${workbench.id}:${workbench.version}`} checking={!active} refreshKey={refreshKey} connector={workbench} base={base} authorityKey={authorityKey} onAsset={onAsset} />}
+    {carried.state === "unsupported" && <p className="measurement-copy" role="status">
+      This interval was carried from another tool but cannot be applied here — {carried.detail} Choose a supported range above; no window has been changed for you.
+    </p>}
+    {workbench && <FlowInvestigation key={`${workbench.id}:${workbench.version}`} checking={!active} refreshKey={refreshKey} connector={workbench} base={base} authorityKey={authorityKey} onAsset={onAsset}
+      intent={intent} onIntent={(next) => { rememberIntent(windows.current, "flows", workspaceScope, next); setIntent(next); }} />}
   </section>;
 }
