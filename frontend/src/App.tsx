@@ -1588,6 +1588,7 @@ function Workspace({
       {dialog && data && (
         <Suspense fallback={<div className="route-suspense" role="status">Loading dialog…</div>}>
           <CreateDialog
+            key={`${authorityKey}:${dialog.kind}`}
             dialog={dialog}
             data={data}
             allowedSites={active?.sites || []}
