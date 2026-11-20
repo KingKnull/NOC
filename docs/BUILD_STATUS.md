@@ -1,12 +1,57 @@
 # AETHER ATLAS implementation and verification status
 
+20 November 2026 (z) — THE SENTINEL SOURCE-IDENTITY ORACLE NOW FAILS WHEN IT SHOULD.
+The `THE GO SUITE RAN WITHOUT CI` entry recorded two `internal/sentinel` tests
+failing and left them failing, on the reasoning that the *invariant* was right
+and only the defence was missing. That was the honest state then and it is not
+the honest state now: the gap is fixed, and this entry also corrects that
+entry's own number. It guessed "~2ms" ctime granularity from the shape of the
+failure; measured directly it is exactly
+**4ms** — 200 rapid writes produced only 2 distinct `st_ctime_ns` values, with a
+minimum step of 4,000,043ns — and 40 of 40 write-then-mutate pairs landed in the
+same tick. It was never a race that a retry could win.
+
+That makes attribute comparison structurally incapable of the job on this
+filesystem, so it was not patched, it was replaced as the deciding check. Both
+collectors now re-read content and compare it to what was actually parsed:
+
+```
+software_inventory.go  softwareSourceContentUnchanged   fresh no-follow fd, identity
+                                                        recheck, bounded re-read via
+                                                        len(raw)+1, bytes.Equal
+file_integrity.go      verification re-hash of the pin  digest must equal the SHA-256
+                                                        being published
+```
+
+Two details were only visible by running it. A canceled or expired context
+during the verification read must map to `collection_canceled`, not to
+`source_changed`, or cancellation is reported as a content change. And the FIM
+pin is opened `O_PATH`, which carries metadata but cannot be read at all — so the
+verification pass takes its own readable descriptor through `fimReadDescriptor`,
+the same `/proc`-reopen route the collection read uses. Rewinding the pin's
+offset cannot work, and an earlier attempt at exactly that broke every
+present-file case.
+
+Results on this tree: `go vet ./...` clean, `go build ./...` succeeds, the full
+`go test ./...` is **33 packages ok with no failures** (~234s), and
+`go test -race ./internal/sentinel/ ./internal/logintel/` passes (25.1s / 5.2s).
+The two mutation suites pass **20 of 20 consecutive runs**, so this is a fix and
+not a flake that moved. Two same-size fixtures drive it: an in-place rewrite that
+restores mtime with `Version: 1` swapped for `Version: 2`, and the FIM
+`restore mtime` case. CI is still blocked by the account billing limit, so this
+remains local evidence and nothing here is a CI result.
+
+
 20 November 2026 — **Maintenance cancellation review (NOC-07).** TypeScript/production build and all 300 frontend tests passed. Seven production-bundle Chromium maintenance tests passed with fixture data, including one versioned cancellation after explicit confirmation, no dispatch on dismissal, and no success after HTTP 412/403. No backend, migration or dependency change; no live maintenance window cancelled.
 
+
 20 November 2026 — **Runbook library (NOC-06).** All 300 frontend tests passed, TypeScript and production build passed, and three targeted Chromium tests passed with fixture API responses. Runbook 201 opened on page two with its version; both closing the dialog and browser Back restored the card focus, page and search. A delayed or denied read was not rendered as an empty library. No backend, dependency or schema changes; no installed-data qualification.
+
 
 20 November 2026 — **Flow exporter discovery (NOC-05).** Frontend suite (300 passed, zero skipped), TypeScript/production build and two targeted Chromium tests passed. Production-bundle browser fixtures exercised paged/searchable discovery of connector 201, a delayed recheck, mismatched site and denied/failed reads with retry. No backend, migration or dependency change; real exporter qualification not run.
 
 20 November 2026 — **Maintenance target lookup (NOC-04).** Frontend tests (300 passed, zero skipped), TypeScript/production build and two targeted production-bundle Chromium tests passed. Browser fixtures exercised a 202-asset inventory, selection reset, namesake IDs, site restriction and retry. No API or approval change; installed workspace acceptance not run.
+
 
 20 November 2026 — **Metric query continuity (NOC-03).** On base `a361de4`, frontend tests passed (300, zero skipped), TypeScript and Vite production build passed, and two targeted metric explorer Playwright cases passed against the production bundle in Chromium 153 with fixture API responses. No new runtime dependency, backend change or installed-data qualification.
 
@@ -205,7 +250,7 @@ passes too, but takes ~333s under `-race` — `TestPagingReconciliationRetainsBo
 alone is 30s plain and 333s raced — which is exactly why entry (u)'s CI split
 gives that package its own job.
 
-Two `internal/sentinel` tests still fail here, and they are not a flake. The
+Two `internal/sentinel` tests still failed here, and they are not a flake. The
 fixture writes the file and mutates it microseconds later; on this filesystem
 `st_ctime` has ~2ms granularity, so both land in the same tick. Measured
 directly: after an in-place same-size rewrite with the mtime restored, all seven
@@ -219,6 +264,10 @@ is missing is a defence for same-tick mutation — either a monotonicity check o
 directory mtime does not move. Not guessed at here: the fix needs a decision
 about cost, and the honest statement is that detection is platform-dependent
 until then.
+
+*Superseded by entry (z)*, which took the content-comparison option and closed
+this: attribute comparison could not be repaired at all, the granularity is 4ms
+rather than the ~2ms guessed here, and both collectors now verify the bytes.
 
 20 November 2026 (u) — THE SPLIT REVEALED THREE PRE-EXISTING DEFECTS. Splitting
 the Go suite into its own job made steps run that had never completed before, and
