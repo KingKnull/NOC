@@ -244,10 +244,14 @@ func priorSeriesFor(baselines []Baseline, key string, now time.Time) ([]float64,
 // lastCompleteIndex returns the index of the newest fully elapsed bucket. A
 // bucket is complete when its end is at or before To, so the in-progress
 // bucket is never used as evidence.
+//
+// To always lies inside the bucket that is still accumulating, so the newest
+// complete bucket is exactly one behind it -- including when To falls on a
+// boundary, where that bucket has only just opened. Shifting To back by 1ns
+// instead returns the in-progress bucket for every To that is not a boundary,
+// which let a half-filled window be compared against a full baseline.
 func lastCompleteIndex(to time.Time, size time.Duration) int {
-	// bucketOf normalises the window itself; the instant shifts by 1ns so that a
-	// cycle starting exactly on a boundary does not score the bucket it opened.
-	return bucketOf(to.Add(-time.Nanosecond), time.Time{}, size)
+	return bucketOf(to, time.Time{}, size) - 1
 }
 
 func anomalyIdentity(a Anomaly) Anomaly {

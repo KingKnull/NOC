@@ -10,6 +10,8 @@ INSERT INTO schema_migrations(version) VALUES(43) ON CONFLICT DO NOTHING;
 DO $bridge$ DECLARE definition text; function_name text; BEGIN
  FOREACH function_name IN ARRAY ARRAY['quarantine_installation(uuid,uuid,text,text)','apply_recovery_evidence(uuid,uuid,text,text)'] LOOP
   definition:=pg_get_functiondef(function_name::regprocedure);
+  IF position('generate_series(1,42)' IN definition)=0 AND position('generate_series(1,43)' IN definition)=0 THEN RAISE EXCEPTION 'log anomaly migration-set guard cannot be bridged';END IF;
+  definition:=replace(definition,'generate_series(1,42)','generate_series(1,43)');
   definition:=regexp_replace(definition,'max\(version\) FROM public.schema_migrations\)<>[0-9]+','max(version) FROM public.schema_migrations)<>43','g');
   definition:=regexp_replace(definition,'count\(\*\) FROM public.schema_migrations\)<>[0-9]+','count(*) FROM public.schema_migrations)<>43','g');
   EXECUTE definition;

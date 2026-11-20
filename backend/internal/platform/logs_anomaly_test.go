@@ -82,13 +82,19 @@ func enabledVolumeDetector(t *testing.T, f *fixture) Object {
 		if StringOf(definition["type"]) != logintel.TypeVolume {
 			continue
 		}
-		definition["min_samples"] = 4
-		definition["threshold"] = 3.5
-		definition["window_seconds"] = 300
+		// The stored definition carries server-owned keys (id, version,
+		// timestamps) that the update contract refuses; send only fields the
+		// author actually supplies.
+		authored := []string{"type", "name", "group_by", "window_seconds", "threshold", "min_samples", "learning_seconds", "cooldown_seconds", "severity", "exclude_templates", "sequences"}
 		body := map[string]any{}
-		for key, value := range definition {
-			body[key] = value
+		for _, key := range authored {
+			if value, ok := definition[key]; ok {
+				body[key] = value
+			}
 		}
+		body["min_samples"] = 4
+		body["threshold"] = 3.5
+		body["window_seconds"] = 300
 		body["state"] = "enabled"
 		body["enabled"] = true
 		body["site"] = ""
