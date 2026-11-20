@@ -1,5 +1,12 @@
 # AETHER ATLAS — project task status
 
+## MON-001 — root filesystem metric identity — 20 November 2026
+
+- Implementation: `IMPLEMENTED` in `frontend/src/infrastructureReading.ts`. The Linux infrastructure tile already queries the scoped `telegraf_disk_used_percent` matrix. It now selects exactly one `path="/"` series. Missing mount labels do not establish root identity, even on a device named `/dev/root`. An actual zero remains a measurement; multiple root series remain ambiguous. No query, authorization, database or collector contract changed.
+- Verification: `PASSED` at the frontend boundary. The new case in `frontend/tests/operator-exploration.test.mjs` failed before the fix (unlabeled mount rendered as zero). From `frontend`, `npm run build` and `npm test` passed (301 tests, zero skips).
+- Qualification: `UNQUALIFIED` for installed host monitoring; fixtures only. Blocker: `NONE` for the display fix. Next: exercise missing/root and ambiguous mount evidence through an approved installed Linux collector and console. TEL-021 native WAL qualification remains open and independent.
+
+
 ## Runbook library — scoped reads and pagination (NOC-06) — 20 November 2026
 
 - Implementation: `IMPLEMENTED` — `frontend/src/App.tsx` exposes the existing server-backed record search, cursor history and pager alongside runbook cards. Pending reads and failures have local status/retry; a successful zero-row read is labeled by page, query or permitted library. The existing versioned detail modal is unchanged.
