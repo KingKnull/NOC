@@ -25,6 +25,10 @@ The audit table now shows the recorded detector rejection reason and original sa
 
 Browser follow-up: the production Vite build passed the Playwright case `authorized audit view distinguishes delayed and replayed sample evidence` in Chromium 153 (1 passed, zero skips). An unscoped auditor fixture sees the exact nanosecond sample clock on a delayed row and “not recorded” on a replay row with only an audit clock. The first launch lacked Chromium runtime libraries; the next attempt reached the view but the test expected the heading without its decorative slash. Both were resolved without changing product code. This uses routed API fixtures, not a live authorized backend or producer/store restart.
 
+## TEL-021 — WAL restart boundary — 20 November 2026
+
+`VERIFIED` for the candidate `third_party/telegraf-wal` library only: `TestTEL021SyncedReplayAfterProcessExit` writes across small segments with sync enabled, truncates a consumed prefix and exits the writer process without closing the log. On reopening, the remaining indexes and opaque bytes retain arrival order, including an older timestamp and an exact duplicate. The full WAL module tests passed; the focused case passed three times under `-race` (Go 1.26.0; temporary module file pointing at the declared dependency source versions). No production code or module requirements changed. This is not a power-failure test or a real Telegraf delivery acknowledgment. Actual producer delivery and VictoriaMetrics replay/query behavior across restart remain unqualified.
+
 ## TEL-021 — duplicate, delayed and out-of-order telemetry — 17 November 2026
 
 | Field | Current record |
