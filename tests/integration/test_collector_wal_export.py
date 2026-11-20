@@ -100,7 +100,17 @@ class CollectorWalExport(unittest.TestCase):
             def mutate(*args):
                 if kind=='content':self.segment.write_bytes(b'\x01z')
                 elif kind=='replacement':
-                    self.segment.unlink();self.segment.write_bytes(b'\x01x')
+                    # Hold the original open while unlinking: on filesystems that
+                    # reuse the freed inode immediately (this was observed on
+                    # overlayfs, where every st_* field came back identical), an
+                    # unlink+recreate would look byte-for-byte unchanged and the
+                    # replacement would be genuinely undetectable. Keeping a
+                    # handle open pins the old inode so this is a real
+                    # replacement and the oracle tests replacement detection
+                    # rather than inode-reuse behaviour.
+                    with self.segment.open('rb') as pinned:
+                        self.segment.unlink();self.segment.write_bytes(b'\x01x')
+                        self.assertTrue(pinned.read())
                 elif kind=='addition':(self.plugin/f'{2:020d}').write_bytes(b'\x01y')
                 else:self.config.write_bytes(self.config.read_bytes()+b'# changed\n')
                 return [self.metric]

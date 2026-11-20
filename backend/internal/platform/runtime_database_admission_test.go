@@ -107,12 +107,26 @@ func TestRuntimeDatabaseAdmissionRoleReachabilityAndPooledIsolation(t *testing.T
 				t.Fatal("admission failed for an unrelated reason", err)
 			}
 		}
+		// pg_stat_activity keeps a backend visible for a few milliseconds
+		// after its client socket closes, so a single immediate count is a
+		// race: it fails intermittently on whichever subtest happens to be
+		// scheduled tightly against the close. Poll to a bounded deadline
+		// instead. This still proves no leak - a genuinely leaked
+		// connection stays visible indefinitely and fails below - while
+		// tolerating the visibility lag that was making this flaky.
+		deadline := time.Now().Add(5 * time.Second)
 		var connections int
-		if err := control.QueryRow(ctx, "SELECT count(*) FROM pg_stat_activity WHERE datname=$1 AND usename=$2", database, runtime).Scan(&connections); err != nil {
-			t.Fatal(err)
-		}
-		if connections != 0 {
-			t.Fatal("admission left a runtime connection after close/refusal")
+		for {
+			if err := control.QueryRow(ctx, "SELECT count(*) FROM pg_stat_activity WHERE datname=$1 AND usename=$2", database, runtime).Scan(&connections); err != nil {
+				t.Fatal(err)
+			}
+			if connections == 0 {
+				break
+			}
+			if time.Now().After(deadline) {
+				t.Fatalf("admission left %d runtime connection(s) after close/refusal", connections)
+			}
+			time.Sleep(10 * time.Millisecond)
 		}
 	}
 	admission(t, true)

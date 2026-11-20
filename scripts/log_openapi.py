@@ -98,6 +98,42 @@ def add_log_api(contract):
     paths[base + "/investigations/{id}"] = {"get": operation("logInvestigation", "Current incident/site authority; bounded linked logs and operator timeline with explicit completeness.", workspace + [parameter("id", schema=uuid)])}
     paths[base + "/investigations/{id}/link"] = {"post": operation("linkIncidentLogs", "Current incident revision and write authority; every log must match incident site.", versioned, request={"type": "object", "additionalProperties": False, "required": ["event_ids", "reason"], "properties": {"event_ids": {"type": "array", "minItems": 1, "maxItems": 100, "items": uuid}, "reason": string}})}
 
+    # Deterministic statistical anomaly subsystem (ADR-011: no ML, no Isolation
+    # Forest). Anthropic-free by design: only median/MAD robust z-score, EWMA,
+    # CUSUM, template lifecycle comparison and configured ordered sequences.
+    detector_body = {"type": "object", "additionalProperties": False,
+        "required": ["type", "window_seconds", "threshold", "min_samples"],
+        "properties": {"type": {"enum": ["volume", "frequency", "novelty", "statistical", "behavioral", "sequence"]},
+            "name": {"type": "string", "maxLength": 120},
+            "group_by": {"type": "array", "maxItems": 4, "items": {"enum": ["hostname", "source_id", "source_name", "event_category", "service", "application", "severity", "asset_id", "user_name", "source_ip"]}},
+            "window_seconds": {"type": "integer", "minimum": 10, "maximum": 86400},
+            "threshold": {"type": "number", "exclusiveMinimum": 0, "maximum": 100},
+            "min_samples": {"type": "integer", "minimum": 2, "maximum": 100000},
+            "learning_seconds": {"type": "integer", "minimum": 0, "maximum": 2678400},
+            "cooldown_seconds": {"type": "integer", "minimum": 0, "maximum": 86400},
+            "severity": {"enum": ["info", "warning", "critical"]},
+            "enabled": {"type": "boolean"},
+            "exclude_templates": {"type": "array", "maxItems": 100, "items": string},
+            "sequences": {"type": "array", "maxItems": 8, "items": {"type": "object", "additionalProperties": False, "required": ["name", "steps", "min_occurrences"], "properties": {"name": {"type": "string", "maxLength": 120}, "description": {"type": "string", "maxLength": 512}, "max_gap_seconds": {"type": "integer", "minimum": 0, "maximum": 86400}, "window_seconds": {"type": "integer", "minimum": 0, "maximum": 604800}, "min_occurrences": {"type": "integer", "minimum": 1, "maximum": 1000}, "steps": {"type": "array", "maxItems": 8, "items": {"type": "object", "additionalProperties": False, "properties": {"category": string, "action": string, "outcome": string, "user": string, "min_count": {"type": "integer", "minimum": 1, "maximum": 100000}}}}}}},
+            "site": string, "state": {"enum": ["enabled", "disabled"]}}}
+    anomaly_note = (" Deterministic statistics only (median/MAD robust z-score, EWMA, CUSUM): no machine learning, Isolation Forest, LLM or external telemetry, per ADR-011. "
+        "Anomaly score is a triage ranking aid, never a compromise probability, and no attack chain is claimed. "
+        "Baselines persist in PostgreSQL metadata; events remain in VictoriaLogs and the encrypted journal, referenced by event_id. "
+        "Detectors default to disabled drafts; enabling is audited and does not fabricate a baseline.")
+    paths[base + "/anomaly-overview"] = {"get": operation("logAnomalyOverview", "Current scoped anomaly subsystem state: persisted detections, baseline states, enabled detectors and search-storage health." + anomaly_note, workspace)}
+    paths[base + "/anomalies"] = {"get": operation("listLogAnomalies", "Current scoped anomaly queue, newest first, bounded 1–500 items with honest completeness flag." + anomaly_note, workspace + [parameter(name, "query", schema, False) for name, schema in [("state", {"enum": ["open", "investigating", "closed"]}), ("severity", {"enum": ["info", "warning", "critical"]}), ("type", {"enum": ["volume", "frequency", "novelty", "statistical", "behavioral", "sequence"]}), ("limit", {"type": "integer", "minimum": 1, "maximum": 500})]])}
+    paths[base + "/anomalies/{id}"] = {"get": operation("getLogAnomaly", "Explainable anomaly record: expected baseline, observed value, robust deviation, score components, confidence, detection method, model version and supporting event references.", workspace + [parameter("id", schema=uuid)])}
+    paths[base + "/anomalies/{id}/feedback"] = {"post": operation("feedbackLogAnomaly", "Current write authority; operator feedback is recorded and audited but never silently retrains a baseline. Retraining remains a separate authorized action.", mutation + [parameter("id", schema=uuid)], request={"type": "object", "additionalProperties": False, "required": ["feedback"], "properties": {"feedback": {"enum": ["true_positive", "false_positive", "expected_behavior", "benign_anomaly", "needs_investigation"]}, "note": {"type": "string", "maxLength": 2048}}})}
+    paths[base + "/anomalies/{id}/investigate"] = {"post": operation("investigateLogAnomaly", "Current write authority; opens a versioned investigation bound to the anomaly and its supporting event references.", mutation + [parameter("id", schema=uuid)], request={"type": "object", "additionalProperties": False, "properties": {"note": {"type": "string", "maxLength": 4096}}}, status="201")}
+    paths[base + "/baselines"] = {"get": operation("listLogBaselines", "Persisted statistical baselines per detector group with sample count, median, MAD, mean/stddev, bucket, state and expiry.", workspace)}
+    paths[base + "/baselines/{id}/retrain"] = {"post": operation("retrainLogBaseline", "Current configure authority; resets a baseline to learning and audits the operator. No statistics are invented and prior versions remain in audit history.", versioned)}
+    paths[base + "/detectors"] = {"get": operation("listLogDetectors", "Detector configuration records; built-in defaults are seeded as disabled drafts." + anomaly_note, workspace),
+        "post": operation("createLogDetector", "Current administration/lead authority; bounded detector definition validated before persistence.", mutation, request=detector_body, status="201")}
+    paths[base + "/detectors/{id}"] = {"put": operation("updateLogDetector", "Current administration/lead authority and exact version; enable/disable and threshold changes are audited.", versioned, request=detector_body)}
+    paths[base + "/detectors/{id}/evaluate"] = {"post": operation("evaluateLogDetectors", "Current administration/lead authority; runs one bounded evaluation cycle over retained events and persists baselines, templates and anomalies exactly as the worker does.", mutation + [parameter("id", schema=uuid)])}
+    paths[base + "/templates"] = {"get": operation("listLogTemplates", "Extracted template lifecycle records with counts and first/last seen times; extraction uses a fixed lexical tokenizer and is interchangeable.", workspace)}
+    paths[base + "/anomaly-investigations"] = {"get": operation("listLogAnomalyInvestigations", "Anomaly investigations: operator-opened and identity-backed cross-source correlations. Temporal proximity alone never creates one.", workspace)}
+
     # Registered network point-evidence routes reuse the log authority/receipts.
     network_window = [parameter("window", "query", {"enum": ["15m", "1h", "6h", "24h"], "default": "1h"}, False),
                       parameter("to", "query", date, False)]

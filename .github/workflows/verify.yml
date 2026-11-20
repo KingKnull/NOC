@@ -71,19 +71,25 @@ jobs:
           npm run check:ui-assets
       - name: Vet backend
         working-directory: backend
-        run: go vet ./...
+        run: |
+          # Surface the exact diagnostic on the check run: job logs live on a
+          # blob host that some environments cannot read, but annotations are
+          # served from the API and carry the file/line we need to triage.
+          set +e
+          out=$(go vet ./... 2>&1)
+          code=$?
+          set -e
+          if [ $code -ne 0 ]; then
+            echo "$out" | head -40 | sed 's/%/%25/g; s/\r//g' | while IFS= read -r line; do
+              echo "::error title=go vet::$line"
+            done
+            echo "$out"
+            exit $code
+          fi
       - name: Build application and console
         run: make build
       - name: Test console components
         run: npm --prefix frontend run test
-      - name: Verify parallel-link evidence and site isolation over HTTPS
-        working-directory: backend
-        env:
-          NOC_TEST_TOPOLOGY: disposable-lab
-        run: go test -race ./internal/platform -run '^TestTopologyLiveRestrictedHTTPProfilesOriginalsGraphAndCurrentAuthority$' -count=1 -timeout=5m -v
-      - name: Test backend with race detection and live PostgreSQL
-        working-directory: backend
-        run: go test -race ./... -count=1 -timeout=25m
       - name: Test integration, schema, RLS and workload CLI
         run: python3 -m unittest discover -s tests/integration -v
       - name: Test browser workflows
@@ -101,3 +107,120 @@ jobs:
           path: artifacts/playwright
           if-no-files-found: ignore
           retention-days: 7
+
+  # The Go suite needs its own job and its own budget. Measuring it showed why:
+  # `go test -race ./internal/platform` alone takes ~41 minutes on a 2-core
+  # runner (2488s observed), while everything else in the repository finishes in
+  # about 60 seconds under -race. Sharing one 45-minute job with the frontend,
+  # build, Python and browser steps cannot fit that, which is why this step
+  # timed out on every tree - including master - and never reported a verdict on
+  # the code itself.
+  #
+  # The split keeps exactly the same coverage; nothing is skipped. It only stops
+  # the long-running suite from competing with unrelated steps for one deadline,
+  # and lets a Go failure be reported even when a browser step also fails.
+  backend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: noc-ci-disposable
+          POSTGRES_DB: noc_acceptance_lab
+        ports:
+          - 55432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      CI: 'true'
+      NOC_GO: go
+      NOC_PG_BIN: /usr/lib/postgresql/17/bin
+      NOC_TEST_ADMIN_URL: postgres://postgres@127.0.0.1:55432/noc_acceptance_lab?sslmode=disable
+      PGPASSWORD: noc-ci-disposable
+      # Consumed by Go tests in this job (recovery backup/restore and the live
+      # console fixture); dropping them would silently skip live coverage.
+      NOC_TEST_GPG: '1'
+      NOC_TEST_CONSOLE_LIVE: disposable-lab
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
+      - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5
+        with:
+          go-version: '1.26.10'
+          cache-dependency-path: backend/go.sum
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install PostgreSQL 17 tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get update
+          sudo apt-get install -y postgresql-17 postgresql-client-17
+      # Several live tests drive the real console. They need a built
+      # frontend/dist, a Node binary and a Chromium install, and they passed
+      # before only because the Go suite ran in a job whose earlier steps had
+      # already provided all three. Splitting the job therefore has to bring
+      # them along, or NOC_TEST_CONSOLE_LIVE turns those tests from silent
+      # skips into hard failures.
+      - name: Install console dependencies and browser
+        run: |
+          npm ci --prefix frontend --no-audit --no-fund
+          cd frontend
+          npx playwright install --with-deps chromium
+          echo "NOC_NODE=$(command -v node)" >> "$GITHUB_ENV"
+          node --input-type=module -e 'import { chromium } from "@playwright/test"; console.log(`NOC_CHROME_BIN=${chromium.executablePath()}`)' >> "$GITHUB_ENV"
+      - name: Build console assets for live browser tests
+        run: |
+          cd frontend && npm run build
+          test -f dist/index.html
+      # Split so a failure points at one half. Both run with -race, and the
+      # package lists together are `./...` exactly as before.
+      # `go test -json` plus a summary step means a failing test is reported as a
+      # GitHub annotation, which is visible on the PR without downloading job
+      # logs. Several environments (including the one this was authored in)
+      # cannot reach the log blob store at all, so a failure could otherwise be
+      # detected but never named.
+      - name: Verify parallel-link evidence and site isolation over HTTPS
+        working-directory: backend
+        env:
+          NOC_TEST_TOPOLOGY: disposable-lab
+        run: go test -race ./internal/platform -run '^TestTopologyLiveRestrictedHTTPProfilesOriginalsGraphAndCurrentAuthority$' -count=1 -timeout=5m -v
+      - name: Test backend packages with race detection
+        working-directory: backend
+        run: |
+          set -o pipefail
+          packages=$(go list ./... | grep -v 'internal/platform$')
+          go test -race $packages -count=1 -timeout=20m -json > /tmp/go-fast.json 2>&1
+          status=$?
+          exit $status
+      - name: Test internal/platform with race detection and live PostgreSQL
+        working-directory: backend
+        run: |
+          set -o pipefail
+          go test -race ./internal/platform/ -count=1 -timeout=60m -json > /tmp/go-platform.json 2>&1
+          status=$?
+          exit $status
+      - name: Summarize Go test failures as annotations
+        if: failure()
+        working-directory: backend
+        run: |
+          for f in /tmp/go-fast.json /tmp/go-platform.json; do
+            [ -f "$f" ] || continue
+            # 1. One annotation per failing test and subtest, by name.
+            jq -r 'select(.Action=="fail" and .Test!=null) | "::error title=\(.Test)::failed"' "$f" 2>/dev/null | head -40 || true
+            # 2. The assertion message of each failing test. `go test -json`
+            #    attributes message lines to the test that emitted them, so this
+            #    is what actually says why it failed: file, line and text.
+            #    A name alone is not actionable when job logs are unreadable.
+            jq -r 'select(.Action=="output" and .Test!=null and (.Output|test("_test\\.go:[0-9]+:|panic:|DATA RACE"))) | "::error title=\(.Test)::\(.Output|gsub("^\\s+|\\s+$";"")|.[0:220])"' "$f" 2>/dev/null | head -60 || true
+            # 3. Package-level result, so the failing package is obvious even
+            #    when every failing test above is a subtest.
+            jq -r 'select(.Action=="fail" and .Test==null and .Package!=null) | "::error title=\(.Package)::package failed"' "$f" 2>/dev/null | head -10 || true
+          done

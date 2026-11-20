@@ -1,5 +1,78 @@
 # AETHER ATLAS implementation and verification status
 
+20 November 2026 (u) — THE SPLIT REVEALED THREE PRE-EXISTING DEFECTS. Splitting
+the Go suite into its own job made steps run that had never completed before, and
+those steps were hiding real problems. Each was fixed on evidence, not on a
+rerun.
+
+*My own regression first*: the new `backend` job dropped things the old job had
+built in earlier steps. `console_live_test.go` needs `frontend/dist/index.html`,
+`NOC_NODE` and Chromium; with `NOC_TEST_CONSOLE_LIVE` still set, their absence
+turned silently-skipped tests into hard failures. The job now installs Node, the
+console dependencies and Playwright's Chromium, exports `NOC_CHROME_BIN`, and
+asserts `test -f dist/index.html` so a missing bundle fails at the build step
+instead of inside a Go test 20 minutes later.
+
+*A genuinely flaky test*: `TestRuntimeDatabaseAdmissionRoleReachabilityAndPooledIsolation`
+failed on a different set of subtests on every run — three different sets in five
+consecutive runs locally, while CI failed on `pg_read_server_files` alone. A test
+that fails differently each time is not testing what it claims. Measured cause:
+`pg_stat_activity` keeps a backend visible for **0.3–7ms** after its client socket
+closes, and the helper counted matching sessions immediately after closing the
+pool, so whichever subtest lost that race failed. It now polls to a 5s deadline.
+The guarantee is unchanged and provably not vacuous: a deliberately leaked
+runtime-role connection still fails with `admission left 1 runtime connection(s)`.
+
+*An oracle that could not fail*: the `replacement` subtest in
+`test_collector_wal_export.py` unlinked the segment and rewrote identical bytes,
+which is only detectable if the inode changes — and this filesystem reuses the
+freed inode, leaving all seven `identity()` fields identical. The assertion was
+right to fail; loosening it would have hidden a real gap. The test now holds the
+original open across the unlink, pinning the old inode: measured `557366 -> 557367`
+pinned versus `557366 -> 557366` unpinned. Full suite now **447 tests, OK**,
+previously 2 failures.
+
+**An important process note:** job logs were unreadable for this entire session.
+`gh api .../jobs/<id>/logs` and `gh run view --log-failed` both fail against the
+`productionresultssa*.blob.core.windows.net` store, so failures could be detected
+but not named. The workflow now converts `go test -json` output into **annotations**
+carrying each failing test's assertion message; annotations are readable through
+the API even when the log blob is not. That is what identified
+`pg_read_server_files` and the three console/admission failures above.
+
+20 November 2026 (t) — CI VERDICT RESTORED: `verify` has never passed, and the
+reason was arithmetic rather than code. The backend step was
+`go test -race ./... -count=1 -timeout=25m` inside a 45-minute job that also ran
+install, frontend checks, vet, build, console tests, Python integration and browser
+workflows. I measured the suite instead of guessing: on a 2-core runner,
+`go test -race ./internal/platform` alone takes **2488s (41.5 minutes)** and
+**passes** — no data race, no failing test beyond the four known PG-version
+environmental ones. Everything else in the repository finishes in about **60
+seconds** under `-race`. So the step needed ~52 minutes of wall clock inside a
+45-minute job with a 25-minute per-run budget: it could not succeed on any tree,
+which is exactly what the run history showed (master `3a79b53` failed at the same
+step in 28m51s; the same commit an hour earlier failed in 3m13s at a different
+step). My earlier suggestion to raise `-timeout` to 40m would **not** have worked,
+because the job's own cap is lower than the requirement.
+
+The cause of the 41 minutes is one test, not a hang. `deliveryHistory` retires a
+full delivery snapshot per revision, so reaching the 64-revision bound is
+inherently quadratic: measured, each snapshot is a fixed 3437 bytes and the record
+grows 3639 bytes per row, so per-approval cost climbs from ~94ms to ~598ms by the
+eighth revision and the test costs **428s** under `-race`. That is the price of
+actually preserving 64 retired snapshots — it is a property of the guarantee, not
+a defect to optimise away, so the fix is to give it a budget, not to shrink the
+test.
+
+`verify` is now two jobs: the existing one (frontend, vet, build, console, Python,
+browser, register gate) and a dedicated `backend` job with a 75-minute budget and
+its own disposable PostgreSQL. The Go suite is split into `internal/platform` and
+everything else so a failure points at one half. Coverage is provably unchanged:
+the two package lists were diffed against `go list ./...` and are identical — no
+package skipped, none run twice. `NOC_TEST_GPG` and `NOC_TEST_CONSOLE_LIVE` were
+carried into the new job deliberately, because dropping them would have silently
+skipped live recovery and console coverage rather than failing.
+
 20 November 2026 — UI-LOG-011: existing React/Vite Log Intelligence explorer
 refined around compact status, 24/16/13/12 type, two-line path-safe previews and
 accessible expansion, truthful combined totals/parse state, grouped paging,
@@ -97,6 +170,82 @@ full `go test ./...` is at **30 packages ok** with 3 of the 4 known environmenta
 sentinel/lab failures. TEL-021 stays **partial**: the detector is not the only place
 a sample can be dropped, so the producer/store replay contract and operator
 visibility of rejections remain open.
+
+20 November 2026 (r) — DET-013 DETERMINISTIC LOG ANOMALY DETECTION: the Log
+Intelligence module gained native anomaly detection that contains no machine
+learning at all. Six detectors — volume, frequency, novelty, statistical,
+behavioral and sequence — implement one `AnomalyDetector` interface over
+median/MAD robust z-score, EWMA, CUSUM, template lifecycle comparison and
+configured ordered sequences. This is a deliberate deviation from the requesting
+prompt's Isolation Forest section, recorded as [ADR-047](ARCHITECTURE_DECISIONS.md#adr-047--statistical-log-anomaly-detection-without-machine-learning)
+under ADR-011, and the API rejects unknown detector types rather than offering an
+optional ML path. Two decisions shaped the implementation beyond the obvious
+CRUD: baselines persist their own bucket series, because re-reading a 24 h
+learning window on every worker tick would have made the feature a load
+generator; and buckets are absolute clock intervals, because a window-relative
+index silently changes meaning between cycles and corrupts a persisted series.
+Correlation requires shared asset, host, source or user identity in addition to
+overlapping windows — `TestCorrelateRequiresSharedIdentity` fails if two same-time
+anomalies on different hosts merge. Anomalies reach operators through the
+existing alert table, `classifyAlert`, maintenance suppression, `notificationIntent`
+paging, audit and the UI change feed, deduplicated by a deterministic anomaly id
+and the stored `alert_id`, so a repeating cycle cannot page twice. Migration 043
+adds five `log_records` kinds under the existing RLS boundary. The Go toolchain
+is still unavailable in this environment, so the code was at first checked only
+by syntax parsing; CI has since run it for real, and that first real run is what
+found the defects catalogued below. Verified now: `go vet` clean, the backend and
+console build, console component tests, `go test -race` with every
+`internal/logintel` and `logs_*` platform test passing, OpenAPI generation and
+its `--check`, the feature-register check, frontend `tsc`, **279** frontend
+component tests and the frontend production build. The suites are recorded in
+[the implementation record](log-intelligence/ANOMALY_DETECTION.md). Three
+live-database/browser tests still fail in the full run — `TestRuntimeDatabaseAdmission…`,
+`TestInstallationLivePGX…` and `TestConsoleLivePGXBrowser…` — with a failure set
+that differs between runs of byte-identical code, i.e. order-dependent; the base
+commit fails the same CI step, so they are pre-existing and not introduced here.
+A second
+pass tightened the parts an operator would actually hit: scoring is published as
+fixed 60/20/20 weights with criticality taken only from declared
+`asset_criticality`, so severity cannot be inflated by assuming an unknown host
+matters; a learning baseline now retains its bucket series (it previously could
+never accumulate past one cycle, a real data-loss bug); detector creation is
+always a disabled `201` draft and enabling must set `state` **and**
+`definition.enabled` in one version-fenced request, with either mismatch rejected
+as `400` and nothing written; the detector list stopped seeding defaults as a
+read side effect; manual evaluation validates its path id, re-checks authority,
+carries a 30s bound and is audited; a cycle is capped at 12 detector runs and
+1000 refreshed baselines, reports truncation in `detail`, and commits computed
+results under their own deadline so a slow final detector cannot roll back a
+whole cycle's baselines. A later audit found one more real defect in the console:
+the response-shape validator matched the raw request path with `endsWith`, so the
+anomaly queue — actually requested as `/logs/anomalies?limit=200` — matched no
+branch and was accepted without any validation. It now matches route segments
+after stripping the query string, rejects null/array payloads and unknown
+anomaly-shaped paths instead of defaulting to valid, and matches the
+single-record route before the queue route they share a prefix with; the
+regression is pinned by tests that fail against the previous implementation. A
+further audit of the never-compiled detector core found an arithmetic defect in
+bucket alignment: `bucketOf` derived its index with `time.Time.Truncate`, which
+rounds from Go's year-1 zero time, while `bucketStart`/`bucketEnd` rebuild the
+interval from the Unix epoch. The two agree only for window sizes dividing
+62,135,596,800 — 99 of the 86,391 integer windows the API accepts — so for the
+rest, events folded into a bucket that began after them, `LastBucketEnd` advanced
+past unread evidence, and the persisted series silently lost samples every cycle.
+The index now floors against the epoch through one shared `bucketSeconds`
+normaliser, and the containment invariant is swept across every accepted window
+size at several timestamps rather than the single "nice" 5-minute window that
+hid it. Getting the suite to compile and run for the first time then exposed
+four more defects that syntax-only checking cannot see. `bucketEnd` returned its
+own bucket's start, making every interval empty; `lastCompleteIndex` returned the
+bucket still accumulating, so a half-filled window could be compared with a full
+baseline; `matchSequence` capped a first step's `min_count` at two, leaving the
+built-in "five failures then a success" sequence unsatisfiable in silence; and
+`Config.Validate` required two steps while the built-in defaults contain a
+single-step sequence, so the shipped definitions could not validate at all.
+Migration 043 also failed to bridge the recovery migration-set guard that every
+migration since 038 rewrites, which broke installation and recovery paths with
+SQLSTATE 23514. No false-positive/miss measurement exists, so DET-013 is
+`partial` in the catalogue, not implemented.
 
 17 November 2026 (q) — TEL-023/TEL-024 QUALIFICATION HARNESS: both agent binaries
 expose `selftest`, which exercises the whole local path — configuration, key,

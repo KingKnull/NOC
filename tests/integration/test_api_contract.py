@@ -403,3 +403,78 @@ class APIContract(unittest.TestCase):
         record = schemas["DutyReplacementRecord"]["properties"]
         self.assertIn("replaced", record["duty_status"]["enum"])
         self.assertIn("routing_binding_version", record)
+
+    def test_anomaly_detection_contract_is_deterministic_bounded_and_not_a_probability(self):
+        contract = json.loads((ROOT / "api/openapi.json").read_text())
+        base = "/api/v1/workspaces/{ws}/logs"
+        create = contract["paths"][base + "/detectors"]["post"]
+        body = create["requestBody"]["content"]["application/json"]["schema"]
+        self.assertFalse(body["additionalProperties"])
+        self.assertEqual(set(body["required"]), {"type", "window_seconds", "threshold", "min_samples"})
+        self.assertEqual(
+            body["properties"]["type"]["enum"],
+            ["volume", "frequency", "novelty", "statistical", "behavioral", "sequence"],
+        )
+        # A detector definition cannot name a detector the deterministic core lacks,
+        # and its windows are bounded so one cycle can never scan unbounded history.
+        self.assertEqual(body["properties"]["window_seconds"]["minimum"], 10)
+        self.assertEqual(body["properties"]["window_seconds"]["maximum"], 86400)
+        self.assertEqual(body["properties"]["learning_seconds"]["maximum"], 2678400)
+        self.assertEqual(body["properties"]["group_by"]["maxItems"], 4)
+        self.assertEqual(body["properties"]["sequences"]["maxItems"], 8)
+        self.assertEqual(body["properties"]["sequences"]["items"]["properties"]["steps"]["maxItems"], 8)
+        sequence_step = body["properties"]["sequences"]["items"]["properties"]["steps"]["items"]
+        self.assertFalse(sequence_step["additionalProperties"])
+        # Enabling is an explicit, separate state field, not a valid creation state.
+        self.assertEqual(body["properties"]["state"]["enum"], ["enabled", "disabled"])
+        self.assertNotIn("state", body["required"])
+        self.assertEqual(body["properties"]["threshold"]["exclusiveMinimum"], 0)
+        for operation in [
+            create,
+            contract["paths"][base + "/detectors/{id}"]["put"],
+            contract["paths"][base + "/detectors/{id}/evaluate"]["post"],
+        ]:
+            self.assertIn("administration/lead", operation["summary"])
+            self.assertTrue(any(p["name"] == "X-CSRF-Token" and p["required"] for p in operation["parameters"]))
+        # Evaluation is a bounded manual run that reuses the worker path, and it is
+        # not a promise that detections appear immediately.
+        evaluate = contract["paths"][base + "/detectors/{id}/evaluate"]["post"]
+        self.assertIn("bounded evaluation cycle", evaluate["summary"])
+        self.assertIn("exactly as the worker does", evaluate["summary"])
+        feedback = contract["paths"][base + "/anomalies/{id}/feedback"]["post"]
+        feedback_body = feedback["requestBody"]["content"]["application/json"]["schema"]
+        self.assertFalse(feedback_body["additionalProperties"])
+        self.assertEqual(
+            feedback_body["properties"]["feedback"]["enum"],
+            ["true_positive", "false_positive", "expected_behavior", "benign_anomaly", "needs_investigation"],
+        )
+        self.assertIn("never silently retrains", feedback["summary"])
+        investigate = contract["paths"][base + "/anomalies/{id}/investigate"]["post"]
+        self.assertIn("201", investigate["responses"])
+        retrain = contract["paths"][base + "/baselines/{id}/retrain"]["post"]
+        self.assertIn("No statistics are invented", retrain["summary"])
+        for path in [
+            base + "/anomaly-overview",
+            base + "/anomalies",
+            base + "/baselines",
+            base + "/templates",
+            base + "/anomaly-investigations",
+        ]:
+            operation = contract["paths"][path]["get"]
+            self.assertNotIn("requestBody", operation)
+        list_anomalies = contract["paths"][base + "/anomalies"]["get"]
+        limits = {p["name"]: p["schema"] for p in list_anomalies["parameters"] if "schema" in p}
+        self.assertEqual(limits["limit"]["maximum"], 500)
+        self.assertEqual(limits["severity"]["enum"], ["info", "warning", "critical"])
+        self.assertEqual(
+            limits["type"]["enum"],
+            ["volume", "frequency", "novelty", "statistical", "behavioral", "sequence"],
+        )
+        # ADR-011 wording is contractual, not decorative: read-only views must say
+        # what the subsystem does not do, and that the score is not a probability.
+        for path in [base + "/anomaly-overview", base + "/anomalies", base + "/detectors"]:
+            description = contract["paths"][path]["get"]["summary"]
+            self.assertIn("no machine learning", description)
+            self.assertIn("ADR-011", description)
+            self.assertIn("never a compromise probability", description)
+        self.assertNotIn("Isolation Forest, LLM", create["summary"])
