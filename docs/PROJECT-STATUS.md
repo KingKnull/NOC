@@ -1,6 +1,16 @@
 # AETHER ATLAS — project-status index
 
-Updated: 17 November 2026. This is a navigation and continuity index, not a second implementation registry or a production certification. Read current source and the evidence relevant to the active task; historical summaries can lag ongoing development.
+Updated: 20 November 2026. This is a navigation and continuity index, not a second implementation registry or a production certification. Read current source and the evidence relevant to the active task; historical summaries can lag ongoing development.
+
+20 November local Sentinel: [expanded host-log activation](reports/LOCAL-HOST-LOGS-20261120.md)
+keeps all25 discovered current host files plus API/whole live journal enabled.
+Protected access now passes; all six installer files reached capture checkpoints,
+and exact June originals/historic search are verified. Source timezone is corrected.
+The51-snapshot finite import continues; full receipt/index verification remains
+PARTIAL.7,053,239 older journal records and six large files are verified encrypted
+archives, not complete searchable history under the one-million-record bound.
+Next: monitor/reconcile the already-running finite import. Broader production
+qualification remains open; old stores/concurrent changes are preserved.
 
 17 November repository audit: the targeted centralized-typography lint violation
 in `topology.css` is fixed. Node24 typecheck,256 frontend component tests, production

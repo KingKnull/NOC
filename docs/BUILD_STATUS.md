@@ -1,5 +1,19 @@
 # AETHER ATLAS implementation and verification status
 
+20 November2026 — SENTINEL-LOCAL-002: expanded local default host logs and
+retained installer history activated.25 current host files plus API/whole live
+journal, independent development configuration/source timezone review, protected
+read-only access verified for60 selected files, previous stores/identity/keys/
+queues preserved in a separate copied home profile. Five Python/12 Node scoped
+checks pass/zero skips; actual all-six installer checkpoints, sampled exact June
+original/historical search and new current API startup visibility pass. Full
+51-snapshot import continues under measured native queue pressure; complete
+capture/receipt/index qualification remains PARTIAL. Six large files and
+7,053,239 older journal records are encrypted and exact originals independently
+verified; archives are not indexed and exceed the one-million-original store
+bound. No migration/new API/production operation or broad suite claim. See
+[report](reports/LOCAL-HOST-LOGS-20261120.md) and existing task record.
+
 17 November 2026 (q) — TEL-023/TEL-024 QUALIFICATION HARNESS: both agent binaries
 expose `selftest`, which exercises the whole local path — configuration, key,
 capture, envelope sealing and verification against the key's own public half — and

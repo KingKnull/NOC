@@ -24,8 +24,10 @@ export function entityTone(e: Entity) {
         ? "suppressed"
       : e.severity === "info"
         ? "info"
+      : ["offline", "disconnected", "disabled"].includes(e.state || "")
+        ? "offline"
       : e.state === "unknown" || e.freshness === "stale"
-        ? "neutral"
+        ? "unknown"
         : "warning";
 }
 
@@ -79,6 +81,7 @@ export function ResourceTable({
   onToggleRow,
   onToggleAll,
   hasQuery = false,
+  emptyDetail,
 }: {
   kind: View;
   rows: Entity[];
@@ -91,86 +94,66 @@ export function ResourceTable({
   onToggleRow?: (id: string) => void;
   onToggleAll?: () => void;
   hasQuery?: boolean;
+  emptyDetail?: string;
 }) {
   if (!rows.length)
     return (
       <Empty
         title="No matching records"
-        detail={
-          hasQuery
+          detail={hasQuery
             ? "No records match the current search or filters. Clear a filter or broaden the search to continue."
-            : kind === "incidents"
+            : emptyDetail || (kind === "incidents"
               ? "Create an incident from an actionable alert or record a manually detected service issue."
-              : "Adjust the filter or add approved operational records to this workspace."
-        }
+              : "Adjust the filter or add approved operational records to this workspace.")
+          }
       />
     );
   const alerts = kind === "alerts";
   return (
-    <div
-      className="table-scroll"
-      tabIndex={0}
-      role="region"
-      aria-label={`${alerts ? "Alert queue" : `${kind} records`} · scroll to view all columns`}
-    >
+    <div className="table-scroll" tabIndex={0} role="region" aria-label={`${alerts ? "Alert queue" : `${kind} records`} · scroll to view all columns`}>
       <table aria-label={alerts ? "Alert queue" : `${kind} records`}>
         <thead>
           <tr>
-            {selectable && (
-              <th scope="col" className="select-column">
-                <input
-                  type="checkbox"
-                  disabled={selectionDisabled}
-                  checked={rows.length > 0 && rows.slice(0, selectionLimit).every((row) => selectedRows.has(row.id))}
-                  onChange={onToggleAll}
-                  aria-label={`Select up to ${selectionLimit} visible alerts`}
-                />
-              </th>
-            )}
+            {selectable && <th scope="col" className="select-column"><input type="checkbox" disabled={selectionDisabled} checked={rows.length > 0 && rows.slice(0, selectionLimit).every((row) => selectedRows.has(row.id))} onChange={onToggleAll} aria-label={`Select up to ${selectionLimit} visible alerts`} /></th>}
             <th scope="col">
-              {alerts ? "Signal / observation" : kind === "audit" ? "Recorded action" : "Operational record"}
+              {alerts
+                ? "Signal / observation"
+                : kind === "audit"
+                  ? "Recorded action"
+                  : "Operational record"}
             </th>
             <th scope="col">
-              {kind === "audit" ? "Actor" : kind === "assets" ? "Type / address" : "Scope / context"}
+              {kind === "audit"
+                ? "Actor"
+                : kind === "assets"
+                  ? "Type / address"
+                  : "Scope / context"}
             </th>
             <th scope="col">{kind === "audit" ? "Resource" : "State"}</th>
             <th scope="col">{kind === "audit" ? "Recorded" : "Owner / age"}</th>
-            <th scope="col">
-              <span className="sr-only">Open record</span>
-            </th>
+            <th scope="col"><span className="sr-only">Open record</span></th>
           </tr>
         </thead>
         <tbody>
           {rows.map((row) => (
-            <tr key={row.id} className={`${selected === row.id ? "row-selected" : ""} ${entityTone(row)}`}>
-              {selectable && (
-                <td className="select-column">
-                  <input
-                    type="checkbox"
-                    disabled={selectionDisabled || (!selectedRows.has(row.id) && selectedRows.size >= selectionLimit)}
-                    checked={selectedRows.has(row.id)}
-                    onChange={() => onToggleRow?.(row.id)}
-                    aria-label={`Select ${row.summary || row.name || "record"}`}
-                  />
-                </td>
-              )}
+            <tr
+              key={row.id}
+              className={`${selected === row.id ? "row-selected" : ""} ${entityTone(row)}`}
+            >
+              {selectable && <td className="select-column"><input type="checkbox" disabled={selectionDisabled || (!selectedRows.has(row.id) && selectedRows.size >= selectionLimit)} checked={selectedRows.has(row.id)} onChange={() => onToggleRow?.(row.id)} aria-label={`Select ${row.summary || row.name || "record"}`} /></td>}
               <td>
-                <button
-                  type="button"
-                  className="record-link"
-                  data-record-id={row.id}
-                  data-record-control="record"
-                  onClick={() => onSelect(row)}
-                >
+                <button type="button" className="record-link" data-record-id={row.id} data-record-control="record" onClick={() => onSelect(row)}>
                   <span className={`signal-indicator ${entityTone(row)}`} />
                   <span>
-                    <strong dir="auto">{row.summary || row.name || row.number || value(row, "action")}</strong>
-                    <small
-                      dir={alerts ? "auto" : row.number || row.source_id ? "ltr" : "auto"}
-                      className={!alerts && (row.number || row.source_id) ? "technical-value" : undefined}
-                    >
+                    <strong dir="auto">
+                      {row.summary ||
+                        row.name ||
+                        row.number ||
+                        value(row, "action")}
+                    </strong>
+                    <small dir={alerts ? "auto" : row.number || row.source_id ? "ltr" : "auto"} className={!alerts && (row.number || row.source_id) ? "technical-value" : undefined}>
                       {alerts
-                        ? `${row.asset_name} · ${row.service || "Unassigned service"}`
+                        ? `${row.asset_name || "Asset not recorded"} · ${row.service || "Impact unassessed"}`
                         : row.number ||
                           row.source_id ||
                           value(row, "description") ||
@@ -178,6 +161,7 @@ export function ResourceTable({
                     </small>
                   </span>
                 </button>
+                {alerts && <span className="cell-secondary">{String(row.origin || row.detection_clock || "Detection source not recorded")}</span>}
               </td>
               <td>
                 <span className="cell-primary" dir="auto">
@@ -188,71 +172,54 @@ export function ResourceTable({
                       : row.site || row.service || row.incoming || "Workspace"}
                 </span>
                 <span className="cell-secondary">
-                  {kind === "assets" ? (
-                    row.ip ? (
-                      <bdi className="technical-value" dir="ltr">
-                        {row.ip}
-                      </bdi>
-                    ) : (
-                      "No address"
-                    )
-                  ) : kind === "maintenance" ? (
-                    <bdi className="technical-value" dir="ltr">
-                      {dateLabel(row.starts_at)} →{" "}
-                      <bdi className="technical-value" dir="ltr">
-                        {dateLabel(row.ends_at)}
-                      </bdi>
-                    </bdi>
-                  ) : kind === "incidents" ? (
-                    row.priority
-                  ) : kind === "connectors" ? (
-                    row.kind
-                  ) : (
-                    ""
-                  )}
+                  {kind === "assets"
+                    ? row.ip ? <bdi className="technical-value" dir="ltr">{row.ip}</bdi> : "No address"
+                    : kind === "maintenance"
+                      ? <bdi className="technical-value" dir="ltr">{dateLabel(row.starts_at)} → <bdi className="technical-value" dir="ltr">{dateLabel(row.ends_at)}</bdi></bdi>
+                      : kind === "incidents"
+                        ? row.priority
+                        : kind === "connectors"
+                          ? row.kind
+                          : ""}
                 </span>
               </td>
               <td>
                 {kind === "audit" ? (
-                  <code
-                    className="resource-id"
-                    title={value(row, "resource_id")}
-                    aria-label={value(row, "resource_id")}
-                  >
+                  <code className="resource-id" title={value(row, "resource_id")} aria-label={value(row, "resource_id")}>
                     {value(row, "resource_id").slice(0, 12)}
                   </code>
                 ) : (
                   <Badge
-                    text={alerts && row.routing === "maintenance_suppressed" ? "Maintenance" : stateLabel(row)}
+                    text={
+                      alerts && row.routing === "maintenance_suppressed"
+                        ? "Maintenance"
+                        : stateLabel(row)
+                    }
                     tone={entityTone(row)}
                   />
                 )}
               </td>
               <td>
                 <span className="cell-primary" dir="auto">
-                  {kind === "audit" ? (
-                    <bdi className="technical-value" dir="ltr">
-                      {dateLabel(row.created_at)}
-                    </bdi>
-                  ) : (
-                    row.owner || row.outgoing || row.requester || "Unassigned"
-                  )}
+                  {kind === "audit"
+                    ? <bdi className="technical-value" dir="ltr">{dateLabel(row.created_at)}</bdi>
+                    : row.owner ||
+                      row.outgoing ||
+                      row.requester ||
+                      "Unassigned"}
                 </span>
                 <span className="cell-secondary">
-                  <bdi className="technical-value" dir="ltr">
-                    {age(row.created_at)}
-                  </bdi>
+                  <bdi className="technical-value" dir="ltr">{age(row.created_at)}</bdi>
                   {row.freshness === "stale" ? " · Stale source" : ""}
                 </span>
-                {alerts && <QueueDeadline row={row} />}
+                {alerts && <><span className="cell-secondary">{row.acknowledged ? "Acknowledged" : "Unacknowledged"} · {row.severity || "Severity unknown"}</span><QueueDeadline row={row} /><details className="queue-occurrence-clocks"><summary>Occurrence clocks</summary><span className="cell-secondary">First detection: {row.detected_at ? dateLabel(row.detected_at, true) : "not recorded"}</span><span className="cell-secondary">Last observation: {row.observed_at ? dateLabel(row.observed_at, true) : "not recorded"}</span><span className="cell-secondary">Updated: {dateLabel(row.updated_at, true)}</span></details></>}
               </td>
               <td>
                 <button
                   type="button"
                   className="icon-button"
                   aria-label={`Open ${row.summary || row.name || "record"}`}
-                  data-record-id={row.id}
-                  data-record-control="open"
+                  data-record-id={row.id} data-record-control="open"
                   onClick={() => onSelect(row)}
                 >
                   <Icon name="chevron" width="14" />

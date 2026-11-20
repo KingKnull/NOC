@@ -349,6 +349,45 @@ Roadmap/code recheck: Implementation `IMPLEMENTED` — reconciled dashboard-rela
   then the two startup events fall outside current-time searches; Sentinel stays
   running at `http://127.0.0.1:9258` with TLS receiver127.0.0.1:9443.
 
+## SENTINEL-LOCAL-002 — default host logs and retained installation history — 20 November 2026
+
+- Implementation: `IMPLEMENTED` for expanded approved default scope, exact finite
+  staging, source timezone correction and verified encrypted history preservation;
+  `IN_PROGRESS` for complete51-snapshot finite import.25 host/application files,
+  the existing API file and an explicit whole live journal stay enabled while
+  historical inputs use remaining32-input slots. Previous identity/keys/queues/
+  stores and concurrent product changes are preserved. No migration/new API.
+- Verification: `PASSED` for five Python host-history tests and12 Node retained
+  log/profile tests, zero skips; actual revised approvals/application, source
+  timezone/current API startup visibility, exact sampled June installer original
+  and historical search, copy hashes and independently decrypted archive.
+  All six installer files reached their durable capture checkpoints (27,728
+  source lines); observed May31–June2 search8,961 events. `PARTIAL` for complete
+  retained-history capture/receipt/index reconciliation; native10,000-event queue
+  pressure remains measured, and the finite controller continues running.
+- Qualification: bounded `PILOT_VALIDATED` for this actual local observed workflow
+  and archive verification only; full historical searchable capacity, fleet,
+  sustained operation, coordinated restore and production remain `UNQUALIFIED`.
+- Blocker: `NONE` for selected-file access/default activation/finite continuation.
+  Initial sudo/password failures were resolved by actual system-dialog
+  authentication: ACL helper exit0/60files, recheck zero unreadable files/denied
+  directories. Full older journal/ClickHouse indexing exceeds the existing
+  one-million-original bound; encrypted archives are not searchable import.
+  The old controller exited143 during a deliberate controller-only refresh;
+  running services/queues remained intact and checkpoints resumed.
+- Evidence: [report](docs/reports/LOCAL-HOST-LOGS-20261120.md),
+  [actual scope/original/checkpoints](artifacts/verification/local-host-logs-20261120.json),
+  [journal archive](artifacts/verification/local-host-journal-20261120.json),
+  [source identities](artifacts/verification/local-host-logs-20261120-sources.json).
+  New home storage `host-logs-20261120` keeps prior copies separate.51 finite
+  snapshots plus six verified large-file archives/906,858,649 source bytes.
+  Whole older journal export7,053,239 records/8,685,033,821bytes, encrypted gzip
+  825,336,615bytes, exact decryption/count/hash verified/exit0. Recorded approved
+  revision6; same enrolled agent240ace36-cb9e-43b7-818c-cf62501b34d4.
+- Next action: monitor the already-running finite import and reconcile actual
+  receipt/index completion. Keep current capture and retained archives; larger
+  searchable-history capacity requires a separately justified storage decision.
+
 ## LOG-LOCAL-001 — local log store and protected spool — 14 November 2026
 
 - Implementation: `IMPLEMENTED` — `.local/logs-dev` contains retained private

@@ -99,10 +99,11 @@ original store remains bounded to one million events; archive preservation and
 finite checkpoint capture do not certify complete searchable history or queue
 drain. Backpressure retains checkpoints and must remain visible.
 
-Protected boot files and inaccessible display-manager directories remain blocked
-until `sudo python3 scripts/host-log-access.py --user maverick --apply` succeeds
-in the host terminal. sudo currently requires a password; none is requested or
-stored by the setup. This grants selected read-only log ACLs. Installer credential
+Administrator authentication through the system dialog successfully ran the
+prepared read-only ACL helper; all60 discovered files and selected directories
+now pass access checks. For a later host that needs access, run
+`sudo python3 scripts/host-log-access.py --user maverick --apply` in its terminal.
+No password is requested or stored by the setup. Installer credential
 databases, sysstat databases and binary journals are not read as text log files.
 Missing/deleted history cannot be recovered by enabling collection.
 
