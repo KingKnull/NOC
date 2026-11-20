@@ -49,7 +49,7 @@ func TestVolumeDetectorSpikeAndQuiet(t *testing.T) {
 	burst := append([]Event(nil), steady...)
 	for i := 0; i < 400; i++ {
 		burst = append(burst, Event{
-			EventID: AnomalyID("burst", "host1", now.Add(-time.Duration(i)*time.Millisecond)),
+			EventID:   AnomalyID("burst", "host1", now.Add(-time.Duration(i)*time.Millisecond)),
 			Timestamp: now.Add(-30 * time.Second), Hostname: "host1", SourceID: "source-host1",
 			EventCategory: "system", EventAction: "flood", EventOutcome: "failure", Message: "burst",
 		})
