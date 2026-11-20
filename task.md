@@ -19,6 +19,10 @@ The merged test subsequently passed once normally and three times under race det
 | Evidence | [Report](docs/reports/LOG-EXPLORER-REFINEMENT.md), [plan](docs/plans/LOG-EXPLORER-REFINEMENT.md), [final source/results/captures](artifacts/verification/log-explorer-20261120/summary.json); Node 24.16.0 / Chrome 157.0.8103.78 / disposable preview 9361. Shared changes and concurrent HEAD advancement preserved. No backend/schema/migration/dependency/deployment change. |
 | Next action | Independently review the refined explorer with representative permitted installed logs when authorized; unrelated roadmap work is not activated. |
 
+## TEL-021 — installed evidence reconciliation — 20 November 2026
+
+[Replay evidence and remaining acceptance check](docs/METRIC_CONDITIONS.md#tel-021-what-replay-evidence-establishes) distinguishes the frozen schema 030 producer/API/store run from the current detector and store component tests. Do not repeat the old retry-only case as proof that a delayed clear cannot recover a current occurrence. No installed rerun or qualification change in this review; TEL-021 remains partial.
+
 ## TEL-021 — live store replay across restart — 20 November 2026
 
 `VERIFIED` at the single-node VictoriaMetrics import/export boundary with synthetic normalized points and the lab's 1ms deduplication setting. Three independent runs passed with no skips. After a graceful restart, a late sample and an exact replay were imported. Export returned exactly one logical sample at each expected millisecond and value, including a never-replayed baseline; a second restart preserved that result without further writes. This is not proof of physical deduplication, power-loss durability, or end-to-end Telegraf/API delivery.
