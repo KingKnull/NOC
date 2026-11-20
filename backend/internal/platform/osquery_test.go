@@ -14,8 +14,8 @@ func osqueryPackBody() osquery.PackProposal {
 		Name: "inventory", Description: "Reviewed host inventory", Platform: "linux",
 		Reason: "Initial reviewed pack",
 		Queries: []osquery.Query{
-			{ID: "packages", SQL: "SELECT name, version FROM deb_packages", Columns: []string{"name", "version"}, Interval: 3600, Fresh: 1440},
-			{ID: "listening", SQL: "SELECT port, address FROM listening_ports", Columns: []string{"port", "address"}, Interval: 300, Fresh: 60},
+			{ID: "packages", SQL: "SELECT name, version FROM deb_packages", Columns: []string{"name", "version"}, Key: "name", Interval: 3600, Fresh: 1440},
+			{ID: "listening", SQL: "SELECT port, address FROM listening_ports", Columns: []string{"port", "address"}, Key: "port", Interval: 300, Fresh: 60},
 		},
 	}
 }
@@ -233,5 +233,145 @@ func TestOsqueryWorkflowKeepsEvidenceStatesAndFreshnessDistinct(t *testing.T) {
 	}
 	if items := decodeObject(t, r)["items"].([]any); len(items) != 0 {
 		t.Fatal("a withdrawn revision is not active", items)
+	}
+}
+
+// TestOsqueryHostStateProjectsDifferentialsAndNeverFallsBack exercises TEL-023
+// M2 end to end: two real runs of one pack revision, a differential between
+// them, and a projection that refuses to present an errored newest snapshot as
+// the older clean answer.
+func TestOsqueryHostStateProjectsDifferentialsAndNeverFallsBack(t *testing.T) {
+	f := newTopologyFixture(t)
+	base := "/api/v1/workspaces/" + CoreWorkspace + "/osquery"
+	post := func(path, key string, body any) *httptest.ResponseRecorder {
+		raw, _ := json.Marshal(body)
+		r := httptest.NewRequest("POST", path, bytes.NewReader(raw))
+		r.Header.Set("Content-Type", "application/json")
+		r.Header.Set("Origin", "http://noc.test")
+		r.Header.Set("Idempotency-Key", key)
+		r.AddCookie(f.cookie)
+		r.Header.Set("X-CSRF-Token", f.user.CSRF)
+		w := httptest.NewRecorder()
+		f.s.ServeHTTP(w, r)
+		return w
+	}
+	r := post(base+"/packs", "state-pack-1", osqueryPackBody())
+	if r.Code != 201 {
+		t.Fatal(r.Code, r.Body.String())
+	}
+	pack := decodeObject(t, r)
+	if r = post(base+"/hosts", "state-host-1", osqueryHostBody("host-state")); r.Code != 201 {
+		t.Fatal(r.Code, r.Body.String())
+	}
+	host := decodeObject(t, r)
+
+	run := func(key, from, to string, results []osquery.Result) Object {
+		body := osqueryRunBody(Str(pack, "id"), from, to, results)
+		body.HostKey = "host-state"
+		recorder := post(base+"/runs", key, body)
+		if recorder.Code != 201 {
+			t.Fatal(recorder.Code, recorder.Body.String())
+		}
+		return decodeObject(t, recorder)
+	}
+	// First snapshot: bash and zlib.
+	run("state-run-1", "2026-11-17T09:59:50Z", "2026-11-17T10:00:00Z", []osquery.Result{
+		{QueryID: "packages", State: "value", Columns: []string{"name", "version"},
+			Rows: [][]string{{"bash", "5.2"}, {"zlib", "1.3"}}},
+		{QueryID: "listening", State: "missing", Reason: "no rows"},
+	})
+	// Second snapshot: bash changed nothing, zlib is gone, git appeared.
+	run("state-run-2", "2026-11-17T10:59:50Z", "2026-11-17T11:00:00Z", []osquery.Result{
+		{QueryID: "packages", State: "value", Columns: []string{"name", "version"},
+			Rows: [][]string{{"bash", "5.2"}, {"git", "2.43"}}},
+		{QueryID: "listening", State: "missing", Reason: "no rows"},
+	})
+
+	r = f.do("GET", base+"/hosts/"+Str(host, "id")+"/state?pack_id="+Str(pack, "id")+"&fresh_seconds=86400", nil, 0, true)
+	if r.Code != 200 {
+		t.Fatal(r.Code, r.Body.String())
+	}
+	state := decodeObject(t, r)
+	if Str(state, "as_of") != "2026-11-17T11:00:00Z" || Num(state, "pack_revision") != 1 {
+		t.Fatal("the projection must name its newest clock and exact revision", state)
+	}
+	queries := state["queries"].([]any)
+	if len(queries) != 2 {
+		t.Fatalf("every declared question is represented: %v", queries)
+	}
+	byID := map[string]Object{}
+	for _, raw := range queries {
+		row := Object(raw.(map[string]any))
+		byID[Str(row, "query_id")] = row
+	}
+	packages := byID["packages"]
+	if Str(packages, "state") != "value" || packages["answered"] != true || Num(packages, "row_count") != 2 {
+		t.Fatal("the newest comparable snapshot governs", packages)
+	}
+	differential := Object(packages["differential"].(map[string]any))
+	if differential["comparable"] != true {
+		t.Fatalf("two clean snapshots are comparable: %v", differential)
+	}
+	if added := stringSlice(differential["added"]); len(added) != 1 || added[0] != "git" {
+		t.Fatalf("git appeared between the snapshots: %v", added)
+	}
+	if removed := stringSlice(differential["removed"]); len(removed) != 1 || removed[0] != "zlib" {
+		t.Fatalf("zlib stopped appearing: %v", removed)
+	}
+	if stringSlice(differential["changed"]) != nil && len(stringSlice(differential["changed"])) != 0 {
+		t.Fatalf("bash is unchanged: %v", differential["changed"])
+	}
+	// listening ran and matched nothing: missing, not absent, and never a removal.
+	listening := byID["listening"]
+	if Str(listening, "state") != "missing" || listening["answered"] != false {
+		t.Fatal("a missing result is not an answer", listening)
+	}
+
+	// A third run errors: the newest state is the error, never the older answer.
+	run("state-run-3", "2026-11-17T11:59:50Z", "2026-11-17T12:00:00Z", []osquery.Result{
+		{QueryID: "packages", State: "error", Reason: "osqueryi exited 1"},
+		{QueryID: "listening", State: "missing", Reason: "no rows"},
+	})
+	r = f.do("GET", base+"/hosts/"+Str(host, "id")+"/state?pack_id="+Str(pack, "id")+"&fresh_seconds=86400", nil, 0, true)
+	if r.Code != 200 {
+		t.Fatal(r.Code, r.Body.String())
+	}
+	state = decodeObject(t, r)
+	byID = map[string]Object{}
+	for _, raw := range state["queries"].([]any) {
+		row := Object(raw.(map[string]any))
+		byID[Str(row, "query_id")] = row
+	}
+	if Str(byID["packages"], "state") != "error" || byID["packages"]["answered"] != false {
+		t.Fatalf("an errored newest snapshot must not fall back to the clean one: %v", byID["packages"])
+	}
+	blocked := Object(byID["packages"]["differential"].(map[string]any))
+	if blocked["comparable"] != false || len(stringSlice(blocked["removed"])) != 0 {
+		t.Fatalf("an error must block the differential and invent no removals: %v", blocked)
+	}
+
+	// A host that never reported has every declared question absent.
+	r = post(base+"/hosts", "state-host-2", osquery.HostProposal{HostKey: "host-quiet", Hostname: "web-02", Platform: "linux", Reason: "Enrolled host"})
+	if r.Code != 201 {
+		t.Fatal(r.Code, r.Body.String())
+	}
+	quiet := decodeObject(t, r)
+	r = f.do("GET", base+"/hosts/"+Str(quiet, "id")+"/state?pack_id="+Str(pack, "id"), nil, 0, true)
+	if r.Code != 200 {
+		t.Fatal(r.Code, r.Body.String())
+	}
+	quietState := decodeObject(t, r)
+	if absent := stringSlice(quietState["absent_queries"]); len(absent) != 2 {
+		t.Fatalf("a host with no run reports every question absent: %v", absent)
+	}
+	if Str(quietState, "as_of") != "" {
+		t.Fatal("a host that never reported has no observation clock")
+	}
+	// Validation stays deterministic.
+	if r = f.do("GET", base+"/hosts/"+Str(host, "id")+"/state", nil, 0, true); r.Code != 400 {
+		t.Fatal("a state read requires an exact pack revision", r.Code, r.Body.String())
+	}
+	if r = f.do("GET", base+"/hosts/"+Str(host, "id")+"/state?pack_id="+Str(pack, "id")+"&fresh_seconds=1", nil, 0, true); r.Code != 400 {
+		t.Fatal("an unbounded freshness budget must fail closed", r.Code, r.Body.String())
 	}
 }

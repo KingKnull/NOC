@@ -19,6 +19,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -50,6 +51,7 @@ func (s *Server) registerOsqueryRoutes() {
 	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/osquery/hosts/{id}", s.osqueryHostGet)
 	s.mux.HandleFunc("POST /api/v1/workspaces/{ws}/osquery/hosts/{id}/revoke", s.osqueryHostRevoke)
 	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/osquery/hosts/{id}/posture", s.osqueryHostPosture)
+	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/osquery/hosts/{id}/state", s.osqueryHostState)
 	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/osquery/runs", s.osqueryRuns)
 	s.mux.HandleFunc("POST /api/v1/workspaces/{ws}/osquery/runs", s.osqueryRunCreate)
 	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/osquery/runs/{id}", s.osqueryRunGet)
@@ -243,7 +245,7 @@ func (s *Server) osqueryPackCreate(w http.ResponseWriter, r *http.Request) {
 				columns = append(columns, column)
 			}
 			queries = append(queries, Object{"id": query.ID, "sql": query.SQL, "columns": columns,
-				"interval_seconds": query.Interval, "max_age_minutes": query.Fresh})
+				"key": query.Key, "interval_seconds": query.Interval, "max_age_minutes": query.Fresh})
 		}
 		pack := NewObject(t.now, Object{
 			"schema_version": 1, "record_type": "osquery_pack",
@@ -675,6 +677,7 @@ func (s *Server) osqueryHostPosture(w http.ResponseWriter, r *http.Request) {
 						}
 					}
 				}
+				queryByID := osquery.QuerySet(parts)
 				proposal := osquery.RunProposal{PackID: packID, HostKey: Str(run, "host_key"),
 					Hostname: Str(run, "hostname"), Platform: Str(run, "platform"),
 					StartedAt: Str(run, "started_at"), FinishedAt: Str(run, "finished_at"), Reason: Str(run, "reason")}
@@ -718,14 +721,57 @@ func (s *Server) osqueryHostPosture(w http.ResponseWriter, r *http.Request) {
 				if err != nil {
 					return err
 				}
+				// The differential compares this run with the newest earlier run of
+				// the same pack revision, so additions and removals are differences
+				// between two trustworthy snapshots rather than guesses.
+				earlier := osquery.RunProposal{}
+				haveEarlier := false
+				for _, candidate := range runs {
+					if Str(candidate, "host_key") != Str(host, "host_key") || Str(candidate, "pack_id") != packID {
+						continue
+					}
+					if Str(candidate, "finished_at") >= Str(run, "finished_at") {
+						continue
+					}
+					if haveEarlier && Str(candidate, "finished_at") <= earlier.FinishedAt {
+						continue
+					}
+					rebuilt, err := osqueryRunProposal(candidate)
+					if err != nil {
+						continue
+					}
+					earlier, haveEarlier = rebuilt, true
+				}
+				previous := map[string]osquery.Observation{}
+				if haveEarlier {
+					earlierObservations, _, err := osquery.Observe(osquery.Queries{List: parts}, earlier, t.now)
+					if err == nil {
+						for _, observation := range earlierObservations {
+							previous[observation.QueryID] = observation
+						}
+					}
+				}
 				queries := []Object{}
 				for _, observation := range observations {
+					var differential any
+					if previousObservation, ok := previous[observation.QueryID]; ok {
+						query, known := queryByID[observation.QueryID]
+						if known {
+							difference := osquery.Compare(query, previousObservation, observation)
+							differential = Object{"comparable": difference.Comparable, "reason": difference.Reason,
+								"earlier_observed_at": difference.EarlierAt, "later_observed_at": difference.LaterAt,
+								"added": difference.Added, "removed": difference.Removed,
+								"changed": difference.Changed, "unchanged": difference.Unchanged,
+								"limitations": difference.Limitations}
+						}
+					}
 					queries = append(queries, Object{"query_id": observation.QueryID, "state": observation.State,
 						"reason": observation.Reason, "answered": observation.Answered, "columns": observation.Columns,
 						"rows": observation.Rows, "row_count": observation.RowCount, "drift": observation.Drift,
 						"fresh": observation.Fresh, "stale": observation.Stale, "observed_at": observation.ObservedAt,
 						"expires_at": observation.ExpiresAt, "max_age_minutes": observation.MaxAgeMinutes,
-						"truncated": observation.Limit})
+						"truncated": observation.Limit, "key": observation.Key, "key_ready": observation.KeyReady,
+						"differential": differential})
 				}
 				entry["queries"] = queries
 				entry["absent_queries"] = absent
@@ -979,4 +1025,152 @@ func (s *Server) osqueryRunCreate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	respond(w, 201, result)
+}
+
+// osqueryRunProposal rebuilds one retained run into the typed proposal used for
+// differential and projection work. A run that cannot be rebuilt exactly is an
+// error rather than a partial answer.
+func osqueryRunProposal(run Object) (osquery.RunProposal, error) {
+	proposal := osquery.RunProposal{
+		PackID: Str(run, "pack_id"), HostKey: Str(run, "host_key"), Hostname: Str(run, "hostname"),
+		Platform: Str(run, "platform"), StartedAt: Str(run, "started_at"),
+		FinishedAt: Str(run, "finished_at"), Reason: Str(run, "reason"),
+	}
+	var raw []any
+	if err := json.Unmarshal(Marshal(run["queries"]), &raw); err != nil {
+		return proposal, osquery.ErrInput
+	}
+	for _, item := range raw {
+		object, ok := item.(map[string]any)
+		if !ok {
+			return proposal, osquery.ErrInput
+		}
+		entry := Object(object)
+		result := osquery.Result{QueryID: Str(entry, "query_id"), State: Str(entry, "state"),
+			Reason: Str(entry, "reason"), DurationMS: Num(entry, "duration_ms")}
+		if columns, ok := entry["columns"].([]any); ok {
+			for _, column := range columns {
+				if name, ok := column.(string); ok {
+					result.Columns = append(result.Columns, name)
+				}
+			}
+		}
+		if rows, ok := entry["rows"].([]any); ok {
+			for _, row := range rows {
+				cells, ok := row.([]any)
+				if !ok {
+					continue
+				}
+				line := make([]string, 0, len(cells))
+				for _, cell := range cells {
+					text, _ := cell.(string)
+					line = append(line, text)
+				}
+				result.Rows = append(result.Rows, line)
+			}
+		}
+		proposal.Results = append(proposal.Results, result)
+	}
+	return proposal, nil
+}
+
+// osqueryHostState projects one host's newest comparable evidence per query for
+// a single pack revision, each fact bound to its own observation clock. A late
+// older snapshot can never overwrite a newer one, and when the newest
+// observation of a query is errored, drifted or truncated the projection
+// reports that instead of falling back to a stale answer.
+func (s *Server) osqueryHostState(w http.ResponseWriter, r *http.Request) {
+	p, m, ok := s.scope(w, r, "read")
+	if !ok {
+		return
+	}
+	freshness := int64(3600)
+	if raw := r.URL.Query().Get("fresh_seconds"); raw != "" {
+		value, err := strconv.ParseInt(raw, 10, 64)
+		if err != nil || value < 60 || value > 86400 {
+			osqueryFailure(w, osquery.ErrInput)
+			return
+		}
+		freshness = value
+	}
+	packID := r.URL.Query().Get("pack_id")
+	if len(packID) != 36 {
+		osqueryFailure(w, osquery.ErrInput)
+		return
+	}
+	id := r.PathValue("id")
+	var out Object
+	err := s.Store.With(r.Context(), m.ID, func(t *Tx) error {
+		if _, err := t.discoveryAuthority(r.Context(), p, nil, "read"); err != nil {
+			return err
+		}
+		host, err := t.discoveryGet(r.Context(), "osquery_hosts", id)
+		if err != nil {
+			return err
+		}
+		pack, err := t.discoveryGet(r.Context(), "osquery_packs", packID)
+		if err != nil {
+			return err
+		}
+		var raw []any
+		if err := json.Unmarshal(Marshal(pack["queries"]), &raw); err != nil {
+			return osquery.ErrInput
+		}
+		declared, err := osquery.QueriesFrom(raw)
+		if err != nil {
+			return err
+		}
+		runs, err := t.discoveryRows(r.Context(), "osquery_runs")
+		if err != nil {
+			return err
+		}
+		// Only runs bound to this exact revision and definition hash are
+		// interpretable against it; anything else is not silently reinterpreted.
+		history := []osquery.RunProposal{}
+		for _, run := range runs {
+			if Str(run, "host_key") != Str(host, "host_key") || Str(run, "pack_id") != packID {
+				continue
+			}
+			if Str(run, "pack_hash") != Str(pack, "definition_hash") {
+				continue
+			}
+			proposal, err := osqueryRunProposal(run)
+			if err != nil {
+				continue
+			}
+			history = append(history, proposal)
+		}
+		state, err := osquery.ProjectHost(declared, history, t.now, time.Duration(freshness)*time.Second)
+		if err != nil {
+			return err
+		}
+		state.PackID, state.PackRevision, state.PackHash = packID, Num(pack, "revision"), Str(pack, "definition_hash")
+		queries := []Object{}
+		for _, entry := range state.Queries {
+			var differential any
+			if entry.Differential != nil {
+				differential = Object{"comparable": entry.Differential.Comparable, "reason": entry.Differential.Reason,
+					"earlier_observed_at": entry.Differential.EarlierAt, "later_observed_at": entry.Differential.LaterAt,
+					"earlier_rows": entry.Differential.EarlierRows, "later_rows": entry.Differential.LaterRows,
+					"added": entry.Differential.Added, "removed": entry.Differential.Removed,
+					"changed": entry.Differential.Changed, "unchanged": entry.Differential.Unchanged,
+					"limitations": entry.Differential.Limitations}
+			}
+			queries = append(queries, Object{"query_id": entry.QueryID, "state": entry.State,
+				"answered": entry.Answered, "key": entry.Key, "key_ready": entry.KeyReady,
+				"observed_at": entry.ObservedAt, "expires_at": entry.ExpiresAt,
+				"fresh": entry.Fresh, "stale": entry.Stale, "row_count": entry.RowCount,
+				"drift": entry.Drift, "differential": differential})
+		}
+		out = Object{"workspace_id": t.WS, "host": osqueryHostPublic(host, runs, t.now),
+			"pack_id": packID, "pack_revision": Num(pack, "revision"), "pack_hash": Str(pack, "definition_hash"),
+			"as_of": state.AsOf, "stale": state.Stale, "freshness_seconds": freshness,
+			"queries": queries, "absent_queries": state.Absent, "limitations": state.Limitations}
+		return nil
+	})
+	if err != nil {
+		osqueryFailure(w, err)
+		return
+	}
+	respond(w, 200, out)
 }

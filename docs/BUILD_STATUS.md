@@ -30,6 +30,34 @@ live capture and enrollment transport, periodic in-progress session
 observations, cross-sensor correlation and installed sensor evidence.
 UNQUALIFIED for estate, production or device operation.
 
+17 November 2026 (i) — TEL-023 M2 IMPLEMENTED: osquery differential/removal
+semantics and host-state projection. A query may declare a `key` naming one of
+its own columns; every result carries `key`/`key_ready`, and a pack binding a
+key that is not a declared column is refused. Two snapshots are compared only
+when **both** are comparable — state `value`, no column drift, not truncated,
+declared key present and unique — otherwise the pair is `unknown` with an
+explicit reason (`no_comparable_earlier_snapshot`, `incomparable_state`,
+`column_drift`, `truncated_snapshot`, `no_declared_key`, `duplicate_key`) and
+zero adds or removals. A differential states `added`, `removed`, `changed`
+(before/after per column) and `unchanged` between two clocks and carries its
+own limitation: a removal is when a key stopped appearing, never when it
+disappeared. New route `GET /osquery/hosts/{id}/state?pack_id=<revision>&
+fresh_seconds=60..86400` projects one host for an exact revision, ordering
+history by the verbatim source `finished_at` and never by arrival, so a
+late-delivered older run cannot overwrite a newer one. The newest observation
+wins even when it is an error, with no fallback to an older clean answer; each
+query keeps its own state/answered/observed_at/expires_at/fresh/stale/row_count/
+drift; absent queries are listed and never dropped; a host that never reported
+has every declared question absent and no observation clock. Ten governed
+routes. Verification: osquery package 12/12, platform osquery workflow 2/2
+(including a three-run differential sequence), contract regenerated (269
+schemas / 228 paths / 261 operations, no unresolved refs), full `go test ./...`
+unchanged apart from the four known environmental sentinel/live-PostgreSQL
+failures that fail identically on the base commit. Nothing here is a health
+verdict, an absence proof, or grounds to close an incident. Still open: agent
+transport, TLS/CA enrollment, scheduled execution and installed host evidence.
+UNQUALIFIED for estate, production or device operation.
+
 17 November 2026 (h) — TEL-023 M1 IMPLEMENTED: governed osquery evidence
 contract (ADR-045). Schema 38 adds `osquery_packs` (immutable reviewed
 revisions: 1-32 single read-only statements with declared result columns,
@@ -60,7 +88,9 @@ sentinel/fixture failures. OpenAPI: OsqueryPack[Proposal/List],
 OsqueryHost[Proposal/List], OsqueryRun[Proposal/List], OsqueryRunQuery,
 OsqueryObservation, OsqueryPosture, OsqueryReason. Still open: the agent and
 TLS/CA enrollment transport, scheduled execution, differential/removal
-semantics, host-state projection and installed evidence with real hosts.
+semantics, host-state projection and installed evidence with real hosts
+(differential/removal semantics and host-state projection were closed by
+TEL-023 M2, 17 November 2026 (i) above).
 UNQUALIFIED for estate, production or device operation.
 
 17 November 2026 (g) — osquery and Zeek added to the roadmap (ADR-045):

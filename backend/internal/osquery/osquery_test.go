@@ -11,8 +11,8 @@ func pack() PackProposal {
 		Name: "inventory", Description: "Reviewed host inventory", Platform: "linux",
 		Reason: "Initial reviewed pack",
 		Queries: []Query{
-			{ID: "packages", SQL: "SELECT name, version FROM deb_packages", Columns: []string{"name", "version"}, Interval: 3600, Fresh: 1440},
-			{ID: "listening", SQL: "SELECT port, address FROM listening_ports", Columns: []string{"port", "address"}, Interval: 300, Fresh: 60},
+			{ID: "packages", SQL: "SELECT name, version FROM deb_packages", Columns: []string{"name", "version"}, Key: "name", Interval: 3600, Fresh: 1440},
+			{ID: "listening", SQL: "SELECT port, address FROM listening_ports", Columns: []string{"port", "address"}, Key: "port", Interval: 300, Fresh: 60},
 		},
 	}
 }
@@ -32,6 +32,8 @@ func TestPackValidationFailsClosed(t *testing.T) {
 		func(p *PackProposal) { p.Queries[0].SQL = "ATTACH DATABASE 'x' AS y" },
 		func(p *PackProposal) { p.Queries[0].Columns = nil },
 		func(p *PackProposal) { p.Queries[0].Columns = []string{"name", "NAME"} },
+		func(p *PackProposal) { p.Queries[0].Key = "" },
+		func(p *PackProposal) { p.Queries[0].Key = "not-a-column" },
 		func(p *PackProposal) { p.Queries[0].Interval = 5 },
 		func(p *PackProposal) { p.Queries[0].Fresh = 0 },
 		func(p *PackProposal) { p.Queries[1].ID = "packages" },
@@ -130,9 +132,9 @@ func TestObserveKeepsFourStatesDistinct(t *testing.T) {
 	// The pack declares three questions; the host reports two, one with a
 	// drifted schema. Nothing may be invented for the third.
 	queries := Queries{List: []Query{
-		{ID: "packages", Columns: []string{"name", "version"}, Fresh: 1440},
-		{ID: "listening", Columns: []string{"port", "address"}, Fresh: 60},
-		{ID: "kernel", Columns: []string{"version"}, Fresh: 1440},
+		{ID: "packages", Columns: []string{"name", "version"}, Key: "name", Fresh: 1440},
+		{ID: "listening", Columns: []string{"port", "address"}, Key: "port", Fresh: 60},
+		{ID: "kernel", Columns: []string{"version"}, Key: "version", Fresh: 1440},
 	}}
 	proposal.Results[0].Columns = []string{"name", "release"}
 	observations, absent, err := Observe(queries, proposal, now)
@@ -203,9 +205,9 @@ func TestObserveKeepsFourStatesDistinct(t *testing.T) {
 func TestQueriesFromRebuildsGovernedRevision(t *testing.T) {
 	raw := []any{
 		map[string]any{"id": "listening", "sql": "SELECT port, address FROM listening_ports",
-			"columns": []any{"port", "address"}, "interval_seconds": float64(300), "max_age_minutes": float64(60)},
+			"columns": []any{"port", "address"}, "key": "port", "interval_seconds": float64(300), "max_age_minutes": float64(60)},
 		map[string]any{"id": "packages", "sql": "SELECT name, version FROM deb_packages",
-			"columns": []any{"name", "version"}, "interval_seconds": float64(3600), "max_age_minutes": float64(1440)},
+			"columns": []any{"name", "version"}, "key": "name", "interval_seconds": float64(3600), "max_age_minutes": float64(1440)},
 	}
 	rebuilt, err := QueriesFrom(raw)
 	if err != nil {

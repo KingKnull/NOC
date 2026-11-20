@@ -55,11 +55,15 @@ const (
 // declared result schema; a result whose columns differ is drift, never a
 // silent re-shape.
 type Query struct {
-	ID       string   `json:"id"`
-	SQL      string   `json:"sql"`
-	Columns  []string `json:"columns"`
-	Interval int64    `json:"interval_seconds"`
-	Fresh    int64    `json:"max_age_minutes"`
+	ID      string   `json:"id"`
+	SQL     string   `json:"sql"`
+	Columns []string `json:"columns"`
+	// Key names the declared column that identifies a row between two runs.
+	// Without it a result is a snapshot and never a differential: the package
+	// refuses to infer identity from row order or position.
+	Key      string `json:"key"`
+	Interval int64  `json:"interval_seconds"`
+	Fresh    int64  `json:"max_age_minutes"`
 }
 
 // PackProposal creates one immutable pack revision.
@@ -123,6 +127,12 @@ type Observation struct {
 	ExpiresAt     string     `json:"expires_at"`
 	MaxAgeMinutes int64      `json:"max_age_minutes"`
 	Limit         bool       `json:"truncated"`
+	// Key is the declared identity column, and KeyReady reports whether this
+	// observation can take part in a differential at all: a snapshot without a
+	// declared key, with duplicate key values or with drifted columns cannot
+	// be compared, and says so instead of guessing.
+	Key      string `json:"key"`
+	KeyReady bool   `json:"key_ready"`
 }
 
 func idShape(value string) bool {
@@ -139,6 +149,17 @@ func idShape(value string) bool {
 
 func platformOK(value string) bool {
 	return value == "linux" || value == "darwin" || value == "windows"
+}
+
+// columnDeclared reports whether name is one of the declared columns,
+// compared case-insensitively.
+func columnDeclared(columns []string, name string) bool {
+	for _, column := range columns {
+		if strings.EqualFold(column, name) {
+			return true
+		}
+	}
+	return false
 }
 
 func cleanText(value string, maximum int) bool {
@@ -200,6 +221,9 @@ func (p PackProposal) Validate() error {
 				return ErrInput
 			}
 			columnSeen[strings.ToLower(column)] = true
+		}
+		if !idShape(q.Key) || !columnDeclared(q.Columns, q.Key) {
+			return ErrInput
 		}
 		if q.Interval < 60 || q.Interval > 86400 {
 			return ErrInput
@@ -330,7 +354,7 @@ func (r RunProposal) Validate() error {
 func DefinitionHash(name, platform string, queries []Query) string {
 	parts := []string{name, platform}
 	for _, q := range queries {
-		parts = append(parts, q.ID, q.SQL, strings.Join(q.Columns, ","), itoa(q.Interval), itoa(q.Fresh))
+		parts = append(parts, q.ID, q.SQL, strings.Join(q.Columns, ","), q.Key, itoa(q.Interval), itoa(q.Fresh))
 	}
 	sum := sha256.Sum256([]byte(strings.Join(parts, "\x00")))
 	return hex.EncodeToString(sum[:])
@@ -408,12 +432,15 @@ func Observe(pack Queries, run RunProposal, now time.Time) ([]Observation, []str
 		}
 		observation.Fresh = result.State == "value" && !finished.After(now)
 		observation.Stale = result.State == "value" && !observation.Fresh
+		observation.Key = query.Key
 		if result.State == "value" {
 			// "answered" means exactly one thing: the host returned rows whose
 			// schema matches the declared revision. It is not a posture verdict,
 			// not a compliance claim and not evidence about any other time.
 			observation.Drift = ColumnDrift(query.Columns, result.Columns)
 			observation.Answered = len(observation.Drift) == 0
+			observation.KeyReady = observation.Answered && query.Key != "" &&
+				!duplicateKeys(result, query.Key)
 		}
 		reported = append(reported, observation)
 	}
@@ -492,6 +519,7 @@ func QueriesFrom(raw []any) (Queries, error) {
 			}
 			query.Columns = append(query.Columns, name)
 		}
+		query.Key, _ = object["key"].(string)
 		query.Interval = number(object["interval_seconds"])
 		query.Fresh = number(object["max_age_minutes"])
 		// A stored revision is only interpretable when every question has an id

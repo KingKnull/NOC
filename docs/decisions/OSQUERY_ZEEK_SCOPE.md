@@ -107,8 +107,46 @@ The evidence layer of this decision is IMPLEMENTED; collection from a real host 
   sentinel/fixture failures.
 
 Still open for TEL-023: the agent and its TLS/CA enrollment transport,
-scheduled execution, differential/removal semantics, host-state projection and
-installed evidence with real hosts.
+scheduled execution, agent transport,
+scheduled execution and installed evidence with real hosts.
+
+### TEL-023 M2 — differential/removal semantics and host-state projection (17 November 2026)
+
+A snapshot never says what disappeared. Differential and projection are
+IMPLEMENTED; collection from a real host is not.
+
+- A query may declare a `key`, which must be one of its own declared columns; a
+  pack binding any other column as a key is refused. Results carry `key` and
+  `key_ready`.
+- Two snapshots are compared only when **both** are comparable: state `value`,
+  no column drift, not truncated, and a declared key present with no duplicate
+  or empty key values. Anything else yields `unknown` with one explicit reason —
+  `no_comparable_earlier_snapshot`, `incomparable_state`, `column_drift`,
+  `truncated_snapshot`, `no_declared_key` or `duplicate_key` — and **zero**
+  additions or removals. Silence is never converted into a removal.
+- A differential states `added`, `removed`, `changed` (column before/after) and
+  `unchanged` between two clocks, and carries its own limitation: a removal is
+  stated at the later clock, when the key stopped appearing; when it actually
+  disappeared is unknown. It is never an event, never an absence proof, never a
+  health verdict and never grounds to close an incident.
+- `GET /api/v1/workspaces/{ws}/osquery/hosts/{id}/state` projects one host for
+  an exact pack revision and a bounded freshness budget (60–86400 s, default
+  3600). History is ordered by the verbatim source `finished_at`, never by
+  arrival, so a late-delivered older run cannot overwrite a newer one; the
+  newest observation wins even when it is an error, and there is no fallback to
+  an older clean answer. Cancellation, drift, truncation and absence are all
+  reported as themselves.
+- Each query keeps its own clock, expiry, freshness, staleness, row count and
+  drift. Absent queries stay absent, listed, never dropped. A host that never
+  reported has every declared question absent and no observation clock — it is
+  unknown posture, not a clean host.
+- Verification: osquery package 12/12, platform osquery workflow 2/2 over three
+  real runs, contract regenerated (269 schemas / 228 paths / 261 operations, no
+  unresolved refs), full regression unchanged apart from four known
+  environmental failures that fail identically on the base commit.
+
+Still open for TEL-023: the agent and its TLS/CA enrollment transport,
+scheduled execution and installed evidence with real hosts.
 
 ### TEL-024 M1 — sensor governance and run receipts (17 November 2026)
 

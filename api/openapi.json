@@ -24221,6 +24221,76 @@
         }
       }
     },
+    "/api/v1/workspaces/{ws}/osquery/hosts/{id}/state": {
+      "get": {
+        "operationId": "getOsqueryHostState",
+        "summary": "Projected host state with differentials",
+        "description": "Current read authority projects one host's evidence for an exact pack revision. History is ordered by the verbatim source clock, so a late-delivered older snapshot can never overwrite a newer one; each query keeps its own observation clock, freshness and expiry, and absent queries are stated rather than dropped. When an earlier comparable snapshot exists the response carries the differential (added, removed, changed) and names why it cannot be computed otherwise. A newest snapshot that errored, drifted or truncated is reported as such and never replaced by an older clean answer. A host that never reported has every declared question absent.",
+        "tags": [
+          "endpoint-telemetry"
+        ],
+        "parameters": [
+          {
+            "name": "ws",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "pack_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "fresh_seconds",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 60,
+              "maximum": 86400
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Projected host state with differentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OsqueryHostState"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        }
+      }
+    },
     "/api/v1/workspaces/{ws}/osquery/runs": {
       "get": {
         "operationId": "listOsqueryRuns",
@@ -42891,6 +42961,7 @@
           "id",
           "sql",
           "columns",
+          "key",
           "interval_seconds",
           "max_age_minutes"
         ],
@@ -42914,6 +42985,12 @@
               "minLength": 1,
               "maxLength": 64
             }
+          },
+          "key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Declared column identifying a row between two runs. It must be one of the declared columns; without it a result is a snapshot and never a differential."
           },
           "interval_seconds": {
             "type": "integer",
@@ -43531,6 +43608,210 @@
           },
           "truncated": {
             "type": "boolean"
+          },
+          "key": {
+            "type": "string",
+            "description": "Declared identity column for this query."
+          },
+          "key_ready": {
+            "type": "boolean",
+            "description": "True only when the result answered with a declared key, no drift and no duplicate key values, so it can take part in a differential."
+          },
+          "differential": {
+            "$ref": "#/components/schemas/OsqueryDifferential"
+          }
+        }
+      },
+      "OsqueryRowChange": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "key",
+          "column",
+          "before",
+          "after"
+        ],
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "column": {
+            "type": "string"
+          },
+          "before": {
+            "type": "string"
+          },
+          "after": {
+            "type": "string"
+          }
+        }
+      },
+      "OsqueryDifferential": {
+        "type": "object",
+        "description": "The exact difference between two host snapshots of one query. Additions and removals are differences between two clocks, not events: a removed key stopped appearing between them and when it actually disappeared is unknown. Any incomparable side (missing, errored, drifted, truncated, keyless or duplicate keys) is named in reason instead of producing invented adds or removals.",
+        "required": [
+          "query_id",
+          "key",
+          "comparable",
+          "reason",
+          "added",
+          "removed",
+          "changed"
+        ],
+        "properties": {
+          "query_id": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "comparable": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "earlier_observed_at": {
+            "type": "string"
+          },
+          "later_observed_at": {
+            "type": "string"
+          },
+          "earlier_rows": {
+            "type": "integer"
+          },
+          "later_rows": {
+            "type": "integer"
+          },
+          "added": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "removed": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "changed": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OsqueryRowChange"
+            }
+          },
+          "unchanged": {
+            "type": "integer"
+          },
+          "limitations": {
+            "type": "string"
+          }
+        }
+      },
+      "OsqueryHostState": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "workspace_id",
+          "host",
+          "pack_id",
+          "pack_revision",
+          "pack_hash",
+          "as_of",
+          "stale",
+          "freshness_seconds",
+          "queries",
+          "absent_queries",
+          "limitations"
+        ],
+        "properties": {
+          "workspace_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "host": {
+            "$ref": "#/components/schemas/OsqueryHost"
+          },
+          "pack_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "pack_revision": {
+            "type": "integer"
+          },
+          "pack_hash": {
+            "type": "string"
+          },
+          "as_of": {
+            "type": "string"
+          },
+          "stale": {
+            "type": "boolean"
+          },
+          "freshness_seconds": {
+            "type": "integer"
+          },
+          "queries": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "query_id",
+                "state"
+              ],
+              "properties": {
+                "query_id": {
+                  "type": "string"
+                },
+                "state": {
+                  "type": "string"
+                },
+                "answered": {
+                  "type": "boolean"
+                },
+                "key": {
+                  "type": "string"
+                },
+                "key_ready": {
+                  "type": "boolean"
+                },
+                "observed_at": {
+                  "type": "string"
+                },
+                "expires_at": {
+                  "type": "string"
+                },
+                "fresh": {
+                  "type": "boolean"
+                },
+                "stale": {
+                  "type": "boolean"
+                },
+                "row_count": {
+                  "type": "integer"
+                },
+                "drift": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "differential": {
+                  "$ref": "#/components/schemas/OsqueryDifferential"
+                }
+              }
+            }
+          },
+          "absent_queries": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "limitations": {
+            "type": "string"
           }
         }
       },
