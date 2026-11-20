@@ -42,6 +42,9 @@ restores mtime with `Version: 1` swapped for `Version: 2`, and the FIM
 remains local evidence and nothing here is a CI result.
 
 
+20 November 2026 — **Maintenance cancellation review (NOC-07).** TypeScript/production build and all 300 frontend tests passed. Seven production-bundle Chromium maintenance tests passed with fixture data, including one versioned cancellation after explicit confirmation, no dispatch on dismissal, and no success after HTTP 412/403. No backend, migration or dependency change; no live maintenance window cancelled.
+
+
 20 November 2026 — **Runbook library (NOC-06).** All 300 frontend tests passed, TypeScript and production build passed, and three targeted Chromium tests passed with fixture API responses. Runbook 201 opened on page two with its version; both closing the dialog and browser Back restored the card focus, page and search. A delayed or denied read was not rendered as an empty library. No backend, dependency or schema changes; no installed-data qualification.
 
 
