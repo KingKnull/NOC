@@ -284,6 +284,60 @@ def add_osquery_api(contract):
             "Current read authority projects one host's evidence for an exact pack revision. History is ordered by the verbatim source clock, so a late-delivered older snapshot can never overwrite a newer one; each query keeps its own observation clock, freshness and expiry, and absent queries are stated rather than dropped. When an earlier comparable snapshot exists the response carries the differential (added, removed, changed) and names why it cannot be computed otherwise. A newest snapshot that errored, drifted or truncated is reported as such and never replaced by an older clean answer. A host that never reported has every declared question absent.",
             identity + [param("pack_id", "query", uuid, True), param("fresh_seconds", "query", {"type": "integer", "minimum": 60, "maximum": 86400}, False)], "OsqueryHostState"),
     }
+    schemas["OsqueryAgentKey"] = obj({
+        "id": uuid, "workspace_id": uuid, "version": {"type": "integer"},
+        "schema_version": {"const": 1}, "record_type": {"const": "osquery_agent_key"},
+        "host_key": {"type": "string"}, "key_id": {"type": "string"},
+        "public_key": {"type": "string", "description": "Base64 Ed25519 public key. The private half never reaches the platform."},
+        "fingerprint": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "algorithm": {"const": "ed25519"},
+        "state": {"type": "string", "enum": ["enrolled", "retired"]},
+        "reason": {"type": "string"},
+    })
+    schemas["OsqueryAgentKeyProposal"] = obj({
+        "host_key": {"type": "string"}, "key_id": {"type": "string"},
+        "public_key": {"type": "string"}, "reason": {"type": "string"},
+    })
+    schemas["OsqueryAgentReceipt"] = obj({
+        "id": uuid, "workspace_id": uuid, "version": {"type": "integer"},
+        "schema_version": {"const": 1}, "record_type": {"const": "osquery_agent_receipt"},
+        "host_key": {"type": "string"}, "key_id": {"type": "string"},
+        "sequence": {"type": "integer"}, "nonce": {"type": "string", "pattern": "^[0-9a-f]{32}$"},
+        "envelope_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "pack_id": uuid, "pack_revision": {"type": "integer"},
+        "pack_hash": {"type": "string"}, "issued_at": {"type": "string"},
+        "accepted_at": {"type": "string"}, "run_id": {"type": "string"},
+    })
+    schemas["OsqueryAgentStream"] = obj({
+        "host_key": {"type": "string"}, "key_id": {"type": "string"},
+        "accepted": {"type": "integer"}, "highest_sequence": {"type": "integer"},
+        "missing_sequences": {"type": "array", "items": {"type": "integer"},
+            "description": "Accepted submissions this installation no longer holds. Never a submission that never happened."},
+    })
+    schemas["OsqueryAgentSubmissionList"] = obj({
+        "workspace_id": uuid, "host_key": {"type": "string"},
+        "items": {"type": "array", "items": ref("OsqueryAgentReceipt")},
+        "streams": {"type": "array", "items": ref("OsqueryAgentStream")},
+        "limit": {"type": "integer"}, "limitations": {"type": "string"},
+    })
+    paths[base + "/agent/keys"] = {
+        "post": operation("createOsqueryAgentKey", "Enroll one host signing key",
+            "Current engineer authority enrolls the public half of one host Ed25519 key. The host must already be exactly enrolled, one public key authorizes exactly one host and one key id, and re-submitting the same key is idempotent rather than a second enrollment. A key authorizes authorship, never secrecy: transport confidentiality is still TLS. Required reason and Idempotency-Key.",
+            workspace + [csrf, key], "OsqueryAgentKey", "201"),
+    }
+    paths[base + "/agent/keys/{id}/retire"] = {
+        "post": operation("retireOsqueryAgentKey", "Retire one host signing key",
+            "Current engineer authority retires one key with a reason. Retirement is terminal: an in-flight submission signed by a retired key is refused on arrival, and the key is never revived or deleted. Retained receipts stay readable under the retired key id.",
+            identity + [csrf], "OsqueryAgentKey"),
+    }
+    paths[base + "/agent/submissions"] = {
+        "get": operation("listOsqueryAgentSubmissions", "Accepted signed-submission receipts",
+            "Current read authority lists accepted envelopes optionally filtered by host_key, with per-key streams reporting the highest accepted sequence and any missing sequences. Sequences are contiguous per key; anything listed as missing is an accepted submission this installation no longer holds, never a submission that never happened.",
+            workspace + [param("host_key", "query", {"type": "string"}, False)], "OsqueryAgentSubmissionList"),
+        "post": operation("createOsqueryAgentSubmission", "Submit one signed agent run",
+            "Current engineer authority accepts one Ed25519-signed envelope whose signature covers the host, key, pack revision, pack hash, sequence, nonce and both clocks. The inner run must validate, match the enrolled host and name exactly the signed pack revision, and may only report queries that revision declared. Sequence must be exactly the next one (a gap is refused, never skipped) and the nonce must be unused installation-wide, so a captured submission can be replayed neither verbatim nor re-targeted. An expired, future-dated, retired-key or revoked-host submission is refused. Required Idempotency-Key; replay of the same bytes returns the retained run.",
+            workspace + [csrf, key], "OsqueryRun", "201"),
+    }
     paths[base + "/runs"] = {
         "get": operation("listOsqueryRuns", "Retained osquery runs",
             "Current read authority lists at most 100 immutable runs newest first, optionally filtered by host_key or pack_id. Results are served verbatim.",

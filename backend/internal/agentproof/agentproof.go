@@ -238,6 +238,30 @@ func Verify(raw []byte, key Key, now time.Time, seenNonce bool) (Verified, error
 	}, nil
 }
 
+// PeekEnvelope reads the envelope's routing fields without verifying anything.
+// It exists so the server can look up the right key before it has the key: the
+// returned values are unverified and must never be trusted, they only decide
+// which public key to check the signature against.
+func PeekEnvelope(raw []byte) (Envelope, error) {
+	if len(raw) == 0 || len(raw) > MaxEnvelopeBytes {
+		return Envelope{}, ErrProof
+	}
+	var envelope Envelope
+	decoder := json.NewDecoder(strings.NewReader(string(raw)))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&envelope); err != nil {
+		return Envelope{}, ErrProof
+	}
+	var trailing any
+	if err := decoder.Decode(&trailing); err != io.EOF {
+		return Envelope{}, ErrProof
+	}
+	if envelope.Format != Format || envelope.HostKey == "" || envelope.KeyID == "" {
+		return Envelope{}, ErrProof
+	}
+	return envelope, nil
+}
+
 // PayloadBoundTo reports whether the inner payload names exactly the pack the
 // signed envelope names. Without this the envelope would be a signature over a
 // cover letter while the actual capture could claim a different revision.

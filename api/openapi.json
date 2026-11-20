@@ -24291,6 +24291,233 @@
         }
       }
     },
+    "/api/v1/workspaces/{ws}/osquery/agent/keys": {
+      "post": {
+        "operationId": "createOsqueryAgentKey",
+        "summary": "Enroll one host signing key",
+        "description": "Current engineer authority enrolls the public half of one host Ed25519 key. The host must already be exactly enrolled, one public key authorizes exactly one host and one key id, and re-submitting the same key is idempotent rather than a second enrollment. A key authorizes authorship, never secrecy: transport confidentiality is still TLS. Required reason and Idempotency-Key.",
+        "tags": [
+          "endpoint-telemetry"
+        ],
+        "parameters": [
+          {
+            "name": "ws",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Enroll one host signing key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OsqueryAgentKey"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{ws}/osquery/agent/keys/{id}/retire": {
+      "post": {
+        "operationId": "retireOsqueryAgentKey",
+        "summary": "Retire one host signing key",
+        "description": "Current engineer authority retires one key with a reason. Retirement is terminal: an in-flight submission signed by a retired key is refused on arrival, and the key is never revived or deleted. Retained receipts stay readable under the retired key id.",
+        "tags": [
+          "endpoint-telemetry"
+        ],
+        "parameters": [
+          {
+            "name": "ws",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Retire one host signing key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OsqueryAgentKey"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{ws}/osquery/agent/submissions": {
+      "get": {
+        "operationId": "listOsqueryAgentSubmissions",
+        "summary": "Accepted signed-submission receipts",
+        "description": "Current read authority lists accepted envelopes optionally filtered by host_key, with per-key streams reporting the highest accepted sequence and any missing sequences. Sequences are contiguous per key; anything listed as missing is an accepted submission this installation no longer holds, never a submission that never happened.",
+        "tags": [
+          "endpoint-telemetry"
+        ],
+        "parameters": [
+          {
+            "name": "ws",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "host_key",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Accepted signed-submission receipts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OsqueryAgentSubmissionList"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        }
+      },
+      "post": {
+        "operationId": "createOsqueryAgentSubmission",
+        "summary": "Submit one signed agent run",
+        "description": "Current engineer authority accepts one Ed25519-signed envelope whose signature covers the host, key, pack revision, pack hash, sequence, nonce and both clocks. The inner run must validate, match the enrolled host and name exactly the signed pack revision, and may only report queries that revision declared. Sequence must be exactly the next one (a gap is refused, never skipped) and the nonce must be unused installation-wide, so a captured submission can be replayed neither verbatim nor re-targeted. An expired, future-dated, retired-key or revoked-host submission is refused. Required Idempotency-Key; replay of the same bytes returns the retained run.",
+        "tags": [
+          "endpoint-telemetry"
+        ],
+        "parameters": [
+          {
+            "name": "ws",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Submit one signed agent run",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OsqueryRun"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        }
+      }
+    },
     "/api/v1/workspaces/{ws}/osquery/runs": {
       "get": {
         "operationId": "listOsqueryRuns",
@@ -39354,7 +39581,7 @@
             "format": "uuid"
           },
           "database_schema": {
-            "const": 40
+            "const": 41
           },
           "operation": {
             "enum": [
@@ -44076,6 +44303,242 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 4000
+          }
+        }
+      },
+      "OsqueryAgentKey": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "workspace_id",
+          "version",
+          "schema_version",
+          "record_type",
+          "host_key",
+          "key_id",
+          "public_key",
+          "fingerprint",
+          "algorithm",
+          "state",
+          "reason"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "workspace_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "integer"
+          },
+          "schema_version": {
+            "const": 1
+          },
+          "record_type": {
+            "const": "osquery_agent_key"
+          },
+          "host_key": {
+            "type": "string"
+          },
+          "key_id": {
+            "type": "string"
+          },
+          "public_key": {
+            "type": "string",
+            "description": "Base64 Ed25519 public key. The private half never reaches the platform."
+          },
+          "fingerprint": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "algorithm": {
+            "const": "ed25519"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "enrolled",
+              "retired"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      },
+      "OsqueryAgentKeyProposal": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "host_key",
+          "key_id",
+          "public_key",
+          "reason"
+        ],
+        "properties": {
+          "host_key": {
+            "type": "string"
+          },
+          "key_id": {
+            "type": "string"
+          },
+          "public_key": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      },
+      "OsqueryAgentReceipt": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "workspace_id",
+          "version",
+          "schema_version",
+          "record_type",
+          "host_key",
+          "key_id",
+          "sequence",
+          "nonce",
+          "envelope_sha256",
+          "pack_id",
+          "pack_revision",
+          "pack_hash",
+          "issued_at",
+          "accepted_at",
+          "run_id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "workspace_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "integer"
+          },
+          "schema_version": {
+            "const": 1
+          },
+          "record_type": {
+            "const": "osquery_agent_receipt"
+          },
+          "host_key": {
+            "type": "string"
+          },
+          "key_id": {
+            "type": "string"
+          },
+          "sequence": {
+            "type": "integer"
+          },
+          "nonce": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{32}$"
+          },
+          "envelope_sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "pack_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "pack_revision": {
+            "type": "integer"
+          },
+          "pack_hash": {
+            "type": "string"
+          },
+          "issued_at": {
+            "type": "string"
+          },
+          "accepted_at": {
+            "type": "string"
+          },
+          "run_id": {
+            "type": "string"
+          }
+        }
+      },
+      "OsqueryAgentStream": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "host_key",
+          "key_id",
+          "accepted",
+          "highest_sequence",
+          "missing_sequences"
+        ],
+        "properties": {
+          "host_key": {
+            "type": "string"
+          },
+          "key_id": {
+            "type": "string"
+          },
+          "accepted": {
+            "type": "integer"
+          },
+          "highest_sequence": {
+            "type": "integer"
+          },
+          "missing_sequences": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            },
+            "description": "Accepted submissions this installation no longer holds. Never a submission that never happened."
+          }
+        }
+      },
+      "OsqueryAgentSubmissionList": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "workspace_id",
+          "host_key",
+          "items",
+          "streams",
+          "limit",
+          "limitations"
+        ],
+        "properties": {
+          "workspace_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "host_key": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OsqueryAgentReceipt"
+            }
+          },
+          "streams": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OsqueryAgentStream"
+            }
+          },
+          "limit": {
+            "type": "integer"
+          },
+          "limitations": {
+            "type": "string"
           }
         }
       },
@@ -50568,7 +51031,8 @@
               37,
               38,
               39,
-              40
+              40,
+              41
             ]
           },
           "installation_id": {
@@ -50819,7 +51283,8 @@
               37,
               38,
               39,
-              40
+              40,
+              41
             ]
           },
           "installation_id": {

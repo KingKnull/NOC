@@ -66,6 +66,39 @@ fail identically on the base commit. Still open: live capture, enrollment
 transport, cross-sensor correlation and installed sensor evidence.
 UNQUALIFIED for estate, production or device operation.
 
+17 November 2026 (k) — TEL-023 M3 IMPLEMENTED (transport half): signed osquery
+agent submissions. An enrolled host can now prove a submission is its own.
+Schema 41 adds `osquery_agent_keys` (the public half and its fingerprint only,
+identity and public bytes immutable, retirement terminal, one key id never
+rebound to different bytes, undeletable) and `osquery_agent_receipts`
+(append-only, unique `(host, key, sequence)` and unique nonce). Four routes:
+`POST /osquery/agent/keys`, `POST /osquery/agent/keys/{id}/retire`, and
+`GET`/`POST /osquery/agent/submissions`. The Ed25519 signature covers the host,
+key id, pack id, revision, hash, sequence, nonce, both clocks and the payload
+digest — every field the server acts on — encoded as a length-prefixed field
+list rather than JSON, because JSON has many encodings for one value. Sequence
+must be exactly the next one and the nonce unused installation-wide: a gap is
+refused, never skipped, because accepting 3 after 1 would erase the collection
+gap. Expiry is a hard bound and a future-dated envelope is refused. One public
+key authorizes exactly one host; a key never creates a host; a retired key
+refuses in-flight submissions on arrival; rotation starts a new key id whose
+sequence begins at 1; and a revoked host cannot submit through a key that
+outlived it. Every refusal returns the same error, because distinguishing
+"wrong signature" from "replayed" hands an attacker an oracle. A real defect
+was found by these tests: the endpoint checked only `sequence > last`, so
+sequence 3 was accepted after 1 and the gap vanished — contiguity is now
+enforced before the run is stored. Verification: `agentproof` 6/6 (per-field
+tamper, forgery, retargeting, replay, gap, expiry, future clock, retirement,
+encoding ambiguity), platform agent workflow 1/1 spanning enrol/reuse/ghost/
+retired/rotated/revoked and a genuine gap, migration chain applied live through
+41 on PostgreSQL 17.11, eleven fence behaviours confirmed against real
+PostgreSQL, contract regenerated (282 schemas / 233 paths / 268 operations, no
+unresolved refs), full `go test ./...` unchanged apart from the four known
+environmental failures. Nothing here encrypts anything: a signature proves
+authorship, not secrecy, so transport confidentiality is still TLS. Still open:
+the agent binary, scheduled execution and installed host evidence.
+UNQUALIFIED for estate, production or device operation.
+
 17 November 2026 (i) — TEL-023 M2 IMPLEMENTED: osquery differential/removal
 semantics and host-state projection. A query may declare a `key` naming one of
 its own columns; every result carries `key`/`key_ready`, and a pack binding a
