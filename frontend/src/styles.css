@@ -1296,6 +1296,7 @@ tr.row-selected td:first-child {
   color: var(--muted-fg);
   margin: 0 var(--space-2);
 }
+.runbook-library { display: grid; gap: var(--space-4); min-inline-size: 0; }
 .knowledge-grid,
 .platform-grid {
   display: grid;

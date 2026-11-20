@@ -1,5 +1,11 @@
 # AETHER ATLAS — project task status
 
+## Runbook library — scoped reads and pagination (NOC-06) — 20 November 2026
+
+- Implementation: `IMPLEMENTED` — `frontend/src/App.tsx` exposes the existing server-backed record search, cursor history and pager alongside runbook cards. Pending reads and failures have local status/retry; a successful zero-row read is labeled by page, query or permitted library. The existing versioned detail modal is unchanged.
+- Verification: `PASSED` — on base `43990f9`, 300 frontend tests, TypeScript/Vite build and three production-bundle Chromium fixture tests passed: two runbook cases in `frontend/e2e/operator-ux.spec.ts` and the existing command-center search/pagination/pivot case. Denied reads, empty searches, a 201-row inventory, modal close and browser Back were exercised.
+- Qualification: `UNQUALIFIED` — no installed workspace acceptance. Blocker: `NONE`. Next: NOC-07, require deliberate confirmation before maintenance cancellation.
+
 ## Flow analytics — scoped exporter discovery (NOC-05) — 20 November 2026
 
 - Implementation: `IMPLEMENTED` — `FlowWorkspace` in `frontend/src/FlowInvestigation.tsx` now searches and pages permitted connector records rather than inferring exporter absence from the workspace snapshot. Search is applied by the server; IPFIX matching is page-local. A pending or failed lookup does not offer enrollment or display prior readings. Existing server binding and flow-response checks remain in force.
@@ -47,6 +53,10 @@ The merged test subsequently passed once normally and three times under race det
 ## TEL-021 — native producer replay acceptance harness — 20 November 2026
 
 `IMPLEMENTED`, live execution pending. `TestTEL021LiveProducerWALReplacement` extends the API restart scenario: a real Telegraf process with a synced disk buffer reads a synthetic duplicate and an older clear-valued measurement. The test interrupts its unacknowledged write after store acceptance, stops both processes, empties the file input and requires byte-identical redelivery by the restarted collector. The same occurrence, detector state, authorized audit verdicts and store export checks apply. The initial firing batch is test-client supplied. No power-loss or production claim.
+
+Binary identity preflight: before `--version` or either producer launch, the harness copies the binary into private test storage and checks its bytes against the Linux amd64 SHA-256 in [the installed pilot report](docs/reports/ROADMAP-INSTALLED-LOOP.md). For a separately reviewed build, set `NOC_TEST_TELEGRAF_SHA256` from independent provenance, not by hashing the candidate and trusting that result. Only the verified copy is executable. Three isolated race-enabled identity-test runs passed using inert fixture bytes; no Telegraf process was exercised.
+
+Package-level follow-up: `go vet ./internal/platform` passed; the focused `-race -run '^TestTEL021'` run passed five cases and explicitly skipped both live cases. Negative opt-in check: a disposable executable that would report the expected version was rejected for a digest mismatch, and its execution marker was absent. Thus the integrated harness refused it before the version probe or service setup. No native redelivery claim.
 
 Run `go test ./internal/platform -run '^TestTEL021LiveProducerWALReplacement$' -v -count=1` from `backend` with `NOC_TEST_TEL021_WAL=disposable-lab`, `NOC_TEST_TELEGRAF` pointing to the reviewed Telegraf 1.40.3 binary, and the dedicated loopback PostgreSQL and authenticated VictoriaMetrics settings below. Local Go 1.26.0 TEL-021 run: four detector tests passed; both installed tests explicitly skipped. No Telegraf binary was installed here. A skip is not acceptance evidence.
 
