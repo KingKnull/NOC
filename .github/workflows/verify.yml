@@ -137,6 +137,11 @@ jobs:
         with:
           go-version: '1.26.10'
           cache-dependency-path: backend/go.sum
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
       - name: Install PostgreSQL 17 tools
         run: |
           sudo apt-get update
@@ -144,6 +149,23 @@ jobs:
           sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
           sudo apt-get update
           sudo apt-get install -y postgresql-17 postgresql-client-17
+      # Several live tests drive the real console. They need a built
+      # frontend/dist, a Node binary and a Chromium install, and they passed
+      # before only because the Go suite ran in a job whose earlier steps had
+      # already provided all three. Splitting the job therefore has to bring
+      # them along, or NOC_TEST_CONSOLE_LIVE turns those tests from silent
+      # skips into hard failures.
+      - name: Install console dependencies and browser
+        run: |
+          npm ci --prefix frontend --no-audit --no-fund
+          cd frontend
+          npx playwright install --with-deps chromium
+          echo "NOC_NODE=$(command -v node)" >> "$GITHUB_ENV"
+          node --input-type=module -e 'import { chromium } from "@playwright/test"; console.log(`NOC_CHROME_BIN=${chromium.executablePath()}`)' >> "$GITHUB_ENV"
+      - name: Build console assets for live browser tests
+        run: |
+          cd frontend && npm run build
+          test -f dist/index.html
       # Split so a failure points at one half. Both run with -race, and the
       # package lists together are `./...` exactly as before.
       - name: Test backend packages with race detection
