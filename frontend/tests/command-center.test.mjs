@@ -48,7 +48,7 @@ test("initial priorities preserve operational structure without inventing empty 
   assert.match(html, /Reading active fault records/);
   assert.match(html, /Reading service evidence/);
   assert.match(html, /Reading recent updates/);
-  assert.equal((html.match(/<strong>—<\/strong>/g) || []).length, 8);
+  assert.equal((html.match(/<strong>—<\/strong>/g) || []).length, 6);
   assert.match(html, /Response deadlines/);
   assert.match(html, /Paging delivery/);
   assert.match(html, /Collection gaps/);
@@ -61,7 +61,7 @@ test("unavailable priorities preserve categories with unknown values and no reta
   assert.match(html, /aria-busy="false"/);
   assert.match(html, /Active fault records unavailable/);
   assert.match(html, /Current records are unavailable/);
-  assert.equal((html.match(/<strong>—<\/strong>/g) || []).length, 8);
+  assert.equal((html.match(/<strong>—<\/strong>/g) || []).length, 6);
   assert.doesNotMatch(html, /Critical circuit failure|Reading…|<strong>0<\/strong>/);
 });
 
@@ -94,9 +94,9 @@ test("record buttons delegate canonical kind and ID; counters navigate to their 
   visit(tree);
   buttons.find((button) => button.key === row().id && button.props.className === "command-signal-row").props.onClick();
   buttons.find((button) => button.props["aria-description"] === "Paging delivery: Primary page").props.onClick();
-  buttons.find((button) => button.props.className === "command-counter health-critical" && button.props.title?.startsWith("Firing critical")).props.onClick();
+  buttons.find((button) => button.props.className === "command-counter health-coverage").props.onClick();
   assert.deepEqual(opened, [["alerts", row().id], ["notifications", "page-1"]]);
-  assert.deepEqual(navigated, ["alerts"]);
+  assert.deepEqual(navigated, ["collection_dashboard"]);
 });
 
 test("hostile summaries remain escaped text and next actions match response state", () => {

@@ -465,3 +465,15 @@ td.numeric-value { font: var(--type-code); font-variant-numeric: tabular-nums; f
 .command-v2 .command-counter small, .command-definitions, .command-queue-context, .command-domain-link, .command-estate-row small, .command-coverage-facts, .command-text-link, .investigation-workflow { font-size: var(--font-size-sm); line-height: var(--line-height-metadata); }
 .command-estate-row strong, .command-estate-row .command-state { font-size: var(--font-size-base); font-weight: var(--font-weight-medium); }
 .command-coverage-facts dd, .command-queue-context b { font-weight: var(--font-weight-semibold); font-variant-numeric: tabular-nums; }
+
+/* Command Center operator hierarchy (UI-COMMAND-005). */
+.command-health-overview h2, .command-infrastructure h2 { font: var(--type-subsection); }
+.command-health-overview > header span, .command-service-health,
+.command-count-line, .queue-tools-disclosure > summary,
+.command-workspace-selector, .command-environment,
+.command-metric-toolbar label, .command-utilization span,
+.command-utilization small { font: var(--type-secondary); }
+.command-utilization dt { font: var(--type-component-title); }
+.command-utilization dd { font: var(--type-kpi); }
+.command-queue-discrepancy > strong { font: var(--type-component-title); }
+.command-priority-preview > span { font: var(--type-secondary); }
