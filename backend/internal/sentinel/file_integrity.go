@@ -229,6 +229,13 @@ func fimReadDescriptor(pinned *os.File) (*os.File, error) {
 }
 
 func fimReadHash(ctx context.Context, f *os.File, size int64, remaining *int64) (string, error) {
+	return fimReadHashFrom(ctx, f, size, remaining)
+}
+
+// fimReadHashFrom is the one hashing loop behind both the collection read and
+// the verification re-read. remaining may be nil for a verification pass that
+// must not consume the caller's byte budget a second time.
+func fimReadHashFrom(ctx context.Context, r io.Reader, size int64, remaining *int64) (string, error) {
 	h := sha256.New()
 	chunk := make([]byte, 32<<10)
 	left := size
@@ -236,9 +243,11 @@ func fimReadHash(ctx context.Context, f *os.File, size int64, remaining *int64) 
 		if err := ctx.Err(); err != nil {
 			return "", err
 		}
-		n, err := f.Read(chunk[:min(int64(len(chunk)), left)])
+		n, err := r.Read(chunk[:min(int64(len(chunk)), left)])
 		if n > 0 {
-			*remaining -= int64(n)
+			if remaining != nil {
+				*remaining -= int64(n)
+			}
 			left -= int64(n)
 			h.Write(chunk[:n])
 		}
@@ -398,6 +407,28 @@ func collectFIMFile(ctx context.Context, file FileIntegrityFile, maxBytes int64,
 	}
 	if err := fimParentStable(parentPath, parent, beforeParent); err != nil {
 		return fimFailure(file, "unstable", "parent_changed"), err
+	}
+	// Attribute equality cannot prove the bytes are unchanged: an in-place
+	// rewrite that keeps the size and restores mtime leaves every identity field
+	// byte-identical wherever st_ctime granularity is coarser than the interval
+	// between the write and the mutation (measured at 4ms on one filesystem, 40
+	// of 40 such pairs in the same tick). Re-hash the pinned descriptor and
+	// require it to equal the digest that will be published, so an observable
+	// mutation can never be reported as a stable present file.
+	// `fresh` is pinned with O_PATH, which carries metadata but cannot be read,
+	// so a second readable descriptor is taken from it the same way the
+	// collection read does.
+	recheck, recheckErr := fimReadDescriptor(fresh)
+	if recheckErr != nil {
+		return finishFailure("unstable", "file_changed", errors.New("sentinel_file_integrity_file_changed"))
+	}
+	verify, verifyErr := fimReadHashFrom(ctx, recheck, before.Size(), nil)
+	recheck.Close()
+	if verifyErr != nil || verify != digest {
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return finishFailure("unreadable", "collection_canceled", ctxErr)
+		}
+		return finishFailure("unstable", "file_changed", errors.New("sentinel_file_integrity_file_changed"))
 	}
 	stat := before.Sys().(*syscall.Stat_t)
 	modified := time.Unix(stat.Mtim.Sec, stat.Mtim.Nsec).UTC()
