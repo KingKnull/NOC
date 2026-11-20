@@ -1,5 +1,34 @@
 # AETHER ATLAS implementation and verification status
 
+17 November 2026 (o) — TEL-024 M4 IMPLEMENTED: cross-sensor correlation (ADR-045).
+`GET /zeek/correlation` correlates retained observations across the sensors that
+reported, optionally narrowed by deployment and an overlapping capture window
+(schema unchanged: it reads retained evidence and stores nothing new, so it cannot
+become a second source of truth). Flows are grouped by **five-tuple, never by Zeek
+UID** — a UID is unique only inside one analysis run and changes on replay, so
+sightings are named by their namespaced keys and a bare UID never identifies a
+flow. Each flow states how many distinct sensors saw it, so a one-sensor sighting
+stays visible as one sighting, is not promoted to a correlation and is never
+suppressed; an empty window is an empty answer, never coverage of zero traffic. A
+disagreement about whether a flow closed is reported as `conflicted` with the open
+count rather than resolved, because one sensor ending a session does not close it
+as another sensor saw it. Truncated observations are excluded — a known-incomplete
+session list would understate how many sensors saw a flow — and every exclusion is
+named with a reason rather than silently dropped. Cross-deployment answers are
+flagged, because two segments are not guaranteed to share a clock or a vantage
+point. A half-specified or backwards window is refused rather than guessed.
+Verification: `zeekintel` 16/16 (five correlation cases), platform correlation 2/2
+driving two real sensors' retained evidence plus a truncated observation that
+contributes nothing, contract regenerated to **289 schemas / 237 paths / 274
+operations** with no unresolved refs, and the full `go test ./...` at 29 packages
+ok with only the four known environmental sentinel/fixture and superuser-lab
+admission failures. Two defects were found and fixed while probing: `Correlate`
+accepted sensor identities that no enrollment could ever produce (it relied on the
+permissive `SessionKey` rather than the enrollment-shape check), and the route read
+`deployment` from the observation row instead of the run, which silently excluded
+every sighting while refusing correctly. Still open: a sensor-side capture agent
+for a live Zeek deployment, and installed sensor evidence.
+
 17 November 2026 (n) — TEL-024 M3 IMPLEMENTED: signed sensor transport (ADR-045).
 Schema 42 adds `zeek_sensor_keys` (one Ed25519 public key per enrolled sensor, only
 the public half and its fingerprint, immutable identity, terminal retirement,

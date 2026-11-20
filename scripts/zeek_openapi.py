@@ -335,6 +335,37 @@ def add_zeek_api(contract):
             "Current read authority folds the run's epochs into per-epoch deltas and an honest summary: distinct sessions counted once however often they were re-reported, closures only from terminal sightings, unreported sessions and unreported sightings counted separately, continuity breaks and excluded observations named, and no observed window end while the run is in_progress. A run with no observation is unobserved with a null session count, never an idle window with zero sessions.",
             identity, "ZeekRunProjection"),
     }
+    schemas["ZeekCorrelatedFlow"] = obj({
+        "flow_key": text(64), "origin": text(200), "respond": text(200), "service": text(200),
+        "sensor_count": {"type": "integer", "minimum": 1},
+        "sighting_count": {"type": "integer", "minimum": 1},
+        "sightings": {"type": "array", "items": text(80)},
+        "sensors": {"type": "array", "items": sensor_key},
+        "states": {"type": "object", "additionalProperties": {"type": "string"}},
+        "open_sightings": {"type": "integer", "minimum": 0},
+        "conflicted": {"type": "boolean"},
+    }, required=["flow_key", "origin", "respond", "service", "sensor_count", "sighting_count",
+                 "sightings", "sensors", "states", "open_sightings", "conflicted"])
+    schemas["ZeekCorrelation"] = obj({
+        "deployment": {"type": "array", "items": sensor_key},
+        "sensors": {"type": "array", "items": sensor_key},
+        "flows": {"type": "array", "items": ref("ZeekCorrelatedFlow")},
+        "multi_sensor": {"type": "integer", "minimum": 0},
+        "single_sensor": {"type": "integer", "minimum": 0},
+        "cross_deployment": {"type": "boolean"},
+        "excluded": {"type": "array", "items": obj({
+            "sighting": text(200), "reason": text(200),
+        }, required=["sighting", "reason"])},
+    }, required=["deployment", "sensors", "flows", "multi_sensor", "single_sensor",
+                 "cross_deployment", "excluded"])
+    paths[base + "/correlation"] = {
+        "get": operation("getZeekCorrelation", "Cross-sensor correlation over retained evidence",
+            "Current read authority correlates retained observations across the sensors that reported. Flows are grouped by five-tuple, never by Zeek UID: a UID is unique only inside one analysis run and changes on replay, so sightings are named by their namespaced keys and a bare UID never identifies a flow. Each flow states how many distinct sensors saw it, so a one-sensor sighting stays visible as one sighting, is not promoted to a correlation, and is never suppressed. A disagreement about whether a flow closed is reported as conflicted rather than resolved, and a sighting left open is not a live session. Truncated observations are excluded because a known-incomplete session list would understate how many sensors saw a flow, every unusable sighting is listed with a reason rather than silently dropped, and an empty window is an empty answer - never coverage of zero traffic. Optional deployment and windows narrow the question; a half-specified or backwards window is refused.",
+            workspace + [param("deployment", "query", sensor_key, False),
+                         param("window_from", "query", {"type": "string", "format": "date-time"}, False),
+                         param("window_to", "query", {"type": "string", "format": "date-time"}, False)],
+            "ZeekCorrelation"),
+    }
     paths[base + "/sensor-keys"] = {
         "get": operation("listZeekSensorKeys", "Enrolled sensor keys",
             "Current read authority lists enrolled and retired sensor keys without returning the public key itself: listing a key is not an operation that needs it, and returning it would put every enrolled identity in one response. A key is enrolled or retired for a stated reason, never both and never deleted.",
