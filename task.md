@@ -1,5 +1,11 @@
 # AETHER ATLAS — project task status
 
+## Runbook library — scoped reads and pagination (NOC-06) — 20 November 2026
+
+- Implementation: `IMPLEMENTED` — `frontend/src/App.tsx` exposes the existing server-backed record search, cursor history and pager alongside runbook cards. Pending reads and failures have local status/retry; a successful zero-row read is labeled by page, query or permitted library. The existing versioned detail modal is unchanged.
+- Verification: `PASSED` — on base `43990f9`, 300 frontend tests, TypeScript/Vite build and three production-bundle Chromium fixture tests passed: two runbook cases in `frontend/e2e/operator-ux.spec.ts` and the existing command-center search/pagination/pivot case. Denied reads, empty searches, a 201-row inventory, modal close and browser Back were exercised.
+- Qualification: `UNQUALIFIED` — no installed workspace acceptance. Blocker: `NONE`. Next: NOC-07, require deliberate confirmation before maintenance cancellation.
+
 ## Flow analytics — scoped exporter discovery (NOC-05) — 20 November 2026
 
 - Implementation: `IMPLEMENTED` — `FlowWorkspace` in `frontend/src/FlowInvestigation.tsx` now searches and pages permitted connector records rather than inferring exporter absence from the workspace snapshot. Search is applied by the server; IPFIX matching is page-local. A pending or failed lookup does not offer enrollment or display prior readings. Existing server binding and flow-response checks remain in force.
