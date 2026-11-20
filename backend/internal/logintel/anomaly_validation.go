@@ -71,11 +71,14 @@ func ValidateAnomalyCohort(ctx context.Context, cohort AnomalyValidationCohort) 
 	if cohort.Format != "noc/log-anomaly-cohort/v1" {
 		return report, fmt.Errorf("unsupported cohort format")
 	}
-	if cohort.DatasetSource != "synthetic" && cohort.DatasetSource != "reviewed_operational" {
-		return report, fmt.Errorf("dataset_source must be synthetic or reviewed_operational")
+	if cohort.DatasetSource != "synthetic" && cohort.DatasetSource != "reviewed_operational" && cohort.DatasetSource != "public_benchmark" {
+		return report, fmt.Errorf("dataset_source must be synthetic, reviewed_operational or public_benchmark")
 	}
 	if len(cohort.ReviewedBy) > 256 || cohort.DatasetSource == "reviewed_operational" && cohort.ReviewedBy == "" {
 		return report, fmt.Errorf("reviewed operational labels require a bounded reviewer identity")
+	}
+	if cohort.DatasetSource == "public_benchmark" {
+		report.Limitations = "Public benchmark labels are publisher-declared, not locally reviewed operational truth. Training normality is not guaranteed. Rates apply only to these frozen held-out windows. Unclassified windows are excluded from rate denominators and must be reviewed separately. This is not production qualification, a compromise probability, or a throughput benchmark."
 	}
 	if !logUUID.MatchString(cohort.WorkspaceID) || len(cohort.Site) > 256 {
 		return report, fmt.Errorf("a bounded workspace/site scope is required")
@@ -142,6 +145,38 @@ func ValidateAnomalyCohort(ctx context.Context, cohort AnomalyValidationCohort) 
 	trained, err := detector.Detect(ctx, AnomalyInput{Config: cohort.Config, Events: cohort.Training.Events, From: cohort.Training.From, To: cohort.Training.To, Now: cohort.Training.To})
 	if err != nil {
 		return report, err
+	}
+	if cohort.Config.Type == TypeNovelty {
+		// The detector returns templates for its current bucket. Build the
+		// frozen archive from EVERY training event, not just its final bucket.
+		// No case events or labels participate in this history.
+		trained.Templates = nil
+		templates := map[string]*TemplateStat{}
+		for _, event := range cohort.Training.Events {
+			if err := ctx.Err(); err != nil {
+				return report, err
+			}
+			fingerprint := Fingerprint(event.Message)
+			id := TemplateID(event.SourceType, event.Application, fingerprint)
+			stat := templates[id]
+			if stat == nil {
+				if len(templates) >= MaxAnomalyGroups*4 {
+					return report, ErrAnomalyBudget
+				}
+				stat = &TemplateStat{ID: id, Template: fingerprint, Application: event.Application, SourceType: event.SourceType, FirstSeen: event.Timestamp, LastSeen: event.Timestamp, State: "active", Version: 1}
+				templates[id] = stat
+			}
+			stat.Count++
+			if event.Timestamp.Before(stat.FirstSeen) {
+				stat.FirstSeen = event.Timestamp
+			}
+			if event.Timestamp.After(stat.LastSeen) {
+				stat.LastSeen = event.Timestamp
+			}
+		}
+		for _, stat := range templates {
+			trained.Templates = append(trained.Templates, *stat)
+		}
 	}
 	for _, item := range cohort.Cases {
 		var frozen AnomalyResult

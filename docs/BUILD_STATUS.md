@@ -2921,3 +2921,27 @@ launcher correctly refused an active instance, so no fresh full-stack restart is
 claimed. Owned labs stopped; no new schema/dependency/destructive execution,
 production operation or live detector enablement. Next: approved representative
 labeled cohorts, then sustained/multi-replica/accountable acceptance.
+
+20 November 2026 — DET-013 Loghub BGL public benchmark. The user-provided
+Loghub source is pinned; full BGL archive size/MD5/SHA256/CRC and all 4,747,963
+records verify. The reproducible offline converter keeps publisher labels outside
+normalized events, uses predeclared chronological training/test partitions and
+fixed settings, and retains unknown empty-window coverage separately. Added
+`public_benchmark` provenance; fixed novelty validation's lost early training
+templates. Go logintel/nocctl regressions, scoped vet/build, five Python boundary
+tests and 18 actual CLI cohorts pass; repeated novelty report is byte-identical.
+Seven held-out days contain 205,675 logs/383 labeled nonempty windows and 1,633
+unknown empty intervals. Volume TP25/TN192/FP160/FN6; frequency TP21/TN181/FP119/
+FN9/53 abstentions; novelty TP31/TN280/FP72/FN0. False-positive rates
+45.45%/39.67%/20.45% do not establish acceptable accuracy. No held-out tuning;
+contaminated training and unsupported statistical/behavioral/sequence conversion
+remain explicit. Implementation IMPLEMENTED; bounded execution verification
+PASSED; estate/production accuracy and capacity UNQUALIFIED. Original failed
+empty-content parsing attempt and initial sandbox Go-cache failure are retained.
+No schema/dependency/production ingestion/service changes; raw data/cohorts are
+private/gitignored and unrelated UI work is preserved. Next: representative
+reviewed estate cohorts with agreed accuracy/receipt/coverage semantics, then
+independent held-out and sustained/multi-replica acceptance.
+[Results/protocol/attribution](reports/LOG-ANOMALY-COMPLETION.md#loghub-bgl-public-benchmark--20-november-2026),
+[summary](../artifacts/verification/loghub-bgl-20261120/summary.json),
+[verification](../artifacts/verification/loghub-bgl-20261120/verification.json).

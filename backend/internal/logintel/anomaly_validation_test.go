@@ -47,6 +47,32 @@ func TestAnomalyValidationNeverCountsAbstentionAsNormal(t *testing.T) {
 		t.Fatal("missing evidence became a normal classification or an invented zero rate")
 	}
 }
+
+func TestAnomalyValidationPublicBenchmarkAndCompleteTemplateHistory(t *testing.T) {
+	cohort := validationExample(t)
+	cohort.DatasetSource = "public_benchmark"
+	cohort.Config.Type = TypeNovelty
+	cohort.Training.Events[0].Message = "early retained template"
+	for i := 1; i < len(cohort.Training.Events); i++ {
+		cohort.Training.Events[i].Message = "later training template"
+	}
+	cohort.Cases[0].Window.Events[0].Message = "early retained template"
+	for i := range cohort.Cases[1].Window.Events {
+		cohort.Cases[1].Window.Events[i].Message = "previously unseen held out template"
+	}
+	report, err := ValidateAnomalyCohort(context.Background(), cohort)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if report.DatasetSource != "public_benchmark" || !strings.Contains(report.Limitations, "publisher-declared") || report.TrueNegative != 1 || report.TruePositive != 1 || report.Unclassified != 0 {
+		t.Fatalf("benchmark provenance or early template history lost: %+v", report)
+	}
+	// Repeated evaluation cannot learn from held-out templates.
+	again, err := ValidateAnomalyCohort(context.Background(), cohort)
+	if err != nil || again.TruePositive != 1 || again.CohortSHA256 != report.CohortSHA256 {
+		t.Fatalf("held-out labels changed frozen training: %+v %v", again, err)
+	}
+}
 func TestAnomalyValidationRejectsLabelAndTrainingLeakage(t *testing.T) {
 	mutations := map[string]func(*AnomalyValidationCohort){
 		"future_received_training": func(c *AnomalyValidationCohort) {

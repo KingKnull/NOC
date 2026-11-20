@@ -331,6 +331,14 @@ normalized events in one authorized workspace/site, and reviewed `normal` or
 complete configured bucket. Received timestamps must establish that evidence was
 available by its cutoff. No labels are inferred from anomaly scores.
 
+Public labeled corpora use `dataset_source: "public_benchmark"`; their publisher
+labels are not locally reviewed operational truth. The
+[Loghub BGL benchmark](../reports/LOG-ANOMALY-COMPLETION.md#loghub-bgl-public-benchmark--20-november-2026)
+records the fixed protocol, converter command, actual false-positive/miss rates,
+abstentions and limits. Novelty training freezes all training templates, including
+templates absent from its final bucket. Benchmark results never alter live
+detectors or qualify estate accuracy. Keep label fields out of normalized inputs.
+
 The command rejects unknown JSON fields, symlinks/non-regular input, inputs over
 32 MiB, more than 128 cases/50,000 events, duplicate evidence, foreign scope,
 partial windows and training/test overlap. It requires no deployment secrets,
@@ -346,8 +354,10 @@ are not independent accuracy certification.
 
 * **No full operational qualification.** Actual PostgreSQL/VictoriaLogs/HTTPS
   anomaly persistence, replay, transaction rollback and scoped denials now pass
-  the completion component scenario. No reviewed operational dataset is available,
-  so no operational false-positive/miss rate exists. The original execution history
+  the completion component scenario. A public BGL prefix now has measured
+  window-level false-positive/miss rates; its high false-positive rates and
+  unknown empty-window coverage do not establish acceptable estate accuracy.
+  No reviewed representative operational dataset is available. The original execution history
   below retains its historical environment and verification scope.
 
 * **Original execution history.** `go vet`, the backend build and `go test -race`

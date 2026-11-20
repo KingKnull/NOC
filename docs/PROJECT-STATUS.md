@@ -1159,3 +1159,12 @@ Actual PG17.12/VictoriaLogs/HTTPS replay/rollback/denials and browser workflows
 pass; full operational accuracy/capacity remains UNQUALIFIED because no reviewed
 operational dataset is available. Next: representative approved labeled cohorts,
 then sustained/multi-replica acceptance. Existing local API/Sentinel are preserved.
+
+20 November Loghub follow-up: [BGL public benchmark](reports/LOG-ANOMALY-COMPLETION.md#loghub-bgl-public-benchmark--20-november-2026)
+is complete for volume/frequency/novelty. Pinned archive/full 4,747,963-line parsing,
+converter regressions and 18 actual offline CLI cohorts pass; the frozen held-out
+week contains 205,675 events/383 labeled nonempty windows, with 1,633 unknown empty
+intervals. False-positive rates 45.45%/39.67%/20.45% are adverse evidence, not an
+accuracy acceptance pass. Full estate/production remains UNQUALIFIED. No live
+ingestion or service changes. Next: reviewed representative estate cohorts and
+agreed accuracy budgets before independent evaluation; no held-out tuning.
