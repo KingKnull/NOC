@@ -3,7 +3,7 @@ import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
 const ws="00000000-0000-0000-0000-000000000001", actor="00000000-0000-0000-0000-000000000010", connector="00000000-0000-0000-0000-000000000050", asset="00000000-0000-0000-0000-000000000060", rule="00000000-0000-0000-0000-000000000070", presetID="00000000-0000-0000-0000-000000000080";
-async function fixture(page:Page,view:string,processName="sshd"){
+async function fixture(page:Page,view:string,processName="sshd", diskRows?: { device: string; path?: string; percent: string }[]){
  const calls:{path:string;body:any;headers:Record<string,string>}[]=[];
  const now=new Date(),at=new Date(Math.floor(now.getTime()/60000)*60000).toISOString();
  const definition={template:"host_linux",asset_id:asset,definition_hash:"fixture-definition",revision:1};
@@ -22,7 +22,7 @@ async function fixture(page:Page,view:string,processName="sshd"){
   if(url.pathname.endsWith("/alerts/rule-health"))return r.fulfill({json:{items:[{id:rule,name:"Fixture SSH failures",group:"logs",site:"Tripoli",configuration:"enabled",evaluation:"incomplete",evaluated_at:at}],counts:{total:1,enabled:1,disabled:0,errors:1,unknown_or_stale:0},complete:true,as_of:now.toISOString(),measurement_note:"Fixture configuration/evaluation evidence; no monitoring coverage claim."}});
   if(url.pathname.endsWith("/connectors"))return r.fulfill({json:{items:[source],next_cursor:""}});
   if(url.pathname.endsWith(`/connectors/${connector}`))return r.fulfill({json:source});
-  if(url.pathname.endsWith("/telemetry")){const end=url.searchParams.get("end")||new Date().toISOString(),windowSeconds=({"15m":900,"1h":3600,"6h":21600,"24h":86400} as Record<string,number>)[url.searchParams.get("window")||"1h"],start=url.searchParams.get("start")||new Date(Date.parse(end)-windowSeconds*1000).toISOString(),metric=url.searchParams.get("metric")!;return r.fulfill({json:{connector_id:connector,asset_id:asset,definition_hash:definition.definition_hash,revision:1,as_of:new Date().toISOString(),sample_freshness:{status:"current",age_seconds:1,freshness_budget_seconds:3600,ingress_max_sample_age_seconds:86400,local_backlog_age_status:"unverified"},heartbeat_status:"current",last_seen:at,last_sample_at:at,last_sample_count:1,max_age_seconds:3600,store_configured:true,series:{status:"success",data:{resultType:"matrix",result:[{metric:{__name__:metric,workspace_id:ws,connector_id:connector,asset_id:asset,site:"Tripoli",cpu:"cpu-total"},values:[[Date.parse(end)/1000,"98"]]}]}},query:{metric,start,end,step_seconds:15,max_points_per_series:61,max_series:256},unit:"percent",unit_status:"template_field_contract"}})}
+  if(url.pathname.endsWith("/telemetry")){const end=url.searchParams.get("end")||new Date().toISOString(),windowSeconds=({"15m":900,"1h":3600,"6h":21600,"24h":86400} as Record<string,number>)[url.searchParams.get("window")||"1h"],start=url.searchParams.get("start")||new Date(Date.parse(end)-windowSeconds*1000).toISOString(),metric=url.searchParams.get("metric")!;return r.fulfill({json:{connector_id:connector,asset_id:asset,definition_hash:definition.definition_hash,revision:1,as_of:new Date().toISOString(),sample_freshness:{status:"current",age_seconds:1,freshness_budget_seconds:3600,ingress_max_sample_age_seconds:86400,local_backlog_age_status:"unverified"},heartbeat_status:"current",last_seen:at,last_sample_at:at,last_sample_count:1,max_age_seconds:3600,store_configured:true,series:{status:"success",data:{resultType:"matrix",result:metric === "telegraf_disk_used_percent" && diskRows ? diskRows.map(({percent, ...labels}) => ({metric:{__name__:metric,workspace_id:ws,connector_id:connector,asset_id:asset,site:"Tripoli",...labels},values:[[Date.parse(end)/1000,percent]]})) : [{metric:{__name__:metric,workspace_id:ws,connector_id:connector,asset_id:asset,site:"Tripoli",cpu:"cpu-total"},values:[[Date.parse(end)/1000,"98"]]}]}},query:{metric,start,end,step_seconds:15,max_points_per_series:61,max_series:256},unit:"percent",unit_status:"template_field_contract"}})}
   if(url.pathname.endsWith("/runbooks")){if(req.method()==="POST"){preset={...preset,...req.postDataJSON(),version:1,state:"draft",approved_by:"",created_by:actor};return r.fulfill({status:201,json:preset})};return r.fulfill({json:{items:[preset],next_cursor:""}})}
   if(url.pathname.endsWith("/template-retire")){preset={...preset,state:"retired",version:3};return r.fulfill({json:preset})}
   if(req.method()==="POST"&&url.pathname.endsWith("/incidents"))return r.fulfill({status:201,json:{id:rule,version:1,state:"open",...req.postDataJSON()}});
@@ -126,3 +126,22 @@ test("template draft creation remains usable under StrictMode and retires with a
  const calls=await fixture(page,"incidents");await page.getByText("Incident templates · owned, independently reviewed guidance",{exact:true}).click();await page.getByLabel("Template review reason",{exact:true}).fill("Retire reviewed fixture");await page.getByRole("button",{name:"Retire template",exact:true}).click();await expect.poll(()=>calls.some(c=>c.path.endsWith("/template-retire")&&c.headers["if-match"]==="2")).toBe(true);
  await page.getByRole("button",{name:"New template draft",exact:true}).click();await page.getByLabel("Template name",{exact:true}).fill("Fixture new draft");await page.getByLabel("Template site",{exact:true}).fill("Tripoli");await page.getByLabel("Default incident summary",{exact:true}).fill("Fixture checklist");await page.getByLabel("Response checklist and description",{exact:true}).fill("Confirm source evidence.");await page.getByRole("button",{name:"Save template draft",exact:true}).click();await expect.poll(()=>calls.some(c=>c.body?.record_type==="incident_template"&&c.body?.name==="Fixture new draft")).toBe(true);await expect(page.getByRole("button",{name:"New template draft",exact:true})).toBeVisible();
 });
+
+for (const scenario of [
+  { name: "unidentified mount", rows: [{ device: "/dev/root", percent: "0" }], state: "Root mount not reported", value: null },
+  { name: "explicit zero root", rows: [{ device: "vda1", path: "/", percent: "0" }, { device: "vdb1", path: "/var", percent: "99" }], state: "Measured", value: "0.0" },
+  { name: "two root devices", rows: [{ device: "vda1", path: "/", percent: "0" }, { device: "vdb1", path: "/", percent: "99" }], state: "Ambiguous series", value: null },
+]) {
+  test(`root disk evidence in grid and table: ${scenario.name}`, async ({ page }) => {
+    await fixture(page, "assets", undefined, scenario.rows);
+    await page.getByLabel("Inventory metric", { exact: true }).selectOption("disk");
+    const tile = page.locator(".metric-tile");
+    await expect(tile.getByText(scenario.state, { exact: true })).toBeVisible();
+    await expect(tile.locator("strong")).toHaveText(scenario.value === null ? "—" : `${scenario.value}%`);
+    await expect(tile.getByRole("meter")).toHaveCount(scenario.value === null ? 0 : 1);
+    await page.getByLabel("Inventory view", { exact: true }).selectOption("table");
+    const row = page.getByRole("table", { name: "Infrastructure metric readings" }).locator("tbody tr");
+    await expect(row.locator("td.numeric-value")).toHaveText(scenario.value ?? "—");
+    await expect(row).toContainText(scenario.state);
+  });
+}

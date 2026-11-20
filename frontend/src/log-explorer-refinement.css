@@ -12,8 +12,9 @@
 .log-update-controls .log-checkbox { display: inline-flex; flex-direction: row; align-items: center; gap: 6px; white-space: nowrap; color: var(--muted-fg); }
 .log-update-controls input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; margin: 0; min-height: 16px; }
 .log-update-controls .log-runtime-status:empty { display: none; }
-.log-intelligence { gap: 16px; }
-.log-intelligence :is(.log-card, .log-record, .log-query-workbench, .log-event-drawer, .log-secret, .log-breakdown, .log-start, .log-query-histogram, .log-field-browser, .log-patterns) { border-radius: 8px; padding: 24px; }
+.log-intelligence { --log-panel-padding: var(--space-6); gap: var(--space-4); }
+.density-compact .log-intelligence { --log-panel-padding: var(--space-3); gap: var(--space-2); }
+.log-intelligence :is(.log-card, .log-record, .log-query-workbench, .log-event-drawer, .log-secret, .log-breakdown, .log-start, .log-query-histogram, .log-field-browser, .log-patterns) { border-radius: var(--radius-md); padding: var(--log-panel-padding); }
 .log-intelligence .log-subnavigation { gap: 16px; }
 .log-intelligence .log-query-workbench { border-top: 1px solid var(--border); gap: 16px; }
 .log-intelligence .log-query-editor { border-radius: 8px; }

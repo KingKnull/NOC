@@ -1,6 +1,20 @@
 # AETHER ATLAS implementation and verification status
 
 20 November 2026 — **Flow investigation refresh identity (NOC-11).** `frontend/src/FlowInvestigation.tsx` now separates reading identity from the refresh attempt, so a 30-second poll or manual refresh revalidates in place instead of unmounting evidence and open receipt disclosures. Retained readings are labelled stale and explicitly not current after a failed refresh; a failure with no evidence reports unavailability instead of an empty-looking result; identity changes still clear prior evidence. Frontend tests passed (302, zero skipped) with two new regressions, TypeScript and Vite production build passed, integration suite 450 tests OK (185 skipped). No browser case executed because browser downloads are blocked here; installed telemetry and operator acceptance not run. No API, schema, auth or validation change.
+20 November 2026 — **Queue-first layout (NOC-08).** Complete actionable rows visible without scrolling, before → after:
+
+| Queue | 1280×720 | 1920×1080 |
+|---|---:|---:|
+| Command center | 0 → 1 | 3 → 3 |
+| Alerts | 0 → 1 | 0 → 3 |
+| Incidents | 0 → 2 | 0 → 7 |
+| Assets | 0 → 3 | 0 → 7 |
+| Services | 0 → 3 | 4 → 7 |
+| Connectors | 0 → 2 | 0 → 7 |
+
+Method: production build of base `0fbea1c` versus working tree; identical fixture, Chromium 153, expanded rail, default comfortable density, training banner visible, fonts loaded. `frontend/e2e/queue-fold.spec.ts` counts rows fully inside the vertical viewport and ancestor scroll regions, not partial rows. At 1280×720 the first command-center row ended at 768px before and 710px after; Alerts went from 1392px to 705px. Search, scoped status and first record control were also checked in the viewport. These are fixture geometry results, not a promise for arbitrarily long text, error banners or installed data.
+
+All 300 frontend tests, TypeScript and production build passed. Six targeted Chromium cases passed, including saved query restoration, search/sort/pagination, investigation keyboard/pointer resizing with scoped axe check, and compact log padding with a 44px minimum tested touch control. No backend or schema change.
 
 20 November 2026 (z) — THE SENTINEL SOURCE-IDENTITY ORACLE NOW FAILS WHEN IT SHOULD.
 The `THE GO SUITE RAN WITHOUT CI` entry recorded two `internal/sentinel` tests
@@ -8,10 +22,10 @@ failing and left them failing, on the reasoning that the *invariant* was right
 and only the defence was missing. That was the honest state then and it is not
 the honest state now: the gap is fixed, and this entry also corrects that
 entry's own number. It guessed "~2ms" ctime granularity from the shape of the
-failure; measured directly it is exactly
-**4ms** — 200 rapid writes produced only 2 distinct `st_ctime_ns` values, with a
-minimum step of 4,000,043ns — and 40 of 40 write-then-mutate pairs landed in the
-same tick. It was never a race that a retry could win.
+failure; measured directly it is **4ms** — 200 rapid writes produced only 2
+distinct `st_ctime_ns` values, with a minimum step of 4,000,043ns — and 40 of 40
+write-then-mutate pairs landed in the same tick. It was never a race that a retry
+could win.
 
 That makes attribute comparison structurally incapable of the job on this
 filesystem, so it was not patched, it was replaced as the deciding check. Both
@@ -43,6 +57,28 @@ restores mtime with `Version: 1` swapped for `Version: 2`, and the FIM
 `restore mtime` case. CI is still blocked by the account billing limit, so this
 remains local evidence and nothing here is a CI result.
 
+**Correction to entry (aa) below.** That entry concluded these two subtests
+*cannot* pass here because file timestamps are "frozen", and that no test change
+could make the mutation observable. The mechanism was wrong and the conclusion is
+now stale. A timed probe — 24,571 writes over 300ms, sampling `st_ctim` on every
+write — produced **76 distinct ctime values**, minimum positive step
+**4,000,055ns**, consecutive samples 4,000,056ns apart:
+
+```
+writes=24571  distinct_ctimes=76  min_positive_step_ns=4000055
+first steps: [4000056 4000056 4000055 4000055 4000056]
+```
+
+The clock advances in ~4ms quanta and never stands still across 300ms. What (aa)
+observed was two writes inside *one* quantum: a resolution limit, not a frozen
+clock. Its own `/dev/shm` row already contradicted the frozen-clock story, since
+a clock that never advances cannot explain why `restore_mtime` passed there and
+failed on `/tmp`. The distinction decides what is fixable — a frozen clock makes
+same-tick mutation undetectable by any means, which is why (aa) ruled out a fix
+and refused to weaken the assertion; a 4ms quantum only blinds *attribute*
+comparison, leaves byte comparison untouched, and so is closable. All seven
+subtests pass on current master, three consecutive runs.
+
 
 20 November 2026 — **Maintenance cancellation review (NOC-07).** TypeScript/production build and all 300 frontend tests passed. Seven production-bundle Chromium maintenance tests passed with fixture data, including one versioned cancellation after explicit confirmation, no dispatch on dismissal, and no success after HTTP 412/403. No backend, migration or dependency change; no live maintenance window cancelled.
 
@@ -57,10 +93,12 @@ remains local evidence and nothing here is a CI result.
 
 20 November 2026 — **Metric query continuity (NOC-03).** On base `a361de4`, frontend tests passed (300, zero skipped), TypeScript and Vite production build passed, and two targeted metric explorer Playwright cases passed against the production bundle in Chromium 153 with fixture API responses. No new runtime dependency, backend change or installed-data qualification.
 
-20 November 2026 (z) — TWO FILE-INTEGRITY SUBTESTS CANNOT PASS IN THE AUTHORING
-SANDBOX, AND THE CAUSE IS THE CLOCK, NOT THE CODE. Running the `backend` job's
-fast half on master (`--race`, everything except `internal/platform`; 37 packages,
-108s) produced three failures. Two are environmental. This records the file one
+20 November 2026 (aa) — TWO FILE-INTEGRITY SUBTESTS COULD NOT PASS IN THE
+AUTHORING SANDBOX, AND THE CAUSE RECORDED WAS THE CLOCK, NOT THE CODE.
+*This diagnosis was partly wrong; see the correction at the end of entry (z),
+which is above this one.* Running the `backend` job's fast half on master
+(`--race`, everything except `internal/platform`; 37 packages, 108s) produced
+three failures. Two are environmental. This records the file one
 precisely, because "flaky" would be the wrong word for it.
 
 `TestFileIntegrityPinnedAndPostHashMutationDiscardDigest/content` and
