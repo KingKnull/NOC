@@ -4,6 +4,49 @@
 
 20 November 2026 — **Metric query continuity (NOC-03).** On base `a361de4`, frontend tests passed (300, zero skipped), TypeScript and Vite production build passed, and two targeted metric explorer Playwright cases passed against the production bundle in Chromium 153 with fixture API responses. No new runtime dependency, backend change or installed-data qualification.
 
+20 November 2026 (z) — TWO FILE-INTEGRITY SUBTESTS CANNOT PASS IN THE AUTHORING
+SANDBOX, AND THE CAUSE IS THE CLOCK, NOT THE CODE. Running the `backend` job's
+fast half on master (`--race`, everything except `internal/platform`; 37 packages,
+108s) produced three failures. Two are environmental. This records the file one
+precisely, because "flaky" would be the wrong word for it.
+
+`TestFileIntegrityPinnedAndPostHashMutationDiscardDigest/content` and
+`/restore_mtime` fail; `metadata`, `replace_after_pin`, `symlink_after_pin`,
+`replace_parent` and `reappear_during_missing` all pass. Measured cause:
+
+```
+in-place 8-byte rewrite, same size, same inode
+  mtime_ns 1795190134978655680 -> 1795190134978655680   (delta 0 ns)
+  ctime_ns 1795190134978655680 -> 1795190134978655680   (delta 0 ns)
+```
+
+This sandbox's file timestamps are **frozen** - two consecutive writes report an
+identical, suspiciously round value. `fimStatSame` (file_integrity.go:182) compares
+`Mtim` and `Ctim` among other fields, so an in-place content mutation that
+preserves size is genuinely unobservable here. There is no test change that would
+make it observable, and weakening the assertion would hide a real detection path.
+
+Confirmed by a control experiment rather than assertion:
+
+| filesystem | unlink+recreate keeps identity? | `content` | `restore_mtime` |
+| --- | --- | --- | --- |
+| `/tmp` (ext2) | yes - inode, mtime, ctime, nlink, mode all identical | FAIL | FAIL |
+| `/dev/shm` (tmpfs) | no - inode changes | FAIL | **PASS** |
+
+`restore_mtime` recovers on tmpfs because the inode differs, while `content`
+still fails on both because only the bytes change and the clock does not. That
+is exactly the pattern frozen timestamps predict, and it is why this is not a
+flaky test.
+
+Third failure, already known: `recovery/TestBackupLivePGXExportedSnapshotRestoreAndTamper`
+reports "supported normal PostgreSQL 17/schema 043 primary required" - the PG 17
+gate, unchanged, and PG 17 remains unobtainable here.
+
+**Not established:** whether these fail in CI. Linux CI runners have a real clock
+and usually ext4 or tmpfs scratch, so both subtests are *predicted* to pass, but
+CI has still never executed a step since the split merged. Same class of
+inference as the PostgreSQL 17 note above, and it stays labelled as such.
+
 20 November 2026 (y) — I TRIED TO VERIFY THE POSTGRESQL 17 INFERENCE AND COULD
 NOT. The previous note says the three `internal/platform` failures are a
 version gate and "should pass" on CI's `postgres:17`. That has been the one
