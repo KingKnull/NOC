@@ -1,5 +1,16 @@
 # AETHER ATLAS — project task status
 
+## TEL-021 — duplicate, delayed and out-of-order telemetry — 17 November 2026
+
+| Field | Current record |
+| --- | --- |
+| Implementation | `IMPLEMENTED` in the metric detector. A sample that arrives too late to be evidence — older than the accepted watermark (`out_of_order`), an exact replay of evidence already accepted (`exact_replay`), or inside a stretch the detector already refused (`rejected_watermark`) — is now **recorded as rejected** in the audit trail instead of being dropped after a 204. Before this the three paths returned a reason the caller threw away, so a sample that was discarded looked exactly like a sample that never arrived, and those are different facts. Recording deliberately does **not** touch sampled state: `trust_state` is a verdict about the evidence the detector is relying on, not a log of recent traffic, so a late arrival cannot overwrite it, cannot advance `last_sample_at`, cannot refresh `breach_since`/`recovery_since` and cannot reset a counter baseline — which is also why a replay still leaves sampled state byte-identical and can never clear a recorded uncertainty. Untrusted samples (`unsupported_identity_tags`, `future_clock`, `conflicting_sample`) keep the stronger contract they already had: recorded, with `breach_since`/`recovery_since` withdrawn so the run of evidence has to restart. Both classes share `recordRejection`, so the two paths cannot drift in what they record or in how they de-duplicate a retried batch. |
+| Verification | `PASSED` for four new cases in `metric_condition_replay_test.go` driving the live ingest path: delayed and duplicate samples are recorded and distinguishable in audit, a replayed refusal cannot clear uncertainty, a late clear-valued sample cannot clear a firing occurrence, and a replay plus a delay delivered after a server rebuild against the same store are still refused and still recorded. Each of the three regression cases fails on the pre-change engine and passes on this one. Regression sweep `MetricCondition\|MetricCoverage\|MetricCounter\|MetricBacktest\|Collector\|Coverage\|Alert` clean, `gofmt`/`go vet` clean, and the full `go test ./...` at **30 packages ok** with 3 of the 4 known environmental sentinel/lab failure |
+| Qualification | `PARTIAL` — the replay contract is now qualified in the detector and in ingress receipts, but **the detector is not the only place a sample can be dropped**. Whether the producer (Telegraf WAL) and the time-series store also replay idempotently is a separate claim this increment does not make, and a rejected sample is still not proven to be visible to an operator through the UI |
+| Blocker | `NONE` |
+| Evidence | `backend/internal/platform/metric_condition_engine.go`, `backend/internal/platform/metric_condition_replay_test.go`, [Build status](docs/BUILD_STATUS.md) |
+| Next action | Qualify the producer and store replay contract for TEL-021 acceptance ("replay duplicates and stale samples across restart"), and surface rejected-sample evidence to an operator; TEL-021 stays **partial** until then |
+
 ## TEL-023 / TEL-024 — installed-evidence harness — 17 November 2026
 
 | Field | Current record |

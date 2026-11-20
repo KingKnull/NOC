@@ -1,5 +1,48 @@
 # AETHER ATLAS implementation and verification status
 
+17 November 2026 (r) — TEL-021 DELAYED AND DUPLICATE TELEMETRY RECORDED: the metric
+detector no longer throws away a sample it refuses. A delayed sample
+(`out_of_order`), an exact replay of accepted evidence (`exact_replay`) and a sample
+inside an already-refused stretch (`rejected_watermark`) used to return a reason the
+caller discarded and nothing else — the collector was acknowledged with 204 and no
+evidence was left behind, so a sample that was dropped and a sample that never
+arrived were indistinguishable to an operator. All three are now recorded as
+`condition.evidence_rejected`, naming the sample, its instant and the reason.
+
+The subtle part is what recording must *not* do. `trust_state` is a verdict about
+the evidence the detector is currently relying on, not a log of recent traffic:
+writing `out_of_order` into it would replace a real trust decision with a transport
+observation, and an exact replay overwriting it would **erase a recorded
+uncertainty** — a replay doing the opposite of what a replay is allowed to do.
+So late arrivals are recorded in audit only. They cannot advance `last_sample_at`,
+cannot refresh `breach_since`/`recovery_since`, and cannot reset a counter baseline;
+sampled state stays byte-identical across a replay, which the counter-rate tests
+already assert. Untrusted samples (`unsupported_identity_tags`, `future_clock`,
+`conflicting_sample`) keep the stronger contract they had: recorded, and the run of
+sustained evidence withdrawn so that it has to restart. Both classes share one
+`recordRejection`, so they cannot drift in what they record or in how a retried
+batch is de-duplicated.
+
+Two findings from building the tests are worth keeping. The first probe "failed"
+because its delayed sample predated the policy's own `approved_at`, so the engine
+correctly returned `before_policy_start` — the probe was wrong, not the code. And my
+first attempt at the watermark made `last_sample_at` strictly monotonic in
+`collectors.go`, which broke
+`TestCollectorSampleProvenanceFencesFutureClockFromPreviousConfiguration`: an older
+clock *may* replace a newer one when the configuration changed, because the previous
+configuration's skewed future clock must not be inherited as the new one's evidence.
+That is a real contract, so the change was reverted and this increment stays inside
+the detector. Verification: four new cases in `metric_condition_replay_test.go`
+driving live ingest (delayed/duplicate recorded and distinguishable, a replayed
+refusal cannot clear uncertainty, a late clear-valued sample cannot clear a firing
+occurrence, replay and delay refused and recorded after a server rebuild against the
+same store), three of which fail on the pre-change engine; the
+metric/collector/alert regression sweep is clean, `gofmt`/`go vet` clean, and the
+full `go test ./...` is at **30 packages ok** with 3 of the 4 known environmental
+sentinel/lab failures. TEL-021 stays **partial**: the detector is not the only place
+a sample can be dropped, so the producer/store replay contract and operator
+visibility of rejections remain open.
+
 17 November 2026 (q) — TEL-023/TEL-024 QUALIFICATION HARNESS: both agent binaries
 expose `selftest`, which exercises the whole local path — configuration, key,
 capture, envelope sealing and verification against the key's own public half — and

@@ -161,7 +161,7 @@ Existing increments to verify before implementation: counter rates (DET-008) alr
 
 - [ ] **TEL-021 — Duplicate, delayed and out-of-order telemetry** · partial · Pilot · effort M
 
-  Build: Detector tests exist; full producer/store replay contract remains unqualified.
+  Build: The live detector records delayed, duplicate and already-refused samples as `condition.evidence_rejected` rather than discarding the reason, without disturbing sampled state, accepted watermark, sustained-evidence timers or counter baselines; refusals persist across a server rebuild. The producer/store replay contract remains unqualified.
 
   Acceptance: Replay duplicates and stale samples across restart; stale evidence cannot clear a current occurrence.
 
