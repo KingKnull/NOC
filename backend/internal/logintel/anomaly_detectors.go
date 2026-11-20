@@ -210,9 +210,11 @@ func bucketSeconds(size time.Duration) int64 {
 	return secs
 }
 
-// bucketEnd is the exclusive end of an absolute bucket.
+// bucketEnd is the exclusive end of an absolute bucket: the next bucket's
+// start. It must advance by exactly one width, otherwise the interval is empty
+// and containment is unsatisfiable.
 func bucketEnd(index int, size time.Duration) time.Time {
-	return time.Unix(int64(index)*bucketSeconds(size), 0).UTC()
+	return time.Unix((int64(index)+1)*bucketSeconds(size), 0).UTC()
 }
 
 // bucketStart is the inclusive start of an absolute bucket.
@@ -1158,17 +1160,24 @@ func matchSequence(events []Event, start int, steps []AnomalySequenceStep, gap t
 			if need < 1 {
 				need = 1
 			}
+			// The first event is already in the chain, so consume the rest of
+			// the step's MinCount. This must keep looping: the inner scan only
+			// advances to the next matching event, and bailing out as soon as
+			// one more was found would cap the step at two no matter what the
+			// definition asked for.
 			for need > 1 {
+				advanced := false
 				for cursor < len(events) && events[cursor].Timestamp.Sub(chain[len(chain)-1].Timestamp) <= gap {
 					if stepMatches(steps[0], events[cursor]) {
 						chain = append(chain, events[cursor])
 						cursor++
 						need--
+						advanced = true
 						break
 					}
 					cursor++
 				}
-				if need > 1 {
+				if !advanced {
 					return nil, false
 				}
 			}

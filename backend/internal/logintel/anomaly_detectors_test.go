@@ -242,6 +242,47 @@ func TestSequenceDetectorFailureBurstThenSuccess(t *testing.T) {
 	}
 }
 
+// A first step needing more than two observations is the case that regressed:
+// matchSequence consumed one repeat and then gave up, so any MinCount above two
+// was unsatisfiable and the documented "five failures then a success" sequence
+// could never fire. This pins the exact count boundary.
+func TestSequenceFirstStepConsumesItsWholeMinimum(t *testing.T) {
+	now := time.Now().UTC()
+	build := func(failures int) []Event {
+		events := make([]Event, 0, failures+1)
+		at := now.Add(-20 * time.Minute)
+		for i := 0; i < failures; i++ {
+			events = append(events, Event{EventID: AnomalyID("q", "f", at), Timestamp: at, Hostname: "bastion",
+				EventCategory: "authentication", EventAction: "ssh_login", EventOutcome: "failure", Message: "fixture"})
+			at = at.Add(time.Minute)
+		}
+		return append(events, Event{EventID: AnomalyID("q", "s", at), Timestamp: at, Hostname: "bastion",
+			EventCategory: "authentication", EventAction: "ssh_login", EventOutcome: "success", Message: "fixture"})
+	}
+	cfg := baseConfig(TypeSequence)
+	for _, failures := range []int{5, 6, 9} {
+		res, err := sequenceDetector{}.Detect(context.Background(), AnomalyInput{Config: cfg, Events: build(failures), From: now.Add(-time.Hour), To: now, Now: now})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(res.Anomalies) != 1 {
+			t.Fatalf("%d failures: expected the sequence to match, got %+v", failures, res.Anomalies)
+		}
+		// Every failure consumed into the chain must be shipped as evidence.
+		if got := len(res.Anomalies[0].EventIDs); got < 6 {
+			t.Fatalf("%d failures: chain lost supporting events: %d ids", failures, got)
+		}
+	}
+	// One short of the documented minimum must not match.
+	res, err := sequenceDetector{}.Detect(context.Background(), AnomalyInput{Config: cfg, Events: build(4), From: now.Add(-time.Hour), To: now, Now: now})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Anomalies) != 0 {
+		t.Fatalf("four failures matched a five-failure sequence: %+v", res.Anomalies)
+	}
+}
+
 func TestDetectorsRespectCancellationAndBudget(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
