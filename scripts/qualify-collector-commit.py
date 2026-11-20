@@ -29,6 +29,7 @@ def original_samples(cycle, enrollment):
     for metric in batch['metrics']:
         LOOP.require(LOOP.exact(metric, ('name', 'tags', 'fields', 'timestamp'))
                      and metric['name'] in ('cpu', 'internal_agent')
+                     and LOOP.integer(metric['timestamp'], 1)
                      and metric['timestamp'] == cycle['source_timestamp_ns']
                      and isinstance(metric['tags'], dict) and len(metric['tags']) <= 32
                      and metric['tags'].get('noc_config_revision') == enrollment['collector']['definition_hash'],
@@ -68,6 +69,7 @@ def stored_samples(cycle, prefix, wanted):
                      and isinstance(sample['timestamps'], list)
                      and len(sample['values']) == len(sample['timestamps']), 'store sample framing differs')
         for value, timestamp in zip(sample['values'], sample['timestamps']):
+            LOOP.require(LOOP.integer(timestamp, 1), 'integer store timestamp in milliseconds required')
             identity = (LOOP.go_json(sample['metric']), timestamp)
             if identity in wanted:
                 LOOP.require(type(value) in (int, float) and value == wanted[identity],
