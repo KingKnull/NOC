@@ -189,7 +189,7 @@ export function ResourceTable({
                     {value(row, "resource_id").slice(0, 12)}
                   </code>
                 ) : alerts ? (
-                  <><Badge text={row.severity || "Severity unknown"} tone={entityTone(row)} /><span className="cell-secondary">{row.routing === "maintenance_suppressed" ? "Maintenance" : stateLabel(row)}</span></>
+                  <><Badge text={row.severity || "Severity unknown"} tone={row.severity === "critical" ? "critical" : ["major", "high", "warning"].includes(row.severity || "") ? "warning" : row.severity === "info" ? "info" : "unknown"} /><span className="cell-secondary">{row.routing === "maintenance_suppressed" ? "Maintenance" : stateLabel(row)}</span></>
                 ) : (
                   <Badge
                     text={

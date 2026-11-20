@@ -56,7 +56,7 @@ function collectorEvidence(row: AttentionRecord, asOf: string): string {
   return `Last heartbeat ${elapsed(row.last_seen, asOf)} ago`;
 }
 
-type ViewProps = { summary: CommandSummary | null; onOpen: (kind: Collection, id: string) => void; onNavigate: (kind: View) => void; refreshing?: boolean; pending?: boolean; children?: ReactNode };
+type ViewProps = { summary: CommandSummary | null; onOpen: (kind: Collection, id: string) => void; onNavigate: (kind: View) => void; refreshing?: boolean; pending?: boolean; children?: ReactNode; infrastructure?: ReactNode };
 function AttentionSignal({ summary, category, title, destination, pending, onOpen, onNavigate }: ViewProps & { category: string; title: string; destination: View }) {
   const group = summary?.groups[category]; const total = count(summary, category);
   return <section className="command-signal" aria-label={title}>
@@ -82,14 +82,13 @@ function EstateRow({ row, onOpen, service = false }: { row: EstateRecord; onOpen
   </button>;
 }
 
-export function CommandCenterView({ summary, onOpen, onNavigate, refreshing = false, pending = false, children }: ViewProps) {
+export function CommandCenterView({ summary, onOpen, onNavigate, refreshing = false, pending = false, children, infrastructure }: ViewProps) {
   const estate = summary?.estate?.status === "available" ? summary.estate : undefined;
   const coverage = estate?.coverage;
   const common = { summary, onOpen, onNavigate, pending };
   return <section className="command-center command-v2" aria-label="Operational command center" aria-busy={pending}>
     <div className="command-status sr-only"><span className="eyebrow">{!summary ? "Priorities not loaded" : summary.workspace_state === "active" ? "Operational overview" : "RETAINED OPERATIONS"}</span><span>{refreshing ? "Refreshing · " : ""}{estate ? `${estate.asset_total.toLocaleString()} assets · ${estate.service_total.toLocaleString()} services` : "Estate evidence unavailable"}</span></div>
     <CommandHealthStrip summary={summary} pending={pending} onNavigate={onNavigate} />
-    <details className="command-definitions"><summary>Health definitions & data sources</summary><p>Snapshot {dateLabel(summary?.as_of, true)} · Command Center scoped backend projection. Registration and an empty queue do not establish health.</p><dl>{healthStates.map(state => <div key={state}><dt>{state}</dt><dd>{healthDefinitions[state]}</dd></div>)}</dl><p>{estate?.definition || (summary?.estate?.status === "unavailable" ? summary.estate.reason : "This server has not supplied an estate aggregate. Health and coverage totals are unavailable.")}</p></details>
     <div className="command-work-grid">
       <div className="command-work-queue">
         <div className="command-queue-context"><span className={count(summary, "critical_unacknowledged") ? "critical" : ""}><b>{label(count(summary, "critical_unacknowledged"))}</b> critical unacknowledged</span><span><b>{label(count(summary, "priority_alerts"))}</b> active faults</span><span><b>{label(count(summary, "unowned"))}</b> without an owner</span><span><b>{label(count(summary, "unacknowledged"))}</b> awaiting acknowledgement</span></div>
@@ -102,6 +101,7 @@ export function CommandCenterView({ summary, onOpen, onNavigate, refreshing = fa
         <AttentionSignal {...common} category="stale_collectors" title="Collection gaps" destination="connectors" />
       </aside>
     </div>
+    {infrastructure}
     <div className="command-domain-grid">
       <section className="command-domain" aria-label="Infrastructure health"><header><h2>Infrastructure health</h2><button className="button subtle" onClick={() => onNavigate("assets")}>Inventory <Icon name="arrow" width="13" /></button></header>
         <p className="measurement-copy">Confirmed availability and monitoring evidence. Highest attention first.</p>
@@ -117,6 +117,7 @@ export function CommandCenterView({ summary, onOpen, onNavigate, refreshing = fa
         <p className="measurement-copy">Heartbeat availability and periodic check completeness are separate. Last successful collection, ingestion failures and configuration drift require source diagnostics; a heartbeat does not establish ingestion success.</p><button className="command-domain-link" onClick={() => onNavigate("logs")}>Inspect log ingestion errors <Icon name="arrow" width="13" /></button>
       </section>
     </div>
+    <details className="command-definitions"><summary>Health definitions & data sources</summary><p>Snapshot {dateLabel(summary?.as_of, true)} · Command Center scoped backend projection. Registration and an empty queue do not establish health.</p><dl>{healthStates.map(state => <div key={state}><dt>{state}</dt><dd>{healthDefinitions[state]}</dd></div>)}</dl><p>{estate?.definition || (summary?.estate?.status === "unavailable" ? summary.estate.reason : "This server has not supplied an estate aggregate. Health and coverage totals are unavailable.")}</p></details>
     <section className="command-activity" aria-label="Recent response activity"><header><h2>Recent operational activity · last 15 minutes</h2><button className="button subtle" onClick={() => onNavigate("response_dashboard")}>Response overview <Icon name="arrow" width="13" /></button></header>
       <div className="command-activity-list">{summary?.groups.recent_changes?.items.slice(0, 4).map(row => <button className="command-recent" type="button" key={`${row.kind}:${row.id}`} onClick={() => onOpen(row.kind, row.id)}><span><strong>{heading(row)}</strong><small>{row.kind} · {row.owner || row.commander_name || "Owner not recorded"} · {row.state}</small></span><time dateTime={row.updated_at}>{dateLabel(row.updated_at)}</time></button>)}</div>
       {!count(summary, "recent_changes") && <p className="measurement-copy">{count(summary, "recent_changes") === undefined ? pending ? "Reading recent updates…" : "Recent updates unavailable." : "No alert or incident updates in this window."}</p>}<p className="measurement-copy">Latest record updates, not a complete change ledger. <button className="command-text-link" onClick={() => onNavigate("audit")}>Open authorized audit history</button></p>
@@ -128,14 +129,13 @@ type Props = { base: string; authorityKey: string; refreshKey: string; siteScope
 export function CommandCenter({ base, authorityKey, refreshKey, siteScope, connection = "connecting", onOpen, onNavigate, children }: Props) {
   const resource = useCommandSummary(base, authorityKey, refreshKey, siteScope);
   return <>
-    {resource.data ? <DashboardFreshness summary={resource.data} now={resource.now} connection={connection} refreshing={resource.refreshing} paused={resource.paused} />
+    {resource.data ? <DashboardFreshness summary={resource.data} now={resource.now} connection={connection} refreshing={resource.refreshing} paused={resource.paused} connectionDetail={false} />
       : <div className="dashboard-freshness uncertain" role={resource.error ? "alert" : "status"}>
         {resource.error ? <h2>Operational priorities unavailable</h2> : <strong>{resource.paused ? "Priority reads paused" : "Reading operational priorities"}</strong>}
         <span>{resource.error || "Reading permitted availability, coverage and current response records…"}</span>
         {resource.error && <button type="button" className="button" onClick={resource.retry}>Retry priorities</button>}
       </div>}
-    <CommandCenterView summary={resource.data} onOpen={onOpen} onNavigate={onNavigate} refreshing={resource.refreshing} pending={!resource.data && !resource.error && !resource.paused}>{children}</CommandCenterView>
-    <CommandInfrastructure base={base} authorityKey={authorityKey} refreshKey={refreshKey} onNavigate={onNavigate} />
+    <CommandCenterView summary={resource.data} onOpen={onOpen} onNavigate={onNavigate} refreshing={resource.refreshing} pending={!resource.data && !resource.error && !resource.paused} infrastructure={<CommandInfrastructure base={base} authorityKey={authorityKey} refreshKey={refreshKey} onNavigate={onNavigate} />}>{children}</CommandCenterView>
   </>;
 }
 // Compose the existing queue once; non-command routes do not mount summary reads.

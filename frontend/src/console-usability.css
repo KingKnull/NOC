@@ -258,4 +258,39 @@
 .app-shell.density-compact .record-link > span:last-child { display: flex; align-items: baseline; column-gap: var(--space-2); flex-wrap: wrap; }
 .app-shell .table-search, .app-shell .command-trigger { border-color: var(--border-card); }
 .app-shell :is(.table-search, .command-trigger):hover { border-color: var(--border-highlight); }
+
+/* Command shell consumes the same tokens; compact the shared toolbar without
+   truncating operational fields or reducing touch targets. */
+.command-shell .breadcrumb { flex: 0 1 auto; }
+.command-shell .topbar-actions { margin-inline-start: auto; }
+.command-shell .command-workspace-selector { flex-direction: row; }
+.command-shell .command-trigger { min-inline-size: 7rem; }
+.command-shell .command-trigger kbd { display: none; }
+.command-shell .command-counter strong { margin: 0; }
+.command-shell .table-controls-end { flex: 1 1 180px; flex-wrap: nowrap; }
+.command-shell .table-search { flex: 1 1 auto; min-width: 0; min-inline-size: 0; inline-size: auto; max-width: none; }
+.command-utilization-detail { display: flex; flex-direction: column; gap: var(--space-1); }
+.command-shell .workspace-main { padding-block-start: var(--space-3); }
+.command-page .page-heading { padding-block: 0; }
+.command-page .page-heading > div:first-child { display: flex; gap: var(--space-3); align-items: baseline; flex-wrap: wrap; }
+.command-page .page-heading h1 { order: -1; }
+.command-shell .command-counter strong { line-height: var(--line-height-heading); }
+.command-shell .command-definitions { margin-block: var(--space-3); }
+.command-shell .investigation-panel { position: fixed; inset-block: 76px 16px; inset-inline-end: var(--space-4); width: min(var(--investigation-width,420px),calc(100vw - 32px)); max-height: calc(100dvh - 92px); overflow: auto; }
+.investigation-action-nav { display: flex; flex-wrap: wrap; gap: var(--space-1); background: var(--surface); padding-block: var(--space-2); border-bottom: 1px solid var(--border); margin-bottom: var(--space-3); }
+.investigation-action-nav a { display: inline-flex; align-items: center; padding: var(--space-1) var(--space-2); min-height: 32px; border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--accent); }
+.command-shell .investigation-action-nav { position: sticky; top: 56px; z-index: 2; }
+.command-shell .detail-content [id^="investigation-"] { scroll-margin-block-start: 160px; }
+@media (pointer: coarse) { .investigation-action-nav a { min-height: 44px; } }
+@media (max-width: 700px) {
+  .command-shell .table-controls-end { flex-wrap: wrap; }
+  .command-shell .table-search { flex-basis: 100%; }
+  .command-shell .breadcrumb { max-width: 100%; }
+}
+@media (min-width: 1001px) and (max-width: 1200px) {
+  .command-shell .command-counter { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; min-height: 70px; }
+  .command-shell .command-counter small { grid-column: 1 / -1; }
+}
 .app-shell [aria-label="Graph viewport controls"] button { min-block-size: 44px; min-inline-size: 44px; }
+
+.command-shell :is(.table-controls, .panel-heading) { padding-block: var(--space-1); }

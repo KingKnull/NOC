@@ -477,3 +477,21 @@ td.numeric-value { font: var(--type-code); font-variant-numeric: tabular-nums; f
 .command-utilization dd { font: var(--type-kpi); }
 .command-queue-discrepancy > strong { font: var(--type-component-title); }
 .command-priority-preview > span { font: var(--type-secondary); }
+.investigation-action-nav { font: var(--type-button); }
+
+/* Log explorer: explicit 24 / 16 / 13 / 12 scale, with readable technical data. */
+.log-shell .page-heading h1 { font-size: var(--font-size-2xl); }
+.log-intelligence { --font-size-metadata: var(--font-size-xs); font: var(--type-body); }
+.log-intelligence :is(h2, h3, h4) { font-size: var(--font-size-lg); }
+.log-intelligence :is(button, input, select, textarea) { font-size: var(--font-size-sm); text-transform: none; }
+.log-intelligence :is(label, summary, small, th, .measurement-copy, .histogram-legend, .log-parsing-chip, .log-pagination, .log-runtime-status) { font-size: var(--font-size-xs); }
+.log-intelligence :is(code, pre, time, .technical-value, .log-message-button, .log-host-cell, .log-host-pivot, .field-value-text) { font-family: var(--font-mono); font-size: var(--font-size-sm); }
+.log-intelligence .log-query-highlight, .log-intelligence .log-query-editor textarea { font: var(--font-weight-normal) var(--font-size-sm)/var(--line-height-code) var(--font-mono); }
+.log-intelligence :is(.field-value-text, .log-field-list button) { font-size: var(--font-size-xs); }
+.log-intelligence .field-value-expand { font-size: var(--font-size-xs); }
+.log-intelligence .log-events-table td:is([data-field="source_ip"], [data-field="destination_ip"]) { font: var(--font-weight-normal) var(--font-size-sm)/var(--line-height-code) var(--font-mono); }
+.log-operator-status, .log-update-controls, .log-operator-status :is(button, .connection-state, .oncall-status) { font-size: var(--font-size-xs); }
+.log-operator-status .operator-clock { font-family: var(--font-mono); }
+
+.command-utilization dd.command-utilization-detail { font: var(--type-secondary); }
+@media (min-width: 1001px) and (max-width: 1200px) { .command-shell .command-counter strong { font-size: var(--font-size-kpi); } }

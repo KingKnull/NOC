@@ -871,7 +871,7 @@ function Workspace({
       </div>
     );
   return (
-    <div className={`app-shell theme-${theme} density-${density} ${view === "overview" ? "command-shell" : ""} ${sidebarCollapsed ? "sidebar-rail" : ""}`} dir="ltr">
+    <div className={`app-shell theme-${theme} density-${density} ${view === "overview" ? "command-shell" : view === "logs" ? "log-shell" : ""} ${sidebarCollapsed ? "sidebar-rail" : ""}`} dir="ltr">
       <a className="skip-link" href="#workspace-content" onClick={() => document.getElementById("workspace-content")?.focus()}>Skip to content</a>
       <aside ref={navigationPanel} className={`sidebar ${sidebarOpen ? "mobile-open" : ""}`} aria-label="Primary navigation" onKeyDown={(event) => {
         if (!sidebarOpen || event.key !== "Tab") return;
@@ -945,8 +945,7 @@ function Workspace({
             </button>
             <Icon name="network" />
             {view === "overview" ? <WorkspaceSelector command value={workspace} members={principal.workspaces} onChange={setWorkspace} /> : <span>{active?.name}</span>}
-            <Icon name="chevron" width="12" />
-            <strong>{heading}</strong>
+            {view !== "overview" && <><Icon name="chevron" width="12" /><strong>{heading}</strong></>}
             {active?.sites?.length ? (
               <span className="scope-pill" title={`Restricted to site scope: ${active.sites.join(", ")}`}>
                 {active.sites.length === 1 ? active.sites[0] : `${active.sites.length} sites`}
@@ -955,7 +954,8 @@ function Workspace({
           </div>
           <div className="topbar-actions">
             {view === "overview" && <span className="command-environment">{config.training_data ? "Training" : config.development ? "Development" : "Self-hosted"}</span>}
-            <span className={`connection-state ${connection}`}>
+            {view === "logs" && <div className="log-operator-status" aria-label="Log explorer status"><span className={`connection-state ${connection}`}><span className="status-dot" />{connection === "live" ? "Live updates" : connection === "connecting" ? "Connecting" : connection === "paused" ? "Retained evidence" : "Updates disconnected"}</span><div id="log-update-controls" /><OperatorClock zone={clockZone} onChange={() => setClockZone(value => value === "UTC" ? "local" : "UTC")} />{operational && <OncallStatus key={authorityKey} base={base} site={active?.sites?.length ? active.sites.length === 1 ? active.sites[0] : null : ""} refreshKey={String(data?.cursor || "")} />}</div>}
+            {view !== "logs" && <span className={`connection-state ${connection}`}>
               <span className="status-dot" />
               {connection === "live"
                 ? "Live updates"
@@ -964,10 +964,11 @@ function Workspace({
                   : connection === "paused"
                     ? "Retained evidence"
                     : "Updates disconnected"}
-            </span>
-            <button type="button" className="preference-button wallboard-trigger" onClick={() => { setPalette(false); setSidebarOpen(false); setWallboardOpen(true); }} aria-label="Open operations wallboard" title="Open operations wallboard"><Icon name="wallboard" />Wallboard</button>
-            <OperatorClock zone={clockZone} onChange={() => setClockZone(value => value === "UTC" ? "local" : "UTC")} />
-            {operational && <OncallStatus key={authorityKey} base={base} site={active?.sites?.length ? active.sites.length === 1 ? active.sites[0] : null : ""} refreshKey={String(data?.cursor || "")} />}
+            </span>}
+            {view !== "overview" && <button type="button" className="preference-button wallboard-trigger" onClick={() => { setPalette(false); setSidebarOpen(false); setWallboardOpen(true); }} aria-label="Open operations wallboard" title="Open operations wallboard"><Icon name="wallboard" />Wallboard</button>}
+            {view !== "logs" && <OperatorClock zone={clockZone} onChange={() => setClockZone(value => value === "UTC" ? "local" : "UTC")} />}
+            {view !== "overview" && <>
+            {view !== "logs" && operational && <OncallStatus key={authorityKey} base={base} site={active?.sites?.length ? active.sites.length === 1 ? active.sites[0] : null : ""} refreshKey={String(data?.cursor || "")} />}
             <button
               type="button"
               className="icon-button shortcut-trigger"
@@ -977,6 +978,7 @@ function Workspace({
             >
               <Icon name="keyboard" width="16" height="16" />
             </button>
+            </>}
             <button
               className="command-trigger"
               title="Search operations"
@@ -993,16 +995,30 @@ function Workspace({
             <div>
               <div className="eyebrow">
                 {view === "overview"
-                  ? "Operations / live workspace"
+                  ? "Operations / workspace context"
                   : `${modeFor(view)?.label || "Operations"} / ${heading}`}
               </div>
               <h1>
                 {heading}
-                <span className="heading-marker" aria-hidden="true">/</span>
+                {view !== "logs" && <span className="heading-marker" aria-hidden="true">/</span>}
               </h1>
               <p>{descriptions[view]}</p>
             </div>
             <div className="heading-actions">
+              {view === "overview" && <>
+            <button type="button" className="preference-button wallboard-trigger" onClick={() => { setPalette(false); setSidebarOpen(false); setWallboardOpen(true); }} aria-label="Open operations wallboard" title="Open operations wallboard"><Icon name="wallboard" />Wallboard</button>
+            {operational && <OncallStatus key={authorityKey} base={base} site={active?.sites?.length ? active.sites.length === 1 ? active.sites[0] : null : ""} refreshKey={String(data?.cursor || "")} />}
+            <button
+              type="button"
+              className="icon-button shortcut-trigger"
+              onClick={() => setShortcutHelp(true)}
+              aria-label="Open keyboard shortcut guide"
+              title="Keyboard shortcuts (?)"
+            >
+              <Icon name="keyboard" width="16" height="16" />
+            </button>
+              </>}
+
               {view !== "logs" && <button
                 className={`button subtle ${refreshing ? "refreshing" : ""}`}
                 onClick={() => { setViewRefresh(value => value + 1); void refreshStreamRef.current(); }}
@@ -1024,7 +1040,7 @@ function Workspace({
           </div>
           {(() => {
             const currentMode = modeFor(view);
-            const siblingViews = currentMode ? visibleDestinations(currentMode.destinations, active) : [];
+            const siblingViews = currentMode ? visibleDestinations(currentMode.destinations, active).filter(item => view !== "logs" || item.id !== "logs") : [];
             if (view === "overview" || !currentMode || siblingViews.length <= 1) return null;
             return (
               <div className="mode-tab-strip" role="tablist" aria-label={`${currentMode.label} views`}>
@@ -1216,7 +1232,7 @@ function Workspace({
                   />
                 </ErrorBoundary>
               ) : view === "logs" && active ? (
-                <LogIntelligence key={authorityKey} base={base} user={principal} membership={active}
+                <LogIntelligence key={authorityKey} base={base} user={principal} membership={active} statusTargetId="log-update-controls"
                   siteSuggestions={[...new Set(data.assets.map((row) => row.site || "").filter(Boolean))]}
                   incidents={data.incidents} initialQuery={search} onQueryChanged={setSearch}
                   onOpenIncident={(id) => openRecord("incidents", id)} />
@@ -1344,16 +1360,6 @@ function Workspace({
                         ))}
                       </div>
                       <div className="table-controls-end">
-                        <label className="sort-control"><span>Sort</span>
-                          <select value={sortKey} onChange={(event) => setSortKey(event.target.value as SortKey)} aria-label="Sort records">
-                            <option value="priority">Response priority</option>
-                            <option value="age">Oldest first</option>
-                            <option value="owner">Owner</option>
-                            <option value="updated">Recently updated</option>
-                            {collection === "alerts" && <option value="deadline">Acknowledgement deadline</option>}
-                            <option value="id">Record identifier</option>
-                          </select>
-                        </label>
                         <label className="table-search">
                           <Icon name="search" />
                           <input
@@ -1394,6 +1400,17 @@ function Workspace({
                     )}
                     <details className="queue-tools-disclosure" open={view !== "overview" || undefined}><summary>Saved views & queue preferences</summary>
                     <div className="queue-tools">
+                        <label className="sort-control"><span>Sort</span>
+                          <select value={sortKey} onChange={(event) => setSortKey(event.target.value as SortKey)} aria-label="Sort records">
+                            <option value="priority">Response priority</option>
+                            <option value="age">Oldest first</option>
+                            <option value="owner">Owner</option>
+                            <option value="updated">Recently updated</option>
+                            {collection === "alerts" && <option value="deadline">Acknowledgement deadline</option>}
+                            <option value="id">Record identifier</option>
+                          </select>
+                        </label>
+
                       <span className="queue-tools-label" aria-hidden="true"><Icon name="layers" width="13" height="13" />Saved views</span>
                       <SavedQueueViews actorId={principal.id} member={active} state={consoleLocation.state} onRestore={(query) => { const restored = consoleLocation.restoreQuery(query); if (restored) setTriageSelection(new Map()); return restored; }} onMessage={setToast} />
                       <SharedQueueViews key={authorityKey} base={base} csrf={principal.csrf_token} member={active} state={consoleLocation.state} density={density} sites={[...new Set([...(active?.sites || []), ...data.assets.map((item) => item.site || "")].filter(Boolean))]} refreshKey={data.cursor} onRestore={(query, nextDensity) => { const restored = consoleLocation.restoreSharedQuery(query); if (restored) { setTriageSelection(new Map()); setDensity(nextDensity); } return restored; }} onMessage={setToast} />

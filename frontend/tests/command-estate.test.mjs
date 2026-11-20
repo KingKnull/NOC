@@ -12,7 +12,7 @@ test('estate validates full totals, exact scope, bounded rows and coverage denom
  assert.equal(commandEstateValid(undefined),true);
 });
 test('coverage shows server denominator and unprofiled blind spots; services remain recorded context',()=>{
- const markup=html(estate());assert.match(markup,/>50%<\/strong>/);assert.match(markup,/2 \/ 4 approved checks/);assert.match(markup,/Assets without approved checks/);assert.match(markup,/Recorded healthy/);assert.match(markup,/Service observation not recorded/);assert.match(markup,/Measured availability and aggregate service coverage: unavailable/);
+ const markup=html(estate());assert.match(markup,/>50%<\/strong>/);assert.match(markup,/2 \/ 4 checks/);assert.match(markup,/Assets without approved checks/);assert.match(markup,/Recorded healthy/);assert.match(markup,/Service observation not recorded/);assert.match(markup,/Measured availability and aggregate service coverage: unavailable/);
 });
 test('no approved denominator stays unknown rather than zero percent',()=>{
  const data=estate();data.coverage={profiled_assets:0,unprofiled_assets:4,covered_assets:0,expected_checks:0,current_checks:0,states:{}};
