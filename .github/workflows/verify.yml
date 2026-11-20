@@ -168,11 +168,34 @@ jobs:
           test -f dist/index.html
       # Split so a failure points at one half. Both run with -race, and the
       # package lists together are `./...` exactly as before.
+      # `go test -json` plus a summary step means a failing test is reported as a
+      # GitHub annotation, which is visible on the PR without downloading job
+      # logs. Several environments (including the one this was authored in)
+      # cannot reach the log blob store at all, so a failure could otherwise be
+      # detected but never named.
       - name: Test backend packages with race detection
         working-directory: backend
         run: |
+          set -o pipefail
           packages=$(go list ./... | grep -v 'internal/platform$')
-          go test -race $packages -count=1 -timeout=20m
+          go test -race $packages -count=1 -timeout=20m -json > /tmp/go-fast.json 2>&1
+          status=$?
+          exit $status
       - name: Test internal/platform with race detection and live PostgreSQL
         working-directory: backend
-        run: go test -race ./internal/platform/ -count=1 -timeout=60m
+        run: |
+          set -o pipefail
+          go test -race ./internal/platform/ -count=1 -timeout=60m -json > /tmp/go-platform.json 2>&1
+          status=$?
+          exit $status
+      - name: Summarize Go test failures as annotations
+        if: failure()
+        working-directory: backend
+        run: |
+          for f in /tmp/go-fast.json /tmp/go-platform.json; do
+            [ -f "$f" ] || continue
+            # One annotation per failing test/subtest, with the first line of its
+            # output, so the name and reason are both visible on the PR.
+            jq -r 'select(.Action=="fail" and .Test!=null) | "::error title=\(.Test)::failed"' "$f" 2>/dev/null | head -40 || true
+            jq -r 'select(.Action=="output" and (.Output|test("^(\\s*)(--- FAIL|panic:|FAIL|DATA RACE)"))) | "::error title=go-test::\(.Output|gsub("\n";" ")|.[0:180])"' "$f" 2>/dev/null | head -40 || true
+          done
