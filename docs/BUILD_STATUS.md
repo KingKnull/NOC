@@ -1,5 +1,38 @@
 # AETHER ATLAS implementation and verification status
 
+17 November 2026 (l) — TEL-023 M3 AGENT IMPLEMENTED: `cmd/noc-osquery-agent`
+executes the declared reviewed revision on a real host, honours each query's
+declared interval, and signs every capture with the host's enrolled Ed25519 key.
+The submission route had to change for this to mean anything: it previously
+demanded an engineer session cookie and a CSRF token, which no headless agent
+has, and issuing an agent an operator credential would be worse than the problem
+it solves. It now resolves its own authority — TLS 1.3 or newer at the edge,
+then the envelope's signature, key and sequence, the same shape the Sentinel
+agent already uses — and refuses plain HTTP before evaluating any proof. The
+agent is deliberately dumb: it runs what it was told to run and reports exactly
+what happened, never deciding what is fresh, true or absent. Three failure modes
+stay distinct, because each masquerades as another when handled lazily: an
+unrunnable `osqueryi` reports `error` for every declared query and never
+`missing` (which would claim the host was examined and had nothing), a query
+that matched no rows reports `missing`, and a capture that cannot be signed or
+delivered exits non-zero and writes nothing so a supervisor sees it instead of
+it silently becoming a collection gap. Every declared query appears in every
+capture, so a query the agent did not run is `error` with a reason rather than
+`absent`. The agent validates against the platform's own revision validator,
+refuses group/world-readable configuration or key files, rejects a short or
+non-base64 key instead of padding it, and stops on a failed submission rather
+than skipping a sequence — a skip is precisely the gap the server refuses, so
+stopping is the honest alternative to fabricating order. Verification: agent
+7/7, `osquery` package 18/18 including `Due` and `Capture`, platform osquery 4/4,
+an end-to-end test driving a real capture through a real TLS 1.3 listener with
+no session and no CSRF token (then reading back projected host state, the
+contiguous receipt stream and a replay refusal), and the full `go test ./...`
+run at 29 packages ok with only the four known environmental
+sentinel/fixture and superuser-lab admission failures. Contract regenerated to
+282 schemas / 233 paths, no unresolved refs. Still open: a release/packaging
+path for the binary and installed evidence from a real host running real
+osqueryi.
+
 17 November 2026 (i) — TEL-024 M1 IMPLEMENTED: Zeek sensor governance and
 run receipts (ADR-045). Schema 39 adds `zeek_sensors` (deliberate
 enrollments with an immutable reviewed script set — name, version and digest

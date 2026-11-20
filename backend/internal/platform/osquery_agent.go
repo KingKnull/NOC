@@ -19,7 +19,9 @@ package platform
 import (
 	"context"
 	"crypto/ed25519"
+	"crypto/tls"
 	"encoding/base64"
+	"io"
 	"net/http"
 	"sort"
 
@@ -298,29 +300,31 @@ func (s *Server) osqueryAgentSubmissionsGet(w http.ResponseWriter, r *http.Reque
 	respond(w, 200, out)
 }
 
-// osqueryAgentSubmissionCreate accepts one signed run. It is the only route that
-// writes a run from a host, and it refuses everything it cannot prove.
+// osqueryAgentSubmissionCreate accepts one signed run from an agent.
+//
+// Authentication is the signature, not a session. A headless agent has no
+// cookie and must not be given an operator credential, so this route resolves
+// its own authority: TLS 1.3 at the edge (the same transport requirement the
+// Sentinel agent already enforces), then the envelope's own signature, key and
+// sequence. A submission that fails any of those is refused before a run row is
+// written, and no partial evidence is retained.
 func (s *Server) osqueryAgentSubmissionCreate(w http.ResponseWriter, r *http.Request) {
-	p, m, ok := s.scope(w, r, "engineer")
-	if !ok {
+	workspaceID := r.PathValue("ws")
+	if !validID.MatchString(workspaceID) {
+		problem(w, 404, "not_found", "The workspace is unavailable.")
 		return
 	}
-	raw := make([]byte, 0)
-	if r.Body != nil {
-		buffer := make([]byte, 0, 4096)
-		chunk := make([]byte, 32<<10)
-		for {
-			read, err := r.Body.Read(chunk)
-			buffer = append(buffer, chunk[:read]...)
-			if err != nil {
-				break
-			}
-			if len(buffer) > agentproof.MaxEnvelopeBytes {
-				osqueryFailure(w, agentproof.ErrProof)
-				return
-			}
-		}
-		raw = buffer
+	// The channel must be encrypted and modern before any proof is evaluated:
+	// a signature proves authorship, not secrecy, so an unencrypted channel
+	// cannot carry a submission.
+	if r.TLS == nil || r.TLS.Version < tls.VersionTLS13 {
+		problem(w, 403, "insecure_transport", "Agent submissions require TLS 1.3 or newer.")
+		return
+	}
+	raw, err := io.ReadAll(io.LimitReader(r.Body, agentproof.MaxEnvelopeBytes+1))
+	if err != nil || len(raw) == 0 || len(raw) > agentproof.MaxEnvelopeBytes {
+		osqueryFailure(w, agentproof.ErrProof)
+		return
 	}
 	idempotency := r.Header.Get("Idempotency-Key")
 	if idempotency == "" || len(idempotency) > 128 {
@@ -329,11 +333,8 @@ func (s *Server) osqueryAgentSubmissionCreate(w http.ResponseWriter, r *http.Req
 	}
 	hash := HashToken(string(raw))
 	var result Object
-	err := s.Store.With(r.Context(), m.ID, func(t *Tx) error {
-		if _, err := t.discoveryAuthority(r.Context(), p, nil, "engineer"); err != nil {
-			return err
-		}
-		cached, found, err := t.CachedMutation(r.Context(), p.ID, r.URL.Path, idempotency, hash)
+	err = s.Store.With(r.Context(), workspaceID, func(t *Tx) error {
+		cached, found, err := t.CachedMutation(r.Context(), workspaceID, r.URL.Path, idempotency, hash)
 		if err != nil {
 			return err
 		}
@@ -415,7 +416,7 @@ func (s *Server) osqueryAgentSubmissionCreate(w http.ResponseWriter, r *http.Req
 				return osquery.ErrInput
 			}
 		}
-		run, err := t.osqueryStoreRun(r.Context(), pack, host, body, p.ID, Object{
+		run, err := t.osqueryStoreRun(r.Context(), pack, host, body, Str(host, "host_key"), Object{
 			"agent_key_id": verified.KeyID, "agent_sequence": verified.Sequence,
 			"envelope_sha256": verified.EnvelopeHash, "envelope_issued_at": verified.IssuedAt})
 		if err != nil {
@@ -433,16 +434,16 @@ func (s *Server) osqueryAgentSubmissionCreate(w http.ResponseWriter, r *http.Req
 		if err := t.discoveryPut(r.Context(), "osquery_agent_receipts", receipt, 0); err != nil {
 			return err
 		}
-		if err := t.Audit(r.Context(), p.Name, "osquery_agent.submission_accepted", Str(run, "id"),
-			Object{"host_key": verified.HostKey, "key_id": verified.KeyID, "sequence": verified.Sequence,
-				"envelope_sha256": verified.EnvelopeHash, "pack_id": verified.PackID,
-				"pack_revision": verified.PackRevision}); err != nil {
+		if err := t.Audit(r.Context(), "osquery-agent:"+verified.HostKey, "osquery_agent.submission_accepted",
+			Str(run, "id"), Object{"host_key": verified.HostKey, "key_id": verified.KeyID,
+				"sequence": verified.Sequence, "envelope_sha256": verified.EnvelopeHash,
+				"pack_id": verified.PackID, "pack_revision": verified.PackRevision}); err != nil {
 			return err
 		}
 		if err := t.Change(r.Context(), "osquery_runs", Str(run, "id"), ""); err != nil {
 			return err
 		}
-		if err := t.CacheMutation(r.Context(), p.ID, r.URL.Path, idempotency, hash, Object{"id": run["id"]}); err != nil {
+		if err := t.CacheMutation(r.Context(), workspaceID, r.URL.Path, idempotency, hash, Object{"id": run["id"]}); err != nil {
 			return err
 		}
 		result = Clone(run)

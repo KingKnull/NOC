@@ -195,8 +195,48 @@ transport and its governance; the agent binary and scheduled execution are not.
 
 Nothing here encrypts anything: a signature proves authorship, not secrecy, so
 transport confidentiality is still TLS and this layer adds no confidentiality
-claim of its own. Still open for TEL-023: the agent binary, scheduled execution
-and installed evidence with real hosts.
+claim of its own.
+
+#### The agent and the authenticated route (17 November 2026)
+
+`cmd/noc-osquery-agent` runs the declared revision on the host, and the
+submission route now authenticates the *agent* rather than an operator:
+
+- **Authority split.** The route previously demanded an engineer session and a
+  CSRF token. No headless agent has either, and giving an agent an operator
+  credential would be far worse than the problem it solves. The route now
+  resolves its own authority: TLS 1.3 or newer at the edge, then the envelope's
+  own signature, key and sequence. It is the same shape the Sentinel agent
+  already uses, and plain HTTP is refused before any proof is evaluated.
+- **The agent is deliberately dumb.** It runs the statements it was told to run
+  and reports exactly what happened. It never decides what is fresh, true or
+  absent.
+- **Three failure modes are kept distinct**, because each looks like another if
+  handled lazily: an unrunnable `osqueryi` reports `error` for every declared
+  query (never `missing`, which would claim the host was examined and had
+  nothing); a query that matched no rows reports `missing`; and a capture that
+  cannot be signed or delivered exits non-zero and writes nothing, so a
+  supervisor sees it instead of it becoming an unexplained collection gap.
+- **Every declared query appears in every capture.** A query the agent did not
+  run is reported as `error` with a reason, never omitted — omission would make
+  the server report it `absent`, which claims the host did not report rather
+  than that the query failed.
+- **The agent validates against the platform's own revision validator**, not a
+  looser local copy, so it cannot be configured to run a shape the server would
+  refuse. Its configuration and private key files must not be group- or
+  world-readable, and a short or non-base64 key is refused rather than padded.
+- **A failed submission stops the agent.** It does not skip a sequence: a
+  skipped sequence is exactly the gap the server refuses, so stopping is the
+  honest alternative to fabricating order.
+- Verification: agent 7/7 (config refusal cases, missing-binary-is-an-error,
+  real execution with three distinct states, interval honouring, sealed
+  submission with a visible refusal, CLI edges), `osquery` package 18/18
+  including `Due`/`Capture`, platform osquery 4/4, and an end-to-end test that
+  drives a real capture through a real TLS 1.3 listener with **no session and no
+  CSRF token**, then reads back the projected host state and a replay refusal.
+
+Still open for TEL-023: a release/packaging path for the agent binary, and
+installed evidence from a real host running real osqueryi.
 
 ### TEL-024 M1 — sensor governance and run receipts (17 November 2026)
 

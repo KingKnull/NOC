@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"crypto/ed25519"
 	"crypto/rand"
+	"crypto/tls"
 	"encoding/base64"
 	"encoding/json"
 	"net/http/httptest"
@@ -480,13 +481,13 @@ func TestOsquerySignedAgentSubmissionsGovernReplayAndRetirement(t *testing.T) {
 		}
 		return Marshal(sealed)
 	}
+	// An agent has no session and no cookie: its authority is the signature over
+	// TLS 1.3. Sending a session cookie would be wrong, so the test does not.
 	submit := func(key string, raw []byte) *httptest.ResponseRecorder {
 		r := httptest.NewRequest("POST", base+"/agent/submissions", bytes.NewReader(raw))
 		r.Header.Set("Content-Type", "application/json")
-		r.Header.Set("Origin", "http://noc.test")
 		r.Header.Set("Idempotency-Key", key)
-		r.AddCookie(f.cookie)
-		r.Header.Set("X-CSRF-Token", f.user.CSRF)
+		r.TLS = &tls.ConnectionState{Version: tls.VersionTLS13}
 		w := httptest.NewRecorder()
 		f.s.ServeHTTP(w, r)
 		return w
