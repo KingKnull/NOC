@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { boundedSearch } from "./consoleLocation";
+import { validQueuePage, type QueuePage } from "./commandQueue";
 import { dateLabel, request, type Entity } from "./api";
 
 type FlowRecord = Record<string, string> & { normalization_version: number };
@@ -87,15 +89,16 @@ export function FlowEvidenceView({ snapshot }: { snapshot: FlowSnapshot }) {
   </div>;
 }
 
-export function FlowInvestigation({ connector, base, authorityKey, onAsset }: { connector: Entity; base: string; authorityKey: string; onAsset: (id: string) => void }) {
+export function FlowInvestigation({ connector, base, authorityKey, onAsset, checking = false, refreshKey = "" }: { checking?: boolean; refreshKey?: string; connector: Entity; base: string; authorityKey: string; onAsset: (id: string) => void }) {
   const [window, setWindow] = useState("1h"), [group, setGroup] = useState("source");
   const [draft, setDraft] = useState({ src: "", dst: "", dst_port: "", protocol: "", interface: "" });
   const [filters, setFilters] = useState(draft), [cycle, setCycle] = useState(0);
   const [loaded, setLoaded] = useState<{ key: string; value: FlowSnapshot } | null>(null);
   const [error, setError] = useState<{ key: string; message: string } | null>(null);
   const query = new URLSearchParams({ window, group, ...Object.fromEntries(Object.entries(filters).filter(([,v]) => v !== "")) }).toString();
-  const key = JSON.stringify([base, authorityKey, connector.id, connector.version, connector.site, connector.collector_config, query, cycle]);
+  const key = JSON.stringify([base, authorityKey, connector.id, connector.version, connector.site, connector.collector_config, query, cycle, checking, refreshKey]);
   useEffect(() => {
+    if (checking) return;
     const abort = new AbortController(); setLoaded(null); setError(null);
     request<FlowSnapshot>(`${base}/connectors/${connector.id}/flows?${query}`, { signal: abort.signal }).then((value) => {
       if (abort.signal.aborted) return;
@@ -112,6 +115,7 @@ export function FlowInvestigation({ connector, base, authorityKey, onAsset }: { 
     }, 30_000);
     return () => clearInterval(timer);
   }, [base, authorityKey, connector.id]);
+  if (checking) return null;
   return <section className="flow-investigation" aria-label="IPFIX traffic investigation">
     <header className="coverage-heading"><div><span className="eyebrow">Traffic investigation</span><h3>Who used the network</h3></div><button className="button" type="button" onClick={() => setCycle((v) => v + 1)}>Refresh flows</button></header>
     <form className="flow-filters" onSubmit={(e) => { e.preventDefault(); setFilters({ ...draft }); setCycle((v) => v + 1); }}>
@@ -125,66 +129,63 @@ export function FlowInvestigation({ connector, base, authorityKey, onAsset }: { 
   </section>;
 }
 
-export function FlowWorkspace({
-  base,
-  authorityKey,
-  connectors,
-  onAsset,
-  onOpenCollectors,
-}: {
-  base: string;
-  authorityKey: string;
-  connectors: Entity[];
-  onAsset: (id: string) => void;
-  onOpenCollectors: () => void;
+export function FlowWorkspace({ base, authorityKey, sites, refreshKey, onAsset, onOpenCollectors }: {
+  base: string; authorityKey: string; sites: string[]; refreshKey: string;
+  onAsset: (id: string) => void; onOpenCollectors: () => void;
 }) {
-  const exporters = connectors.filter(
-    (c) => (c.collector_config as { template?: string } | undefined)?.template === "flow_ipfix",
-  );
-  const [selectedId, setSelectedId] = useState(() => exporters[0]?.id || "");
-  const active = exporters.find((c) => c.id === selectedId) || exporters[0] || null;
-  if (!active) {
-    return (
-      <section className="operational-panel" aria-label="Flow analytics workspace">
-        <h2>No IPFIX flow collectors configured</h2>
-        <p className="measurement-copy">
-          Enroll a Telegraf collector with the IPFIX flow template and obtain independent approval to inspect top talkers, protocol volumes, and retained flow receipts here.
-        </p>
-        <div className="log-actions">
-          <button type="button" className="button primary" onClick={onOpenCollectors}>
-            Open collectors and enrollment
-          </button>
-        </div>
-      </section>
-    );
+  const [search, setSearch] = useState("");
+  const [trail, setTrail] = useState([""]);
+  const [selectedId, setSelectedId] = useState("");
+  const [retry, setRetry] = useState(0);
+  const [result, setResult] = useState<{ key: string; page?: QueuePage; error?: string } | null>(null);
+  const cursor = trail[trail.length - 1];
+  const url = `${base}/connectors?${new URLSearchParams({ q: search, sort: "id", limit: "100", cursor })}`;
+  const key = JSON.stringify([authorityKey, url, refreshKey, retry]);
+  useEffect(() => {
+    const abort = new AbortController();
+    const timer = setTimeout(() => {
+      request<QueuePage>(url, { signal: abort.signal }).then(page => {
+        if (abort.signal.aborted) return;
+        if (!validQueuePage(page) || page.items.length > 100 || page.items.some(row => !row.id || typeof row.kind !== "string")) {
+          throw new Error("Invalid connector inventory response.");
+        }
+        setResult({ key, page });
+      }).catch((cause: Error) => { if (!abort.signal.aborted) setResult({ key, error: cause.message }); });
+    }, 150);
+    return () => { clearTimeout(timer); abort.abort(); };
+  }, [key, url]);
+  const current = result?.key === key ? result : null;
+  const scopeMismatch = sites.length > 0 && result?.page?.items.some(row => !sites.includes(row.site || ""));
+  const error = scopeMismatch ? "Connector inventory does not match your permitted sites." : current?.error;
+  const page = error ? undefined : current?.page;
+  // Keep compatible form intent mounted during a workspace recheck. The
+  // workbench renders nothing and makes no requests until its page is current.
+  const exporters = (!error && result?.page?.items.filter(row => row.kind === "telegraf" &&
+    (row.collector_config as { template?: string } | undefined)?.template === "flow_ipfix")) || [];
+  const workbench = exporters.find(row => row.id === selectedId) || exporters[0];
+  const active = page && workbench;
+  function changePage(next: string[]) {
+    setResult(null); setSelectedId(""); setTrail(next);
   }
-  return (
-    <section className="metrics-page" aria-label="Flow analytics workspace">
-      <div className="metric-collector-picker">
-        <label>
-          Flow exporter collector
-          <select value={active.id} onChange={(e) => setSelectedId(e.target.value)}>
-            {exporters.map((item) => (
-              <option key={item.id} value={item.id}>
-                {String(item.name || item.id)} · {String(item.site || "Workspace")} · {String(item.state || "active")}
-              </option>
-            ))}
-          </select>
-        </label>
-        <div className="log-actions">
-          <button type="button" className="button secondary" onClick={onOpenCollectors}>
-            Manage collectors ({exporters.length})
-          </button>
-        </div>
+  return <section className="metrics-page" aria-label="Flow analytics workspace">
+    <div className="metric-collector-picker">
+      <label>Search permitted connectors<input type="search" maxLength={256} value={search} onChange={event => {
+        const next = boundedSearch(event.target.value);
+        if (next !== search) { setSearch(next); changePage([""]); }
+      }} /></label>
+      {active && <label>Flow exporter collector<select value={active.id} onChange={event => setSelectedId(event.target.value)}>
+        {exporters.map(row => <option key={row.id} value={row.id}>{row.name || row.id} · {row.site || "Workspace"} · {row.state || "State unknown"}</option>)}
+      </select></label>}
+      {error ? <p role="alert">Exporter lookup unavailable: {error} <button className="button" type="button" onClick={() => setRetry(n => n + 1)}>Retry exporter lookup</button></p>
+        : <p role="status">{!page ? "Reading permitted connectors…" : active ? `Page ${trail.length} · ${exporters.length} IPFIX exporters on this page.`
+          : !cursor && !page.next_cursor ? "No IPFIX exporters match this permitted connector search."
+          : `No IPFIX exporters on connector page ${trail.length}.`}{page?.next_cursor && " More connectors are available."}</p>}
+      <div className="log-actions">
+        <button className="button" type="button" disabled={trail.length === 1} onClick={() => changePage(trail.slice(0, -1))}>Previous connector page</button>
+        <button className="button" type="button" disabled={!page?.next_cursor} onClick={() => { if (page?.next_cursor) changePage([...trail, page.next_cursor]); }}>Next connector page</button>
+        {page && <button className="button secondary" type="button" onClick={onOpenCollectors}>Manage collectors</button>}
       </div>
-      <FlowInvestigation
-        key={`${active.id}:${active.version}`}
-        connector={active}
-        base={base}
-        authorityKey={authorityKey}
-        onAsset={onAsset}
-      />
-    </section>
-  );
+    </div>
+    {workbench && <FlowInvestigation key={`${workbench.id}:${workbench.version}`} checking={!active} refreshKey={refreshKey} connector={workbench} base={base} authorityKey={authorityKey} onAsset={onAsset} />}
+  </section>;
 }
-

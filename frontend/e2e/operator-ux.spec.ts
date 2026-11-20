@@ -169,3 +169,153 @@ test("metric revalidation retains compatible intent, not old readings or authori
   await expect(page.locator(".metric-chart")).toHaveCount(0);
   expect(reads()).toHaveLength(beforeDenial);
 });
+
+test("maintenance picker pages beyond 200 assets and submits only the reviewed namesake ID", async ({ page }) => {
+  await fixture(page, "maintenance");
+  const inventory = Array.from({ length: 202 }, (_, i) => ({ id: id(1000 + i), version: 1, name: i >= 200 ? "Fixture gateway" : `Fixture host ${i}`, site: "Core" }));
+  const target = inventory[201];
+  const queries: URLSearchParams[] = [];
+  await page.route(`**/workspaces/${ws}/assets?**`, route => {
+    const params = new URL(route.request().url()).searchParams;
+    queries.push(params);
+    const rows = inventory.filter(row => row.name.includes(params.get("q") || ""));
+    const start = rows.findIndex(row => row.id === params.get("cursor")) + 1;
+    const items = rows.slice(start, start + Number(params.get("limit")));
+    return route.fulfill({ json: { items, next_cursor: start + items.length < rows.length ? items.at(-1)!.id : "" } });
+  });
+  const writes: Record<string, string>[] = [];
+  await page.route(`**/workspaces/${ws}/maintenance`, route => {
+    expect(route.request().method()).toBe("POST");
+    expect(route.request().headers()["x-csrf-token"]).toBe("fixture-csrf");
+    writes.push(route.request().postDataJSON());
+    return route.fulfill({ json: { id: id(1500), version: 1, state: "requested" } });
+  });
+  await page.getByRole("button", { name: "Plan maintenance", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Plan maintenance" });
+  const choose = dialog.getByLabel("Asset in scope");
+  const save = dialog.getByRole("button", { name: "Create record" });
+  for (let i = 1; i <= 4; i++) {
+    await expect(dialog.getByRole("status")).toContainText(`Page ${i} · 50`);
+    await dialog.getByRole("button", { name: "Next asset page" }).click();
+  }
+  await expect(dialog.getByRole("status")).toContainText("Page 5 · 2");
+  await expect(dialog.getByRole("button", { name: "Next asset page" })).toBeDisabled();
+  await choose.selectOption(target.id);
+  await dialog.getByRole("button", { name: "Previous asset page" }).click();
+  await expect(save).toBeDisabled();
+  await dialog.getByLabel("Search permitted assets").fill("gateway");
+  await expect(dialog.getByRole("status")).toContainText("Page 1 · 2");
+  expect(queries.at(-1)!.get("cursor")).toBe("");
+  expect(queries.at(-1)!.get("sort")).toBe("id");
+  await expect(choose.locator("option")).toHaveText(["Select an asset", ...inventory.slice(-2).map(r => `${r.name} · ${r.site} · ${r.id}`)]);
+  await choose.selectOption(target.id);
+  await expect(dialog.getByText("Selected target:", { exact: false })).toContainText(target.id);
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await dialog.getByRole("group", { name: "Maintenance target" }).evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  await dialog.getByLabel("Name", { exact: true }).fill("Fixture maintenance");
+  await dialog.getByLabel("Starts at (local time)").fill("2026-12-01T01:00");
+  await dialog.getByLabel("Ends at (local time)").fill("2026-12-01T02:00");
+  await dialog.getByLabel("Change reason / validation plan").fill("Fixture change");
+  expect(writes).toHaveLength(0);
+  await save.click();
+  await expect(dialog).toHaveCount(0);
+  expect(writes).toHaveLength(1);
+  expect(writes[0].asset_id).toBe(target.id);
+  expect(Object.keys(writes[0]).sort()).toEqual(["asset_id", "ends_at", "name", "reason", "starts_at"]);
+});
+
+test("maintenance picker fails closed on denied or out-of-scope reads, then retries", async ({ page }) => {
+  await fixture(page, "maintenance");
+  let attempt = 0;
+  await page.route(`**/workspaces/${ws}/assets?**`, route => {
+    attempt++;
+    if (attempt === 1) return route.fulfill({ status: 403, json: { message: "Fixture access denied" } });
+    return route.fulfill({ json: { items: attempt === 2 ? [{ id: id(2200), version: 1, name: "Restricted device", site: "Foreign" }] : [] } });
+  });
+  await page.getByRole("button", { name: "Plan maintenance", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Plan maintenance" });
+  const retry = dialog.getByRole("button", { name: "Retry asset lookup" });
+  await expect(dialog.getByRole("alert")).toContainText("Fixture access denied");
+  await retry.click();
+  await expect(dialog.getByRole("alert")).toContainText("does not match your permitted sites");
+  await expect(dialog.getByLabel("Asset in scope")).toBeDisabled();
+  await expect(dialog).not.toContainText("Restricted device");
+  await expect(dialog.getByRole("button", { name: "Create record" })).toBeDisabled();
+  await retry.click();
+  await expect(dialog.getByRole("status")).toHaveText("No permitted assets on this results page.");
+});
+
+test("flow exporter discovery pages past 200 connectors and searches the permitted inventory", async ({ page }) => {
+  await fixture(page);
+  const exporter = { id: id(3200), version: 1, name: "Branch exporter", site: "Core", kind: "telegraf", state: "active",
+    collector_config: { template: "flow_ipfix", asset_id: assetID, definition_hash: "fixture-flow" } };
+  const inventory = [...Array.from({ length: 200 }, (_, i) => ({ ...exporter, id: id(3000+i), name: `Host ${i}`, collector_config: { ...exporter.collector_config, template: "host_linux" } })), exporter];
+  let hold: Promise<void> | undefined;
+  let wrongSite = false;
+  await page.route(`**/workspaces/${ws}/connectors?**`, async route => {
+    await hold;
+    const params = new URL(route.request().url()).searchParams;
+    const rows = inventory.filter(row => row.name.includes(params.get("q") || ""));
+    const start = rows.findIndex(row => row.id === params.get("cursor")) + 1;
+    const items = rows.slice(start, start + Number(params.get("limit")));
+    return route.fulfill({ json: { items: wrongSite ? [{ ...exporter, site: "Foreign" }] : items, next_cursor: start + items.length < rows.length ? items.at(-1)!.id : "" } });
+  });
+  await page.route(`**/connectors/${exporter.id}/flows?**`, route => {
+    const time = new Date().toISOString();
+    return route.fulfill({ json: { workspace_id: ws, connector_id: exporter.id, asset_id: assetID, site: "Core", definition_hash: "fixture-flow",
+      filters: { src: "", dst: "", protocol: "", dst_port: "", interface: "" }, group: "source", as_of: time, from: time, to: time, bytes: "0", packets: "0", records: 0,
+      groups_total: 0, retained_records: 0, record_limit: 5000, more_available: false, measurement_note: "Fixture flow evidence", visibility: "not_observed", sampling_status: "unknown", items: [], top_talkers: [] } });
+  });
+  await page.goto(`/?workspace=${ws}&view=flows`);
+  const panel = page.getByRole("region", { name: "Flow analytics workspace" });
+  for (const n of [1, 2]) {
+    await expect(panel.getByRole("status")).toHaveText(`No IPFIX exporters on connector page ${n}. More connectors are available.`);
+    await panel.getByRole("button", { name: "Next connector page" }).click();
+  }
+  await expect(panel.getByLabel("Flow exporter collector")).toHaveValue(exporter.id);
+  await expect(panel.getByText("Fixture flow evidence")).toBeVisible();
+  await panel.getByRole("button", { name: "Previous connector page" }).click();
+  await expect(panel.getByText("Fixture flow evidence")).toHaveCount(0);
+  await panel.getByLabel("Search permitted connectors").fill("Branch");
+  await expect(panel.getByLabel("Flow exporter collector")).toHaveValue(exporter.id);
+  await expect(panel.getByRole("button", { name: "Previous connector page" })).toBeDisabled();
+  const refresh = page.getByRole("button", { name: "Refresh", exact: true }).first();
+  await panel.getByLabel("Time range").selectOption("6h");
+  await expect(panel.getByText("Fixture flow evidence")).toBeVisible();
+  let release!: () => void;
+  hold = new Promise(resolve => { release = resolve; });
+  await refresh.click();
+  await expect(panel.getByText("Reading permitted connectors…")).toBeVisible();
+  await expect(panel.getByText("Fixture flow evidence")).toHaveCount(0);
+  release();
+  await expect(panel.getByLabel("Time range")).toHaveValue("6h");
+  await expect(panel.getByText("Fixture flow evidence")).toBeVisible();
+  wrongSite = true;
+  await refresh.click();
+  await expect(panel.getByRole("alert")).toContainText("does not match your permitted sites");
+  await expect(panel.getByLabel("Flow exporter collector")).toHaveCount(0);
+  await expect(panel.getByText("Fixture flow evidence")).toHaveCount(0);
+});
+
+test("flow exporter lookup distinguishes pending, denied, failed and completed empty searches", async ({ page }) => {
+  await fixture(page);
+  let release!: () => void;
+  const wait = new Promise<void>(resolve => { release = resolve; });
+  let status = 403;
+  await page.route(`**/workspaces/${ws}/connectors?**`, async route => {
+    await wait;
+    return route.fulfill({ status, json: status === 200 ? { items: [] } : { message: `Fixture lookup failure ${status}` } });
+  });
+  await page.goto(`/?workspace=${ws}&view=flows`);
+  const panel = page.getByRole("region", { name: "Flow analytics workspace" });
+  await expect(panel.getByRole("status")).toHaveText("Reading permitted connectors…");
+  await expect(panel).not.toContainText(/enroll|no ipfix/i);
+  release();
+  for (const next of [503, 200]) {
+    await expect(panel.getByRole("alert")).toContainText(`Fixture lookup failure ${status}`);
+    await expect(panel).not.toContainText(/enroll|no ipfix/i);
+    status = next;
+    await panel.getByRole("button", { name: "Retry exporter lookup" }).click();
+  }
+  await expect(panel.getByRole("status")).toHaveText("No IPFIX exporters match this permitted connector search.");
+});

@@ -1,5 +1,17 @@
 # AETHER ATLAS — project task status
 
+## Flow analytics — scoped exporter discovery (NOC-05) — 20 November 2026
+
+- Implementation: `IMPLEMENTED` — `FlowWorkspace` in `frontend/src/FlowInvestigation.tsx` now searches and pages permitted connector records rather than inferring exporter absence from the workspace snapshot. Search is applied by the server; IPFIX matching is page-local. A pending or failed lookup does not offer enrollment or display prior readings. Existing server binding and flow-response checks remain in force.
+- Verification: `PASSED` — on base `8c4bdcb`, 300 frontend regressions passed, TypeScript/Vite production build passed, and both exporter cases in `frontend/e2e/operator-ux.spec.ts` passed in Chromium. Coverage: exporter after 200 unrelated connectors, search reset, compatible recheck, scope mismatch, 403/503 retry and completed empty result.
+- Qualification: `UNQUALIFIED` — fixture browser evidence, not installed collector or device evidence. Blocker: `NONE`. Next: NOC-06, runbook loading, retry and scoped pagination.
+
+## Maintenance target selection (NOC-04) — 20 November 2026
+
+- Implementation: `IMPLEMENTED` — the maintenance form searches the existing permitted assets collection using its cursor, outside the 200-record workspace snapshot. Options and the selected-target review identify the asset by name, site and exact ID. Searching or turning a page clears the old selection; no approved window or change to routing is implied by the picker.
+- Verification: `PASSED` — `npm --prefix frontend test` (300 passed), TypeScript/Vite production build and two Chromium fixture cases in `frontend/e2e/operator-ux.spec.ts` (asset after row 200, duplicate names, submitted ID and CSRF, denied lookup, out-of-scope response, retry and empty result). Base `8e04dcb`; source `frontend/src/MaintenanceAssetPicker.tsx`.
+- Qualification: `UNQUALIFIED` — fixture browser coverage, not installed inventory or live maintenance. Blocker: `NONE`. Next: NOC-05, flow exporter lookup beyond the snapshot.
+
 ## Metric explorer — preserve query intent during authority rechecks (NOC-03) — 20 November 2026
 
 - Implementation: `IMPLEMENTED` — `frontend/src/MetricExplorer.tsx` separates route-local intent from authorized samples. Rechecking a selected collector unmounts the reading, not the operator's compatible query. Overlays match returned series labels rather than array position.
@@ -31,6 +43,12 @@ The merged test subsequently passed once normally and three times under race det
 | Blocker | `NONE` for this authorized visual refinement. |
 | Evidence | [Report](docs/reports/LOG-EXPLORER-REFINEMENT.md), [plan](docs/plans/LOG-EXPLORER-REFINEMENT.md), [final source/results/captures](artifacts/verification/log-explorer-20261120/summary.json); Node 24.16.0 / Chrome 157.0.8103.78 / disposable preview 9361. Shared changes and concurrent HEAD advancement preserved. No backend/schema/migration/dependency/deployment change. |
 | Next action | Independently review the refined explorer with representative permitted installed logs when authorized; unrelated roadmap work is not activated. |
+
+## TEL-021 — native producer replay acceptance harness — 20 November 2026
+
+`IMPLEMENTED`, live execution pending. `TestTEL021LiveProducerWALReplacement` extends the API restart scenario: a real Telegraf process with a synced disk buffer reads a synthetic duplicate and an older clear-valued measurement. The test interrupts its unacknowledged write after store acceptance, stops both processes, empties the file input and requires byte-identical redelivery by the restarted collector. The same occurrence, detector state, authorized audit verdicts and store export checks apply. The initial firing batch is test-client supplied. No power-loss or production claim.
+
+Run `go test ./internal/platform -run '^TestTEL021LiveProducerWALReplacement$' -v -count=1` from `backend` with `NOC_TEST_TEL021_WAL=disposable-lab`, `NOC_TEST_TELEGRAF` pointing to the reviewed Telegraf 1.40.3 binary, and the dedicated loopback PostgreSQL and authenticated VictoriaMetrics settings below. Local Go 1.26.0 TEL-021 run: four detector tests passed; both installed tests explicitly skipped. No Telegraf binary was installed here. A skip is not acceptance evidence.
 
 ## TEL-021 — fired occurrence across a real API restart — 20 November 2026
 

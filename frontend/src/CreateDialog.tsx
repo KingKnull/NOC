@@ -3,6 +3,7 @@ import { copyText, request, type Collection, type Entity, type Snapshot } from "
 import { Modal } from "./ConsoleDialogs";
 import { Icon } from "./icons";
 import { IncidentTemplatePicker } from "./IncidentTemplates";
+import { MaintenanceAssetPicker } from "./MaintenanceAssetPicker";
 import { WeeklyDutyEditor } from "./OncallCalendarPanel";
 
 export type CreateDialogState = { kind: Collection; values?: Record<string, string> };
@@ -38,6 +39,7 @@ export function CreateDialog({
   onClose: () => void;
   onSubmit: (body: Record<string, string>) => Promise<Entity>;
 }) {
+  const [maintenanceAsset, setMaintenanceAsset] = useState("");
   const [error, setError] = useState("");
   const [template,setTemplate] = useState<Entity | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
@@ -192,6 +194,10 @@ export function CreateDialog({
     const body = Object.fromEntries(
       new FormData(event.currentTarget).entries(),
     ) as Record<string, string>;
+    if (dialog.kind === "maintenance" && (!maintenanceAsset || body.asset_id !== maintenanceAsset)) {
+      setError("Select a permitted maintenance target before saving.");
+      return;
+    }
     if (dialog.values?.alert_id) body.alert_id = dialog.values.alert_id;
     if (dialog.values?.base_policy_id)
       body.base_policy_id = dialog.values.base_policy_id;
@@ -265,6 +271,9 @@ export function CreateDialog({
           )}
           {(recipes[dialog.kind] || []).map((key) => {
             if (dialog.kind === "oncall_schedules" && weeklyDuty && (key === "starts_at" || key === "ends_at")) return null;
+            if (dialog.kind === "maintenance" && key === "asset_id") return <MaintenanceAssetPicker key={key}
+              base={`/api/v1/workspaces/${data.workspace_id}`} allowedSites={allowedSites} busy={busy}
+              selectedId={maintenanceAsset} onSelect={setMaintenanceAsset} />;
             let options: string[] | undefined;
             if (key === "site" && sites.length) options = sites;
             if (key === "priority") options = ["P1", "P2", "P3", "P4"];
@@ -360,16 +369,16 @@ export function CreateDialog({
                     defaultValue={300}
                     required
                   />
-                ) : key === "asset_id" || key === "connector_id" ? (
+                ) : key === "connector_id" ? (
                   <select
                     name={key}
                     required
                     defaultValue={dialog.values?.[key] || ""}
                   >
                     <option value="" disabled>
-                      Select {key === "asset_id" ? "asset" : "source"}
+                      Select source
                     </option>
-                    {(key === "asset_id" ? data.assets : data.connectors).map(
+                    {data.connectors.map(
                       (row) => (
                         <option key={row.id} value={row.id}>
                           {row.name}
@@ -440,6 +449,7 @@ export function CreateDialog({
               className="button primary"
               disabled={
                 busy ||
+                (dialog.kind === "maintenance" && !maintenanceAsset) ||
                 (dialog.kind === "problems" && (memberLoading || !members.some((member) => ["engineer", "lead", "admin"].includes(member.role || "")))) ||
                 (dialog.kind === "oncall_schedules" &&
                   (memberLoading || members.length < 2 || (weeklyDuty && !calendarReady)))

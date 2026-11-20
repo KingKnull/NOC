@@ -1151,7 +1151,8 @@ function Workspace({
                   <FlowWorkspace
                     base={base}
                     authorityKey={authorityKey}
-                    connectors={data.connectors}
+                    sites={active.sites || []}
+                    refreshKey={`${data.cursor}:${viewRefresh}`}
                     onAsset={(id) => openRecord("assets", id)}
                     onOpenCollectors={() => setView("connectors")}
                   />
@@ -1588,6 +1589,7 @@ function Workspace({
       {dialog && data && (
         <Suspense fallback={<div className="route-suspense" role="status">Loading dialog…</div>}>
           <CreateDialog
+            key={`${authorityKey}:${dialog.kind}`}
             dialog={dialog}
             data={data}
             allowedSites={active?.sites || []}
