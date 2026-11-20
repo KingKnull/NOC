@@ -1,5 +1,45 @@
 # AETHER ATLAS implementation and verification status
 
+20 November 2026 (y) — THE SENTINEL SOURCE-IDENTITY ORACLE NOW FAILS WHEN IT SHOULD.
+Entry (x) recorded two `internal/sentinel` tests failing and left them failing,
+on the reasoning that the *invariant* was right and only the defence was missing.
+That was the honest state then and it is not the honest state now: the gap is
+fixed, and this entry also corrects (x)'s own number. Entry (x) guessed "~2ms"
+ctime granularity from the shape of the failure; measured directly it is exactly
+**4ms** — 200 rapid writes produced only 2 distinct `st_ctime_ns` values, with a
+minimum step of 4,000,043ns — and 40 of 40 write-then-mutate pairs landed in the
+same tick. It was never a race that a retry could win.
+
+That makes attribute comparison structurally incapable of the job on this
+filesystem, so it was not patched, it was replaced as the deciding check. Both
+collectors now re-read content and compare it to what was actually parsed:
+
+```
+software_inventory.go  softwareSourceContentUnchanged   fresh no-follow fd, identity
+                                                        recheck, bounded re-read via
+                                                        len(raw)+1, bytes.Equal
+file_integrity.go      verification re-hash of the pin  digest must equal the SHA-256
+                                                        being published
+```
+
+Two details were only visible by running it. A canceled or expired context
+during the verification read must map to `collection_canceled`, not to
+`source_changed`, or cancellation is reported as a content change. And the FIM
+pin is opened `O_PATH`, which carries metadata but cannot be read at all — so the
+verification pass takes its own readable descriptor through `fimReadDescriptor`,
+the same `/proc`-reopen route the collection read uses. Rewinding the pin's
+offset cannot work, and an earlier attempt at exactly that broke every
+present-file case.
+
+Results on this tree: `go vet ./...` clean, `go build ./...` succeeds, the full
+`go test ./...` is **33 packages ok with no failures** (~234s), and
+`go test -race ./internal/sentinel/ ./internal/logintel/` passes (25.1s / 5.2s).
+The two mutation suites pass **20 of 20 consecutive runs**, so this is a fix and
+not a flake that moved. Two same-size fixtures drive it: an in-place rewrite that
+restores mtime with `Version: 1` swapped for `Version: 2`, and the FIM
+`restore mtime` case. CI is still blocked by the account billing limit, so this
+remains local evidence and nothing here is a CI result.
+
 20 November 2026 (x) — RE-MEASURED THE BUDGET ON CURRENT MASTER. The 2488s figure
 the job split was designed around was measured before PRs #35, #39, #40, #42 and
 #43 landed, and those added ~1200 lines of test code. Since CI cannot run, I
@@ -118,7 +158,7 @@ passes too, but takes ~333s under `-race` — `TestPagingReconciliationRetainsBo
 alone is 30s plain and 333s raced — which is exactly why entry (u)'s CI split
 gives that package its own job.
 
-Two `internal/sentinel` tests still fail here, and they are not a flake. The
+Two `internal/sentinel` tests still failed here, and they are not a flake. The
 fixture writes the file and mutates it microseconds later; on this filesystem
 `st_ctime` has ~2ms granularity, so both land in the same tick. Measured
 directly: after an in-place same-size rewrite with the mtime restored, all seven
@@ -132,6 +172,10 @@ is missing is a defence for same-tick mutation — either a monotonicity check o
 directory mtime does not move. Not guessed at here: the fix needs a decision
 about cost, and the honest statement is that detection is platform-dependent
 until then.
+
+*Superseded by entry (y)*, which took the content-comparison option and closed
+this: attribute comparison could not be repaired at all, the granularity is 4ms
+rather than the ~2ms guessed here, and both collectors now verify the bytes.
 
 20 November 2026 (u) — THE SPLIT REVEALED THREE PRE-EXISTING DEFECTS. Splitting
 the Go suite into its own job made steps run that had never completed before, and

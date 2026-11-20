@@ -110,6 +110,19 @@ func collectSoftwareInventoryPath(ctx context.Context, cfg SoftwareInventoryConf
 	if err = softwareSourceUnchanged(path, f, before, len(raw)); err != nil {
 		return fail("partial", "source_changed", err)
 	}
+	// Attributes alone are not sufficient. An in-place rewrite that keeps the
+	// size and restores mtime is invisible wherever st_ctime granularity is
+	// coarser than the interval between the write and the mutation -- measured
+	// at 4ms on one filesystem, where 40 of 40 such pairs landed in the same
+	// ctime tick and every identity field stayed byte-identical. Re-read the
+	// source on a fresh descriptor and compare it to what was actually parsed,
+	// so a torn or silently rewritten file can never be published as complete.
+	if err = softwareSourceContentUnchanged(ctx, path, before, raw); err != nil {
+		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+			return fail("partial", "collection_canceled", err)
+		}
+		return fail("partial", "source_changed", err)
+	}
 	out.SourceGeneration, err = softwareSourceGeneration(ctx, before, raw)
 	if err != nil {
 		return fail("partial", "collection_canceled", err)
@@ -170,13 +183,20 @@ var (
 )
 
 func readSoftwareSource(ctx context.Context, f *os.File, limit int) ([]byte, error) {
+	return readSoftwareSourceFrom(ctx, f, limit)
+}
+
+// readSoftwareSourceFrom is the single bounded reader shared by the collection
+// pass and the verification re-read, so both enforce the same limit and
+// cancellation contract.
+func readSoftwareSourceFrom(ctx context.Context, r io.Reader, limit int) ([]byte, error) {
 	var out bytes.Buffer
 	chunk := make([]byte, 32<<10)
 	for {
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		n, err := f.Read(chunk)
+		n, err := r.Read(chunk)
 		if n > 0 {
 			if out.Len()+n > limit {
 				return nil, errSoftwareByteLimit
@@ -214,6 +234,41 @@ func softwareSourceUnchanged(path string, f *os.File, before os.FileInfo, bytesR
 	info, err := current.Stat()
 	if err != nil || !softwareSameIdentity(before, info) {
 		return errors.New("sentinel_software_source_changed")
+	}
+	return nil
+}
+
+// softwareSourceContentUnchanged re-reads the source on a fresh no-follow
+// descriptor and requires the bytes to match exactly what was parsed. Identity
+// attributes cannot prove this: ctime resolution is coarser than a
+// write-then-restore-mtime pair on common filesystems, and the size is
+// unchanged by construction in the case that matters.
+func softwareSourceContentUnchanged(ctx context.Context, path string, before os.FileInfo, raw []byte) error {
+	changed := errors.New("sentinel_software_source_changed")
+	current, err := openPath(path, syscall.O_RDONLY, 0)
+	if err != nil {
+		return changed
+	}
+	defer current.Close()
+	info, err := current.Stat()
+	if err != nil || !softwareSameIdentity(before, info) {
+		return changed
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	again, err := readSoftwareSourceFrom(ctx, current, len(raw)+1)
+	if err != nil {
+		// A canceled or expired collection is reported as such by the caller.
+		// Anything else -- including the source growing past the length that was
+		// parsed -- means the bytes we hold no longer describe the file.
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return ctxErr
+		}
+		return changed
+	}
+	if !bytes.Equal(again, raw) {
+		return changed
 	}
 	return nil
 }
