@@ -24,6 +24,7 @@ import { Icon } from "./icons";
 import { OperatorQueueTools } from "./OperatorQueueTools";
 import { queueParameters, validQueuePage } from "./commandQueue";
 import { QueueSummary } from "./QueueSummary";
+import { recallIntent, rememberIntent, type WindowIntent } from "./evidenceWindow";
 import { CommandQueueStatus } from "./CommandQueueStatus";
 import { WorkspaceSelector } from "./WorkspaceSelector";
 import { IncidentTemplateLibrary } from "./IncidentTemplates";
@@ -237,6 +238,10 @@ function Workspace({
   const authorityKey = consoleAuthorityKey(principal.id, workspace, active);
   const authorityRef = useRef(authorityKey); authorityRef.current = authorityKey;
   const [snapshotState, setSnapshotState] = useState<{ key: string; data: Snapshot } | null>(null);
+  // NOC-10: one in-memory window store shared by flows and logs. It is keyed by
+  // authorized workspace per tool, is never written to the URL, and is discarded
+  // with this workspace mount so switching actor or scope restores nothing.
+  const evidenceWindows = useRef(new Map<string, WindowIntent>());
   const data = snapshotState?.key === authorityKey ? snapshotState.data : null;
   const setData = (value: Snapshot | null) => setSnapshotState(value ? { key: authorityKey, data: value } : null);
   const [error, setError] = useState("");
@@ -1191,6 +1196,7 @@ function Workspace({
                     refreshKey={`${data.cursor}:${viewRefresh}`}
                     onAsset={(id) => openRecord("assets", id)}
                     onOpenCollectors={() => setView("connectors")}
+                    windows={evidenceWindows.current}
                   />
                 </ErrorBoundary>
               ) : view === "network" && active ? (
@@ -1209,9 +1215,13 @@ function Workspace({
                 <LogIntelligence key={authorityKey} base={base} user={principal} membership={active} statusTargetId="log-update-controls"
                   siteSuggestions={[...new Set(data.assets.map((row) => row.site || "").filter(Boolean))]}
                   incidents={data.incidents} initialQuery={search} onQueryChanged={setSearch}
-                  onOpenIncident={(id) => openRecord("incidents", id)} />
+                  onOpenIncident={(id) => openRecord("incidents", id)}
+                  intent={recallIntent(evidenceWindows.current, "logs", authorityKey)}
+                  onIntent={(next) => { rememberIntent(evidenceWindows.current, "logs", authorityKey, next); }} />
               ) : view === "metrics" ? (
-                <MetricExplorer key={authorityKey} base={base} refreshKey={data.cursor} live={!!operational && connection === "live"} />
+                <MetricExplorer key={authorityKey} base={base} refreshKey={data.cursor} live={!!operational && connection === "live"}
+                  window={recallIntent(evidenceWindows.current, "metrics", authorityKey)}
+                  onWindow={(next) => { rememberIntent(evidenceWindows.current, "metrics", authorityKey, next); }} />
               ) : view === "monitoring_templates" ? (
                 <MonitoringTemplateLibrary
                   key={workspace} base={base} csrf={user.csrf_token} userId={user.id}
