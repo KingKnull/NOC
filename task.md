@@ -1,5 +1,11 @@
 # AETHER ATLAS — project task status
 
+## MON-001 — root filesystem metric identity — 20 November 2026
+
+- Implementation: `IMPLEMENTED` in `frontend/src/infrastructureReading.ts`. The Linux infrastructure tile already queries the scoped `telegraf_disk_used_percent` matrix. It now selects exactly one `path="/"` series. Missing mount labels do not establish root identity, even on a device named `/dev/root`. An actual zero remains a measurement; multiple root series remain ambiguous. No query, authorization, database or collector contract changed.
+- Verification: `PASSED` at the frontend boundary. The new case in `frontend/tests/operator-exploration.test.mjs` failed before the fix (unlabeled mount rendered as zero). From `frontend`, `npm run build` and `npm test` passed (301 tests, zero skips).
+- Qualification: `UNQUALIFIED` for installed host monitoring; fixtures only. Blocker: `NONE` for the display fix. Next: exercise missing/root and ambiguous mount evidence through an approved installed Linux collector and console. TEL-021 native WAL qualification remains open and independent.
+
 ## Maintenance — review before cancellation (NOC-07) — 20 November 2026
 
 - Implementation: `IMPLEMENTED` — `frontend/src/MaintenanceCancellation.tsx` and `InvestigationDetail.tsx` separate opening a review from dispatch. Operators see the scoped window and asset IDs, site, state, version, absolute UTC interval and future-routing effect. A change of record version discards the review; confirmation uses the existing CSRF/version-checked action. On-call and paging route cancellation are unchanged.

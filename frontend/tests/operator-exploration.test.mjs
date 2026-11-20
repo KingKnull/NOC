@@ -29,3 +29,17 @@ test("metric tiles select explicit total CPU, preserve zero, and reject ambiguit
  assert.equal(infrastructureValue({...reading,series:{data:{result:[row("cpu-total",10),row("cpu-total",20)]}}},"cpu").state,"Ambiguous series");
  assert.equal(infrastructureValue({...reading,unit:"bytes"},"cpu").value,undefined);assert.equal(infrastructureValue({...reading,sample_freshness:{status:"stale"}},"cpu").state,"Stale / unverified source");
 });
+
+test("root disk tile requires one explicit root mount and never infers it from device or utilization", () => {
+  const disk = (labels, percent) => ({ metric: labels, values: [[1763200800, String(percent)]] });
+  const read = (...rows) => infrastructureValue({ series: { data: { result: rows } }, unit: "percent", unit_status: "template_field_contract", sample_freshness: { status: "current" } }, "disk");
+  const unknown = disk({ device: "/dev/root" }, 0);
+  for (const row of [unknown, disk({ path: "" }, 42), disk({ path: "/var" }, 99)]) {
+    assert.equal(read(row).value, undefined);
+    assert.equal(read(row).state, "Root mount not reported");
+  }
+  const root = disk({ path: "/", device: "vda1" }, 0);
+  assert.equal(read(unknown, root, disk({ path: "/var" }, 99)).value, 0);
+  assert.equal(read(root, disk({ path: "/", device: "vdb1" }, 1)).state, "Ambiguous series");
+  assert.equal(read().state, "Missing readings");
+});
