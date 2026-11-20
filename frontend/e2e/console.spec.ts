@@ -89,7 +89,7 @@ test("operator can sign in and reach an accessible command center", async ({ pag
   const loginA11y = await new AxeBuilder({ page }).analyze();
   expect(loginA11y.violations).toEqual([]);
   await signIn(page);
-  await expect(page.getByText("No active fault records")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Actionable alert queue", exact: true })).toBeVisible();
 
   const consoleA11y = await new AxeBuilder({ page }).analyze();
   expect(consoleA11y.violations).toEqual([]);
@@ -99,7 +99,7 @@ test("personal view restores the complete query and clears selection and old pag
   const queries = await mockInstallation(page, async (route, url) => route.fulfill({ json: { items: [alert], next_cursor: url.searchParams.get("cursor") ? "" : nextCursor } }));
   await page.goto("/");
   await signIn(page);
-  await page.getByRole("button", { name: "Alerts", exact: true }).click();
+  await openDestination(page, "Operations", "Alert queue");
   await page.getByLabel("Search operational records").fill("WAN");
   await page.getByRole("button", { name: "Unacknowledged", exact: true }).click();
   await page.getByLabel("Sort records").selectOption("deadline");
@@ -179,7 +179,7 @@ test("an obsolete delayed query cannot replace the current queue", async ({ page
   });
   await page.goto("/");
   await signIn(page);
-  await page.getByRole("button", { name: "Alerts", exact: true }).click();
+  await openDestination(page, "Operations", "Alert queue");
   try {
     await page.getByLabel("Search operational records").fill("old");
     await expect.poll(() => queries.some((url) => url.searchParams.get("q") === "old")).toBe(true);
@@ -206,7 +206,7 @@ test("storage write failure reports failure and retains the unsaved name", async
   await mockInstallation(page);
   await page.goto("/");
   await signIn(page);
-  await page.getByRole("button", { name: "Alerts", exact: true }).click();
+  await openDestination(page, "Operations", "Alert queue");
   await page.getByLabel("Personal saved view name").fill("Unsaved watch");
   await page.getByRole("button", { name: "Save view", exact: true }).click();
   await expect(page.getByText("Saved view change was not stored. Browser storage is unavailable or full.")).toBeVisible();
@@ -222,7 +222,7 @@ test("storage events reload only current-account views and validate their defini
   await mockInstallation(page);
   await page.goto("/");
   await signIn(page);
-  await page.getByRole("button", { name: "Alerts", exact: true }).click();
+  await openDestination(page, "Operations", "Alert queue");
   await expect(page.getByRole("option", { name: "Current watch" })).toBeAttached();
   await expect(page.getByRole("option", { name: "Foreign watch" })).toHaveCount(0);
   await page.evaluate(({ key }) => {
@@ -250,7 +250,7 @@ test("bulk triage submits explicit versions and displays every partial outcome",
   });
   await page.goto("/");
   await signIn(page);
-  await page.getByRole("button", { name: "Alerts", exact: true }).click();
+  await openDestination(page, "Operations", "Alert queue");
   await page.getByLabel("Select up to 50 visible alerts").check();
   await page.getByRole("textbox", { name: "Response reason", exact: true }).fill("Reviewed the three explicit circuit signals");
   await page.getByRole("button", { name: "Acknowledge 3 selected alerts", exact: true }).click();
@@ -274,14 +274,14 @@ test("an uncertain bulk request retains its retry identity and reviewed versions
   });
   await page.goto("/");
   await signIn(page);
-  await page.getByRole("button", { name: "Alerts", exact: true }).click();
+  await openDestination(page, "Operations", "Alert queue");
   await page.getByLabel("Select WAN uplink loss").check();
   await page.getByRole("textbox", { name: "Response reason", exact: true }).fill("Reviewed explicit loss alert");
   await page.getByRole("button", { name: "Acknowledge 1 selected alert", exact: true }).click();
   await expect(page.getByRole("button", { name: "Retry same batch", exact: true })).toBeVisible();
   await expect(page.getByLabel("Select WAN uplink loss")).toBeDisabled();
-  await page.getByRole("button", { name: "Services", exact: true }).click();
-  await page.getByRole("button", { name: "Alerts", exact: true }).click();
+  await openDestination(page, "Service intelligence", "Services");
+  await openDestination(page, "Operations", "Alert queue");
   await expect(page.getByRole("button", { name: "Retry same batch", exact: true })).toBeVisible();
   await expect(page.getByLabel("Select WAN uplink loss")).toBeDisabled();
   await page.getByRole("button", { name: "Retry same batch", exact: true }).click();
@@ -487,9 +487,9 @@ test("Arabic language boundaries preserve technical order and responsive type si
     expect(scaled.reflow).toBe(true);
   }
   const wordRects = await page.locator(".command-counter > span").evaluateAll(labels => labels.flatMap(label =>
-    [...label.childNodes].filter(n => n.nodeType === Node.TEXT_NODE && n.textContent?.includes("acknowledgement")).map(node => {
-      const range = document.createRange(), start = node.textContent!.indexOf("acknowledgement");
-      range.setStart(node, start); range.setEnd(node, start + "acknowledgement".length);
+    [...label.childNodes].filter(n => n.nodeType === Node.TEXT_NODE && n.textContent?.includes("Unacknowledged")).map(node => {
+      const range = document.createRange(), start = node.textContent!.indexOf("Unacknowledged");
+      range.setStart(node, start); range.setEnd(node, start + "Unacknowledged".length);
       return range.getClientRects().length;
     })));
   expect(wordRects).toEqual([1]);
@@ -541,3 +541,9 @@ test("human acknowledgement report preserves exact evidence and reauthorizes CSV
   await expect(page.getByRole("alert")).toHaveText("The site is unavailable.");
   expect(reportQueries.filter((url) => url.searchParams.get("format") === "csv")).toHaveLength(2);
 });
+
+async function openDestination(page: Page, group: string, destination: string) {
+  const trigger = page.locator('.sidebar').getByRole('button', {name: group, exact: true});
+  if (await trigger.getAttribute('aria-expanded') === 'false') await trigger.click();
+  await page.locator('.sidebar').getByRole('button', {name: destination, exact: true}).click();
+}

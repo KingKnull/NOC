@@ -23,7 +23,7 @@
 .snmp-evidence { display: grid; gap: var(--space-2); margin: 0; }
 .snmp-evidence > div { display: grid; grid-template-columns: minmax(8rem, 12rem) 1fr; gap: var(--space-2) var(--space-4); padding-block: var(--space-2); border-block-end: 1px solid var(--border-subtle); }
 .snmp-evidence > div:last-child { border-block-end: 0; }
-.snmp-evidence dt { color: var(--muted); }
+.snmp-evidence dt { color: var(--muted-fg); }
 .snmp-evidence dd { margin: 0; overflow-wrap: anywhere; }
 
 .snmp-candidates, .snmp-endpoints { display: grid; gap: var(--space-2); }

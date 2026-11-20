@@ -21,7 +21,7 @@ for (const theme of ["dark", "light"]) for (const scale of [1, 2]) for (const [w
     const now = new Date().toISOString();
     const snapshot = { workspace_id: workspace, workspace_name: "Command loading browser fixture", workspace_state: "active", workspace_version: 1, cursor: "fixture:1", server_time: now, training_data: true, counts: Object.fromEntries(collections.map(c => [c, 0])), ...Object.fromEntries(collections.map(c => [c, []])) };
     const group = { total: 0, items: [], limit: 8, more_available: false };
-    const summary = { workspace_id: workspace, workspace_state: "active", as_of: now, site_scope: null, recent_window_seconds: 900, impact_model: "recorded_service_context_only", measurement_note: "Browser fixture; not operational evidence", groups: Object.fromEntries(["priority_alerts", "unacknowledged", "unowned", "overdue_acknowledgements", "failed_pages", "stale_collectors", "major_incidents", "service_health", "recent_changes"].map(key => [key, group])) };
+    const summary = { workspace_id: workspace, workspace_state: "active", as_of: now, site_scope: null, recent_window_seconds: 900, impact_model: "recorded_service_context_only", measurement_note: "Browser fixture; not operational evidence", groups: Object.fromEntries(["priority_alerts", "unacknowledged", "unowned", "overdue_acknowledgements", "failed_pages", "stale_collectors", "major_incidents", "service_health", "recent_changes", "active_incidents", "critical_unacknowledged", "monitoring_failures"].map(key => [key, group])) };
     let release!: () => void;
     const pending = new Promise<void>(resolve => { release = resolve; });
     await page.route("**/api/v1/**", async route => {
@@ -36,8 +36,8 @@ for (const theme of ["dark", "light"]) for (const scale of [1, 2]) for (const [w
     await page.goto(`/?workspace=${workspace}&view=overview`);
     const center = page.getByRole("region", { name: "Operational command center", exact: true });
     await expect(center).toHaveAttribute("aria-busy", "true");
-    await expect(center.getByRole("heading", { name: "Reading active fault records" })).toBeVisible();
-    await expect(center.locator(".command-counter strong")).toHaveText(Array(6).fill("—"));
+    await expect(center.getByRole("heading", { name: "Actionable alert queue" })).toBeVisible();
+    await expect(center.locator(".command-counter strong")).toHaveText(Array(8).fill("—"));
     await expect(center).not.toContainText("No active fault records");
     await expect(center.locator(".command-signal")).toHaveCount(4);
     await page.evaluate(() => document.fonts.ready);
@@ -46,8 +46,8 @@ for (const theme of ["dark", "light"]) for (const scale of [1, 2]) for (const [w
     await page.evaluate(() => { (window as Window & { commandLoadingShifts: unknown[] }).commandLoadingShifts = []; });
     release();
     await expect(center).toHaveAttribute("aria-busy", "false");
-    await expect(center.getByRole("heading", { name: "No active fault records" })).toBeVisible();
-    await expect(center.locator(".command-counter strong")).toHaveText(Array(6).fill("0"));
+    await expect(center.getByRole("heading", { name: "Actionable alert queue" })).toBeVisible();
+    await expect(center.locator(".command-counter strong")).toHaveText([...Array(6).fill("—"), "0", "0"]);
     await page.waitForTimeout(250);
     const measurement = await page.evaluate(() => {
       const shifts = (window as Window & { commandLoadingShifts: { value: number; sources: string[] }[] }).commandLoadingShifts;
@@ -65,8 +65,8 @@ for (const theme of ["dark", "light"]) for (const scale of [1, 2]) for (const [w
 test("command summary access failure clears prior records and keeps an explicit retry", async ({ page }) => {
   const now = new Date().toISOString();
   const snapshot = { workspace_id: workspace, workspace_name: "Command clearance browser fixture", workspace_state: "active", workspace_version: 1, cursor: "fixture:1", server_time: now, training_data: true, counts: Object.fromEntries(collections.map(c => [c, 0])), ...Object.fromEntries(collections.map(c => [c, []])) };
-  const row = { id: "00000000-0000-0000-0000-000000000101", kind: "alerts", summary: "Fixture: previously visible fault", created_at: now, updated_at: now, state: "firing", severity: "critical", site: "", owner: "", evidence_status: "not_observed" };
-  const summary = { workspace_id: workspace, workspace_state: "active", as_of: now, site_scope: null, groups: { priority_alerts: { total: 1, items: [row], limit: 8, more_available: false } } };
+  const row = { id: "00000000-0000-0000-0000-000000000101", kind: "incidents", summary: "Fixture: previously visible fault", created_at: now, updated_at: now, state: "firing", severity: "critical", site: "", owner: "", evidence_status: "not_observed" };
+  const summary = { workspace_id: workspace, workspace_state: "active", as_of: now, site_scope: null, groups: { active_incidents: { total: 1, items: [row], limit: 8, more_available: false } } };
   let permitted = true;
   await page.route("**/api/v1/**", route => {
     const path = new URL(route.request().url()).pathname;
@@ -84,7 +84,7 @@ test("command summary access failure clears prior records and keeps an explicit 
   await page.getByRole("button", { name: "Refresh", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Operational priorities unavailable" })).toBeVisible();
   await expect(center).not.toContainText(row.summary);
-  await expect(center.locator(".command-counter strong")).toHaveText(Array(6).fill("—"));
+  await expect(center.locator(".command-counter strong")).toHaveText(Array(8).fill("—"));
   await expect(center).toHaveAttribute("aria-busy", "false");
   permitted = true;
   await page.getByRole("button", { name: "Retry priorities", exact: true }).click();

@@ -50,6 +50,13 @@ func commandSources() []commandSource {
 	return []commandSource{
 		{"priority_alerts", "alerts", "r.data->>'state'='firing'", severity + ", CASE WHEN coalesce(r.data->>'owner','')='' THEN 0 ELSE 1 END, " + created + " ASC NULLS FIRST, r.id", func(r Object, _ time.Time) bool { return Str(r, "state") == "firing" }},
 		{"unacknowledged", "alerts", "r.data->>'state'='firing' AND coalesce(r.data->>'acknowledged','false')<>'true'", created + " ASC NULLS FIRST,r.id", func(r Object, _ time.Time) bool { return Str(r, "state") == "firing" && r["acknowledged"] != true }},
+		{"critical_unacknowledged", "alerts", "r.data->>'state'='firing' AND r.data->>'severity'='critical' AND coalesce(r.data->>'acknowledged','false')<>'true'", created + " ASC NULLS FIRST,r.id", func(r Object, _ time.Time) bool {
+			return Str(r, "state") == "firing" && Str(r, "severity") == "critical" && r["acknowledged"] != true
+		}},
+		{"active_incidents", "incidents", "coalesce(r.data->>'state','') NOT IN ('closed','resolved')", "CASE r.data->>'priority' WHEN 'P1' THEN 0 WHEN 'P2' THEN 1 ELSE 2 END," + created + " ASC NULLS FIRST,r.id", func(r Object, _ time.Time) bool { return commandOpen(r) }},
+		{"monitoring_failures", "alerts", "r.data->>'state'='firing' AND r.data->>'origin' IN ('coverage','metric_coverage')", severity + "," + created + " ASC NULLS FIRST,r.id", func(r Object, _ time.Time) bool {
+			return Str(r, "state") == "firing" && (Str(r, "origin") == "coverage" || Str(r, "origin") == "metric_coverage")
+		}},
 		{"unowned", "alerts", "r.data->>'state'='firing' AND coalesce(r.data->>'owner','')=''", severity + ", " + created + " ASC NULLS FIRST,r.id", func(r Object, _ time.Time) bool { return Str(r, "state") == "firing" && Str(r, "owner") == "" }},
 		{"overdue_acknowledgements", "notifications", "coalesce(r.data->>'stage','0')='0' AND coalesce(r.data->>'ack_state','')<>'acknowledged' AND " + due + " <= clock.at AND EXISTS(SELECT 1 FROM alerts a WHERE a.workspace_id=$1 AND a.id::text=r.data->>'alert_id' AND a.data->>'state'='firing' AND coalesce(a.data->>'acknowledged','false')<>'true' AND (cardinality($2::text[])=0 OR a.data->>'site'=ANY($2::text[])))", due + " ASC NULLS FIRST,r.id", func(r Object, at time.Time) bool {
 			d := commandClock(r, "ack_deadline_at")
@@ -92,12 +99,15 @@ func commandSources() []commandSource {
 
 func commandMetadata(row Object, kind string, now time.Time) Object {
 	result := Object{"id": Str(row, "id"), "kind": kind, "version": Num(row, "version"), "summary": Str(row, "summary"), "name": Str(row, "name"), "site": Str(row, "site"), "state": Str(row, "state"), "severity": Str(row, "severity"), "priority": Str(row, "priority"), "owner": Str(row, "owner"), "service": Str(row, "service"), "created_at": Str(row, "created_at"), "updated_at": Str(row, "updated_at"), "observed_at": Str(row, "observed_at"), "last_seen": Str(row, "last_seen"), "acknowledged": row["acknowledged"] == true, "ack_deadline_at": Str(row, "ack_deadline_at"), "delivery_state": Str(row, "delivery_state"), "ack_state": Str(row, "ack_state"), "recipient_name": Str(row, "recipient_name"), "routing": Str(row, "routing")}
+	for _, key := range []string{"asset_id", "asset_name", "connector_id", "origin", "condition_key", "detected_at", "detection_clock", "signal_kind"} {
+		result[key] = Str(row, key)
+	}
 	major := majorState(row)
 	result["next_update_at"], result["commander_name"] = Str(row, "next_update_at"), Str(row, "commander_name")
 	if len(major) > 0 {
 		result["next_update_at"], result["commander_name"] = Str(major, "next_update_at"), Str(major, "commander_name")
 	}
-	for _, key := range []string{"summary", "name", "owner", "service", "recipient_name", "commander_name"} {
+	for _, key := range []string{"summary", "name", "owner", "service", "recipient_name", "commander_name", "asset_name"} {
 		value := Str(result, key)
 		if len(value) > 600 {
 			end := 600
@@ -142,7 +152,7 @@ func commandBefore(a, b Object, key string) bool {
 			return x.After(y)
 		}
 		return Str(a, "id") < Str(b, "id") || (Str(a, "id") == Str(b, "id") && Str(a, "kind") < Str(b, "kind"))
-	case "major_incidents":
+	case "major_incidents", "active_incidents":
 		rank := func(o Object) int {
 			switch Str(o, "priority") {
 			case "P1":
@@ -180,7 +190,7 @@ func commandSQL(source commandSource) string {
 	if sharedReadTable(source.table) {
 		shared = "true"
 	}
-	fields := []string{"summary", "name", "site", "state", "severity", "priority", "owner", "service", "created_at", "updated_at", "observed_at", "last_seen", "ack_deadline_at", "delivery_state", "ack_state", "recipient_name", "routing"}
+	fields := []string{"summary", "name", "site", "state", "severity", "priority", "owner", "service", "created_at", "updated_at", "observed_at", "last_seen", "ack_deadline_at", "delivery_state", "ack_state", "recipient_name", "routing", "asset_id", "asset_name", "connector_id", "origin", "condition_key", "detected_at", "detection_clock", "signal_kind"}
 	parts := []string{"'id',r.id::text", "'version',r.version", "'kind','" + source.table + "'", "'acknowledged',coalesce(r.data->>'acknowledged','false')='true'", "'next_update_at',r.data#>>'{major,next_update_at}'", "'commander_name',r.data#>>'{major,commander_name}'"}
 	for _, field := range fields {
 		parts = append(parts, "'"+field+"',r.data->>'"+field+"'")
@@ -289,7 +299,11 @@ func (s *Server) commandCenter(w http.ResponseWriter, r *http.Request) {
 			}
 			group["items"], group["more_available"] = items, Num(group, "total") > int64(len(items))
 		}
-		out = Object{"workspace_id": m.ID, "workspace_state": Str(workspace, "state"), "as_of": Stamp(t.now), "site_scope": m.Sites, "groups": groups, "recent_window_seconds": 900, "impact_model": "recorded_service_context_only", "measurement_note": "Current permitted records; priority by severity, missing owner and occurrence age. Recorded service names are context, not proven blast radius. Recent changes are latest alert/incident update timestamps, not a complete change ledger."}
+		estate, err := t.commandEstate(ctx, m)
+		if err != nil {
+			return err
+		}
+		out = Object{"estate": estate, "workspace_id": m.ID, "workspace_state": Str(workspace, "state"), "as_of": Stamp(t.now), "site_scope": m.Sites, "groups": groups, "recent_window_seconds": 900, "impact_model": "recorded_service_context_only", "measurement_note": "Current permitted records; priority by severity, missing owner and occurrence age. Recorded service names are context, not proven blast radius. Recent changes are latest alert/incident update timestamps, not a complete change ledger."}
 		return nil
 	})
 	if err != nil {

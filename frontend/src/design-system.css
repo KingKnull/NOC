@@ -14,8 +14,7 @@
 body {
   background-color: var(--bg);
   background-image:
-    radial-gradient(ellipse 90% 48% at 18% -12%, var(--canvas-glow), transparent 65%),
-    radial-gradient(ellipse 65% 42% at 88% -8%, var(--canvas-glow-secondary), transparent 62%);
+    none;
   background-attachment: fixed;
 }
 
@@ -45,7 +44,7 @@ body {
   border-radius: var(--radius-md);
   border: 1px solid var(--border-card);
   background-color: var(--surface);
-  background-image: linear-gradient(180deg, var(--surface-raised), var(--surface));
+  background-image: none;
   color: var(--text);
   box-shadow: 0 1px 0 var(--surface-sheen) inset, 0 1px 2px var(--shadow-soft);
   transition:
@@ -73,22 +72,22 @@ body {
 
 .button.primary {
   background-color: var(--accent-fill);
-  background-image: linear-gradient(180deg, var(--accent-hover), var(--accent-fill));
+  background-image: none;
   border-color: var(--accent-fill);
   color: var(--on-accent);
-  box-shadow: 0 1px 0 var(--surface-sheen-strong) inset, 0 4px 14px var(--accent-glow);
+  box-shadow: none;
 }
 
 .button.primary:hover:not(:disabled) {
   background: var(--accent-hover);
   border-color: var(--accent-hover);
   color: var(--on-accent);
-  box-shadow: 0 1px 0 var(--surface-sheen-strong) inset, 0 6px 20px var(--accent-glow);
+  box-shadow: none;
 }
 
 .button.secondary {
   background-color: var(--surface);
-  background-image: linear-gradient(180deg, var(--surface-raised), var(--surface));
+  background-image: none;
   border-color: var(--border-strong);
   color: var(--text);
 }
@@ -120,7 +119,7 @@ body {
 .button.danger:hover:not(:disabled),
 .button.critical:hover:not(:disabled) {
   border-color: var(--critical);
-  box-shadow: 0 0 16px var(--critical-glow);
+  box-shadow: none;
 }
 
 .icon-button {
@@ -130,7 +129,7 @@ body {
   border-radius: var(--radius-md);
   border: 1px solid transparent;
   background: transparent;
-  color: var(--muted);
+  color: var(--muted-fg);
   transition: background 150ms var(--ease-out), color 150ms var(--ease-out), border-color 150ms var(--ease-out);
 }
 
@@ -241,7 +240,7 @@ textarea:focus-visible {
    -------------------------------------------------------------------------- */
 .sidebar {
   background-color: var(--shell);
-  background-image: linear-gradient(180deg, var(--shell) 0%, var(--bg) 100%);
+  background-image: none;
   border-inline-end: 1px solid var(--border-card);
   padding: var(--space-4) var(--space-3);
   gap: 0;
@@ -269,7 +268,7 @@ textarea:focus-visible {
   border-radius: var(--radius-md);
   border: 1px solid var(--border-highlight);
   background-color: var(--surface-raised);
-  background-image: linear-gradient(145deg, var(--accent-bg), var(--surface-raised));
+  background-image: none;
   color: var(--accent);
   box-shadow: 0 1px 0 var(--surface-sheen-strong) inset, 0 6px 18px var(--accent-soft);
   flex-shrink: 0;
@@ -280,7 +279,7 @@ textarea:focus-visible {
 }
 
 .brand-copy small {
-  color: var(--muted);
+  color: var(--muted-fg);
 }
 
 .sidebar-brand-row .sidebar-collapse {
@@ -292,7 +291,7 @@ textarea:focus-visible {
   background: transparent;
   border-color: transparent;
   box-shadow: none;
-  color: var(--muted);
+  color: var(--muted-fg);
 }
 
 .sidebar-brand-row .sidebar-collapse > span {
@@ -327,7 +326,7 @@ textarea:focus-visible {
   width: 6px;
   height: 6px;
   background: var(--status-ok);
-  box-shadow: 0 0 8px var(--status-ok-glow);
+  box-shadow: none;
 }
 
 .workspace-picker {
@@ -344,7 +343,7 @@ textarea:focus-visible {
 .workspace-picker > span {
   text-transform: uppercase;
   letter-spacing: var(--tracking-label);
-  color: var(--muted);
+  color: var(--muted-fg);
 }
 
 .workspace-picker select {
@@ -396,7 +395,7 @@ textarea:focus-visible {
   border-radius: var(--radius-lg);
   border: 1px solid var(--border-card);
   background-color: var(--surface);
-  background-image: linear-gradient(180deg, var(--surface-raised), var(--surface));
+  background-image: none;
   color: var(--text);
   text-align: start;
   box-shadow: var(--elevation-card);
@@ -413,7 +412,7 @@ textarea:focus-visible {
   height: 34px;
   border-radius: var(--radius-pill);
   background-color: var(--surface);
-  background-image: linear-gradient(145deg, var(--accent-bg), var(--surface-deep));
+  background-image: none;
   border: 1px solid var(--accent-border);
   color: var(--accent);
   box-shadow: 0 0 12px var(--accent-soft);
@@ -434,7 +433,7 @@ textarea:focus-visible {
 
 .identity-copy small {
   display: block;
-  color: var(--muted);
+  color: var(--muted-fg);
   text-transform: capitalize;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -463,7 +462,7 @@ textarea:focus-visible {
 
 .breadcrumb {
   gap: var(--space-2);
-  color: var(--muted);
+  color: var(--muted-fg);
 }
 
 .breadcrumb > svg:first-of-type {
@@ -506,7 +505,7 @@ textarea:focus-visible {
 
 .connection-state.live .status-dot {
   background: var(--status-ok);
-  box-shadow: 0 0 8px var(--status-ok-glow);
+  box-shadow: none;
 }
 
 .connection-state.disconnected {
@@ -533,7 +532,7 @@ textarea:focus-visible {
   border-radius: var(--radius-pill);
   border: 1px solid var(--border-card);
   background: var(--surface);
-  color: var(--muted);
+  color: var(--muted-fg);
 }
 
 .oncall-status::before {
@@ -597,7 +596,7 @@ textarea:focus-visible {
 
 .page-heading p {
   margin: var(--space-1) 0 0;
-  color: var(--muted);
+  color: var(--muted-fg);
   max-inline-size: 74ch;
 }
 
@@ -673,8 +672,8 @@ textarea:focus-visible {
   border-radius: var(--radius-lg);
   border: 1px solid var(--border-card);
   background-color: var(--surface);
-  background-image: linear-gradient(90deg, var(--surface-raised), var(--surface));
-  color: var(--muted);
+  background-image: none;
+  color: var(--muted-fg);
   box-shadow: var(--elevation-card);
 }
 
@@ -702,7 +701,7 @@ textarea:focus-visible {
   border: 1px solid var(--border-card);
   border-radius: var(--radius-lg);
   background-color: var(--surface);
-  background-image: linear-gradient(160deg, var(--surface-raised), var(--surface));
+  background-image: none;
   color: var(--subtle);
   text-align: start;
   overflow: hidden;
@@ -744,8 +743,7 @@ textarea:focus-visible {
 .command-counter.critical {
   border-color: var(--critical-border);
   background:
-    radial-gradient(circle at 100% 0%, var(--critical-glow), transparent 65%),
-    linear-gradient(160deg, var(--surface-raised), var(--surface));
+    var(--surface);
 }
 
 .command-counter.critical::before {
@@ -755,14 +753,13 @@ textarea:focus-visible {
 
 .command-counter.critical > strong,
 .command-counter.critical > span svg {
-  color: var(--critical);
+  color: var(--critical-fg);
 }
 
 .command-counter.warning {
   border-color: var(--warning-border);
   background:
-    radial-gradient(circle at 100% 0%, var(--warning-glow), transparent 65%),
-    linear-gradient(160deg, var(--surface-raised), var(--surface));
+    var(--surface);
 }
 
 .command-counter.warning::before {
@@ -772,7 +769,7 @@ textarea:focus-visible {
 
 .command-counter.warning > strong,
 .command-counter.warning > span svg {
-  color: var(--warning);
+  color: var(--warning-fg);
 }
 
 .command-counter:hover {
@@ -795,7 +792,7 @@ textarea:focus-visible {
   border: 1px solid var(--border-card);
   border-radius: var(--radius-xl);
   background-color: var(--surface);
-  background-image: linear-gradient(165deg, var(--surface-raised) 0%, var(--surface) 48%);
+  background-image: none;
   box-shadow: var(--elevation-card);
   overflow: hidden;
 }
@@ -812,7 +809,6 @@ textarea:focus-visible {
   padding-inline: var(--space-5);
   border-inline-start: 4px solid var(--warning);
   background:
-    radial-gradient(circle at 0% 0%, var(--warning-glow), transparent 58%),
     var(--surface-deep);
   transition: background-color 150ms var(--ease-out);
 }
@@ -820,7 +816,6 @@ textarea:focus-visible {
 .command-focus.severity-critical {
   border-inline-start-color: var(--critical);
   background:
-    radial-gradient(circle at 0% 0%, var(--critical-glow), transparent 58%),
     var(--surface-deep);
 }
 
@@ -858,7 +853,7 @@ textarea:focus-visible {
   margin-inline: calc(var(--space-5) * -1);
   border-block-start: 1px solid var(--border-card);
   background-color: var(--surface-raised);
-  background-image: linear-gradient(90deg, var(--accent-bg), var(--surface-raised));
+  background-image: none;
   color: var(--accent);
 }
 
@@ -932,7 +927,7 @@ textarea:focus-visible {
   border-radius: var(--radius-pill);
   border: 1px solid var(--border-card);
   background: var(--surface-deep);
-  color: var(--muted);
+  color: var(--muted-fg);
 }
 
 .command-signal-count.active {
@@ -989,7 +984,7 @@ textarea:focus-visible {
   border-radius: var(--radius-pill);
   border: 1px solid var(--border-card);
   background: var(--surface-deep);
-  color: var(--muted);
+  color: var(--muted-fg);
   text-transform: capitalize;
 }
 
@@ -1060,7 +1055,7 @@ textarea:focus-visible {
 }
 
 .stat-card.healthy > strong {
-  color: var(--status-ok);
+  color: var(--status-ok-fg);
 }
 
 .stat-card.healthy .stat-note .tiny-dot {
@@ -1110,7 +1105,7 @@ textarea:focus-visible {
 
 .panel-heading {
   background-color: var(--surface);
-  background-image: linear-gradient(180deg, var(--surface-raised), var(--surface));
+  background-image: none;
   border-block-end: 1px solid var(--border-subtle);
   padding: var(--space-4) var(--space-5);
 }
@@ -1156,7 +1151,7 @@ textarea:focus-visible {
   border: 1px solid transparent;
   border-radius: var(--radius-md);
   background: transparent;
-  color: var(--muted);
+  color: var(--muted-fg);
   padding: 6px 12px;
   transition: background 140ms var(--ease-out), color 140ms var(--ease-out), border-color 140ms var(--ease-out), box-shadow 140ms var(--ease-out);
 }
@@ -1230,7 +1225,7 @@ textarea:focus-visible {
   border: 1px solid var(--border-card);
   border-radius: var(--radius-lg);
   background-color: var(--surface);
-  background-image: linear-gradient(160deg, var(--surface-raised), var(--surface));
+  background-image: none;
   box-shadow: var(--elevation-card);
 }
 
@@ -1240,7 +1235,7 @@ textarea:focus-visible {
   border: 1px solid var(--border-card);
   border-radius: var(--radius-xl);
   background-color: var(--surface);
-  background-image: linear-gradient(165deg, var(--surface-raised), var(--surface));
+  background-image: none;
   box-shadow: var(--elevation-card);
 }
 
@@ -1256,7 +1251,7 @@ textarea:focus-visible {
 .log-events-table thead th,
 .fleet-table thead th {
   background: var(--surface-raised);
-  color: var(--muted);
+  color: var(--muted-fg);
   text-transform: uppercase;
   letter-spacing: var(--tracking-label);
   border-block-end: 1px solid var(--border-card);
@@ -1281,7 +1276,7 @@ textarea:focus-visible {
   background: var(--surface-raised);
   border-block-start: 1px solid var(--border-subtle);
   padding: var(--space-3) var(--space-5);
-  color: var(--muted);
+  color: var(--muted-fg);
 }
 
 .bulk-action-bar {
@@ -1307,7 +1302,7 @@ textarea:focus-visible {
 
 .signal-motif::before {
   border-color: var(--border-highlight);
-  background: radial-gradient(circle, var(--accent-soft), transparent 72%);
+  background: var(--accent-bg);
 }
 
 .investigation-steps > span {
@@ -1328,7 +1323,7 @@ textarea:focus-visible {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  color: var(--muted);
+  color: var(--muted-fg);
 }
 
 .detail-header {
@@ -1376,7 +1371,7 @@ textarea:focus-visible {
   border: 1px solid var(--border-card);
   border-radius: var(--radius-xl);
   background-color: var(--surface);
-  background-image: linear-gradient(160deg, var(--surface-raised), var(--surface));
+  background-image: none;
   padding: var(--space-5);
   box-shadow: var(--elevation-card);
   transition:
@@ -1399,7 +1394,7 @@ textarea:focus-visible {
   border: 1px solid var(--border-card);
   border-radius: var(--radius-lg);
   background-color: var(--surface);
-  background-image: linear-gradient(160deg, var(--surface-raised), var(--surface));
+  background-image: none;
   box-shadow: var(--elevation-card);
   transition: transform 150ms var(--ease-out), border-color 150ms var(--ease-out), box-shadow 150ms var(--ease-out);
 }
@@ -1414,7 +1409,7 @@ textarea:focus-visible {
   border: 1px solid var(--border-card);
   border-radius: var(--radius-xl);
   background-color: var(--surface);
-  background-image: linear-gradient(165deg, var(--surface-raised) 0%, var(--surface) 45%);
+  background-image: none;
   padding: var(--space-5);
   box-shadow: var(--elevation-card);
 }
@@ -1451,7 +1446,7 @@ textarea:focus-visible {
   border: 1px solid var(--border-card);
   border-radius: var(--radius-xl);
   background-color: var(--surface);
-  background-image: linear-gradient(165deg, var(--surface-raised), var(--surface));
+  background-image: none;
   box-shadow: var(--elevation-card);
 }
 
@@ -1463,7 +1458,7 @@ textarea:focus-visible {
   transform: translateY(-2px);
   border-color: var(--accent-border);
   background-color: var(--surface-raised);
-  background-image: linear-gradient(165deg, var(--hover), var(--surface-raised));
+  background-image: none;
   box-shadow: var(--elevation-hover);
 }
 
@@ -1505,7 +1500,7 @@ textarea:focus-visible {
   border: 1px solid var(--border-card);
   border-radius: var(--radius-xl);
   background-color: var(--surface);
-  background-image: linear-gradient(165deg, var(--surface-raised), var(--surface));
+  background-image: none;
   box-shadow: var(--elevation-card);
 }
 
@@ -1513,16 +1508,14 @@ textarea:focus-visible {
   border-color: var(--critical-border);
   border-block-start: 4px solid var(--critical);
   background:
-    radial-gradient(circle at 100% 0%, var(--critical-glow), transparent 62%),
-    linear-gradient(165deg, var(--surface-raised), var(--surface));
+    var(--surface);
 }
 
 .wallboard-panel.warning {
   border-color: var(--warning-border);
   border-block-start: 4px solid var(--warning);
   background:
-    radial-gradient(circle at 100% 0%, var(--warning-glow), transparent 62%),
-    linear-gradient(165deg, var(--surface-raised), var(--surface));
+    var(--surface);
 }
 
 .wallboard-record-state {
@@ -1563,7 +1556,7 @@ textarea:focus-visible {
   border-color: var(--border-card);
   border-radius: var(--radius-xl);
   background-color: var(--surface-deep);
-  background-image: radial-gradient(var(--grid-line) 1.25px, transparent 1.25px);
+  background-image: none;
   background-size: 20px 20px;
   box-shadow: 0 2px 12px var(--shadow-soft) inset;
 }
@@ -1614,7 +1607,7 @@ textarea:focus-visible {
   border: 1px solid var(--border-card);
   border-radius: var(--radius-xl);
   background-color: var(--surface);
-  background-image: linear-gradient(165deg, var(--surface-raised), var(--surface));
+  background-image: none;
   padding: var(--space-4) var(--space-5);
   margin-block: var(--space-4);
   box-shadow: var(--elevation-card);
@@ -1641,7 +1634,7 @@ textarea:focus-visible {
   border: 1px solid var(--border-card);
   border-radius: var(--radius-xl);
   background-color: var(--surface);
-  background-image: linear-gradient(165deg, var(--surface-raised), var(--surface));
+  background-image: none;
   box-shadow: var(--elevation-card);
 }
 
@@ -1718,7 +1711,7 @@ textarea:focus-visible {
   border: 1px solid var(--border-highlight);
   border-radius: var(--radius-xl);
   background-color: var(--surface);
-  background-image: linear-gradient(180deg, var(--surface-raised), var(--surface));
+  background-image: none;
   box-shadow: var(--elevation-drawer);
 }
 
@@ -1761,7 +1754,7 @@ textarea:focus-visible {
   border-block-start: 3px solid var(--accent-fill);
   border-radius: var(--radius-xl);
   background-color: var(--surface);
-  background-image: linear-gradient(180deg, var(--surface-raised), var(--surface));
+  background-image: none;
   box-shadow: var(--elevation-card);
 }
 
@@ -1922,7 +1915,7 @@ textarea:focus-visible {
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
-  color: var(--muted);
+  color: var(--muted-fg);
 }
 
 .log-histogram-bars {
@@ -1983,7 +1976,7 @@ textarea:focus-visible {
 
 .metric-tile {
   background-color: var(--surface);
-  background-image: linear-gradient(160deg, var(--surface-raised), var(--surface));
+  background-image: none;
   transition: border-color 150ms var(--ease-out), box-shadow 150ms var(--ease-out);
 }
 
@@ -2001,7 +1994,7 @@ textarea:focus-visible {
 
 .flow-rail > span {
   border-radius: var(--radius-pill);
-  background: linear-gradient(90deg, var(--accent-fill), var(--accent-hover));
+  background: var(--accent-fill);
 }
 
 .standalone-workspace {
@@ -2017,7 +2010,7 @@ textarea:focus-visible {
   gap: var(--space-3);
   padding: var(--space-4) var(--space-5);
   background-color: var(--surface);
-  background-image: linear-gradient(165deg, var(--surface-raised), var(--surface));
+  background-image: none;
   border: 1px solid var(--border-card);
   border-radius: var(--radius-xl);
   box-shadow: var(--elevation-card);
@@ -2028,7 +2021,7 @@ textarea:focus-visible {
   gap: var(--space-1);
   flex: 1 1 16rem;
   min-inline-size: 0;
-  color: var(--muted);
+  color: var(--muted-fg);
 }
 
 .fleet-column-controls {
@@ -2052,7 +2045,7 @@ textarea:focus-visible {
   border: 1px solid var(--border-highlight);
   border-radius: var(--radius-xl);
   background-color: var(--surface);
-  background-image: linear-gradient(175deg, var(--surface-raised), var(--surface));
+  background-image: none;
   box-shadow: var(--elevation-dialog);
 }
 
@@ -2140,7 +2133,7 @@ textarea:focus-visible {
   justify-items: center;
   gap: var(--space-2);
   padding: var(--space-8) var(--space-4);
-  color: var(--muted);
+  color: var(--muted-fg);
 }
 
 /* --------------------------------------------------------------------------
@@ -2149,13 +2142,12 @@ textarea:focus-visible {
 .login-page {
   background-color: var(--bg);
   background-image:
-    radial-gradient(ellipse 75% 60% at 15% 10%, var(--canvas-glow), transparent 65%),
-    radial-gradient(ellipse 65% 60% at 85% 50%, var(--accent-soft), transparent 70%);
+    none;
 }
 
 .login-form {
   background-color: var(--shell);
-  background-image: linear-gradient(180deg, var(--shell), var(--bg));
+  background-image: none;
   border-inline-end: 1px solid var(--border-card);
 }
 
@@ -2180,7 +2172,7 @@ textarea:focus-visible {
   border-radius: var(--radius-xl);
   border: 1px solid var(--border-card);
   background-color: var(--surface);
-  background-image: linear-gradient(165deg, var(--surface-raised), var(--surface));
+  background-image: none;
   box-shadow: var(--elevation-card);
 }
 
@@ -2204,14 +2196,13 @@ textarea:focus-visible {
   border-radius: var(--radius-pill);
   border: 1px solid var(--border-card);
   background: var(--surface);
-  color: var(--muted);
+  color: var(--muted-fg);
   box-shadow: var(--elevation-card);
 }
 
 .login-visual {
   background:
-    radial-gradient(circle at 50% 48%, var(--accent-soft), transparent 60%),
-    var(--surface-deep);
+    var(--accent-bg);
 }
 
 .login-form > footer svg {
@@ -2265,7 +2256,7 @@ textarea:focus-visible {
   inset-block-start: 0;
   inset-inline: 0;
   block-size: 2px;
-  background: linear-gradient(90deg, var(--accent), var(--info) 55%, transparent 96%);
+  background: var(--accent-fill);
   pointer-events: none;
   z-index: 2;
 }
@@ -2295,7 +2286,7 @@ textarea:focus-visible {
 
 .brand-mark {
   background-color: var(--surface-raised);
-  background-image: linear-gradient(145deg, var(--accent-soft), var(--surface-raised));
+  background-image: none;
   border: 1px solid var(--border-highlight);
   color: var(--accent);
   box-shadow: 0 0 0 1px var(--accent-bg), var(--elevation-card);
@@ -2303,8 +2294,7 @@ textarea:focus-visible {
 
 .sidebar {
   background:
-    radial-gradient(120% 42% at 0% 0%, var(--accent-bg), transparent 62%),
-    linear-gradient(180deg, var(--shell) 0%, var(--bg) 100%);
+    var(--shell);
   border-inline-end: 1px solid var(--border-card);
 }
 
@@ -2314,7 +2304,7 @@ textarea:focus-visible {
 }
 
 .nav-item.active {
-  background: linear-gradient(90deg, var(--accent-soft), color-mix(in srgb, var(--surface-raised) 85%, transparent));
+  background: var(--accent-bg);
   border-color: var(--border-highlight);
   color: var(--text);
   box-shadow: inset 3px 0 0 var(--accent), var(--elevation-card);
@@ -2360,7 +2350,7 @@ textarea:focus-visible {
   border-radius: var(--radius-md);
   border: 1px solid transparent;
   background: transparent;
-  color: var(--muted);
+  color: var(--muted-fg);
   cursor: pointer;
   max-inline-size: 100%;
   transition:
@@ -2388,7 +2378,7 @@ textarea:focus-visible {
 .mode-tab.active {
   color: var(--text);
   background-color: var(--surface);
-  background-image: linear-gradient(180deg, var(--surface-raised), var(--surface));
+  background-image: none;
   border-color: var(--border-highlight);
   box-shadow: inset 0 -2px 0 var(--accent), var(--elevation-card);
 }
@@ -2412,8 +2402,7 @@ textarea:focus-visible {
   border-radius: var(--radius-xl);
   border: 1px solid var(--border-card);
   background:
-    radial-gradient(120% 80% at 100% 0%, var(--accent-bg), transparent 65%),
-    linear-gradient(165deg, var(--surface-raised), var(--surface));
+    var(--accent-bg);
   text-align: start;
 }
 
@@ -2441,7 +2430,7 @@ textarea:focus-visible {
 
 .command-counter.quiet .command-counter-icon {
   background: var(--surface-deep);
-  color: var(--muted);
+  color: var(--muted-fg);
 }
 
 .command-counter.critical .command-counter-icon,
@@ -2480,7 +2469,7 @@ textarea:focus-visible {
   display: flex;
   align-items: center;
   gap: 8px;
-  color: var(--muted);
+  color: var(--muted-fg);
 }
 
 .command-posture {
@@ -2503,7 +2492,7 @@ textarea:focus-visible {
 }
 
 .command-posture-track.is-quiet {
-  background: linear-gradient(90deg, var(--healthy-border), color-mix(in srgb, var(--accent) 45%, var(--surface-deep)));
+  background: var(--accent-fill);
 }
 
 .command-posture-segment {
@@ -2525,7 +2514,7 @@ textarea:focus-visible {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2) var(--space-4);
-  color: var(--muted);
+  color: var(--muted-fg);
 }
 
 .command-posture-legend > span {
@@ -2550,8 +2539,7 @@ textarea:focus-visible {
   border-radius: var(--radius-xl);
   padding: var(--space-5);
   background:
-    radial-gradient(110% 70% at 100% 0%, var(--accent-bg), transparent 60%),
-    linear-gradient(165deg, var(--surface-raised), var(--surface));
+    var(--accent-bg);
 }
 
 .dashboard-card-label {
@@ -2599,7 +2587,7 @@ textarea:focus-visible {
   flex-wrap: wrap;
   gap: 8px;
   margin-inline-start: 0;
-  color: var(--muted);
+  color: var(--muted-fg);
   min-inline-size: 0;
   max-inline-size: 100%;
 }
@@ -2624,7 +2612,7 @@ textarea:focus-visible {
 }
 
 .active-filter-label {
-  color: var(--muted);
+  color: var(--muted-fg);
 }
 
 .filter-chip {
@@ -2677,7 +2665,7 @@ textarea:focus-visible {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  color: var(--muted);
+  color: var(--muted-fg);
   text-transform: uppercase;
   letter-spacing: var(--tracking-label);
   padding-inline-end: var(--space-2);
@@ -2734,16 +2722,14 @@ textarea:focus-visible {
 
 .login-visual {
   background:
-    radial-gradient(56% 52% at 50% 46%, var(--accent-soft), transparent 72%),
-    radial-gradient(40% 38% at 82% 18%, var(--info-bg), transparent 70%),
-    var(--surface-deep);
+    var(--accent-bg);
 }
 
 .visual-node {
   border-radius: var(--radius-lg);
   border-color: var(--border-card);
   background-color: var(--surface);
-  background-image: linear-gradient(165deg, var(--surface-raised), var(--surface));
+  background-image: none;
   box-shadow: var(--elevation-card);
 }
 
@@ -2768,7 +2754,7 @@ textarea:focus-visible {
   border-radius: var(--radius-xl);
   border: 1px solid var(--border-card);
   background-color: var(--surface);
-  background-image: linear-gradient(175deg, var(--surface-raised), var(--surface));
+  background-image: none;
   box-shadow: var(--elevation-card);
 }
 
@@ -2799,14 +2785,14 @@ textarea:focus-visible {
 .incident-closure-metrics > .incident-closure-mean {
   border-inline-start-color: var(--accent);
   background-color: var(--surface);
-  background-image: linear-gradient(145deg, var(--accent-bg), var(--surface-deep));
+  background-image: none;
 }
 
 .metric-tile {
   border-radius: var(--radius-lg);
   border-color: var(--border-card);
   background-color: var(--surface);
-  background-image: linear-gradient(165deg, var(--surface), var(--surface-deep));
+  background-image: none;
   box-shadow: var(--elevation-card);
   transition: border-color 140ms var(--ease-out), transform 140ms var(--ease-out);
 }
@@ -2838,7 +2824,7 @@ textarea:focus-visible {
   margin-block-end: var(--space-2);
   border-radius: var(--radius-xl);
   border: 1px solid var(--border-highlight);
-  background: radial-gradient(circle at 30% 25%, var(--accent-soft), var(--surface-deep));
+  background: var(--accent-bg);
   color: var(--accent);
   box-shadow: 0 0 0 4px var(--accent-bg), var(--elevation-card);
 }
@@ -2846,7 +2832,7 @@ textarea:focus-visible {
 .queue-panel thead th {
   background: color-mix(in srgb, var(--surface-deep) 82%, var(--surface));
   border-block-end: 1px solid var(--border-card);
-  color: var(--muted);
+  color: var(--muted-fg);
 }
 
 .queue-panel tbody tr {
@@ -2858,7 +2844,7 @@ textarea:focus-visible {
 }
 
 .queue-panel tbody tr.row-selected {
-  background: linear-gradient(90deg, var(--accent-soft), var(--accent-bg) 55%, transparent);
+  background: var(--accent-bg);
   box-shadow: inset 3px 0 0 var(--accent);
 }
 
@@ -2899,8 +2885,7 @@ textarea:focus-visible {
   border-radius: var(--radius-xl);
   border: 1px solid var(--border-card);
   background:
-    radial-gradient(120% 45% at 100% 0%, var(--accent-bg), transparent 62%),
-    linear-gradient(175deg, var(--surface-raised), var(--surface));
+    var(--accent-bg);
   box-shadow: var(--elevation-card);
 }
 
@@ -2929,7 +2914,7 @@ textarea:focus-visible {
   border-radius: var(--radius-pill);
   border: 1px solid var(--border-card);
   background: var(--surface-deep);
-  color: var(--muted);
+  color: var(--muted-fg);
 }
 
 .detail-copy-id {
@@ -2989,7 +2974,7 @@ textarea:focus-visible {
 }
 
 .detail-facts dt {
-  color: var(--muted);
+  color: var(--muted-fg);
   margin-block-end: 2px;
 }
 
@@ -3035,7 +3020,7 @@ textarea:focus-visible {
   border: 1px solid transparent;
   border-radius: var(--radius-md);
   background: transparent;
-  color: var(--muted);
+  color: var(--muted-fg);
   cursor: pointer;
   transition: background 140ms var(--ease-out), color 140ms var(--ease-out), border-color 140ms var(--ease-out);
 }
@@ -3050,7 +3035,7 @@ textarea:focus-visible {
 .log-tabs button.active {
   color: var(--text);
   background-color: var(--surface);
-  background-image: linear-gradient(180deg, var(--surface-raised), var(--surface));
+  background-image: none;
   border-color: var(--border-highlight);
   box-shadow: inset 0 -2px 0 var(--accent), var(--elevation-card);
 }
@@ -3072,7 +3057,7 @@ textarea:focus-visible {
   border-radius: var(--radius-xl);
   border: 1px solid var(--border-card);
   background-color: var(--surface);
-  background-image: linear-gradient(175deg, var(--surface-raised), var(--surface));
+  background-image: none;
   box-shadow: var(--elevation-card);
 }
 
@@ -3138,7 +3123,7 @@ textarea:focus-visible {
 }
 
 .fleet-table tr.is-selected {
-  background: linear-gradient(90deg, var(--accent-soft), var(--accent-bg) 55%, transparent);
+  background: var(--accent-bg);
 }
 
 .fleet-table :is(th, td):first-child {
@@ -3157,7 +3142,7 @@ textarea:focus-visible {
   border-radius: var(--radius-xl);
   border: 1px solid var(--border-highlight);
   background-color: var(--surface);
-  background-image: linear-gradient(170deg, var(--surface-raised), var(--surface));
+  background-image: none;
   box-shadow: var(--elevation-drawer);
 }
 
@@ -3167,7 +3152,7 @@ textarea:focus-visible {
   border-radius: var(--radius-xl);
   border-color: var(--border-card);
   background-color: var(--surface);
-  background-image: linear-gradient(175deg, var(--surface-raised), var(--surface));
+  background-image: none;
   box-shadow: var(--elevation-card);
 }
 
@@ -3185,8 +3170,7 @@ textarea:focus-visible {
   border: 1px solid var(--border-card);
   border-block-start: 2px solid var(--accent);
   background:
-    radial-gradient(90% 60% at 0% 0%, var(--accent-bg), transparent 60%),
-    linear-gradient(175deg, var(--surface-raised), var(--surface));
+    var(--accent-bg);
   box-shadow: var(--elevation-card);
 }
 
@@ -3207,7 +3191,7 @@ textarea:focus-visible {
   border-radius: var(--radius-lg);
   border: 1px solid var(--border-highlight);
   background-color: var(--surface);
-  background-image: linear-gradient(170deg, var(--surface-raised), var(--surface));
+  background-image: none;
   box-shadow: var(--elevation-popover);
 }
 
@@ -3231,7 +3215,7 @@ textarea:focus-visible {
   border-radius: var(--radius-xl);
   border: 1px solid var(--border-card);
   background-color: var(--surface);
-  background-image: linear-gradient(165deg, var(--surface-raised), var(--surface));
+  background-image: none;
   box-shadow: var(--elevation-card);
 }
 
@@ -3244,7 +3228,7 @@ textarea:focus-visible {
   border-radius: var(--radius-xl);
   border: 1px solid var(--border-card);
   background-color: var(--surface);
-  background-image: linear-gradient(175deg, var(--surface-raised), var(--surface));
+  background-image: none;
   box-shadow: var(--elevation-card);
 }
 
@@ -3282,7 +3266,7 @@ textarea:focus-visible {
   border-radius: var(--radius-lg);
   border: 1px solid var(--border-highlight);
   background-color: var(--surface-raised);
-  background-image: linear-gradient(90deg, var(--accent-soft), var(--surface-raised));
+  background-image: none;
   box-shadow: var(--elevation-card);
 }
 
@@ -3318,7 +3302,7 @@ textarea:focus-visible {
   border-radius: var(--radius-xl);
   border: 1px solid var(--border-card);
   background-color: var(--surface);
-  background-image: linear-gradient(175deg, var(--surface-raised), var(--surface));
+  background-image: none;
   box-shadow: var(--elevation-card);
 }
 
@@ -3340,7 +3324,7 @@ textarea:focus-visible {
   border-radius: var(--radius-xl);
   border: 1px solid var(--border-card);
   background-color: var(--surface-deep);
-  background-image: radial-gradient(color-mix(in srgb, var(--border-strong) 38%, transparent) 1px, transparent 1px);
+  background-image: none;
   background-size: 22px 22px;
   box-shadow: var(--inset-well);
 }
@@ -3353,14 +3337,14 @@ textarea:focus-visible {
 }
 
 .topology-edge.reciprocal path:not(.topology-edge-hit) {
-  stroke: var(--status-ok);
+  stroke: var(--status-ok-fg);
 }
 
 .topology-link-list button {
   border-radius: var(--radius-lg);
   border: 1px solid var(--border-card);
   background-color: var(--surface);
-  background-image: linear-gradient(175deg, var(--surface-raised), var(--surface));
+  background-image: none;
   transition: border-color 140ms var(--ease-out), background 140ms var(--ease-out);
 }
 
@@ -3373,7 +3357,7 @@ textarea:focus-visible {
   border-color: var(--accent);
   border-inline-start: 3px solid var(--accent);
   background-color: var(--surface-raised);
-  background-image: linear-gradient(90deg, var(--accent-soft), var(--surface-raised));
+  background-image: none;
 }
 
 .topology-detail,
@@ -3384,7 +3368,7 @@ textarea:focus-visible {
   border-radius: var(--radius-xl);
   border-color: var(--border-card);
   background-color: var(--surface);
-  background-image: linear-gradient(175deg, var(--surface-raised), var(--surface));
+  background-image: none;
   box-shadow: var(--elevation-card);
 }
 
@@ -3394,7 +3378,7 @@ textarea:focus-visible {
   border-radius: var(--radius-xl);
   border: 1px solid var(--border-card);
   background-color: var(--surface);
-  background-image: linear-gradient(175deg, var(--surface-raised), var(--surface));
+  background-image: none;
   box-shadow: var(--elevation-card);
 }
 
@@ -3402,7 +3386,7 @@ textarea:focus-visible {
   border-radius: var(--radius-lg);
   border: 1px solid var(--border-highlight);
   background-color: var(--surface);
-  background-image: linear-gradient(170deg, var(--surface-raised), var(--surface));
+  background-image: none;
   box-shadow: var(--elevation-popover);
 }
 
@@ -3426,7 +3410,7 @@ textarea:focus-visible {
 .metric-series > button.is-selected {
   border-color: var(--accent);
   background-color: var(--surface);
-  background-image: linear-gradient(90deg, var(--accent-soft), var(--surface));
+  background-image: none;
   box-shadow: inset 3px 0 0 var(--accent);
 }
 
@@ -3443,7 +3427,7 @@ textarea:focus-visible {
   border-radius: var(--radius-xl);
   border: 1px solid var(--border-card);
   background-color: var(--surface);
-  background-image: linear-gradient(175deg, var(--surface-raised), var(--surface));
+  background-image: none;
   box-shadow: var(--elevation-card);
 }
 
@@ -3480,7 +3464,7 @@ textarea:focus-visible {
 
 .flow-rail > span {
   border-radius: var(--radius-pill);
-  background: linear-gradient(90deg, var(--accent-fill), var(--info));
+  background: var(--accent-fill);
 }
 
 .network-investigation,
@@ -3489,7 +3473,7 @@ textarea:focus-visible {
   border-radius: var(--radius-xl);
   border: 1px solid var(--border-card);
   background-color: var(--surface);
-  background-image: linear-gradient(175deg, var(--surface-raised), var(--surface));
+  background-image: none;
   box-shadow: var(--elevation-card);
 }
 
@@ -3526,7 +3510,7 @@ textarea:focus-visible {
   border-radius: var(--radius-lg);
   border-color: var(--border-highlight);
   background-color: var(--surface-raised);
-  background-image: linear-gradient(90deg, var(--accent-soft), var(--surface-raised));
+  background-image: none;
   box-shadow: var(--elevation-card);
 }
 
@@ -3547,8 +3531,7 @@ textarea:focus-visible {
   border-radius: var(--radius-xl);
   border: 1px solid var(--border-card);
   background:
-    radial-gradient(110% 70% at 100% 0%, var(--accent-bg), transparent 62%),
-    linear-gradient(165deg, var(--surface-raised), var(--surface));
+    var(--accent-bg);
   box-shadow: var(--elevation-card);
   transition: border-color 150ms var(--ease-out), transform 150ms var(--ease-out), box-shadow 150ms var(--ease-out);
 }
@@ -3575,7 +3558,7 @@ textarea:focus-visible {
   border-radius: var(--radius-xl);
   border-color: var(--border-card);
   background-color: var(--surface);
-  background-image: linear-gradient(175deg, var(--surface), var(--surface-deep));
+  background-image: none;
 }
 
 .platform-workspace {
@@ -3605,8 +3588,7 @@ textarea:focus-visible {
   border-radius: var(--radius-xl);
   border: 1px solid var(--border-card);
   background:
-    radial-gradient(110% 70% at 100% 0%, var(--accent-bg), transparent 62%),
-    linear-gradient(165deg, var(--surface-raised), var(--surface));
+    var(--accent-bg);
   box-shadow: var(--elevation-card);
   transition: border-color 150ms var(--ease-out), transform 150ms var(--ease-out);
 }
@@ -3641,8 +3623,7 @@ textarea:focus-visible {
 /* 10-Foot Operations Wallboard & Spotlight Command Palette 3.0 */
 .operations-wallboard {
   background:
-    radial-gradient(70% 45% at 50% 0%, var(--accent-bg), transparent 65%),
-    var(--bg);
+    var(--accent-bg);
 }
 
 .operations-wallboard::before {
@@ -3651,7 +3632,7 @@ textarea:focus-visible {
   inset-block-start: 0;
   inset-inline: 0;
   block-size: 3px;
-  background: linear-gradient(90deg, var(--accent), var(--info) 55%, transparent);
+  background: var(--accent-fill);
   pointer-events: none;
 }
 
@@ -3659,7 +3640,7 @@ textarea:focus-visible {
   border-radius: var(--radius-lg);
   border-color: var(--border-card);
   background-color: var(--surface);
-  background-image: linear-gradient(90deg, var(--surface-raised), var(--surface));
+  background-image: none;
   box-shadow: var(--elevation-card);
 }
 
@@ -3672,22 +3653,20 @@ textarea:focus-visible {
   border-color: var(--border-card);
   border-block-start: 3px solid var(--border-highlight);
   background-color: var(--surface);
-  background-image: linear-gradient(170deg, var(--surface-raised), var(--surface));
+  background-image: none;
   box-shadow: var(--elevation-card);
 }
 
 .wallboard-panel.critical {
   border-block-start-color: var(--critical);
   background:
-    radial-gradient(90% 60% at 100% 0%, var(--critical-bg), transparent 65%),
-    linear-gradient(170deg, var(--surface-raised), var(--surface));
+    var(--surface);
 }
 
 .wallboard-panel.warning {
   border-block-start-color: var(--warning);
   background:
-    radial-gradient(90% 60% at 100% 0%, var(--warning-bg), transparent 65%),
-    linear-gradient(170deg, var(--surface-raised), var(--surface));
+    var(--surface);
 }
 
 .wallboard-record-state {
@@ -3721,7 +3700,7 @@ textarea:focus-visible {
   border-radius: var(--radius-md);
   border: 1px solid var(--border-card);
   background: var(--surface-deep);
-  color: var(--muted);
+  color: var(--muted-fg);
   flex-shrink: 0;
   transition: color 120ms var(--ease-out), border-color 120ms var(--ease-out), background 120ms var(--ease-out);
 }
@@ -3775,7 +3754,7 @@ textarea:focus-visible {
   border: 1px solid var(--border-highlight);
   border-radius: var(--radius-xl);
   background-color: var(--surface);
-  background-image: linear-gradient(175deg, var(--surface-raised), var(--surface));
+  background-image: none;
   box-shadow: var(--elevation-dialog);
 }
 
@@ -3867,7 +3846,7 @@ textarea:focus-visible {
   border: 1px solid var(--border-highlight);
   border-radius: var(--radius-lg);
   background-color: var(--surface);
-  background-image: linear-gradient(175deg, var(--surface-raised), var(--surface));
+  background-image: none;
   box-shadow: var(--elevation-popover);
 }
 
@@ -3887,7 +3866,7 @@ textarea:focus-visible {
 }
 
 .account-menu-meta > span:first-child {
-  color: var(--muted);
+  color: var(--muted-fg);
   flex-shrink: 0;
 }
 
@@ -3917,7 +3896,7 @@ textarea:focus-visible {
   border-inline-start: 3px solid var(--accent);
   border-radius: var(--radius-lg);
   background-color: var(--surface);
-  background-image: linear-gradient(90deg, var(--surface-raised), var(--surface));
+  background-image: none;
   box-shadow: var(--elevation-card);
 }
 
@@ -3930,7 +3909,7 @@ textarea:focus-visible {
   border: 1px solid var(--border-card);
   border-radius: var(--radius-xl);
   background-color: var(--surface);
-  background-image: linear-gradient(165deg, var(--surface-raised), var(--surface));
+  background-image: none;
   box-shadow: var(--elevation-card);
   transition: transform 140ms var(--ease-out), border-color 140ms var(--ease-out), box-shadow 140ms var(--ease-out);
 }
@@ -3950,7 +3929,7 @@ textarea:focus-visible {
   border: 1px solid var(--border-card);
   border-radius: var(--radius-xl);
   background-color: var(--surface);
-  background-image: linear-gradient(170deg, var(--surface-raised), var(--surface));
+  background-image: none;
   box-shadow: var(--elevation-card);
 }
 
@@ -4025,7 +4004,7 @@ textarea:focus-visible {
   border: 1px solid var(--border-card);
   border-radius: var(--radius-xl);
   background-color: var(--surface);
-  background-image: linear-gradient(175deg, var(--surface-raised), var(--surface));
+  background-image: none;
   box-shadow: var(--elevation-card);
 }
 
@@ -4040,7 +4019,7 @@ textarea:focus-visible {
   border-inline-start: 3px solid var(--accent);
   border-radius: var(--radius-lg);
   background-color: var(--surface);
-  background-image: linear-gradient(90deg, var(--surface-raised), var(--surface));
+  background-image: none;
   box-shadow: var(--elevation-card);
 }
 
@@ -4050,7 +4029,7 @@ textarea:focus-visible {
 
 .custom-dashboard-heading p {
   margin: 0;
-  color: var(--muted);
+  color: var(--muted-fg);
 }
 
 .widget-editor-list > li {
@@ -4066,7 +4045,7 @@ textarea:focus-visible {
   border: 1px solid var(--border-card);
   border-radius: var(--radius-xl);
   background-color: var(--surface);
-  background-image: linear-gradient(175deg, var(--surface-raised), var(--surface));
+  background-image: none;
   box-shadow: var(--elevation-card);
 }
 
@@ -4100,7 +4079,7 @@ textarea:focus-visible {
   border: 1px solid var(--border-card);
   border-radius: var(--radius-lg);
   background-color: var(--surface);
-  background-image: linear-gradient(165deg, var(--surface-raised), var(--surface));
+  background-image: none;
   box-shadow: var(--elevation-card);
 }
 
@@ -4133,7 +4112,7 @@ textarea:focus-visible {
   border: 1px solid var(--border-card);
   border-radius: var(--radius-xl);
   background-color: var(--surface);
-  background-image: linear-gradient(175deg, var(--surface-raised), var(--surface));
+  background-image: none;
   box-shadow: var(--elevation-card);
 }
 
@@ -4155,7 +4134,7 @@ textarea:focus-visible {
   border-color: var(--border-highlight);
   border-inline-start: 3px solid var(--accent);
   background-color: var(--surface);
-  background-image: linear-gradient(145deg, var(--accent-bg), var(--surface));
+  background-image: none;
 }
 
 .incident-template-picker {
@@ -4198,7 +4177,7 @@ textarea:focus-visible {
   border: 1px solid var(--border-card);
   border-radius: var(--radius-xl);
   background-color: var(--surface);
-  background-image: linear-gradient(175deg, var(--surface-raised), var(--surface));
+  background-image: none;
   box-shadow: var(--elevation-card);
 }
 
@@ -4341,7 +4320,7 @@ textarea:focus-visible {
   border: 1px solid var(--border-card);
   border-radius: var(--radius-xl);
   background-color: var(--surface);
-  background-image: linear-gradient(175deg, var(--surface-raised), var(--surface));
+  background-image: none;
   box-shadow: var(--elevation-card);
 }
 
@@ -4388,7 +4367,7 @@ textarea:focus-visible {
   border: 1px solid var(--border-card);
   border-radius: var(--radius-xl);
   background-color: var(--surface);
-  background-image: linear-gradient(175deg, var(--surface-raised), var(--surface));
+  background-image: none;
   box-shadow: var(--elevation-card);
 }
 
@@ -4412,7 +4391,7 @@ textarea:focus-visible {
   border: 1px solid var(--border-card);
   border-radius: var(--radius-xl);
   background-color: var(--surface);
-  background-image: linear-gradient(175deg, var(--surface-raised), var(--surface));
+  background-image: none;
   box-shadow: var(--elevation-card);
 }
 
@@ -4453,7 +4432,7 @@ textarea:focus-visible {
 
 .topology-history-provenance > summary {
   cursor: pointer;
-  color: var(--muted);
+  color: var(--muted-fg);
 }
 
 .topology-history-compare,
@@ -4501,7 +4480,7 @@ textarea:focus-visible {
   border: 1px solid var(--border-card);
   border-radius: var(--radius-xl);
   background-color: var(--surface);
-  background-image: linear-gradient(175deg, var(--surface-raised), var(--surface));
+  background-image: none;
   box-shadow: var(--elevation-card);
 }
 
@@ -4519,7 +4498,7 @@ textarea:focus-visible {
   border: 1px solid var(--border-card);
   border-radius: var(--radius-xl);
   background-color: var(--surface);
-  background-image: linear-gradient(175deg, var(--surface-raised), var(--surface));
+  background-image: none;
   box-shadow: var(--elevation-card);
 }
 
@@ -4534,7 +4513,7 @@ textarea:focus-visible {
   border: 1px solid var(--border-card);
   border-radius: var(--radius-xl);
   background-color: var(--surface);
-  background-image: linear-gradient(175deg, var(--surface-raised), var(--surface));
+  background-image: none;
   box-shadow: var(--elevation-card);
 }
 
@@ -4550,7 +4529,7 @@ textarea:focus-visible {
   border-inline-start: 3px solid var(--accent);
   border-radius: var(--radius-xl);
   background-color: var(--surface);
-  background-image: linear-gradient(175deg, var(--surface-raised), var(--surface));
+  background-image: none;
   box-shadow: var(--elevation-card);
 }
 
@@ -4587,7 +4566,7 @@ textarea:focus-visible {
   border: 1px solid var(--border-card);
   border-radius: var(--radius-xl);
   background-color: var(--surface);
-  background-image: linear-gradient(175deg, var(--surface-raised), var(--surface));
+  background-image: none;
   box-shadow: var(--elevation-card);
 }
 
@@ -4655,3 +4634,20 @@ textarea:focus-visible {
 
 
 
+
+/* Obsidian Intelligence — shared semantic presentation and module cues. */
+.badge.unknown { color: var(--unknown-fg); background: var(--unknown-bg); border-color: var(--unknown-border); }
+.badge.offline { color: var(--offline-fg); background: var(--offline-bg); border-color: var(--offline-border); }
+.signal-indicator.unknown, .badge.unknown .badge-dot { background: var(--unknown); box-shadow: none; }
+.signal-indicator.offline, .badge.offline .badge-dot { background: var(--offline); box-shadow: none; }
+.log-intelligence { --module-accent: var(--module-siem-fg); }
+.network-workspace { --module-accent: var(--module-ndr-fg); }
+.sentinel-panel { --module-accent: var(--module-edr-fg); }
+.infrastructure-metrics, .metric-explorer, .topology-panel { --module-accent: var(--module-infrastructure-fg); }
+:is(.log-intelligence, .network-workspace, .sentinel-panel, .infrastructure-metrics, .metric-explorer, .topology-panel) > header > h2,
+.sentinel-heading h3 { color: var(--module-accent); }
+.button.primary { background: var(--accent-fill); background-image: none; color: var(--on-accent); border-color: var(--accent-fill); box-shadow: none; }
+.button.primary:hover:not(:disabled) { background: var(--accent-hover); box-shadow: none; }
+.button.primary:active:not(:disabled) { background: var(--accent-fill); }
+:is(button, input, select, textarea, a, summary):focus-visible { outline-color: var(--focus-ring); }
+.button:disabled { color: var(--disabled-fg); background: var(--disabled-bg); border-color: var(--border-strong); box-shadow: none; }

@@ -45,9 +45,34 @@ class HostLogArchives(unittest.TestCase):
             finally: host.STORAGE, host.MAX_SNAPSHOT_BYTES = previous, maximum
 
     def test_selected_sources_exclude_binary_journals_installer_secrets_and_databases(self):
-        for name in ['/var/log/installer/cdebconf/questions.dat', '/var/log/sysstat/sa15', '/var/log/apt/eipp.log.xz', '/var/log/journal/machine/system.journal']:
+        for name in ['/var/log/installer/cdebconf/questions.dat', '/var/log/installer/cdebconf/Xorg-secret.log', '/var/log/sysstat/sa15', '/var/log/apt/eipp.log.xz', '/var/log/journal/machine/system.journal']:
             self.assertFalse(host.access.selected(Path(name)), name)
-        for name in ['/var/log/installer/syslog', '/var/log/apt/history.log.2.gz', '/var/log/nginx/error.log', '/var/log/ufw.log']:
+        for name in ['/var/log/installer/syslog', '/var/log/installer/hardware-summary', '/var/log/apt/history.log.2.gz', '/var/log/nginx/error.log', '/var/log/ufw.log', '/var/log/telegraf/agent.log', '/var/log/libvirt/qemu/host.log', '/var/log/vnetlib']:
             self.assertTrue(host.access.selected(Path(name)), name)
+
+    def test_current_prefix_preserves_only_complete_lines_and_stable_resume(self):
+        with tempfile.TemporaryDirectory(dir='/tmp') as directory:
+            previous = host.STORAGE
+            try:
+                host.STORAGE = Path(directory)
+                (host.STORAGE / 'backfill').mkdir()
+                source = Path(directory) / 'current.log'
+                source.write_bytes(b'one\ntwo\nunfinished')
+                with patch.object(host.shutil, 'disk_usage', return_value=SimpleNamespace(free=8 << 30)):
+                    first = host.current_snapshot({'path': str(source)})
+                    self.assertEqual(Path(first['path']).read_bytes(), b'one\ntwo\n')
+                    self.assertEqual(first['bytes'], 8)
+                    self.assertEqual(host.current_snapshot({'path': str(source)}), first)
+                    source.write_bytes(b'one\ntwo\nunfinished\n')
+                    second = host.current_snapshot({'path': str(source)})
+                    self.assertNotEqual(first['id'], second['id'])
+                    self.assertEqual(Path(first['path']).read_bytes(), b'one\ntwo\n')
+                    self.assertEqual(Path(second['path']).stat().st_mode & 0o777, 0o600)
+            finally: host.STORAGE = previous
+
+    def test_empty_history_is_complete_without_allocating_a_checkpoint(self):
+        with patch.object(host.setup, 'private_read', side_effect=AssertionError('no state read required')):
+            self.assertTrue(host.completed([]))
+            self.assertTrue(host.completed([{'bytes': 0, 'id': 'empty'}]))
 
 if __name__ == '__main__': unittest.main()

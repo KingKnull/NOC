@@ -32,6 +32,7 @@ import { PRODUCT_NAME, PRODUCT_TAGLINE } from "./brand";
 import type { DashboardView } from "./DashboardWorkspace";
 import { CommandPalette } from "./CommandPalette";
 import { AccountPreferences, InvestigationSplitter, OncallStatus, OperatorClock, ShortcutHelp } from "./OperatorPreferences";
+import { InvestigationContext } from "./InvestigationContext";
 import { Brand, LoginScreen } from "./LoginScreen";
 import { Modal } from "./ConsoleDialogs";
 import { ErrorBoundary } from "./ErrorBoundary";
@@ -47,7 +48,7 @@ import { OperationalRefresh } from "./operationalRefresh";
 
 // Keep the initial operator shell small; load substantial workspaces only when
 // selected. The shared shell and navigation remain mounted while a view loads.
-const CommandCenter = lazy(() => import("./CommandCenter").then(({ CommandCenter }) => ({ default: CommandCenter })));
+const CommandCenterLayout = lazy(() => import("./CommandCenter").then(({ CommandCenterLayout }) => ({ default: CommandCenterLayout })));
 const DashboardWorkspace = lazy(() => import("./DashboardWorkspace").then(({ DashboardWorkspace }) => ({ default: DashboardWorkspace })));
 const CustomDashboards = lazy(() => import("./CustomDashboards").then(({ CustomDashboards }) => ({ default: CustomDashboards })));
 const OperationsWallboard = lazy(() => import("./OperationsWallboard").then(({ OperationsWallboard }) => ({ default: OperationsWallboard })));
@@ -167,8 +168,10 @@ function entityTone(e: Entity) {
         ? "suppressed"
       : e.severity === "info"
         ? "info"
+      : ["offline", "disconnected", "disabled"].includes(e.state || "")
+        ? "offline"
       : e.state === "unknown" || e.freshness === "stale"
-        ? "neutral"
+        ? "unknown"
         : "warning";
 }
 function stateLabel(e: Entity) {
@@ -382,7 +385,7 @@ function Workspace({
   useEffect(() => {
     setTriageSelection(new Map());
   }, [workspace, view, search, filter, sortKey, pageCursor, authorityKey]);
-  useEffect(() => { setBulkLocked(view === "alerts" && (!!currentJournal.attempt || !!currentJournal.error)); }, [authorityKey, view]);
+  useEffect(() => { setBulkLocked((view === "alerts" || view === "overview") && (!!currentJournal.attempt || !!currentJournal.error)); }, [authorityKey, view]);
   const selectionKey = `${authorityKey}:${view}:${selectedID}`;
   const selected = selection?.key === selectionKey ? selection.entity : null;
   const selectedProblem = selectionError?.key === selectionKey ? selectionError.message : "";
@@ -746,7 +749,7 @@ function Workspace({
           const row = target?.closest("tr"), focused = row?.querySelector<HTMLButtonElement>(".record-link[data-record-id]");
           if (event.key === "j" || event.key === "k") { if (!buttons.length) return; event.preventDefault(); const index = focused ? buttons.indexOf(focused) : -1; buttons[index < 0 ? (event.key === "j" ? 0 : buttons.length - 1) : Math.max(0, Math.min(buttons.length - 1, index + (event.key === "j" ? 1 : -1)))]?.focus(); return; }
           if (!focused) return;
-          if (event.key === "x" && view === "alerts" && canWrite) { event.preventDefault(); row?.querySelector<HTMLInputElement>("input[type=checkbox]:not(:disabled)")?.click(); return; }
+          if (event.key === "x" && ["alerts", "overview"].includes(view) && canWrite) { event.preventDefault(); row?.querySelector<HTMLInputElement>("input[type=checkbox]:not(:disabled)")?.click(); return; }
           const entity = queueRowsRef.current.find(item => item.id === focused.dataset.recordId);
           if (event.key === "a" && ["alerts", "overview"].includes(view) && canWrite && entity?.state === "firing" && !entity.acknowledged) { event.preventDefault(); void action(entity, "acknowledge"); return; }
         }
@@ -763,7 +766,7 @@ function Workspace({
       }
       if (event.key === "Escape") {
         // Native dialogs own cancellation and restore their opening control.
-        if (event.defaultPrevented || target?.closest("dialog[open]")) return;
+        if (event.defaultPrevented || target?.closest("dialog[open], [popover]:popover-open") || document.querySelector("[popover]:popover-open")) return;
         if (shortcutHelp) { setShortcutHelp(false); return; }
         if (palette) { setPalette(false); return; }
         if (dialog) { setDialog(null); return; }
@@ -957,18 +960,7 @@ function Workspace({
             if (!items.length) return null;
             const isActive = modeFor(view)?.id === mode.id;
             const expanded = !!expandedModes[mode.id];
-            const sectionLabel =
-              mode.id === "command"
-                ? "Operations"
-                : mode.id === "assets"
-                  ? "Estate & telemetry"
-                  : mode.id === "response"
-                    ? "Response & knowledge"
-                    : mode.id === "administration"
-                      ? "Administration"
-                      : null;
             return <div className="nav-mode" key={mode.id}>
-              {sectionLabel && <span className="nav-group-label" aria-hidden="true">{sectionLabel}</span>}
               <button type="button" className={`nav-item ${isActive ? "active" : ""}`}
                 aria-current={isActive && items.length === 1 ? "page" : undefined}
                 aria-expanded={items.length > 1 ? expanded : undefined}
@@ -1059,7 +1051,7 @@ function Workspace({
             </button>
           </div>
         </header>
-        <main id="workspace-content" className="workspace-main" tabIndex={-1}>
+        <main id="workspace-content" className={`workspace-main ${view === "overview" ? "command-page" : ""}`} tabIndex={-1}>
           <div className="page-heading">
             <div>
               <div className="eyebrow">
@@ -1096,7 +1088,7 @@ function Workspace({
           {(() => {
             const currentMode = modeFor(view);
             const siblingViews = currentMode ? visibleDestinations(currentMode.destinations, active) : [];
-            if (!currentMode || siblingViews.length <= 1) return null;
+            if (view === "overview" || !currentMode || siblingViews.length <= 1) return null;
             return (
               <div className="mode-tab-strip" role="tablist" aria-label={`${currentMode.label} views`}>
                 {siblingViews.map((item) => (
@@ -1241,9 +1233,6 @@ function Workspace({
               {view === "incidents" && <IncidentClosureSummary key={authorityKey} base={base} sites={[...new Set([...(active?.sites || []), ...data.incidents.map(row => row.site || "")].filter(Boolean))]} refreshKey={data.cursor} />}
               {view === "incidents" && <IncidentTemplateLibrary key={authorityKey} base={base} user={principal} membership={active!} refreshKey={data.cursor} onChanged={load} />}
               {view === "assets" && <InfrastructureMetrics key={authorityKey} base={base} refreshKey={data.cursor} onOpen={(id)=>openRecord("assets",id)} />}
-              {view === "overview" && (
-                <CommandCenter key={authorityKey} base={base} authorityKey={authorityKey} siteScope={active?.sites || []} connection={connection} refreshKey={`${data.cursor}:${data.workspace_version}:${viewRefresh}`} onNavigate={setView} onOpen={openRecord} />
-              )}
               {["dashboards", "service_dashboard", "collection_dashboard", "response_dashboard"].includes(view) ? (
                 <DashboardWorkspace key={authorityKey} view={view as DashboardView} snapshot={data} base={base} authorityKey={authorityKey} refreshKey={`${data.cursor}:${data.workspace_version}:${viewRefresh}`} sites={active?.sites || []} connection={connection} onNavigate={setView} onOpen={openRecord} onWallboard={() => setWallboardOpen(true)} />
               ) : view === "custom_dashboards" && active ? (
@@ -1365,6 +1354,7 @@ function Workspace({
                   )}
                 </div>
               ) : (
+                <CommandCenterLayout overview={view === "overview"} base={base} authorityKey={authorityKey} siteScope={active?.sites || []} connection={connection} refreshKey={`${data.cursor}:${data.workspace_version}:${viewRefresh}`} onNavigate={setView} onOpen={openRecord}>
                 <div
                   className={`operational-grid ${selected || selectedID ? "has-selection" : ""}`}
                   style={{ "--investigation-width": `${panelWidth}px` } as CSSProperties}
@@ -1469,7 +1459,7 @@ function Workspace({
                       <SavedQueueViews actorId={principal.id} member={active} state={consoleLocation.state} onRestore={(query) => { const restored = consoleLocation.restoreQuery(query); if (restored) setTriageSelection(new Map()); return restored; }} onMessage={setToast} />
                       <SharedQueueViews key={authorityKey} base={base} csrf={principal.csrf_token} member={active} state={consoleLocation.state} density={density} sites={[...new Set([...(active?.sites || []), ...data.assets.map((item) => item.site || "")].filter(Boolean))]} refreshKey={data.cursor} onRestore={(query, nextDensity) => { const restored = consoleLocation.restoreSharedQuery(query); if (restored) { setTriageSelection(new Map()); setDensity(nextDensity); } return restored; }} onMessage={setToast} />
                     </div>
-                    {view === "alerts" && canWrite && <BulkAlertTriage
+                    {(view === "alerts" || view === "overview") && canWrite && <BulkAlertTriage
                       key={authorityKey} rows={[...triageSelection.values()]} base={base} csrf={principal.csrf_token}
                       actorId={principal.id} authorityKey={authorityKey} onLock={setBulkLocked}
                       initialAttempt={currentJournal.attempt || undefined} storageError={currentJournal.error}
@@ -1533,22 +1523,23 @@ function Workspace({
                         />
                       </details>
                     )}
-                    <ResourceTable
+                    {hasCollection && !currentPage ? <div className="command-queue-loading" role="status">{pageLoading ? "Reading operational queue…" : "Queue records unavailable or awaiting a read. Refresh to retry."}</div> : <ResourceTable
                       kind={view === "overview" ? "alerts" : view}
                       rows={sortedRows}
                       selected={selected?.id}
                       onSelect={setSelected}
-                      selectable={view === "alerts" && canWrite}
+                      selectable={(view === "alerts" || view === "overview") && canWrite}
                       selectedRows={selectedRows}
                       selectionDisabled={busy || bulkLocked || !!currentJournal.attempt || !!currentJournal.error}
                       selectionLimit={50}
                       hasQuery={Boolean(search || filter !== "all")}
+                      emptyDetail={view === "overview" ? "No matching alert records. Review monitoring coverage and service evidence; missing telemetry does not establish a healthy estate." : undefined}
                       onToggleRow={(id) => {
                         const row = sortedRows.find((item) => item.id === id);
                         if (row && !busy && !bulkLocked) setTriageSelection((current) => toggleTriageSelection(current, row));
                       }}
                       onToggleAll={() => { if (!busy && !bulkLocked) setTriageSelection((current) => selectTriagePage(current, sortedRows)); }}
-                    />
+                    />}
                     {view === "oncall_schedules" && (
                       <OncallCalendarPanel
                         key={`${workspace}:${active?.sites?.join("|") || ""}`}
@@ -1606,7 +1597,7 @@ function Workspace({
                       </span>
                     </footer>
                   </section>
-                  {(view === "overview" || selected || selectedID) && (
+                  {(selected || selectedID) && (
                     <aside className="investigation-panel" aria-label="Investigation panel">
                       <InvestigationSplitter width={panelWidth} onChange={consoleLocation.setPanelWidth} />
                       {selected ? (
@@ -1662,17 +1653,6 @@ function Workspace({
                           <h2>{selectedProblem ? "Selected record unavailable" : selectedID ? "Loading selected record" : "Choose the next response"}</h2>
                           <p role={selectedProblem ? "alert" : undefined}>{selectedProblem || (selectedID ? "Reading the current record under your workspace and site permissions." : "Select an alert to check the source observation, assess affected services and establish response ownership.")}</p>
                           {selectedID && <button type="button" className="button subtle" onClick={() => setSelected(null)}>Close selection</button>}
-                          <div className="investigation-steps">
-                            <span>
-                              <b>01</b>Validate observation
-                            </span>
-                            <span>
-                              <b>02</b>Assess service impact
-                            </span>
-                            <span>
-                              <b>03</b>Assign response ownership
-                            </span>
-                          </div>
                           <div className="investigation-shortcuts" aria-label="Quick triage keys">
                             <span><kbd>j</kbd><kbd>k</kbd> Navigate</span>
                             <span><kbd>a</kbd> Acknowledge</span>
@@ -1687,6 +1667,7 @@ function Workspace({
                     </aside>
                   )}
                 </div>
+                </CommandCenterLayout>
               )}
               </Suspense>
             </>
@@ -1798,6 +1779,7 @@ export function ResourceTable({
   onToggleRow,
   onToggleAll,
   hasQuery = false,
+  emptyDetail,
 }: {
   kind: View;
   rows: Entity[];
@@ -1810,6 +1792,7 @@ export function ResourceTable({
   onToggleRow?: (id: string) => void;
   onToggleAll?: () => void;
   hasQuery?: boolean;
+  emptyDetail?: string;
 }) {
   if (!rows.length)
     return (
@@ -1817,9 +1800,9 @@ export function ResourceTable({
         title="No matching records"
           detail={hasQuery
             ? "No records match the current search or filters. Clear a filter or broaden the search to continue."
-            : kind === "incidents"
+            : emptyDetail || (kind === "incidents"
               ? "Create an incident from an actionable alert or record a manually detected service issue."
-              : "Adjust the filter or add approved operational records to this workspace."
+              : "Adjust the filter or add approved operational records to this workspace.")
           }
       />
     );
@@ -1868,7 +1851,7 @@ export function ResourceTable({
                     </strong>
                     <small dir={alerts ? "auto" : row.number || row.source_id ? "ltr" : "auto"} className={!alerts && (row.number || row.source_id) ? "technical-value" : undefined}>
                       {alerts
-                        ? `${row.asset_name} · ${row.service || "Unassigned service"}`
+                        ? `${row.asset_name || "Asset not recorded"} · ${row.service || "Impact unassessed"}`
                         : row.number ||
                           row.source_id ||
                           value(row, "description") ||
@@ -1876,6 +1859,7 @@ export function ResourceTable({
                     </small>
                   </span>
                 </button>
+                {alerts && <span className="cell-secondary">{String(row.origin || row.detection_clock || "Detection source not recorded")}</span>}
               </td>
               <td>
                 <span className="cell-primary" dir="auto">
@@ -1926,7 +1910,7 @@ export function ResourceTable({
                   <bdi className="technical-value" dir="ltr">{age(row.created_at)}</bdi>
                   {row.freshness === "stale" ? " · Stale source" : ""}
                 </span>
-                {alerts && <QueueDeadline row={row} />}
+                {alerts && <><span className="cell-secondary">{row.acknowledged ? "Acknowledged" : "Unacknowledged"} · {row.severity || "Severity unknown"}</span><QueueDeadline row={row} /><details className="queue-occurrence-clocks"><summary>Occurrence clocks</summary><span className="cell-secondary">First detection: {row.detected_at ? dateLabel(row.detected_at, true) : "not recorded"}</span><span className="cell-secondary">Last observation: {row.observed_at ? dateLabel(row.observed_at, true) : "not recorded"}</span><span className="cell-secondary">Updated: {dateLabel(row.updated_at, true)}</span></details></>}
               </td>
               <td>
                 <button
@@ -2061,6 +2045,7 @@ function Detail({
             "Local operational record"}
         </span>
       </div>
+      {["alerts", "incidents", "assets", "services", "connectors", "notifications"].includes(kind) && <InvestigationContext entity={entity} kind={kind} asOf={data.server_time} onOpen={onOpen} />}
       {kind === "alerts" && <RetiredConditionValidation key={entity.id} alert={entity} permitted={canConfigure && data.workspace_state === "active"} busy={busy} onAction={onAction} />}
       <dl className="detail-facts">
         <div>
@@ -2112,12 +2097,12 @@ function Detail({
           </div>
         )}
       </dl>
-      {(kind === "alerts" || kind === "incidents") && <ResponseCockpit
+      {(kind === "alerts" || kind === "incidents") && <div id="investigation-response" tabIndex={-1}><ResponseCockpit
         csrf={csrf}
         entity={entity} kind={kind} base={`/api/v1/workspaces/${data.workspace_id}`} authorityKey={authorityKey}
         refreshKey={data.cursor} actorId={actorId} editable={canWrite} busy={busy}
         onAction={onAction} onOpen={onOpen} onIncident={onIncident}
-      />}
+      /></div>}
       {kind === "inventory_candidates" && (
         <InventoryReviewPanel
           key={entity.id}
@@ -2179,12 +2164,10 @@ function Detail({
           </p>
         </div>
       )}
-      {entity.evidence && (
-        <section className="detail-section">
+      {(["alerts", "incidents", "assets", "services", "connectors", "notifications"].includes(kind) || entity.evidence) && (
+        <section id="investigation-evidence" tabIndex={-1} className="detail-section">
           <h3>Observation evidence</h3>
-          <pre className="evidence-block">
-            {JSON.stringify(entity.evidence, null, 2)}
-          </pre>
+          {entity.evidence ? <pre className="evidence-block">{JSON.stringify(entity.evidence, null, 2)}</pre> : <p className="measurement-copy">No original evidence body is available on this record. Inspect its source and authorized monitoring diagnostics.</p>}
         </section>
       )}
       {(entity.description || entity.reason || kind === "handovers") && (
@@ -2384,11 +2367,12 @@ function Detail({
         <p className="pre-wrap">{value(entity, "resolution_summary") || (value(entity, "resolution_audience") === "restricted" ? "Closure decision is restricted to authorized reviewers." : "No closure decision recorded.")}</p>
         {!!value(entity, "closed_at") && <small>Recorded <bdi className="technical-value" dir="ltr">{dateLabel(value(entity, "closed_at"), true)}</bdi></small>}
       </section>}
-      {entity.timeline && (
+      {(entity.timeline || kind === "alerts" || kind === "incidents") && (
         <section className="detail-section">
-          <h3>Response timeline</h3>
+          <h3 id="investigation-history" tabIndex={-1}>Response timeline</h3>
+          {!entity.timeline?.length && <p className="measurement-copy">No response history is available in your current scope.</p>}
           <div className="timeline">
-            {entity.timeline.map((entry, index) => (
+            {(entity.timeline || []).map((entry, index) => (
               <div key={index}>
                 <span className="timeline-dot" />
                 <span className="timeline-category">{entry.body ? "Operator note" : entry.evidence ? "Operator validation / decision" : "Recorded operational action"}</span>
@@ -2402,7 +2386,7 @@ function Detail({
           </div>
         </section>
       )}
-      <div className="detail-actions">
+      <div id="investigation-decisions" tabIndex={-1} className="detail-actions">
         {kind === "incidents" && canWrite && next && (
           <>
             <label>

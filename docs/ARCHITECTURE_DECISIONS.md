@@ -558,3 +558,20 @@ are namespaced by deployment/sensor/run (a bare UID is never a global key), and
 in-progress sessions publish periodic incremental observations rather than a
 final log. No bulk packet retention in ATLAS, no coverage claim from silence,
 no AI. No collector, adapter or correlation is implemented by this decision.
+
+## ADR-046 — bounded Command Center evidence aggregates
+
+Accepted 20 November 2026 for UI-COMMAND-008. Add optional estate aggregates,
+active incident and critical unacknowledged groups to the existing authenticated
+Command Center endpoint. Reuse asset availability state, freshness, approved
+profiles and batched check observations. Healthy requires current normal
+availability evidence, verified enabled collector binding and complete approved
+checks. Missing observations are unknown; confirmed down infrastructure is
+unavailable. Service state remains recorded context without measured SLA claims.
+Limit estate scans to 2,000 records per collection; overflow makes estate evidence
+unavailable while full SQL attention totals remain usable. Preserve positive
+metadata projections, site/workspace authorization and existing SSE/fallback
+reads. Old clients ignore additions; new clients show unknown for absent fields.
+No new endpoint/schema/store/dependency. Rollback restores the application version
+without data migration. [Plan](plans/COMMAND-CENTER-V2.md).
+

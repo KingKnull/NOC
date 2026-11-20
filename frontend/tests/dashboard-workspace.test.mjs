@@ -61,7 +61,7 @@ test("dashboard directory stays usable without attention data and delegates real
   buttons.find(button => button.props.className === "dashboard-card").props.onClick();
   buttons.find(button => button.props.className === "button").props.onClick();
   assert.deepEqual(navigated, ["overview"]); assert.equal(wallboard, true);
-  assert.match(html("dashboards", { summary: undefined }), /Custom layouts and saved widgets are not yet available/);
+  assert.match(html("dashboards", { summary: undefined }), /Saved dashboards reuse the approved scoped widget catalogue/);
 });
 
 test("freshness separates stale and unverified snapshots from a connected stream", () => {

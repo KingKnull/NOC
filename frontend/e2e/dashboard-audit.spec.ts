@@ -11,6 +11,7 @@ const artifactDir = process.env.NOC_DASHBOARD_AUDIT_DIR || "../artifacts/dashboa
 const collections = ["asset_service_links", "monitoring_templates", "inventory_candidates", "assets", "services", "alerts", "incidents", "problems", "maintenance", "runbooks", "handovers", "connectors", "notifications", "policies", "oncall_schedules", "notification_routes"];
 
 export async function dashboardFixture(page: Page) {
+  await page.addInitScript(() => localStorage.setItem("aether-atlas:theme", "dark"));
   const now = new Date().toISOString();
   const row = { id: record, kind: "alerts", version: 1, summary: "Fixture: distribution uplink requires an owner", name: "", site: "Tripoli", state: "firing", severity: "critical", priority: "", owner: "", service: "", created_at: now, updated_at: now, observed_at: "", last_seen: "", acknowledged: false, ack_deadline_at: "", delivery_state: "", ack_state: "", recipient_name: "", routing: "", evidence_status: "not_observed", next_update_at: "", commander_name: "" };
   const group = (items: unknown[] = [], total = items.length) => ({ total, items, limit: 8, more_available: total > items.length });
@@ -56,6 +57,7 @@ for (const destination of navigation) {
     await expect.poll(() => page.locator(".sidebar").evaluate(node => node.getBoundingClientRect().right)).toBeLessThanOrEqual(0);
     await page.screenshot({ path: `${artifactDir}/screens/${destination.id}-mobile.png`, fullPage: true });
     const reflow = await page.evaluate(() => ({ width: innerWidth, content: document.documentElement.scrollWidth, outside: [...document.querySelectorAll("main *")].filter(node => node.getBoundingClientRect().right > innerWidth + 1).slice(0, 8).map(node => ({ tag: node.tagName, class: node.className, right: node.getBoundingClientRect().right })) }));
+    if (destination.id === "sentinel" && reflow.content > reflow.width + 1) writeFileSync(`${artifactDir}/sentinel-reflow-debug.json`, JSON.stringify(await page.evaluate(() => [...document.querySelectorAll("main *")].filter(el => el.getBoundingClientRect().right > innerWidth).map(el => { const s=getComputedStyle(el),r=el.getBoundingClientRect(); return {tag:el.tagName,class:el.className,text:el.textContent?.slice(0,80),right:r.right,width:r.width,min:s.minWidth,max:s.maxWidth,overflow:s.overflow,parent:el.parentElement?.className}; })), null, 2));
     expect(reflow.content, JSON.stringify(reflow)).toBeLessThanOrEqual(reflow.width + 1);
     const accessibility = await new AxeBuilder({ page }).analyze();
     expect(accessibility.violations.filter(v => ["critical", "serious"].includes(v.impact || ""))).toEqual([]);
