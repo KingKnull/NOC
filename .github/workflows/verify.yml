@@ -92,7 +92,19 @@ jobs:
         run: npm --prefix frontend run test
       - name: Test backend with race detection and live PostgreSQL
         working-directory: backend
-        run: go test -race ./... -count=1 -timeout=25m
+        run: |
+          # Same reason as the vet step: annotate the failures so they are
+          # readable from the API without downloading the job log.
+          set +e
+          go test -race ./... -count=1 -timeout=25m 2>&1 | tee /tmp/gotest.log
+          code=${PIPESTATUS[0]}
+          set -e
+          if [ $code -ne 0 ]; then
+            grep -E "^(ok|FAIL|---|    ---)|^\s+\S+_test\.go:[0-9]+:" /tmp/gotest.log | head -60 | sed 's/%/%25/g; s/\r//g' | while IFS= read -r line; do
+              echo "::error title=go test::$line"
+            done
+            exit $code
+          fi
       - name: Test integration, schema, RLS and workload CLI
         run: python3 -m unittest discover -s tests/integration -v
       - name: Test browser workflows
