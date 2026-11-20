@@ -42,6 +42,7 @@ export function CreateDialog({
   const [template,setTemplate] = useState<Entity | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const [credential, setCredential] = useState("");
+  const [copiedCredential, setCopiedCredential] = useState(false);
   const [weeklyDuty, setWeeklyDuty] = useState(Boolean(dialog.values?.recurrence_json));
   const [calendarReady, setCalendarReady] = useState(false);
   const coordination = [
@@ -226,16 +227,29 @@ export function CreateDialog({
             secrets system.
           </p>
           <pre className="credential-block">{credential}</pre>
-          <button
-            type="button"
-            className="button primary"
-            onClick={() => {
-              void copyText(credential);
-            }}
-          >
-            <Icon name="copy" />
-            Copy credential
-          </button>
+          {error && (
+            <div className="form-error" role="alert">
+              {error}
+            </div>
+          )}
+          <div className="dialog-actions">
+            <button
+              type="button"
+              className="button primary"
+              onClick={() => {
+                void copyText(credential).then((ok) => {
+                  setCopiedCredential(ok);
+                  if (!ok) setError("Clipboard access failed. Select and copy the credential above.");
+                });
+              }}
+            >
+              <Icon name={copiedCredential ? "check" : "copy"} />
+              {copiedCredential ? "Copied credential" : "Copy credential"}
+            </button>
+            <button type="button" className="button" onClick={onClose}>
+              Done
+            </button>
+          </div>
         </>
       ) : (
         <form ref={formRef} onSubmit={submit} className="resource-form">

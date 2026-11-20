@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { copyText, dateLabel, request, type Collection, type Entity } from "./api";
+import { Icon } from "./icons";
 
 import { CollectorMetricExplorer } from "./MetricExplorer";
 import { MetricConditions } from "./MetricConditions";
@@ -61,6 +62,7 @@ function CollectorPanelContent({ connector, assets, base, canEngineer, canApprov
   const [telemetryResult, setTelemetry] = useState<Bound<Telemetry> | null>(null);
   const [errorResult, setError] = useState<Bound<string> | null>(null);
   const [configResult, setConfig] = useState<Bound<string> | null>(null);
+  const [copiedConfig, setCopiedConfig] = useState(false);
   const [refresh, setRefresh] = useState(0);
   const endpoint = `${base}/connectors/${connector.id}`;
   const telemetry = telemetryResult && gate.current(telemetryResult.ticket) ? telemetryResult.value : null;
@@ -118,13 +120,13 @@ function CollectorPanelContent({ connector, assets, base, canEngineer, canApprov
       </form>
     </details>}
     {active && canEngineer && <details><summary>Approved Telegraf configuration</summary><button className="button" onClick={async () => {
-      const ticket = gate.begin("configuration"); setError(null); setConfig(null);
+      const ticket = gate.begin("configuration"); setError(null); setConfig(null); setCopiedConfig(false);
       try { const result = await request<{ config: string; definition_hash: string; revision: number }>(`${endpoint}/collector-config`);
         if (!gate.current(ticket)) return;
         if (result.definition_hash !== active.definition_hash || result.revision !== active.revision || typeof result.config !== "string") throw new Error("Configuration response could not be verified. Refresh the current collector.");
         setConfig({ ticket, value: result.config });
       } catch (cause) { if (gate.current(ticket)) setError({ ticket, value: (cause as Error).message }); }
-    }}>Generate configuration</button>{config && <><pre className="evidence-block" dir="ltr">{config}</pre><div className="log-actions"><button type="button" className="button" onClick={() => { void copyText(config); }}>Copy telegraf.conf</button><button type="button" className="button" onClick={() => { const url = URL.createObjectURL(new Blob([config], { type: "application/toml" })); const link = document.createElement("a"); link.href = url; link.download = "telegraf.conf"; link.click(); URL.revokeObjectURL(url); }}>Download telegraf.conf</button></div></>}</details>}
+    }}>Generate configuration</button>{config && <><pre className="evidence-block" dir="ltr">{config}</pre><div className="log-actions"><button type="button" className="button" onClick={() => { void copyText(config).then((ok) => { if (!ok) return; setCopiedConfig(true); window.setTimeout(() => setCopiedConfig(false), 1800); }); }}><Icon name={copiedConfig ? "check" : "copy"} width="13" height="13" />{copiedConfig ? "Copied telegraf.conf" : "Copy telegraf.conf"}</button><button type="button" className="button" onClick={() => { const url = URL.createObjectURL(new Blob([config], { type: "application/toml" })); const link = document.createElement("a"); link.href = url; link.download = "telegraf.conf"; link.click(); URL.revokeObjectURL(url); }}>Download telegraf.conf</button></div></>}</details>}
     {active && canEngineer && <AdmissionCapacityPanel connector={connector} base={base} context={contextKey} wholeWorkspace={wholeWorkspace} />}
     {active && canEngineer && <CollectorReplayPanel base={base} workspace={base.split("/").at(-1) || ""} connector={connector.id} definition={active} csrf={csrf} context={contextKey} />}
     {active && <MetricConditions key={connector.id} connector={connector} base={base} actorId={actorId} authorityKey={authorityKey} csrf={csrf} canEngineer={canEngineer} canApprove={canApprove} busy={busy} onAction={onAction} onOpen={onOpen} />}

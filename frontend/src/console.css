@@ -2,6 +2,7 @@
 @import url("./tokens.css") layer(tokens);
 @import url("./fonts.css") layer(base);
 @import url("./styles.css") layer(components);
+@import url("./metric-explorer.css") layer(components);
 @import url("./network-investigation.css") layer(components);
 @import url("./log-intelligence.css") layer(components);
 @import url("./operator-exploration.css") layer(components);
