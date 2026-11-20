@@ -129,7 +129,7 @@ export function ResourceTable({
                   ? "Type / address"
                   : "Scope / context"}
             </th>
-            <th scope="col">{kind === "audit" ? "Resource" : "State"}</th>
+            <th scope="col">{kind === "audit" ? "Resource" : alerts ? "Severity / state" : "State"}</th>
             <th scope="col">{kind === "audit" ? "Recorded" : "Owner / age"}</th>
             <th scope="col"><span className="sr-only">Open record</span></th>
           </tr>
@@ -153,7 +153,7 @@ export function ResourceTable({
                     </strong>
                     <small dir={alerts ? "auto" : row.number || row.source_id ? "ltr" : "auto"} className={!alerts && (row.number || row.source_id) ? "technical-value" : undefined}>
                       {alerts
-                        ? `${row.asset_name || "Asset not recorded"} · ${row.service || "Impact unassessed"}`
+                        ? row.asset_name || "Asset not recorded"
                         : row.number ||
                           row.source_id ||
                           value(row, "description") ||
@@ -169,10 +169,10 @@ export function ResourceTable({
                     ? value(row, "actor")
                     : kind === "assets"
                       ? row.type
-                      : row.site || row.service || row.incoming || "Workspace"}
+                      : alerts ? row.service || "Service not recorded" : row.site || row.service || row.incoming || "Workspace"}
                 </span>
                 <span className="cell-secondary">
-                  {kind === "assets"
+                  {alerts ? `${row.site || "Workspace"} · Business impact unassessed` : kind === "assets"
                     ? row.ip ? <bdi className="technical-value" dir="ltr">{row.ip}</bdi> : "No address"
                     : kind === "maintenance"
                       ? <bdi className="technical-value" dir="ltr">{dateLabel(row.starts_at)} → <bdi className="technical-value" dir="ltr">{dateLabel(row.ends_at)}</bdi></bdi>
@@ -188,6 +188,8 @@ export function ResourceTable({
                   <code className="resource-id" title={value(row, "resource_id")} aria-label={value(row, "resource_id")}>
                     {value(row, "resource_id").slice(0, 12)}
                   </code>
+                ) : alerts ? (
+                  <><Badge text={row.severity || "Severity unknown"} tone={row.severity === "critical" ? "critical" : ["major", "high", "warning"].includes(row.severity || "") ? "warning" : row.severity === "info" ? "info" : "unknown"} /><span className="cell-secondary">{row.routing === "maintenance_suppressed" ? "Maintenance" : stateLabel(row)}</span></>
                 ) : (
                   <Badge
                     text={
@@ -212,7 +214,7 @@ export function ResourceTable({
                   <bdi className="technical-value" dir="ltr">{age(row.created_at)}</bdi>
                   {row.freshness === "stale" ? " · Stale source" : ""}
                 </span>
-                {alerts && <><span className="cell-secondary">{row.acknowledged ? "Acknowledged" : "Unacknowledged"} · {row.severity || "Severity unknown"}</span><QueueDeadline row={row} /><details className="queue-occurrence-clocks"><summary>Occurrence clocks</summary><span className="cell-secondary">First detection: {row.detected_at ? dateLabel(row.detected_at, true) : "not recorded"}</span><span className="cell-secondary">Last observation: {row.observed_at ? dateLabel(row.observed_at, true) : "not recorded"}</span><span className="cell-secondary">Updated: {dateLabel(row.updated_at, true)}</span></details></>}
+                {alerts && <><span className="cell-secondary">{row.acknowledged ? "Acknowledged" : "Unacknowledged"}</span><span className="cell-secondary">First occurrence: {row.detected_at ? dateLabel(row.detected_at, true) : "Not recorded"}</span><QueueDeadline row={row} /><details className="queue-occurrence-clocks"><summary>Observation clocks</summary><span className="cell-secondary">Last observation: {row.observed_at ? dateLabel(row.observed_at, true) : "not recorded"}</span><span className="cell-secondary">Updated: {dateLabel(row.updated_at, true)}</span></details></>}
               </td>
               <td>
                 <button

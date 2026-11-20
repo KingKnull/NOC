@@ -37,7 +37,7 @@ for (const theme of ["dark", "light"]) for (const scale of [1, 2]) for (const [w
     const center = page.getByRole("region", { name: "Operational command center", exact: true });
     await expect(center).toHaveAttribute("aria-busy", "true");
     await expect(center.getByRole("heading", { name: "Actionable alert queue" })).toBeVisible();
-    await expect(center.locator(".command-counter strong")).toHaveText(Array(8).fill("—"));
+    await expect(center.locator(".command-counter strong")).toHaveText(Array(6).fill("—"));
     await expect(center).not.toContainText("No active fault records");
     await expect(center.locator(".command-signal")).toHaveCount(4);
     await page.evaluate(() => document.fonts.ready);
@@ -47,7 +47,7 @@ for (const theme of ["dark", "light"]) for (const scale of [1, 2]) for (const [w
     release();
     await expect(center).toHaveAttribute("aria-busy", "false");
     await expect(center.getByRole("heading", { name: "Actionable alert queue" })).toBeVisible();
-    await expect(center.locator(".command-counter strong")).toHaveText([...Array(6).fill("—"), "0", "0"]);
+    await expect(center.locator(".command-counter strong")).toHaveText(Array(6).fill("—"));
     await page.waitForTimeout(250);
     const measurement = await page.evaluate(() => {
       const shifts = (window as Window & { commandLoadingShifts: { value: number; sources: string[] }[] }).commandLoadingShifts;
@@ -84,7 +84,7 @@ test("command summary access failure clears prior records and keeps an explicit 
   await page.getByRole("button", { name: "Refresh", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Operational priorities unavailable" })).toBeVisible();
   await expect(center).not.toContainText(row.summary);
-  await expect(center.locator(".command-counter strong")).toHaveText(Array(8).fill("—"));
+  await expect(center.locator(".command-counter strong")).toHaveText(Array(6).fill("—"));
   await expect(center).toHaveAttribute("aria-busy", "false");
   permitted = true;
   await page.getByRole("button", { name: "Retry priorities", exact: true }).click();

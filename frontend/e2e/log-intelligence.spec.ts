@@ -58,9 +58,9 @@ async function installation(page: Page, role = "lead") {
 test("log explorer executes scoped queries, escapes events and handles original revocation", async ({ page }) => {
   const calls = await installation(page);
   await page.getByRole("button", { name: "Log explorer", exact: true }).click();
-  await expect(page.getByText("1 matching events · 5 ms · query complete")).toBeVisible();
+  await expect(page.getByText("1 events · 5 ms · Page 1 of 1")).toBeVisible();
   await expect(page.locator('.log-events-table td[data-field="message"] .log-message-button')).toHaveCSS("font-family", /JetBrains Mono/);
-  await expect(page.locator('.log-events-table td[data-field="message"] .log-message-button')).toHaveCSS("font-size", "12px");
+  await expect(page.locator('.log-events-table td[data-field="message"] .log-message-button')).toHaveCSS("font-size", "13px");
   for (const theme of ["dark", "light"]) {
     if (theme === "light") await accountAction(page, /Switch theme/);
     for (const [width, height] of [[1366,768], [1920,1080], [2560,1440]]) {
@@ -74,7 +74,7 @@ test("log explorer executes scoped queries, escapes events and handles original 
   calls.length = 0; // The default explorer query has already completed.
   await page.getByLabel("AETHER query", { exact: true }).fill("application:sshd");
   await page.getByRole("button", { name: "Filter hostname: linux01", exact: true }).click();
-  await expect(page.getByText("1 matching events · 5 ms · query complete")).toBeVisible();
+  await expect(page.getByText("1 events · 5 ms · Page 1 of 1")).toBeVisible();
   const search = calls.find((call) => call.path.includes("/logs/search?"));
   expect(new URL(`https://fixture${search?.path}`).searchParams.get("q")).toBe('(application:sshd) AND hostname:"linux01"');
   await page.getByRole("button", { name: event.message, exact: true }).click();
@@ -92,7 +92,7 @@ test("log explorer executes scoped queries, escapes events and handles original 
   expect(new URL(`https://fixture${applied.path}`).searchParams.get("q")).toBe("application:sshd");
   expect(new URL(`https://fixture${applied.path}`).searchParams.get("saved_search_id")).toBe("saved-one");
   await page.getByLabel("AETHER query", { exact: true }).fill("severity:warning");
-  await page.getByRole("button", { name: "Search stored logs" }).click();
+  await page.getByRole("button", { name: "Search" }).click();
   await expect.poll(() => calls.filter((call) => call.path.includes("/logs/search?")).length).toBe(3);
   expect(new URL(`https://fixture${calls.filter((call) => call.path.includes("/logs/search?")).at(-1)!.path}`).searchParams.has("saved_search_id")).toBe(false);
 });
@@ -101,7 +101,7 @@ test("automatic explorer updates slide relative windows and pause for historical
   await page.clock.install();
   const calls = await installation(page);
   await page.getByRole("button", { name: "Log explorer", exact: true }).click();
-  await expect(page.getByText("1 matching events · 5 ms · query complete")).toBeVisible();
+  await expect(page.getByText("1 events · 5 ms · Page 1 of 1")).toBeVisible();
   const before = calls.filter(c => c.path.includes('/logs/search?')).at(-1)!;
   await page.clock.runFor(10_100);
   await expect.poll(() => calls.filter(c => c.path.includes('/logs/search?')).length).toBe(2);
@@ -166,7 +166,7 @@ test("log keyboard query replacement restores a visible control while new result
   await page.route("**/logs/search?*", async route => { await pending; await route.fulfill({ json: { events: [], count: 0, count_exact: true, complete: true, as_of: event.received_timestamp, duration_ms: 5 } }); });
   const query = page.getByLabel("AETHER query", { exact: true });
   await query.fill("severity:debug");
-  await page.getByRole("button", { name: "Search stored logs", exact: true }).click();
+  await page.getByRole("button", { name: "Search", exact: true }).click();
   await expect(page.getByRole("complementary", { name: "Log event details" })).toHaveCount(0);
   await expect(query).toBeFocused();
   release();
@@ -176,7 +176,7 @@ test("background updates keep log rows and edited controls mounted without page 
   await page.clock.install();
   await installation(page);
   await page.getByRole('button', { name: 'Log explorer', exact: true }).click();
-  await expect(page.getByText('1 matching events · 5 ms · query complete')).toBeVisible();
+  await expect(page.getByText('1 events · 5 ms · Page 1 of 1')).toBeVisible();
   await page.clock.resume();
   await page.getByLabel('AETHER query', { exact: true }).fill('unsent draft');
   let release!: () => void;
@@ -224,7 +224,7 @@ test("source credentials are transient and rule activation follows historical te
 test("selected event evidence links to the current incident version and preserves custody", async ({ page }) => {
   const calls = await installation(page);
   await page.getByRole("button", { name: "Log explorer", exact: true }).click();
-  await page.getByRole("button", { name: "Search stored logs" }).click();
+  await page.getByRole("button", { name: "Search" }).click();
   await page.getByLabel(`Select event ${eventID}`).check();
   await page.getByRole("button", { name: "Link or preserve evidence" }).click();
   await page.getByLabel("Incident ID", { exact: true }).fill(incidentID);
@@ -261,7 +261,7 @@ test("viewer permissions and responsive dashboard preserve accessible controls",
   await page.getByRole("button", { name: "Sources", exact: true }).click();
   await expect(page.getByRole("button", { name: "Save source draft" })).toHaveCount(0);
   await page.getByRole("button", { name: "Log explorer", exact: true }).click();
-  await page.getByRole("button", { name: "Search stored logs" }).click();
+  await page.getByRole("button", { name: "Search" }).click();
   await expect(page.getByRole("button", { name: /Export this page/ })).toHaveCount(0);
   await page.getByRole("button", { name: event.message, exact: true }).click();
   await expect(page.getByRole("button", { name: "Load authorized original" })).toHaveCount(0);
@@ -270,11 +270,11 @@ test("viewer permissions and responsive dashboard preserve accessible controls",
 test("storage errors remain visible and failed searches cannot expose retained results", async ({ page }) => {
   await installation(page);
   await page.getByRole("button", { name: "Log explorer", exact: true }).click();
-  await page.getByRole("button", { name: "Search stored logs" }).click();
+  await page.getByRole("button", { name: "Search" }).click();
   await expect(page.getByRole("button", { name: event.message, exact: true })).toBeVisible();
   await page.route("**/logs/search?**", (route) => route.fulfill({ status: 503, json: { message: "Log store is unavailable." } }));
   await page.getByLabel("AETHER query", { exact: true }).fill("severity:critical");
-  await page.getByRole("button", { name: "Search stored logs" }).click();
+  await page.getByRole("button", { name: "Search" }).click();
   await expect(page.getByRole("alert")).toHaveText("Log store is unavailable.");
   await expect(page.getByRole("button", { name: event.message, exact: true })).toHaveCount(0);
 });
@@ -284,7 +284,7 @@ test("recent searches replay their retained query and interval under current sco
   await page.getByRole("button", { name: "Saved searches", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Recent searches" })).toBeVisible();
   await page.getByRole("button", { name: "Replay query and interval" }).click();
-  await expect(page.getByText("1 matching events · 5 ms · query complete")).toBeVisible();
+  await expect(page.getByText("1 events · 5 ms · Page 1 of 1")).toBeVisible();
   const replay = calls.filter((call) => call.path.includes("/logs/search?")).at(-1)!;
   const params = new URL(`https://fixture${replay.path}`).searchParams;
   expect(params.get("q")).toBe("severity:error");
@@ -315,14 +315,14 @@ test("surrounding events keep the main query and freeze opens real evidence acqu
   await expect(page.getByRole("button", { name: event.message, exact: true })).toBeVisible();
   const original = calls.filter(c => c.path.includes("/logs/search?")).at(-1)!.path;
   await page.getByRole("button", { name: event.message, exact: true }).click();
-  await page.getByRole("button", { name: "View Surrounding Events · ±5s" }).click();
+  await page.getByRole("button", { name: "View surrounding events · ±5s" }).click();
   await expect(page.getByRole("heading", { name: "Surrounding host events · ±5 seconds" })).toBeVisible();
   const pivot = new URL(calls.filter(c => c.path.includes("/logs/search?")).at(-1)!.path, "http://fixture");
   expect(Date.parse(pivot.searchParams.get("to")!) - Date.parse(pivot.searchParams.get("from")!)).toBe(10001);
   expect(pivot.searchParams.get("q")).toContain('source_id:');
   await page.getByRole("button", { name: "Close event detail" }).click();
   expect(calls.filter(c => c.path.includes("/logs/search?"))[0].path).toBe(original);
-  await page.getByRole("button", { name: "Freeze & Pin to Investigation" }).click();
+  await page.getByRole("button", { name: "Freeze and pin to investigation" }).click();
   await expect(page.getByRole("heading", { name: "Investigation timeline" })).toBeVisible();
   await expect(page.getByText(/Frozen 1 event references/)).toBeVisible();
   expect(calls.filter(c => c.path.endsWith("/logs/evidence") && c.method === "POST")).toHaveLength(0);
@@ -339,7 +339,7 @@ test("surrounding events keep the main query and freeze opens real evidence acqu
 test("empty results offer actual source, storage and saved query pivots", async ({ page }) => {
   await installation(page);
   await page.route("**/logs/search?**", r => r.fulfill({ json: { events: [], count: 0, count_exact: true, complete: true, as_of: event.received_timestamp, duration_ms: 1 } }));
-  await page.getByRole("button", { name: "Search stored logs" }).click();
+  await page.getByRole("button", { name: "Search" }).click();
   await expect(page.getByRole("heading", { name: "Find your next signal" })).toBeVisible();
   await expect(page.locator(".log-start").getByText("fixture-victorialogs · asynchronous")).toBeVisible();
   await expect(page.locator(".log-start").getByRole("button", { name: /Authentication failures/ })).toBeVisible();
@@ -364,7 +364,7 @@ test("live snapshot freeze retains streamed IDs rather than an earlier stored pa
     source.dispatchEvent(new MessageEvent('snapshot', { data: JSON.stringify({ events: [{ ...event, event_id: streamedID, message: 'Streamed fixture event' }], as_of: event.received_timestamp, complete: true, overflow: false, limit: 100, query: { q: '', hours: 24, case_sensitive: false } }) }));
   }, { event, streamedID });
   await expect(page.getByRole("button", { name: "Streamed fixture event", exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Freeze & Pin to Investigation" }).click();
+  await page.getByRole("button", { name: "Freeze and pin to investigation" }).click();
   await page.getByLabel("Incident ID", { exact: true }).fill(incidentID);
   await page.getByRole("button", { name: "Read timeline", exact: true }).click();
   await page.getByLabel("Investigation reason", { exact: true }).fill("Freeze streamed evidence");
@@ -387,7 +387,7 @@ test("query-bound patterns render fixed templates, measured rarity and severity 
     return r.fulfill({ json: { items: [{ id: "a".repeat(64), template: "Failed password for <*> from <*> port <*> ssh2", application: "sshd", count: 1, rarity_bits: 0, event_ids: [eventID], timeline: Array(24).fill(0).map((_,i) => i === 23 ? 1 : 0) }], examined: 1, complete: true, as_of: p.get("as_of"), method: "fixed_lexical_fingerprint_v1", query: { q: p.get("q"), from: p.get("from"), to: p.get("to"), as_of: p.get("as_of"), case_sensitive: false } } });
   });
   await page.getByRole("combobox", { name: "Time range", exact: true }).selectOption("1");
-  await page.getByRole("button", { name: "Search stored logs" }).click();
+  await page.getByRole("button", { name: "Search" }).click();
   await expect(page.locator(".histogram-legend").getByText("Error", { exact: true })).toBeVisible();
   await page.getByLabel("Patterns", { exact: true }).check();
   await expect(page.getByRole("heading", { name: "Structural patterns" })).toBeVisible();
@@ -396,7 +396,7 @@ test("query-bound patterns render fixed templates, measured rarity and severity 
   await page.screenshot({ path: `${process.env.NOC_LOG_BROWSER_ARTIFACT_DIR || "../artifacts/verification"}/log-patterns-desktop.png`, fullPage: true });
 });
 
-test("plain newest pages disclose unknown fields and keep pagination above the bounded table", async ({ page }) => {
+test("plain newest pages disclose unknown fields and keep pagination below the bounded table", async ({ page }) => {
   const calls = await installation(page);
   const now = new Date(), asOf = now.toISOString();
   const plain = Array.from({ length: 100 }, (_, index) => ({ ...event,
@@ -413,22 +413,22 @@ test("plain newest pages disclose unknown fields and keep pagination above the b
       count: 2501, count_exact: true, complete: false, next_cursor: params.has("cursor") ? "fixture-page-three" : "fixture-page-two", as_of: asOf, duration_ms: 1 } });
   });
   await page.getByLabel("Auto refresh · 10 seconds").uncheck();
-  await page.getByRole("button", { name: "Search stored logs", exact: true }).click();
-  await expect(page.getByText(/Page 1 · 100 events shown · 2,501 matching events in the selected window/)).toBeVisible();
-  await expect(page.getByText(/100 with Unknown severity · 100 unparsed · 0 failed parses/)).toBeVisible();
-  await expect(page.locator("td[data-field=hostname]").first()).toContainText("—");
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await expect(page.getByText(/2,501 events · 1 ms · Page 1 of 26/)).toBeVisible();
+  await expect(page.getByText(/100 with unknown severity · 100 unparsed · 0 failed parses/)).toBeVisible();
+  await expect(page.locator("td[data-field=hostname]").first()).toContainText("SSH logs");
   await expect(page.locator("td[data-field=severity]").first().locator("[title]")).toHaveAttribute("title", /retained as plain text/);
   await page.screenshot({ path: `${process.env.NOC_LOG_BROWSER_ARTIFACT_DIR || "../artifacts/verification"}/unknown-page-desktop.png`, fullPage: true });
   const next = page.getByRole("button", { name: "Next page", exact: true });
-  expect((await next.boundingBox())!.y).toBeLessThan((await page.locator(".log-events-table").boundingBox())!.y);
+  expect((await next.boundingBox())!.y).toBeGreaterThan((await page.locator(".log-table-scroll").boundingBox())!.y + (await page.locator(".log-table-scroll").boundingBox())!.height);
   await expect(page.getByRole("button", { name: "Previous page", exact: true })).toBeDisabled();
   await next.click();
-  await expect(page.getByText(/Page 2 · 1 event shown/)).toBeVisible();
+  await expect(page.getByText(/2,501 events · 1 ms · Page 2 of 26/)).toBeVisible();
   const nextQuery = new URL(calls.filter(call => call.path.includes("/logs/search?")).at(-1)!.path, "http://fixture").searchParams;
   expect(nextQuery.get("cursor")).toBe("fixture-page-two");
   expect(nextQuery.get("as_of")).toBe(asOf);
   await page.getByRole("button", { name: "Previous page", exact: true }).click();
-  await expect(page.getByText(/Page 1 · 100 events shown/)).toBeVisible();
+  await expect(page.getByText(/2,501 events · 1 ms · Page 1 of 26/)).toBeVisible();
   const previousQuery = new URL(calls.filter(call => call.path.includes("/logs/search?")).at(-1)!.path, "http://fixture").searchParams;
   expect(previousQuery.has("cursor")).toBe(false);
   expect(previousQuery.get("as_of")).toBe(asOf);
@@ -457,13 +457,14 @@ test("31-day history and oldest ordering reveal older structured records without
   await page.getByLabel("Auto refresh · 10 seconds").uncheck();
   await page.getByRole("combobox", { name: "Time range", exact: true }).selectOption("744");
   await page.getByRole("combobox", { name: "Order", exact: true }).selectOption("true");
-  await page.getByRole("button", { name: "Search stored logs", exact: true }).click();
+  await page.getByRole("button", { name: "Search", exact: true }).click();
   await expect(page.getByRole("button", { name: historical.message, exact: true })).toBeVisible();
-  await expect(page.getByText(/205,513 matching events in the selected window · Oldest first/)).toBeVisible();
-  await expect(page.getByText(/1 with Unknown severity · 0 unparsed · 0 failed parses/)).toBeVisible();
+  await expect(page.getByText(/205,513 events · 1 ms · Page 1 of 2,056/)).toBeVisible();
+  await expect(page.getByText(/1 with unknown severity · 0 unparsed · 0 failed parses/)).toBeVisible();
   const query = new URL(calls.filter(call => call.path.includes("/logs/search?")).at(-1)!.path, "http://fixture").searchParams;
   expect(Date.parse(query.get("to")!) - Date.parse(query.get("from")!)).toBe(31 * 86400000);
   expect(query.get("ascending")).toBe("true");
+  await page.locator(".log-result-scope summary").click();
   await expect(page.getByText(/Event-time window:/)).toContainText("UTC");
   await page.getByRole("button", { name: historical.message, exact: true }).click();
   await expect(page.getByText("Severity unavailable: parsing succeeded, but this record supplied no supported severity.")).toBeVisible();
@@ -472,16 +473,18 @@ test("31-day history and oldest ordering reveal older structured records without
 
 test("unknown and unparsed pivots are removable current-query filters and access errors clear the old page", async ({ page }) => {
   const calls = await installation(page);
+  await page.route("**/logs/search?**", route => route.fulfill({ json: { events: [{ ...event, severity: "unknown", parse_status: "unparsed" }], count: 1, count_exact: true, complete: true, as_of: event.received_timestamp, duration_ms: 5 } }));
+  await page.getByRole("button", { name: "Search", exact: true }).click();
   await page.getByLabel("Auto refresh · 10 seconds").uncheck();
   await page.getByLabel("AETHER query", { exact: true }).fill("application:sshd");
-  await page.getByRole("button", { name: "Filter Unknown severity", exact: true }).click();
+  await page.getByRole("button", { name: "Filter unknown severity", exact: true }).click();
   await expect.poll(() => calls.filter(call => call.path.includes("/logs/search?")).length).toBeGreaterThan(1);
   const unknown = new URL(calls.filter(call => call.path.includes("/logs/search?")).at(-1)!.path, "http://fixture").searchParams;
   expect(unknown.get("q")).toBe('(application:sshd) AND severity:"unknown"');
   await page.getByRole("button", { name: "Filter unparsed events", exact: true }).click();
   await expect.poll(() => new URL(calls.filter(call => call.path.includes("/logs/search?")).at(-1)!.path, "http://fixture").searchParams.get("q")).toBe('(application:sshd) AND severity:"unknown" AND parse_status:"unparsed"');
   await page.route("**/logs/search?**", route => route.fulfill({ status: 403, json: { message: "Fixture current-site access revoked" } }));
-  await page.getByRole("button", { name: "Search stored logs", exact: true }).click();
+  await page.getByRole("button", { name: "Search", exact: true }).click();
   await expect(page.getByRole("alert").filter({ hasText: "Fixture current-site access revoked" })).toBeVisible();
   await expect(page.getByRole("button", { name: event.message, exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Next page", exact: true })).toHaveCount(0);

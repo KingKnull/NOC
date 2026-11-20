@@ -7,7 +7,7 @@ export function InvestigationContext({ entity, kind, asOf, onOpen }: { entity: E
   const observation = entity.observed_at || entity.last_seen;
   const future = Date.parse(observation || "") > Date.parse(asOf) + 60_000;
   const recorded = Number.isFinite(Date.parse(observation || ""));
-  return <section className="investigation-context" aria-label="Investigation context">
+  return <section id="investigation-context" tabIndex={-1} className="investigation-context" aria-label="Investigation context">
     <header><h3>{kind === "alerts" ? "Review the original observation" : kind === "incidents" ? "Assess the coordinated response" : kind === "assets" ? "Validate infrastructure evidence" : "Review operational evidence"}</h3><span>{entity.origin === "coverage" || entity.origin === "metric_coverage" ? "Monitoring failure" : entity.signal_kind === "security" ? "Security finding" : entity.signal_kind === "performance" ? "Performance condition" : "Recorded context"}</span></header>
     <dl><div><dt>Detection source</dt><dd>{String(entity.origin || entity.kind || entity.detection_clock || "Not recorded")}{entity.connector_id && <> · <button type="button" className="command-text-link" onClick={() => onOpen("connectors", entity.connector_id!)}>Inspect collector</button></>}</dd></div>
       <div><dt>Observation freshness</dt><dd>{future ? "Future source clock · validate evidence" : recorded ? dateLabel(observation, true) : "No valid observation recorded"}</dd></div>

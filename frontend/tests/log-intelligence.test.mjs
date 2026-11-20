@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { loadUI } from "./support/load-ui.mjs";
 
-const { rollingLogSearch, buildLogQuery, logSearchSummary, logPageSummary, logPageQuality, logSeverityExplanation, LogFieldAvailability, logOriginalBytes, logResponseValid, LogDashboard, LogEventTable, createElement, renderToStaticMarkup } = await loadUI("export { rollingLogSearch, buildLogQuery, logSearchSummary, logPageSummary, logOriginalBytes, logResponseValid, LogDashboard, LogEventTable } from './src/LogIntelligence'; export { logPageQuality, logSeverityExplanation, LogFieldAvailability } from './src/LogExplorerTools';");
+const { rollingLogSearch, buildLogQuery, logSearchSummary, logPageSummary, logResultSummary, logResultPageLabel, logPageQuality, logSeverityExplanation, LogFieldAvailability, logOriginalBytes, logResponseValid, LogDashboard, LogEventTable, createElement, renderToStaticMarkup } = await loadUI("export { rollingLogSearch, buildLogQuery, logSearchSummary, logPageSummary, logResultSummary, logResultPageLabel, logOriginalBytes, logResponseValid, LogDashboard, LogEventTable } from './src/LogIntelligence'; export { logPageQuality, logSeverityExplanation, LogFieldAvailability } from './src/LogExplorerTools';");
 
 test("automatic queries slide the applied interval and release snapshot cursors without changing the applied filter", () => {
   const params = new URLSearchParams(rollingLogSearch('q=application%3Asshd&cursor=old&as_of=old&limit=100&case_sensitive=true', 1, new Date('2026-11-15T10:00:00Z')));
@@ -40,10 +40,10 @@ test("unknown severity and parse outcomes remain independently counted and expla
   assert.match(logSeverityExplanation(rows[0]), /retained as plain text/);
   assert.match(logSeverityExplanation(rows[3]), /parsing failed.*remains searchable/);
   const html = renderToStaticMarkup(createElement(LogFieldAvailability, { events: rows, onFilter() {} }));
-  assert.match(html, /3 with Unknown severity · 2 unparsed · 1 failed parses/);
+  assert.match(html, /3 with unknown severity · 2 unparsed · 1 failed parses/);
   assert.match(html, /displayed events, not installation totals/);
   assert.match(html, /does not mean parsing failed or the event is harmless/);
-  assert.match(html, /Filter Unknown severity/);
+  assert.match(html, /Filter unknown severity/);
   assert.match(html, /Filter unparsed events/);
 });
 
@@ -74,4 +74,20 @@ test("dashboard displays actual data while unavailable storage and source counte
   assert.match(html, /Unavailable/);
   assert.match(html, /Storage health is unavailable/);
   assert.doesNotMatch(html, /All systems healthy|Simulated|99\.9/);
+});
+
+
+test("compact result summaries preserve exact page totals and unknown or incomplete outcomes", () => {
+  const result = { events: [], count: 155310, count_exact: true, complete: false, next_cursor: "next", duration_ms: 541 };
+  assert.equal(logResultSummary(result, "limit=100", 1), "155,310 events · 541 ms · Page 1 of 1,554");
+  assert.equal(logResultPageLabel({ count: 0, count_exact: true }, "limit=100", 1), "Page 1 of 1");
+  assert.match(logResultSummary({ ...result, count_exact: false, next_cursor: undefined }, "limit=100", 2), /total not measured.*Page 2 · total unknown · incomplete result/);
+});
+
+test("field success chip requires observed parsed events and never claims success for empty or unavailable parsing", () => {
+  const render = events => renderToStaticMarkup(createElement(LogFieldAvailability, { events, onFilter() {} }));
+  assert.match(render([{ severity: "info", parse_status: "parsed" }]), /✓ All events parsed/);
+  assert.doesNotMatch(render([]), /All events parsed/);
+  assert.doesNotMatch(render([{ severity: "info" }]), /All events parsed/);
+  assert.match(render([{ severity: "unknown", parse_status: "parsed" }]), /Field availability/);
 });

@@ -45,6 +45,7 @@ for(const [width,height] of [[1600,1000],[1920,1080],[390,844],[320,900]])test(`
 });
 test('existing queue search sorting pagination and evidence pivots work inside the center',async({page})=>{
  const state=await fixture(page);await page.goto(`/?workspace=${ws}&view=overview`);
+ await page.getByText('Saved views & queue preferences',{exact:true}).click();
  await page.getByLabel('Search operational records',{exact:true}).fill('uplink');await page.getByLabel('Sort records',{exact:true}).selectOption('deadline');
  await expect.poll(()=>state.queries.at(-1)?.searchParams.get('q')).toBe('uplink');await expect.poll(()=>state.queries.at(-1)?.searchParams.get('sort')).toBe('deadline');
  await page.getByRole('button',{name:'Next',exact:true}).click();await expect(page).toHaveURL(/cursor=q1.fixture/);
@@ -57,14 +58,14 @@ test('existing queue search sorting pagination and evidence pivots work inside t
 test('foreign or failed summary clears estate and response metadata while authorized queue remains usable',async({page})=>{
  const state=await fixture(page);await page.goto(`/?workspace=${ws}&view=overview`);await expect(page.locator('.command-counters')).toContainText('50%');
  state.summary.workspace_id=id(999);await page.getByRole('button',{name:'Refresh',exact:true}).click();
- await expect(page.getByText('Operational priorities unavailable',{exact:true})).toBeVisible();await expect(page.locator('.command-counters strong')).toHaveText(Array(8).fill('—'));await expect(page.locator('.command-estate-row')).toHaveCount(0);
+ await expect(page.getByText('Operational priorities unavailable',{exact:true})).toBeVisible();await expect(page.locator('.command-counters strong')).toHaveText(Array(6).fill('—'));await expect(page.locator('.command-estate-row')).toHaveCount(0);
  await expect(page.getByRole('table',{name:'Alert queue',exact:true})).toBeVisible();
 });
 test('SSE invalidation refreshes the same summary and marks stale snapshots explicitly',async({page})=>{
  const state=await fixture(page);await page.goto(`/?workspace=${ws}&view=overview`);await expect(page.locator('.command-counters')).toContainText('50%');
  state.summary.as_of=new Date(Date.now()-180000).toISOString();state.summary.groups.critical_unacknowledged.total=2;
  await page.evaluate(()=>{const sources=(window as any).commandStreams;sources.at(-1).emit('change');});
- await expect(page.getByText('Snapshot is stale',{exact:true})).toBeVisible();await expect(page.locator('.command-counter').last().locator('strong')).toHaveText('2');
+ await expect(page.getByText('Snapshot is stale',{exact:true})).toBeVisible();await expect(page.locator('.command-queue-context .critical b')).toHaveText('2');
 });
 test('viewer retains evidence controls and has no bulk response controls',async({page})=>{
  await fixture(page,'viewer');await page.goto(`/?workspace=${ws}&view=overview`);await expect(page.getByRole('table',{name:'Alert queue',exact:true})).toBeVisible();await expect(page.getByRole('checkbox',{name:/Select/})).toHaveCount(0);await expect(page.getByRole('button',{name:/Apply bulk|Acknowledge selected/})).toHaveCount(0);

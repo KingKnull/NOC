@@ -2,6 +2,7 @@ import { lazy, useEffect, useState } from "react";
 import { copyText, dateLabel, value, type Collection, type Entity, type Snapshot } from "./api";
 import { Icon } from "./icons";
 import { InvestigationContext } from "./InvestigationContext";
+import { InvestigationActions } from "./InvestigationActions";
 import type { View } from "./navigation";
 import { OncallReplacementPanel } from "./OncallReplacementPanel";
 import type { GroupReview } from "./ProblemManagementPanel";
@@ -91,6 +92,7 @@ export function InvestigationDetail({
           <Icon name="close" />
         </button>
       </header>
+      <InvestigationActions kind={kind} writable={canWrite} />
       <div className="detail-tags">
         <Badge
           text={entity.severity || entity.priority || kind}

@@ -1,0 +1,86 @@
+/* Bounded log explorer refinement; shared console and operational contracts stay intact. */
+.log-shell .workspace-main { min-width: 0; }
+.log-shell .page-heading { margin-block-end: 16px; }
+.log-shell .page-heading .eyebrow { text-transform: none; letter-spacing: normal; }
+.log-shell .mode-tab-strip { margin-block-end: 16px; }
+.log-operator-status, .log-update-controls { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; min-width: 0; }
+.log-operator-status { margin-inline-start: auto; padding: 6px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-deep); }
+.log-operator-status .connection-state { white-space: nowrap; color: var(--muted-fg); }
+.log-operator-status .connection-state .status-dot { background: currentColor; box-shadow: none; }
+.log-operator-status .operator-clock { padding: 4px 0; border: 0; background: transparent; }
+.log-operator-status .oncall-status { padding: 0; border: 0; background: transparent; }
+.log-update-controls .log-checkbox { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; color: var(--muted-fg); }
+.log-update-controls input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; margin: 0; min-height: 16px; }
+.log-update-controls .log-runtime-status:empty { display: none; }
+.log-intelligence { gap: 16px; }
+.log-intelligence :is(.log-card, .log-record, .log-query-workbench, .log-event-drawer, .log-secret, .log-breakdown, .log-start, .log-query-histogram, .log-field-browser, .log-patterns) { border-radius: 8px; padding: 24px; }
+.log-intelligence .log-subnavigation { gap: 16px; }
+.log-intelligence .log-query-workbench { border-top: 1px solid var(--border); gap: 16px; }
+.log-intelligence .log-query-editor { border-radius: 8px; }
+.log-intelligence .log-query-actions { gap: 16px; }
+.log-intelligence :is(.button.secondary, .button.subtle) { background: transparent; color: var(--subtle); border: 1px solid var(--border); box-shadow: none; }
+.log-intelligence :is(.button.secondary, .button.subtle):hover:not(:disabled) { color: var(--text); border-color: var(--border-strong); background: var(--surface-hover); }
+.log-intelligence .log-tabs button { color: var(--muted-fg); }
+.log-intelligence .log-tabs button.active { color: var(--accent); }
+.log-intelligence .log-tabs button:hover { background: var(--surface-hover); }
+.log-shell :is(button, input, select, textarea, summary, [tabindex]):focus-visible { outline: 2px solid var(--subtle); outline-offset: 3px; }
+.log-intelligence :is(button, input, select, textarea, summary, [tabindex]):focus-visible { outline: 2px solid var(--subtle); outline-offset: 3px; }
+.log-intelligence .log-query-editor:focus-within { outline: 2px solid var(--subtle); outline-offset: 3px; border-color: var(--border-strong); }
+.log-intelligence .log-query-editor textarea:focus-visible { outline: none; }
+.log-intelligence .query-string, .log-intelligence .query-operator { color: var(--subtle); }
+.log-intelligence .log-facet-pills button, .log-intelligence .log-field-list button[aria-pressed=true] { color: var(--text); }
+.log-intelligence .log-facet-pills button:hover, .log-intelligence .field-value-pivot:hover:not(:disabled) { background: var(--surface-hover); }
+.log-intelligence .field-value-bar { background: color-mix(in srgb, var(--subtle) 7%, transparent); }
+.log-intelligence .log-result-heading { gap: 16px; }
+.log-intelligence .log-result-heading p { margin: 0; color: var(--subtle); }
+.log-intelligence .log-result-scope { margin-block: -8px 0; color: var(--muted-fg); }
+.log-intelligence .log-parsing-chip { justify-self: start; display: inline-flex; align-items: center; border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; color: var(--subtle); background: var(--surface); }
+.log-intelligence .log-field-availability h2 { margin-bottom: 12px; }
+.log-intelligence .log-query-histogram { margin: 0; padding-block: 16px; }
+.log-intelligence .log-query-histogram h2 { margin: 0; }
+.log-intelligence .log-query-histogram svg { height: 100px; margin-top: 12px; fill: var(--subtle); }
+.log-intelligence .histogram-grid { stroke: var(--border); stroke-opacity: .45; stroke-width: 1; vector-effect: non-scaling-stroke; pointer-events: none; }
+.log-intelligence .histogram-baseline { stroke: var(--border-strong); stroke-opacity: .65; stroke-width: 1; vector-effect: non-scaling-stroke; pointer-events: none; }
+.log-intelligence :is(.hist-sev-info, .hist-sev-notice) { --hist-sev: var(--subtle); }
+.log-intelligence :is(.hist-sev-debug, .hist-sev-unknown) { --hist-sev: var(--muted-fg); }
+.log-intelligence .log-query-histogram .histogram-selection { fill: var(--subtle); stroke: var(--subtle); }
+.log-intelligence .histogram-legend { margin-top: 8px; gap: 16px; }
+.log-intelligence .log-query-histogram .measurement-copy { margin-block: 8px; }
+.log-intelligence .log-query-histogram summary { padding: 0; }
+.log-intelligence .log-field-workspace { grid-template-columns: 256px minmax(0, 1fr); gap: 16px; }
+.log-intelligence .log-field-list { max-height: 288px; margin-block: 12px; }
+.log-intelligence .log-field-stats .field-value-list { padding: 0; max-block-size: 360px; }
+.log-intelligence .field-distribution-value { display: block; padding-block: 8px; border-bottom: 1px solid var(--border); }
+.log-intelligence .field-value-pivot { align-items: start; padding: 6px; gap: 8px; }
+.log-intelligence .field-value-pivot > span:last-child { flex: 0 0 auto; color: var(--muted-fg); }
+.log-intelligence .field-value-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; flex: 1; min-width: 0; white-space: pre-wrap; overflow-wrap: normal; word-break: normal; }
+.log-intelligence .is-expanded .field-value-text { display: block; overflow: auto; -webkit-line-clamp: unset; line-clamp: unset; max-height: 240px; }
+.log-intelligence .field-value-expand { display: block; padding: 4px 6px; min-height: 28px; background: transparent; color: var(--subtle); border: 0; text-align: start; }
+.log-intelligence .field-value-expand:hover { color: var(--text); text-decoration: underline; }
+.log-intelligence .log-table-scroll { border-radius: 8px; background: var(--surface); }
+.log-intelligence .log-events-table { table-layout: fixed; min-width: 820px; }
+.log-intelligence .log-events-table :is(th,td) { padding: 12px; }
+.log-intelligence .log-events-table th:first-child:not([data-field]) { width: 64px; }
+.log-intelligence .log-events-table th:last-child:not([data-field]) { width: 64px; }
+.log-intelligence .log-events-table th:is([data-field=timestamp],[data-field=received_timestamp]) { width: 208px; }
+.log-intelligence .log-events-table th[data-field=severity] { width: 96px; }
+.log-intelligence .log-events-table th[data-field=hostname] { width: 184px; }
+.log-intelligence .log-events-table td[data-field=message] { min-width: 200px; max-width: none; }
+.log-intelligence .log-events-table td { overflow-wrap: normal; word-break: normal; }
+.log-intelligence .log-events-table th { text-transform: none; letter-spacing: normal; color: var(--muted-fg); }
+.log-intelligence .log-events-table tr[data-severity=error], .log-intelligence .log-events-table tr[data-severity=critical], .log-intelligence .log-events-table tr[data-severity=alert], .log-intelligence .log-events-table tr[data-severity=emergency] { background: rgba(239, 68, 68, .04); }
+.log-intelligence .log-events-table tr[data-severity=warning] { background: rgba(234, 179, 8, .04); }
+.log-intelligence .log-events-table tbody tr:hover td, .log-intelligence .log-events-table tbody tr:focus-within td { background: color-mix(in srgb, var(--subtle) 5%, transparent); }
+.log-intelligence .log-message-button { overflow-wrap: normal; word-break: normal; }
+.log-intelligence .log-message-preview { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; white-space: pre-wrap; }
+.log-intelligence .log-message-button:hover { color: var(--text); text-decoration: underline; }
+.log-intelligence .log-host-cell { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.log-intelligence .log-host-source { color: var(--muted-fg); }
+.log-intelligence .log-host-pivot { padding: 0; border: 0; background: transparent; color: var(--text); }
+.log-intelligence .log-host-pivot:hover { text-decoration: underline; }
+.log-intelligence .log-pagination { justify-content: flex-end; gap: 12px; margin-top: 16px; }
+.log-intelligence .log-event-message { overflow-wrap: normal; word-break: normal; }
+.log-intelligence .log-selection-bar { border-color: var(--border-strong); border-radius: 8px; }
+.log-intelligence .log-notice { border-inline-start-color: var(--border-strong); }
+@media(max-width:1100px) { .log-intelligence .log-field-workspace { grid-template-columns: 224px minmax(0,1fr); } }
+@media(max-width:760px) { .log-intelligence .log-field-workspace { grid-template-columns: minmax(0,1fr); } .log-intelligence .log-field-list { max-height: 180px; } .log-operator-status { width: 100%; margin-inline-start: 0; } .log-shell .topbar-actions { width: 100%; } .log-intelligence .log-pagination { gap: 8px; } }

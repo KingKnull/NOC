@@ -1,7 +1,8 @@
-import { mkdirSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { commandUXFixture, workspace, otherWorkspace } from "./support/command-ux-fixture";
+import { accountAction } from "./account-actions";
 
 const directory = process.env.NOC_COMMAND_UX_DIR || "../artifacts/command-center-ux-20261120";
 const baseline = process.env.NOC_COMMAND_BASELINE === "1";
@@ -17,11 +18,17 @@ for (const [width, height] of [[1366, 768], [1600, 900], [1920, 1080], [1100, 76
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
     await page.screenshot({ path: `${directory}/${baseline ? "before" : "after"}/populated-dark-${width}x${height}.png`, fullPage: true });
     await page.screenshot({ path: `${directory}/${baseline ? "before" : "after"}/viewport-dark-${width}x${height}.png` });
+    const geometry = await table.locator("tbody tr").first().evaluate(el => ({ firstRowTop: el.getBoundingClientRect().top, firstRowBottom: el.getBoundingClientRect().bottom, viewport: { width: innerWidth, height: innerHeight }, documentWidth: document.documentElement.scrollWidth }));
+    writeFileSync(`${directory}/${baseline ? "before" : "after"}/geometry-${width}.json`, JSON.stringify(geometry, null, 2));
     if (!baseline) {
       if (width >= 1100) expect(await table.locator("tbody tr").first().evaluate(el => el.getBoundingClientRect().bottom)).toBeLessThan(height);
       expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
       await expect(page.locator(".command-count-line")).toContainText("12 active in scope");
       await expect(page.locator(".command-count-line")).toContainText("6 loaded on this page");
+      await accountAction(page, /Switch theme/);
+      expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+      await page.screenshot({ path: `${directory}/after/populated-light-${width}x${height}.png`, fullPage: true });
+      await page.screenshot({ path: `${directory}/after/viewport-light-${width}x${height}.png` });
     }
   });
 }
@@ -99,10 +106,10 @@ test("verified telemetry is explicit per host and stale, failed or foreign readi
   test.skip(baseline, "Baseline captures only");
   const state = await commandUXFixture(page); await page.goto(`/?workspace=${workspace}&view=overview`);
   await page.getByLabel("Infrastructure collector", { exact: true }).selectOption({ label: "Fixture Linux host · Tripoli" });
-  await expect(page.locator(".command-utilization dd")).toHaveText(["20.0%", "64.0%", "85.0%", "—", "—"]);
+  await expect(page.locator(".command-utilization dd:not(.command-utilization-detail)")).toHaveText(["20.0%", "64.0%", "85.0%", "—", "—"]);
   state.telemetryStale = true;
   await page.getByRole("button", { name: "Refresh readings", exact: true }).click();
-  await expect(page.locator(".command-utilization dd")).toHaveText(Array(5).fill("—"));
+  await expect(page.locator(".command-utilization dd:not(.command-utilization-detail)")).toHaveText(Array(5).fill("—"));
   await expect(page.locator(".command-utilization")).toContainText("Stale / unverified source");
   state.telemetryStale = false; state.telemetryForeign = true;
   await page.getByRole("button", { name: "Refresh readings", exact: true }).click();
