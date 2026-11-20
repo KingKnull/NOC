@@ -71,3 +71,25 @@ test("an unresponsive job is killed after its shutdown timeout", {
     await stopProcesses([child], 50);
   }
 });
+
+test("unexpected development exits report the failing job and preserve its failure code", async () => {
+  const { watchDevProcess } = await import("./dev-processes.mjs");
+  const reports = [], failures = [];
+  const child = launchProcess(process.execPath, ["-e", "process.exit(23)"], { stdio: "ignore" });
+  watchDevProcess(child, "Local Sentinel", { stopping: () => false, report: value => reports.push(value), onFailure: code => failures.push(code) });
+  await once(child, "close");
+  assert.deepEqual(failures, [23]);
+  assert.deepEqual(reports, ["Local Sentinel exited with code 23 unexpectedly. Stopping the development stack."]);
+});
+
+test("expected shutdown emits no misleading child failure and an unexpected clean exit still fails the stack", async () => {
+  const { watchDevProcess } = await import("./dev-processes.mjs");
+  for (const stopping of [false, true]) {
+    const reports = [], failures = [];
+    const child = launchProcess(process.execPath, ["-e", "process.exit(0)"], { stdio: "ignore" });
+    watchDevProcess(child, "Frontend development server", { stopping: () => stopping, report: value => reports.push(value), onFailure: code => failures.push(code) });
+    await once(child, "close");
+    assert.deepEqual(failures, stopping ? [] : [1]);
+    assert.equal(reports.length, stopping ? 0 : 1);
+  }
+});

@@ -60,3 +60,18 @@ export async function stopProcesses(children, timeoutMs = 10000) {
     clearTimeout(timer);
   }
 }
+
+// Every long-running development job is required. Report its identity and
+// outcome before stopping sibling jobs, without printing arguments or secrets.
+export function watchDevProcess(child, label, { stopping, onFailure, report = console.error }) {
+  child.on("exit", (code, signal) => {
+    if (stopping()) return;
+    report(`${label} ${signal ? `was terminated by ${signal}` : `exited with code ${code}`} unexpectedly. Stopping the development stack.`);
+    onFailure(code || 1);
+  });
+  child.on("error", error => {
+    if (stopping()) return;
+    report(`${label} could not start: ${error.message}`);
+    onFailure(1);
+  });
+}

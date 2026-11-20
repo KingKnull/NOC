@@ -1,5 +1,13 @@
 # AETHER ATLAS — project task status
 
+## Repository pull — 20 November 2026
+
+- Implementation: `IMPLEMENTED` — fast-forwarded `master` from `37d6358` to `8c4bdcb` using `git pull --ff-only --autostash`; existing local edits restored.
+- Verification: `PASSED` — HEAD equals `origin/master`; all six locally edited/untracked script files match their pre-pull SHA-256 hashes, and the existing `task.md` additions are unchanged. Application tests `NOT_RUN` for this synchronization.
+- Qualification: `NOT_APPLICABLE`. Blocker: `NONE`.
+- Evidence: pull exit0 and successful autostash restoration; original files, hashes and local patch retained in `/tmp/noc-git-pull-71vaooxj`. Initial sandbox read-only refusal and overlapping `task.md` refusal resolved.
+- Next action: resume existing local work; no migration or deployment executed.
+
 ## Maintenance target selection (NOC-04) — 20 November 2026
 
 - Implementation: `IMPLEMENTED` — the maintenance form searches the existing permitted assets collection using its cursor, outside the 200-record workspace snapshot. Options and the selected-target review identify the asset by name, site and exact ID. Searching or turning a page clears the old selection; no approved window or change to routing is implied by the picker.
@@ -89,6 +97,12 @@ The existing collector commit/crash verifier checks a Telegraf batch against Vic
 | Blocker | Two `internal/sentinel` file-identity tests fail on filesystems whose ctime granularity is coarser than the fixture's own write-to-mutation interval; measured here, not inferred. CI is separately halted by an account billing limit. Qualification still needs a real event stream and labelled cohorts. |
 | Evidence | [Anomaly detection record](docs/log-intelligence/ANOMALY_DETECTION.md), [ADR-047](docs/ARCHITECTURE_DECISIONS.md#adr-047--statistical-log-anomaly-detection-without-machine-learning), `backend/internal/logintel/anomaly_stats.go`, `backend/internal/logintel/anomaly_detectors.go`, `backend/internal/platform/logs_anomaly_pipeline.go`, `backend/internal/platform/logs_anomaly.go`, `backend/db/migrations/043_log_anomaly.sql`, `frontend/src/LogAnomalies.tsx` |
 | Next action | Restore CI billing, then confirm the merged master run is green end to end. Produce labelled cohorts to measure false-positive and miss rates before any accuracy claim. |
+
+20 November status review on `8c4bdcb`:
+
+- Implementation: `IMPLEMENTED` for this status review only. Verification: `PASSED` for source/record inspection of the worker hook, six disabled-by-default detector configurations, API routes, console source and existing test definitions; no tests or live checks rerun.
+- Qualification: `NOT_APPLICABLE` for the review; DET-013 remains partial and `UNQUALIFIED`. Missing evidence includes held-out operational false-positive/miss measurements, measured throughput/latency and multi-replica acceptance. Installed migration/application/enablement was not checked.
+- Blocker: `NONE` for answering status. Evidence: current source and the linked implementation record; `MISSING_FEATURE_TASKS.md` still has an older DET-013 missing/absent-feedback description, while the editable catalogue correctly says partial. Next action: reconcile that older backlog description and obtain the operational qualification evidence before marking DET-013 complete; this review does not authorize rollout.
 
 ## TEL-023 / TEL-024 — installed-evidence harness — 17 November 2026
 
@@ -539,6 +553,25 @@ Roadmap/code recheck: Implementation `IMPLEMENTED` — reconciled dashboard-rela
 - Next action: keep the current development terminal running and open the
   console at `http://127.0.0.1:9258`; enroll/review an intended real log source.
   Stop that launcher with Ctrl+C before running another `make dev`.
+
+20 November startup-output explanation:
+
+- Implementation: `IMPLEMENTED` — source inspection/explanation only; no runtime
+  changes. `make dev` invokes the root npm launcher, which resumes configured
+  VictoriaLogs with inherited terminal output. The pasted info messages show
+  successful storage opening/authenticated readiness, not an error. The logged
+  password value `secret` is redaction; the launcher supplies a private file.
+- Verification: `PASSED` for inspection of `Makefile`, `package.json`,
+  `scripts/dev.mjs`, `scripts/local-logs.mjs`, `scripts/local-sentinel.mjs` and the
+  journal startup contract. API readiness precedes Sentinel/frontend startup;
+  local retained-journal validation defaults to300 seconds and API waiting to330.
+  Live health/timing for the pasted invocation `NOT_RUN`; no test suites run.
+- Qualification: `NOT_APPLICABLE` for this explanation; no new runtime claim.
+- Blocker: `NONE` for explanation. Later retained API-log database-socket and
+  duplicate9443-listener failures are separate observations; they do not establish
+  the cause of the pasted05:19 startup. No services/data/credentials changed.
+- Next action: if startup stalls beyond its readiness window, inspect that
+  invocation's API error and health response before choosing a repair.
 
 ## SEC503 — real-store localhost qualification — 14 November 2026
 
