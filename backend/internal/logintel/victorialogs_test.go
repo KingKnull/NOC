@@ -156,6 +156,92 @@ func TestVictoriaLogsSearchCursorScopeAndExactTotals(t *testing.T) {
 	}
 }
 
+func TestVictoriaLogsSearchBoundsPayloadAggregationToSelectedIdentities(t *testing.T) {
+	first := backendFixture("52345678-1234-1234-1234-123456789abc")
+	second := first
+	second.EventID = "62345678-1234-1234-1234-123456789abc"
+	second.Timestamp = first.Timestamp.Add(-time.Second)
+	requests := 0
+	backend := testBackend(t, func(w http.ResponseWriter, r *http.Request) {
+		requests++
+		_ = r.ParseForm()
+		query := r.Form.Get("query")
+		if !strings.Contains(query, `workspace_id:="`+first.WorkspaceID+`"`) || !strings.Contains(query, `site:="hq"`) || !strings.Contains(query, "allow_partial_response=false") || r.Form.Get("timeout") != "10s" {
+			t.Error("missing scope or bounded query protection")
+		}
+		if strings.Contains(query, "stats count()") {
+			_ = json.NewEncoder(w).Encode(map[string]string{"total": "298774"})
+			return
+		}
+		payloads := strings.Contains(query, "_aether_event")
+		if payloads && (!strings.Contains(query, exactFilter("event_id", first.EventID)) || !strings.Contains(query, exactFilter("event_id", second.EventID))) {
+			t.Error("full payload grouping was not constrained to the selected page")
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		if !strings.HasSuffix(query, "sort by (timestamp,event_order) desc limit 2") {
+			t.Error("page selection lost its bounded stable ordering")
+		}
+		for _, event := range []Event{first, second} {
+			row := backendResponseEvent(t, event)
+			if !payloads {
+				row = map[string]string{"event_id": row["event_id"], "timestamp": row["timestamp"], "event_order": row["event_order"]}
+			}
+			_ = json.NewEncoder(w).Encode(row)
+		}
+	})
+	result, err := backend.Search(context.Background(), queryRequest(t, first))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if requests != 3 || result.Count != 298774 || !result.CountExact || result.Complete || result.NextCursor == "" || len(result.Events) != 1 || result.Events[0].EventID != first.EventID {
+		t.Fatalf("incorrect bounded page: requests=%d result=%+v", requests, result)
+	}
+}
+
+func TestVictoriaLogsSearchRejectsChangedPageIdentities(t *testing.T) {
+	event := backendFixture("52345678-1234-1234-1234-123456789abc")
+	for _, scenario := range []string{"invalid UUID", "invalid timestamp", "wrong event order", "missing payload", "foreign payload", "changed timestamp", "conflicting payload"} {
+		t.Run(scenario, func(t *testing.T) {
+			backend := testBackend(t, func(w http.ResponseWriter, r *http.Request) {
+				_ = r.ParseForm()
+				query := r.Form.Get("query")
+				if strings.Contains(query, "stats count()") {
+					_ = json.NewEncoder(w).Encode(map[string]string{"total": "1"})
+					return
+				}
+				row := backendResponseEvent(t, event)
+				if !strings.Contains(query, "_aether_event") {
+					switch scenario {
+					case "invalid UUID":
+						row["event_id"] = `untrusted" OR *`
+					case "invalid timestamp":
+						row["timestamp"] = "invalid"
+					case "wrong event order":
+						row["event_order"] = "wrong"
+					}
+					_ = json.NewEncoder(w).Encode(row)
+					return
+				}
+				switch scenario {
+				case "missing payload":
+					return
+				case "foreign payload":
+					row["event_id"] = "62345678-1234-1234-1234-123456789abc"
+				case "changed timestamp":
+					row["timestamp"] = event.Timestamp.Add(time.Second).Format(orderedTimestampLayout)
+				case "conflicting payload":
+					_ = json.NewEncoder(w).Encode(row)
+				}
+				_ = json.NewEncoder(w).Encode(row)
+			})
+			if _, err := backend.Search(context.Background(), queryRequest(t, event)); err == nil {
+				t.Fatal("unverified page identity accepted")
+			}
+		})
+	}
+}
+
 func TestVictoriaLogsRejectsMalformedPartialAndForeignRows(t *testing.T) {
 	event := backendFixture("72345678-1234-1234-1234-123456789abc")
 	for _, scenario := range []string{"malformed", "foreign workspace", "foreign site", "wrong query", "duplicate", "wrong order", "raw original", "over budget"} {

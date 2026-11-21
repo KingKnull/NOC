@@ -61,7 +61,7 @@ func (s *Server) StartLogServices(ctx context.Context) error {
 				networks = append(networks, network)
 			}
 			opts := logintel.ListenerOptions{Network: binding.Network, Address: binding.Address, Framing: binding.Framing, MaxMessageBytes: 65536, MaxConnections: 128}
-			if binding.Network == "tls" {
+			if binding.Network == "tls" || binding.Network == "tls-raw" {
 				if len(binding.CertificateSHA256) != 64 {
 					closeAll()
 					return fmt.Errorf("mutual TLS listener requires a pinned client certificate identity")

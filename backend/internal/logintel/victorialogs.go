@@ -366,6 +366,46 @@ func searchParameters(request SearchRequest) url.Values {
 	return url.Values{"start": {request.From.UTC().Format(time.RFC3339Nano)}, "end": {request.To.UTC().Format(time.RFC3339Nano)}}
 }
 
+// Keep full event payloads out of the window-wide uniqueness aggregation. On
+// retained host history that aggregation can exceed the store's memory budget
+// even for a one-event page. Narrow identities first; independently verify the
+// exact payload set before exposing any result or advancing its cursor.
+func (v *VictoriaLogs) searchPageRows(ctx context.Context, request SearchRequest, filter, direction string) ([]map[string]string, error) {
+	limit := request.Limit + 1
+	suffix := " | sort by (timestamp,event_order)" + direction + " limit " + strconv.Itoa(limit)
+	keys, err := v.queryRows(ctx, filter+" | uniq by (timestamp,event_order,event_id)"+suffix, limit, searchParameters(request))
+	if err != nil || len(keys) == 0 {
+		return keys, err
+	}
+	ids := make([]string, 0, len(keys))
+	seen := map[string]bool{}
+	for _, key := range keys {
+		id := key["event_id"]
+		at, err := time.Parse(orderedTimestampLayout, key["timestamp"])
+		if err != nil || at.UTC().Format(orderedTimestampLayout) != key["timestamp"] || !logUUID.MatchString(id) || seen[id] || key["event_order"] != eventOrder(id) {
+			return nil, ErrBackendUnavailable
+		}
+		seen[id] = true
+		ids = append(ids, exactFilter("event_id", id))
+	}
+	query := filter + " AND (" + strings.Join(ids, " OR ") + ") | uniq by (timestamp,event_order,event_id,_aether_event)" + suffix
+	rows, err := v.queryRows(ctx, query, limit, searchParameters(request))
+	if err != nil {
+		return nil, err
+	}
+	if len(rows) != len(keys) {
+		return nil, ErrBackendUnavailable
+	}
+	for i, row := range rows {
+		for _, field := range []string{"timestamp", "event_order", "event_id"} {
+			if row[field] != keys[i][field] {
+				return nil, ErrBackendUnavailable
+			}
+		}
+	}
+	return rows, nil
+}
+
 func (v *VictoriaLogs) Search(ctx context.Context, request SearchRequest) (SearchResult, error) {
 	started := time.Now()
 	request, filter, err := v.searchFilter(request)
@@ -394,8 +434,7 @@ func (v *VictoriaLogs) Search(ctx context.Context, request SearchRequest) (Searc
 	if request.Ascending {
 		direction = ""
 	}
-	query := pageFilter + " | uniq by (timestamp,event_order,event_id,_aether_event) | sort by (timestamp,event_order)" + direction + " limit " + strconv.Itoa(request.Limit+1)
-	rows, err := v.queryRows(ctx, query, request.Limit+1, searchParameters(request))
+	rows, err := v.searchPageRows(ctx, request, pageFilter, direction)
 	if err != nil {
 		return SearchResult{}, err
 	}

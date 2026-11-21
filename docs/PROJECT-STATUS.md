@@ -1,6 +1,219 @@
 # AETHER ATLAS — project-status index
 
-Updated: 20 November 2026. This is a navigation and continuity index, not a second implementation registry or a production certification. Read current source and the evidence relevant to the active task; historical summaries can lag ongoing development.
+Updated: 21 November 2026. This is a navigation and continuity index, not a second implementation registry or a production certification. Read current source and the evidence relevant to the active task; historical summaries can lag ongoing development.
+
+21 November installed-forwarder follow-up: [current operating instructions](../deployment/splunk-forwarder/README.md)
+and [removal/copy evidence](reports/SPLUNK-FORWARDER-CUTOVER-20261121.md#old-runtime-removal-and-host-app-copy--21-november-2026)
+supersede the earlier two-active-services/staged-only state. At user request,
+the old user service and project-local package are deleted, with verified private
+recovery state retained. The five app files are copied into `/opt/splunkforwarder`
+and actual host native btool/hash/permission checks pass. The installed service
+is active with unchanged PID and was not restarted to load the app. Delivery is
+NOT_RUN; journal remains disabled. Next: operator activation/exact event proof,
+then journal commissioning; private API/custody handoff remains unimplemented.
+
+21 November natural anomaly readiness: [actual observations and input requirements](log-intelligence/ANOMALY_DETECTION.md#17-natural-readiness-and-behavioral-input-requirements--21-november-2026)
+supersede the earlier below-minimum/zero-anomaly snapshot. Engine detecting;
+at 03:52:05 local two volume baselines ready (21/20), three learning (15/1/1),
+two anomalies in aggregate and the first inspected anomaly linked to a firing
+alert. Behavioral has no baseline; complete sampled-day input is only 12 eligible
+auth/IAM events against 20 prior observations per user. The page now explains
+those prerequisites. Typecheck, 48 frontend tests, build and 34 selected Chromium
+cases pass. Detector settings and the UI check's 34 authored rule records are
+preserved; 33 remain catalogue rules. Scoped IMPLEMENTED/PASSED, qualification
+UNQUALIFIED for accuracy/behavioral/full release/production. No runtime mutation
+or restart. Next: genuine source commissioning and per-user observation, then
+independent adjudication; external image non-equivalence stays open.
+
+21 November queued enterprise transformation: the [retained user master brief](plans/AETHER-ENTERPRISE-TRANSFORMATION.md)
+starts **after** the existing Svelte migration is finished and verified.
+Enterprise implementation is NOT_STARTED; this is requirements recording, not
+the Phase 1 audit. Phase 1 inventories actual routes/APIs/data and produces the
+five named reports, then stops for explicit **“Proceed to Phase 2”** before
+enterprise frontend edits. Proposed chart/graph installations require approval;
+later turns stay within one phase and 2–3-module batches, with Svelte-check,
+build and zero modified-file compatibility syntax at phase completion.
+The current manifest lacks Tailwind/chart/graph/Svelte-check packages and active
+components use compatibility syntax; the later audit must reconcile those
+baseline facts rather than assuming the requested target is already installed.
+
+21 November Svelte handover/maintenance: [bounded continuation](reports/SVELTE-HANDOVER-MAINTENANCE-20261121.md)
+restores packet preparation/history/category paging/incoming acceptance and exact
+maintenance target/expiry proposal/review/approval/cancellation. Frozen capture
+stays separate from current bounded context; source faults and security paging
+are not treated as recovered by maintenance. TypeScript,48 frontend tests,
+production build,81 current Chromium cases and seven existing backend handler
+contracts pass with zero skips. Covered mobile/desktop accessibility checks and
+fixture screenshots pass inspection. Full migration remains IN_PROGRESS and
+installed/production qualification remains open. Next: exact Command Center/
+wallboard projection and completeness contracts, then remaining audit parity.
+
+21 November host-installed Splunk UF: [ready configuration and administrator steps](../deployment/splunk-forwarder/README.md)
+target the existing `/opt/splunkforwarder` system service as `splunkfwd`, instead
+of extracting another project-local package. Preparation and isolated native
+btool validation pass; actual installation/cutover/delivery are not performed.
+The private bundle includes only the existing client identity and CA certificate.
+[Continuation evidence and boundaries](reports/SPLUNK-FORWARDER-CUTOVER-20261121.md#host-installed-forwarder-configuration--21-november-2026)
+record two active services, required journal permission review, the private API/
+custody file handoff gap and old helpers' unchanged project-local target.
+Next: reviewed administrator install, old-service stop and exact delivery proof.
+
+21 November approved runtime follow-up: [actual baseline progress](log-intelligence/ANOMALY_DETECTION.md#16-approved-runtime-follow-up--21-november-2026)
+supersedes the staged-only operating status below. Preflight already found a
+concurrent reload containing the bounded-reader path, so no redundant service
+restart was sent. Three volume baselines advanced 11/10/7→13/12/8 samples; API
+readiness, later real UF intake/search and actual browser reads pass. Six
+configurations/two enabled and 33 rule records remain preserved. Scoped local
+verification PASSED; full release/accuracy/behavioral coverage UNQUALIFIED.
+The externally built Go 1.26.0 image differs from the staged/tested Go 1.26.10
+candidate; no whole-image equivalence is claimed. Next:20 complete samples and
+source/user qualification, with supported-toolchain release review separate.
+
+21 November Svelte paging/on-call: [bounded continuation report](reports/SVELTE-PAGING-ONCALL-20261121.md)
+restores the outbox, delivery/event evidence, current responder and weekly/monthly
+coverage, ordinary shift/route proposals and independent approval/cancellation.
+Exclusive route mounts and aborted superseded reads replace CSS-hidden duplicate
+views; closed mobile navigation no longer remains focusable. All 38 frontend
+checks, 53 current production-preview Chromium cases and nine existing backend
+top-level contracts pass, zero skips. Browser fixtures do not qualify live paging
+or production operation. This supersedes the migration's earlier missing-Chromium
+limitation. Full migration IN_PROGRESS; next: handover/maintenance and remaining
+action/projection parity, including explicit recurrence/replacement boundaries.
+
+21 November enabled-detector investigation: [oversized cold-start repair](log-intelligence/ANOMALY_DETECTION.md#15-oversized-cold-start-window-repair--21-november-2026)
+fixes a reproduced source path that exhausts the anomaly deadline paging an
+oversized day before smaller-window fallback. Exact counts now enforce unchanged
+anomaly 50,000/rule 100,000 budgets early; no partial evidence or reduced samples.
+Five new regressions,30 scoped platform tests normally/under race,118 logintel
+tests, vet/build and 1 separate actual disposable lifecycle pass; explicit live
+opt-in skips remain recorded. Source IMPLEMENTED/scoped PASSED; candidate staged,
+running backend not reloaded and installed/accuracy/production UNQUALIFIED.
+At 02:42 local Core had two enabled configurations, learning and zero baselines/
+anomalies; a concurrent behavioral activation was observed and preserved.
+Next: explicitly approved shared-stack reload, then read-only baseline/result
+observation. Per-attempt progress/error reporting and source fields remain open.
+
+21 November anomaly detector controls: [active Svelte continuation](log-intelligence/ANOMALY_DETECTION.md#14-active-svelte-detector-controls--21-november-2026)
+restores separate Enable/Disable, explicit revision/settings review, exact
+CSRF/version updates and stored confirmation. Backend engine/storage/baseline
+state stays separate from the bounded configuration list; failures, permissions
+and late-scope replies are handled explicitly. TypeScript, 29 frontend tests,
+production build, 34 Chromium cases and 4 existing backend contracts pass.
+Actual local read at 01:58 Africa/Tripoli on 21 November reports six configured,
+one already enabled, engine learning, zero baselines/anomalies; all detector and
+33 rule records unchanged. IMPLEMENTED/PASSED for this bounded control route;
+operational/full migration/production UNQUALIFIED. No live configuration write
+or manual evaluation. Next candidate: read-only source/worker/baseline review
+of the existing learning state; remaining action/editing parity stays open.
+
+21 November collector replacement: [LOCAL-OPS-004](../task.md#local-ops-004--replace-local-sentinel-with-splunk-universal-forwarder--21-november-2026)
+selects real Splunk UF10.6.2.5 with Atlas as the pinned raw-mTLS destination.
+Independent user-service lifecycle, native journald/checkpoint, exact originals,
+real browser and TLS denials pass locally. Sentinel autostart/process/listener and
+old-source enablement are retired; all10,000 pending native events/keys/history
+remain retained. [Report and limits](reports/SPLUNK-FORWARDER-CUTOVER-20261121.md)
+record raw no-ACK delivery, file overlap and superseded scripted-journal fragments.
+IMPLEMENTED/PASSED for local cutover; fleet/lossless/recovery/production UNQUALIFIED.
+Next: operate UF/renew TLS; old quarantined-receipt recovery is separately scoped.
+Operational continuation adds `make forwarder-status`: actual UF-owned receiver
+socket, TLS identity/expiry, readiness and separate acceptance/search clocks.
+All19 scoped Python checks and live Make/Python reads pass. No runtime restart or
+security change; an observed SIGKILL sender remains unknown. The report records
+this bounded follow-up and actual certificate renewal dates.
+
+21 November log explorer: [bounded active-console continuation](reports/LOG-EXPLORER-REFINEMENT.md#active-svelte-explorer-continuation--21-november-2026)
+restores query/time/order/page controls, honest counts, exact cursor boundaries,
+safe expansion, paused refresh and masked detail/separate audited original
+inspection in the existing Svelte entrypoint. TypeScript,20 frontend tests,
+production build and all 20 current Chromium cases pass, including 11 explorer
+cases and five neighboring P 0 route assertions. Actual local search 100 rows/
+303,377 matches and Next/Previous preserve query/bounds/cutoff;33 rule records
+unchanged. IMPLEMENTED/PASSED for this bounded scope; operational detection/full
+migration/production UNQUALIFIED. Original denial/digest evidence is fixture-only;
+ordinary local search audit/history persists. Archived React failures stay
+historical. Next candidate: remaining histogram/export/save/streaming/evidence
+parity and representative installed acceptance, as scoped in the
+[plan](plans/SVELTE-LOG-EXPLORER-PARITY.md).
+
+21 November log rules: [active-console continuation](log-intelligence/DETECTION-RULES.md#active-console-continuation--21-november-2026)
+preserves ADR-050's concurrent Svelte migration and restores this feature on the
+served Detection rules route. Versioned Enable/Disable/historical testing,
+independent review and pinned19 mapped/14 unmapped references are verified.
+Ten frontend checks, production build and all9 current Chromium cases pass;
+actual local33-rule UI/API reads preserve32 draft/one testing. Legacy archive
+retained. IMPLEMENTED/PASSED for this bounded route; full migration/operational
+accuracy/production UNQUALIFIED. The old React explorer failures stay historical,
+not passing current tests. Next: reviewed source-qualified rule activation;
+full explorer parity remains in the separately authorized migration work.
+
+21 November Svelte migration: [UI-015](../task.md#ui-015--svelte-console-migration-and-dashboard-audit-foundation--21-november-2026)
+now serves a Svelte 5 console through the Vite entrypoint. The shell covers
+authentication, workspace scope, grouped navigation across all audited areas,
+command-center priorities, queue-first records and a source-backed investigation
+drawer. React packages and the active React entrypoint are removed; the prior
+implementation is retained only as `frontend/archive/react-console-legacy.tar.gz`
+for parity review. Typecheck, two migration tests and production build pass;
+browser/installed/production qualification remains open. Next: port the P0
+alert, incident, log, asset, metric and network workflows route by route. The
+21 November P0 increment now reads real collector telemetry, flow exporter
+evidence and enabled Zeek/Suricata sensor evidence through existing APIs; three
+Svelte tests, typecheck and production build pass. Versioned triage actions and
+deeper evidence drawers remain next.
+
+20 November log rules: [Enable/Disable and MITRE ATT&CK references](log-intelligence/DETECTION-RULES.md#enabledisable-controls-and-attck-references--20-november-2026)
+are IMPLEMENTED with existing independent approval/version/testing requirements.
+All33 catalogue IDs have pinned20.1 dispositions (19 mapped/14 unmapped); new
+findings retain immutable reference provenance. Scoped17 Go tests/races,16
+components,25 contract checks, build/vet and five new browser workflows pass;
+actual local33-rule controls/mappings are verified. Broader browser27/29 is
+PARTIAL: both explorer failures reproduce with the original component overlay
+and remain in UI-014/DASH-UI-001. Operational accuracy/production UNQUALIFIED.
+No automatic rule enablement or migration. Next: existing explorer acceptance
+follow-up and independently reviewed source-qualified rule activation.
+
+20 November memory policy: [fixed-cap removal](reports/LOCAL-COLLECTOR-DASHBOARD-20261120.md#fixed-memory-cap-removal--20-november-follow-up)
+removes the768MiB byte allowance and default Compose1GiB container cap. Local
+restart/readiness/real Chromium search,21 focused Node cases and Compose rendering
+pass; host-aware automatic sizing replaces the byte cap. Upstream's query guard
+remains. No Compose deployment or data reset; intake recovery remains separate.
+
+20 November investigation: [UI-LOG-012](reports/ENTERPRISE-INVESTIGATION-WORKFLOW.md)
+applies all four accepted engineering-brief corrections and implements the host →
+logs → authorized original → incident-evidence handoff in the existing stack.
+Authority-scoped context preserves exact bounds, filters, cursors and event
+references; originals are never cached. Seven new production-browser workflows,
+339 frontend cases, type/build/font checks and 11 scoped backend tests normally
+and with race detection pass. Overall verification PARTIAL: broader Chromium
+32 passed/two shared-style failures, retained in UI-014/DASH-UI-001. Installed,
+load and recovery acceptance remain UNQUALIFIED. Next: the recorded navigation/
+font acceptance follow-up, then commissioned representative installed evidence.
+
+20 November catalogue installation: [all 33 rule drafts/configurations](log-intelligence/DETECTION-RULES.md#local-catalogue-installation--20-november-2026)
+are present in local Core network:32 new drafts plus the existing SSH rule in
+testing. Actual API create/readback/scope/definition/preservation checks pass;
+no missing/duplicate catalogue IDs, enablement or product-code change. Research
+rules and six anomaly detectors unchanged. IMPLEMENTED/PASSED for configuration;
+operational qualification UNQUALIFIED. Next: per-rule telemetry/threshold/site
+review, historical tests and independent activation through the existing workflow.
+
+20 November local operation: [collector/dashboard repair](reports/LOCAL-COLLECTOR-DASHBOARD-20261120.md)
+separates Sentinel failure from the development console and fixes retained-history
+search memory use. Thirteen focused Node cases, logintel package/vet and actual
+browser/API/index reads pass. The10,000-event native queue still encounters
+quarantined `protected_original_missing` receipts; its originals and approvals
+are retained. Host metrics are disabled in this approved profile. Next: reviewed
+outbox-to-receipt/original recovery and a commissioned metrics profile.
+
+20 November live anomaly check: [current activation and verification](reports/LOG-ANOMALY-REVIEW.md#live-activation-check--20-november-2026)
+finds all six detectors disabled in both local workspaces: no baselines/anomalies,
+VictoriaLogs available and 311,586 shared-journal events retained. Fresh 49 Go
+top-level passes include a separately executed disposable actual-store lifecycle;
+one frontend control test and three Chromium fixture workflows pass. Initial
+opt-in skips and Node 26 versus README Node 24 scope are explicit. Assessment
+IMPLEMENTED/PASSED/NOT_APPLICABLE; operational accuracy/capacity UNQUALIFIED.
+No live enablement or product change. Next: reviewed detector activation when
+commissioned, then baseline/signal verification. Earlier review findings below
+describe their pinned older source; current running overview reports stats-v2.
 
 20 November Sentinel review: [current-source gaps and operator questions](reports/SENTINEL-REVIEW-20261120.md)
 records existing host PID3370926 as the duplicate-instance cause, missing archive/

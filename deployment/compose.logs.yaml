@@ -30,7 +30,8 @@ services:
       - -httpAuth.password=file:///var/lib/victorialogs/config/log-password
       - -retentionPeriod=${NOC_LOGS_HOT_RETENTION:-31d}
       - -futureRetention=2d
-      - -memory.allowedBytes=${NOC_LOGS_BACKEND_MEMORY:-768MiB}
+      # Zero selects host/container-aware automatic sizing, not a fixed byte cap.
+      - -memory.allowedBytes=${NOC_LOGS_BACKEND_MEMORY:-0}
       - -storage.minFreeDiskSpaceBytes=${NOC_LOGS_BACKEND_DISK_RESERVE:-512MiB}
       - -search.maxQueryDuration=10s
       - -search.maxConcurrentRequests=4
@@ -42,7 +43,8 @@ services:
     tmpfs: [/tmp]
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
-    mem_limit: ${NOC_LOGS_BACKEND_CONTAINER_MEMORY:-1g}
+    # No default container memory cap; an administrator can still set one.
+    mem_limit: ${NOC_LOGS_BACKEND_CONTAINER_MEMORY:-0}
     cpus: ${NOC_LOGS_BACKEND_CPUS:-2.0}
     pids_limit: 128
     volumes: [victorialogs_data:/var/lib/victorialogs]

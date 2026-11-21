@@ -8,9 +8,11 @@ SENSOR_VERSION ?= development
 NODE ?= node
 COMPOSE = docker compose --env-file .local/deployment/compose.env -f deployment/compose.yaml
 
-.PHONY: dev install check test build configure images up redeploy migrate down schema-test verify
+.PHONY: dev forwarder-status install check test build configure images up redeploy migrate down schema-test verify
 dev:
 	npm run dev
+forwarder-status:
+	python3 scripts/inspect-local-splunk-forwarder.py
 install:
 	npm install --prefix frontend --no-audit --no-fund
 check:
@@ -29,6 +31,7 @@ build:
 	cd backend && $(GO) build -buildvcs=false -trimpath -o ../bin/nocctl ./cmd/nocctl
 	cd backend && $(GO) build -buildvcs=false -trimpath -o ../bin/noc-log-evidence-verify ./cmd/noc-log-evidence-verify
 	cd backend && $(GO) build -buildvcs=false -trimpath -o ../bin/noc-log-collector ./cmd/noc-log-collector
+	cd backend && $(GO) build -buildvcs=false -trimpath -o ../bin/noc-log-archive ./cmd/noc-log-archive
 	cd backend && $(GO) build -buildvcs=false -trimpath -o ../bin/noc-wal-decode ./cmd/noc-wal-decode
 	cd backend && $(GO) build -buildvcs=false -trimpath -o ../bin/aether-sentinel ./cmd/aether-sentinel
 	cd backend && $(GO) build -buildvcs=false -trimpath -o ../bin/noc-neighbor-capture ./cmd/noc-neighbor-capture

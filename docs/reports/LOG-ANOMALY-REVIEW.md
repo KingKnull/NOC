@@ -149,3 +149,52 @@ with actual PostgreSQL/API/restart regressions. Follow with a predeclared parser
 benchmark and separate chronological training/calibration/held-out sequence
 cohorts. Keep all previous held-out BGL results as historical evidence; do not
 tune against that test partition or report external papers' scores as AETHER's.
+
+## Live activation check — 20 November 2026
+
+The feature is functional in the fresh component/lifecycle/browser checks below,
+but **anomaly detection is disabled in the running local development installation**.
+Authenticated reads at 21:11–21:15 UTC of Core network and Research network returned six
+configured detectors, zero enabled detectors, `engine_state: disabled`, zero
+baselines and zero anomalies. VictoriaLogs was available; the shared encrypted
+journal reported 311,586 retained events. That journal count is not a claim of
+workspace-specific coverage, complete indexing or current ingestion progress.
+The running overview reported `anomaly-stats-v2`.
+
+This follow-up inspected revision `6e2306464eda7dc20673e228a772ca7a98b93fb4`
+with existing concurrent changes preserved. Current source includes retained
+numeric/behavioral observations, evidence-based occurrence IDs, persisted
+cooldown handling and sequence duration/identity controls. The earlier defect
+review above describes its pinned older revision; this check is not a complete
+re-audit of those changes or a new accuracy benchmark.
+
+Fresh verification:
+
+- Focused Go detector/statistics/platform/CLI selection: 48 top-level tests,
+  71 passing test events, zero failures. Two explicit opt-in tests skipped:
+  the anomaly actual-store lifecycle and an unrelated Sentinel installed test
+  matched by the broad baseline name filter.
+- The anomaly actual-store lifecycle was then run separately on owned disposable
+  PostgreSQL 17/VictoriaLogs/HTTPS: **one pass, zero skips**. It covers a 30-event
+  steady fixture and 130-event burst, persisted anomaly/alert linkage, rollback,
+  reconstruction/replay, feedback/investigation/retrain and authorization denials.
+  The owned disposable database was stopped; the existing installation was not
+  restarted or reconfigured.
+- The anomaly frontend control test passed, and all three Chromium anomaly
+  workflows passed against an isolated Vite server with labeled API fixtures.
+  Go was 1.26.10; these frontend checks used available Node 26.13.0 rather than
+  README's Node 24 baseline. No Node 24 or production-build acceptance is claimed.
+
+Implementation: `IMPLEMENTED` for this assessment. Verification: `PASSED` for
+the declared scopes. Qualification: `NOT_APPLICABLE` for the assessment;
+operational anomaly accuracy/capacity remains `UNQUALIFIED`. Blocker: `NONE`
+for assessment; live detection requires an operator-reviewed detector to be
+enabled. No application source, migration or live detector configuration changed.
+The prior adverse BGL false-positive measurements remain separate evidence.
+
+[Current live state, source identities and executed results](../../artifacts/verification/log-anomaly-healthcheck-20261120/summary.json).
+Next action: review the relevant detector's scope and settings, enable it through
+Log Intelligence → Anomaly detectors when commissioned, and verify baseline
+progress followed by a controlled authorized signal. Default statistical
+definitions request a 24-hour learning period; sequence matching has different
+prerequisites. This assessment did not enable detectors or inject live test logs.

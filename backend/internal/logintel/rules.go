@@ -76,6 +76,7 @@ type Rule struct {
 	CreateIncident         bool           `json:"create_incident"`
 }
 type Detection struct {
+	MITREAttack        *AttackMapping    `json:"mitre_attack,omitempty"`
 	ID                 string            `json:"id"`
 	RuleID             string            `json:"rule_id"`
 	RuleName           string            `json:"rule_name"`

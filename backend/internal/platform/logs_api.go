@@ -480,5 +480,5 @@ func (s *Server) logCatalogue(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	respond(w, 200, Object{"items": logintel.Catalogue(), "activation": "catalogue rules are drafts; review data requirements and independently enable before scheduling"})
+	respond(w, 200, Object{"items": logintel.CatalogueWithAttackMappings(), "activation": "catalogue rules are drafts; review data requirements and independently enable before scheduling"})
 }

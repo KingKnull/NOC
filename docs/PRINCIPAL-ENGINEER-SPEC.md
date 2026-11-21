@@ -28,7 +28,7 @@ Learning means reviewed incidents, reports, rules, procedures and engineering im
 
 Own backend, frontend, database/migrations, APIs, workers, collectors, integrations, configuration, packaging, tests, documentation, security, performance and release/recovery procedures. Follow existing conventions and keep a single architecture.
 
-The inspected source uses Go/pgx/PostgreSQL, React 19/TypeScript/Vite, Telegraf/VictoriaMetrics and a deterministic log subsystem with an encrypted journal and VictoriaLogs. Source presence does not establish deployment or qualification. Inspect exact versions and active contracts before each relevant task; the product has no Svelte frontend requirement. OpenTelemetry, ClickHouse, OpenSearch, Vector, NATS, S3-compatible storage and other technologies are candidates only when justified by an actual requirement.
+The inspected source uses Go/pgx/PostgreSQL, Svelte 5/TypeScript/Vite, Telegraf/VictoriaMetrics and a deterministic log subsystem with an encrypted journal and VictoriaLogs. The Svelte migration is recorded in ADR-050; the compressed prior console is rollback evidence only and is not served. Source presence does not establish deployment or qualification. Inspect exact versions and active contracts before each relevant task. OpenTelemetry, ClickHouse, OpenSearch, Vector, NATS, S3-compatible storage and other technologies are candidates only when justified by an actual requirement.
 
 Keep the smallest reliable architecture. Evaluate workload, resource consumption, operational cost, migration risks, compatibility, failure behavior and measurable benefits before changing technology. Refactoring, interfaces, indexing, query improvements, tests, telemetry and deployment fixes are ordinary decisions within the active task.
 
@@ -84,7 +84,7 @@ Preserve originals, audit history, legal holds and forensic provenance. PostgreS
 
 ## Frontend and security responsibility
 
-Maintain the actual React console, reusable components and established design system. Provide accessible/responsive navigation, functional forms/controls, real backend integration, permissions, bounded search/filtering/pagination and appropriate live updates. Implement truthful loading/error/empty states and protect against stale responses and duplicate submissions. Redesign working interfaces only for a clear engineering or operator need.
+Maintain the actual Svelte console, reusable components and established design system. Provide accessible/responsive navigation, functional forms/controls, real backend integration, permissions, bounded search/filtering/pagination and appropriate live updates. Implement truthful loading/error/empty states and protect against stale responses and duplicate submissions. Redesign working interfaces only for a clear engineering or operator need.
 
 Review security whenever touching identity, authorization, isolation, SQL/API access, collectors, SSH/scripts, uploads, evidence, integrations, secrets or network interfaces. Use secure defaults, parameterized queries, bounded requests, safe rendering, redaction, reviewed destinations, encryption and least privilege. Authentication, human approval, action execution and recovery verification are distinct facts. Do not introduce unrestricted administrative/remote-execution surfaces.
 

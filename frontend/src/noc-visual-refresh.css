@@ -1,0 +1,337 @@
+/* NOC console refresh: clearer evidence hierarchy and an unmistakable active path.
+   Keep data meaning in the existing semantic tokens and module components. */
+
+.app-shell {
+  min-block-size: 100dvh;
+  background: var(--bg);
+}
+
+.app-shell .sidebar {
+  background: var(--shell);
+  border-inline-end-color: var(--border-card);
+  padding-block: var(--space-4) var(--space-3);
+}
+
+.app-shell .sidebar-brand-row {
+  min-block-size: 46px;
+  margin-block-end: var(--space-3);
+  padding-block-end: var(--space-3);
+  border-block-end: 1px solid var(--border-subtle);
+}
+
+.app-shell .brand-mark svg {
+  inline-size: 32px;
+  block-size: 32px;
+}
+
+.app-shell .brand-atlas {
+  color: var(--accent);
+}
+
+.app-shell .deployment-label {
+  min-block-size: 34px;
+  margin-block: 0 var(--space-3);
+  padding-inline: var(--space-2);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  color: var(--subtle);
+}
+
+.app-shell .deployment-label svg {
+  color: var(--accent);
+}
+
+.app-shell .workspace-picker select {
+  min-block-size: 40px;
+  background: var(--surface);
+  border-color: var(--border-card);
+  color: var(--text);
+}
+
+.app-shell .nav-item,
+.app-shell .nav-subitem {
+  border-radius: var(--radius-sm);
+  transition: background var(--motion-feedback), color var(--motion-feedback), border-color var(--motion-feedback);
+}
+
+.app-shell .nav-item.active,
+.app-shell .nav-subitem.active {
+  border-color: var(--accent-border);
+  background: var(--accent-bg);
+  color: var(--text);
+  box-shadow: inset 2px 0 var(--accent-fill);
+}
+
+.app-shell .nav-item.active > svg:first-child,
+.app-shell .nav-subitem.active > svg {
+  color: var(--accent);
+}
+
+.app-shell .sidebar-footer {
+  border-block-start-color: var(--border-card);
+}
+
+.app-shell .sidebar-version {
+  border-block-start-color: var(--border-subtle);
+}
+
+.app-shell .main-shell {
+  min-inline-size: 0;
+  background: var(--bg);
+}
+
+.app-shell .topbar {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: var(--layer-sticky);
+  min-block-size: var(--layout-topbar);
+  border-block-end-color: var(--border-card);
+  background: var(--shell);
+}
+
+.app-shell .breadcrumb {
+  color: var(--subtle);
+}
+
+.app-shell .breadcrumb strong {
+  color: var(--text);
+}
+
+.app-shell .connection-state {
+  color: var(--subtle);
+}
+
+.app-shell .connection-state.live {
+  color: var(--accent);
+}
+
+.app-shell .connection-state.live .status-dot {
+  background: var(--accent-fill);
+}
+
+.app-shell .connection-state.disconnected .status-dot {
+  background: var(--warning);
+}
+
+.app-shell .command-trigger {
+  min-block-size: 38px;
+  border-color: var(--border-card);
+  background: var(--surface);
+  color: var(--subtle);
+}
+
+.app-shell .workspace-main {
+  max-inline-size: 1920px;
+  padding-block: var(--space-5) var(--space-8);
+}
+
+.app-shell .page-heading {
+  position: relative;
+  align-items: flex-start;
+  margin-block-end: var(--space-4);
+  padding-inline-start: var(--space-4);
+}
+
+.app-shell .page-heading::before {
+  position: absolute;
+  inset-block-start: 2px;
+  inset-inline-start: 0;
+  inline-size: 2px;
+  block-size: 44px;
+  border-radius: var(--radius-pill);
+  background: var(--accent-fill);
+  content: "";
+}
+
+.app-shell .page-heading .eyebrow {
+  color: var(--subtle);
+  letter-spacing: 0.035em;
+}
+
+.app-shell .page-heading h1 {
+  color: var(--text);
+}
+
+.app-shell .page-heading p {
+  max-inline-size: 72ch;
+  color: var(--subtle);
+}
+
+.app-shell .heading-actions {
+  align-items: center;
+}
+
+.app-shell .mode-tab-strip {
+  border-block-end: 1px solid var(--border-card);
+  background: transparent;
+}
+
+.app-shell .mode-tab {
+  border-block-end: 2px solid transparent;
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  color: var(--subtle);
+}
+
+.app-shell .mode-tab.active {
+  border-block-end-color: var(--accent-fill);
+  background: var(--accent-bg);
+  color: var(--text);
+}
+
+.app-shell :is(.queue-panel, .operational-panel, .log-card, .metric-tile, .dashboard-panel, .command-domain, .command-activity, .command-signal, .fleet-summary) {
+  border-color: var(--border-card);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+
+.app-shell .panel-heading {
+  border-block-end-color: var(--border-card);
+}
+
+.app-shell .resource-table-scroll thead {
+  box-shadow: 0 1px var(--border-card);
+}
+
+.app-shell .resource-table-scroll th {
+  color: var(--subtle);
+  letter-spacing: 0.025em;
+}
+
+.app-shell .resource-table-scroll tbody tr:hover {
+  background: var(--surface-raised);
+}
+
+.app-shell .badge {
+  min-block-size: 22px;
+}
+
+.login-page {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  background: var(--bg);
+}
+
+.login-form {
+  max-inline-size: 760px;
+}
+
+.login-form .brand-mark svg {
+  inline-size: 34px;
+  block-size: 34px;
+}
+
+.login-copy .eyebrow {
+  color: var(--accent);
+}
+
+.login-copy h1 {
+  max-inline-size: 13ch;
+  color: var(--text);
+  letter-spacing: -0.035em;
+}
+
+.login-headline-accent {
+  color: var(--accent);
+}
+
+.login-copy p {
+  max-inline-size: 42ch;
+  line-height: var(--line-height-body);
+}
+
+.login-form input {
+  min-block-size: 48px;
+  border-color: var(--border-card);
+  background: var(--surface);
+}
+
+.login-button {
+  min-block-size: 48px;
+}
+
+.login-visual {
+  border-inline-start-color: var(--border-card);
+  background: radial-gradient(ellipse at 50% 44%, var(--surface-raised) 0%, var(--accent-bg) 40%, var(--bg) 100%);
+}
+
+.visual-grid {
+  opacity: 0.22;
+  background-image:
+    linear-gradient(var(--border-highlight) 1px, transparent 1px),
+    linear-gradient(90deg, var(--border-highlight) 1px, transparent 1px);
+  background-size: 36px 36px;
+}
+
+.visual-caption {
+  border-radius: var(--radius-sm);
+  color: var(--accent);
+}
+
+.visual-node {
+  border-color: var(--border-card);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+
+.visual-node.central {
+  border-color: var(--accent-border);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--accent-border);
+}
+
+.visual-node.central .brand-atlas,
+.visual-node.central > span {
+  color: var(--accent);
+}
+
+.visual-spine,
+.visual-branches::before,
+.visual-branches::after,
+.visual-branches > .visual-node::before {
+  background: var(--accent-fill);
+}
+
+@media (min-width: 1550px) {
+  .app-shell .workspace-main {
+    padding-inline: var(--space-6);
+  }
+}
+
+@media (max-width: 720px) {
+  .app-shell .workspace-main {
+    padding-block-start: var(--space-4);
+  }
+
+  .app-shell .page-heading {
+    padding-inline-start: var(--space-3);
+  }
+
+  .app-shell .page-heading::before {
+    block-size: 38px;
+  }
+
+  .app-shell .heading-actions {
+    flex-direction: row;
+  }
+
+  .login-form {
+    min-block-size: 100dvh;
+    min-inline-size: 0;
+    padding: var(--space-5);
+  }
+
+  .login-page { grid-template-columns: minmax(0, 1fr); }
+
+  .login-form > .brand {
+    padding-block-end: var(--space-8);
+  }
+
+  .login-form > footer {
+    padding-block-start: var(--space-8);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-shell :is(.nav-item, .nav-subitem, .mode-tab) {
+    transition: none;
+  }
+}

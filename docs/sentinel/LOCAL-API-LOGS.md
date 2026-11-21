@@ -1,5 +1,12 @@
 # Local Sentinel collection of AETHER ATLAS API logs
 
+**Historical profile — superseded 21 November 2026:** local collection now uses
+[Splunk Universal Forwarder with Atlas as destination](../log-intelligence/SPLUNK-FORWARDER.md).
+`make dev` no longer builds or starts Sentinel, regardless of retained native
+runtime files. The old keys, queue and records are preserved for recovery; the
+setup/autostart descriptions below document the prior profile and must not be
+used to reactivate it alongside UF without an explicit cutover decision.
+
 This development profile enrolls the existing local host asset and collects only
 the local AETHER ATLAS API's output. It does not collect system/authentication
 logs, install a host service, or expose a LAN listener. Existing Telegraf metrics,
@@ -47,6 +54,31 @@ identity and API readiness before starting the native daemon, and owns that
 process alongside the API, store and console. Stop it with Ctrl+C before starting
 another launcher. The connect helper leaves one running development instance;
 open `http://127.0.0.1:9258` rather than starting a second instance.
+
+The native collector is an optional child of the development launcher: stopping
+it, a failed collector start or a native-log write failure leaves the API and
+console available for diagnosis. The launcher reports collection unavailable and
+does not automatically restart a deliberately stopped collector. Core API,
+VictoriaLogs and frontend failures still stop the development stack. Ctrl+C in
+the launcher still stops the children it owns. A manual collector can be started
+after the previous collector exits, using the same retained configuration:
+
+```bash
+.local/sentinel-dev/aether-sentinel run --config .local/sentinel-dev/sentinel.yaml
+```
+
+That terminal owns the manual instance; stop it before a later `make dev`.
+Never remove lock files, identities, keys or queues to start another instance.
+Use the current PID from `ps -C aether-sentinel -o pid,ppid,lstart,args` when
+diagnosing a process; historical PIDs such as 3370926 are not stable identities.
+
+20 November follow-up: [collector/dashboard diagnosis](../reports/LOCAL-COLLECTOR-DASHBOARD-20261120.md)
+fixes collector exit propagation and the full-payload search aggregation that
+exceeded the local index's memory budget. Explicit Last24hours searches return
+retained history; the default last-hour window may correctly be empty. Fresh
+delivery remains blocked on quarantined `protected_original_missing` receipts,
+and this approved profile disables system metrics. An agent's connected control
+channel is not evidence of log acknowledgement or CPU/memory collection.
 
 In **Integrations**, inspect the host under native endpoint enrollment/configuration.
 In **Log Intelligence → Sources**, the native source appears after the first

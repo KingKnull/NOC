@@ -260,14 +260,14 @@ func (s *Server) runAnomalyCycle(ctx context.Context, ws string, authorize func(
 	if needsLearning {
 		from = maxColdStartLookback(enabled, now)
 	}
-	events, err := s.logWindowAt(ctx, m, from, now, now)
+	events, err := s.logWindowAtBounded(ctx, m, from, now, now, logintel.MaxAnomalyEvents)
 	if err != nil && errors.Is(err, logintel.ErrRuleBudget) && needsLearning {
 		// A first cycle over a busy workspace can exceed the evidence budget.
 		// Shrink the learning read honestly rather than failing forever; the
 		// baseline simply accumulates fewer samples and stays in learning.
 		for _, span := range []int{windowSeconds * 12, windowSeconds * 4, windowSeconds * 2} {
 			shrunk := now.Add(-time.Duration(span) * time.Second)
-			events, err = s.logWindowAt(ctx, m, shrunk, now, now)
+			events, err = s.logWindowAtBounded(ctx, m, shrunk, now, now, logintel.MaxAnomalyEvents)
 			if err == nil {
 				from = shrunk
 				stats.Detail = fmt.Sprintf("learning window truncated to %ds by the log evidence budget", span)

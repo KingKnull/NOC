@@ -1,0 +1,165 @@
+<script lang="ts">
+  import { onMount, onDestroy } from "svelte";
+  import { request, type Membership } from "./api";
+  import LogEventDetail from "./LogEventDetail.svelte";
+  import { addLogFilter, logResultSummary, pageParameters, pageQuality, parseLogSearch, rollingParameters, searchParameters, type LogSearchPage } from "./logSearch";
+
+  export let membership: Membership;
+  let query = "", range = "24", limit = 100, ascending = false, caseSensitive = false;
+  const localTime = (date: Date) => new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 19);
+  let from = localTime(new Date(Date.now() - 86400000)), to = localTime(new Date());
+  let result: LogSearchPage | null = null;
+  let applied = "", appliedHours: number | null = 24;
+  let trail: string[] = [], expanded = "", eventID = "";
+  let loading = false, alive = false, visible = true, online = true, autoRefresh = false;
+  let error = "", formError = "";
+  let controller: AbortController | null = null;
+  let generation = 0;
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  $: base = `/api/v1/workspaces/${encodeURIComponent(membership.id)}/logs`;
+  $: pageNumber = trail.length + 1;
+  $: quality = result ? pageQuality(result.events) : null;
+  $: scheduleRefresh(alive, autoRefresh, loading, visible, online, pageNumber, expanded, eventID, applied, appliedHours);
+
+  onMount(() => {
+    alive = true; visible = !document.hidden; online = navigator.onLine;
+    const visibility = () => { visible = !document.hidden; };
+    const connectivity = () => { online = navigator.onLine; };
+    document.addEventListener("visibilitychange", visibility);
+    window.addEventListener("online", connectivity); window.addEventListener("offline", connectivity);
+    void search();
+    return () => {
+      document.removeEventListener("visibilitychange", visibility);
+      window.removeEventListener("online", connectivity); window.removeEventListener("offline", connectivity);
+    };
+  });
+  onDestroy(() => { alive = false; generation++; controller?.abort(); if (timer) clearTimeout(timer); result = null; eventID = ""; });
+
+  function scheduleRefresh(mounted: boolean, enabled: boolean, pending: boolean, isVisible: boolean, isOnline: boolean,
+    page: number, expandedID: string, detailID: string, parameters: string, hours: number | null) {
+    if (timer) clearTimeout(timer); timer = null;
+    if (!mounted || !enabled || pending || !isVisible || !isOnline || page !== 1 || expandedID || detailID || !parameters || hours === null) return;
+    timer = setTimeout(() => { void fetchPage(rollingParameters(parameters, hours), [], hours); }, 10000);
+  }
+
+  function pauseDraft() { autoRefresh = false; formError = ""; }
+
+  async function search() {
+    try {
+      const hours = range === "custom" ? null : Number(range);
+      const params = searchParameters({ query, hours, from, to, limit: Number(limit), ascending, caseSensitive });
+      formError = ""; await fetchPage(params, [], hours);
+    } catch (cause) { formError = cause instanceof Error ? cause.message : "The query controls are invalid."; }
+  }
+
+  async function fetchPage(params: URLSearchParams, nextTrail: string[], hours: number | null) {
+    controller?.abort();
+    const requestController = new AbortController(); controller = requestController;
+    const requestGeneration = ++generation;
+    loading = true; error = ""; result = null; expanded = ""; eventID = "";
+    try {
+      const page = parseLogSearch(await request<unknown>(`${base}/search?${params}`, { signal: requestController.signal, cache: "no-store" }));
+      if (params.has("as_of") && page.as_of !== params.get("as_of")) throw new Error("The cursor response changed its receipt cutoff. Start a fresh search.");
+      if (page.next_cursor && page.next_cursor === params.get("cursor")) throw new Error("The log cursor did not advance. Start a fresh search.");
+      if (!alive || requestController.signal.aborted || generation !== requestGeneration) return;
+      result = page; applied = params.toString(); appliedHours = hours; trail = nextTrail;
+    } catch (cause) {
+      if (alive && !requestController.signal.aborted && generation === requestGeneration) {
+        result = null; autoRefresh = false; error = cause instanceof Error ? cause.message : "The scoped query is unavailable.";
+      }
+    } finally { if (alive && !requestController.signal.aborted && generation === requestGeneration) loading = false; }
+  }
+
+  function next() {
+    if (!result?.next_cursor || loading) return;
+    autoRefresh = false;
+    const params = pageParameters(applied, result.as_of, result.next_cursor);
+    void fetchPage(params, [...trail, new URLSearchParams(applied).get("cursor") || ""], appliedHours);
+  }
+
+  function previous() {
+    if (!result || !trail.length || loading) return;
+    autoRefresh = false;
+    void fetchPage(pageParameters(applied, result.as_of, trail[trail.length - 1]), trail.slice(0, -1), appliedHours);
+  }
+
+  function filter(field: "hostname" | "source_id" | "severity", value: string) {
+    pauseDraft(); query = addLogFilter(new URLSearchParams(applied).get("q") || "", field, value);
+    const params = new URLSearchParams(applied); params.set("q", query);
+    params.delete("cursor"); params.delete("as_of");
+    range = appliedHours === null ? "custom" : String(appliedHours);
+    limit = Number(params.get("limit")); ascending = params.get("ascending") === "true"; caseSensitive = params.get("case_sensitive") === "true";
+    void fetchPage(params, [], appliedHours);
+  }
+</script>
+
+<section class="explorer" aria-label="Log explorer" aria-busy={loading}>
+  <form class="search-controls panel" on:submit|preventDefault={search}>
+    <label class="query-field">AETHER query<input bind:value={query} maxlength="4096" on:input={pauseDraft} placeholder="message text or field:value" /></label>
+    <label>Time range<select bind:value={range} on:change={pauseDraft}><option value="1">Last hour</option><option value="24">Last 24 hours</option><option value="168">Last 7 days</option><option value="744">Last 31 days</option><option value="custom">Custom interval</option></select></label>
+    <label>Page size<select bind:value={limit} on:change={pauseDraft}><option value={50}>50 events</option><option value={100}>100 events</option><option value={200}>200 events</option></select></label>
+    <label>Event order<select bind:value={ascending} on:change={pauseDraft}><option value={false}>Newest first</option><option value={true}>Oldest first</option></select></label>
+    {#if range === "custom"}<label>From · local time<input type="datetime-local" step="1" bind:value={from} on:input={pauseDraft} /></label><label>To · local time<input type="datetime-local" step="1" bind:value={to} on:input={pauseDraft} /></label>{/if}
+    <label class="check"><input type="checkbox" bind:checked={caseSensitive} on:change={pauseDraft} />Case sensitive</label>
+    <button class="button primary" disabled={loading}>{loading ? "Searching…" : "Search logs"}</button>
+  </form>
+  <fieldset class="update-controls" aria-label="Log update controls"><legend>Updates</legend>
+    <label><input type="checkbox" bind:checked={autoRefresh} disabled={!result || appliedHours === null || pageNumber !== 1} />Auto refresh · 10 seconds</label>
+    <span class="muted">{!online ? "Offline; automatic reads paused." : !visible ? "Hidden; automatic reads paused." : expanded || eventID ? "Automatic reads paused while inspecting an event." : autoRefresh ? "Rolling applied query; search boundaries advance each cycle." : "Manual snapshot. Search indexing and collection health are separate."}</span>
+  </fieldset>
+  {#if formError}<p class="notice error" role="alert">{formError} Existing results still describe their applied query.</p>{/if}
+  {#if error}<div class="notice error" role="alert"><strong>Log search unavailable</strong><span>{error}</span><button class="button" on:click={search}>Retry search</button></div>{/if}
+  {#if loading}<p role="status">Reading the permitted stored-event projection…</p>
+  {:else if result}
+    <section class="panel results" aria-label="Log search results">
+      <header><h2>Stored events</h2><p role="status">{logResultSummary(result, pageNumber)}</p></header>
+      <details class="applied"><summary>Applied query, UTC bounds and completeness</summary><dl>
+        <div><dt>Applied query</dt><dd>{new URLSearchParams(applied).get("q") || "All permitted events"}</dd></div>
+        <div><dt>UTC interval</dt><dd>{new URLSearchParams(applied).get("from")} → {new URLSearchParams(applied).get("to")}</dd></div>
+        <div><dt>Receipt cutoff</dt><dd>{result.as_of}</dd></div>
+        <div><dt>Order</dt><dd>{new URLSearchParams(applied).get("ascending") === "true" ? "Oldest first" : "Newest first"}</dd></div>
+      </dl><p class="muted">The receipt cutoff preserves paging boundaries; this is not a transactional store snapshot. Unsubmitted edits do not change these results.</p></details>
+      <nav class="paging" aria-label="Log result pages"><button class="button" disabled={!trail.length || loading} on:click={previous}>Previous page</button><span>Page {pageNumber}</span><button class="button" disabled={!result.next_cursor || loading} on:click={next}>Next page</button></nav>
+      {#if result.events.length && quality}<p class="quality muted">Displayed page: {quality.parsed} parsed · {quality.unparsed} unparsed · {quality.failed} failed parses · {quality.unknownSeverity} unknown severities. Missing metadata is not evidence of a harmless event.</p>{/if}
+      {#if !result.events.length}<div class="empty"><strong>{result.complete ? "No events matched this query" : "No events returned; result is incomplete"}</strong><p>Review the applied interval, filters and source coverage. This result does not establish healthy ingestion.</p></div>
+      {:else}<div class="table-scroll" role="region" aria-label="Scrollable log events"><table><thead><tr><th>Severity</th><th>Message</th><th>Host / source</th><th>Recorded time</th><th>Inspect</th></tr></thead><tbody>
+        {#each result.events as event (event.event_id)}<tr>
+          <td>{#if event.severity}<button class="pivot" on:click={() => filter("severity", event.severity || "")}>{event.severity}</button>{:else}Unknown{/if}</td>
+          <td data-field="message"><button class="log-message" class:expanded={expanded === event.event_id} aria-label={expanded === event.event_id ? "Collapse event message" : "Expand event message"} aria-describedby={`message-${event.event_id}`} aria-expanded={expanded === event.event_id} on:click={() => expanded = expanded === event.event_id ? "" : event.event_id}><span id={`message-${event.event_id}`}>{event.message}</span></button><small>{event.parse_status || "Parse state not recorded"}</small></td>
+          <td>{#if event.hostname}<button class="pivot" on:click={() => filter("hostname", event.hostname || "")}>{event.hostname}</button>{:else}<span>Host not recorded</span>{/if}{#if event.source_id}<button class="pivot source" on:click={() => filter("source_id", event.source_id || "")}>{event.source_name || event.source_id}</button>{:else}<small>Source not recorded</small>{/if}</td>
+          <td class="clock">{event.timestamp}</td><td><button class="button" on:click={() => eventID = event.event_id}>Inspect event</button></td>
+        </tr>{/each}
+      </tbody></table></div>{/if}
+    </section>
+  {/if}
+  {#if eventID}{#key eventID}<LogEventDetail {base} {eventID} role={membership.role} onClose={() => eventID = ""} />{/key}{/if}
+</section>
+
+<style>
+  .explorer { display: grid; gap: 16px; min-width: 0; }
+  .search-controls { display: flex; gap: 12px; align-items: end; flex-wrap: wrap; padding: 18px; }
+  .search-controls label { display: grid; gap: 7px; min-width: 150px; font-size: 13px; }
+  .query-field { flex: 1 1 350px; }
+  .search-controls input:not([type="checkbox"]), select { min-width: 0; width: 100%; padding: 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--elevated); color: var(--text); }
+  .search-controls .check { display: flex; gap: 8px; align-items: center; }
+  .update-controls { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; border: 1px solid var(--border); border-radius: 6px; padding: 10px 14px; min-width: 0; }
+  .update-controls legend { color: var(--muted); font-size: 12px; }
+  .update-controls label { display: flex; align-items: center; gap: 8px; }
+  .results header, .applied, .paging, .quality { padding: 0 18px; }
+  .results header { padding-top: 18px; } h2 { font-size: 18px; margin: 0; }
+  .applied dl { display: grid; gap: 12px; } dt { color: var(--muted); font-size: 12px; } dd { margin: 5px 0 0; overflow-wrap: anywhere; font-family: var(--font-mono); font-size: var(--font-size-sm); }
+  .paging { display: flex; align-items: center; flex-wrap: wrap; gap: 14px; margin: 18px 0; }
+  table { width: 100%; border-collapse: collapse; min-width: 800px; table-layout: fixed; }
+  th { text-align: start; color: var(--muted); background: var(--elevated); padding: 12px; font-size: 12px; }
+  td { border-top: 1px solid var(--border); padding: 12px; vertical-align: top; overflow-wrap: anywhere; }
+  th:nth-child(1) { width: 10%; } th:nth-child(2) { width: 42%; } th:nth-child(3) { width: 19%; } th:nth-child(4) { width: 17%; } th:nth-child(5) { width: 12%; }
+  .log-message { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; width: 100%; border: 0; background: transparent; color: var(--text); padding: 0; text-align: start; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .log-message.expanded { display: block; -webkit-line-clamp: unset; line-clamp: unset; }
+  .log-message, .clock, .pivot { font-family: var(--font-mono); font-size: var(--font-size-sm); line-height: 1.6; }
+  small { display: block; color: var(--muted); font-size: 12px; margin-top: 6px; }
+  .pivot { border: 0; background: transparent; padding: 0; text-align: start; color: var(--text); overflow-wrap: anywhere; max-width: 100%; }
+  .pivot:hover { text-decoration: underline; } .source { display: block; margin-top: 6px; color: var(--muted); }
+  input:focus-visible, select:focus-visible, button:focus-visible, summary:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 3px; }
+  button:disabled { cursor: not-allowed; }
+  @media (max-width: 760px) { .search-controls label { flex: 1 1 100%; min-width: 0; } .results header, .applied, .paging, .quality { padding-inline: 12px; } }
+</style>

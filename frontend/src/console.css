@@ -22,3 +22,4 @@
 @import url("./log-explorer-refinement.css") layer(utilities);
 @import url("./enterprise-workbench.css") layer(utilities);
 @import url("./log-workspace.css") layer(utilities);
+@import url("./noc-visual-refresh.css") layer(utilities);

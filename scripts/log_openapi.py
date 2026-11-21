@@ -69,8 +69,21 @@ def add_log_api(contract):
     paths[base + "/export"] = {"get": export}
     paths[base + "/events/{id}"] = {"get": operation("logEvent", "Current workspace/site authorized normalized event inspection.", workspace + [parameter("id", schema=uuid)], ref("NormalizedLogEvent"))}
     paths[base + "/events/{id}/original"] = {"get": operation("logOriginal", "Current audit permission; exact protected original base64 plus checksum, audited and no-store.", workspace + [parameter("id", schema=uuid)])}
+    schemas["LogAttackTechnique"] = {"type": "object", "readOnly": True, "required": ["id", "name", "url", "tactics"], "properties": {
+        "id": {"type": "string", "pattern": r"^T[0-9]{4}(\.[0-9]{3})?$"}, "name": string,
+        "url": {"type": "string", "format": "uri"}, "tactics": {"type": "array", "items": string}}}
+    schemas["LogAttackMapping"] = {"type": "object", "readOnly": True,
+        "description": "Pinned offline Enterprise ATT&CK reference metadata. Conditional relevance, not attack proof or measured coverage; independent of authored rule hashes. Newly published detections freeze this annotation and source revision; old records are not rewritten.",
+        "required": ["framework", "version", "source_commit", "catalogue_id", "status", "note", "techniques"],
+        "properties": {**{name: string for name in ["framework", "version", "source_commit", "catalogue_id", "note"]},
+            "status": {"enum": ["mapped", "unmapped"]}, "techniques": {"type": "array", "items": ref("LogAttackTechnique")}}}
+    schemas["LogMappedCatalogueRule"] = {"type": "object", "properties": {
+        "id": string, "name": string, "mitre_attack": ref("LogAttackMapping")},
+        "description": "Reference rule plus read-only mitre_attack annotation. Strip that annotation before sending the authored definition to rule configuration endpoints."}
     for section in ["health", "catalogue"]:
         paths[base + "/" + section] = {"get": operation("logs" + section.title(), "Current authorized log " + section + "; unavailable components are explicit.", workspace)}
+    paths[base + "/catalogue"]["get"]["responses"]["200"] = response({"type": "object", "properties": {
+        "items": {"type": "array", "items": ref("LogMappedCatalogueRule")}, "activation": string}})
     for section in ["overview", "volume", "sources"]:
         paths[base + "/analytics/" + section] = {"get": operation("logAnalytics" + section.title(), "Exact stored-event analytics within bounded aggregation budget.", search_params)}
     config_bodies = {

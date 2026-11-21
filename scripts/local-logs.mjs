@@ -96,7 +96,8 @@ export function localLogsArguments(config) {
     `-storageDataPath=${resolve(config.storageDirectory || config.directory, "data")}`,
     "-httpAuth.username=noc",
     `-httpAuth.password=file://${config.environment.NOC_LOGS_PASSWORD_FILE}`,
-    `-retentionPeriod=${config.retentionDays || 31}d`, "-futureRetention=2d", "-memory.allowedBytes=768MiB",
+    // Zero removes the fixed byte budget; VictoriaLogs sizes from host memory.
+    `-retentionPeriod=${config.retentionDays || 31}d`, "-futureRetention=2d", "-memory.allowedBytes=0",
     "-storage.minFreeDiskSpaceBytes=512MiB", "-search.maxQueryDuration=10s",
     "-search.maxConcurrentRequests=4", "-search.maxQueueDuration=5s",
     "-search.maxQueryLen=64KiB", "-defaultParallelReaders=2", "-http.disableCORS",

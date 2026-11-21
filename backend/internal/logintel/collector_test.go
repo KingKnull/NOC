@@ -206,6 +206,91 @@ func TestSyslogTLSClientIdentityAndOctetFraming(t *testing.T) {
 	l.Wait()
 }
 
+func TestRawTLSNewlineRequiresMutualIdentityAndPreservesSyslog(t *testing.T) {
+	certificate, pool := logTLSCertificate(t)
+	base := ListenerOptions{Network: "tls-raw", Address: "127.0.0.1:0", Framing: "newline", MaxMessageBytes: 64, IdleTimeout: time.Second,
+		TLSConfig: &tls.Config{Certificates: []tls.Certificate{certificate}, ClientAuth: tls.RequireAndVerifyClientCert, ClientCAs: pool, MinVersion: tls.VersionTLS12}}
+	for _, change := range []string{"syslog newline", "implicit framing", "unverified client", "missing CA"} {
+		t.Run(change, func(t *testing.T) {
+			opts := base
+			opts.TLSConfig = base.TLSConfig.Clone()
+			switch change {
+			case "syslog newline":
+				opts.Network = "tls"
+			case "implicit framing":
+				opts.Framing = ""
+			case "unverified client":
+				opts.TLSConfig.ClientAuth = tls.NoClientCert
+			case "missing CA":
+				opts.TLSConfig.ClientCAs = nil
+			}
+			if _, err := StartListener(context.Background(), opts, func(context.Context, []byte, Peer) error { return nil }); err == nil {
+				t.Fatal("unsafe framing or identity accepted")
+			}
+		})
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	got := make(chan string, 3)
+	l, err := StartListener(ctx, base, func(_ context.Context, raw []byte, peer Peer) error {
+		if peer.CertificateSHA256 == "" || peer.Transport != "tls-raw" {
+			return errors.New("missing raw-TLS identity")
+		}
+		got <- string(raw)
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	client := &tls.Config{Certificates: []tls.Certificate{certificate}, RootCAs: pool, ServerName: "localhost", MinVersion: tls.VersionTLS12}
+	c, err := tls.DialWithDialer(&net.Dialer{Timeout: time.Second}, "tcp", l.Addr().String(), client)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = io.WriteString(c, "\n2026 raw event\n\n\r\nsecond event\n"); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"2026 raw event", "second event"} {
+		select {
+		case value := <-got:
+			if value != want {
+				t.Fatalf("raw frame changed: %q", value)
+			}
+		case <-time.After(2 * time.Second):
+			t.Fatal("raw event not received")
+		}
+	}
+	_, _ = io.WriteString(c, strings.Repeat("x", 65536)+"\n\nafter oversized\n")
+	select {
+	case value := <-got:
+		if value != "after oversized" {
+			t.Fatalf("raw stream failed to resynchronize: %q", value)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("valid line after oversized raw record lost")
+	}
+	_ = c.Close()
+	deadline := time.Now().Add(2 * time.Second)
+	for l.Stats().Oversized == 0 && time.Now().Before(deadline) {
+		time.Sleep(time.Millisecond)
+	}
+	if stats := l.Stats(); stats.Accepted != 3 || stats.Oversized != 1 {
+		t.Fatalf("partial oversized acceptance: %+v", stats)
+	}
+	without := client.Clone()
+	without.Certificates = nil
+	if bad, err := tls.DialWithDialer(&net.Dialer{Timeout: time.Second}, "tcp", l.Addr().String(), without); err == nil {
+		_ = bad.SetDeadline(time.Now().Add(time.Second))
+		_, _ = io.WriteString(bad, "unauthorized\n")
+		_, _ = bad.Read(make([]byte, 1))
+		_ = bad.Close()
+	}
+	if l.Stats().Accepted != 3 {
+		t.Fatal("anonymous TLS client accepted")
+	}
+}
+
 func TestSyslogListenerConfigurationAndCallbackFailure(t *testing.T) {
 	if _, err := StartListener(context.Background(), ListenerOptions{Network: "tls"}, func(context.Context, []byte, Peer) error { return nil }); err == nil {
 		t.Fatal("TLS listener accepted missing certificates")

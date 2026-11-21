@@ -691,3 +691,152 @@ retrieval and evidence exports retain separate authorization/audit requirements.
 No destructive operation or rollback migration; revert callers/handlers together
 if the extension must be withdrawn. Qualification is recorded in the workspace
 report and is distinct from production acceptance.
+
+## ADR-049 — read-only log catalogue ATT&CK annotations
+
+**Date/status:** 20 November 2026 / accepted for the user-authorized rule controls
+and mapping increment. [Implementation plan](plans/LOG-RULE-CONTROLS-ATTACK.md).
+
+**Decision:** keep an offline, pinned official Enterprise ATT&CK reference subset
+shared by the Go log package and React rule cards. Catalogue responses add a
+read-only `mitre_attack` annotation; authored `Rule` definitions do not gain that
+field. New worker detections freeze the applicable catalogue ID, ATT&CK version,
+source commit, technique IDs/names/tactics and conditional rationale. Existing
+rules, definition hashes, historical tests, old findings and approvals are not
+rewritten when the taxonomy changes. Unknown/custom rules have no inferred
+mapping; retained catalogue attribution after edits is labeled a reference.
+
+**Why:** taxonomy context helps review indicators, but is not evidence of an
+attack or measured technique coverage. General operational symptoms receive
+explicit unmapped dispositions. Keep current active upstream IDs rather than
+copying revoked legacy technique names from memory. Do not require internet
+access in the product or introduce another datastore/dependency.
+
+**Compatibility/security:** the API extension is additive, reference-only and
+bounded to the 33 existing catalogue entries. Clients strip the annotation before
+posting a definition; strict configuration validation rejects it. Frontend
+Enable/Disable controls use the existing versioned endpoints and retain complete
+historical tests, current author/reviewer authority, independent activation,
+site/workspace authorization, CSRF and audit. A tested disabled rule may be
+re-enabled by an eligible independent reviewer. No approval bypass or automatic
+activation. No schema migration; rollback reverts the consumers and annotation
+publisher together while preserving existing optional finding metadata.
+
+**Alternatives:** embedding taxonomy inside rule hashes (would invalidate tests
+and redefine historical provenance); online enrichment (unnecessary dependency);
+mapping every outage to an impact technique (unsupported inference).
+
+## ADR-050 — Svelte console migration and route-parity boundary
+
+**Date/status:** 21 November 2026 / accepted for the user-authorized frontend
+migration. **Scope:** the operator console runtime and build graph; no API,
+database, collector, identity or telemetry contract change.
+
+**Decision:** migrate the production operator console from React 19 to Svelte 5
+with the existing Vite toolchain. Svelte owns the production entrypoint,
+navigation shell, loading/error/empty states and every migrated route. Existing
+React source is retained in an explicitly archived compatibility tree while
+routes are ported, then removed with its test harness and dependencies only
+after route parity and regression checks are complete. Shared API helpers,
+authorization boundaries, CSS tokens, real-data semantics and audit/CSRF
+controls remain authoritative during the migration.
+
+The migration is incremental and must keep a working production build at each
+stage. The first Svelte slice includes login/session bootstrap, workspace and
+site scope, command center, alert and incident queues, log exploration,
+infrastructure assets/metrics, network security/flows, and truthful loading,
+failure and empty states for the remaining destinations. It does not invent
+telemetry or silently substitute fixtures for API reads.
+
+**Why:** the requested product direction is Svelte, and the current console's
+React-specific shell and component graph prevent a safe one-shot replacement.
+An incremental boundary allows operators to keep using the console while each
+operational workflow is ported and verified. A second backend or duplicated
+state store would increase authority and recovery risk, so the Svelte app calls
+the existing API and reuses the existing contracts.
+
+**Alternatives:** keep React (does not satisfy the authorized product
+direction); rewrite all routes in one commit (unreviewable and leaves no
+working fallback); introduce a second frontend service (duplicates auth,
+deployment and evidence boundaries).
+
+**Compatibility/security:** no endpoint or schema changes are implied. Svelte
+must preserve authentication, workspace/site/audience authorization, bounded
+queries, CSRF, version fences, audit and explicit unavailable states. The
+archived React tree is not served or imported by the production bundle. Rollback
+is a Vite entrypoint switch while parity remains in progress; removal of the
+archive is a separate reviewed increment.
+
+**Verification:** each route increment requires TypeScript/Svelte checking,
+production build, focused unit/browser checks where available, and a source
+scan proving the active bundle has no React imports. Installed-data and
+production qualification remain separate from fixture/browser evidence.
+
+## ADR-051 — Splunk Universal Forwarder with the Atlas raw-TLS receiver
+
+**Date/status:** 21 November 2026 / accepted for the explicit user-requested
+collector replacement and Atlas receiving-destination choice.
+
+**Decision:** use the supplied Splunk Universal Forwarder as the local collector,
+with supported `sendCookedData=false` TCP output protected by mutual TLS and a
+deployment-bound Atlas source/certificate. Introduce an explicit `tls-raw`
+newline listener mode; preserve `tls` as RFC5425 octet-counted syslog. Reuse
+PostgreSQL receipts, protected originals, normalization and VictoriaLogs. No
+Splunk indexer, Splunk Cloud, new broker or second search store is introduced.
+
+The local development selector retires Sentinel autostart; its pending encrypted
+queue, keys, configuration and historical schema/receipts remain intact for
+separate recovery. The new forwarder runs as the unprivileged current user in a
+separate user service rather than a required child of `make dev`. Its management
+TCP port and unrelated default inputs/remote outputs are disabled.
+
+**Delivery boundary:** raw TLS provides transport, not per-event application or
+Splunk indexer acknowledgement. Raw output strips S2S source metadata. The bound
+listener establishes source/asset/site identity; original file offsets, source
+file identity and exact deduplication are not inferred. A new file-tail boundary
+does not recover the old Sentinel backlog or certify gap-free history. Metrics,
+software inventory and FIM are not replaced by a raw log forwarder.
+
+**Security/verification:** require explicit source approval, TLS server validation,
+client CA/fingerprint and loopback/CIDR binding; never weaken RFC5425 defaults or
+forge cooked-protocol compatibility. Verify the actual downloaded UF, denied
+identities, exact retained originals, search visibility and restart behavior.
+The [cutover plan](plans/SPLUNK-FORWARDER-CUTOVER.md) defines local acceptance;
+installed estate, sustained resource and production qualification remain separate.
+
+## ADR-052 — Historical log archive recovery and local custody observations
+
+**Date/status:** 21 November 2026 / accepted within the user's explicit log
+recovery, retention and tamper-evidence request; no production qualification.
+
+**Decision:** retain the existing PostgreSQL, encrypted-original journal and
+VictoriaLogs stores. Recover the retired native queue as a separately approved
+historical archive source with exact bytes, stable import identities and a retained
+legacy-to-central mapping. Validate original AES-GCM/identity/raw and known receipt
+provenance first. Do not forge native mTLS provenance on bearer ingestion, revive
+Sentinel, clear quarantine, or silently change the original capture identity.
+Archive metadata is explicitly backfill and excluded from operational detection.
+
+Add a deployment-owned local custody observer (not a replacement log collector):
+expected ciphertext identities/hashes and source-file state support deletion/
+rewrite/gap detection; private authenticated chain records are themselves forwarded
+by UF into the existing central log flow. A small private SQLite observation index
+is control/checkpoint state, not another searchable log store or copy of originals.
+Never reset missing retained state/keys or silently rebaseline altered originals.
+The observer requires only its existing unprivileged file access. Reuse existing
+source review, deterministic rules, alerts/incidents and preserved-evidence APIs.
+
+**Limits:** source rotation may be legitimate; polling/inotify/audit coverage must
+be reported accurately. Data deleted before forwarding cannot be reconstructed
+from nothing. Same-host privileged compromise can defeat local process/key/index
+controls: independent anchors and an externally administered off-machine/WORM
+backup are required for that threat, and cannot be claimed without commissioning.
+Prepare explicit Linux audit/Windows event-log collection contracts for remote
+hosts; no automatic remote deployment or privileged audit installation is implied.
+
+**Recovery/verification:** preserve old queues/keys/receipts and central originals;
+import is idempotent and does not acknowledge the old queue. Fail closed on hash,
+identity, capacity, missing state or ambiguous outcomes. Exercise labelled local
+source and disposable central-file tampering, ledger corruption, restart and
+actual log→rule→alert→incident→evidence. See
+[the execution plan](plans/LOG-CUSTODY-RECOVERY-20261121.md).

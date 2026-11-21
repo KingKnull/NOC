@@ -8,6 +8,24 @@ Source: [project gap audit](docs/PROJECT_GAP_AUDIT.md), [complete feature regist
 
 ## Backlog
 
+LOCAL-OPS-004 status follow-up, 21 November: the live check at00:26:23 UTC
+reported UF connected, API ready and recent search, but acceptance age−0.097s
+was labelled `clock_ahead`. The inspector captures its clock before API reads;
+new acceptance during that read can therefore produce a false warning.
+Implementation: `NOT_STARTED`; Verification: `NOT_RUN` for a fix (cause identified
+from current source/live read); Qualification: `UNQUALIFIED`; Blocker: `NONE`.
+Next: measure each observation against its response-completion clock, add a
+regression for arrivals during inspection and preserve genuine future-clock
+warnings. No service, source or queue change is needed for that fix.
+
+21 November local collector continuity: [LOCAL-OPS-004](task.md#local-ops-004--replace-local-sentinel-with-splunk-universal-forwarder--21-november-2026)
+completes the authorized local UF replacement, not fleet/recovery qualification.
+The retained native10,000-event receipt recovery remains separate and requires
+reviewed source reapproval before any native replay. UI-015 follow-up: the real
+cutover browser screenshots show tall sidebar-driven pages/excess upper content
+spacing; retain this in existing console parity acceptance, not collector logic.
+No new roadmap execution is activated by these observations.
+
 The register contains 311 capabilities: 170 missing, 82 partial and 59 implemented foundations (TEL-023 osquery and TEL-024 Zeek added 17 November 2026; both are queue tasks, not foundations). The implementation queue below contains 252 tasks. The final queue contains 59 foundations that still need their declared acceptance evidence. No task is marked complete merely because related code or a fixture exists.
 
 | Priority | Implementation tasks | Foundation qualification tasks |
@@ -364,6 +382,8 @@ Existing increments to verify before implementation: counter rates (DET-008) alr
 - [ ] **SEC-014 — Recovery evidence reconciliation and quarantine** · partial · Production · effort XL
 
   Build: Current-schema Go/SQL recovery uses common exact migration-set admission; inventory/access reconciliation and quarantine foundations exist with scoped PostgreSQL restore evidence. Complete held/deleted-content reconciliation across all stores and independently reviewed operational release remain unqualified.
+
+  Local evidence, 20 November 2026: [LOCAL-OPS-002](docs/reports/LOCAL-COLLECTOR-DASHBOARD-20261120.md) found eight native queue heads blocked by central receipts quarantined as `protected_original_missing`. Queue originals and their approved configuration/provenance survive; ordinary replay correctly does not clear quarantine. Implementation: `NOT_STARTED` for the missing governed repair action. Verification: `PASSED` for bounded diagnosis only. Qualification: `UNQUALIFIED`. Blocker: no supported authorized hash/provenance-validated receipt/original recovery operation. Next: prepare that audited recovery path and prove mismatches, revocation, concurrent authority changes and genuine replay without erasing existing quarantine/audit history. No automatic unquarantine or direct SQL reset was performed.
 
   Acceptance: Restore isolated data, revoke obsolete access, reconcile held/deleted content and retain fence until review.
 
@@ -764,6 +784,8 @@ Existing increments to verify before implementation: counter rates (DET-008) alr
   Prerequisites: NET-002, MON-002
 
 - [ ] **NET-004 — LLDP and CDP neighbor discovery** · partial · v1 · effort L
+
+  Screenshot observation (20 November 2026): the actual local Core network console returned HTTP 400 for `GET /topology/profiles` on Collectors & integrations, with “Supply bounded, exact typed neighbor evidence and a governed observer profile.” Captured in [the screenshot manifest](artifacts/dashboard-screenshots-20261120/manifest.json), not diagnosed or repaired. Follow-up implementation `NOT_STARTED`; verification `NOT_RUN` for cause/remediation; qualification `UNQUALIFIED`; blocker `NONE`. Next: inspect the read handler and frontend request contract, then reproduce with a bounded API regression before choosing a fix. Screenshot collection does not change NET-004 acceptance or prior implementation evidence.
 
   Build: Governed normalized neighbors and bounded Linux passive LLDP/CDP acquisition with stable observer-scoped rows, protected durable exact HTTPS delivery and current-authority denials are implemented. NET-TOPOLOGY-004 adds measured unsigned32 socket samples with explicit unknown/failure states and validated retained summaries. NET-SNMP-001/002 add bounded read-only SNMP/MIB remote LLDP neighbor acquisition (GET/GETNEXT/GETBULK only) and the approved plan/approve/run workflow with protected credential transport, admitting rows only through the governed topology pipeline. ARP/FDB/interface/cable/circuit/VLAN/dependency discovery, exhaustive network-loss/fleet operations, actual vendor/device estates and production qualification remain open. [Executed bounded evidence](docs/reports/TOPOLOGY-KERNEL-INTEGRATION.md).
 
@@ -2348,6 +2370,70 @@ Existing increments to verify before implementation: counter rates (DET-008) alr
   authorized, then independently held-out parser/sequence evaluation. No new
   external dataset benchmark or production operation ran.
 
+  21 November active-console follow-up: [bounded Svelte detector controls](docs/log-intelligence/ANOMALY_DETECTION.md#14-active-svelte-detector-controls--21-november-2026)
+  restore separate Enable/Disable and explicit revision/settings review. Exact
+  version/CSRF, unchanged authored settings and fresh stored confirmation precede
+  success; no automatic write replay. Implementation `IMPLEMENTED`; verification
+  `PASSED` for 29 frontend checks, production build, 34 Chromium cases and four
+  existing platform contracts. Actual local read: six configured/one already
+  enabled, learning, no baselines/anomalies, all detector/33 rule records unchanged.
+  Qualification `UNQUALIFIED` for operational accuracy/full migration/production;
+  blocker `NONE` for the controls. Earlier algorithm review findings remain
+  pinned historical evidence, not a new algorithm audit. Next candidate: read-only
+  source/worker/baseline review of learning. Configuration editing, manual
+  evaluation, retrain/feedback/investigation parity and accuracy acceptance remain
+  open; no live configuration write or manual evaluation occurred.
+
+  21 November learning investigation: [bounded cold-start repair](docs/log-intelligence/ANOMALY_DETECTION.md#15-oversized-cold-start-window-repair--21-november-2026)
+  rejects an exact oversized history total before cursor walking, so existing
+  smaller-window fallback can persist actual non-ready samples. Rule 100,000 and
+  anomaly 50,000 budgets, scope/cutoff/version/atomic commit and minimum-sample
+  requirements remain. Implementation `IMPLEMENTED`/staged; verification `PASSED`
+  for 5 new regressions,30 platform tests normally/with race,118 logintel tests,
+  vet/build and 1 separately run actual disposable lifecycle; explicit live skips
+  retained. Qualification `UNQUALIFIED`; blocker shared-stack reload approval for
+  installed acceptance. Read-only observation found a concurrent behavioral
+  activation: later Core state 2/6 enabled, still learning/zero baselines/anomalies;
+  current settings were preserved. No operating mutation/evaluation/restart.
+  Next: approved coordinated reload and read-only progress observation.
+
+  Remaining observability/source work: expose scoped per-detector last attempted
+  and successful evaluation, budget/failure reason and progress. Baseline-derived
+  overview learning and aggregate failure counters cannot distinguish a stalled
+  worker from learning progress. Inspect authoritative store/audit/lease consumers
+  before designing that contract. One-row probes lacked hostname; qualify actual
+  source host/user fields before claiming per-host/behavioral coverage. These
+  gaps are recorded, not implemented or production-qualified by the reader fix.
+
+  21 November approved runtime follow-up: [actual observations](docs/log-intelligence/ANOMALY_DETECTION.md#16-approved-runtime-follow-up--21-november-2026)
+  show three volume baselines 11/10/7→13/12/8 samples, with API ready, fresh real
+  intake/search and actual browser reads passing. A concurrent reload was already
+  present at preflight; no additional restart was made. Current detector/33 rule
+  records were preserved. Implementation `IMPLEMENTED`; scoped local verification
+  `PASSED`; qualification remains `UNQUALIFIED` for accuracy/behavioral/full
+  release/production. Blocker `NONE` for bounded baseline progress. The external
+  Go 1.26.0 image is not the staged/tested Go 1.26.10 image; source/path and actual
+  runtime evidence do not imply whole-image test equivalence. Next:20 complete
+  samples, source/user/host qualification and supported-toolchain release review.
+
+  21 November natural readiness: [current observation/input record](docs/log-intelligence/ANOMALY_DETECTION.md#17-natural-readiness-and-behavioral-input-requirements--21-november-2026)
+  records engine detecting at 03:45:21 local, then ready volume 21/20 and learning
+  15/1/1 at 03:52:05, with two overview anomalies. The first detailed anomaly has
+  a matching persisted firing alert; no accuracy/attack/notification claim.
+  Behavioral has no baseline: complete recent-hour/day searches found 0/12
+  eligible auth/IAM events, below 20 prior observations per user. Existing method
+  copy now explains identity/category/per-user prerequisites. Implementation
+  `IMPLEMENTED`; verification `PASSED` for typecheck, 48 frontend tests, build,
+  34 selected Chromium cases and actual bounded readbacks; qualification
+  `UNQUALIFIED`; blocker `NONE` for this increment. Detector settings and the UI
+  check's 34 authored rule definitions/states preserved (33 catalogue rules).
+  [Manifest](artifacts/verification/log-behavioral-readiness-20261121/summary.json)
+  retains source identities, external-image limitation and unrelated concurrent
+  Change-file drift. No live mutation/restart, manual evaluation or injected log.
+  Next: commission genuine auth/IAM coverage with required fields and observe
+  retained per-user readiness, then independently adjudicate representative
+  deviations. Whole-image release and worker diagnostics remain separately open.
+
   Prerequisites: DET-012
 
 #### E2/F. Correlation, service intelligence and SLOs
@@ -3153,6 +3239,63 @@ and OPS-UI-001 in [task.md](task.md) retain source-bound verification and limits
   a second authoritative store. Evidence: [SEC503 report](docs/reports/SEC503-REAL-STORE.md).
 
 ## Work log
+
+### UI-014 / DASH-UI-001 — shared-style acceptance follow-up, 20 November 2026
+
+The UI-LOG-012 broader fixture run has two unresolved cases in
+`artifacts/verification/investigation-workflow-20261120/browser-03.log`:
+`log-intelligence.spec.ts` expects a 13px message font while current shared
+typography renders 14px; `investigation-keyboard.spec.ts` at enlarged text cannot
+open navigation because the wallboard button overlaps/intercepts its target.
+These are outside the bounded investigation handoff; concurrent visual edits
+and existing assertions were preserved. No baseline reproduction against an
+unchanged checkout was run, so this record does not attribute their origin.
+
+Implementation: `NOT_STARTED` for these two remediation items. Verification:
+`FAILED` for that broader acceptance scope (32 passed/two failed); the new
+workflow's separate results are in [its report](docs/reports/ENTERPRISE-INVESTIGATION-WORKFLOW.md).
+Qualification: `UNQUALIFIED`. Blocker: `NONE`. Next executable action: repair
+enlarged-text navigation overlap, reconcile the font assertion with the approved
+centralized typography role, then re-run both named cases without forcing clicks,
+weakening accessibility checks or overwriting concurrent design work.
+
+Log-rule controls follow-up (20 November): the scoped Enable/Disable/ATT&CK
+workflows pass, but the broader production-browser selection has27 passes/two
+explorer failures. The message-font assertion again expects13px while rendering
+14px; the refined-explorer test also expects `Auto refresh · 10 seconds` inside
+`.log-operator-status`, although the current toolbar places it elsewhere. Both
+failures reproduce with the retained pre-change LogIntelligence component via a
+Vite source overlay over the preserved current frontend; this does not prove
+their origin in a pristine checkout. Preserve the current functional controls
+and reconcile approved typography/toolbar accessibility with the assertions.
+[Evidence](artifacts/verification/log-rule-controls-attack-20261120/summary.json).
+
+21 November active-console continuation: ADR-050's concurrent Svelte migration
+archived the React explorer and these two tests. Their old failures remain
+historical; this is not a passing rerun or closure of full explorer acceptance.
+The bounded rule-control/ATT&CK route is now present in the active console,
+with10 frontend checks and9 production-browser cases passing. Full explorer
+feature parity and equivalent typography/refresh acceptance remain in the
+separately authorized migration work; do not restore archived code just to rerun
+old selectors. [Current evidence](artifacts/verification/log-rule-svelte-continuation-20261121/summary.json).
+
+21 November bounded explorer continuation: active Svelte messages now use the
+shared technical-font tokens and `Auto refresh · 10 seconds` has an accessible
+native checkbox label. New independent browser cases verify sizing, keyboard
+mobile scrolling, an explorer Axe scan, refresh pauses, scoped paging and
+original clearing; they do not rerun or convert the archived failures. The
+final 20-case Chromium selection and 20 frontend checks pass after restoring a
+neighboring P 0 branch found during integration review. Actual local masked
+search and Next/Previous also pass with all 33 rule records unchanged.
+Implementation: `IMPLEMENTED` for the bounded explorer replacement. Verification:
+`PASSED` for its declared helper/browser/local-search scope. Qualification:
+`UNQUALIFIED` for full migration, global/enlarged-text accessibility, independent
+operator acceptance and production. Blocker: `NONE` for the increment. The old
+navigation-overlap failure remains historical and is not closed by this work.
+Next candidate: scope remaining histogram/export/save/streaming/incident-evidence
+parity and representative installed accessibility acceptance.
+[Report](docs/reports/LOG-EXPLORER-REFINEMENT.md#active-svelte-explorer-continuation--21-november-2026),
+[source/results](artifacts/verification/svelte-log-explorer-20261121/summary.json).
 
 ### DASH-UI-001 — dashboard audit execution and remaining dashboard contracts
 

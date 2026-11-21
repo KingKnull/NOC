@@ -28,6 +28,8 @@ test("retained profile is private, bounded, loopback-only and never places crede
   assert.ok(args.includes("-httpListenAddr=127.0.0.1:9428"));
   assert.ok(args.includes("-http.disableCORS"));
   assert.ok(args.includes("-httpAuth.username=noc"));
+  assert.ok(args.includes("-memory.allowedBytes=0"));
+  assert.equal(args.filter(arg => arg.startsWith("-memory.allowedBytes=")).length, 1);
   assert.ok(!args.join(" ").includes(config.password));
   assert.equal(config.environment.NOC_LOGS_SPOOL_MAX_BYTES, "1073741824");
 });

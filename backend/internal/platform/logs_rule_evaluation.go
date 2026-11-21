@@ -24,12 +24,23 @@ func (s *Server) logWindow(ctx context.Context, m Membership, from, to time.Time
 }
 
 func (s *Server) logWindowAt(ctx context.Context, m Membership, from, to, asOf time.Time) ([]logintel.Event, error) {
+	return s.logWindowAtBounded(ctx, m, from, to, asOf, logintel.MaxRuleEvents)
+}
+
+// Anomaly detectors have a smaller event budget than rules. Exact counts let
+// callers reject a known oversized window before spending their entire worker
+// deadline paging it. Unknown counts still use the hard event/byte/page limits;
+// no partial window is returned as complete evidence.
+func (s *Server) logWindowAtBounded(ctx context.Context, m Membership, from, to, asOf time.Time, maxEvents int) ([]logintel.Event, error) {
+	if maxEvents < 1 || maxEvents > logintel.MaxRuleEvents {
+		return nil, logintel.ErrRuleBudget
+	}
 	req := logintel.SearchRequest{Scope: logintel.Scope{WorkspaceID: m.ID, Sites: m.Sites}, From: from, To: to, AsOf: asOf.UTC(), Limit: 200, Ascending: true}
 	out := []logintel.Event{}
 	cursors := map[string]bool{}
 	identities := map[string]string{}
 	totalBytes := 0
-	for pageNumber := 0; pageNumber <= logintel.MaxRuleEvents/req.Limit+1; pageNumber++ {
+	for pageNumber := 0; pageNumber <= maxEvents/req.Limit+1; pageNumber++ {
 		page, err := s.Logs.Backend.Search(ctx, req)
 		if err != nil {
 			return nil, err
@@ -72,10 +83,15 @@ func (s *Server) logWindowAt(ctx context.Context, m Membership, from, to, asOf t
 			}
 			identities[event.EventID] = fingerprint
 			totalBytes += len(Marshal(event))
-			if len(out) >= logintel.MaxRuleEvents || totalBytes > logRuleQueryBytes {
+			if len(out) >= maxEvents || totalBytes > logRuleQueryBytes {
 				return nil, logintel.ErrRuleBudget
 			}
 			out = append(out, event)
+		}
+		// Validate the returned identities/scope/clock before acting on the
+		// count, so an oversized claim cannot hide invalid backend evidence.
+		if page.CountExact && page.Count > maxEvents {
+			return nil, logintel.ErrRuleBudget
 		}
 		if page.NextCursor == "" {
 			return out, nil

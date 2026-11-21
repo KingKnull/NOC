@@ -3,7 +3,8 @@ import { readFile } from "node:fs/promises";
 import { once } from "node:events";
 import test from "node:test";
 import { createServer } from "node:net";
-import { assertDevPortsAvailable, launchProcess, stopProcesses } from "./dev-processes.mjs";
+import { EventEmitter } from "node:events";
+import { assertDevPortsAvailable, launchProcess, stopProcesses, watchDevProcess } from "./dev-processes.mjs";
 
 test("an occupied development port rejects startup and preserves the existing service", async () => {
   const existing = createServer();
@@ -76,10 +77,57 @@ test("unexpected development exits report the failing job and preserve its failu
   const { watchDevProcess } = await import("./dev-processes.mjs");
   const reports = [], failures = [];
   const child = launchProcess(process.execPath, ["-e", "process.exit(23)"], { stdio: "ignore" });
-  watchDevProcess(child, "Local Sentinel", { stopping: () => false, report: value => reports.push(value), onFailure: code => failures.push(code) });
+  watchDevProcess(child, "Local API", { stopping: () => false, report: value => reports.push(value), onFailure: code => failures.push(code) });
   await once(child, "close");
   assert.deepEqual(failures, [23]);
-  assert.deepEqual(reports, ["Local Sentinel exited with code 23 unexpectedly. Stopping the development stack."]);
+  assert.deepEqual(reports, ["Local API exited with code 23 unexpectedly. Stopping the development stack."]);
+});
+
+test("stopping the local collector leaves a sibling HTTP console serving", { timeout: 10000 }, async () => {
+  const consoleJob = launchProcess(process.execPath, ["--input-type=module", "-e", `
+    import { createServer } from 'node:http';
+    const server = createServer((req, res) => res.end('console available'));
+    server.listen(0, '127.0.0.1', () => console.log(server.address().port));
+  `], { stdio: ["ignore", "pipe", "inherit"] });
+  let collector;
+  try {
+    const [output] = await once(consoleJob.stdout, "data");
+    const url = `http://127.0.0.1:${Number(output.toString().trim())}`;
+    assert.equal(await (await fetch(url)).text(), "console available");
+    for (const signal of ["SIGTERM", "SIGKILL"]) {
+      const reports = [], failures = [];
+      collector = launchProcess(process.execPath, ["-e", "console.log('ready');setInterval(() => {}, 1000)"], { stdio: ["ignore", "pipe", "inherit"] });
+      watchDevProcess(collector, "Local Sentinel", {
+        required: false, stopping: () => false,
+        report: value => reports.push(value),
+        onFailure: code => { failures.push(code); consoleJob.kill(); },
+      });
+      await once(collector.stdout, "data");
+      const closed = once(collector, "close");
+      collector.kill(signal);
+      await closed;
+      assert.deepEqual(failures, []);
+      assert.equal(reports.length, 1);
+      assert.match(reports[0], /Collection is unavailable; the API and console remain running/);
+      assert.equal(await (await fetch(url, { signal: AbortSignal.timeout(1000) })).text(), "console available");
+    }
+  } finally {
+    await stopProcesses([consoleJob, ...(collector ? [collector] : [])], 100);
+  }
+});
+
+test("optional collector startup errors and clean exits are reported without shutting down siblings", () => {
+  for (const stopping of [false, true]) {
+    for (const outcome of ["error", "exit"]) {
+      const reports = [], failures = [], child = new EventEmitter();
+      watchDevProcess(child, "Local Sentinel", { required: false, stopping: () => stopping, report: value => reports.push(value), onFailure: code => failures.push(code) });
+      if (outcome === "error") child.emit("error", new Error("fixture start refused"));
+      else child.emit("exit", 0, null);
+      assert.deepEqual(failures, []);
+      assert.equal(reports.length, stopping ? 0 : 1);
+      if (!stopping) assert.match(reports[0], /Collection is unavailable/);
+    }
+  }
 });
 
 test("expected shutdown emits no misleading child failure and an unexpected clean exit still fails the stack", async () => {

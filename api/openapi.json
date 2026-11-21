@@ -13560,7 +13560,17 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "additionalProperties": true
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/LogMappedCatalogueRule"
+                      }
+                    },
+                    "activation": {
+                      "type": "string"
+                    }
+                  }
                 }
               }
             }
@@ -43799,6 +43809,93 @@
           }
         },
         "description": "Optional producer provenance, at most 4 KiB. Native sentinel provenance is permitted only through the enrolled mTLS log route; legacy bearer ingestion rejects it. Unknown/duplicate/null fields reject. UTC-equivalent observation times canonicalize; observations more than two minutes ahead reject, older data remains replayable. File offsets span the exact decoded byte length; journald offsets span one record and require cursor/boot ID. Incomplete status requires an allowed reason. Does not grant workspace/site/asset authority. Full canonical metadata remains in the protected original; search exposes its hash and collection flags."
+      },
+      "LogAttackTechnique": {
+        "type": "object",
+        "readOnly": true,
+        "required": [
+          "id",
+          "name",
+          "url",
+          "tactics"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^T[0-9]{4}(\\.[0-9]{3})?$"
+          },
+          "name": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string",
+            "format": "uri"
+          },
+          "tactics": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "LogAttackMapping": {
+        "type": "object",
+        "readOnly": true,
+        "description": "Pinned offline Enterprise ATT&CK reference metadata. Conditional relevance, not attack proof or measured coverage; independent of authored rule hashes. Newly published detections freeze this annotation and source revision; old records are not rewritten.",
+        "required": [
+          "framework",
+          "version",
+          "source_commit",
+          "catalogue_id",
+          "status",
+          "note",
+          "techniques"
+        ],
+        "properties": {
+          "framework": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "source_commit": {
+            "type": "string"
+          },
+          "catalogue_id": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "mapped",
+              "unmapped"
+            ]
+          },
+          "techniques": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LogAttackTechnique"
+            }
+          }
+        }
+      },
+      "LogMappedCatalogueRule": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "mitre_attack": {
+            "$ref": "#/components/schemas/LogAttackMapping"
+          }
+        },
+        "description": "Reference rule plus read-only mitre_attack annotation. Strip that annotation before sending the authored definition to rule configuration endpoints."
       },
       "FlowRecord": {
         "type": "object",

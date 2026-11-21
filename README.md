@@ -35,7 +35,7 @@ The following areas have implementation foundations in this repository. Coverage
 | **Alerts and incidents** | Actionable queues, ownership, acknowledgment, bulk triage, service context, major incidents, problem investigations and recorded recovery/closure assessments. |
 | **Operational coordination** | Reviewed on-call coverage, escalation and paging outboxes, maintenance, shift handover, runbooks and an independent watchdog. |
 | **Recovery and evidence** | Signed backup/restore proofs, encrypted artifacts, custody/integrity records, retention and holds, recovery quarantine and access/evidence reconciliation. |
-| **Native endpoint collection** | AETHER SENTINEL Linux collectors, explicit enrollment, mTLS, an encrypted sample outbox, acceptance receipts, heartbeat and managed configuration. |
+| **Host log forwarding** | Splunk Universal Forwarder to Atlas over pinned mutual TLS. Historical Sentinel records and encrypted queues remain retained; metrics continue through existing Telegraf/device paths. |
 
 A typical investigation links an affected asset to its monitoring evidence, relevant logs and alerts, an owned incident, response commitments and recovery assessments. Available evidence, missing coverage and operator decisions remain distinct throughout the workflow.
 
@@ -43,11 +43,11 @@ Complete discovery/topology, broader collector and application coverage, enterpr
 
 ## Architecture
 
-AETHER ATLAS extends one Go backend and one React console. Operational metadata, time-series samples, original logs, search projections and protected evidence have distinct storage and recovery responsibilities.
+AETHER ATLAS extends one Go backend and one Svelte console. Operational metadata, time-series samples, original logs, search projections and protected evidence have distinct storage and recovery responsibilities.
 
 | Component | Technology and responsibility |
 | --- | --- |
-| **Operator console** | React 19, TypeScript and Vite; triage, investigation, configuration and administration. |
+| **Operator console** | Svelte 5, TypeScript and Vite; triage, investigation, configuration and administration. |
 | **API and workers** | Go HTTP services, background processing and administration commands. |
 | **Operational state** | PostgreSQL with pgx, migrations and authorization/RLS controls; assets, configuration, incidents, receipts and audit records. |
 | **Metric collection and storage** | Native SENTINEL and existing Telegraf integrations; VictoriaMetrics for time-series samples. |
@@ -61,15 +61,13 @@ The base Compose profile provides PostgreSQL, identity, HTTPS ingress, the API a
 
 See [architecture](docs/ARCHITECTURE.md), [data and API design](docs/DATA_MODEL_AND_API.md), the [OpenAPI contract](api/openapi.json) and [architecture decisions](docs/ARCHITECTURE_DECISIONS.md).
 
-## AETHER SENTINEL
+## Host log forwarding
 
-AETHER SENTINEL is the native endpoint collection component. Its Linux implementation includes bounded system observations, optional process/service collectors, strict versioned YAML, private identity storage, CA-pinned enrollment/mTLS, an encrypted durable sample outbox and centrally managed configuration.
+Splunk Universal Forwarder is the selected host-log collector, with AETHER ATLAS as the ingestion and search destination. The local raw-TLS listener authenticates a pinned client certificate and binds it to an approved source, asset and site. Raw transport has no Splunk indexer acknowledgement, source-offset provenance or exactly-once guarantee.
 
-Desired configuration, endpoint-reported application, durable acceptance and storage projection remain separately observable. Local `collect-once` and `observe` commands are explicitly unenrolled; enrolled operation requires approved provisioning and platform trust/storage configuration.
+The forwarder runs independently of `make dev`; stopping collection leaves the console available. Sentinel autostart is retired. Its encrypted backlog, identity, keys, schemas and historical evidence remain intact for separate recovery. UF does not replace native FIM/software inventory or CPU metrics; existing Telegraf and device collectors remain separate.
 
-Existing Telegraf and device collectors remain part of the platform. Certificate renewal, complete collector coverage, signed packaging/updates, sustained resource limits and installed fleet failure/recovery acceptance remain unfinished.
-
-Start with the [native collector guide](docs/sentinel/README.md), [transport contract](docs/sentinel/TRANSPORT.md), [listener and console setup](docs/sentinel/DEPLOYMENT.md) and [implementation audit](docs/AETHER_SENTINEL_AUDIT.md).
+Use the [Splunk forwarder setup and operating contract](docs/log-intelligence/SPLUNK-FORWARDER.md). Historical native documentation remains in the [Sentinel guide](docs/sentinel/README.md) for compatibility and recovery, not automatic activation.
 
 ## Quick start
 
@@ -193,7 +191,7 @@ Use the [pilot support matrix](docs/PILOT_SUPPORT_MATRIX.md), [execution roadmap
 
 ```text
 backend/            Go API, workers, collectors, administration and migrations
-frontend/           React/TypeScript operator console and browser tests
+frontend/           Svelte/TypeScript operator console and browser tests
 deployment/         Container definitions, configuration and service profiles
 scripts/            Development, contracts, qualification and build tooling
 tests/integration/  Integration, schema and installed-service checks

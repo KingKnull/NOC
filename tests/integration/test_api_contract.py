@@ -7,6 +7,18 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class APIContract(unittest.TestCase):
+    def test_log_attack_mapping_is_read_only_reference_metadata(self):
+        contract = json.loads((ROOT / 'api/openapi.json').read_text())
+        schemas = contract['components']['schemas']
+        mapping = schemas['LogAttackMapping']
+        self.assertTrue(mapping['readOnly'])
+        self.assertIn('source_commit', mapping['required'])
+        self.assertEqual(mapping['properties']['status']['enum'], ['mapped', 'unmapped'])
+        catalogue = contract['paths']['/api/v1/workspaces/{ws}/logs/catalogue']['get']
+        items = catalogue['responses']['200']['content']['application/json']['schema']['properties']['items']
+        self.assertEqual(items['items']['$ref'], '#/components/schemas/LogMappedCatalogueRule')
+        self.assertIn('Strip that annotation', schemas['LogMappedCatalogueRule']['description'])
+
     def test_counter_rate_contract_preserves_optional_gauge_mode_and_unknown_values(self):
         contract = json.loads((ROOT / 'api/openapi.json').read_text())
         schemas = contract['components']['schemas']

@@ -38,8 +38,9 @@ external runtime configuration instead of starting this local profile.
 
 Retained original validation can exceed 30 seconds for a large journal. The API
 accepts `NOC_LOGS_STARTUP_TIMEOUT_SECONDS` from 1 to 600, defaulting to 30. The local
-launcher selects 300 seconds and allows another 30 seconds for readiness before
-starting Sentinel. This extends the startup validation budget; it does not bypass
+launcher selects 300 seconds for original validation. The
+[UF commissioning helper](SPLUNK-FORWARDER.md) waits separately for API readiness;
+Sentinel is no longer started by the launcher. This extends the startup validation budget; it does not bypass
 original authentication, locks or quotas. A timeout preserves retained data.
 Review slow storage and journal size before raising the bound further. Run one
 launcher and stop it in its terminal before restarting to load backend changes.
@@ -54,7 +55,12 @@ Directories and the retained executable are `0700`; password, encryption key and
 runtime JSON are `0600`. The password is read from a file, never included in
 process arguments. The spool limit is 1 GiB / 100,000 events, with 256 MiB free-disk
 reserve and 256 MiB / 25,000-event workspace limits. VictoriaLogs retains searchable
-projections for 31 days, reserves 512 MiB disk and budgets memory and queries.
+projections for 31 days and reserves 512 MiB disk. The fixed 768 MiB memory budget
+has been removed: `-memory.allowedBytes=0` selects VictoriaLogs' automatic sizing
+from detected host/container memory (its default `memory.allowedPercent` is 60).
+The installed v1.54.0 still derives an internal per-query guard from that memory
+allowance; zero does not disable the upstream guard. Query duration, concurrency,
+response size and pagination remain separate controls.
 These defaults are bounded configuration, not measured capacity qualification.
 
 Repeated configuration preserves the existing key, password, binary and data.
@@ -84,6 +90,12 @@ Keep both Compose files in subsequent commands. The initializer publishes secret
 and private module-owned volumes for UID 10001. VictoriaLogs has no published
 host port; the API and worker reach it through the internal backend network.
 Existing deployment credentials and encryption keys are never replaced.
+The log backend's default fixed byte allowance and 1 GiB container cap have been
+removed. `NOC_LOGS_BACKEND_MEMORY=0` uses automatic sizing, and
+`NOC_LOGS_BACKEND_CONTAINER_MEMORY=0` applies no container memory cap. Existing
+explicit deployment overrides still take precedence. Other services' limits,
+original-spool quotas and disk reserves are unchanged. This local configuration
+change does not deploy or recreate an existing Compose installation.
 Optional mutually authenticated syslog listeners require the separate
 `deployment/compose.logs-syslog.yaml` override and reviewed certificates/listeners.
 

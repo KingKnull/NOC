@@ -62,7 +62,24 @@ Collector/source counters and storage health are separate operational metadata, 
 
 CSV and JSON exports use the same scoped search and current-authority recheck. An export page has the same bounded paging contract as interactive search; a page is not labeled a complete export of a larger result set. CSV text is escaped for spreadsheet use by the application. Export metadata and access auditing belong to the existing platform audit transaction.
 
-Source and severity identifiers displayed by logs are untrusted text. React renders log content as text; operators must never execute commands, follow arbitrary URLs, or inject HTML merely because they appeared in a log message.
+Source and severity identifiers displayed by logs are untrusted text. The console renders log content as text; operators must never execute commands, follow arbitrary URLs, or inject HTML merely because they appeared in a log message.
+
+## Active console scope — 21 November 2026
+
+The active Svelte explorer implements bounded query/range/order/case controls,
+cursor paging, explicit applied parameters, honest exact/unmeasured totals,
+message expansion, quoted field pivots and paused ten-second relative refresh.
+It reads masked event detail through `/events/{id}`. Original inspection remains
+a separate explicit audited action for admin/lead/auditor roles, verifies the
+event identity and digest, and keeps a bounded ephemeral UTF-8 preview. Denial,
+close or scope destruction clears prior original content. A matching checksum
+is not proof of source truth, retention or recovery.
+
+The API analytics/export contracts above remain supported backend contracts;
+full histogram, interactive export/save, streaming and incident/evidence parity
+are not implemented by this bounded explorer increment. Saved-search records on
+their separate route do not establish save-from-explorer parity. See the
+[current implementation/verification report](../reports/LOG-EXPLORER-REFINEMENT.md#active-svelte-explorer-continuation--21-november-2026).
 
 ## Backend verification
 

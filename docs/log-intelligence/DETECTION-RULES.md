@@ -124,3 +124,154 @@ cd backend
 ```
 
 These are engine and parser fixtures. They do not independently qualify the durable worker, real incident/page delivery, live source coverage, supported firmware/distributions, native audit multi-record assembly or production throughput. Installed rule acceptance requires those application/source checks and exact test evidence, including false-positive review and restart/outage scenarios.
+
+## Local catalogue installation — 20 November 2026
+
+The user authorized adding all 33 reference rules. The existing loopback
+development installation's **Core network** workspace now contains one instance
+of every catalogue rule: **32 newly created drafts** and the existing
+`LIN-AUTH-001` SSH brute-force rule preserved in `testing` at version 2. No
+catalogue entries are missing or duplicated. Rules use the same workspace-wide
+site scope as the existing rule; deployment-specific site selection remains part
+of review. Research network has no sources/rules and was left unchanged.
+
+Creation used the normal authenticated, CSRF-protected configuration API with
+separate retained idempotency keys. Each response was re-read by ID and compared
+with its requested authored definition, draft state, workspace and site. A final
+paginated listing verified all 33 catalogue IDs and exact preservation of the
+existing rule. The six anomaly-detector configurations and Research network's
+rules also matched their pre-operation snapshots. API health remained `ok`.
+
+Implementation: `IMPLEMENTED` for draft installation. Verification: `PASSED`
+for actual local API persistence/readback and preservation checks. Qualification:
+`UNQUALIFIED` for operational coverage, accuracy and production. Blocker: `NONE`
+for installation; historical tests, required source capabilities, threshold/site
+review and independent approval remain before activation. No rules were enabled,
+live logs injected, services restarted, schema migrated or product code changed.
+No new application unit/browser suites or live detection qualification ran for
+this configuration-only addition.
+
+The [private evidence manifest](../../artifacts/verification/log-rule-catalogue-add-20261120/attempt001/summary.json)
+retains source identities, the pre-operation configuration, the exact catalogue,
+request identities, 32 create/readback pairs and final configuration. Find the
+rules under **Core network → Log Intelligence → Detection rules**. Next: review
+actual telemetry and historical results for each eligible rule, then obtain the
+existing independent activation approval. Adding a rule does not establish that
+its required telemetry exists or that its indicator is operationally qualified.
+
+## Enable/Disable controls and ATT&CK references — 20 November 2026
+
+Rule cards now expose separate **Enable** and **Disable** actions. Enable shows
+why activation is unavailable: complete historical testing must match the exact
+definition hash, and a different currently authorized administrator/lead must
+activate the rule. A tested disabled rule can be re-enabled through the same
+endpoint and review requirements. Disable applies to an enabled rule. Both
+actions use the current revision, CSRF token and recorded review reason; backend
+authorization, independent approval and audit remain unchanged. Viewers see the
+reference metadata without configuration controls.
+
+Every catalogue ID has an explicit MITRE ATT&CK Enterprise reference disposition:
+**19 conditionally mapped rules and 14 unmapped rules**, using 14 active technique
+references from Enterprise **20.1**. Mapped cards show technique IDs/names,
+tactics, canonical MITRE links and a rule-specific qualification. Generic disk,
+memory, service, DNS and other operational symptoms are not automatically
+attributed to attack techniques. A mapping is neither attack proof nor measured
+detection coverage. A custom-edited rule retaining a catalogue ID may no longer
+match the reference; a rule without a recognized catalogue ID is not inferred.
+
+The offline subset in `backend/internal/logintel/attack_mappings.json` was
+verified against the official [MITRE ATT&CK STIX release](https://github.com/mitre-attack/attack-stix-data/tree/f59b03ecf828579d5f9e93683ce25b7e2e5fd9d7)
+(`f59b03ecf828579d5f9e93683ce25b7e2e5fd9d7`, release20.1). Only active,
+nondeprecated `attack-pattern` objects were selected; revoked legacy T1562
+references were replaced by their current applicable techniques. The source
+file identity and reviewed extract are retained in the verification artifacts.
+Product operation does not fetch MITRE or any other online service.
+
+Reference annotations are separate from authored definitions. `GET .../catalogue`
+adds a read-only `mitre_attack` field; clients must strip it before posting the
+definition. Existing rule hashes, historical tests and approvals are preserved.
+New worker detections snapshot catalogue attribution, taxonomy version, source
+commit and mapping in `detection.mitre_attack`; old findings are not rewritten.
+Cards show the current bundled reference, while a retained finding's snapshot is
+its own provenance. See [ADR-049](../ARCHITECTURE_DECISIONS.md#adr-049--read-only-log-catalogue-attck-annotations).
+
+Verification:17 focused Go top-level tests/87 passing test events, repeated with
+the race detector;16 frontend component cases;25 API-contract checks; typecheck,
+production build, scoped vet and API compilation pass. All five new production-
+browser workflows pass; the broader29-browser selection has27 passes/two
+unrelated explorer failures. Both failures reproduce with the retained original
+LogIntelligence component over the preserved current frontend:13px-versus-14px
+message font and the auto-refresh checkbox expected under the old status wrapper.
+This is a component-overlay reproduction, not a pristine-checkout comparison.
+The existing UI-014/DASH-UI-001 backlog retains the acceptance follow-up.
+
+An authenticated read-only browser check of the actual local installation found
+all33 configured rules,33 Enable and33 Disable buttons,19 mapped/14 unmapped
+cards and unchanged rule records (32 draft/one testing). The running API also
+returned the new pinned catalogue annotations. No rule activation or test logs
+were sent to the operating installation by this task; no restart, migration,
+credential or production deployment was executed by this task. Existing shared
+services and concurrent development were preserved.
+
+Implementation: `IMPLEMENTED`. Verification: `PASSED` for the bounded feature
+checks above; overall broader browser acceptance `PARTIAL`. Qualification:
+`UNQUALIFIED` for operational ATT&CK accuracy, fleet and production. Blocker:
+`NONE` for this feature; the two existing explorer acceptance cases remain open.
+Go1.26.10 and available Node26.13.0 were used; README Node24 was not rerun.
+[Source/results, primary-source extract, captures and limitations](../../artifacts/verification/log-rule-controls-attack-20261120/summary.json).
+
+## Active-console continuation — 21 November 2026
+
+A concurrent frontend migration made Svelte the served entrypoint (ADR-050) and
+archived the earlier React console and its browser tests. This continuation
+preserves that migration and carries the user-authorized rule controls and
+ATT&CK references into the active **Detection rules** route. It does not restore
+the archived runtime or begin the remainder of the migration roadmap.
+
+The Svelte rule workspace reads the existing versioned `/logs/rules` API, follows
+bounded cursor pages, and reports incomplete pagination explicitly. It displays
+the same pinned mapped/unmapped catalogue references. Enable, Disable and
+historical tests send the current revision and CSRF token; lifecycle changes also
+require the recorded review reason. Existing backend independent activation
+remains authoritative. A successful test shows its actual coverage state and
+does not imply source health or malicious activity. Failed mutations trigger a
+fresh read without an automatic retry or false success message.
+
+An authority-scoped component boundary aborts/discards reads and action responses
+on workspace/session-scope changes. Viewer controls remain read-only. Malformed
+metadata produces an error instead of a false empty list or usable revision.
+Ten-page reads are bounded to at most1,000 rules; counts describe loaded rules,
+not a transactional snapshot or measured detection coverage.
+
+Fresh verification: **10 frontend checks** (seven new domain/compiler cases and
+three current migration checks), TypeScript helper checking and production build
+pass. The new Svelte component compiles without accessibility warnings. **All9
+current production-build Chromium cases pass**, including eight rule workflows
+covering pagination/mappings, enable/disable/re-enable, historical-test coverage,
+stale-version failure, author/viewer restrictions, narrow-width fit, delayed
+workspace responses and malformed reads. The existing shell smoke fixture needed
+an exact navigation selector and an explicit empty-alert API response; unhandled
+fixture reads now abort instead of reaching an operating API. Both intermediate
+fixture failures are retained, not rewritten as passes.
+
+Actual authenticated read-only local UI/API verification finds33 saved rules,
+33 Enable and33 Disable controls,19 mapped/14 unmapped cards. Rule records remain
+unchanged at32 draft/one testing. A cropped actual rule-card image was inspected.
+The legacy archive, mapping registry and tested product inputs are hash-verified;
+the archive and Go contracts were not changed by this continuation.
+
+Implementation: `IMPLEMENTED` for this bounded active-route continuation.
+Verification: `PASSED` for the declared frontend checks and local metadata/UI
+reads. Qualification: `UNQUALIFIED` for operational detection accuracy, full
+frontend migration, fleet and production. Blocker: `NONE` for this route. The two
+earlier React explorer failures remain historical failed evidence; those archived
+tests were not rerun or relabeled as passing Svelte acceptance. Full log-explorer
+parity and equivalent acceptance remain in the separate migration work.
+Node26.13.0 was selected; README Node24 and new actual-store detection writes were
+not tested. No live rule activation, test-log injection, schema change, dependency
+addition, credential change, service restart or production operation was executed.
+
+[Current source identities, executed checks, retained attempts and live capture](../../artifacts/verification/log-rule-svelte-continuation-20261121/summary.json).
+Next: complete source-qualified historical review and independent activation for
+eligible rules; continue full explorer parity only within its separately
+authorized migration scope.

@@ -185,37 +185,37 @@ textarea:focus-visible {
 
 .badge.critical {
   background: var(--critical-bg);
-  border-color: var(--critical-border);
+  border-color: var(--critical-badge-border);
   color: var(--critical-fg);
 }
 
 .badge.high {
   background: var(--high-bg);
-  border-color: var(--high-border);
+  border-color: var(--high-badge-border);
   color: var(--high-fg);
 }
 
 .badge.warning {
   background: var(--warning-bg);
-  border-color: var(--warning-border);
+  border-color: var(--warning-badge-border);
   color: var(--warning-fg);
 }
 
 .badge.healthy {
   background: var(--status-ok-bg);
-  border-color: var(--status-ok-border);
+  border-color: var(--status-ok-badge-border);
   color: var(--status-ok-fg);
 }
 
 .badge.info {
   background: var(--info-bg);
-  border-color: var(--info-border);
+  border-color: var(--info-badge-border);
   color: var(--info-fg);
 }
 
 .badge.suppressed {
   background: var(--suppressed-bg);
-  border-color: var(--suppressed-border);
+  border-color: var(--suppressed-badge-border);
   color: var(--suppressed-fg);
 }
 
@@ -4330,8 +4330,8 @@ textarea:focus-visible {
 
 
 /* Obsidian Intelligence — shared semantic presentation and module cues. */
-.badge.unknown { color: var(--unknown-fg); background: var(--unknown-bg); border-color: var(--unknown-border); }
-.badge.offline { color: var(--offline-fg); background: var(--offline-bg); border-color: var(--offline-border); }
+.badge.unknown { color: var(--unknown-fg); background: var(--unknown-bg); border-color: var(--unknown-badge-border); }
+.badge.offline { color: var(--offline-fg); background: var(--offline-bg); border-color: var(--offline-badge-border); }
 .signal-indicator.unknown, .badge.unknown .badge-dot { background: var(--unknown); box-shadow: none; }
 .signal-indicator.offline, .badge.offline .badge-dot { background: var(--offline); box-shadow: none; }
 .log-intelligence { --module-accent: var(--module-siem-fg); }
@@ -4359,6 +4359,6 @@ textarea:focus-visible {
 .alert-status { display: inline-flex; flex-direction: column; align-items: flex-start; gap: var(--space-1); min-width: 0; }
 .alert-dimensions { color: var(--subtle); overflow-wrap: anywhere; }
 .signal-recovered { color: var(--status-ok-fg); }
-.badge.maintenance { color: var(--info-fg); border-color: var(--info-border); background: var(--info-bg); }
+.badge.maintenance { color: var(--info-fg); border-color: var(--info-badge-border); background: var(--info-bg); }
 .wallboard-record-heading { flex-wrap: wrap; }
 .wallboard-record-status { display: inline-flex; flex-wrap: wrap; gap: var(--space-1); }

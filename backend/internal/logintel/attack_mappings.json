@@ -1,0 +1,338 @@
+{
+  "framework": "MITRE ATT&CK Enterprise",
+  "version": "20.1",
+  "source_url": "https://github.com/mitre-attack/attack-stix-data",
+  "source_commit": "f59b03ecf828579d5f9e93683ce25b7e2e5fd9d7",
+  "source_sha256": "539a843a7b53ed9749740b2123dddae3726b1a4831841c32aca740b011b910b5",
+  "reviewed_at": "2026-11-20",
+  "interpretation": "Conditional catalogue reference metadata; not proof of malicious intent or measured ATT&CK detection coverage.",
+  "techniques": {
+    "T1053.003": {
+      "id": "T1053.003",
+      "name": "Cron",
+      "url": "https://attack.mitre.org/techniques/T1053/003",
+      "tactics": [
+        "execution",
+        "persistence",
+        "privilege-escalation"
+      ]
+    },
+    "T1078": {
+      "id": "T1078",
+      "name": "Valid Accounts",
+      "url": "https://attack.mitre.org/techniques/T1078",
+      "tactics": [
+        "initial-access",
+        "persistence",
+        "privilege-escalation",
+        "stealth"
+      ]
+    },
+    "T1098": {
+      "id": "T1098",
+      "name": "Account Manipulation",
+      "url": "https://attack.mitre.org/techniques/T1098",
+      "tactics": [
+        "persistence",
+        "privilege-escalation"
+      ]
+    },
+    "T1098.004": {
+      "id": "T1098.004",
+      "name": "SSH Authorized Keys",
+      "url": "https://attack.mitre.org/techniques/T1098/004",
+      "tactics": [
+        "persistence",
+        "privilege-escalation"
+      ]
+    },
+    "T1110.001": {
+      "id": "T1110.001",
+      "name": "Password Guessing",
+      "url": "https://attack.mitre.org/techniques/T1110/001",
+      "tactics": [
+        "credential-access"
+      ]
+    },
+    "T1110.003": {
+      "id": "T1110.003",
+      "name": "Password Spraying",
+      "url": "https://attack.mitre.org/techniques/T1110/003",
+      "tactics": [
+        "credential-access"
+      ]
+    },
+    "T1136.001": {
+      "id": "T1136.001",
+      "name": "Local Account",
+      "url": "https://attack.mitre.org/techniques/T1136/001",
+      "tactics": [
+        "persistence"
+      ]
+    },
+    "T1222.002": {
+      "id": "T1222.002",
+      "name": "Linux and Mac Permissions",
+      "url": "https://attack.mitre.org/techniques/T1222/002",
+      "tactics": [
+        "defense-impairment"
+      ]
+    },
+    "T1543.002": {
+      "id": "T1543.002",
+      "name": "Systemd Service",
+      "url": "https://attack.mitre.org/techniques/T1543/002",
+      "tactics": [
+        "persistence",
+        "privilege-escalation"
+      ]
+    },
+    "T1547.006": {
+      "id": "T1547.006",
+      "name": "Kernel Modules and Extensions",
+      "url": "https://attack.mitre.org/techniques/T1547/006",
+      "tactics": [
+        "persistence",
+        "privilege-escalation"
+      ]
+    },
+    "T1548.003": {
+      "id": "T1548.003",
+      "name": "Sudo and Sudo Caching",
+      "url": "https://attack.mitre.org/techniques/T1548/003",
+      "tactics": [
+        "privilege-escalation"
+      ]
+    },
+    "T1685": {
+      "id": "T1685",
+      "name": "Disable or Modify Tools",
+      "url": "https://attack.mitre.org/techniques/T1685",
+      "tactics": [
+        "defense-impairment"
+      ]
+    },
+    "T1685.004": {
+      "id": "T1685.004",
+      "name": "Disable or Modify Linux Audit System Log",
+      "url": "https://attack.mitre.org/techniques/T1685/004",
+      "tactics": [
+        "defense-impairment"
+      ]
+    },
+    "T1686": {
+      "id": "T1686",
+      "name": "Disable or Modify System Firewall",
+      "url": "https://attack.mitre.org/techniques/T1686",
+      "tactics": [
+        "defense-impairment"
+      ]
+    }
+  },
+  "rules": {
+    "LIN-AUTH-001": {
+      "status": "mapped",
+      "technique_ids": [
+        "T1110.001"
+      ],
+      "note": "Repeated authentication failures are consistent with password guessing; stale credentials and legitimate retries remain alternatives."
+    },
+    "LIN-AUTH-002": {
+      "status": "mapped",
+      "technique_ids": [
+        "T1110.001"
+      ],
+      "note": "Repeated authentication failures are consistent with password guessing; stale credentials and legitimate retries remain alternatives."
+    },
+    "LIN-AUTH-003": {
+      "status": "mapped",
+      "technique_ids": [
+        "T1110.001",
+        "T1078"
+      ],
+      "note": "Failures followed by success can support investigation of guessing and valid-account abuse; this sequence alone does not prove stolen credentials."
+    },
+    "LIN-AUTH-004": {
+      "status": "mapped",
+      "technique_ids": [
+        "T1078"
+      ],
+      "note": "A root login is relevant to valid-account abuse review; approved administration is not adversary behavior."
+    },
+    "LIN-AUTH-005": {
+      "status": "mapped",
+      "technique_ids": [
+        "T1548.003"
+      ],
+      "note": "Sudo authentication or authorization failures are relevant to sudo-abuse investigation; they do not prove a successful privilege escalation."
+    },
+    "LIN-AUTH-006": {
+      "status": "mapped",
+      "technique_ids": [
+        "T1548.003"
+      ],
+      "note": "Sudo authentication or authorization failures are relevant to sudo-abuse investigation; they do not prove a successful privilege escalation."
+    },
+    "LIN-AUTH-007": {
+      "status": "mapped",
+      "technique_ids": [
+        "T1136.001"
+      ],
+      "note": "Local account creation is a persistence-relevant action; approved provisioning must be excluded during review."
+    },
+    "LIN-AUTH-008": {
+      "status": "mapped",
+      "technique_ids": [
+        "T1098"
+      ],
+      "note": "Account and privilege modifications are relevant to account-manipulation investigation; approved identity maintenance is common."
+    },
+    "LIN-AUTH-009": {
+      "status": "mapped",
+      "technique_ids": [
+        "T1098.004"
+      ],
+      "note": "An authorized_keys mutation is relevant to SSH-key persistence; legitimate key rotation and deployment remain alternatives."
+    },
+    "LIN-AUTH-010": {
+      "status": "mapped",
+      "technique_ids": [
+        "T1110.003"
+      ],
+      "note": "Failures across distinct accounts from one address are consistent with spraying; shared infrastructure can produce similar evidence."
+    },
+    "LIN-AUTH-011": {
+      "status": "mapped",
+      "technique_ids": [
+        "T1078"
+      ],
+      "note": "Out-of-hours privileged login is context for valid-account abuse review; schedule violations alone do not establish compromise."
+    },
+    "LIN-INT-001": {
+      "status": "unmapped",
+      "technique_ids": [],
+      "note": "The selected critical-file mutations span several mechanisms. A path change alone cannot identify one specific ATT&CK technique."
+    },
+    "LIN-INT-002": {
+      "status": "mapped",
+      "technique_ids": [
+        "T1543.002"
+      ],
+      "note": "Systemd unit changes are relevant to service-based persistence or escalation; ordinary deployments also modify units."
+    },
+    "LIN-INT-003": {
+      "status": "mapped",
+      "technique_ids": [
+        "T1547.006"
+      ],
+      "note": "Kernel module loading is relevant to module-based persistence; legitimate boot and hardware drivers also load modules."
+    },
+    "LIN-INT-004": {
+      "status": "mapped",
+      "technique_ids": [
+        "T1685.004"
+      ],
+      "note": "Stopping audit collection is relevant to Linux audit log impairment; approved maintenance must be considered."
+    },
+    "LIN-INT-005": {
+      "status": "mapped",
+      "technique_ids": [
+        "T1685"
+      ],
+      "note": "Stopping logging tools is relevant to defense impairment; this observation does not establish malicious intent."
+    },
+    "LIN-INT-006": {
+      "status": "mapped",
+      "technique_ids": [
+        "T1053.003"
+      ],
+      "note": "Cron configuration changes are relevant to scheduled execution and persistence; approved scheduling remains an alternative."
+    },
+    "LIN-INT-007": {
+      "status": "mapped",
+      "technique_ids": [
+        "T1222.002"
+      ],
+      "note": "Permission mutations are relevant to access-control modification; making a file executable is not proof of privilege escalation."
+    },
+    "LIN-OPS-001": {
+      "status": "unmapped",
+      "technique_ids": [],
+      "note": "General operational fault or resource symptom. This rule does not distinguish accidental failure from an adversary technique."
+    },
+    "LIN-OPS-002": {
+      "status": "unmapped",
+      "technique_ids": [],
+      "note": "General operational fault or resource symptom. This rule does not distinguish accidental failure from an adversary technique."
+    },
+    "LIN-OPS-003": {
+      "status": "unmapped",
+      "technique_ids": [],
+      "note": "General operational fault or resource symptom. This rule does not distinguish accidental failure from an adversary technique."
+    },
+    "LIN-OPS-004": {
+      "status": "unmapped",
+      "technique_ids": [],
+      "note": "General operational fault or resource symptom. This rule does not distinguish accidental failure from an adversary technique."
+    },
+    "LIN-OPS-005": {
+      "status": "unmapped",
+      "technique_ids": [],
+      "note": "General operational fault or resource symptom. This rule does not distinguish accidental failure from an adversary technique."
+    },
+    "LIN-OPS-006": {
+      "status": "unmapped",
+      "technique_ids": [],
+      "note": "General operational fault or resource symptom. This rule does not distinguish accidental failure from an adversary technique."
+    },
+    "LIN-OPS-007": {
+      "status": "unmapped",
+      "technique_ids": [],
+      "note": "General operational fault or resource symptom. This rule does not distinguish accidental failure from an adversary technique."
+    },
+    "LIN-OPS-008": {
+      "status": "unmapped",
+      "technique_ids": [],
+      "note": "General operational fault or resource symptom. This rule does not distinguish accidental failure from an adversary technique."
+    },
+    "LIN-OPS-009": {
+      "status": "unmapped",
+      "technique_ids": [],
+      "note": "General operational fault or resource symptom. This rule does not distinguish accidental failure from an adversary technique."
+    },
+    "NET-001": {
+      "status": "mapped",
+      "technique_ids": [
+        "T1686"
+      ],
+      "note": "Firewall configuration changes are relevant only if they disable or weaken protection; the rule also matches legitimate and strengthening changes."
+    },
+    "NET-002": {
+      "status": "unmapped",
+      "technique_ids": [],
+      "note": "Firewall denials alone do not establish scanning, exploitation or another specific adversary technique."
+    },
+    "NET-003": {
+      "status": "mapped",
+      "technique_ids": [
+        "T1110.001"
+      ],
+      "note": "Repeated VPN failures can support password-guessing investigation when password attempts are confirmed; certificate or configuration failures are alternatives."
+    },
+    "NET-004": {
+      "status": "unmapped",
+      "technique_ids": [],
+      "note": "An unapproved listener does not identify the mechanism that created it or establish an adversary technique."
+    },
+    "NET-005": {
+      "status": "unmapped",
+      "technique_ids": [],
+      "note": "DNS failures alone cannot establish a specific adversary technique."
+    },
+    "NET-006": {
+      "status": "unmapped",
+      "technique_ids": [],
+      "note": "Outbound connection counts alone do not establish exfiltration, command-and-control or another specific technique."
+    }
+  }
+}

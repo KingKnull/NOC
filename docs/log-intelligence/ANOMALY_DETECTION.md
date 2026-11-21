@@ -30,7 +30,9 @@ source IPs, privilege actions), not a learned model in the ML sense.
 | Pipeline orchestration, persistence, alert bridge | `backend/internal/platform/logs_anomaly_pipeline.go` |
 | HTTP API | `backend/internal/platform/logs_anomaly.go` |
 | Migration (new `log_records` kinds) | `backend/db/migrations/043_log_anomaly.sql` |
-| Console views | `frontend/src/LogAnomalies.tsx`, tabs in `frontend/src/LogIntelligence.tsx` |
+| Active detector controls | `frontend/src-svelte/AnomalyDetectors.svelte`, `frontend/src-svelte/logDetectors.ts` |
+| Other active log intelligence reads | `frontend/src-svelte/LogIntelligence.svelte`; full archived workflow parity remains open |
+| Historical console | `frontend/archive/react-console-legacy.tar.gz`, including the former `LogAnomalies.tsx` |
 | Unit tests (statistics + detectors) | `backend/internal/logintel/anomaly_*_test.go` |
 | API/pipeline tests | `backend/internal/platform/logs_anomaly_test.go` |
 
@@ -240,7 +242,12 @@ is audited. Unknown body/query fields are rejected. Cross-workspace ids return
 
 ## 10. Frontend
 
-`frontend/src/LogAnomalies.tsx` provides:
+This subsection describes the **archived React console**, retained under ADR-050.
+It is historical coverage, not a claim that all workflows have been ported. See
+[section 14](#14-active-svelte-detector-controls--21-november-2026) for the active
+detector route and its bounded verification.
+
+The archived `frontend/src/LogAnomalies.tsx` provided:
 
 * **Overview panel** — real counts, engine state
   (`disabled`/`learning`/`insufficient_data`/`detecting`), baseline state
@@ -392,3 +399,412 @@ are not independent accuracy certification.
 * **Template extraction is lexical**, not Drain3. The interface is
   interchangeable: detectors consume `TemplateStat`/`TemplateID`, so a
   different miner can replace `Fingerprint` without touching detector code.
+
+## 14. Active Svelte detector controls — 21 November 2026
+
+Implementation: `IMPLEMENTED`. Verification: `PASSED` for the bounded component,
+browser, existing API-contract and actual local read scope below. Qualification:
+`UNQUALIFIED` for operational accuracy, full console migration, fleet, capacity,
+recovery and production. Blocker: `NONE` for this control increment.
+
+The served `Anomaly detectors` route now has a dedicated authority-scoped
+component. It reads persisted configurations and `/logs/anomaly-overview` through
+the existing APIs, showing actual names, families, site scope, revision and
+activation state. The bounded configuration count is distinguished from engine
+counts; incomplete counts, failed storage/overview reads and empty results are
+explicit. Overview and configurations are separate reads, not a transactional
+snapshot. No worker progress or readiness is inferred from activation alone.
+
+Active administrators and leads with a session CSRF token can choose separate
+**Enable** and **Disable** buttons. A review step exposes the current revision,
+read-only settings and scheduling impact, with an unchecked acknowledgement
+before the explicit confirmation. The `PUT /logs/detectors/{id}` request uses
+the exact loaded `If-Match` and CSRF, consistent `state`/`enabled` fields, and
+only the existing authored-field allowlist. Top-level identity, site, revision,
+ownership and server metadata are never replayed as authored settings. Seeded
+definitions can legitimately have an empty embedded ID: the top-level record is
+authoritative. Unsupported future settings block a state write rather than
+silently dropping configuration.
+
+Success requires both a matching acknowledged revision with unchanged authored
+settings and a matching fresh stored read. A conflict, lost reply, malformed
+acknowledgement or failed/changed readback remains an explicit uncertain outcome;
+the UI reads state once and never automatically repeats the write. Authorization
+refusal retires configuration controls. Scope destruction cancels requests and
+discards late replies. Read-only roles retain configuration review without state
+controls. Settings previews are native read-only text areas with keyboard
+scrolling and shared technical-font tokens.
+
+These six detector **families** are separate from the 33 catalogue detection
+**rules**. Statistical deviation alone has no blanket ATT&CK mapping. Existing
+19 conditionally mapped/14 explicitly unmapped rule references remain unchanged;
+this increment adds no new technique attribution or detection-coverage claim.
+
+| Executed check | Actual outcome |
+| --- | --- |
+| `npm --prefix frontend run check` | PASS, TypeScript |
+| `npm --prefix frontend test` | PASS, 29 tests/zero failures or skips, including 8 new detector helper/component cases |
+| `npm --prefix frontend run build` | PASS, production build without component accessibility warnings |
+| Production Chromium: shell/rules/explorer/detectors, one worker | PASS, 34 cases/zero failures or skips; 14 detector, 11 explorer, 8 rules, 1 shell |
+| Focused existing platform detector contracts | PASS, 4 top-level Go tests/zero skips: defaults/authorization, unsafe configuration rejection, guarded creation/evaluation, honest disabled cycle |
+| Actual authenticated local detector UI/API reads | PASS, 6 configurations and 6 pairs of state buttons; detector records and all 33 rule records unchanged |
+
+The browser suite aborts unknown fixture API calls. It covers explicit review,
+cancel/focus, exact versions/CSRF/settings, conflicts, lost or malformed replies,
+failed and changed readback, permission refusal, bounded counts, failed overview,
+future fields, mobile keyboard/Axe accessibility and late read/write replies after
+a workspace change. Mutation cases are fixtures; they do not establish new
+actual PostgreSQL state-write or operational accuracy acceptance.
+
+At **01:58:21 Africa/Tripoli on 21 November 2026** (23:58:21 UTC on 20 November),
+the actual Core local development check reported **6 configurations, 1 already
+enabled, engine `learning`, 0 persisted baselines, 0 anomalies**, search storage
+available and `anomaly-stats-v2`. This supersedes the older 20 November assessment
+of all six disabled for this observed local scope. No source-qualified detection,
+baseline progress or cause of the existing learning state was proven by these
+reads. This continuation made no detector/rule configuration writes or manual
+evaluation and injected no logs. Normal development sign-in created a session.
+
+Retained attempts: the first browser run passed 32/33 and exposed a non-focusable
+scrolling configuration preview; it was replaced with a native read-only text
+area and keyboard scrolling was tested without Axe exclusions. The first local
+attempt timed out waiting for a successful list; a diagnostic read exposed the
+valid empty embedded-ID format, which the initial validator rejected. That
+contract was corrected, default-shaped fixtures added, and the final read passed.
+An initial plan-patch context mismatch changed no files. Intermediate passing
+runs remain separate from the final run with changed-readback coverage.
+
+Node 26.13.0, Go 1.26.10 and local Google Chrome were used. README Node 24,
+Firefox/WebKit, full backend/repository suites, new actual-store mutations,
+capacity and recovery qualification were not run. No new dependency, backend
+endpoint, schema, migration, service restart or production operation was needed.
+Configuration editing, manual evaluation, retraining, feedback/investigation
+parity and the remaining explorer workflows are not claimed by this increment.
+Next executable candidate: inspect the already-enabled detector's approved
+source scope and read-only worker/baseline evidence to explain its reported
+learning state before asserting operational detection success.
+
+[Plan](../plans/LOG-RULE-CONTROLS-ATTACK.md#21-november-detector-control-continuation),
+[source/results and retained attempts](../../artifacts/verification/svelte-log-detectors-20261121/summary.json),
+[actual local metadata](../../artifacts/verification/svelte-log-detectors-20261121/live-ui-result.json),
+[controls](../../artifacts/verification/svelte-log-detectors-20261121/live-controls.png),
+[engine summary](../../artifacts/verification/svelte-log-detectors-20261121/live-engine-summary.png).
+
+## 15. Oversized cold-start window repair — 21 November 2026
+
+The later [approved follow-up](#16-approved-runtime-follow-up--21-november-2026)
+supersedes the staged-only operating status below. A concurrent reload was
+already present at preflight; actual baseline progress is now observed.
+
+Implementation: `IMPLEMENTED` in source and a staged backend binary.
+Verification: `PASSED` for the scopes below. Qualification: `UNQUALIFIED` for
+the updated running installation, representative detection accuracy, sustained
+capacity and production. The operating backend has **not** loaded this fix.
+Blocker: shared-stack reload/maintenance approval for operating acceptance;
+`NONE` for the source repair.
+
+### Finding and read-only evidence
+
+At 02:26 Africa/Tripoli on 21 November (00:26 UTC), Core had six configurations,
+one enabled volume detector, zero baselines/templates/anomalies and available
+VictoriaLogs. The detector uses five-minute buckets, 20 minimum samples, threshold
+3.7, a 24-hour configured history/validity and rolling updates. Learning is not
+a requirement to wait blindly for 24 wall-clock hours: retained complete samples
+must actually be read and persisted before readiness is possible.
+
+Actual authorized point searches at 02:29–02:30 local found 339,177 events in the
+day window. Four 200-row day pages took 2.591 seconds and returned only 800 rows;
+the full one-hour window returned 16,101 events in 3.559 seconds. A ten-minute
+window returned 2,862 in 0.360 seconds. Counts and cutoffs describe their own
+observations, not a transactional snapshot or capacity benchmark. Event text and
+originals were not retained by this investigation. Ordinary search audit/history
+and development authentication session records are expected side effects.
+
+The worker allows seven seconds for the anomaly slice. Its cold-start reader
+previously paged toward the general 100,000-event rule limit before returning
+the budget error that enables smaller-window fallback. Detectors accept at most
+50,000 events. With an oversized day, paging can exhaust the deadline before
+either cap is reached. A deterministic regression reproduces that defect: the
+old reader follows a second oversized-window page, receives a deadline error
+and never attempts the valid smaller window. Aggregate process-failure counters
+increased, but they do not identify a particular worker failure. The installed
+worker exposes no per-attempt reason here; this is a proven source defect
+consistent with the actual read path, not a trace proving every live failure.
+
+### Bounded repair
+
+`logWindowAtBounded` in `logs_rule_evaluation.go` validates each returned page's
+identities, scope, time and receipt cutoff, then rejects an exact total known
+to exceed the caller's existing event budget without following its cursor.
+Rules retain 100,000; anomaly reads now use their existing 50,000 cap. Unknown
+counts still rely on actual event/byte/page bounds. No truncated prefix is
+returned as a successful window, and no limits, snapshot fences or authorization
+checks were relaxed.
+
+The anomaly pipeline retains its existing cold-start fallback intervals and
+shrinks only for an evidence-budget error. Transport errors, cancellation and
+deadlines do not silently become smaller successful queries. The regression
+shows that the smaller hour persists a non-ready baseline, then the next cycle
+uses retained history with its normal ten-minute read without counting repeated
+samples again. Minimum samples, score/threshold logic, immutable definitions,
+site/actor authority, baseline/template concurrency fences and atomic publication
+are unchanged.
+
+| Executed check | Actual result |
+| --- | --- |
+| New regression selection | PASS, 5 top-level cases/20 pass events, zero skips; old source first reproduced two failing top-level cases |
+| Scoped platform anomaly/window/history/cycle/search/rule tests | PASS, 30 top-level tests/56 pass events; 1 explicit disposable-lifecycle opt-in skip |
+| Same platform selection with `-race` | PASS, 30 top-level tests/56 pass events; same explicit opt-in skip |
+| Complete `internal/logintel` package | PASS, 118 top-level tests/331 pass events; 2 explicit external VictoriaLogs opt-in skips |
+| Separately executed owned PostgreSQL17/VictoriaLogs/HTTPS lifecycle | PASS, 1 test/zero skips; existing synthetic persistence, alert linkage, replay/rollback, denials and reconstruction scope |
+| Scoped `go vet` and staged API build | PASS, Go 1.26.10 |
+
+The owned disposable PostgreSQL cluster and VictoriaLogs child were stopped.
+That small lifecycle verifies actual stores and existing pipeline integration;
+it is not an actual high-cardinality accuracy/load benchmark. The oversized-count
+and deadline regressions use explicit fault-injection fixtures. The two other
+VictoriaLogs opt-in tests were not run. Frontend/browser suites were not rerun
+for this backend-only change; their earlier evidence retains its separate scope.
+An initial regression compile failure used a nonexistent fixture clock method;
+it was corrected before the meaningful before/after runs and remains retained.
+
+### Operating boundary and next action
+
+At 02:42:31 local on 21 November (00:42:31 UTC), an actual read found **two**
+enabled configurations, volume and behavioral, still `learning`, zero baselines
+and zero anomalies. Behavioral changed from disabled revision1 to enabled
+revision2 at 02:29:14 local. This was observed during the read-only investigation;
+its actor/cause was not established and the newer configuration was preserved.
+There is no claim that all configuration records stayed unchanged during this
+session. No operating detector/rule write, manual evaluation or injected log
+was sent by this investigation.
+
+The running API PID209590 and executable SHA-256 remained unchanged. The patched
+binary and a byte-identical copy of the prior running executable are staged
+separately in the evidence directory; the shared `bin/noc-api` was not replaced.
+No service was signalled or restarted, no database migration/dependency was added,
+and no operating baseline reset or history deletion was attempted.
+
+Next action: an explicitly approved shared development-stack reload using the
+existing private collector/store profile, followed by read-only baseline sample
+and worker-result observations. The managed launcher owns the API; stopping only
+its child can stop the stack, so this must be a coordinated interruption. Preserve
+the independently running forwarder and current detector/site settings. Raw TLS
+has no durable per-event application ACK; a restart must not be described as
+lossless. Rollback uses the retained prior executable with the same profile and
+normal supervisor ownership, without deleting normal baseline/history records.
+The exact two-file `source.patch` is retained and its reverse applicability was
+checked without applying it. If the managed launcher rebuilds on rollback, a
+scoped reversal must first match the recorded source hashes and preserve any
+later unrelated edits; never reset the checkout or restore old configuration.
+
+Separate follow-ups remain: per-detector last attempted/successful evaluation
+and failure reason; the overview's baseline-derived `learning` heuristic cannot
+prove progress. The five one-row window probes also lacked hostname metadata;
+that is a bounded observation, not a complete host census. Source identity/user
+field qualification remains necessary before claiming per-host or behavioral
+detection coverage. No thresholds or grouping were weakened to produce a result.
+
+[Plan](../plans/LOG-RULE-CONTROLS-ATTACK.md#21-november-enabled-detector-learning-investigation),
+[source/results and staged-build identities](../../artifacts/verification/log-anomaly-learning-20261121/summary.json),
+[actual cardinalities](../../artifacts/verification/log-anomaly-learning-20261121/window-cardinality-001.json),
+[actual paging measurements](../../artifacts/verification/log-anomaly-learning-20261121/paging-probe-001.json),
+[later operating state](../../artifacts/verification/log-anomaly-learning-20261121/metadata-after.json),
+[observed configuration change](../../artifacts/verification/log-anomaly-learning-20261121/concurrent-configuration-change.json).
+
+## 16. Approved runtime follow-up — 21 November 2026
+
+The user explicitly approved restarting the shared development stack to load
+the fix and verify baseline progress. Before this turn sent any signal, preflight
+found that the API had already changed from PID 209590 to PID 445884. The initiator
+of that concurrent reload was not established. The repaired window-reader symbol
+and both anomaly call sites were present, with the existing 50,000-event argument.
+The 664 previously pinned backend sources remained unchanged; three additional
+archive-helper/CLI files from concurrent work were preserved. Because the
+required behavior was already running and baselines were being saved, no second
+restart or staged-binary replacement was performed by this turn.
+
+### Actual observations
+
+All times below are **21 November 2026, Africa/Tripoli (UTC+02:00)**. The artifact
+timestamps use UTC on the same date.
+
+| Observation | Actual result |
+| --- | --- |
+| 03:03:59 authorized metadata read | 6 configurations,2 enabled,3 persisted learning baselines with 11/10/7 samples; available storage |
+| 03:05:24 actual browser/API read | 6 detector cards and 6 Enable/Disable pairs;2 enabled,3 baselines; detector/rule records unchanged; no control invoked |
+| 03:06:09 metadata read | Baselines 12/11/7 samples, revision 27; the worker was persisting results |
+| 03:09:09 metadata read | Same 12/11/7 counts across further cycles, revision 61; repeated evidence did not simply increment sample counts |
+| 03:14:06 metadata/readiness read | Baselines 13/12/8 samples, revision 116; API `ready`, storage available,9,280 events indexed by that process and 0 aggregate process failures at that point |
+| Later intake status check at 03:07:57 | PASS, UF-owned established receiver connection, verified TLS identity, enabled source, actual acceptance about 1 second old and search projection about 4.5 seconds old |
+
+All three baselines belong to the enabled **volume** configuration. They remain
+`learning` because their sample counts are below the unchanged 20-sample minimum.
+No readiness, baseline or anomaly was manufactured: the overview still reported
+zero anomalies, and this turn invoked no manual evaluation or signal injection.
+The behavioral configuration is also enabled but had no baseline in this scoped
+read. One volume group lacks a hostname; the other two have a recorded hostname.
+No hostname values or log messages were retained in this evidence. These facts
+do not establish per-host completeness or behavioral detection coverage.
+
+The first intake status check failed because no UF-owned connection was observed
+during its startup window. The private UF operational log then recorded successful
+connections. The unchanged second inspector run passed with fresh real accepted
+and searchable events. The initial failure remains retained; no inspector check,
+TLS requirement, collector configuration or service was changed to obtain a pass.
+Raw TLS still has no per-event durable application ACK, so no lossless-delivery
+claim follows from these point observations.
+
+Detector configuration hashes stayed unchanged across the follow-up, and all 33
+rule records matched the prior snapshot. No source/site/threshold change, baseline
+reset, original read, log injection, service signal/restart, private key or profile
+change was made by this turn. Normal sign-in and search audit/history records are
+expected read side effects. Clipped browser captures exclude operator identity
+and event content.
+
+### Verification boundary
+
+Implementation: `IMPLEMENTED`. Verification: `PASSED` for the declared local
+readiness, loaded code-path, real intake, browser read and increasing persisted
+sample scope. Blocker: `NONE` for that bounded follow-up. Qualification remains
+`UNQUALIFIED` for full-image release, operational anomaly accuracy, behavioral
+coverage, sustained capacity, recovery and production.
+
+The external executable is **not** the staged candidate: its hash differs and
+its build metadata reports Go 1.26.0, while the staged/tested candidate used
+Go 1.26.10. Strict normalized-function fingerprints also differ; they are retained
+as non-equivalence evidence, not converted to a passing image match. Positive
+symbol/call-site checks and actual sample persistence establish the bounded
+running behavior. They do not transfer the earlier 149-test/30-race results or a
+supported-toolchain release qualification to the whole externally built image.
+Later record validation also detected an unrelated concurrent change to
+`backend/internal/logcollector/journal_security_test.go`; it was preserved.
+The two repaired product files and their regression source still match the
+verified hashes. No prior suite result is attributed to that later test edit.
+
+Next: observe permitted baseline groups until 20 complete retained samples and
+review source/user fields before any operational detection-accuracy claim. A
+supported-toolchain whole-image release review remains separate from these
+successful local progress observations. Current thresholds and enabled states
+must be preserved; no automatic broad activation or fake test event is required.
+
+[Local runtime summary](../../artifacts/verification/log-anomaly-learning-20261121/reload/summary.json),
+[initial metadata](../../artifacts/verification/log-anomaly-learning-20261121/reload/metadata-preflight.json),
+[final metadata](../../artifacts/verification/log-anomaly-learning-20261121/reload/baseline-observation-004.json),
+[loaded path](../../artifacts/verification/log-anomaly-learning-20261121/reload/loaded-path-confirmation.json),
+[retained image comparison](../../artifacts/verification/log-anomaly-learning-20261121/reload/loaded-function-check.json),
+[intake status](../../artifacts/verification/log-anomaly-learning-20261121/reload/forwarder-status-002.json),
+[actual browser result](../../artifacts/verification/log-anomaly-learning-20261121/reload/live-ui-result.json).
+
+## 17. Natural readiness and behavioral input requirements — 21 November 2026
+
+This bounded continuation observed the already-enabled local detectors without
+changing their configuration or manually evaluating them. It supersedes section
+16's below-minimum/zero-anomaly point observation, while preserving that evidence.
+The only product change is the behavioral method description in
+`frontend/src-svelte/logDetectors.ts`: authentication or IAM events must include
+both `user_name` and `hostname`, and the minimum prior-observation requirement
+applies separately to each user. Existing helper and browser cases now verify
+this copy on the served Svelte route. No algorithm, API, schema or dependency
+changed; no migration is required.
+
+### Actual local observations
+
+All dates in this section are 21 November 2026. Africa/Tripoli is UTC+02:00.
+
+| Observation | UTC / Africa/Tripoli | Actual result |
+| --- | --- | --- |
+| Initial metadata | 01:32:15 / 03:32:15 | Six configurations, two enabled (volume and behavioral); volume samples 17/16/12; engine learning; zero anomalies. |
+| Bounded natural observation target | 01:45:21 / 03:45:21 | Volume samples 20/19/14; first volume baseline ready; backend engine detecting. Eight metadata observations, no evaluation or threshold change. |
+| Saved anomaly read | 01:48:02 / 03:48:02 | One persisted open volume anomaly with an active linked firing alert. |
+| Alert linkage and final metadata | 01:52:05 / 03:52:05 | Matching alert origin/anomaly/occurrence/condition identifiers; engine detecting, two anomalies in aggregate and five volume baselines: ready 21/20, learning 15/1/1. No behavioral baseline. |
+
+The first anomaly covers 01:40–01:45 UTC: observed count 1,815 against expected
+baseline 1,432.5; deviation score 7.0684, anomaly score 73.3113 and confidence
+0.33, with five supporting event references. Its stored severity is critical.
+The linked alert has `origin=log_anomaly`, a matching `anomaly_id`, and matching
+`occurrence_id`/`condition_key` of `noc:log-anomaly:<anomaly ID>`; it is firing and
+has no incident link. The alert also retains `anomaly-stats-v2`, five references
+and the statistical-meaning explanation. The earlier probe's `source`/`source_id`
+nulls were selections of fields outside this alert schema; the authoritative
+linkage read uses `origin` and `anomaly_id`. Only the first anomaly's detailed
+linkage was checked; the later total of two is an overview count.
+
+This establishes natural baseline persistence, readiness, anomaly persistence
+and linkage into the existing alert lifecycle in the observed local instance.
+It does not establish notification delivery, human adjudication, accuracy or
+compromise. Critical severity is a statistical output. The inspected anomaly's
+group lacks hostname metadata, limiting attribution; an unknown host does not
+prevent this existing alert path from storing a linked alert.
+
+### Behavioral input boundary
+
+At 01:35:29 UTC / 03:35:29 local, complete authorized masked searches for
+`event_category:authentication OR event_category:iam` returned:
+
+| Explicit window ending at the observation | Category matches | Both required identity fields present |
+| --- | ---: | ---: |
+| Previous hour | 0 | 0 |
+| Previous 24 hours | 12 | 12 |
+
+The implementation accepts these two categories only when both identity fields
+are nonempty; historical observations are grouped by user. The existing
+behavioral minimum remains 20 prior observations per user. Twelve eligible
+events in the entire observed day cannot supply 20 to any user, and the recent
+hour has no eligible inputs for the short learning window. These observations
+support insufficient input as the present coverage limitation; they are not a
+behavioral evaluation or a proof of full worker correctness. No identity values,
+event messages or protected originals were retained in this evidence. Missing
+source coverage must be commissioned and qualified rather than bypassed by
+lowering the sample requirement or inventing test traffic.
+
+### Verification, preservation and next action
+
+Implementation: `IMPLEMENTED`. Verification: `PASSED` for the bounded copy,
+frontend regressions and actual metadata/linkage reads. Qualification:
+`UNQUALIFIED` for operational accuracy, behavioral/per-host completeness, full
+release, sustained capacity, recovery, fleet and production. Blocker: `NONE`
+for this completed increment; behavioral readiness requires sufficient genuine
+eligible source observations.
+
+Executed checks all exited zero: `npm --prefix frontend run check`,
+`npm --prefix frontend test` (48 passed, zero failures/skips),
+`npm --prefix frontend run build` (140 modules, no warnings), and the four
+selected production-preview Chromium specs (34 passed, zero failures/skips:
+14 detector, 11 explorer, eight rule and one shell cases). Node 26.13.0 and local
+Chromium were used. The actual authenticated browser read confirmed visible
+prerequisites/per-user wording, six configurations/two enabled, and unchanged
+detector records and authored definitions/states of 34 rule records during that
+check. Thirty-three are the existing catalogue rules; the workspace total of
+34 reflects concurrent work, not another catalogue installation by this turn.
+The clipped behavioral card was visually inspected and is readable.
+
+Core detector UI/test and relevant backend hashes still match the verification
+snapshot. Four unrelated Change-workflow files changed concurrently afterward
+and were preserved: `frontend/e2e/svelte-changes.spec.ts`,
+`frontend/src-svelte/ChangeWorkspace.svelte`, `frontend/src-svelte/changes.ts`
+and `frontend/tests/changes.test.mjs`. Results describe the retained tested
+source, not a release certification of every later tree change. No new backend
+suite, other browser engine or Node 24 check was run for this copy-only change.
+Section 16's external Go 1.26.0 versus staged/tested Go 1.26.10 whole-image
+non-equivalence remains open; earlier backend tests are not reassigned to it.
+
+The final detector-record hash matches the initial snapshot. Enabled states,
+minimums, thresholds, scope and profiles remain preserved. No configuration
+write, manual evaluation, live log injection, original read, acknowledgement,
+incident creation, outbound message, service operation or deployment was made.
+Ordinary sign-in/search audit and history remain expected read side effects.
+
+Next: commission genuine authentication/IAM source coverage with required user
+and host fields, then observe retained per-user readiness and independently
+adjudicate representative deviations. Preserve settings and evidence. The
+supported-toolchain whole-image review and recorded worker progress/error
+diagnostics remain separate work; this observation does not activate them.
+
+[Source/results manifest](../../artifacts/verification/log-behavioral-readiness-20261121/summary.json),
+[input counts](../../artifacts/verification/log-behavioral-readiness-20261121/input-fields-before.json),
+[natural observation](../../artifacts/verification/log-behavioral-readiness-20261121/readiness-observations.json),
+[first anomaly](../../artifacts/verification/log-behavioral-readiness-20261121/observed-anomalies.json),
+[authoritative alert linkage](../../artifacts/verification/log-behavioral-readiness-20261121/alert-linkage.json),
+[final metadata](../../artifacts/verification/log-behavioral-readiness-20261121/metadata-after.json),
+[actual browser result](../../artifacts/verification/log-behavioral-readiness-20261121/live-ui-result.json).

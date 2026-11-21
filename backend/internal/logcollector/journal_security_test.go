@@ -84,7 +84,9 @@ func TestJournalEnvironmentAndDescendantCancellation(t *testing.T) {
 	for time.Now().Before(deadline) {
 		if raw, e := os.ReadFile(pidFile); e == nil {
 			pid, _ = strconv.Atoi(string(raw))
-			break
+			if pid > 0 {
+				break
+			}
 		}
 		time.Sleep(10 * time.Millisecond)
 	}

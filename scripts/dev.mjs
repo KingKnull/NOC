@@ -1,7 +1,8 @@
 import { spawnSync } from "node:child_process";
 import { assertDevPortsAvailable, launchProcess, stopProcesses, watchDevProcess } from "./dev-processes.mjs";
 import { loadLocalLogs, localLogsArguments, waitLocalLogs } from "./local-logs.mjs";
-import { assertLocalSentinelAvailable, loadLocalSentinel, openPrivateAPILog, waitLocalAPI } from "./local-sentinel.mjs";
+import { loadLocalForwarder } from "./local-forwarder.mjs";
+import { openPrivateAPILog } from "./private-api-log.mjs";
 import {
   mkdirSync,
   chmodSync,
@@ -47,18 +48,16 @@ function run(cmd, args, options = {}) {
   const result = spawnSync(cmd, args, { stdio: "inherit", env, ...options });
   if (result.status !== 0) throw new Error(`${cmd} failed (${result.status})`);
 }
-function launch(cmd, args, options = {}, label = "Development process") {
+function launch(cmd, args, options = {}, label = "Development process", required = true) {
   const child = launchProcess(cmd, args, { stdio: "inherit", env, ...options });
   children.push(child);
-  watchDevProcess(child, label, { stopping: () => stopping, onFailure: shutdown });
+  watchDevProcess(child, label, { stopping: () => stopping, onFailure: shutdown, required });
   return child;
 }
 let stopping = false;
-let sentinelEnrollmentTimer;
 async function shutdown(code = 0) {
   if (stopping) return;
   stopping = true;
-  clearInterval(sentinelEnrollmentTimer);
   try {
     await stopProcesses(children);
   } finally {
@@ -78,19 +77,18 @@ try {
   mkdirSync(env.GOTMPDIR, { recursive: true, mode: 0o700 });
   if (!process.env.GOTMPDIR) chmodSync(env.GOTMPDIR, 0o700);
   const logsPath = resolve(local, "logs-dev/runtime.json");
-  const sentinelPath = resolve(local, "sentinel-dev/runtime.json");
-  const sentinel = existsSync(sentinelPath) && !env.NOC_SENTINEL_ADDR ? loadLocalSentinel(local) : null;
-  if (sentinel) {
-    Object.assign(env, sentinel.environment);
-    if (existsSync(sentinel.binary)) assertLocalSentinelAvailable(sentinel);
-  }
+  const forwarder = loadLocalForwarder(local);
+  // Native collection is retired. Do not reopen historical intake using stale
+  // environment inherited from an earlier development launcher.
+  for (const key of Object.keys(env)) if (key.startsWith("NOC_SENTINEL_")) delete env[key];
+  if (forwarder) Object.assign(env, forwarder.environment);
   await assertDevPortsAvailable([
-    ...(sentinel ? [9443] : []),
+    ...(forwarder ? [17414] : []),
     ...(existsSync(logsPath) && !env.NOC_LOGS_URL ? [9428] : []),
     8728,
     9258,
   ]);
-  if (!existsSync(resolve(root, "frontend/node_modules/react"))) {
+  if (!existsSync(resolve(root, "frontend/node_modules/svelte"))) {
     console.log(
       "Installing development dependencies; installed runtime assets remain local.",
     );
@@ -216,11 +214,6 @@ try {
       cwd: resolve(root, "backend"),
     },
   );
-  if (sentinel) {
-    run(go, ["build", "-buildvcs=false", "-o", sentinel.binary, "./cmd/aether-sentinel"], { cwd: resolve(root, "backend") });
-    chmodSync(sentinel.binary, 0o700);
-    assertLocalSentinelAvailable(sentinel);
-  }
   if (existsSync(logsPath) && !env.NOC_LOGS_URL) {
     const logs = loadLocalLogs(local);
     // Use the complete retained profile together; partial overrides could send
@@ -234,8 +227,8 @@ try {
     await waitLocalLogs(logs, backend);
     console.log("Local Log Intelligence: authenticated VictoriaLogs and protected spool configured.");
   }
-  if (sentinel) {
-    const log = openPrivateAPILog(sentinel.apiLog);
+  if (forwarder) {
+    const log = openPrivateAPILog(forwarder.apiLog);
     const api = launch(resolve(root, "bin/noc-api"), [], { stdio: ["ignore", "pipe", "pipe"] }, "Local API");
     for (const [stream, mirror] of [[api.stdout, process.stdout], [api.stderr, process.stderr]]) {
       stream.on("data", (chunk) => {
@@ -244,31 +237,7 @@ try {
       });
     }
     api.once("close", () => { try { log.close(); } catch (error) { console.error(error.message); shutdown(1); } });
-    let startingSentinel = false;
-    const startEnrolledSentinel = async () => {
-      if (startingSentinel || stopping || !existsSync(sentinel.identity)) return;
-      startingSentinel = true;
-      clearInterval(sentinelEnrollmentTimer);
-      try {
-        await waitLocalAPI(env.NOC_LOGS_STARTUP_TIMEOUT_SECONDS ? Number(env.NOC_LOGS_STARTUP_TIMEOUT_SECONDS) * 1000 + 30000 : 30000);
-        if (!stopping) {
-          const nativeLog = openPrivateAPILog(resolve(sentinel.directory, "native.log"));
-          const native = launch(sentinel.binary, ["run", "--config", sentinel.config], { stdio: ["ignore", "pipe", "pipe"] }, "Local Sentinel");
-          for (const stream of [native.stdout, native.stderr]) {
-            stream.on("data", (chunk) => {
-              try { nativeLog.write(chunk); if (stream === native.stderr) process.stderr.write(chunk); }
-              catch (error) { console.error(error.message); shutdown(1); }
-            });
-          }
-          native.once("close", () => { try { nativeLog.close(); } catch (error) { console.error(error.message); shutdown(1); } });
-          console.log("Local Sentinel process starting for enrolled log collection.");
-        }
-      } catch (error) { console.error(error.message); await shutdown(1); }
-    };
-    sentinelEnrollmentTimer = setInterval(startEnrolledSentinel, 500);
-    await startEnrolledSentinel();
-    console.log("Local Sentinel TLS listener: https://127.0.0.1:9443.");
-    if (!existsSync(sentinel.identity)) console.log("API log collection awaits Sentinel enrollment.");
+    console.log("Splunk Universal Forwarder selected; Atlas raw mTLS receiver: 127.0.0.1:17414. Forwarder lifecycle is independent.");
   } else {
     launch(resolve(root, "bin/noc-api"), [], {}, "Local API");
   }

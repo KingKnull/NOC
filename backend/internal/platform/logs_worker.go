@@ -376,6 +376,9 @@ func (s *Server) executeLogRule(ctx context.Context, ws string, snapshot Object)
 				return t.Audit(ctx, "log-worker", "logs.rule.incomplete", Str(current, "id"), Object{"window_end": Stamp(end)})
 			}
 			for _, detection := range evaluation.Detections {
+				// Freeze reference provenance only for new findings. Rule hashes and
+				// earlier detection records remain unchanged by taxonomy updates.
+				detection.MITREAttack = logintel.CatalogueAttackMapping(Str(current, "catalogue_id"))
 				if err = s.commitLogDetection(ctx, t, currentActor, currentM, rule, detection); err != nil {
 					return err
 				}

@@ -1,7 +1,8 @@
 import { defineConfig } from "vite";
+import { svelte } from "@sveltejs/vite-plugin-svelte";
 
 export default defineConfig({
-  esbuild: { jsx: "automatic" },
+  plugins: [svelte()],
   server: {
     port: Number(process.env.NOC_UI_PORT || 9258),
     strictPort: true,
@@ -14,19 +15,5 @@ export default defineConfig({
   build: {
     sourcemap: false,
     target: "es2022",
-    rollupOptions: {
-      output: {
-        manualChunks(id) {
-          if (
-            id.includes("node_modules/react-dom") ||
-            id.includes("node_modules/react/") ||
-            id.includes("node_modules/scheduler")
-          ) {
-            return "react-vendor";
-          }
-          return undefined;
-        },
-      },
-    },
   },
 });

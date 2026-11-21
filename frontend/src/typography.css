@@ -144,7 +144,11 @@ table, td, .report-table, .cell-primary { font: var(--type-table); }
 th, .report-table th, .priority-matrix th { font: var(--type-table-header); }
 th { letter-spacing: var(--tracking-label); text-transform: none; color: var(--subtle); }
 .record-link strong { font: var(--type-table); font-weight: var(--font-weight-medium); }
+.app-shell .resource-table-scroll .record-link strong { font: var(--type-body-emphasized); }
 .record-link small, .cell-secondary { font: var(--type-secondary); }
+.app-shell .resource-table-scroll .queue-occurrence-clocks,
+.table-density-control, .table-density-control select, .copy-field-error { font: var(--type-secondary); }
+.app-shell .resource-table-scroll td[data-column="context"] { line-height: var(--line-height-data); }
 .badge, .status-badge, .condition-evidence .status-badge,
 .command-severity, .command-row-status, .command-state,
 .response-page-states { font: var(--type-secondary); }
@@ -488,6 +492,8 @@ td.numeric-value { font: var(--type-code); font-variant-numeric: tabular-nums; f
 .log-intelligence :is(code, pre, time, .technical-value, .log-message-button, .log-host-cell, .log-host-pivot, .field-value-text) { font-family: var(--font-mono); font-size: var(--font-size-sm); }
 .log-intelligence .log-query-highlight, .log-intelligence .log-query-editor textarea { font: var(--font-weight-normal) var(--font-size-sm)/var(--line-height-code) var(--font-mono); }
 .log-intelligence :is(.field-value-text, .log-field-list button) { font-size: var(--font-size-xs); }
+.log-tail-controls > span, .log-extracted-fields dt, .log-event-relations p { font: var(--type-secondary); }
+.log-column-sort { font: inherit; }
 .log-intelligence .field-value-expand { font-size: var(--font-size-xs); }
 .log-intelligence .log-events-table td:is([data-field="source_ip"], [data-field="destination_ip"]) { font: var(--font-weight-normal) var(--font-size-sm)/var(--line-height-code) var(--font-mono); }
 .log-operator-status, .log-update-controls, .log-operator-status :is(button, .connection-state, .oncall-status) { font-size: var(--font-size-xs); }

@@ -1,5 +1,7 @@
 /* Bounded log explorer refinement; shared console and operational contracts stay intact. */
 .log-shell .workspace-main { min-width: 0; }
+.app-shell.log-shell .topbar { block-size: auto; flex-wrap: wrap; }
+.app-shell.log-shell .topbar-actions { flex-wrap: wrap; min-inline-size: 0; max-inline-size: 100%; }
 .log-shell .page-heading { margin-block-end: 16px; }
 .log-shell .page-heading .eyebrow { text-transform: none; letter-spacing: normal; }
 .log-shell .mode-tab-strip { margin-block-end: 16px; }
@@ -75,9 +77,9 @@
 .log-intelligence .log-message-button { overflow-wrap: normal; word-break: normal; }
 .log-intelligence .log-message-preview { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; white-space: pre-wrap; }
 .log-intelligence .log-message-button:hover { color: var(--text); text-decoration: underline; }
-.log-intelligence .log-host-cell { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.log-intelligence .log-host-source { color: var(--muted-fg); }
-.log-intelligence .log-host-pivot { padding: 0; border: 0; background: transparent; color: var(--text); }
+.log-intelligence .log-host-cell { display: flex; align-items: baseline; gap: 4px; white-space: nowrap; overflow: hidden; }
+.log-intelligence .log-host-source { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; color: var(--muted-fg); }
+.log-intelligence .log-host-pivot { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0; border: 0; background: transparent; color: var(--text); }
 .log-intelligence .log-host-pivot:hover { text-decoration: underline; }
 .log-intelligence .log-pagination { justify-content: flex-end; gap: 12px; margin-top: 16px; }
 .log-intelligence .log-event-message { overflow-wrap: normal; word-break: normal; }

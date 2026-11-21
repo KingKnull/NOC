@@ -27,7 +27,7 @@ The launcher starts PostgreSQL through a private Unix socket, builds the API, ru
 
 For **Log Intelligence**, first configure its local VictoriaLogs store and protected spool using [the log deployment guide](log-intelligence/DEPLOYMENT.md). The development launcher loads that retained configuration and starts the store on subsequent runs; without it, log endpoints accurately report `logs_unconfigured`.
 
-For native collection of this API's own logs, follow [the local Sentinel API-log setup](sentinel/LOCAL-API-LOGS.md). Its helper uses the existing development operator/reviewer test accounts, prepares loopback TLS and encrypted queues, and leaves one running development launcher. It does not collect host authentication logs or install a system service.
+For host/API logs, follow [Splunk Universal Forwarder setup](log-intelligence/SPLUNK-FORWARDER.md). The selected UF runs in an independent unprivileged user service and forwards raw mutual TLS to Atlas. `make dev` loads its pinned receiver profile and no longer starts Sentinel or opens its historical queues. The historical [native profile](sentinel/LOCAL-API-LOGS.md) remains recovery documentation.
 
 Read the generated development credentials from `.local/dev-credentials.json`. The launcher never prints the password. `.local` and the database socket directory have mode `0700`; development password login binds to loopback. Do not expose this profile to the LAN. `NOC_GO` can select the Go executable; `NOC_PG_BIN` can select PostgreSQL binaries. If using an existing development database, set `NOC_DATABASE_URL` to its commissioning connection; development bootstrap creates a restricted runtime role separately.
 

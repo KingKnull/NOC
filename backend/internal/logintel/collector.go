@@ -88,10 +88,10 @@ func StartListener(ctx context.Context, opts ListenerOptions, callback func(cont
 	if opts.Framing != "auto" && opts.Framing != "octet-counted" && opts.Framing != "newline" {
 		return nil, errors.New("invalid syslog framing mode")
 	}
-	if opts.Network != "udp" && opts.Network != "tcp" && opts.Network != "tls" {
-		return nil, errors.New("syslog network must be udp, tcp or tls")
+	if opts.Network != "udp" && opts.Network != "tcp" && opts.Network != "tls" && opts.Network != "tls-raw" {
+		return nil, errors.New("log network must be udp, tcp, tls or explicit tls-raw")
 	}
-	if opts.Network == "tls" {
+	if opts.Network == "tls" || opts.Network == "tls-raw" {
 		if opts.TLSConfig == nil || (len(opts.TLSConfig.Certificates) == 0 && opts.TLSConfig.GetCertificate == nil) {
 			return nil, errors.New("TLS syslog requires server certificates")
 		}
@@ -105,11 +105,17 @@ func StartListener(ctx context.Context, opts ListenerOptions, callback func(cont
 		if opts.TLSConfig.MaxVersion != 0 && opts.TLSConfig.MaxVersion < opts.TLSConfig.MinVersion {
 			return nil, errors.New("invalid syslog TLS version bounds")
 		}
-		// RFC5425 transports octet-counted frames, never ambiguous line framing.
-		if opts.Framing == "newline" {
-			return nil, errors.New("TLS syslog requires octet-counted framing")
+		if opts.Network == "tls-raw" {
+			if opts.Framing != "newline" || opts.TLSConfig.ClientAuth != tls.RequireAndVerifyClientCert || opts.TLSConfig.ClientCAs == nil {
+				return nil, errors.New("raw TLS requires explicit newline framing and verified client certificates")
+			}
+		} else {
+			// RFC5425 remains octet-counted; raw streams require a distinct mode.
+			if opts.Framing == "newline" {
+				return nil, errors.New("TLS syslog requires octet-counted framing")
+			}
+			opts.Framing = "octet-counted"
 		}
-		opts.Framing = "octet-counted"
 	}
 	listenerCtx, cancel := context.WithCancel(ctx)
 	l := &Listener{opts: opts, ctx: listenerCtx, cancel: cancel, callback: callback, connections: map[net.Conn]struct{}{}}
@@ -245,7 +251,7 @@ func (l *Listener) handleTCP(raw net.Conn) {
 	c := raw
 	host, _, _ := net.SplitHostPort(raw.RemoteAddr().String())
 	peer := Peer{IP: host, Transport: l.opts.Network}
-	if l.opts.Network == "tls" {
+	if l.opts.Network == "tls" || l.opts.Network == "tls-raw" {
 		connection := tls.Server(raw, l.opts.TLSConfig)
 		handshakeCtx, cancel := context.WithTimeout(l.ctx, l.opts.IdleTimeout)
 		err := connection.HandshakeContext(handshakeCtx)
@@ -267,11 +273,25 @@ func (l *Listener) handleTCP(raw net.Conn) {
 			l.transportErrors.Add(1)
 			return
 		}
-		message, err := readSyslogFrame(reader, l.opts.Framing, l.opts.MaxMessageBytes)
+		var message []byte
+		var err error
+		if l.opts.Network == "tls-raw" {
+			message, err = readNewlineLogFrame(reader, l.opts.MaxMessageBytes, true)
+		} else {
+			message, err = readSyslogFrame(reader, l.opts.Framing, l.opts.MaxMessageBytes)
+		}
 		if err != nil {
+			// Blank lines are separators in raw file streams, not events. Keep
+			// the authenticated stream open; RFC syslog keeps its strict error.
+			if l.opts.Network == "tls-raw" && errors.Is(err, errSyslogEmpty) {
+				continue
+			}
 			if errors.Is(err, errSyslogOversized) {
 				l.oversized.Add(1)
 				l.rejected.Add(1)
+				if l.opts.Network == "tls-raw" {
+					continue
+				}
 			} else if !errors.Is(err, io.EOF) && l.ctx.Err() == nil {
 				l.transportErrors.Add(1)
 			}
@@ -287,6 +307,7 @@ func (l *Listener) handleTCP(raw net.Conn) {
 }
 
 var errSyslogOversized = errors.New("syslog frame exceeds message budget")
+var errSyslogEmpty = errors.New("empty syslog frame")
 
 func readSyslogFrame(r *bufio.Reader, framing string, limit int) ([]byte, error) {
 	first, err := r.Peek(1)
@@ -325,13 +346,26 @@ func readSyslogFrame(r *bufio.Reader, framing string, limit int) ([]byte, error)
 		}
 		return message, nil
 	}
+	return readNewlineLogFrame(r, limit, false)
+}
+
+// Raw streams can contain blank/oversized lines. Drain an oversized raw line
+// under the connection's existing deadline without retaining its payload, so
+// the next complete line is not lost. Syslog retains fail-closed framing.
+func readNewlineLogFrame(r *bufio.Reader, limit int, drainOversized bool) ([]byte, error) {
 	message := make([]byte, 0, min(4096, limit))
+	oversized := false
 	for {
 		part, err := r.ReadSlice('\n')
 		if len(message)+len(part) > limit+2 {
-			return nil, errSyslogOversized
+			oversized = true
+			if !drainOversized {
+				return nil, errSyslogOversized
+			}
 		}
-		message = append(message, part...)
+		if !oversized {
+			message = append(message, part...)
+		}
 		if err == bufio.ErrBufferFull {
 			continue
 		}
@@ -341,12 +375,15 @@ func readSyslogFrame(r *bufio.Reader, framing string, limit int) ([]byte, error)
 			}
 			return nil, err
 		}
+		if oversized {
+			return nil, errSyslogOversized
+		}
 		message = message[:len(message)-1]
 		if len(message) > 0 && message[len(message)-1] == '\r' {
 			message = message[:len(message)-1]
 		}
 		if len(message) == 0 {
-			return nil, errors.New("empty syslog frame")
+			return nil, errSyslogEmpty
 		}
 		if len(message) > limit {
 			return nil, errSyslogOversized

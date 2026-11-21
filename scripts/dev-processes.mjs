@@ -61,17 +61,18 @@ export async function stopProcesses(children, timeoutMs = 10000) {
   }
 }
 
-// Every long-running development job is required. Report its identity and
-// outcome before stopping sibling jobs, without printing arguments or secrets.
-export function watchDevProcess(child, label, { stopping, onFailure, report = console.error }) {
-  child.on("exit", (code, signal) => {
+// Core services fail together, but a collector outage must leave the console
+// available for diagnosis. Report identity/outcome without arguments or secrets.
+export function watchDevProcess(child, label, { stopping, onFailure, required = true, report = console.error }) {
+  const failed = (message, code) => {
     if (stopping()) return;
-    report(`${label} ${signal ? `was terminated by ${signal}` : `exited with code ${code}`} unexpectedly. Stopping the development stack.`);
-    onFailure(code || 1);
+    report(`${label} ${message}. ${required ? "Stopping the development stack." : "Collection is unavailable; the API and console remain running. Restart the collector after checking its private log."}`);
+    if (required) onFailure(code || 1);
+  };
+  child.on("exit", (code, signal) => {
+    failed(`${signal ? `was terminated by ${signal}` : `exited with code ${code}`} unexpectedly`, code);
   });
   child.on("error", error => {
-    if (stopping()) return;
-    report(`${label} could not start: ${error.message}`);
-    onFailure(1);
+    failed(`could not start: ${error.message}`, 1);
   });
 }
