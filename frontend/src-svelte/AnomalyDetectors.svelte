@@ -3,16 +3,20 @@
   import { APIError, request, type Membership, type User } from "./api";
   import { confirmedDetector, detectorMethod, detectorStateBlocker, detectorStateBody, engineExplanation, mayConfigureDetectors, parseDetectorOverview, parseDetectorPage, type DetectorOverview, type DetectorPage, type DetectorState, type LogDetector } from "./logDetectors";
 
-  export let user: User;
-  export let membership: Membership;
-  let page: DetectorPage | null = null, overview: DetectorOverview | null = null;
-  let loading = true, busy = false, alive = false, permissionRefused = false;
-  let readError = "", overviewError = "", actionError = "", notice = "", filter = "";
-  let review: { row: LogDetector; target: DetectorState } | null = null, reviewed = false;
+  interface Props {
+    user: User;
+    membership: Membership;
+  }
+
+  let { user, membership }: Props = $props();
+  let page = $state.raw<DetectorPage | null>(null), overview = $state.raw<DetectorOverview | null>(null);
+  let loading = $state(true), busy = $state(false), alive = false, permissionRefused = $state(false);
+  let readError = $state(""), overviewError = $state(""), actionError = $state(""), notice = $state(""), filter = $state("");
+  let review = $state.raw<{ row: LogDetector; target: DetectorState } | null>(null), reviewed = $state(false);
   let readAbort: AbortController | null = null, actionAbort: AbortController | null = null;
-  $: base = `/api/v1/workspaces/${encodeURIComponent(membership.id)}/logs`;
-  $: canConfigure = mayConfigureDetectors(membership, user.csrf_token) && !permissionRefused;
-  $: rows = (page?.items || []).filter(row => [row.definition.name, row.definition.type, row.site, row.state].some(value => value.toLowerCase().includes(filter.trim().toLowerCase())));
+  let base = $derived(`/api/v1/workspaces/${encodeURIComponent(membership.id)}/logs`);
+  let canConfigure = $derived(mayConfigureDetectors(membership, user.csrf_token) && !permissionRefused);
+  let rows = $derived((page?.items || []).filter(row => [row.definition.name, row.definition.type, row.site, row.state].some(value => value.toLowerCase().includes(filter.trim().toLowerCase()))));
 
   onMount(() => { alive = true; void load(); });
   onDestroy(() => { alive = false; readAbort?.abort(); actionAbort?.abort(); page = null; overview = null; review = null; });
@@ -90,7 +94,7 @@
 </script>
 
 <section class="detectors-workspace" aria-label="Anomaly detector workspace" aria-busy={loading || busy}>
-  <div class="detector-toolbar"><div><h2>Deterministic detector control</h2><p>Review persisted scope and settings before changing scheduled evaluation. Enabling is not proof of detection readiness or accuracy.</p></div><button class="button" disabled={loading || busy} on:click={() => { notice = ""; void load(); }}>Refresh detector state</button></div>
+  <div class="detector-toolbar"><div><h2>Deterministic detector control</h2><p>Review persisted scope and settings before changing scheduled evaluation. Enabling is not proof of detection readiness or accuracy.</p></div><button class="button" disabled={loading || busy} onclick={() => { notice = ""; void load(); }}>Refresh detector state</button></div>
   {#if actionError}<p class="notice error" role="alert">{actionError}</p>{/if}
   {#if notice}<p class="notice" role="status">{notice}</p>{/if}
   {#if permissionRefused}<p class="notice" role="status">Configuration permission was refused. Refresh your session before making further changes.</p>{/if}
@@ -103,11 +107,11 @@
       <p class="muted">Overview and configuration are separate reads, not a transactional snapshot. Anomaly counts and statistical scores do not prove compromise.</p>
     </section>{/if}
     {#if overviewError}<p class="notice error" role="alert">Engine state unavailable: {overviewError} Configuration state alone does not confirm detection readiness.</p>{/if}
-    {#if readError}<div class="notice error" role="alert"><strong>Detector read unavailable</strong><span>{readError}</span><button class="button" disabled={busy} on:click={load}>Retry detector read</button></div>
+    {#if readError}<div class="notice error" role="alert"><strong>Detector read unavailable</strong><span>{readError}</span><button class="button" disabled={busy} onclick={load}>Retry detector read</button></div>
     {:else if page}
       <p>{page.items.length} detector configuration(s) loaded · {page.items.filter(row => row.state === "enabled").length} enabled in this returned list. {page.complete ? "Complete scoped configuration read." : "Bounded read; additional configurations may exist."}</p>
       <p class="muted">{page.note}</p>
-      <label class="detector-filter">Filter detectors<input bind:value={filter} on:input={() => { review = null; reviewed = false; }} placeholder="Name, family, site or state" /></label>
+      <label class="detector-filter">Filter detectors<input bind:value={filter} oninput={() => { review = null; reviewed = false; }} placeholder="Name, family, site or state" /></label>
       {#if !page.items.length}<div class="empty"><strong>No detector configurations returned</strong><p>Defaults are created as disabled configurations by the worker. No detector or coverage is inferred from an empty list.</p></div>
       {:else if !rows.length}<p>No loaded detector matches this filter.</p>{/if}
       {#each rows as row (row.id)}
@@ -118,11 +122,11 @@
           <dl><div><dt>Family</dt><dd>{row.definition.type}</dd></div><div><dt>Scope</dt><dd>{row.site || "Whole workspace"}</dd></div><div><dt>Window</dt><dd>{row.definition.window_seconds} seconds</dd></div><div><dt>Minimum retained samples</dt><dd>{row.definition.min_samples}</dd></div><div><dt>History validity</dt><dd>{row.definition.learning_seconds} seconds</dd></div><div><dt>Paging cooldown</dt><dd>{row.definition.cooldown_seconds} seconds</dd></div></dl>
           <details><summary>Review stored configuration</summary><textarea readonly rows="12" aria-label={`Stored configuration for ${row.definition.name || row.id}`} value={JSON.stringify(row.definition, null, 2)}></textarea><p>These settings are read-only here. A state change preserves them and does not move site scope.</p></details>
           {#if blocker}<p class="notice">{blocker}</p>{/if}
-          {#if canConfigure}<div class="detector-actions" role="group" aria-label="Detector state"><button id={`enabled-${row.id}`} class="button" disabled={busy || loading || row.state === "enabled" || !!blocker} on:click={() => beginReview(row, "enabled")}>Enable</button><button id={`disabled-${row.id}`} class="button" disabled={busy || loading || row.state === "disabled" || !!blocker} on:click={() => beginReview(row, "disabled")}>Disable</button></div>{/if}
+          {#if canConfigure}<div class="detector-actions" role="group" aria-label="Detector state"><button id={`enabled-${row.id}`} class="button" disabled={busy || loading || row.state === "enabled" || !!blocker} onclick={() => beginReview(row, "enabled")}>Enable</button><button id={`disabled-${row.id}`} class="button" disabled={busy || loading || row.state === "disabled" || !!blocker} onclick={() => beginReview(row, "disabled")}>Disable</button></div>{/if}
           {#if review?.row.id === row.id && canConfigure}<section class="state-review" aria-label="Detector state review"><h4>Confirm {review.target === "enabled" ? "enable" : "disable"} · revision {review.row.version}</h4>
             <p>{review.target === "enabled" ? "This audited state change permits the worker to evaluate this configuration. Scheduled evaluation can persist baselines, anomalies and qualifying alerts; it still requires suitable retained source evidence." : "This audited state change stops subsequent evaluation under this configuration. Existing baselines, anomalies and alerts remain retained under their normal policies."}</p>
             <label class="review-check"><input id={`review-${row.id}`} type="checkbox" bind:checked={reviewed} disabled={busy} />I reviewed this revision, its source/site scope, settings and scheduling impact.</label>
-            <div class="detector-actions"><button class="button primary" disabled={busy || !reviewed} on:click={change}>{busy ? "Recording state…" : review.target === "enabled" ? "Confirm enable" : "Confirm disable"}</button><button class="button" disabled={busy} on:click={cancelReview}>Cancel state change</button></div>
+            <div class="detector-actions"><button class="button primary" disabled={busy || !reviewed} onclick={change}>{busy ? "Recording state…" : review.target === "enabled" ? "Confirm enable" : "Confirm disable"}</button><button class="button" disabled={busy} onclick={cancelReview}>Cancel state change</button></div>
           </section>{/if}
         </article>
       {/each}

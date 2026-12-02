@@ -49,14 +49,59 @@ func (s *Store) SchemaReady(ctx context.Context) error {
 	if err = dbschema.ValidateCurrentVersions(versions); err != nil {
 		return fmt.Errorf("database schema is incompatible with this application; commission the matching migrations: %w", err)
 	}
-	var responseAuthority bool
-	if err = s.Pool.QueryRow(ctx, "SELECT has_function_privilege(current_user,to_regprocedure('lock_response_member(uuid,uuid)'),'EXECUTE') IS TRUE").Scan(&responseAuthority); err != nil {
+	var responseAuthority, pagingClock, pagingProjection bool
+	if err = s.Pool.QueryRow(ctx, `SELECT has_function_privilege(current_user,to_regprocedure('lock_response_member(uuid,uuid)'),'EXECUTE') IS TRUE, has_function_privilege(current_user,to_regprocedure('paging_clock_ns(text)'),'EXECUTE') IS TRUE,
+ EXISTS(SELECT 1 FROM pg_attribute WHERE attrelid='public.notifications'::regclass AND attname='alert_id' AND NOT attisdropped AND atttypid='uuid'::regtype)
+ AND EXISTS(SELECT 1 FROM pg_trigger WHERE tgrelid='public.notifications'::regclass AND tgname='notification_alert_projection' AND tgfoid=to_regprocedure('sync_notification_alert_projection()') AND tgenabled IN ('O','A') AND tgtype=23)
+ AND EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='public.notifications'::regclass AND conname='notification_alert_projection_matches' AND contype='c' AND convalidated)`).Scan(&responseAuthority, &pagingClock, &pagingProjection); err != nil {
 		return err
 	}
 	if !responseAuthority {
 		return fmt.Errorf("response authority functions are missing; reapply matching migrations and runtime grants")
 	}
+	if !pagingClock {
+		return fmt.Errorf("paging clock authority is missing; apply matching migrations and runtime grants")
+	}
+	if !pagingProjection {
+		return fmt.Errorf("notification alert projection is incomplete; apply matching migrations")
+	}
+	if err = s.discoveryRuntimeReady(ctx); err != nil {
+		return err
+	}
 	return s.RecoveryReady(ctx)
+}
+
+// Migration versions alone do not prove the runtime can use a declared domain.
+// Check the same allowlist used by SQL helpers, including the row boundary and
+// minimum operation grants. Extra policies or evidence write privileges must
+// fail closed rather than silently weakening the declared contract.
+func (s *Store) discoveryRuntimeReady(ctx context.Context) error {
+	mutable := make([]bool, len(discoveryTables))
+	for index, table := range discoveryTables {
+		mutable[index] = discoveryMutable(table)
+	}
+	const boundary = "(workspace_id = (NULLIF(current_setting('app.workspace_id'::text, true), ''::text))::uuid)"
+	var invalid int
+	err := s.Pool.QueryRow(ctx, `SELECT count(*) FROM unnest($1::text[],$2::boolean[]) required(name,mutable)
+ LEFT JOIN pg_class c ON c.oid=to_regclass('public.'||required.name)
+ WHERE NOT coalesce(c.relrowsecurity AND c.relforcerowsecurity
+  AND has_table_privilege(current_user,c.oid,'SELECT')
+  AND has_table_privilege(current_user,c.oid,'INSERT')
+  AND (CASE WHEN required.mutable THEN has_table_privilege(current_user,c.oid,'UPDATE')
+       ELSE NOT has_any_column_privilege(current_user,c.oid,'UPDATE') END)
+  AND NOT has_table_privilege(current_user,c.oid,'DELETE')
+  AND (SELECT count(*)=1 AND bool_and(p.polname='workspace_boundary' AND p.polcmd='*'
+       AND p.polpermissive AND p.polroles=ARRAY[0::oid]
+       AND pg_get_expr(p.polqual,p.polrelid)=$3::text
+       AND pg_get_expr(p.polwithcheck,p.polrelid)=$3::text)
+       FROM pg_policy p WHERE p.polrelid=c.oid),false)`, discoveryTables[:], mutable, boundary).Scan(&invalid)
+	if err != nil {
+		return err
+	}
+	if invalid != 0 {
+		return fmt.Errorf("discovery domain runtime privileges or workspace policies are incompatible; apply matching migrations and runtime grants")
+	}
+	return nil
 }
 
 func Migrate(ctx context.Context, dsn, runtimeName, password string) error {

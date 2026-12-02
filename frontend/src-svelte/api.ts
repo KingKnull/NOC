@@ -20,6 +20,9 @@ export async function request<T>(path: string, init: Omit<RequestInit, "body"> &
   let value: unknown = null;
   try { value = text ? JSON.parse(text) : null; } catch { value = text; }
   if (!response.ok) {
+    if (response.status === 401 && typeof window !== "undefined" && path !== "/auth/login") {
+      window.dispatchEvent(new Event("atlas:session-expired"));
+    }
     const message = typeof value === "object" && value && "message" in value ? String((value as { message: unknown }).message) : `Request failed (${response.status})`;
     throw new APIError(message, response.status);
   }

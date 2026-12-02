@@ -1,0 +1,7 @@
+{
+  "command": "make -f Makefile.aether build UPSTREAM_COMMIT=a88640e356fc1e35a10f63eb30f4a3a108a113b8",
+  "exit_code": 0,
+  "terminated_reason": null,
+  "seconds": 130.53,
+  "log": "/tmp/aether-agent-full-build-retry-20261202.log"
+}

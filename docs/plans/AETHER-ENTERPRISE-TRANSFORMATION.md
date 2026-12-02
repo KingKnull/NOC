@@ -1,5 +1,15 @@
 # AETHER ATLAS — queued enterprise NOC/SOC dashboard transformation
 
+> **Supersession for the active goal — 2 December 2026:** the newer master directive
+> retained in `audit ui ux` uses Phase 0 discovery, Phase 1 runes migration and
+> Phase 2 design-system/shell work, and explicitly authorizes continued verified
+> batches through the complete platform definition of done. Use the
+> [current roadmap](../AETHER_ATLAS_IMPLEMENTATION_ROADMAP.md) and
+> [verification](../AETHER_ATLAS_VERIFICATION_REPORT.md#phase-1-verification).
+> This older queued brief and its audit-only approval gate remain historical;
+> they do not pause the newer authorized roadmap. Production/destructive actions
+> retain the repository's separate explicit-approval requirements.
+
 Recorded 21 November 2026 from the user's enterprise transformation master
 prompt. This is the retained requirements brief for work **after** the existing
 [Svelte migration](SVELTE-CONSOLE-MIGRATION.md). It is not the Phase 1 audit,

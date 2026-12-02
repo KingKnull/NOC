@@ -4,22 +4,22 @@
   import LogEventDetail from "./LogEventDetail.svelte";
   import { addLogFilter, logResultSummary, pageParameters, pageQuality, parseLogSearch, rollingParameters, searchParameters, type LogSearchPage } from "./logSearch";
 
-  export let membership: Membership;
-  let query = "", range = "24", limit = 100, ascending = false, caseSensitive = false;
+  interface Props {
+    membership: Membership;
+  }
+
+  let { membership }: Props = $props();
+  let query = $state(""), range = $state("24"), limit = $state(100), ascending = $state(false), caseSensitive = $state(false);
   const localTime = (date: Date) => new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 19);
-  let from = localTime(new Date(Date.now() - 86400000)), to = localTime(new Date());
-  let result: LogSearchPage | null = null;
-  let applied = "", appliedHours: number | null = 24;
-  let trail: string[] = [], expanded = "", eventID = "";
-  let loading = false, alive = false, visible = true, online = true, autoRefresh = false;
-  let error = "", formError = "";
+  let from = $state(localTime(new Date(Date.now() - 86400000))), to = $state(localTime(new Date()));
+  let result = $state.raw<LogSearchPage | null>(null);
+  let applied = $state(""), appliedHours: number | null = $state(24);
+  let trail = $state.raw<string[]>([]), expanded = $state(""), eventID = $state("");
+  let loading = $state(false), alive = $state(false), visible = $state(true), online = $state(true), autoRefresh = $state(false);
+  let error = $state(""), formError = $state("");
   let controller: AbortController | null = null;
   let generation = 0;
   let timer: ReturnType<typeof setTimeout> | null = null;
-  $: base = `/api/v1/workspaces/${encodeURIComponent(membership.id)}/logs`;
-  $: pageNumber = trail.length + 1;
-  $: quality = result ? pageQuality(result.events) : null;
-  $: scheduleRefresh(alive, autoRefresh, loading, visible, online, pageNumber, expanded, eventID, applied, appliedHours);
 
   onMount(() => {
     alive = true; visible = !document.hidden; online = navigator.onLine;
@@ -91,16 +91,22 @@
     limit = Number(params.get("limit")); ascending = params.get("ascending") === "true"; caseSensitive = params.get("case_sensitive") === "true";
     void fetchPage(params, [], appliedHours);
   }
+  let base = $derived(`/api/v1/workspaces/${encodeURIComponent(membership.id)}/logs`);
+  let pageNumber = $derived(trail.length + 1);
+  let quality = $derived(result ? pageQuality(result.events) : null);
+  $effect(() => {
+    scheduleRefresh(alive, autoRefresh, loading, visible, online, pageNumber, expanded, eventID, applied, appliedHours);
+  });
 </script>
 
 <section class="explorer" aria-label="Log explorer" aria-busy={loading}>
-  <form class="search-controls panel" on:submit|preventDefault={search}>
-    <label class="query-field">AETHER query<input bind:value={query} maxlength="4096" on:input={pauseDraft} placeholder="message text or field:value" /></label>
-    <label>Time range<select bind:value={range} on:change={pauseDraft}><option value="1">Last hour</option><option value="24">Last 24 hours</option><option value="168">Last 7 days</option><option value="744">Last 31 days</option><option value="custom">Custom interval</option></select></label>
-    <label>Page size<select bind:value={limit} on:change={pauseDraft}><option value={50}>50 events</option><option value={100}>100 events</option><option value={200}>200 events</option></select></label>
-    <label>Event order<select bind:value={ascending} on:change={pauseDraft}><option value={false}>Newest first</option><option value={true}>Oldest first</option></select></label>
-    {#if range === "custom"}<label>From · local time<input type="datetime-local" step="1" bind:value={from} on:input={pauseDraft} /></label><label>To · local time<input type="datetime-local" step="1" bind:value={to} on:input={pauseDraft} /></label>{/if}
-    <label class="check"><input type="checkbox" bind:checked={caseSensitive} on:change={pauseDraft} />Case sensitive</label>
+  <form class="search-controls panel" onsubmit={(event) => { event.preventDefault(); void search(); }}>
+    <label class="query-field">AETHER query<input bind:value={query} maxlength="4096" oninput={pauseDraft} placeholder="message text or field:value" /></label>
+    <label>Time range<select bind:value={range} onchange={pauseDraft}><option value="1">Last hour</option><option value="24">Last 24 hours</option><option value="168">Last 7 days</option><option value="744">Last 31 days</option><option value="custom">Custom interval</option></select></label>
+    <label>Page size<select bind:value={limit} onchange={pauseDraft}><option value={50}>50 events</option><option value={100}>100 events</option><option value={200}>200 events</option></select></label>
+    <label>Event order<select bind:value={ascending} onchange={pauseDraft}><option value={false}>Newest first</option><option value={true}>Oldest first</option></select></label>
+    {#if range === "custom"}<label>From · local time<input type="datetime-local" step="1" bind:value={from} oninput={pauseDraft} /></label><label>To · local time<input type="datetime-local" step="1" bind:value={to} oninput={pauseDraft} /></label>{/if}
+    <label class="check"><input type="checkbox" bind:checked={caseSensitive} onchange={pauseDraft} />Case sensitive</label>
     <button class="button primary" disabled={loading}>{loading ? "Searching…" : "Search logs"}</button>
   </form>
   <fieldset class="update-controls" aria-label="Log update controls"><legend>Updates</legend>
@@ -108,7 +114,7 @@
     <span class="muted">{!online ? "Offline; automatic reads paused." : !visible ? "Hidden; automatic reads paused." : expanded || eventID ? "Automatic reads paused while inspecting an event." : autoRefresh ? "Rolling applied query; search boundaries advance each cycle." : "Manual snapshot. Search indexing and collection health are separate."}</span>
   </fieldset>
   {#if formError}<p class="notice error" role="alert">{formError} Existing results still describe their applied query.</p>{/if}
-  {#if error}<div class="notice error" role="alert"><strong>Log search unavailable</strong><span>{error}</span><button class="button" on:click={search}>Retry search</button></div>{/if}
+  {#if error}<div class="notice error" role="alert"><strong>Log search unavailable</strong><span>{error}</span><button class="button" onclick={search}>Retry search</button></div>{/if}
   {#if loading}<p role="status">Reading the permitted stored-event projection…</p>
   {:else if result}
     <section class="panel results" aria-label="Log search results">
@@ -119,15 +125,15 @@
         <div><dt>Receipt cutoff</dt><dd>{result.as_of}</dd></div>
         <div><dt>Order</dt><dd>{new URLSearchParams(applied).get("ascending") === "true" ? "Oldest first" : "Newest first"}</dd></div>
       </dl><p class="muted">The receipt cutoff preserves paging boundaries; this is not a transactional store snapshot. Unsubmitted edits do not change these results.</p></details>
-      <nav class="paging" aria-label="Log result pages"><button class="button" disabled={!trail.length || loading} on:click={previous}>Previous page</button><span>Page {pageNumber}</span><button class="button" disabled={!result.next_cursor || loading} on:click={next}>Next page</button></nav>
+      <nav class="paging" aria-label="Log result pages"><button class="button" disabled={!trail.length || loading} onclick={previous}>Previous page</button><span>Page {pageNumber}</span><button class="button" disabled={!result.next_cursor || loading} onclick={next}>Next page</button></nav>
       {#if result.events.length && quality}<p class="quality muted">Displayed page: {quality.parsed} parsed · {quality.unparsed} unparsed · {quality.failed} failed parses · {quality.unknownSeverity} unknown severities. Missing metadata is not evidence of a harmless event.</p>{/if}
       {#if !result.events.length}<div class="empty"><strong>{result.complete ? "No events matched this query" : "No events returned; result is incomplete"}</strong><p>Review the applied interval, filters and source coverage. This result does not establish healthy ingestion.</p></div>
       {:else}<div class="table-scroll" role="region" aria-label="Scrollable log events"><table><thead><tr><th>Severity</th><th>Message</th><th>Host / source</th><th>Recorded time</th><th>Inspect</th></tr></thead><tbody>
         {#each result.events as event (event.event_id)}<tr>
-          <td>{#if event.severity}<button class="pivot" on:click={() => filter("severity", event.severity || "")}>{event.severity}</button>{:else}Unknown{/if}</td>
-          <td data-field="message"><button class="log-message" class:expanded={expanded === event.event_id} aria-label={expanded === event.event_id ? "Collapse event message" : "Expand event message"} aria-describedby={`message-${event.event_id}`} aria-expanded={expanded === event.event_id} on:click={() => expanded = expanded === event.event_id ? "" : event.event_id}><span id={`message-${event.event_id}`}>{event.message}</span></button><small>{event.parse_status || "Parse state not recorded"}</small></td>
-          <td>{#if event.hostname}<button class="pivot" on:click={() => filter("hostname", event.hostname || "")}>{event.hostname}</button>{:else}<span>Host not recorded</span>{/if}{#if event.source_id}<button class="pivot source" on:click={() => filter("source_id", event.source_id || "")}>{event.source_name || event.source_id}</button>{:else}<small>Source not recorded</small>{/if}</td>
-          <td class="clock">{event.timestamp}</td><td><button class="button" on:click={() => eventID = event.event_id}>Inspect event</button></td>
+          <td>{#if event.severity}<button class="pivot" onclick={() => filter("severity", event.severity || "")}>{event.severity}</button>{:else}Unknown{/if}</td>
+          <td data-field="message"><button class="log-message" class:expanded={expanded === event.event_id} aria-label={expanded === event.event_id ? "Collapse event message" : "Expand event message"} aria-describedby={`message-${event.event_id}`} aria-expanded={expanded === event.event_id} onclick={() => expanded = expanded === event.event_id ? "" : event.event_id}><span id={`message-${event.event_id}`}>{event.message}</span></button><small>{event.parse_status || "Parse state not recorded"}</small></td>
+          <td>{#if event.hostname}<button class="pivot" onclick={() => filter("hostname", event.hostname || "")}>{event.hostname}</button>{:else}<span>Host not recorded</span>{/if}{#if event.source_id}<button class="pivot source" onclick={() => filter("source_id", event.source_id || "")}>{event.source_name || event.source_id}</button>{:else}<small>Source not recorded</small>{/if}</td>
+          <td class="clock">{event.timestamp}</td><td><button class="button" onclick={() => eventID = event.event_id}>Inspect event</button></td>
         </tr>{/each}
       </tbody></table></div>{/if}
     </section>

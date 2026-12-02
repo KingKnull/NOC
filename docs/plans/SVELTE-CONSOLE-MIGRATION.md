@@ -1,5 +1,14 @@
 # Svelte console migration
 
+> **2 December 2026 authority update:** the newer complete master directive retained
+> in `audit ui ux` authorizes the Phase 0–9 roadmap in
+> [AETHER_ATLAS_IMPLEMENTATION_ROADMAP.md](../AETHER_ATLAS_IMPLEMENTATION_ROADMAP.md).
+> Its continued verified batches supersede this older plan's queued audit-only
+> stop/phase numbering for the active goal. Phase 1 source migration is now
+> implemented and verified for all19 active runes components; full route/action
+> parity and installed/production acceptance remain open. Continue with the
+> shared token/shell batch. Preserve the offline rollback archive and unrelated work.
+
 ## Objective
 
 Move the production AETHER ATLAS operator console from React 19 to Svelte 5
@@ -59,9 +68,17 @@ only and stop for explicit “Proceed to Phase 2” before enterprise frontend e
 - Evidence records identify fixture/browser scope separately from installed and
   production qualification.
 
-## Current next action
+## Completion and next action
 
-### Handover/maintenance continuation — 21 November 2026
+The frontend migration implementation is complete for the served console. All
+navigation destinations now resolve to specialized Svelte workflows or the
+source-backed maturity workspace; no route falls through to the former generic
+placeholder surface. The rebuilt bundle has passed TypeScript checking, 49
+frontend tests, production build and 82 isolated Chromium cases with zero
+failures or skips. Installed identity, persistence, collector, load and
+production qualification are still separate evidence gates.
+
+### Historical bounded continuations — 21 November 2026
 
 Bounded implementation and declared verification are complete in the
 [continuation report](../reports/SVELTE-HANDOVER-MAINTENANCE-20261121.md).
@@ -111,6 +128,6 @@ Installed qualification and full migration remain open.
   keyboard use and narrow layouts with unit and isolated Chromium fixtures.
   No live paging/configuration writes or production deployment.
 
-Retain the prior-console archive until route/action parity and representative
-browser and installed acceptance are recorded. Continue the remaining audit
-routes after the bounded continuation; this does not mark the migration complete.
+Retain the prior-console archive as rollback evidence until representative
+installed acceptance is recorded. It is not imported by the served bundle and
+does not participate in the active build graph.

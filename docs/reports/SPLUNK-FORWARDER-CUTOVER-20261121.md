@@ -341,3 +341,133 @@ Next action: operator activation of `SplunkForwarder.service`, exact labelled
 event/search/authorized-original verification, then journal commissioning and a
 separately scoped private-log handoff. Do not infer delivery from copied files,
 an enabled Atlas source, btool success or a running pre-restart process.
+
+## Requested system-local placement — 21 November 2026
+
+The user explicitly corrected the destination to
+`/opt/splunkforwarder/etc/system/local`. Implementation **IMPLEMENTED**,
+verification **PASSED for file placement/effective configuration**, qualification
+**UNQUALIFIED for activated delivery/parity/production**, blocker **NONE** for
+this requested copy. No service restart or collection-scope expansion was made.
+
+Preflight found the destination contained its instance `server.conf` and README;
+the previously installed app was now service-owned, and the system service's
+PID was 646887. Those differences from the older app-copy snapshot were already
+present, not initiated or reversed by this operation. Source app files were read
+and retained unchanged. Existing destination files were backed up privately to
+`/var/backups/aether-atlas/splunk-system-local-20261121T021221Z`, with before-file
+hash/ownership/mode metadata and private native diagnostics. No source app was
+removed and no old runtime was restored.
+
+The resulting destination contains `inputs.conf`, `outputs.conf`, `server.conf`,
+`ca.pem` and `client-combined.pem`, all `splunkfwd:splunkfwd` mode 0600, matching
+the existing private server-config convention. Inputs and certificate/key bytes
+match the source. Outputs change only the Atlas client-certificate path to
+`/opt/splunkforwarder/etc/system/local/client-combined.pem`. The instance
+`server.conf` is **not overwritten with the CA-only template**: its other
+settings are preserved and only `[sslConfig] sslRootCAPath` is set to
+`/opt/splunkforwarder/etc/system/local/ca.pem`. Ambiguous duplicate target
+sections/keys would fail closed. No server/CA private key was introduced.
+
+Scoped pre-write merge checks cover an absent SSL section, an existing section
+with other settings, and replacement of a prior CA path, retaining other
+configuration fields. Python compilation passes. The administrator operation
+read back all five files and verified exact new bytes, owner/group and mode;
+it compares other server fields before/after. Actual native btool runs as the
+service account before/after with explicit SPLUNK_HOME/SPLUNK_ETC and verifies
+the effective CA and client paths. All reads/checks pass. Running service state
+and PID match across the operation; it was not restarted or signalled.
+
+The summary is at
+`artifacts/verification/installed-splunk-config-20261121/system-local/summary.json`.
+Only path/hash/result metadata is exposed there. Original configuration and
+detailed effective-config diagnostics remain in the root-private backup.
+The supplied authentication credential was used only at the local sudo prompt,
+not embedded in scripts/arguments or saved in evidence. No unrelated application
+suites, database/schema migration, production deployment or permission broadening
+were performed for the location correction.
+
+System-local now has precedence over the retained app copies. The runbook's
+journal edit path is corrected accordingly; its previous app installation
+commands are historical. The preparation helper still stages an app layout and
+must not be used to replace the merged instance server file. Only the existing
+probe input is enabled; journal collection is disabled. Delivery remains NOT_RUN
+until a separate restart and exact event/original check. Next: operator activation
+of the installed service, proof of delivery, then journal/private-log commissioning.
+
+
+## Missing-input diagnosis — 2 December 2026
+
+The user reported no new logs after removal of the old project forwarder.
+The read-only installed inspection confirms an **incomplete input migration**:
+the copied configuration is a commissioning profile, not the old capture scope.
+No runtime configuration, permission, service, queue or checkpoint was changed
+by this diagnosis; no event was injected or protected original read.
+
+Implementation: **IMPLEMENTED** for diagnosis only. Verification: **PASSED**
+for the stated installed configuration/API/TLS observations. Qualification:
+**UNQUALIFIED** for delivery, capture parity, continuity and production.
+Restoration remains unfinished; service-account access and the new capture/
+backfill boundary must be checked before activating migrated real inputs.
+
+Observed at 23:12:57 UTC on 1 December 2026 (01:12:57 Africa/Tripoli on
+2 December):
+
+- `SplunkForwarder.service` is active as `splunkfwd`, PID 710386, with start
+  time **21 November 2026 at 04:13:34 Africa/Tripoli**. This is later than the
+  system-local copy. The earlier statement that no later activation had been
+  observed is historical; a restart alone cannot supply the missing inputs.
+- Actual native `bin/btool` input/output/server reads as `splunkfwd` exit zero.
+  The sole enabled file monitor is
+  `/opt/splunkforwarder/var/log/atlas-input/probe.log`; this file is **0 bytes**.
+  `[journald://atlas_installed]` has `disabled = true` and retains the
+  `journalctl-identifier = atlas-uf-installed-check` commissioning restriction.
+  The 19 vendor capture stanzas remain disabled.
+- The retained old `etc/system/local/inputs.conf` has **29 enabled file
+  monitors**, including API/custody files and explicit host log files, plus
+  enabled `[journald://atlas_local]`. None of those real file monitors is
+  present in the new effective input list. The old journal checkpoint and
+  fishbucket remain retained, not migrated or reset.
+- The effective output is still `127.0.0.1:17414`, raw/uncompressed, without
+  indexer ACK, with output certificate/name verification enabled. Client and
+  CA paths resolve to the requested `etc/system/local` files. The separate
+  server-management SSL default is not the TCP output verification setting.
+- A forwarder-owned established socket was observed during the initial read;
+  a later socket snapshot was empty. The receiver subsequently passed an exact
+  retained-server-identity TLS 1.3 check. These are point-in-time observations,
+  not a continuous-connection or event-delivery claim.
+- Atlas API readiness and log storage availability pass. The bound source is
+  enabled, with `last_received_at = 2026-11-21T03:13:38.262257215Z`
+  (**05:13:38 Africa/Tripoli on 21 November**), `received_events = 205978`,
+  and zero events returned by the bounded source-only last-hour search.
+  That historical counter is not unique delivery evidence for this instance.
+- The inspected recent UF throughput observations report zero events and zero
+  processed output. Retained UF logs include connection refusals at
+  **00:42:35 Africa/Tripoli on 2 December**. Those receiver interruptions are
+  additional historical observations; they do not explain away the confirmed
+  absence of real enabled inputs.
+- The account currently belongs only to `splunkfwd`. A one-entry journal read
+  succeeds, but this does **not** establish access to the complete host journal
+  or the private application logs. No group/ACL permission was added.
+
+Evidence: `artifacts/verification/installed-splunk-config-20261121/diagnosis-20261202/read-only-observation.json`
+contains the bounded API/TLS observation and retired monitor inventory; the
+interactive diagnostic returned the actual effective input/output settings,
+probe metadata and filtered UF operational metrics. Configuration/key contents
+and credentials are not published in the evidence artifact. Source revision:
+`ee5e0c2c5fa25078df38faa1cf6651da5f398f91`; unrelated dirty work is preserved.
+The initial `/readyz` HTTP request returned 404 because it is not the readiness
+route; the later existing API client's actual readiness check passes. A cached
+sudo attempt required authentication before any privileged read; subsequent
+terminal authentication succeeded without saving credentials.
+
+Next action: restore the previously requested explicit real input scope into
+`/opt/splunkforwarder/etc/system/local/inputs.conf`, checking each path as
+`splunkfwd`, preserving TLS, existing checkpoints and queues, and reviewing
+initial history/replay behavior. Commission journald with verified intended
+read scope; flipping `disabled` alone leaves its test identifier restriction.
+Private `0700`/`0600` API/custody paths need the documented bounded handoff rather
+than recursive chmod/chown. After configuration activation, prove an exact
+labelled event in Atlas search and authorized original bytes. Until then this
+is a diagnosed collection gap, not repaired or qualified capture. The user’s
+broader database audit remains unfinished and is not closed by this diagnosis.

@@ -6,7 +6,46 @@ Atlas remains the destination at **127.0.0.1:17414**, using raw newline-framed
 mutual TLS. This is not a Splunk indexer/S2S listener on port 9997. UF requires
 `sendCookedData = false`, `useACK = false` and `compressed = false` here.
 
-**Current local state, 21 November 2026:** the user requested removal of the old
+**Current diagnosis, 2 December 2026:** the installed service has been running
+since 21 November at 04:13:34 Africa/Tripoli, but its effective input list still
+has only an empty commissioning file enabled. Journald is disabled and the old
+29 real file monitors were not migrated. Atlas readiness/storage and a verified
+TLS listener pass; the source has no recent events. Restarting by itself cannot
+restore missing inputs. See the [installed diagnosis](../../docs/reports/SPLUNK-FORWARDER-CUTOVER-20261121.md#missing-input-diagnosis--2-december-2026).
+The next action is explicit real-input migration with service-account access and
+capture-boundary checks, followed by exact delivery proof. No configuration or
+service change was made during that read-only diagnosis. The preparation helper
+still exports a commissioning profile; it does not migrate the old capture scope.
+
+**Current configuration location, 21 November 2026:** the user explicitly
+requested `/opt/splunkforwarder/etc/system/local`. The current files are:
+
+```text
+/opt/splunkforwarder/etc/system/local/inputs.conf
+/opt/splunkforwarder/etc/system/local/outputs.conf
+/opt/splunkforwarder/etc/system/local/server.conf
+/opt/splunkforwarder/etc/system/local/ca.pem
+/opt/splunkforwarder/etc/system/local/client-combined.pem
+```
+
+These five files are owned by `splunkfwd:splunkfwd`, mode 0600, matching the
+existing private system-local configuration convention. The original
+`server.conf` settings are preserved; only the Atlas CA path was added/updated.
+Output client-certificate and server CA paths now reference this directory.
+The pre-change destination is privately backed up at
+`/var/backups/aether-atlas/splunk-system-local-20261121T021221Z`.
+Actual native btool and read-back/hash/permission checks pass. The service
+remained active with PID 646887 throughout this copy and was not restarted;
+loading the new files and delivery verification remain open.
+
+The earlier app-local files below are retained unchanged as lower-precedence
+source/rollback material. **Make future input/output/server edits in
+`etc/system/local`**; editing the old app-local copies will not override them.
+The preparation helper still stages the earlier app layout and is not a
+system-local installer. Do not overwrite the instance's merged `server.conf`
+with its small CA-only template.
+
+**Earlier removal/copy state, 21 November 2026:** the user requested removal of the old
 project-local forwarder. Its user service and extracted package are deleted;
 its 421 configuration/state files (19,355,550 bytes), including queues and
 checkpoints, are verified in the private recovery directory
@@ -60,9 +99,10 @@ The staged input is **only a labelled commissioning file**. Journald is disabled
 until its read permission and initial scope are reviewed. Preparation does not
 mean the installed service is delivering.
 
-## Install the new app as administrator
+## Earlier app installation as administrator (historical)
 
-These are manual host changes, not actions performed by the preparation helper.
+The system-local placement above supersedes this earlier app-local installation.
+These are historical manual host steps, not actions performed by the preparation helper.
 Review them before execution. Keep `make dev`/the existing Atlas receiver running.
 Do not run the old `configure-local-splunk-forwarder.py --connect`: it starts the
 project-local package rather than configuring the host installation.
@@ -148,7 +188,7 @@ permission change; it is not performed automatically:
 
 ```bash
 sudo usermod -aG systemd-journal splunkfwd
-sudoedit /opt/splunkforwarder/etc/apps/atlas_forwarder/local/inputs.conf
+sudoedit /opt/splunkforwarder/etc/system/local/inputs.conf
 ```
 
 Set `disabled = false` **only in `[journald://atlas_installed]`**, retaining the

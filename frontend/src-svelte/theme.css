@@ -1,0 +1,44 @@
+/* Active Svelte roles reuse the canonical palette and offline font faces. */
+:root,
+.theme-light {
+  --font-size-micro: 0.6875rem;
+  --font-size-metadata: 0.6875rem;
+  --font-size-xs: 0.75rem;
+  --font-size-sm: 0.8125rem;
+  --font-size-base: 0.8125rem;
+  --font-size-md: 0.875rem;
+  --font-size-subsection: 0.875rem;
+  --font-size-lg: 1rem;
+  --font-size-xl: 1rem;
+  --font-size-2xl: 1.5rem;
+  --font-size-3xl: 2rem;
+  --font-size-display: 1.5rem;
+  --font-size-kpi: 1.75rem;
+  --control-height-standard: var(--control-height);
+  --control-height-compact: 32px;
+  --elevated: var(--color-surface-elevated);
+  --border: var(--color-border-default);
+  /* The palette's muted swatch is retained; readable small text needs AA contrast. */
+  --muted: var(--color-text-secondary);
+  --accent: var(--color-brand-primary);
+  --color-telemetry: var(--color-secondary);
+  --color-analytics: var(--color-domain-siem);
+}
+
+html { font-synthesis: none; text-size-adjust: 100%; }
+body { font-family: var(--font-sans); font-size: var(--font-size-base); line-height: var(--line-height-body); }
+button, input, select, textarea { font: inherit; }
+button, input:not([type="checkbox"]):not([type="radio"]), select { min-height: var(--control-height); }
+input:not([type="checkbox"]):not([type="radio"]), select, textarea { border-color: var(--color-control-border); }
+input::placeholder, textarea::placeholder { color: var(--color-placeholder-fg); opacity: 1; }
+button:disabled { cursor: not-allowed; }
+:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 2px; }
+code, pre, .technical { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+time, .as-of, .kpi strong, .context-list strong, .evidence-kpis strong { font-variant-numeric: tabular-nums; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+.skip-link { position: fixed; inset: var(--space-2) auto auto var(--space-2); z-index: 100; padding: var(--space-2) var(--space-3); color: var(--color-on-brand); background: var(--color-brand-primary); transform: translateY(-160%); border-radius: var(--radius-sm); }
+.skip-link:focus { transform: translateY(0); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+}

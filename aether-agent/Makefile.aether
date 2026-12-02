@@ -1,0 +1,20 @@
+# Additive developer targets; original Telegraf Makefile is preserved.
+GO ?= go
+AETHER_VERSION ?= 0.1.0-dev
+BUILDTAGS ?=
+UPSTREAM_COMMIT ?= unknown
+UPSTREAM_MARKER := $(shell cat build_version.txt)
+
+.PHONY: build test vet source-check
+build:
+	mkdir -p build/aether
+	$(GO) build -buildvcs=false -trimpath -tags '$(BUILDTAGS)' -ldflags '-X main.version=$(AETHER_VERSION) -X main.upstreamVersion=$(UPSTREAM_MARKER) -X main.upstreamCommit=$(UPSTREAM_COMMIT) -X github.com/influxdata/telegraf/internal.Version=$(UPSTREAM_MARKER) -X github.com/influxdata/telegraf/internal.Commit=$(UPSTREAM_COMMIT)' -o build/aether/aether-agent ./cmd/aether-agent
+
+test:
+	$(GO) test ./internal/aether/... ./cmd/aether-agent -count=1
+
+vet:
+	$(GO) vet ./internal/aether/... ./cmd/aether-agent
+
+source-check:
+	python3 scripts/aether/source_inventory.py

@@ -1,0 +1,22 @@
+[
+  {
+    "Package": "github.com/influxdata/telegraf/cmd/aether-agent",
+    "Test": "TestVersionAndRegisteredCollectorList",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/cmd/aether-agent",
+    "Test": "TestStatusSeparatesRetainedRunningSnapshotFromCurrentLease",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/cmd/aether-agent",
+    "Test": "TestValidateIsExplicitAndDoesNotEnroll",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/cmd/aether-agent",
+    "Test": "TestCLIRejectsUnimplementedAndAmbiguousCommands",
+    "Action": "pass"
+  }
+]

@@ -280,15 +280,11 @@ func (t *Tx) approveCoordinationExcept(ctx context.Context, kind string, o Objec
 func (t *Tx) routeAndSchedule(ctx context.Context, site string) (Object, Object, error) {
 	selected := []Object{}
 	for _, table := range []string{"notification_routes", "oncall_schedules"} {
-		rows, err := t.All(ctx, table)
-		if err != nil {
-			return nil, nil, err
-		}
 		var exact, global Object
 		exactCount, globalCount := 0, 0
-		for _, row := range rows {
+		if err := t.pagingWalk(ctx, table, " AND "+pagingSQLString("r.data", "site")+" IN ('',$2)", []any{site}, func(row Object) (bool, error) {
 			if !effective(row, t.now) {
-				continue
+				return false, nil
 			}
 			if Str(row, "site") == site && site != "" {
 				exact = row
@@ -297,6 +293,9 @@ func (t *Tx) routeAndSchedule(ctx context.Context, site string) (Object, Object,
 				global = row
 				globalCount++
 			}
+			return false, nil
+		}); err != nil {
+			return nil, nil, err
 		}
 		if exactCount > 1 || (exactCount == 0 && globalCount > 1) {
 			return nil, nil, ErrConflict

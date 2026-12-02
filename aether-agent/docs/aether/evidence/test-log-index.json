@@ -1,0 +1,196 @@
+{
+  "baseline-local-toolchain": {
+    "path": "docs/aether/evidence/baseline-local-toolchain.log",
+    "bytes": 72,
+    "sha256": "72bac88f7f596690206ab83568b6b9612d39e7aacd30fd9b67cfecb7f2d7e7ca"
+  },
+  "baseline-auto-120s": {
+    "path": "docs/aether/evidence/baseline-auto-120s.log",
+    "bytes": 7836,
+    "sha256": "29ce3f296aa0902e1ee98248c05b18894dc34ca09a6b1280711947676e0002d5"
+  },
+  "baseline-custom": {
+    "path": "docs/aether/evidence/baseline-custom.log",
+    "bytes": 38780,
+    "sha256": "6de537c4686f7ac47aaa3cf18355b56e04465caf1435f29875de55287a1b5fbe"
+  },
+  "baseline-all-registries-600s": {
+    "path": "docs/aether/evidence/baseline-all-registries-600s.log",
+    "bytes": 19698,
+    "sha256": "8c9adcd472b5448a75c28849405bdde38423127873c95e0833ed6e48a2d80643"
+  },
+  "foundation-compile": {
+    "path": "docs/aether/evidence/foundation-compile.log",
+    "bytes": 230,
+    "sha256": "3820c065b3b2aacf154516355b54ba0a87a11547084bd68360fede8211a6be65"
+  },
+  "foundation-initial": {
+    "path": "docs/aether/evidence/foundation-initial.jsonl",
+    "bytes": 43024,
+    "sha256": "4ebec558a69d96e5559956707d501b8269df6f5713a7016bcb48d50f331e6850",
+    "events": {
+      "fail_test": 19,
+      "pass_test": 10,
+      "fail_package": 2,
+      "pass_package": 1
+    },
+    "test_outcomes": "docs/aether/evidence/foundation-initial-tests.json"
+  },
+  "cli-initial": {
+    "path": "docs/aether/evidence/cli-initial.jsonl",
+    "bytes": 4616,
+    "sha256": "971a33c84d992db5391ada98697ebcb03da240cedf4bd1089a0714748de6225a",
+    "events": {
+      "pass_test": 3,
+      "fail_test": 1,
+      "fail_package": 1
+    },
+    "test_outcomes": "docs/aether/evidence/cli-initial-tests.json"
+  },
+  "foundation-custom-final": {
+    "path": "docs/aether/evidence/foundation-custom-final.jsonl",
+    "bytes": 34724,
+    "sha256": "985deb44d4e2a0182b6b4e872a4fdd2cb98dc6513d4c7ba815328c8b8823491d",
+    "events": {
+      "pass_test": 33,
+      "pass_package": 4
+    },
+    "test_outcomes": "docs/aether/evidence/foundation-custom-final-tests.json"
+  },
+  "foundation-custom-race": {
+    "path": "docs/aether/evidence/foundation-custom-race.jsonl",
+    "bytes": 34727,
+    "sha256": "8a79b961af91cc662dbd72664021f594be1a3de467e46c24af7181ef2823d9e5",
+    "events": {
+      "pass_test": 33,
+      "pass_package": 4
+    },
+    "test_outcomes": "docs/aether/evidence/foundation-custom-race-tests.json"
+  },
+  "foundation-custom-vet": {
+    "path": "docs/aether/evidence/foundation-custom-vet.log",
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "fixture-build": {
+    "path": "docs/aether/evidence/fixture-build.log",
+    "bytes": 295,
+    "sha256": "f6e64d12bd13fe735251323279bd3f265ff2bd5548a1a064d320187de9abbb9c"
+  },
+  "full-core-final": {
+    "path": "docs/aether/evidence/full-core-final.jsonl",
+    "bytes": 652859,
+    "sha256": "cc99d3a483fdbfa0449577baabacfca68dcf514395e32e957e9bfc9f22e6f274",
+    "events": {
+      "pass_test": 647,
+      "pass_package": 10,
+      "skip_test": 18,
+      "skip_package": 1
+    },
+    "test_outcomes": "docs/aether/evidence/full-core-final-tests.json"
+  },
+  "cli-final-race": {
+    "path": "docs/aether/evidence/cli-final-race.jsonl",
+    "bytes": 4287,
+    "sha256": "2b1997c8136a0737041f6ff7219e284462513f3451b8b7da90b2e9cc6c1d8673",
+    "events": {
+      "pass_test": 4,
+      "pass_package": 1
+    },
+    "test_outcomes": "docs/aether/evidence/cli-final-race-tests.json"
+  },
+  "module-short-attempt": {
+    "path": "docs/aether/evidence/module-short-attempt.log",
+    "bytes": 11643,
+    "sha256": "4e9453133216562792766f378d1f21d3a8ffa50beee110bd7057f0fac60994e2"
+  },
+  "module-default-vet": {
+    "path": "docs/aether/evidence/module-default-vet.log",
+    "bytes": 1452,
+    "sha256": "cdd88b7950ea1074bcfc2de9c626862d9eef2bb7cb5605f732e643f73bc79c30"
+  },
+  "upstream-supported-vet": {
+    "path": "docs/aether/evidence/upstream-supported-vet.log",
+    "bytes": 59,
+    "sha256": "606d963fec8fd66db76d1cef6cf847c64e8bd14a3590594c603429e6ffd431f5"
+  },
+  "full-build-initial": {
+    "path": "docs/aether/evidence/full-build-initial.log",
+    "bytes": 279,
+    "sha256": "139bef5e00dfbe4d9afd9e521ddb7b76a3477932e6779205ea179b9f8d89cd98"
+  },
+  "full-build-cached-retry": {
+    "path": "docs/aether/evidence/full-build-cached-retry.log",
+    "bytes": 230,
+    "sha256": "59f04fafc8a622d3885c5e9bdd60b1f25aa65159a0e2acce0faae6cea7e93790"
+  },
+  "identity-build": {
+    "path": "docs/aether/evidence/identity-build.log",
+    "bytes": 379,
+    "sha256": "311fd9e46313d08410cb80f1c4aa5d09a6b060ef04ccceae57c78e90d9f94349"
+  },
+  "provenance-build": {
+    "path": "docs/aether/evidence/provenance-build.log",
+    "bytes": 395,
+    "sha256": "205501a4702ae7c37061e9f4d35b3d1fd68cfd3774cc42786b3bd3f055fe07a0"
+  },
+  "cli-build-identity-race": {
+    "path": "docs/aether/evidence/cli-build-identity-race.jsonl",
+    "bytes": 4289,
+    "sha256": "de3c271f4863594bedcf7bb9fb8b596726d93aae8087050abcf391caaa9f4454",
+    "events": {
+      "pass_test": 4,
+      "pass_package": 1
+    },
+    "test_outcomes": "docs/aether/evidence/cli-build-identity-race-tests.json"
+  },
+  "core-build-identity": {
+    "path": "docs/aether/evidence/core-build-identity.jsonl",
+    "bytes": 652861,
+    "sha256": "d4f1248dd21f1a9077b1fe505b6f650ea0959c68157d232b37404881cdcc3edb",
+    "events": {
+      "pass_test": 647,
+      "pass_package": 10,
+      "skip_test": 18,
+      "skip_package": 1
+    },
+    "test_outcomes": "docs/aether/evidence/core-build-identity-tests.json"
+  },
+  "timing-regression-before": {
+    "path": "docs/aether/evidence/timing-regression-before.log",
+    "bytes": 330,
+    "sha256": "bce43edd51a704e2b3385112298261da40f896eb3e10cf568312911f92dd309b"
+  },
+  "timing-final-race": {
+    "path": "docs/aether/evidence/timing-final-race.jsonl",
+    "bytes": 35700,
+    "sha256": "0a0ef1b5806fb9806e06e275a509298bf48b46ec4850ddc65ecc18cd12cec2e1",
+    "events": {
+      "pass_test": 34,
+      "pass_package": 4
+    },
+    "test_outcomes": "docs/aether/evidence/timing-final-race-tests.json"
+  },
+  "timing-final-build": {
+    "path": "docs/aether/evidence/timing-final-build.log",
+    "bytes": 395,
+    "sha256": "205501a4702ae7c37061e9f4d35b3d1fd68cfd3774cc42786b3bd3f055fe07a0"
+  },
+  "core-timing-final": {
+    "path": "docs/aether/evidence/core-timing-final.jsonl",
+    "bytes": 653819,
+    "sha256": "444a12b39a3b93c9870a8488f142de20d1e3b3cf5c7f64dbd5ff52203eefc98b",
+    "events": {
+      "pass_test": 648,
+      "pass_package": 10,
+      "skip_test": 18,
+      "skip_package": 1
+    },
+    "test_outcomes": "docs/aether/evidence/core-timing-final-tests.json"
+  },
+  "timing-final-supported-vet": {
+    "path": "docs/aether/evidence/timing-final-supported-vet.log",
+    "bytes": 59,
+    "sha256": "606d963fec8fd66db76d1cef6cf847c64e8bd14a3590594c603429e6ffd431f5"
+  }
+}

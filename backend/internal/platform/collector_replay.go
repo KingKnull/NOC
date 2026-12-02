@@ -49,12 +49,12 @@ func readTelegrafBatchSized(r *http.Request) (TelegrafBatch, int, error) {
 	if !strings.HasPrefix(r.Header.Get("Content-Type"), "application/json") {
 		return TelegrafBatch{}, 0, fmt.Errorf("invalid content type")
 	}
-	raw, err := io.ReadAll(io.LimitReader(r.Body, 262145))
+	raw, wireBytes, err := readCollectorWireBody(r)
 	if err != nil {
 		return TelegrafBatch{}, 0, err
 	}
 	batch, err := parseTelegrafBatch(raw, 262144)
-	return batch, len(raw), err
+	return batch, wireBytes, err
 }
 
 func collectorReplayReview(batch TelegrafBatch, raw string, ws string, source, definition Object, now time.Time) Object {

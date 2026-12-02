@@ -95,3 +95,12 @@ GRANT SELECT,INSERT ON topology_neighbor_batches,topology_neighbor_links,topolog
 REVOKE UPDATE,DELETE ON topology_neighbor_batches,topology_neighbor_links,topology_graph_generations FROM NOC_RUNTIME_ROLE;
 GRANT SELECT,INSERT,UPDATE ON snmp_plans,snmp_runs,snmp_endpoint_observations TO NOC_RUNTIME_ROLE;
 REVOKE DELETE ON snmp_plans,snmp_runs,snmp_endpoint_observations FROM NOC_RUNTIME_ROLE;
+
+-- Schema044 completes the existing schema035–042 domain integration. Row
+-- security is installed by the migration before these grants are applied.
+GRANT SELECT,INSERT,UPDATE ON link_claims,interface_entities,vlan_entities,osquery_packs,osquery_hosts,osquery_agent_keys,zeek_sensors,zeek_sensor_keys TO NOC_RUNTIME_ROLE;
+REVOKE DELETE ON link_claims,interface_entities,vlan_entities,osquery_packs,osquery_hosts,osquery_agent_keys,zeek_sensors,zeek_sensor_keys FROM NOC_RUNTIME_ROLE;
+GRANT SELECT,INSERT ON osquery_runs,osquery_agent_receipts,zeek_runs,zeek_observations,zeek_sensor_receipts TO NOC_RUNTIME_ROLE;
+REVOKE UPDATE,DELETE ON osquery_runs,osquery_agent_receipts,zeek_runs,zeek_observations,zeek_sensor_receipts FROM NOC_RUNTIME_ROLE;
+
+GRANT EXECUTE ON FUNCTION paging_clock_ns(text) TO NOC_RUNTIME_ROLE;

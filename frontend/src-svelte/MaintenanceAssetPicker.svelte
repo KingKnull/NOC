@@ -3,14 +3,24 @@
   import { request, type Entity, type Membership } from "./api";
   import { parseAssetPage } from "./changes";
   import type { DutyPage } from "./duty";
-  export let base: string;
-  export let membership: Membership;
-  export let site = "";
-  export let busy = false;
-  export let onSelect: (asset: Entity | null) => void = () => undefined;
-  let page: DutyPage | null = null, error = "", query = "", applied = "", cursor = "", selected = "";
-  let history: string[] = [];
-  let alive = false, loading = true, read: AbortController | null = null;
+  interface Props {
+    base: string;
+    membership: Membership;
+    site?: string;
+    busy?: boolean;
+    onSelect?: (asset: Entity | null) => void;
+  }
+
+  let {
+    base,
+    membership,
+    site = "",
+    busy = false,
+    onSelect = () => undefined
+  }: Props = $props();
+  let page = $state.raw<DutyPage | null>(null), error = $state(""), query = $state(""), applied = $state(""), cursor = "", selected = $state("");
+  let history = $state.raw<string[]>([]);
+  let alive = false, loading = $state(true), read: AbortController | null = null;
   onMount(() => { alive = true; void load(); });
   onDestroy(() => { alive = false; read?.abort(); });
 
@@ -38,15 +48,15 @@
 
 <fieldset class="asset-picker" disabled={busy}>
   <legend>Exact maintenance target</legend>
-  <div class="lookup-controls"><label>Search permitted assets<input type="search" bind:value={query} maxlength="256" on:input={clear} /></label><button class="button" type="button" on:click={search}>Search assets</button></div>
-  <label>Asset in scope<select bind:value={selected} aria-label="Asset in scope" on:change={choose} disabled={loading || !page?.items.length || query.trim() !== applied} required><option value="">Choose an asset</option>{#each page?.items || [] as asset (asset.id)}<option value={asset.id}>{asset.name} · {asset.site} · {asset.ip || asset.id}</option>{/each}</select></label>
-  {#if loading}<p role="status">Reading permitted assets…</p>{:else if error}<div class="notice error" role="alert"><span>{error}</span><button class="button" type="button" on:click={load}>Retry asset lookup</button></div>{:else if page}<p class="muted">Asset page {history.length + 1} · {page.items.length} records · {page.next_cursor ? "more available" : "end of scoped sequence"}. Search: {applied || "all permitted assets"}.</p>{#if !page.items.length}<p>No permitted assets on this results page.</p>{/if}{/if}
+  <div class="lookup-controls"><label>Search permitted assets<input type="search" bind:value={query} maxlength="256" oninput={clear} /></label><button class="button" type="button" onclick={search}>Search assets</button></div>
+  <label>Asset in scope<select bind:value={selected} aria-label="Asset in scope" onchange={choose} disabled={loading || !page?.items.length || query.trim() !== applied} required><option value="">Choose an asset</option>{#each page?.items || [] as asset (asset.id)}<option value={asset.id}>{asset.name} · {asset.site} · {asset.ip || asset.id}</option>{/each}</select></label>
+  {#if loading}<p role="status">Reading permitted assets…</p>{:else if error}<div class="notice error" role="alert"><span>{error}</span><button class="button" type="button" onclick={load}>Retry asset lookup</button></div>{:else if page}<p class="muted">Asset page {history.length + 1} · {page.items.length} records · {page.next_cursor ? "more available" : "end of scoped sequence"}. Search: {applied || "all permitted assets"}.</p>{#if !page.items.length}<p>No permitted assets on this results page.</p>{/if}{/if}
   {#if query.trim() !== applied}<p class="muted">Apply the asset search before selecting a target.</p>{/if}
-  <div class="lookup-controls"><button class="button" type="button" disabled={loading || !history.length} on:click={previous}>Previous asset page</button><button class="button" type="button" disabled={loading || !page?.next_cursor} on:click={next}>Next asset page</button></div>
+  <div class="lookup-controls"><button class="button" type="button" disabled={loading || !history.length} onclick={previous}>Previous asset page</button><button class="button" type="button" disabled={loading || !page?.next_cursor} onclick={next}>Next asset page</button></div>
 </fieldset>
 
 <style>
   .asset-picker { margin: 12px 0 20px; padding: 16px; border: 1px solid var(--border); border-radius: 5px; min-width: 0; }.asset-picker legend { padding: 0 6px; color: var(--text); font-size: 13px; }
-  .lookup-controls { display: flex; align-items: end; gap: 12px; margin: 12px 0; flex-wrap: wrap; }label { display: grid; gap: 8px; color: var(--muted); font-size: 12px; min-width: 0; }.lookup-controls label { flex: 1; min-width: 150px; }input, select { min-width: 0; width: 100%; border: 1px solid var(--border); color: var(--text); background: var(--elevated); border-radius: 5px; padding: 10px; font: inherit; }.asset-picker p { font-size: 12px; color: var(--muted); line-height: 1.65; }button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid #3b82f6; outline-offset: 3px; }
+  .lookup-controls { display: flex; align-items: end; gap: 12px; margin: 12px 0; flex-wrap: wrap; }label { display: grid; gap: 8px; color: var(--muted); font-size: 12px; min-width: 0; }.lookup-controls label { flex: 1; min-width: 150px; }input, select { min-width: 0; width: 100%; border: 1px solid var(--border); color: var(--text); background: var(--elevated); border-radius: 5px; padding: 10px; font: inherit; }.asset-picker p { font-size: 12px; color: var(--muted); line-height: 1.65; }button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--color-brand-primary); outline-offset: 3px; }
   @media (max-width: 600px) { .lookup-controls { align-items: stretch; flex-direction: column; } }
 </style>

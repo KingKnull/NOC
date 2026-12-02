@@ -7,6 +7,15 @@ import (
 )
 
 func (t *Tx) acknowledgeAlertPages(ctx context.Context, alertID, actorID, actorName, source string, exactSite ...string) error {
+	if len(exactSite) == 0 && t.sql != nil {
+		return t.pagingWalk(ctx, "notifications", pagingAlertReference("r", alertID)+" AND coalesce(r.data->>'ack_state','')<>'acknowledged'", []any{alertID}, func(notice Object) (bool, error) {
+			if Str(notice, "alert_id") != alertID || Str(notice, "ack_state") == "acknowledged" {
+				return false, nil
+			}
+			return false, t.acknowledgeOnePage(ctx, notice, actorID, actorName, source)
+		})
+	}
+
 	var notices []Object
 	var err error
 	if len(exactSite) > 0 && t.sql != nil {
@@ -53,49 +62,57 @@ func (t *Tx) acknowledgeAlertPages(ctx context.Context, alertID, actorID, actorN
 		if Str(notice, "alert_id") != alertID || Str(notice, "ack_state") == "acknowledged" {
 			continue
 		}
-		notice["ack_state"] = "acknowledged"
-		notice["acknowledged_by"] = actorName
-		notice["acknowledged_by_id"] = actorID
-		notice["acknowledged_at"] = Stamp(t.now)
-		notice["ack_source"] = source
-		deadline, err := time.Parse(time.RFC3339Nano, Str(notice, "ack_deadline_at"))
-		notice["ack_on_time"] = err == nil && !t.now.After(deadline)
-		state := Str(notice, "state")
-		if state == "pending" || state == "retry" || state == "suppressed" {
-			notice["state"] = "cancelled"
-		}
-		if err = t.Put(ctx, "notifications", notice, Num(notice, "version")); err != nil {
+		if err = t.acknowledgeOnePage(ctx, notice, actorID, actorName, source); err != nil {
 			return err
 		}
-		if err = t.Audit(ctx, actorName, "notification.human_acknowledged", Str(notice, "id"), Object{"source": source, "ack_on_time": notice["ack_on_time"], "alert_id": alertID}); err != nil {
-			return err
-		}
-		if err = t.Change(ctx, "notifications", Str(notice, "id"), Str(notice, "site")); err != nil {
-			return err
-		}
+
 	}
 	return nil
 }
-func (t *Tx) escalateOverdue(ctx context.Context) error {
-	notices, err := t.All(ctx, "notifications")
-	if err != nil {
+func (t *Tx) acknowledgeOnePage(ctx context.Context, notice Object, actorID, actorName, source string) error {
+	notice["ack_state"] = "acknowledged"
+	notice["acknowledged_by"] = actorName
+	notice["acknowledged_by_id"] = actorID
+	notice["acknowledged_at"] = Stamp(t.now)
+	notice["ack_source"] = source
+	deadline, err := time.Parse(time.RFC3339Nano, Str(notice, "ack_deadline_at"))
+	notice["ack_on_time"] = err == nil && !t.now.After(deadline)
+	state := Str(notice, "state")
+	if state == "pending" || state == "retry" || state == "suppressed" {
+		notice["state"] = "cancelled"
+	}
+	if err := t.Put(ctx, "notifications", notice, Num(notice, "version")); err != nil {
 		return err
 	}
-	for _, root := range notices {
+	if err := t.Audit(ctx, actorName, "notification.human_acknowledged", Str(notice, "id"), Object{"source": source, "ack_on_time": notice["ack_on_time"], "alert_id": Str(notice, "alert_id")}); err != nil {
+		return err
+	}
+	if err := t.Change(ctx, "notifications", Str(notice, "id"), Str(notice, "site")); err != nil {
+		return err
+	}
+	return nil
+}
+
+func (t *Tx) escalateOverdue(ctx context.Context) error {
+	return t.pagingRoots(ctx, func(root Object) (bool, error) {
 		if Num(root, "stage") != 0 || Str(root, "root_id") != Str(root, "id") || Str(root, "ack_state") == "acknowledged" {
-			continue
+			return false, nil
 		}
 		alert, err := t.Get(ctx, "alerts", Str(root, "alert_id"))
 		if err != nil {
-			return err
+			return false, err
 		}
 		if Str(alert, "state") != "firing" || Str(alert, "routing") != "active" || alert["acknowledged"] == true {
-			continue
+			return false, nil
 		}
 		deadline, e1 := time.Parse(time.RFC3339Nano, Str(root, "ack_deadline_at"))
 		fallback, e2 := time.Parse(time.RFC3339Nano, Str(root, "fallback_due_at"))
 		if e1 != nil || e2 != nil {
-			continue
+			return false, nil
+		}
+		notices, err := t.pagingChildren(ctx, Str(root, "id"))
+		if err != nil {
+			return false, err
 		}
 		stages := map[int64]bool{0: true}
 		deliveryFailure := false
@@ -115,7 +132,7 @@ func (t *Tx) escalateOverdue(ctx context.Context) error {
 			stage = 1
 		}
 		if stage < 0 {
-			continue
+			return false, nil
 		}
 		child := notificationIntent(t.now, alert)
 		child["root_id"] = Str(root, "id")
@@ -131,10 +148,10 @@ func (t *Tx) escalateOverdue(ctx context.Context) error {
 			}
 		}
 		if err = t.configureNotice(ctx, child); err != nil {
-			return err
+			return false, err
 		}
 		if err = t.Put(ctx, "notifications", child, 0); err != nil {
-			return err
+			return false, err
 		}
 		if stage == 2 {
 			for _, old := range notices {
@@ -146,21 +163,20 @@ func (t *Tx) escalateOverdue(ctx context.Context) error {
 					old["state"] = "cancelled"
 					old["cancellation_reason"] = "fallback_escalation_queued"
 					if err = t.Put(ctx, "notifications", old, Num(old, "version")); err != nil {
-						return err
+						return false, err
 					}
 					if err = t.Change(ctx, "notifications", Str(old, "id"), Str(old, "site")); err != nil {
-						return err
+						return false, err
 					}
 				}
 			}
 		}
-		notices = append(notices, child)
 		if err = t.Audit(ctx, "worker", "notification.escalated", Str(child, "id"), Object{"root_id": Str(root, "id"), "stage": stage, "reason": Str(child, "escalation_reason")}); err != nil {
-			return err
+			return false, err
 		}
 		if err = t.Change(ctx, "notifications", Str(child, "id"), Str(child, "site")); err != nil {
-			return err
+			return false, err
 		}
-	}
-	return nil
+		return false, nil
+	})
 }

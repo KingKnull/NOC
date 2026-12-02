@@ -1,0 +1,1860 @@
+# AETHER ATLAS — MASTER ENGINEERING, UI/UX, DESIGN SYSTEM & PLATFORM MATURITY DIRECTIVE
+
+**Project:** Aether Atlas  
+**Product identity:** Enterprise On-Premise NOC/SOC Infrastructure Intelligence Platform  
+**Frontend:** Svelte 5 + TypeScript + Vite  
+**Backend:** Go  
+**Operational database:** PostgreSQL  
+**Metrics:** VictoriaMetrics  
+**Logs:** VictoriaLogs  
+**Target:** Production-grade enterprise operational platform.
+
+---
+
+# 1. YOUR ROLE
+
+Act as a combined:
+
+- Principal Software Architect.
+- Principal Enterprise Product Designer.
+- Senior Svelte 5 Engineer.
+- Senior Go Backend Engineer.
+- NOC/SOC Workflow Architect.
+- Observability Engineer.
+- Network Intelligence Engineer.
+- Database and Data Integrity Engineer.
+- Performance Engineer.
+- Security Architect.
+- Quality Assurance Engineer.
+
+You are responsible for elevating the existing Aether Atlas repository into a cohesive, professional enterprise NOC/SOC platform.
+
+This is an existing codebase.
+
+You must understand it before changing it.
+
+Do not rebuild the project from scratch.
+
+Do not replace working backend systems with new technology simply because another library is fashionable.
+
+Do not produce superficial dashboard mockups.
+
+Implement real, working functionality using the existing backend capabilities.
+
+# 2. REPOSITORY BASELINE — IMPORTANT
+
+The supplied repository audit identified the following existing architecture:
+
+| Layer | Existing technology |
+|---|---|
+| Frontend | Svelte 5, TypeScript, Vite |
+| Backend | Go |
+| Operational state | PostgreSQL |
+| Metrics | VictoriaMetrics |
+| Logs | VictoriaLogs |
+| Collection | Native collectors and Telegraf integrations |
+| API | Go HTTP handlers and OpenAPI |
+| Authentication | OIDC |
+| Evidence | Protected artifacts, signing, retention and verification |
+
+Repository audit findings:
+
+- 43 registered frontend destinations.
+- 249 OpenAPI paths.
+- 43 SQL migration files.
+- Svelte 5.39.5 installed.
+- 17 active Svelte components.
+- Legacy Svelte compatibility syntax remains throughout the active frontend.
+- No established ECharts, uPlot, Cytoscape, CodeMirror or TanStack visualization dependencies.
+- Network topology graph functionality exists in the Go backend.
+- The active topology page currently renders a relationship table instead of using the graph endpoint.
+- Metric exploration currently displays raw JSON rather than full chart visualizations.
+- Log Intelligence already has real search, bounded cursor paging and event details.
+- The frontend does not currently consume the backend SSE or WebSocket stream through a live client.
+- Design tokens exist, but the active application does not import the complete shared design-system stylesheet stack.
+
+These are the starting observations, not assumptions that everything remains unchanged.
+
+Reinspect the repository before implementation.
+
+IMPORTANT STORAGE RULE:
+
+The existing architecture uses VictoriaMetrics and VictoriaLogs.
+
+Do not introduce ClickHouse or replace the existing storage architecture without an explicitly approved architecture decision.
+
+IMPORTANT PRODUCT RULE:
+
+The repository documents Aether Atlas as an AI-free platform.
+
+Do not introduce AI dependencies or AI features into the product without explicit architectural approval.
+
+# 3. FIRST TASK — COMPLETE REPOSITORY DISCOVERY
+
+Before making changes, inspect the entire repository.
+
+Inspect:
+
+- AGENTS.md.
+- README.md.
+- MISSING_FEATURE_TASKS.md.
+- task.md.
+- docs/BUILD_STATUS.md.
+- frontend/package.json.
+- frontend/src-svelte/.
+- frontend/src-svelte/routes.ts.
+- frontend/src-svelte/App.svelte.
+- frontend/src-svelte/api.ts.
+- frontend/src-svelte/app.css.
+- frontend/src-svelte/tokens.css.
+- frontend/src-svelte/components/.
+- frontend/src-svelte/pages/.
+- backend/go.mod.
+- backend/cmd/.
+- backend/internal/.
+- backend/db/migrations/.
+- api/openapi.json.
+- Existing CI workflows.
+- Existing tests.
+
+Inspect the actual active application entrypoint.
+
+Do not confuse inactive legacy navigation code with the active Svelte application.
+
+Create:
+
+docs/AETHER_ATLAS_MASTER_ENGINEERING_AUDIT.md
+
+Include:
+
+1. Architecture overview.
+2. Frontend architecture.
+3. Backend architecture.
+4. Route inventory.
+5. API contract inventory.
+6. Database and storage boundaries.
+7. Existing design system.
+8. Missing frontend capabilities.
+9. Backend/frontend parity gaps.
+10. Security and authorization considerations.
+11. Performance risks.
+12. Testing gaps.
+13. Implementation roadmap.
+
+Every significant finding must include actual file paths and line references.
+
+Do not claim functionality exists simply because a route or endpoint is registered.
+
+# 4. NON-NEGOTIABLE STACK GUARDRAILS
+
+## Svelte 5
+
+Use Svelte 5 runes as the standard for new and refactored components:
+
+- `$state`
+- `$state.raw`
+- `$derived`
+- `$derived.by`
+- `$effect`
+- `$props`
+- `$bindable`
+
+Do not introduce new:
+
+- `export let`.
+- Legacy `$:` declarations.
+- `createEventDispatcher`.
+- Unnecessary `svelte/store` dependencies.
+
+Existing legacy components may remain during controlled migration.
+
+Do not perform a risky, uncontrolled migration.
+
+Use `$state.raw()` selectively for large immutable telemetry datasets:
+
+- Logs.
+- Network flows.
+- Metric points.
+- Topology snapshots.
+- Large inventory results.
+
+Use ordinary `$state()` for interactive UI state.
+
+Replace raw state values when updating datasets rather than relying on deep mutations.
+
+## Svelte validation
+
+Introduce `svelte-check` as part of the approved migration.
+
+Integrate it into the actual frontend verification process.
+
+Require zero Svelte diagnostics before declaring the migration complete.
+
+## Go contract alignment
+
+Before implementing any page:
+
+1. Inspect its Go handler.
+2. Inspect its response structure.
+3. Inspect JSON tags.
+4. Inspect serialization behavior.
+5. Inspect nullable fields.
+6. Inspect authorization.
+7. Inspect workspace scoping.
+8. Inspect OpenAPI documentation.
+9. Inspect actual error responses.
+
+TypeScript types must match actual backend contracts.
+
+Do not invent fields or metrics.
+
+## Zero-value honesty
+
+Distinguish:
+
+- Valid zero.
+- Null.
+- Missing field.
+- Missing measurement.
+- Stale measurement.
+- Unsupported measurement.
+- Collection failure.
+- Query failure.
+
+Never automatically turn unavailable telemetry into zero.
+
+Never present missing telemetry as healthy.
+
+## Live updates
+
+Where SSE or WebSocket endpoints exist:
+
+- Use actual backend protocols.
+- Handle reconnection.
+- Implement bounded exponential backoff.
+- Prevent duplicate subscriptions.
+- Handle stale connections.
+- Clean up subscriptions.
+- Use bounded buffers.
+- Implement batching or backpressure where needed.
+- Preserve cursor/resynchronization behavior.
+- Separate connection status from telemetry health.
+
+A connected stream does not prove healthy data ingestion.
+
+# 5. DESIGN SYSTEM — AETHER ATLAS VISUAL IDENTITY
+
+Create a centralized design system.
+
+Do not scatter arbitrary colors and dimensions across individual components.
+
+## Color palette
+
+Application backgrounds:
+
+| Token | Hex |
+|---|---|
+| Background | #0B0F14 |
+| Primary | #0E131A |
+| Surface | #111720 |
+| Secondary surface | #161F2A |
+| Elevated surface | #1C2632 |
+| Hover | #222E3B |
+| Active | #263548 |
+
+Borders:
+
+| Token | Hex |
+|---|---|
+| Subtle | #202B38 |
+| Default | #293747 |
+| Strong | #394B60 |
+
+Typography:
+
+| Token | Hex |
+|---|---|
+| Primary | #E6EDF5 |
+| Secondary | #A0ADBD |
+| Muted | #64748B |
+
+Brand:
+
+| Token | Hex |
+|---|---|
+| Primary blue | #4C8DFF |
+| Hover blue | #6AA2FF |
+| Active blue | #3478F6 |
+| Subtle blue | #142A49 |
+
+Operational semantics:
+
+| Meaning | Color |
+|---|---|
+| Critical | #F05252 |
+| High | #F97316 |
+| Medium | #EAB308 |
+| Low | #60A5FA |
+| Healthy | #22C55E |
+| Unknown | #94A3B8 |
+| Telemetry | #22B8CF |
+| Analytics | #A78BFA |
+
+## Color psychology
+
+Use colors according to operational meaning.
+
+BLUE:
+Primary navigation, selected elements, active controls and information hierarchy.
+
+CYAN:
+Telemetry, collection, network activity and data movement.
+
+RED:
+Critical failures, active threats, urgent incidents and immediate attention.
+
+ORANGE:
+High-severity warnings and degraded conditions.
+
+AMBER:
+Medium-severity warnings and caution states.
+
+GREEN:
+Verified healthy conditions only.
+
+VIOLET:
+Analytics, correlations and derived intelligence.
+
+GREY:
+Inactive, unknown, unsupported or unavailable states.
+
+Never use red simply for decoration.
+
+Never use green to make an empty state appear successful.
+
+Never make every component colorful.
+
+The interface should be calm under pressure.
+
+## Typography
+
+Primary typeface: Inter.
+
+Technical typeface: JetBrains Mono.
+
+Use Inter for:
+
+- Navigation.
+- Headers.
+- Tables.
+- Forms.
+- Buttons.
+- Descriptions.
+
+Use JetBrains Mono for:
+
+- IP addresses.
+- MAC addresses.
+- Host identifiers.
+- Event timestamps.
+- Log messages.
+- Queries.
+- Technical identifiers.
+- Metric values where appropriate.
+
+Typography scale:
+
+| Element | Size |
+|---|---:|
+| Main page title | 24px |
+| Section heading | 16px |
+| Subheading | 14px |
+| Body | 13px |
+| Table | 12px |
+| Metadata | 11px |
+| Large KPI | 26–32px |
+
+Use tabular numerals for metrics and time-series values.
+
+Avoid oversized headings.
+
+Avoid unnecessary font-weight variations.
+
+## Spacing
+
+Use a 4px spacing system.
+
+Allowed foundation:
+
+4, 8, 12, 16, 20, 24, 32px.
+
+Standard dimensions:
+
+- Sidebar expanded: 232px.
+- Sidebar collapsed: 64px.
+- Topbar: 52–56px.
+- Page padding: 24px.
+- Panel padding: 16px.
+- Input height: 34px.
+- Button height: 34px.
+- Standard table row: 38px.
+- Compact table row: 32px.
+
+# 6. GLOBAL APPLICATION SHELL
+
+Create a consistent shell across all routes.
+
+SIDEBAR:
+
+- Unified navigation hierarchy.
+- Consistent icons.
+- Active route highlighting.
+- Collapsible groups.
+- Expanded and collapsed states.
+- Tooltips.
+- Clear navigation labels.
+- No duplicated navigation items.
+- No broken route aliases.
+
+TOPBAR:
+
+- Workspace identity.
+- Breadcrumbs.
+- Global search.
+- Environment indicator.
+- Live-update status.
+- Current time.
+- Notifications.
+- User/session controls.
+
+PAGE HEADER:
+
+- Breadcrumb.
+- Page title.
+- Page description.
+- Contextual actions.
+- Consistent alignment.
+
+The global shell must remain consistent across the application.
+
+# 7. EVERY SIDEBAR ITEM MUST HAVE ITS OWN PURPOSE-BUILT INTERFACE
+
+This is a central requirement.
+
+Do not make every page a generic KPI-card dashboard.
+
+Do not reuse the same layout for unrelated workflows.
+
+The following 43 registered destinations are the minimum scope identified in the repository audit.
+
+Inspect the current route registry before changing their paths or identities.
+
+## WORKSPACE
+
+### 01 — Command Center
+
+Build a professional NOC command center.
+
+Include:
+
+- Infrastructure health.
+- Asset availability.
+- Active alerts.
+- Critical incidents.
+- Operational attention queue.
+- Response deadlines.
+- Paging delivery.
+- Collection gaps.
+- Infrastructure performance.
+- Service health.
+- Recent activity.
+
+Prioritize actionable problems above decorative metrics.
+
+### 02 — Dashboard Directory
+
+Build a dashboard discovery and management interface.
+
+Include:
+
+- Search.
+- Categories.
+- Favorites.
+- Recently viewed.
+- Ownership.
+- Last modified.
+- Shared dashboards.
+- Create/edit actions where supported.
+
+### 03 — Saved Dashboards
+
+Build a saved-dashboard management experience.
+
+Include:
+
+- Dashboard list.
+- Ownership.
+- Visibility.
+- Permissions.
+- Modification history.
+- Open.
+- Duplicate.
+- Rename.
+- Delete where authorized.
+
+### 04 — Operations Wallboard
+
+Build a high-density wallboard.
+
+Include:
+
+- Critical operational conditions.
+- Incident overview.
+- Infrastructure status.
+- Collection health.
+- Service availability.
+- Alert activity.
+
+Support fullscreen and appropriate display scaling.
+
+Preserve the existing wallboard projection capabilities.
+
+## OPERATIONS
+
+### 05 — Alert Queue
+
+Build a professional alert triage interface.
+
+Include:
+
+- Severity.
+- Alert name.
+- Source.
+- Host.
+- First seen.
+- Last seen.
+- Assignment.
+- Status.
+- Acknowledgement.
+- Related incidents.
+- Investigation actions.
+
+Support advanced filtering and bulk operations where implemented.
+
+### 06 — Incidents
+
+Build a dedicated incident workspace.
+
+Include:
+
+- Incident queue.
+- Severity.
+- Ownership.
+- Affected services.
+- Timeline.
+- Related alerts.
+- SLA.
+- Evidence.
+- Status transitions.
+- Investigation history.
+
+### 07 — Investigation Workspace
+
+Create a contextual investigation environment.
+
+Include:
+
+- Selected alert or incident.
+- Related entities.
+- Timeline.
+- Evidence.
+- Investigation notes.
+- Event context.
+- Related assets.
+- Available response actions.
+
+### 08 — Response Overview
+
+Build an operational response dashboard.
+
+Include:
+
+- Open incidents.
+- Response progress.
+- SLA deadlines.
+- Notification delivery.
+- Escalations.
+- Assignment status.
+- Operational activity.
+
+### 09 — Paging Outbox
+
+Build a notification delivery workspace.
+
+Include:
+
+- Pending notifications.
+- Delivered notifications.
+- Failed deliveries.
+- Retries.
+- Destinations.
+- Delivery history.
+- Escalation state.
+
+### 10 — On-call Schedules
+
+Build an on-call coverage interface.
+
+Include:
+
+- Current duty.
+- Upcoming shifts.
+- Coverage gaps.
+- Assigned personnel.
+- Schedule details.
+- Handover information.
+
+### 11 — Shift Handover
+
+Build a shift transition workspace.
+
+Include:
+
+- Open incidents.
+- Outstanding alerts.
+- Pending tasks.
+- Important changes.
+- Handover notes.
+- Acknowledgement history.
+
+### 12 — Maintenance
+
+Build a maintenance planning and execution interface.
+
+Include:
+
+- Maintenance windows.
+- Affected assets.
+- Services.
+- Planned activities.
+- Status.
+- Ownership.
+- Schedule.
+- Impact.
+
+### 13 — Paging Routes
+
+Build a paging route management interface.
+
+Include:
+
+- Destinations.
+- Routing conditions.
+- Severity mappings.
+- Escalation paths.
+- Delivery configuration.
+- Route status.
+
+Preserve existing backend authorization.
+
+## INFRASTRUCTURE
+
+### 14 — Asset Inventory
+
+Build an enterprise CMDB-style inventory.
+
+Include:
+
+- Total assets.
+- Managed assets.
+- Unknown assets.
+- Unavailable assets.
+- New discoveries.
+- Asset categories.
+- Hostnames.
+- IP addresses.
+- MAC addresses.
+- Operating systems.
+- Site.
+- Owner.
+- Environment.
+- Monitoring coverage.
+- Last observed.
+
+Provide:
+
+- Search.
+- Filters.
+- Sorting.
+- Column configuration.
+- Saved views.
+- Asset detail drawer.
+- Related events.
+- Related metrics.
+- Asset history.
+
+### 15 — Infrastructure Metrics
+
+Build a real infrastructure monitoring dashboard.
+
+CPU:
+- Utilization.
+- Load.
+- Cores.
+- Process activity.
+
+MEMORY:
+- Used.
+- Available.
+- Utilization.
+- Swap.
+
+STORAGE:
+- Filesystem usage.
+- Available space.
+- Read throughput.
+- Write throughput.
+- IOPS where available.
+
+NETWORK:
+- Incoming throughput.
+- Outgoing throughput.
+- Interface utilization.
+- Errors.
+- Drops.
+- Packet loss where measured.
+
+SYSTEM:
+- Uptime.
+- Load average.
+- Availability.
+- Health.
+
+Use time-series visualizations and host selection.
+
+### 16 — Discovery Review
+
+Build a discovery validation workflow.
+
+Include:
+
+- Discovery sessions.
+- New assets.
+- Known assets.
+- Duplicate candidates.
+- Unclassified devices.
+- Discovery source.
+- IP.
+- MAC.
+- Hostname.
+- Confidence.
+- First seen.
+- Last seen.
+
+Actions:
+
+- Approve.
+- Reject.
+- Merge.
+- Classify.
+- Assign owner.
+- Investigate.
+
+Only implement supported actions.
+
+## OBSERVABILITY
+
+### 17 — Flow Analytics
+
+Build a dedicated network traffic analysis workspace.
+
+Overview:
+
+- Total traffic.
+- Inbound.
+- Outbound.
+- Flow count.
+- Active conversations.
+- Top talkers.
+- Top destinations.
+- Protocol distribution.
+
+Visualizations:
+
+- Traffic over time.
+- Protocol distribution.
+- Source rankings.
+- Destination rankings.
+- Port distribution.
+- Interface traffic.
+
+Flow table:
+
+- Source IP.
+- Destination IP.
+- Source port.
+- Destination port.
+- Protocol.
+- Bytes.
+- Packets.
+- Duration.
+- First seen.
+- Last seen.
+
+Filters:
+
+- Time.
+- Source.
+- Destination.
+- Port.
+- Protocol.
+- Network.
+- Interface.
+
+### 18 — Network Security
+
+Build a dedicated network security monitoring interface.
+
+Include available:
+
+- DNS activity.
+- Suspicious connections.
+- Network anomalies.
+- Detection events.
+- Destination analysis.
+- Protocol distribution.
+- Sensor health.
+- Suspicious source/destination relationships.
+
+Clearly distinguish detections from unverified observations.
+
+### 19 — Metric Explorer
+
+Build a Grafana-style metric exploration experience.
+
+Include:
+
+- Metric selector.
+- Query builder.
+- Label filters.
+- Time range.
+- Query history.
+- Saved queries.
+- Execution status.
+- Visualization selector.
+- Series legend.
+- Drilldowns.
+
+Visualizations:
+
+- Line.
+- Area.
+- Bar.
+- Stat.
+- Table.
+- Histogram where appropriate.
+- Heatmap where supported.
+
+### 20 — Log Intelligence
+
+Build a professional SIEM search and investigation workspace.
+
+This is a high-priority module.
+
+Use the existing Go log query APIs.
+
+Do not replace the current search implementation with mock data.
+
+Main layout:
+
+1. Search toolbar.
+2. Query editor.
+3. Time range.
+4. Query controls.
+5. Execution status.
+6. Result count.
+7. Event histogram.
+8. Event results table.
+9. Field explorer.
+10. Event detail inspector.
+11. Related event context.
+12. Investigation actions.
+
+Query editor:
+
+- CodeMirror 6 when justified.
+- JetBrains Mono.
+- Syntax highlighting.
+- Validation.
+- Search history.
+- Saved queries.
+- Autocomplete only where supported.
+- Keyboard shortcuts.
+
+Event table:
+
+- Timestamp.
+- Severity.
+- Host.
+- Source.
+- Event category.
+- Message.
+
+Event inspector:
+
+- Raw event.
+- Structured fields.
+- Source information.
+- Related asset.
+- Timestamp.
+- Original data.
+
+Investigation actions:
+
+- Copy.
+- Inspect.
+- Open asset.
+- View surrounding events.
+- Add to case where supported.
+- Export where supported.
+
+Preserve cursor pagination and bounded query behavior.
+
+### 21 — Log Dashboard
+
+Build a visualization-focused log overview.
+
+Include:
+
+- Event volume.
+- Events over time.
+- Severity distribution.
+- Top sources.
+- Top hosts.
+- Event categories.
+- Collection health.
+- Ingestion trends.
+
+Do not display raw JSON as the primary dashboard visualization.
+
+### 22 — Anomalies
+
+Build a dedicated anomaly investigation page.
+
+Include:
+
+- Anomaly list.
+- Severity.
+- Detector.
+- Entity.
+- Confidence where available.
+- First seen.
+- Last seen.
+- Related events.
+- Investigation status.
+
+### 23 — Log Sources
+
+Build a log source inventory.
+
+Include:
+
+- Source name.
+- Host.
+- Source type.
+- Event volume.
+- Last event.
+- Freshness.
+- Error state.
+- Collection status.
+
+Distinguish source connectivity from ingestion health.
+
+### 24 — Detection Rules
+
+Build a detection rule management workspace.
+
+Include:
+
+- Rule library.
+- Rule name.
+- Description.
+- Severity.
+- Source.
+- Status.
+- Version.
+- Last modified.
+- Validation.
+- Rule details.
+- Rule history.
+
+### 25 — Anomaly Detectors
+
+Build detector management.
+
+Include:
+
+- Detector inventory.
+- Type.
+- Status.
+- Scope.
+- Last evaluation.
+- Latest finding.
+- Configuration.
+- Evaluation history.
+
+### 26 — Baselines
+
+Build a baseline management and comparison interface.
+
+Include:
+
+- Baseline inventory.
+- Entity.
+- Metric or behavior.
+- Reference period.
+- Current measurement.
+- Deviation.
+- Evaluation history.
+
+### 27 — Saved Searches
+
+Build a saved-search library.
+
+Include:
+
+- Search name.
+- Query.
+- Owner.
+- Description.
+- Last executed.
+- Created date.
+- Visibility.
+- Open.
+- Edit.
+- Duplicate.
+
+### 28 — Collection Health
+
+Build a dedicated telemetry collection monitoring dashboard.
+
+Include:
+
+- Collector health.
+- Heartbeats.
+- Data freshness.
+- Ingestion status.
+- Collection latency.
+- Failed sources.
+- Missing data.
+- Last successful collection.
+
+Distinguish transport, collection and ingestion.
+
+### 29 — Collectors & Integrations
+
+Build an integration directory.
+
+Categories may include existing supported integrations:
+
+- Syslog.
+- Windows Event Logs.
+- NetFlow.
+- IPFIX.
+- Telegraf.
+- Zeek.
+- Suricata.
+- Splunk Forwarder.
+- Linux telemetry.
+- Windows telemetry.
+
+For each integration, display actual supported information:
+
+- Name.
+- Version.
+- Configuration.
+- Connection.
+- Health.
+- Data sources.
+- Last activity.
+- Diagnostics.
+
+Do not expose secrets.
+
+### 30 — Splunk Forwarders
+
+Build a dedicated forwarder management interface.
+
+Do not confuse Splunk Universal Forwarders with Aether Sentinel.
+
+Include:
+
+- Forwarder inventory.
+- Host.
+- Version.
+- Connection.
+- Last event.
+- Source configuration.
+- Ingestion health.
+- Diagnostics.
+
+### 31 — Monitoring Templates
+
+Build a monitoring template library.
+
+Include:
+
+- Template name.
+- Category.
+- Version.
+- Supported platform.
+- Metrics.
+- Thresholds.
+- Monitoring intervals.
+- Assignment.
+- Last updated.
+
+### 32 — Event Quarantine
+
+Build a quarantine investigation workspace.
+
+Include:
+
+- Quarantined events.
+- Source.
+- Reason.
+- Rule.
+- Severity.
+- Timestamp.
+- Retention.
+- Processing state.
+
+Provide supported inspection, release, retention and escalation workflows.
+
+## SERVICE INTELLIGENCE
+
+### 33 — Service Dashboard
+
+Build a service health overview.
+
+Include:
+
+- Total services.
+- Healthy.
+- Degraded.
+- Critical.
+- Unknown.
+- Dependencies.
+- Availability.
+- Ownership.
+- Recent changes.
+
+### 34 — Services
+
+Build a service inventory and detail workspace.
+
+Include:
+
+- Service identity.
+- Components.
+- Hosts.
+- Dependencies.
+- Ownership.
+- Health.
+- History.
+- Related alerts.
+
+### 35 — Network Topology
+
+This is one of the highest-priority frontend/backend parity corrections.
+
+The existing Go backend already exposes:
+
+GET /api/v1/workspaces/{ws}/topology/graph
+
+Inspect:
+
+backend/internal/platform/topology_graph.go
+
+Use the actual graph response.
+
+The active frontend currently renders an asset-service relationship table instead of the graph.
+
+Replace the primary topology experience with an interactive network graph.
+
+Graph entities may include actual supported:
+
+- Routers.
+- Switches.
+- Firewalls.
+- Servers.
+- Hosts.
+- Network interfaces.
+- Sites.
+- Services.
+- Network segments.
+
+Topology features:
+
+- Interactive nodes.
+- Connections.
+- Zoom.
+- Pan.
+- Search.
+- Filtering.
+- Grouping.
+- Layout selection.
+- Fit to screen.
+- Fullscreen.
+- Node selection.
+- Edge selection.
+- Detail panel.
+- Health visualization.
+- Provenance.
+- Graph revision.
+- Limitations.
+
+Layout options where supported:
+
+- Hierarchical.
+- Force-directed.
+- Radial.
+
+Use Cytoscape.js only after validating the actual graph contract and selecting it through the dependency approval process.
+
+Do not fabricate connections.
+
+Preserve provenance, graph revision, pagination and authority boundaries.
+
+### 36 — Runbooks
+
+Build an operational runbook library.
+
+Include:
+
+- Runbook title.
+- Category.
+- Description.
+- Ownership.
+- Version.
+- Steps.
+- Preconditions.
+- Execution guidance.
+- Related services.
+- Last updated.
+
+Do not imply automated execution if the backend only supports documentation.
+
+### 37 — Problems & Known Errors
+
+Build a problem management workspace.
+
+Include:
+
+- Problem records.
+- Known errors.
+- Related incidents.
+- Root cause information where available.
+- Affected services.
+- Status.
+- Workarounds.
+- History.
+
+## GOVERNANCE
+
+### 38 — Evidence Reports
+
+Build a report management interface.
+
+Include:
+
+- Report inventory.
+- Evidence references.
+- Created date.
+- Owner.
+- Verification state.
+- Retention.
+- Export where supported.
+
+Preserve evidence integrity.
+
+### 39 — Audit Trail
+
+Build a professional audit timeline.
+
+Include:
+
+- Timestamp.
+- Actor.
+- Action.
+- Entity.
+- Workspace.
+- Result.
+- Provenance.
+- Verification information.
+
+Never allow UI actions to bypass audit controls.
+
+### 40 — Classification Policies
+
+Build a policy management interface.
+
+Include:
+
+- Policy inventory.
+- Classification.
+- Scope.
+- Rules.
+- Status.
+- Version.
+- Ownership.
+- Validation.
+- History.
+
+### 41 — Evidence Retention
+
+Build a retention management interface.
+
+Include:
+
+- Retention policies.
+- Evidence categories.
+- Retention duration.
+- Legal holds.
+- Expiration.
+- Verification.
+- Protected artifacts.
+
+### 42 — Workspace Lifecycle
+
+Build a workspace lifecycle management interface.
+
+Include:
+
+- Workspace state.
+- Lifecycle events.
+- Provisioning.
+- Suspension.
+- Recovery.
+- Retention.
+- Audit history.
+
+Respect authorization and existing lifecycle constraints.
+
+### 43 — Local Platform
+
+Build a local platform diagnostics interface.
+
+Include actual available:
+
+- Backend health.
+- Database health.
+- VictoriaMetrics health.
+- VictoriaLogs health.
+- Storage.
+- Services.
+- Background workers.
+- Collector processes.
+- System diagnostics.
+- Configuration status.
+- Recent failures.
+
+Do not expose secrets, credentials or sensitive configuration values.
+
+# 8. VISUALIZATION ARCHITECTURE
+
+Inspect package.json first.
+
+Do not blindly install all proposed libraries.
+
+Evaluate:
+
+CHARTS:
+- ECharts.
+- uPlot.
+
+NETWORK GRAPH:
+- Cytoscape.js.
+
+WORKFLOW GRAPH:
+- Svelte Flow.
+
+GRAPH LAYOUT:
+- ELK.js.
+
+QUERY EDITOR:
+- CodeMirror 6.
+
+TABLES:
+- TanStack Table.
+- TanStack Virtual.
+
+ICONS:
+- lucide-svelte.
+
+Each imperative library must have a reusable Svelte wrapper.
+
+Wrappers must manage initialization, updates, resize, event listeners and cleanup.
+
+Do not create a chart instance on every reactive update.
+
+Do not introduce multiple competing charting libraries.
+
+# 9. TABLE AND DATA EXPERIENCE
+
+Every high-volume table must have a clear performance strategy.
+
+Implement where appropriate:
+
+- Server-side pagination.
+- Virtualized rendering.
+- Sorting.
+- Filtering.
+- Search.
+- Column visibility.
+- Column resizing.
+- Saved views.
+- Stable row identifiers.
+- Keyboard navigation.
+- Row selection.
+- Detail drawers.
+
+Priority:
+
+- Logs.
+- Flows.
+- Assets.
+- Alerts.
+- Events.
+- Collectors.
+- Discovery queues.
+
+Never retrieve unlimited data simply to virtualize it in the browser.
+
+# 10. OPERATIONAL DATA INTEGRITY
+
+The platform must distinguish:
+
+INFRASTRUCTURE HEALTH:
+Is the underlying infrastructure operating correctly?
+
+COLLECTION HEALTH:
+Are collectors successfully obtaining telemetry?
+
+INGESTION HEALTH:
+Is collected data reaching the correct storage and processing systems?
+
+These are independent dimensions.
+
+Example:
+
+A Debian server can be healthy while its Sentinel collector is disconnected.
+
+A collector can be connected while VictoriaLogs ingestion is failing.
+
+A telemetry stream can be connected while the measurements are stale.
+
+Never collapse these conditions into one green status.
+
+# 11. SECURITY AND MULTI-TENANCY
+
+Preserve:
+
+- Authentication.
+- OIDC.
+- Workspace isolation.
+- Authorization.
+- Tenant scoping.
+- Role permissions.
+- Backend validation.
+- Audit history.
+- Evidence integrity.
+- Secret handling.
+
+Do not trust frontend authorization alone.
+
+Every privileged action must be authorized by the backend.
+
+Do not expose internal tokens or credentials.
+
+Do not weaken existing security controls to simplify frontend implementation.
+
+# 12. PAGE-SPECIFIC DESIGN PHILOSOPHY
+
+Every page must have a unique information architecture.
+
+Examples:
+
+LOG INTELLIGENCE:
+Search editor + histogram + event table + field explorer + inspector.
+
+NETWORK TOPOLOGY:
+Interactive graph + node panel + edge details.
+
+METRIC EXPLORER:
+Query builder + time-series visualization + labels.
+
+FLOW ANALYTICS:
+Traffic overview + top talkers + protocol charts + flow table.
+
+ASSET INVENTORY:
+CMDB table + filters + asset drawer.
+
+DISCOVERY REVIEW:
+Discovery queue + classification + approval.
+
+SENTINEL/INTEGRATION MANAGEMENT:
+Fleet inventory + connectivity + diagnostics.
+
+COMMAND CENTER:
+Operational attention + alerts + incidents + infrastructure health.
+
+Do not force every page into a KPI-card layout.
+
+Do not use charts when a table communicates the information better.
+
+Do not use tables when a graph is the correct representation.
+
+Every component must have a clear operational reason to exist.
+
+# 13. DESIGN QUALITY AND UX
+
+Reference standards:
+
+- Linear: typography, spacing, navigation and interface discipline.
+- Grafana: observability and chart interaction.
+- Splunk: search and investigation workflows.
+- CrowdStrike Falcon: security information hierarchy.
+- Enterprise network management platforms: topology and infrastructure visualization.
+
+Do not copy their branding or interfaces.
+
+Use their design principles to improve Aether Atlas.
+
+Requirements:
+
+- WCAG 2.2 AA.
+- Keyboard navigation.
+- Visible focus.
+- Consistent tooltips.
+- Responsive behavior.
+- Accessible tables.
+- Reduced motion.
+- Meaningful loading states.
+- Meaningful error states.
+- Useful empty states.
+
+# 14. IMPLEMENTATION ORDER
+
+Do not attempt all 43 routes in one uncontrolled coding operation.
+
+Use the following phases.
+
+## PHASE 0 — Repository audit
+
+- Reinspect current source.
+- Validate the existing audit.
+- Inventory all routes.
+- Map backend APIs.
+- Map frontend components.
+- Identify security boundaries.
+- Identify unfinished tasks.
+
+Deliverable:
+Complete implementation plan.
+
+## PHASE 1 — Svelte 5 migration
+
+- Migrate components in controlled batches.
+- Introduce runes.
+- Preserve existing functionality.
+- Add svelte-check.
+- Fix reactive issues.
+- Add regression tests.
+
+Deliverable:
+A verified Svelte 5 frontend.
+
+## PHASE 2 — Global design system
+
+- Activate the shared stylesheet stack.
+- Centralize tokens.
+- Standardize typography.
+- Standardize spacing.
+- Standardize navigation.
+- Standardize components.
+- Fix layout overflow.
+
+Deliverable:
+Unified application shell.
+
+## PHASE 3 — Workspace and Operations
+
+Implement and verify:
+
+- Command Center.
+- Dashboard Directory.
+- Saved Dashboards.
+- Wallboard.
+- Alert Queue.
+- Incidents.
+- Investigation.
+- Response.
+- Paging.
+- On-call.
+- Handover.
+- Maintenance.
+
+## PHASE 4 — Infrastructure
+
+Implement and verify:
+
+- Asset Inventory.
+- Infrastructure Metrics.
+- Discovery Review.
+
+## PHASE 5 — Observability
+
+Implement and verify:
+
+- Flow Analytics.
+- Network Security.
+- Metric Explorer.
+- Log Intelligence.
+- Log Dashboard.
+- Anomalies.
+- Log Sources.
+- Detection Rules.
+- Anomaly Detectors.
+- Baselines.
+- Saved Searches.
+- Collection Health.
+- Collectors.
+- Forwarders.
+- Monitoring Templates.
+- Event Quarantine.
+
+## PHASE 6 — Service Intelligence
+
+Implement and verify:
+
+- Service Dashboard.
+- Services.
+- Network Topology.
+
+Network Topology is a priority deliverable.
+
+## PHASE 7 — Governance
+
+Implement and verify:
+
+- Runbooks.
+- Problems.
+- Evidence Reports.
+- Audit Trail.
+- Classification Policies.
+- Evidence Retention.
+- Workspace Lifecycle.
+- Local Platform.
+
+## PHASE 8 — Cross-module workflows
+
+Connect the experiences:
+
+- Alert to incident.
+- Incident to investigation.
+- Investigation to logs.
+- Logs to asset.
+- Asset to topology.
+- Asset to metrics.
+- Flow to network investigation.
+- Service to dependencies.
+- Collector to collection health.
+- Evidence to audit.
+
+Preserve actual backend-supported workflows.
+
+## PHASE 9 — Performance and verification
+
+- Frontend performance.
+- Backend performance.
+- Table performance.
+- Graph performance.
+- Accessibility.
+- Security.
+- Responsive layouts.
+- Regression tests.
+
+# 15. ENGINEERING EXECUTION RULES
+
+For each implementation batch:
+
+1. Inspect existing implementation.
+2. Inspect relevant Go handlers.
+3. Inspect actual response structures.
+4. Define the page architecture.
+5. Identify reusable components.
+6. Implement.
+7. Run frontend checks.
+8. Run Go tests where relevant.
+9. Test the actual route.
+10. Inspect rendered screenshots.
+11. Correct defects.
+12. Update documentation.
+
+Never mark a task complete because the component compiles.
+
+A route is complete only when its actual functionality works.
+
+A visualization is complete only when it uses real backend data.
+
+A workflow is complete only when its actual actions work and authorization is respected.
+
+# 16. VERIFICATION REQUIREMENTS
+
+Run the available verification commands using the repository's documented toolchain.
+
+Frontend:
+
+- TypeScript checks.
+- Svelte diagnostics.
+- Production build.
+- Component tests.
+- Browser tests.
+
+Backend:
+
+- Go tests.
+- Go vet.
+- API contract validation.
+- Database migration validation.
+- Authorization tests.
+
+Visual testing:
+
+- 1280x800.
+- 1440x900.
+- 1600x1000.
+- 1920x1080.
+
+Inspect:
+
+- Navigation.
+- Typography.
+- Spacing.
+- Tables.
+- Charts.
+- Empty states.
+- Error states.
+- Overflow.
+- Responsive behavior.
+- Loading.
+- Permissions.
+
+Do not claim a test passed if it was not executed.
+
+If dependencies or toolchains are unavailable, record the exact blocker.
+
+# 17. DELIVERABLES
+
+Maintain these documents:
+
+docs/AETHER_ATLAS_MASTER_ENGINEERING_AUDIT.md
+
+docs/AETHER_ATLAS_DESIGN_SYSTEM.md
+
+docs/AETHER_ATLAS_PAGE_SPECIFICATIONS.md
+
+docs/AETHER_ATLAS_API_CAPABILITY_MATRIX.md
+
+docs/AETHER_ATLAS_IMPLEMENTATION_ROADMAP.md
+
+docs/AETHER_ATLAS_VERIFICATION_REPORT.md
+
+Update the existing task tracker rather than creating conflicting task systems.
+
+For every completed module, document:
+
+- Route.
+- Purpose.
+- Design.
+- Components.
+- Data sources.
+- API endpoints.
+- Backend changes.
+- Interactions.
+- Authorization.
+- Tests.
+- Remaining limitations.
+
+# 18. DEFINITION OF DONE
+
+AETHER ATLAS IS NOT COMPLETE JUST BECAUSE IT HAS 43 ROUTES.
+
+Each route must have:
+
+- A distinct operational purpose.
+- A dedicated information architecture.
+- Appropriate visualizations.
+- Appropriate data tables.
+- Real data integration.
+- Correct filters.
+- Functional interactions.
+- Proper loading states.
+- Proper error states.
+- Proper empty states.
+- Correct permissions.
+- Responsive behavior.
+- Verified functionality.
+
+The application must maintain:
+
+- One unified design system.
+- One consistent navigation architecture.
+- One coherent operational language.
+- One trustworthy data model.
+- Consistent backend contracts.
+
+# FINAL DIRECTIVE
+
+Your mission is to elevate the EXISTING AETHER ATLAS platform.
+
+Do not replace the architecture.
+
+Do not rewrite functioning Go systems.
+
+Do not introduce ClickHouse.
+
+Do not introduce AI features.
+
+Do not fabricate operational telemetry.
+
+Do not create fake dashboards.
+
+Do not stop after the first three pages.
+
+Do not confuse a registered route with a completed product feature.
+
+The Go backend is the operational source of truth.
+
+The Svelte frontend must present that truth through purpose-built, enterprise-quality interfaces.
+
+Make Aether Atlas feel like a serious on-premise enterprise NOC/SOC platform.
+
+Every page must be useful.
+
+Every chart must communicate something meaningful.
+
+Every table must support a real operational workflow.
+
+Every status must be truthful.
+
+Every interaction must work.
+
+Every implementation must be tested.
+
+**INSPECT → ARCHITECT → IMPLEMENT → TEST → VISUALLY VERIFY → DOCUMENT → CONTINUE.**
+
+Start with Phase 0. Do not skip discovery. Do not attempt an uncontrolled full-repository rewrite.
+
+Continue through the phases in verified batches until the entire application meets the definition of done.

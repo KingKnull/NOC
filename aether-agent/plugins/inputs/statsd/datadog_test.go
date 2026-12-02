@@ -1,0 +1,789 @@
+package statsd
+
+import (
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/require"
+
+	"github.com/influxdata/telegraf"
+	"github.com/influxdata/telegraf/metric"
+	"github.com/influxdata/telegraf/testutil"
+)
+
+func TestServiceCheckGather(t *testing.T) {
+	now := time.Now()
+	tests := []struct {
+		name     string
+		message  string
+		hostname string
+		expected []telegraf.Metric
+	}{
+		{
+			name:     "basic OK status",
+			message:  "_sc|my.service.check|0",
+			hostname: "default-hostname",
+			expected: []telegraf.Metric{
+				metric.New(
+					"statsd_service_check",
+					map[string]string{
+						"check_name": "my.service.check",
+						"source":     "default-hostname",
+					},
+					map[string]any{
+						"status":      int64(0),
+						"status_text": "ok",
+					},
+					now,
+				),
+			},
+		},
+		{
+			name:     "warning status",
+			message:  "_sc|jmxfetch-config.can_connect|1",
+			hostname: "default-hostname",
+			expected: []telegraf.Metric{
+				metric.New(
+					"statsd_service_check",
+					map[string]string{
+						"check_name": "jmxfetch-config.can_connect",
+						"source":     "default-hostname",
+					},
+					map[string]any{
+						"status":      int64(1),
+						"status_text": "warning",
+					},
+					now,
+				),
+			},
+		},
+		{
+			name:     "critical status",
+			message:  "_sc|disk.check|2",
+			hostname: "default-hostname",
+			expected: []telegraf.Metric{
+				metric.New(
+					"statsd_service_check",
+					map[string]string{
+						"check_name": "disk.check",
+						"source":     "default-hostname",
+					},
+					map[string]any{
+						"status":      int64(2),
+						"status_text": "critical",
+					},
+					now,
+				),
+			},
+		},
+		{
+			name:     "unknown status",
+			message:  "_sc|network.check|3",
+			hostname: "default-hostname",
+			expected: []telegraf.Metric{
+				metric.New(
+					"statsd_service_check",
+					map[string]string{
+						"check_name": "network.check",
+						"source":     "default-hostname",
+					},
+					map[string]any{
+						"status":      int64(3),
+						"status_text": "unknown",
+					},
+					now,
+				),
+			},
+		},
+		{
+			name:     "with message",
+			message:  "_sc|my.check|0|m:Service is healthy",
+			hostname: "default-hostname",
+			expected: []telegraf.Metric{
+				metric.New(
+					"statsd_service_check",
+					map[string]string{
+						"check_name": "my.check",
+						"source":     "default-hostname",
+					},
+					map[string]any{
+						"status":      int64(0),
+						"status_text": "ok",
+						"message":     "Service is healthy",
+					},
+					now,
+				),
+			},
+		},
+		{
+			name:     "with hostname override",
+			message:  "_sc|my.check|0|h:custom-host",
+			hostname: "default-hostname",
+			expected: []telegraf.Metric{
+				metric.New(
+					"statsd_service_check",
+					map[string]string{
+						"check_name": "my.check",
+						"source":     "custom-host",
+					},
+					map[string]any{
+						"status":      int64(0),
+						"status_text": "ok",
+					},
+					now,
+				),
+			},
+		},
+		{
+			name:     "with tags",
+			message:  "_sc|my.check|0|#env:prod,service:web",
+			hostname: "default-hostname",
+			expected: []telegraf.Metric{
+				metric.New(
+					"statsd_service_check",
+					map[string]string{
+						"check_name": "my.check",
+						"source":     "default-hostname",
+						"env":        "prod",
+						"service":    "web",
+					},
+					map[string]any{
+						"status":      int64(0),
+						"status_text": "ok",
+					},
+					now,
+				),
+			},
+		},
+		{
+			name:     "with all optional fields",
+			message:  "_sc|my.check|2|d:1234567890|h:myhost|#env:test,region:us-west|m:Connection failed",
+			hostname: "default-hostname",
+			expected: []telegraf.Metric{
+				metric.New(
+					"statsd_service_check",
+					map[string]string{
+						"check_name": "my.check",
+						"source":     "myhost",
+						"env":        "test",
+						"region":     "us-west",
+					},
+					map[string]any{
+						"status":      int64(2),
+						"status_text": "critical",
+						"message":     "Connection failed",
+					},
+					time.Unix(1234567890, 0),
+				),
+			},
+		},
+		{
+			name:     "with newline escape in message",
+			message:  "_sc|my.check|1|m:Line1\\nLine2",
+			hostname: "default-hostname",
+			expected: []telegraf.Metric{
+				metric.New(
+					"statsd_service_check",
+					map[string]string{
+						"check_name": "my.check",
+						"source":     "default-hostname",
+					},
+					map[string]any{
+						"status":      int64(1),
+						"status_text": "warning",
+						"message":     "Line1\nLine2",
+					},
+					now,
+				),
+			},
+		},
+		{
+			name:     "host tag in tags section",
+			message:  "_sc|my.check|0|#host:taghost",
+			hostname: "default-hostname",
+			expected: []telegraf.Metric{
+				metric.New(
+					"statsd_service_check",
+					map[string]string{
+						"check_name": "my.check",
+						"source":     "taghost",
+					},
+					map[string]any{
+						"status":      int64(0),
+						"status_text": "ok",
+					},
+					now,
+				),
+			},
+		},
+		{
+			name:     "with custom timestamp",
+			message:  "_sc|my.check|0|d:1234567890",
+			hostname: "default-hostname",
+			expected: []telegraf.Metric{
+				metric.New(
+					"statsd_service_check",
+					map[string]string{
+						"check_name": "my.check",
+						"source":     "default-hostname",
+					},
+					map[string]any{
+						"status":      int64(0),
+						"status_text": "ok",
+					},
+					time.Unix(1234567890, 0),
+				),
+			},
+		},
+		{
+			name:     "without default hostname",
+			message:  "_sc|my.check|0",
+			hostname: "",
+			expected: []telegraf.Metric{
+				metric.New(
+					"statsd_service_check",
+					map[string]string{
+						"check_name": "my.check",
+					},
+					map[string]any{
+						"status":      int64(0),
+						"status_text": "ok",
+					},
+					now,
+				),
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var acc testutil.Accumulator
+			s := newTestStatsd()
+			require.NoError(t, s.Start(&acc))
+			defer s.Stop()
+
+			require.NoError(t, s.parseServiceCheckMessage(now, tt.message, tt.hostname))
+			testutil.RequireMetricsEqual(t, tt.expected, acc.GetTelegrafMetrics())
+		})
+	}
+}
+
+func TestServiceCheckError(t *testing.T) {
+	tests := []struct {
+		name    string
+		message string
+	}{
+		{
+			name:    "missing parts",
+			message: "_sc|my.check",
+		},
+		{
+			name:    "empty check name",
+			message: "_sc||0",
+		},
+		{
+			name:    "invalid status",
+			message: "_sc|my.check|abc",
+		},
+		{
+			name:    "status out of range",
+			message: "_sc|my.check|4",
+		},
+		{
+			name:    "negative status",
+			message: "_sc|my.check|-1",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var acc testutil.Accumulator
+			s := newTestStatsd()
+			require.NoError(t, s.Start(&acc))
+			defer s.Stop()
+
+			require.Error(t, s.parseServiceCheckMessage(time.Now(), tt.message, "default-hostname"))
+		})
+	}
+}
+
+func TestEventGather(t *testing.T) {
+	now := time.Now()
+	type expected struct {
+		title  string
+		tags   map[string]string
+		fields map[string]any
+	}
+	tests := []struct {
+		name     string
+		message  string
+		hostname string
+		now      time.Time
+		err      bool
+		expected expected
+	}{{
+		name:     "basic",
+		message:  "_e{10,9}:test title|test text",
+		hostname: "default-hostname",
+		now:      now,
+		err:      false,
+		expected: expected{
+			title: "test title",
+			tags:  map[string]string{"source": "default-hostname"},
+			fields: map[string]any{
+				"priority":   priorityNormal,
+				"alert_type": "info",
+				"text":       "test text",
+			},
+		},
+	},
+		{
+			name:     "escape some stuff",
+			message:  "_e{10,24}:test title|test\\line1\\nline2\\nline3",
+			hostname: "default-hostname",
+			now:      now.Add(1),
+			err:      false,
+			expected: expected{
+				title: "test title",
+				tags:  map[string]string{"source": "default-hostname"},
+				fields: map[string]any{
+					"priority":   priorityNormal,
+					"alert_type": "info",
+					"text":       "test\\line1\nline2\nline3",
+				},
+			},
+		},
+		{
+			name:     "custom time",
+			message:  "_e{10,9}:test title|test text|d:21",
+			hostname: "default-hostname",
+			now:      now.Add(2),
+			err:      false,
+			expected: expected{
+				title: "test title",
+				tags:  map[string]string{"source": "default-hostname"},
+				fields: map[string]any{
+					"priority":   priorityNormal,
+					"alert_type": "info",
+					"text":       "test text",
+					"ts":         int64(21),
+				},
+			},
+		},
+	}
+	acc := &testutil.Accumulator{}
+	s := newTestStatsd()
+	require.NoError(t, s.Start(acc))
+	defer s.Stop()
+
+	for i := range tests {
+		t.Run(tests[i].name, func(t *testing.T) {
+			err := s.parseEventMessage(tests[i].now, tests[i].message, tests[i].hostname)
+			if tests[i].err {
+				require.Error(t, err)
+			} else {
+				require.NoError(t, err)
+			}
+			require.Equal(t, uint64(i+1), acc.NMetrics())
+
+			require.NoError(t, err)
+			require.Equal(t, tests[i].expected.title, acc.Metrics[i].Measurement)
+			require.Equal(t, tests[i].expected.tags, acc.Metrics[i].Tags)
+			require.Equal(t, tests[i].expected.fields, acc.Metrics[i].Fields)
+		})
+	}
+}
+
+// These tests adapted from tests in
+// https://github.com/DataDog/datadog-agent/blob/master/pkg/dogstatsd/parser_test.go
+// to ensure compatibility with the datadog-agent parser
+
+func TestEvents(t *testing.T) {
+	now := time.Now()
+	type args struct {
+		now      time.Time
+		message  string
+		hostname string
+	}
+	type expected struct {
+		title          string
+		text           any
+		now            time.Time
+		ts             any
+		priority       string
+		source         string
+		alertType      any
+		aggregationKey string
+		sourceTypeName any
+		checkTags      map[string]string
+	}
+
+	tests := []struct {
+		name     string
+		args     args
+		expected expected
+	}{
+		{
+			name: "event minimal",
+			args: args{
+				now:      now,
+				message:  "_e{10,9}:test title|test text",
+				hostname: "default-hostname",
+			},
+			expected: expected{
+				title:          "test title",
+				text:           "test text",
+				now:            now,
+				priority:       priorityNormal,
+				source:         "default-hostname",
+				alertType:      eventInfo,
+				aggregationKey: "",
+			},
+		},
+		{
+			name: "event multilines text",
+			args: args{
+				now:      now.Add(1),
+				message:  "_e{10,24}:test title|test\\line1\\nline2\\nline3",
+				hostname: "default-hostname",
+			},
+			expected: expected{
+				title:          "test title",
+				text:           "test\\line1\nline2\nline3",
+				now:            now.Add(1),
+				priority:       priorityNormal,
+				source:         "default-hostname",
+				alertType:      eventInfo,
+				aggregationKey: "",
+			},
+		},
+		{
+			name: "event pipe in title",
+			args: args{
+				now:      now.Add(2),
+				message:  "_e{10,24}:test|title|test\\line1\\nline2\\nline3",
+				hostname: "default-hostname",
+			},
+			expected: expected{
+				title:          "test|title",
+				text:           "test\\line1\nline2\nline3",
+				now:            now.Add(2),
+				priority:       priorityNormal,
+				source:         "default-hostname",
+				alertType:      eventInfo,
+				aggregationKey: "",
+			},
+		},
+		{
+			name: "event metadata timestamp",
+			args: args{
+				now:      now.Add(3),
+				message:  "_e{10,9}:test title|test text|d:21",
+				hostname: "default-hostname",
+			},
+			expected: expected{
+				title:          "test title",
+				text:           "test text",
+				now:            now.Add(3),
+				priority:       priorityNormal,
+				source:         "default-hostname",
+				alertType:      eventInfo,
+				aggregationKey: "",
+				ts:             int64(21),
+			},
+		},
+		{
+			name: "event metadata priority",
+			args: args{
+				now:      now.Add(4),
+				message:  "_e{10,9}:test title|test text|p:low",
+				hostname: "default-hostname",
+			},
+			expected: expected{
+				title:     "test title",
+				text:      "test text",
+				now:       now.Add(4),
+				priority:  priorityLow,
+				source:    "default-hostname",
+				alertType: eventInfo,
+			},
+		},
+		{
+			name: "event metadata hostname",
+			args: args{
+				now:      now.Add(5),
+				message:  "_e{10,9}:test title|test text|h:localhost",
+				hostname: "default-hostname",
+			},
+			expected: expected{
+				title:     "test title",
+				text:      "test text",
+				now:       now.Add(5),
+				priority:  priorityNormal,
+				source:    "localhost",
+				alertType: eventInfo,
+			},
+		},
+		{
+			name: "event metadata hostname in tag",
+			args: args{
+				now:      now.Add(6),
+				message:  "_e{10,9}:test title|test text|#host:localhost",
+				hostname: "default-hostname",
+			},
+			expected: expected{
+				title:     "test title",
+				text:      "test text",
+				now:       now.Add(6),
+				priority:  priorityNormal,
+				source:    "localhost",
+				alertType: eventInfo,
+			},
+		},
+		{
+			name: "event metadata empty host tag",
+			args: args{
+				now:      now.Add(7),
+				message:  "_e{10,9}:test title|test text|#host:,other:tag",
+				hostname: "default-hostname",
+			},
+			expected: expected{
+				title:     "test title",
+				text:      "test text",
+				now:       now.Add(7),
+				priority:  priorityNormal,
+				source:    "true",
+				alertType: eventInfo,
+				checkTags: map[string]string{"other": "tag", "source": "true"},
+			},
+		},
+		{
+			name: "event metadata alert type",
+			args: args{
+				now:      now.Add(8),
+				message:  "_e{10,9}:test title|test text|t:warning",
+				hostname: "default-hostname",
+			},
+			expected: expected{
+				title:     "test title",
+				text:      "test text",
+				now:       now.Add(8),
+				priority:  priorityNormal,
+				source:    "default-hostname",
+				alertType: eventWarning,
+			},
+		},
+		{
+			name: "event metadata aggregation key",
+			args: args{
+				now:      now.Add(9),
+				message:  "_e{10,9}:test title|test text|k:some aggregation key",
+				hostname: "default-hostname",
+			},
+			expected: expected{
+				title:          "test title",
+				text:           "test text",
+				now:            now.Add(9),
+				priority:       priorityNormal,
+				source:         "default-hostname",
+				alertType:      eventInfo,
+				aggregationKey: "some aggregation key",
+			},
+		},
+		{
+			name: "event metadata aggregation key",
+			args: args{
+				now:      now.Add(10),
+				message:  "_e{10,9}:test title|test text|k:some aggregation key",
+				hostname: "default-hostname",
+			},
+			expected: expected{
+				title:          "test title",
+				text:           "test text",
+				now:            now.Add(10),
+				priority:       priorityNormal,
+				source:         "default-hostname",
+				alertType:      eventInfo,
+				aggregationKey: "some aggregation key",
+			},
+		},
+		{
+			name: "event metadata source type",
+			args: args{
+				now:      now.Add(11),
+				message:  "_e{10,9}:test title|test text|s:this is the source",
+				hostname: "default-hostname",
+			},
+			expected: expected{
+				title:          "test title",
+				text:           "test text",
+				now:            now.Add(11),
+				priority:       priorityNormal,
+				source:         "default-hostname",
+				sourceTypeName: "this is the source",
+				alertType:      eventInfo,
+			},
+		},
+		{
+			name: "event metadata source type",
+			args: args{
+				now:      now.Add(11),
+				message:  "_e{10,9}:test title|test text|s:this is the source",
+				hostname: "default-hostname",
+			},
+			expected: expected{
+				title:          "test title",
+				text:           "test text",
+				now:            now.Add(11),
+				priority:       priorityNormal,
+				source:         "default-hostname",
+				sourceTypeName: "this is the source",
+				alertType:      eventInfo,
+			},
+		},
+		{
+			name: "event metadata source tags",
+			args: args{
+				now:      now.Add(11),
+				message:  "_e{10,9}:test title|test text|#tag1,tag2:test",
+				hostname: "default-hostname",
+			},
+			expected: expected{
+				title:     "test title",
+				text:      "test text",
+				now:       now.Add(11),
+				priority:  priorityNormal,
+				source:    "default-hostname",
+				alertType: eventInfo,
+				checkTags: map[string]string{"tag1": "true", "tag2": "test", "source": "default-hostname"},
+			},
+		},
+		{
+			name: "event metadata multiple",
+			args: args{
+				now:      now.Add(11),
+				message:  "_e{10,9}:test title|test text|t:warning|d:12345|p:low|h:some.host|k:aggKey|s:source test|#tag1,tag2:test",
+				hostname: "default-hostname",
+			},
+			expected: expected{
+				title:          "test title",
+				text:           "test text",
+				now:            now.Add(11),
+				priority:       priorityLow,
+				source:         "some.host",
+				ts:             int64(12345),
+				alertType:      eventWarning,
+				aggregationKey: "aggKey",
+				sourceTypeName: "source test",
+				checkTags:      map[string]string{"aggregation_key": "aggKey", "tag1": "true", "tag2": "test", "source": "some.host"},
+			},
+		},
+	}
+	s := newTestStatsd()
+	acc := &testutil.Accumulator{}
+	require.NoError(t, s.Start(acc))
+	defer s.Stop()
+	for i := range tests {
+		t.Run(tests[i].name, func(t *testing.T) {
+			acc.ClearMetrics()
+			err := s.parseEventMessage(tests[i].args.now, tests[i].args.message, tests[i].args.hostname)
+			require.NoError(t, err)
+			m := acc.Metrics[0]
+			require.Equal(t, tests[i].expected.title, m.Measurement)
+			require.Equal(t, tests[i].expected.text, m.Fields["text"])
+			require.Equal(t, tests[i].expected.now, m.Time)
+			require.Equal(t, tests[i].expected.ts, m.Fields["ts"])
+			require.Equal(t, tests[i].expected.priority, m.Fields["priority"])
+			require.Equal(t, tests[i].expected.source, m.Tags["source"])
+			require.Equal(t, tests[i].expected.alertType, m.Fields["alert_type"])
+			require.Equal(t, tests[i].expected.aggregationKey, m.Tags["aggregation_key"])
+			require.Equal(t, tests[i].expected.sourceTypeName, m.Fields["source_type_name"])
+			if tests[i].expected.checkTags != nil {
+				require.Equal(t, tests[i].expected.checkTags, m.Tags)
+			}
+		})
+	}
+}
+
+func TestEventError(t *testing.T) {
+	now := time.Now()
+	s := newTestStatsd()
+	acc := &testutil.Accumulator{}
+	require.NoError(t, s.Start(acc))
+	defer s.Stop()
+
+	// missing length header
+	err := s.parseEventMessage(now, "_e:title|text", "default-hostname")
+	require.Error(t, err)
+
+	// greater length than packet
+	err = s.parseEventMessage(now, "_e{10,10}:title|text", "default-hostname")
+	require.Error(t, err)
+
+	// zero length
+	err = s.parseEventMessage(now, "_e{0,0}:a|a", "default-hostname")
+	require.Error(t, err)
+
+	// missing title or text length
+	err = s.parseEventMessage(now, "_e{5555:title|text", "default-hostname")
+	require.Error(t, err)
+
+	// missing wrong len format
+	err = s.parseEventMessage(now, "_e{a,1}:title|text", "default-hostname")
+	require.Error(t, err)
+
+	err = s.parseEventMessage(now, "_e{1,a}:title|text", "default-hostname")
+	require.Error(t, err)
+
+	// missing title or text length
+	err = s.parseEventMessage(now, "_e{5,}:title|text", "default-hostname")
+	require.Error(t, err)
+
+	err = s.parseEventMessage(now, "_e{100,:title|text", "default-hostname")
+	require.Error(t, err)
+
+	err = s.parseEventMessage(now, "_e,100:title|text", "default-hostname")
+	require.Error(t, err)
+
+	err = s.parseEventMessage(now, "_e{,4}:title|text", "default-hostname")
+	require.Error(t, err)
+
+	err = s.parseEventMessage(now, "_e{}:title|text", "default-hostname")
+	require.Error(t, err)
+
+	err = s.parseEventMessage(now, "_e{,}:title|text", "default-hostname")
+	require.Error(t, err)
+
+	err = s.parseEventMessage(now, "_e{-5,5}:title|text", "default-hostname")
+	require.Error(t, err)
+
+	err = s.parseEventMessage(now, "_e{0,-5}:title|text", "default-hostname")
+	require.Error(t, err)
+
+	// not enough information
+	err = s.parseEventMessage(now, "_e|text", "default-hostname")
+	require.Error(t, err)
+
+	err = s.parseEventMessage(now, "_e:|text", "default-hostname")
+	require.Error(t, err)
+
+	// invalid timestamp
+	err = s.parseEventMessage(now, "_e{5,4}:title|text|d:abc", "default-hostname")
+	require.NoError(t, err)
+
+	// invalid priority
+	err = s.parseEventMessage(now, "_e{5,4}:title|text|p:urgent", "default-hostname")
+	require.NoError(t, err)
+
+	// invalid priority
+	err = s.parseEventMessage(now, "_e{5,4}:title|text|p:urgent", "default-hostname")
+	require.NoError(t, err)
+
+	// invalid alert type
+	err = s.parseEventMessage(now, "_e{5,4}:title|text|t:test", "default-hostname")
+	require.NoError(t, err)
+
+	// unknown metadata
+	err = s.parseEventMessage(now, "_e{5,4}:title|text|x:1234", "default-hostname")
+	require.Error(t, err)
+}

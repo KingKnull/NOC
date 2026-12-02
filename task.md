@@ -1,5 +1,104 @@
 # AETHER ATLAS — project task status
 
+## DB-AUD-002 — bounded paging and schema046 — 2 December 2026
+
+| Field | Current outcome |
+| --- | --- |
+| Implementation | `IMPLEMENTED` for64-row SQL pages/targeted routing/escalation/dispatch/acknowledgement paths and045/046 indexes/projection. JSON remains authority; actual clock/claim/callback/recovery fences retained. |
+| Verification | `PARTIAL` overall: earlier source-bound178 SQL/race events/zero fail/skip, measured runtime/RLS plans and21-sample controlled before/after scopes pass. Final guard-only owner-SQL preservation/upgrade/replay checks pass. Current-source Go requalification fails concurrent collector test compilation; no test pass is inferred. Recovered broader output has3113 passes/106 skips/no fails but unknown runner/vet exits and no source snapshot. |
+| Qualification | `UNQUALIFIED` for enterprise capacity, active/sustained/fleet load, online migration, coordinated046 restore and production. |
+| Blocker | Concurrent backend test compilation blocks current Go confirmation; safe SQL analysis/documentation continues. No production or operating service prerequisite is used as a test substitute. |
+| Evidence | [Report](docs/reports/DATABASE_PAGING_BOUNDS.md), [plan](docs/plans/DATABASE-PAGING-BOUNDS.md), ADR055; `artifacts/verification/database-paging-20261202/`.10000 terminal-history synthetic p50 changes428.189406→0.788461ms and mean allocated bytes205465397→40513; not enterprise capacity. All owned SQL clusters stopped/removed. No operating migration, service, credential, source, queue or checkpoint action. |
+| Next action | Complete current-source Go qualification, then actual log-worker due-time plans (DB-AUD-005); full six-phase mandate stays active.046 physical backfill/validation/index scans need verified backup/WAL/disk/lock planning before approved live execution. |
+
+## AGENT-FORK-001 — Telegraf fork audit and Linux foundation — 2 December2026
+
+| Field | Current outcome |
+| --- | --- |
+| Implementation | `IN_PROGRESS` for the complete seven-stage user mandate. Stage1 audit/source-package-dependency inventories and six Stage2 designs are written. Additive Linux foundation is `IMPLEMENTED`: native CLI, one Telegraf runtime, exact-byte parse validation, persistent producer UUID, private state, kernel runtime lease and honest local health/counters. Existing engine/plugins/module/licenses and all6,557 imported files are unchanged. |
+| Verification | `PARTIAL` overall. Full archive comparison matches all6,554 files of public upstream commit a88640e356fc1e35a10f63eb30f4a3a108a113b8, plus3 pre-existing READMEs. New-code21 top-level/34 test-subtest events and race checks pass with no skips; selected original/core/CLI scope648 pass events with18 explicit unbounded-disk-buffer capacity skips. Default Linux full-registration binary and two-run native process/duplicate/TERM/restart checks pass. Supported upstream `make vet` passes; raw default vet reports its existing generated-parser warnings. Whole-module short tests reached104 passing packages before the declared time limit; full compatibility is unfinished. Exact final artifact/check identities are in the linked evidence. |
+| Qualification | `UNQUALIFIED` for central authenticated telemetry/agent health, offline delivery guarantees, actual devices, management/config/updates, Debian/systemd, Windows, fleet, capacity and production. Local producer identity is not a central agent enrollment. |
+| Blocker | `NONE` for further safe development. Standalone fork ancestry/release trust, all-plugin finished test coverage and secure existing-protocol delivery remain open prerequisites; no missing central service is assumed from old documentation. |
+| Evidence | [Audit](aether-agent/docs/aether/FORK_AUDIT.md), [full plan and fourteen acceptance gates](docs/plans/AETHER-AGENT-FORK.md), [verification/every command outcome](aether-agent/docs/aether/VERIFICATION.md), [changed files](aether-agent/docs/aether/CHANGED_FILES.md), [ADR054](docs/ARCHITECTURE_DECISIONS.md#adr-054--additive-telegraf-based-aether-agent-with-central-authority). Both supplied specifications are retained verbatim. Full binary lives under ignored `aether-agent/build/aether/`; parent Git identity is not used as fork provenance. No database/API migration, live service/credential/configuration or production operation by this increment. Concurrent unrelated work is preserved. |
+| Next action | Continue Stage4: implement a narrow authenticated adapter/hook for the existing Telegraf JSON ingress with exact204 acknowledgement, redirect/proxy/response limits, measured acknowledgement clock and bounded backoff; prove disposable TLS/backend/WAL outage and restart behavior using existing storage/repair authority. Then execute the remaining stages in order. Do not repeat the completed audit/design or mark the full agent complete. |
+
+## UI-015 — Phase 2 global design system and shell — 2 December 2026
+
+| Field | Current outcome |
+| --- | --- |
+| Implementation | `IMPLEMENTED` for Phase 2 token/font/theme and shared shell. Extracted runes navigation/toolbar, local icons and notice/read primitives; 232/64/56 geometry, independent scrolling, 24px titles, all 43 IDs/alias, validated per-user preferences, native mobile/finder dialogs, actual workspace/session/environment context and truthful manual snapshot/outbox counts. Full directive remains `IN_PROGRESS`. |
+| Verification | `PASSED` for declared compiler/frontend/unit/build/fixture-browser/visual scope: 24 runes components, zero diagnostics, 61 unit cases, 129 Chromium cases, zero skips/flakes. Automated covered WCAG 2.0/2.1/2.2 AA-tag checks; eight desktop dark/light captures and mobile/finder reviewed. Initial accessible-name/hidden-content and mobile-overlap failures retained and corrected. |
+| Qualification | `UNQUALIFIED` for installed identity/RLS/stores, complete route features, comprehensive accessibility/performance/streams and production. |
+| Blocker | `NONE` for next authorized source batch. Live qualification was not commissioned. |
+| Evidence | [Verification](docs/AETHER_ATLAS_VERIFICATION_REPORT.md#phase-2-verification), [plan](docs/plans/AETHER-ATLAS-PHASE2-SHELL.md), [source identities/checks/captures/summary](artifacts/verification/svelte-shell-20261202/summary.json). No backend/dependency/schema/storage/credential/service change by this batch. Concurrent database/collector work preserved. |
+| Next action | Phase 3 Command Center and Operations Wallboard: consume actual nested command-center `groups`/`estate`, retain exact totals/limits/scope, separate health/coverage/collector/ingestion dimensions, preserve aggregate unavailability and implement verified refresh/fullscreen. Then remaining phases/routes. |
+
+## UI-015 — Phase 1 Svelte 5 runes migration — 2 December 2026
+
+| Field | Current outcome |
+| --- | --- |
+| Implementation | `IMPLEMENTED` for Phase 1 source migration in six verified batches of three: all 18 compatibility components migrated, existing runes topology retained, 19/19 active components now use runes. Normal check/build enforces the compiler/syntax gate. Asset relationships and incident coordination now follow the actual Go shapes, bounded cursors and explicit malformed/foreign/stale errors; superseded detail reads and late drawer mutation replies are discarded. Full 43-route feature/installed acceptance remains `IN_PROGRESS`. |
+| Verification | `PASSED` for the declared frontend/compiler/unit/build/fixture-browser scope: 19 runes components, zero compatibility syntax/compiler warnings/Svelte diagnostics, 8 unit-test files, production build and all 114 Chromium cases with zero skips/flakes. Eight final asset/incident captures reviewed at all four required desktop sizes. Scoped Go: 17 memory/HTTP contracts and platform vet pass; 1 live-pgx skip. The eight detector proxy/clone regression failures are retained and corrected, with final full reruns passing. |
+| Qualification | `UNQUALIFIED` for installed identity/RLS, real PostgreSQL/VictoriaMetrics/VictoriaLogs operation, comprehensive 43-route/accessibility/performance/stream acceptance and production. |
+| Blocker | `NONE` for the next authorized Phase 2 source batch. `NOC_TEST_ADMIN_URL` is absent for the skipped live-pgx test. Full installed qualification was not commissioned. |
+| Evidence | [Current verification](docs/AETHER_ATLAS_VERIFICATION_REPORT.md#phase-1-verification), [roadmap](docs/AETHER_ATLAS_IMPLEMENTATION_ROADMAP.md), [summary/source identities](artifacts/verification/svelte-runes-20261202/summary.json), `frontend/scripts/check-svelte-runes.mjs`, `frontend/src-svelte/operational-details.ts`, final browser JSON and compiler inventory in the same evidence directory. The complete retained `audit ui ux` directive has 34,787 characters and a recorded SHA-256. No backend/dependency/schema/storage/service change by this frontend increment; concurrent work is preserved. |
+| Next action | Execute Phase 2 shared token/shell consolidation: centralize active palette/type/spacing and fix sidebar containment/collapse, the 24px title scale and truthful status semantics; verify navigation/focus/mobile/four desktop sizes. The newer directive authorizes continued phases and supersedes the older queued audit-only stop. Keep the full goal active. |
+
+## DB-AUDIT-001 — Phase2 runtime-domain repair — 2 December2026
+
+| Field | Current outcome |
+| --- | --- |
+| Implementation | `IN_PROGRESS` for the full six-phase mandate. DB-AUD-001/013/014 source repair `IMPLEMENTED`: additive044 enables/forces RLS on13 existing domains, supplies operation-specific runtime grants, checks17-family-table capabilities at readiness and repairs reproduced Zeek enrolled-key substitution. No historical migration altered. |
+| Verification | `PASSED` for the declared increment: actual pre-fix failures retained; final PG17.12 race scope185 test/subtest passes/zero fails/skips,117 drift cases, populated043→044 upgrade/full replay with all96 tables' retained rows unchanged, existing pool/ledger/recovery-guard regressions. Full backend vet exit0; tests3112 passes/0 fails/97 declared skips. All owned clusters removed and final source hashes agree. Full audit verification remains `PARTIAL`. |
+| Qualification | `UNQUALIFIED` for exhaustive SQL-backed HTTP/worker/producer integration, enterprise capacity, current044 coordinated restore, production and live rollout. |
+| Blocker | `NONE` for the next controlled query slice. DB-AUD-002 SQL pager All/sort remains unbounded; migration deployment needs its separate authorized backup/lock window. |
+| Evidence | [Repair/evidence scope](docs/reports/DATABASE_RUNTIME_DOMAIN_REPAIR.md), [ADR053](docs/ARCHITECTURE_DECISIONS.md#adr-053--complete-existing-domain-runtime-grants-and-rls), [plan](docs/plans/DATABASE-AUDIT-RUNTIME-INTEGRATION.md); `artifacts/verification/database-domain-runtime-20261202/` retains failed and passing source-bound runs. Phase1 baseline remains frozen043. |
+| Next action | Measure the current SQL pager at increasing retained notice counts, then implement and verify bounded due/lease selection preserving priority/routing/idempotency and ambiguous-outcome semantics. Continue remaining PG/VM/VL/lifecycle/recovery/capacity phases; do not mark the full goal complete. |
+
+## DB-AUDIT-001 — Phase 1 database baseline — 2 December 2026
+
+| Field | Current outcome |
+| --- | --- |
+| Implementation | `IN_PROGRESS` for the full attached six-phase audit; Phase1 baseline `IMPLEMENTED`. Architecture/ownership/isolation/pool/query/security/recovery findings, all96 tables and all43 migrations are recorded before any application change. |
+| Verification | `PASSED` for fresh isolated PG17.12 migration apply/replay with retained baseline kind, catalog census, core SQL RLS and actual pgx pooled isolation;9 test/subtest pass events plus package pass, zero fail/skip.467 source hashes match. Owned cluster removed. Broader verification `PARTIAL`; load/current-schema recovery/VM-VL failure matrix NOT_RUN. |
+| Qualification | `UNQUALIFIED` for enterprise capacity, exhaustive isolation, current-schema coordinated recovery and production. |
+| Blocker | `NONE` for the next verified repair.13 newer domain tables lack runtime grants and RLS; source existence/memory tests do not establish integration. |
+| Evidence | [Audit](docs/reports/DATABASE_AUDIT.md), [full schema/migration inventory](docs/reports/DATABASE_SCHEMA_INVENTORY.md), [ownership](docs/architecture/DATA_OWNERSHIP_MATRIX.md), [performance baseline](docs/reports/DATABASE_PERFORMANCE_BASELINE.md); `artifacts/verification/database-audit-20261202/summary.json` and467 unchanged source identities at revision `ee5e0c2c5fa25078df38faa1cf6651da5f398f91`. |
+| Next action | Phase2: reproduce restricted-role13-table failures, then additive RLS plus least-privilege grants and actual SQL/pgx/replay/recovery-compatibility regressions. Preserve all historical migrations and unrelated work. Full six-phase objective remains active. |
+
+## UI-015 — Phase 0 audit and topology graph parity — 2 December 2026
+
+| Field | Current outcome |
+| --- | --- |
+| Implementation | `IMPLEMENTED` for the bounded Phase 0 and topology parity increment. The current checkout was re-inspected and documented in the six required Aether Atlas reports. The active topology route now uses the existing authorized `/topology/graph` response through `frontend/src-svelte/TopologyGraph.svelte`, including bounded cursor paging, filters, node/link selection, revision/expiry/provenance and explicit limitations. The previous asset-service relationship table is no longer the primary topology experience. |
+| Verification | `PASSED` for frontend source scope: Node 24 `svelte-check` reports zero diagnostics, seven frontend unit suites pass with zero skips, Vite production build passes, and `git diff --check` passes. Existing topology live tests were inspected but not executed because `go` is unavailable on `PATH`. Browser/installed/production acceptance was not run. |
+| Qualification | `UNQUALIFIED` for populated operational data, live identity/RLS, PostgreSQL/VictoriaMetrics/VictoriaLogs, browser visual review, stream reconnect and production. |
+| Blocker | `NONE` for this source increment. Go verification is an environment prerequisite, not a code blocker. Remaining route parity and qualification work stays active. |
+| Evidence | [master audit](docs/AETHER_ATLAS_MASTER_ENGINEERING_AUDIT.md), [design system](docs/AETHER_ATLAS_DESIGN_SYSTEM.md), [page specifications](docs/AETHER_ATLAS_PAGE_SPECIFICATIONS.md), [API matrix](docs/AETHER_ATLAS_API_CAPABILITY_MATRIX.md), [roadmap](docs/AETHER_ATLAS_IMPLEMENTATION_ROADMAP.md), [verification report](docs/AETHER_ATLAS_VERIFICATION_REPORT.md), `frontend/src-svelte/TopologyGraph.svelte`, `frontend/tests/svelte-console.test.mjs`, `backend/internal/platform/topology_graph.go`, `api/openapi.json`. |
+| Next action | Continue the authorized roadmap in bounded batches: finish source-backed route/action parity and the shared design-system/shell consolidation, then run installed representative-data and browser acceptance with the documented toolchains. Preserve the rollback archive and all current backend/storage boundaries. |
+
+## LOCAL-OPS-004 — missing-input diagnosis — 2 December 2026
+
+| Field | Current outcome |
+| --- | --- |
+| Implementation | `IMPLEMENTED` for diagnosis only; restoration is unfinished. The installed profile has one empty test-file monitor, disabled journald and none of the retired 29 real file monitors. No runtime/permission/service/checkpoint change. |
+| Verification | `PASSED` for actual installed service/native btool/probe/UF-metric inspection, retained input comparison and bounded authenticated API/TLS checks. API ready, source enabled and search backend available; source-only last-hour search returns zero events. A restart occurred after the historical copy; missing inputs remain. No injected event or original read. |
+| Qualification | `UNQUALIFIED` for restored delivery, capture parity/continuity and production. |
+| Blocker | Real input migration remains incomplete. Verify intended `splunkfwd` file/journal access and initial capture/backfill boundary; private application files still require the documented bounded handoff. |
+| Evidence | [Installed diagnosis](docs/reports/SPLUNK-FORWARDER-CUTOVER-20261121.md#missing-input-diagnosis--2-december-2026), [current runbook](deployment/splunk-forwarder/README.md), `artifacts/verification/installed-splunk-config-20261121/diagnosis-20261202/read-only-observation.json`. Source revision `ee5e0c2c5fa25078df38faa1cf6651da5f398f91`; unrelated changes preserved. |
+| Next action | Migrate the authorized explicit real inputs into system-local with access and capture-boundary checks, activate and prove exact search/original delivery. Do not restore the deleted runtime or reset retained state. The broader database audit remains unfinished. |
+
+## LOCAL-OPS-004 — requested system-local placement — 21 November 2026
+
+| Field | Current outcome |
+| --- | --- |
+| Implementation | `IMPLEMENTED` — copied `inputs.conf`, `outputs.conf`, `ca.pem` and `client-combined.pem` into the explicitly requested `/opt/splunkforwarder/etc/system/local`; merged only the Atlas CA setting into the existing instance `server.conf` and updated the output client path. Earlier app-local source files are unchanged and remain lower precedence. No service restart. |
+| Verification | `PASSED` for file/configuration scope: five-file read-back/hash/owner/mode checks; actual service-account native btool check and effective input/output/server reads; effective CA/client paths match system-local. All unrelated server settings are preserved. Files are `splunkfwd:splunkfwd` 0600. Service remained active at PID 646887 before/after this operation; no delivery test. Scoped merge-preservation checks and Python compilation pass. |
+| Qualification | `UNQUALIFIED` for activated delivery, collection parity/continuity and production. Journal remains disabled; only the existing commissioning-file input scope was copied. |
+| Blocker | `NONE` for requested placement. Loading the copied configuration and commissioning real collection remain operating next steps. |
+| Evidence | [Current runbook](deployment/splunk-forwarder/README.md), [placement report](docs/reports/SPLUNK-FORWARDER-CUTOVER-20261121.md#requested-system-local-placement--21-november-2026), `artifacts/verification/installed-splunk-config-20261121/system-local/summary.json`. Root-private pre-change backup/diagnostics: `/var/backups/aether-atlas/splunk-system-local-20261121T021221Z`. Source app was already service-owned and service PID differed from the older snapshot at preflight; neither change was initiated by this placement operation. No credential is included in scripts or evidence. |
+| Next action | Restart the installed service at the operator's chosen time to load the system-local files, verify exact labelled delivery/original, then commission journal scope and separately decide private API/custody handoff. Future edits must target system-local, not the lower-precedence app. |
+
 ## LOCAL-OPS-004 — old-runtime removal and installed app copy — 21 November 2026
 
 | Field | Current outcome |
@@ -111,12 +210,12 @@
 
 | Field | Current outcome |
 | --- | --- |
-| Implementation | `IN_PROGRESS` — production Vite entrypoint, authentication bootstrap, workspace scope, grouped navigation for all audit destinations, command-center operational summary, queue-first collection views, log search, source-backed Log Intelligence workspaces, bulk alert triage, incident coordination, asset inventory/dependency workspace, response operations, service intelligence, relationship topology, command-center wallboard projection, investigation drawer, and responsive tokens are implemented in `frontend/src-svelte/`. P0 workspace reads cover approved collector telemetry, metric exploration, flow exporter evidence, Zeek/Suricata sensor evidence, alert/incident investigation context, incident command evidence, asset service relationships, response records, service components, asset-service links and command-center attention. Loading, failed, successful-empty and unknown states remain explicit. The old React console and harness are preserved as `frontend/archive/react-console-legacy.tar.gz` and are no longer served. |
-| Verification | `PARTIAL` for the full migration; the current handover/maintenance continuation passes TypeScript module checking, all 48 frontend unit/component tests, production build, all 81 current Chromium cases and seven relevant existing backend handler tests, zero skips. Earlier paging/on-call contract evidence remains in its report. See [handover/maintenance verification](docs/reports/SVELTE-HANDOVER-MAINTENANCE-20261121.md); unported routes/actions and installed acceptance remain open. |
+| Implementation | `IMPLEMENTED` — the production Vite entrypoint, authentication bootstrap, workspace scope, grouped navigation, command center, queue-first records, P0/P1/P2 source-backed workspaces, versioned response controls, log explorer/rules/detectors, handover/maintenance, paging/on-call and all remaining dashboard/governance destinations are served from `frontend/src-svelte/`. The maturity workspace maps the formerly generic destinations to their existing scoped API reads with route-specific evidence, search and empty/error/unknown states. The React console and harness remain only as the non-served rollback archive `frontend/archive/react-console-legacy.tar.gz`. |
+| Verification | `PASSED` for the frontend migration scope: TypeScript check, 49 frontend tests, production build and all 82 production-preview Chromium cases pass with zero failures/skips. The new browser case walks all 15 formerly generic destinations through the rebuilt Svelte bundle and verifies scoped empty results. |
 | Qualification | `UNQUALIFIED` — fixture/browser smoke only; no installed workspace, live collector, production identity, persistence, load or operator acceptance. |
-| Blocker | `NONE` for the Svelte foundation. Route-by-route parity and P0 action workflows remain open work under the migration plan. |
-| Evidence | [ADR-050](docs/ARCHITECTURE_DECISIONS.md#adr-050--svelte-console-migration-and-route-parity-boundary), [migration plan](docs/plans/SVELTE-CONSOLE-MIGRATION.md), `frontend/src-svelte/`, `frontend/archive/react-console-legacy.tar.gz`, package-lock and local check/build output on 21 November 2026. |
-| Next action | Reconcile Command Center/wallboard projection and completeness contracts, then continue discovery, dashboard-builder, templates, governance and remaining duty/action parity. Remove the compatibility archive only after parity and representative installed acceptance. |
+| Blocker | `NONE` for migration implementation and browser verification. Installed identity, persistence, collector, load, accessibility across all engines and production qualification remain outside this frontend evidence. |
+| Evidence | [ADR-050](docs/ARCHITECTURE_DECISIONS.md#adr-050--svelte-console-migration-and-route-parity-boundary), [migration plan](docs/plans/SVELTE-CONSOLE-MIGRATION.md), `frontend/src-svelte/`, `frontend/archive/react-console-legacy.tar.gz`, `frontend/tests/svelte-console.test.mjs`, `frontend/e2e/svelte-console.spec.ts`, package-lock and the 21 November 2026 check/test/build/browser outputs. |
+| Next action | Qualify the rebuilt Svelte bundle against installed identity, persistence and representative operator data before removing the rollback archive or making production-readiness claims. |
 
 ### UI-015 paging/on-call continuation — 21 November 2026
 

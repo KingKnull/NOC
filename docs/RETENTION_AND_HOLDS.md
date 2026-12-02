@@ -98,3 +98,25 @@ Action body: `{"reason":"Independent review completed","review_hash":"CURRENT_HA
 Domain/HTTP/race cases cover distinct data-owner approval, stale policy drafts, raw-payload redaction, restart/replay, held and pending-release evidence, independent release, concurrent retries, authority revocation, review expiry, archive floors, broad dependency protection, inactive control-plane access, auditor/site roles, transaction rollback, newly referenced cohorts and sequence paging.
 
 PostgreSQL standalone checks exercise immutable definitions/placements, workspace-local targets, restricted grants, current enrollment locks, pending-release/changed-cohort denial and successful atomic compaction/ledger creation. Forced RLS catalog checks include all five new tables. Standalone PostgreSQL does not prove live row filtering, concurrent pgx sessions or capacity. Console syntax is checked; strict typing/build/browser validation remains dependent on installing real React packages on a permitted build host.
+
+## Database audit lifecycle boundary — 2 December 2026
+
+The [current database audit](reports/DATABASE_AUDIT.md) and
+[complete ownership matrix](architecture/DATA_OWNERSHIP_MATRIX.md) distinguish
+96 current tables and their owners. The implemented inventory-payload compaction
+contract above is not generic PG record expiration. Operational entities,
+audit/receipt/history, native sample originals and many other cohorts remain
+retained unless their own reviewed lifecycle says otherwise. Current-schema
+retention integration/load/growth verification is **NOT_RUN** by this audit;
+earlier checks retain only their declared source/environment scope.
+
+VM retention (`deployment/telemetry.override.yaml`:30d), VL hot retention
+(`deployment/compose.logs.yaml`:31d default), encrypted original quotas/retention,
+preserved evidence and backups are separately configured and enforced. A PG
+policy value does not configure those stores. Use the existing
+[log retention](log-intelligence/RETENTION.md),
+[log backup/restore](log-intelligence/BACKUP-RESTORE.md) and
+[capacity measurement contract](operations/DATABASE_CAPACITY_PLANNING.md).
+No legal hold, immutable history or original was deleted or weakened. Native
+retained-payload volume/lifecycle assessment is DB-AUD-006; do not purge those
+rows merely to satisfy a storage diagram.

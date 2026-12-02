@@ -1,0 +1,16 @@
+[
+  {
+    "command": "go test -short -p 2 ./... -count=1",
+    "exit_code": -15,
+    "terminated_reason": "120-second observation/execution budget",
+    "seconds": 120.07,
+    "log": "/tmp/aether-agent-module-short-20261202.log"
+  },
+  {
+    "command": "go vet -p 2 ./...",
+    "exit_code": 1,
+    "terminated_reason": null,
+    "seconds": 91.53,
+    "log": "/tmp/aether-agent-module-vet-20261202.log"
+  }
+]

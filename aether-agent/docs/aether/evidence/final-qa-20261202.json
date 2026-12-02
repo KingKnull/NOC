@@ -1,0 +1,14 @@
+{
+  "outcome": "PASSED",
+  "checked_local_links": 146,
+  "link_errors": [],
+  "gofmt": "PASSED",
+  "python_syntax": "PASSED",
+  "scoped_git_diff_check": "PASSED",
+  "original_files_unchanged": 6557,
+  "final_binary_sha256": "df4c4febbd0d55edee582c560654c4f5442e6a0b070238c99b928c4c49a16fdc",
+  "new_agent_files_including_manifest": 81,
+  "parent_record_files": 5,
+  "qualification": "UNQUALIFIED; document/source/artifact checks only",
+  "manifest_local_links": 87
+}

@@ -8,6 +8,18 @@ Source: [project gap audit](docs/PROJECT_GAP_AUDIT.md), [complete feature regist
 
 ## Backlog
 
+UI-015 verification observation, 2 December: selected command-center Go tests
+are blocked by concurrent collector edits. First compile failed at
+`collector_replay.go:110` (undefined `io`); after that source changed to include
+`io`, retry failed at `aether_collectors_test.go:64` (`f.now` is undefined).
+No command tests executed, and no collector file was edited by the UI task.
+Implementation: `IN_PROGRESS` in the owning collector work; Verification:
+`FAILED` at package test compilation for this observation; Qualification:
+`UNQUALIFIED`; Blocker: finish the concurrent collector test repair. Evidence:
+`artifacts/verification/command-workspaces-20261202/go-contract-tests.jsonl`
+and `go-contract-retry-tests.jsonl`. Next: rerun the selected command-center
+contracts after the affected source changes; preserve frontend-only evidence.
+
 LOCAL-OPS-004 status follow-up, 21 November: the live check at00:26:23 UTC
 reported UF connected, API ready and recent search, but acceptance age−0.097s
 was labelled `clock_ahead`. The inspector captures its clock before API reads;

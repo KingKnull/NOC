@@ -44,6 +44,7 @@ func TestRuntimeSchemaReadinessRejectsLedgerGapAtSameCountMaximum(t *testing.T) 
 	defer admin.Close(ctx)
 	name := "noc_schema_" + strings.ToLower(Token()[:12])
 	quoted := pgx.Identifier{name}.Sanitize()
+	runtimeRole, runtimePassword := name+"_runtime", Token()
 	if _, err = admin.Exec(ctx, "CREATE DATABASE "+quoted+" TEMPLATE template0"); err != nil {
 		t.Fatal(err)
 	}
@@ -52,6 +53,9 @@ func TestRuntimeSchemaReadinessRejectsLedgerGapAtSameCountMaximum(t *testing.T) 
 		defer stop()
 		if _, err := admin.Exec(cleanup, "DROP DATABASE "+quoted+" WITH (FORCE)"); err != nil {
 			t.Error("disposable schema database cleanup failed")
+		}
+		if _, err := admin.Exec(cleanup, "DROP ROLE IF EXISTS "+pgx.Identifier{runtimeRole}.Sanitize()); err != nil {
+			t.Error("disposable schema runtime role cleanup failed")
 		}
 	}()
 	u.Path, u.RawPath = "/"+name, ""
@@ -63,7 +67,7 @@ func TestRuntimeSchemaReadinessRejectsLedgerGapAtSameCountMaximum(t *testing.T) 
 	if err != nil || config.Database != name {
 		t.Fatal("resolved disposable database differs; no migration attempted")
 	}
-	if err = Migrate(ctx, u.String(), "", ""); err != nil {
+	if err = Migrate(ctx, u.String(), runtimeRole, runtimePassword); err != nil {
 		t.Fatal(err)
 	}
 	pool, err := pgxpool.New(ctx, u.String())
@@ -71,7 +75,22 @@ func TestRuntimeSchemaReadinessRejectsLedgerGapAtSameCountMaximum(t *testing.T) 
 		t.Fatal(err)
 	}
 	defer pool.Close()
-	store := &Store{Pool: pool}
+	// Ledger mutation and replay use the owned administration connection, while
+	// actual application readiness runs as an admitted non-owner runtime role.
+	runtimeConfig, err := pgxpool.ParseConfig(u.String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	runtimeConfig.ConnConfig.User, runtimeConfig.ConnConfig.Password = runtimeRole, runtimePassword
+	runtimePool, err := pgxpool.NewWithConfig(ctx, runtimeConfig)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer runtimePool.Close()
+	store := &Store{Pool: runtimePool}
+	if err = store.RuntimeRoleReady(ctx); err != nil {
+		t.Fatal("schema readiness fixture runtime was not admitted", err)
+	}
 	// A first worker cycle persists disabled detector drafts. Restarting dev
 	// must not let migration 023 narrow the kind constraint below schema 043.
 	replayWorkspace := ID()

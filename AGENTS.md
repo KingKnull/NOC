@@ -18,7 +18,7 @@ Read the [engineering charter](docs/PRINCIPAL-ENGINEER-SPEC.md) at the beginning
 ## Actual architecture and source map
 
 - `backend/`: Go HTTP API, workers and administration tools; `backend/go.mod` defines dependencies/toolchain requirements. PostgreSQL/pgx owns operational state; migrations live in `backend/db/migrations/`.
-- `frontend/`: React 19, TypeScript and Vite operator console. Preserve the existing framework and components; Svelte is not the current stack.
+- `frontend/`: Svelte 5, TypeScript and Vite operator console. The active source is in `frontend/src-svelte/`. The prior React console is retained as an offline rollback archive.
 - `backend/internal/platform/`: operational domain, authorization, persistence and integrations. Inspect each path's transactions and consumers before changing it.
 - `backend/internal/logintel/`, `backend/internal/logcollector/`, `docs/log-intelligence/`: deterministic logs, durable originals, VictoriaLogs search and collector contracts. Verify current source and qualification separately.
 - Telegraf and VictoriaMetrics serve existing metrics collection/storage. OpenTelemetry and other catalogue technologies require inspection and a justified decision before adoption.

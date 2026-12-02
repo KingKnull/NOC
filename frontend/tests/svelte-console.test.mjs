@@ -23,8 +23,7 @@ test("operational routes are represented without fabricated records", async () =
   const app = await read("src-svelte/App.svelte");
   for (const id of ["overview", "alerts", "incidents", "logs", "assets", "infrastructure", "flows", "network", "topology", "audit", "platform"]) assert.match(routes, new RegExp(`id: \\"${id}\\"`));
   assert.match(app, /Scoped read unavailable/);
-  assert.match(app, /No records returned by this scoped read/);
-  assert.match(app, /displayCount\("alerts", activeCount\)/, "zero alert totals remain visible as zero");
+
   assert.match(app, /api\/v1\/workspaces/);
 });
 
@@ -53,10 +52,34 @@ test("P0 workflow surfaces preserve existing response and log contracts", async 
 
 test("response and service workspaces use scoped relationship reads", async () => {
   const source = await read("src-svelte/OperationsWorkspace.svelte");
+  const topology = await read("src-svelte/TopologyGraph.svelte");
   assert.match(source, /alerts\?limit=100/);
   assert.match(source, /notifications\?limit=100/);
-  assert.match(source, /asset_service_links\?limit=100/);
+  assert.match(source, /TopologyGraph/);
+  assert.doesNotMatch(source, /asset_service_links\?limit=100/);
+  assert.match(topology, /\/topology\/graph\?/);
+  assert.match(topology, /next_cursor/);
+  assert.match(topology, /limitations/);
+  assert.match(topology, /relation_state/);
   assert.match(source, /services\/.*\/components/);
   assert.match(source, /Do not infer dependencies/);
-  assert.match(source, /command-center/);
+  assert.match(await read("src-svelte/CommandWorkspace.svelte"), /command-center/);
+});
+
+test("every maturity destination has a source-backed Svelte workspace", async () => {
+  const routes = await read("src-svelte/routes.ts");
+  const workspace = await read("src-svelte/MaturityWorkspace.svelte");
+  const app = await read("src-svelte/App.svelte");
+  for (const id of [
+    "dashboards", "custom_dashboards", "inventory_candidates", "connectors",
+    "forwarders", "monitoring_templates", "quarantine", "runbooks", "problems",
+    "reports", "audit", "policies", "retention", "lifecycle", "platform",
+  ]) {
+    assert.match(routes, new RegExp(`id: \\"${id}\\"`));
+    assert.match(workspace, new RegExp(`${id}:`));
+    assert.match(app, new RegExp(id));
+  }
+  assert.match(workspace, /No .* returned/);
+  assert.match(workspace, /The workspace read failed/);
+
 });

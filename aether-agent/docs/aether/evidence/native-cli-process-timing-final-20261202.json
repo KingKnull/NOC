@@ -1,0 +1,235 @@
+{
+  "scope": "Owned disposable process fixture: compiled Aether CLI and native Telegraf file input/output. No NOC/backend/network/service installation qualification.",
+  "binary_sha256": "df4c4febbd0d55edee582c560654c4f5442e6a0b070238c99b928c4c49a16fdc",
+  "retained_binary_path": "/mnt/5fd8cca6-5445-4736-8ab8-89110437bce8/Docx/NOC/aether-agent/build/aether/aether-agent",
+  "version": {
+    "go_version": "go1.27.0",
+    "product": "Aether Atlas NOC Agent",
+    "runtime_telegraf_version": "1.41.0",
+    "upstream_commit": "a88640e356fc1e35a10f63eb30f4a3a108a113b8",
+    "upstream_provenance": "declared pinned upstream commit; verify against source comparison evidence",
+    "upstream_source_marker": "1.41.0",
+    "version": "0.1.0-dev"
+  },
+  "runs": [
+    {
+      "iteration": 1,
+      "live_status": {
+        "retained_health": {
+          "schema_version": 1,
+          "producer_id": "e57b481f-14f2-4292-beba-692039215dd7",
+          "version": "0.1.0-dev",
+          "operating_system": "linux",
+          "architecture": "amd64",
+          "state": "running",
+          "readiness": "unknown",
+          "enrollment": "not_enrolled",
+          "started_at": "2026-12-02T00:27:02.29422829Z",
+          "updated_at": "2026-12-02T00:27:02.294582881Z",
+          "last_successful_export": null,
+          "heap_alloc_bytes": 25617256,
+          "stats": {
+            "inputs": [
+              {
+                "plugin": "file",
+                "id": "a71826ab57a673c298f0f3bd871c28e8c6a8b7a11de8906053b05ce9234f3040",
+                "metrics": 0,
+                "errors": 0,
+                "timeouts": 0,
+                "duration_ns": null,
+                "startup_errors": 0,
+                "queued_metrics": 0,
+                "dropped_metrics": 0
+              }
+            ],
+            "outputs": [
+              {
+                "plugin": "file",
+                "id": "24d64e1c92ad6a733f1ecd02780cb409157aaecf706dbbea600a1534fb1ea6bc",
+                "metrics": 0,
+                "errors": 0,
+                "timeouts": 0,
+                "duration_ns": null,
+                "startup_errors": 0,
+                "queued_metrics": 0,
+                "dropped_metrics": 0
+              }
+            ]
+          }
+        },
+        "runtime_lease_held": true,
+        "snapshot_fresh": true
+      },
+      "stopped_status": {
+        "retained_health": {
+          "schema_version": 1,
+          "producer_id": "e57b481f-14f2-4292-beba-692039215dd7",
+          "version": "0.1.0-dev",
+          "operating_system": "linux",
+          "architecture": "amd64",
+          "state": "stopped",
+          "readiness": "unknown",
+          "enrollment": "not_enrolled",
+          "started_at": "2026-12-02T00:27:02.29422829Z",
+          "updated_at": "2026-12-02T00:27:02.395532729Z",
+          "stopped_at": "2026-12-02T00:27:02.395532729Z",
+          "last_successful_export": null,
+          "heap_alloc_bytes": 25780208,
+          "stats": {
+            "inputs": [
+              {
+                "plugin": "file",
+                "id": "a71826ab57a673c298f0f3bd871c28e8c6a8b7a11de8906053b05ce9234f3040",
+                "metrics": 6,
+                "errors": 0,
+                "timeouts": 0,
+                "duration_ns": 231693,
+                "startup_errors": 0,
+                "queued_metrics": 0,
+                "dropped_metrics": 0
+              }
+            ],
+            "outputs": [
+              {
+                "plugin": "file",
+                "id": "24d64e1c92ad6a733f1ecd02780cb409157aaecf706dbbea600a1534fb1ea6bc",
+                "metrics": 6,
+                "errors": 0,
+                "timeouts": 0,
+                "duration_ns": 16250,
+                "startup_errors": 0,
+                "queued_metrics": 0,
+                "dropped_metrics": 0
+              }
+            ]
+          }
+        },
+        "runtime_lease_held": false,
+        "snapshot_fresh": true
+      },
+      "duplicate_exit_code": 1,
+      "graceful_exit_code": 0,
+      "observed_output": [
+        "aether_fixture,host=debian value=42i 1796171222295000000",
+        "aether_fixture,host=debian value=42i 1796171222315000000",
+        "aether_fixture,host=debian value=42i 1796171222335000000"
+      ]
+    },
+    {
+      "iteration": 2,
+      "live_status": {
+        "retained_health": {
+          "schema_version": 1,
+          "producer_id": "e57b481f-14f2-4292-beba-692039215dd7",
+          "version": "0.1.0-dev",
+          "operating_system": "linux",
+          "architecture": "amd64",
+          "state": "running",
+          "readiness": "unknown",
+          "enrollment": "not_enrolled",
+          "started_at": "2026-12-02T00:27:02.475323408Z",
+          "updated_at": "2026-12-02T00:27:02.475662862Z",
+          "last_successful_export": null,
+          "heap_alloc_bytes": 25568032,
+          "stats": {
+            "inputs": [
+              {
+                "plugin": "file",
+                "id": "a71826ab57a673c298f0f3bd871c28e8c6a8b7a11de8906053b05ce9234f3040",
+                "metrics": 0,
+                "errors": 0,
+                "timeouts": 0,
+                "duration_ns": null,
+                "startup_errors": 0,
+                "queued_metrics": 0,
+                "dropped_metrics": 0
+              }
+            ],
+            "outputs": [
+              {
+                "plugin": "file",
+                "id": "24d64e1c92ad6a733f1ecd02780cb409157aaecf706dbbea600a1534fb1ea6bc",
+                "metrics": 0,
+                "errors": 0,
+                "timeouts": 0,
+                "duration_ns": null,
+                "startup_errors": 0,
+                "queued_metrics": 0,
+                "dropped_metrics": 0
+              }
+            ]
+          }
+        },
+        "runtime_lease_held": true,
+        "snapshot_fresh": true
+      },
+      "stopped_status": {
+        "retained_health": {
+          "schema_version": 1,
+          "producer_id": "e57b481f-14f2-4292-beba-692039215dd7",
+          "version": "0.1.0-dev",
+          "operating_system": "linux",
+          "architecture": "amd64",
+          "state": "stopped",
+          "readiness": "unknown",
+          "enrollment": "not_enrolled",
+          "started_at": "2026-12-02T00:27:02.475323408Z",
+          "updated_at": "2026-12-02T00:27:02.599790485Z",
+          "stopped_at": "2026-12-02T00:27:02.599790485Z",
+          "last_successful_export": null,
+          "heap_alloc_bytes": 25749880,
+          "stats": {
+            "inputs": [
+              {
+                "plugin": "file",
+                "id": "a71826ab57a673c298f0f3bd871c28e8c6a8b7a11de8906053b05ce9234f3040",
+                "metrics": 7,
+                "errors": 0,
+                "timeouts": 0,
+                "duration_ns": 77354,
+                "startup_errors": 0,
+                "queued_metrics": 0,
+                "dropped_metrics": 0
+              }
+            ],
+            "outputs": [
+              {
+                "plugin": "file",
+                "id": "24d64e1c92ad6a733f1ecd02780cb409157aaecf706dbbea600a1534fb1ea6bc",
+                "metrics": 7,
+                "errors": 0,
+                "timeouts": 0,
+                "duration_ns": 13676,
+                "startup_errors": 0,
+                "queued_metrics": 0,
+                "dropped_metrics": 0
+              }
+            ]
+          }
+        },
+        "runtime_lease_held": false,
+        "snapshot_fresh": true
+      },
+      "duplicate_exit_code": 1,
+      "graceful_exit_code": 0,
+      "observed_output": [
+        "aether_fixture,host=debian value=42i 1796171222476000000",
+        "aether_fixture,host=debian value=42i 1796171222496000000",
+        "aether_fixture,host=debian value=42i 1796171222516000000"
+      ]
+    }
+  ],
+  "compiled_registry_counts": {
+    "aggregators": 9,
+    "inputs": 247,
+    "outputs": 68,
+    "processors": 35,
+    "secretstores": 8
+  },
+  "parse_validation": {
+    "configuration": "parsed",
+    "operational_validation": "not_run"
+  },
+  "persistent_identity_verified": true,
+  "outcome": "PASSED"
+}

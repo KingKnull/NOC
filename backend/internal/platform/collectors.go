@@ -288,6 +288,11 @@ func (s *Server) collectorConfig(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	requestedRuntime, requestErr := collectorRequestedRuntime(r)
+	if requestErr != nil {
+		problem(w, 400, "invalid_collector_runtime", "Choose exactly one collector runtime: telegraf or aether.")
+		return
+	}
 	var result Object
 	err := s.Store.With(r.Context(), m.ID, func(t *Tx) error {
 		source, err := t.Get(r.Context(), "connectors", r.PathValue("id"))
@@ -320,12 +325,26 @@ func (s *Server) collectorConfig(w http.ResponseWriter, r *http.Request) {
 			secrets = append(secrets, "SNMP_AUTH_PASSWORD", "SNMP_PRIV_PASSWORD")
 		}
 		result = Object{"revision": Num(definition, "revision"), "definition_hash": Str(definition, "definition_hash"), "config": renderTelegraf(s.Config.PublicURL, source, definition, s.Config.Dev), "secret_variables": secrets}
+		if requestedRuntime == "aether" {
+			text, err := renderAetherCollector(s.Config.PublicURL, source, definition)
+			if err != nil {
+				return err
+			}
+			result["config"], result["runtime"] = text, "aether"
+			result["qualification"] = "UNQUALIFIED"
+			result["migration_warning"] = "Drain the previous output WAL or use a separately reviewed migration before switching runtime/configuration. Export does not activate an agent."
+		}
 		result["buffer_mode"] = bufferMode
 		if bufferMode == "disk" {
 			result["buffer_directory"] = collectorBufferDirectory(source, definition)
 			result["telegraf_qualification_target"] = "1.40.3"
+			if requestedRuntime == "aether" {
+				result["telegraf_qualification_target"] = "aether-agent:UNQUALIFIED"
+			}
 		}
-		return t.Audit(r.Context(), p.Name, "collector.config-exported", Str(source, "id"), Object{"revision": Num(definition, "revision")})
+		detail := Object{"revision": Num(definition, "revision")}
+		if requestedRuntime == "aether" { detail["runtime"] = "aether" }
+		return t.Audit(r.Context(), p.Name, "collector.config-exported", Str(source, "id"), detail)
 	})
 	if err != nil {
 		failure(w, err)

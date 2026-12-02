@@ -1,0 +1,226 @@
+{
+  "scope": "Owned disposable process fixture; actual compiled Aether CLI + native Telegraf file input/output. Not NOC/backend/network/service installation qualification.",
+  "binary_sha256": "74264f6c4d4bdbaa40bc84a9d7ab9649eee5d858fb2411dfca7e26f24ade97a4",
+  "version": {
+    "go_version": "go1.27.0",
+    "product": "Aether Atlas NOC Agent",
+    "upstream_commit": "a88640e356fc1e35a10f63eb30f4a3a108a113b8",
+    "upstream_provenance": "declared pinned upstream commit; verify against source comparison evidence",
+    "upstream_source_marker": "1.41.0",
+    "version": "0.1.0-dev"
+  },
+  "runs": [
+    {
+      "iteration": 1,
+      "live_status": {
+        "retained_health": {
+          "schema_version": 1,
+          "producer_id": "e3703679-b541-441a-b564-438fc8c0bb85",
+          "version": "0.1.0-dev",
+          "operating_system": "linux",
+          "architecture": "amd64",
+          "state": "running",
+          "readiness": "unknown",
+          "enrollment": "not_enrolled",
+          "started_at": "2026-12-01T23:51:57.74210919Z",
+          "updated_at": "2026-12-01T23:51:57.745035115Z",
+          "last_successful_export": null,
+          "heap_alloc_bytes": 2168680,
+          "stats": {
+            "inputs": [
+              {
+                "plugin": "file",
+                "id": "65207db2959d85e7990a82770523ca095d5fbf8987894fdbe181e7311a9efbd5",
+                "metrics": 0,
+                "errors": 0,
+                "timeouts": 0,
+                "duration_ns": 0,
+                "startup_errors": 0,
+                "queued_metrics": 0,
+                "dropped_metrics": 0
+              }
+            ],
+            "outputs": [
+              {
+                "plugin": "file",
+                "id": "f5bfb0cd9cccc32f0007809f84b7a35798559337b0e6fa3ce90699b7fd7b2ba2",
+                "metrics": 0,
+                "errors": 0,
+                "timeouts": 0,
+                "duration_ns": 0,
+                "startup_errors": 0,
+                "queued_metrics": 0,
+                "dropped_metrics": 0
+              }
+            ]
+          }
+        },
+        "runtime_lease_held": true,
+        "snapshot_fresh": true
+      },
+      "stopped_status": {
+        "retained_health": {
+          "schema_version": 1,
+          "producer_id": "e3703679-b541-441a-b564-438fc8c0bb85",
+          "version": "0.1.0-dev",
+          "operating_system": "linux",
+          "architecture": "amd64",
+          "state": "stopped",
+          "readiness": "unknown",
+          "enrollment": "not_enrolled",
+          "started_at": "2026-12-01T23:51:57.74210919Z",
+          "updated_at": "2026-12-01T23:51:57.787771419Z",
+          "stopped_at": "2026-12-01T23:51:57.787771419Z",
+          "last_successful_export": null,
+          "heap_alloc_bytes": 2252144,
+          "stats": {
+            "inputs": [
+              {
+                "plugin": "file",
+                "id": "65207db2959d85e7990a82770523ca095d5fbf8987894fdbe181e7311a9efbd5",
+                "metrics": 2,
+                "errors": 0,
+                "timeouts": 0,
+                "duration_ns": 95548,
+                "startup_errors": 0,
+                "queued_metrics": 0,
+                "dropped_metrics": 0
+              }
+            ],
+            "outputs": [
+              {
+                "plugin": "file",
+                "id": "f5bfb0cd9cccc32f0007809f84b7a35798559337b0e6fa3ce90699b7fd7b2ba2",
+                "metrics": 2,
+                "errors": 0,
+                "timeouts": 0,
+                "duration_ns": 8666,
+                "startup_errors": 0,
+                "queued_metrics": 0,
+                "dropped_metrics": 0
+              }
+            ]
+          }
+        },
+        "runtime_lease_held": false,
+        "snapshot_fresh": true
+      },
+      "duplicate_exit_code": 1,
+      "graceful_exit_code": 0,
+      "observed_output": [
+        "aether_fixture,host=debian value=42i 1796169117745000000",
+        "aether_fixture,host=debian value=42i 1796169117766000000"
+      ]
+    },
+    {
+      "iteration": 2,
+      "live_status": {
+        "retained_health": {
+          "schema_version": 1,
+          "producer_id": "e3703679-b541-441a-b564-438fc8c0bb85",
+          "version": "0.1.0-dev",
+          "operating_system": "linux",
+          "architecture": "amd64",
+          "state": "running",
+          "readiness": "unknown",
+          "enrollment": "not_enrolled",
+          "started_at": "2026-12-01T23:51:57.80205193Z",
+          "updated_at": "2026-12-01T23:51:57.804998152Z",
+          "last_successful_export": null,
+          "heap_alloc_bytes": 2554952,
+          "stats": {
+            "inputs": [
+              {
+                "plugin": "file",
+                "id": "65207db2959d85e7990a82770523ca095d5fbf8987894fdbe181e7311a9efbd5",
+                "metrics": 0,
+                "errors": 0,
+                "timeouts": 0,
+                "duration_ns": 0,
+                "startup_errors": 0,
+                "queued_metrics": 0,
+                "dropped_metrics": 0
+              }
+            ],
+            "outputs": [
+              {
+                "plugin": "file",
+                "id": "f5bfb0cd9cccc32f0007809f84b7a35798559337b0e6fa3ce90699b7fd7b2ba2",
+                "metrics": 0,
+                "errors": 0,
+                "timeouts": 0,
+                "duration_ns": 0,
+                "startup_errors": 0,
+                "queued_metrics": 0,
+                "dropped_metrics": 0
+              }
+            ]
+          }
+        },
+        "runtime_lease_held": true,
+        "snapshot_fresh": true
+      },
+      "stopped_status": {
+        "retained_health": {
+          "schema_version": 1,
+          "producer_id": "e3703679-b541-441a-b564-438fc8c0bb85",
+          "version": "0.1.0-dev",
+          "operating_system": "linux",
+          "architecture": "amd64",
+          "state": "stopped",
+          "readiness": "unknown",
+          "enrollment": "not_enrolled",
+          "started_at": "2026-12-01T23:51:57.80205193Z",
+          "updated_at": "2026-12-01T23:51:57.849278531Z",
+          "stopped_at": "2026-12-01T23:51:57.849278531Z",
+          "last_successful_export": null,
+          "heap_alloc_bytes": 2655144,
+          "stats": {
+            "inputs": [
+              {
+                "plugin": "file",
+                "id": "65207db2959d85e7990a82770523ca095d5fbf8987894fdbe181e7311a9efbd5",
+                "metrics": 3,
+                "errors": 0,
+                "timeouts": 0,
+                "duration_ns": 86755,
+                "startup_errors": 0,
+                "queued_metrics": 0,
+                "dropped_metrics": 0
+              }
+            ],
+            "outputs": [
+              {
+                "plugin": "file",
+                "id": "f5bfb0cd9cccc32f0007809f84b7a35798559337b0e6fa3ce90699b7fd7b2ba2",
+                "metrics": 3,
+                "errors": 0,
+                "timeouts": 0,
+                "duration_ns": 7855,
+                "startup_errors": 0,
+                "queued_metrics": 0,
+                "dropped_metrics": 0
+              }
+            ]
+          }
+        },
+        "runtime_lease_held": false,
+        "snapshot_fresh": true
+      },
+      "duplicate_exit_code": 1,
+      "graceful_exit_code": 0,
+      "observed_output": [
+        "aether_fixture,host=debian value=42i 1796169117805000000",
+        "aether_fixture,host=debian value=42i 1796169117826000000",
+        "aether_fixture,host=debian value=42i 1796169117846000000"
+      ]
+    }
+  ],
+  "parse_validation": {
+    "configuration": "parsed",
+    "operational_validation": "not_run"
+  },
+  "persistent_identity_verified": true,
+  "outcome": "PASSED",
+  "retained_binary_path": "build/aether/aether-agent-fixture"
+}

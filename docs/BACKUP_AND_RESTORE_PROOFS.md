@@ -191,3 +191,43 @@ bounded metadata/CLI checks; schema021 versus020 was then unresolved. The curren
 schema030 and actual encrypted SQL/pgx qualification are the separate15 November
 records linked at the top. They do not certify PITR, external dependency/key
 custody, measured recovery objectives or operational release.
+
+## Database audit qualification boundary — 2 December 2026
+
+The [current audit](reports/DATABASE_AUDIT.md) inventories schema043 with96
+actual tables in an isolated PostgreSQL17.12 cluster. Its migration/replay/pool
+checks are not a backup or restore test. The real bounded
+[multi-store schema030 pilot](reports/ROADMAP-MULTISTORE-RECOVERY.md) restored77
+SQL tables plus VM/VL/original/evidence cohorts; the
+[physical/PITR pilot](reports/ROADMAP-PITR-RECOVERY.md) retains its own exact
+versions and scope. These are implemented tested recovery paths, not a missing
+feature, but neither qualifies the current96-table schema, live key custody,
+HA or measured production RPO/RTO.
+
+Current-schema restore, complete table/original/hold reconciliation, exact
+supported deployed VM/VL backup mechanism, independent key/custody loss scenarios
+and achieved RPO/RTO are **NOT_RUN** in this audit. Reuse this runbook and existing
+quarantine/current-authority proofs in fresh disposable environments. Keep
+normal operations fenced until required proofs pass. No production restore,
+new backup schedule, destructive operation or recovery release was performed.
+
+### Later Phase2 schema044 source
+
+The [runtime-domain increment](reports/DATABASE_RUNTIME_DOMAIN_REPAIR.md)
+subsequently advances current source to044. Its populated043→044 upgrade and
+full migration replay preserve all96 tables' retained rows and current recovery
+ledger guards. These are SQL migration checks, **not backup or restore proof**.
+The current-schema coordinated restore qualification gap remains open at044;
+older signed artifacts and schema030 pilots are not relabelled.
+
+### Later paging schema046 source — 2 December 2026
+
+The [paging increment](reports/DATABASE_PAGING_BOUNDS.md) advances current source
+to046. Populated043/044/045 upgrades/full replay preserve every original column
+across96 tables; the new derived notification alert column is verified separately.
+These are migration/SQL checks, **not backup/restore proof**. Full backups remain
+schema-bound; read-only additive checkpoint planning is not an archive upgrade.
+Coordinated046 recovery, production RPO/RTO/HA and custody qualification stay open.
+Before live046 backfill/index execution, require a verified matching pre-change
+backup, originals/keys, capacity/WAL/lock planning and approved recovery procedure.
+No live backup schedule, restore, migration or recovery release was performed.

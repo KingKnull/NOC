@@ -12,6 +12,15 @@ and the [cutover plan](../plans/SPLUNK-FORWARDER-CUTOVER.md).
 
 ## Local setup and operation
 
+**Requested final placement:** the five files are now in
+`/opt/splunkforwarder/etc/system/local`, with the existing instance `server.conf`
+merged rather than replaced. Certificate paths reference that directory; actual
+native btool and byte/permission checks pass. Pre-change files are privately
+backed up under `/var/backups/aether-atlas/splunk-system-local-20261121T021221Z`.
+The earlier app-local copies remain unchanged at lower precedence. Edit the
+system-local inputs for future journal commissioning. This copy did not restart
+the service or verify delivery; the enabled input scope is still the probe only.
+
 **Current installation:** at the user's request on 21 November 2026 the old
 project-local package and user service were stopped and deleted, with verified
 private recovery-state retention. The five-file Atlas app is now installed under

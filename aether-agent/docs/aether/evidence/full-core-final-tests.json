@@ -1,0 +1,3327 @@
+[
+  {
+    "Package": "github.com/influxdata/telegraf/agent",
+    "Test": "TestAddFields",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/agent",
+    "Test": "TestAccAddError",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/agent",
+    "Test": "TestSetPrecision/default_precision_is_nanosecond",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/agent",
+    "Test": "TestSetPrecision/second_interval",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/agent",
+    "Test": "TestSetPrecision/microsecond_interval",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/agent",
+    "Test": "TestSetPrecision/2_second_precision",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/agent",
+    "Test": "TestSetPrecision",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/agent",
+    "Test": "TestAddTrackingMetricGroupEmpty",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/agent",
+    "Test": "TestAgent_OmitHostname",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/agent",
+    "Test": "TestAgent_LoadPlugin",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/agent",
+    "Test": "TestAgent_LoadOutput",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/agent",
+    "Test": "TestWindow/round_with_exact_alignment",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/agent",
+    "Test": "TestWindow/round_with_alignment_needed",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/agent",
+    "Test": "TestWindow/no_round_with_exact_alignment",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/agent",
+    "Test": "TestWindow/no_found_with_alignment_needed",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/agent",
+    "Test": "TestWindow",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/agent",
+    "Test": "TestCases/aggregators-rerun-processors",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/agent",
+    "Test": "TestCases/aggregators-skip-processors",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/agent",
+    "Test": "TestCases/aggregators-skip-processors-before",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/agent",
+    "Test": "TestCases/aggregators-skip-processors-before-drop-original",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/agent",
+    "Test": "TestCases/processor-order-appearance",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/agent",
+    "Test": "TestCases/processor-order-explicit",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/agent",
+    "Test": "TestCases/processor-order-mixed",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/agent",
+    "Test": "TestCases/processor-order-no-starlark",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/agent",
+    "Test": "TestCases/skip-processors-before-no-aggregators",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/agent",
+    "Test": "TestCases",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/agent",
+    "Test": "TestSkipProcessorsAfterAggregatorsDefault/skip_after_aggregators_by_default",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/agent",
+    "Test": "TestSkipProcessorsAfterAggregatorsDefault/run_after_aggregators_when_skipping_before",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/agent",
+    "Test": "TestSkipProcessorsAfterAggregatorsDefault/explicit_setting_is_kept",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/agent",
+    "Test": "TestSkipProcessorsAfterAggregatorsDefault",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/cmd/telegraf",
+    "Test": "TestUsageFlag",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/cmd/telegraf",
+    "Test": "TestInputListFlag",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/cmd/telegraf",
+    "Test": "TestOutputListFlag",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/cmd/telegraf",
+    "Test": "TestDeprecationListFlag",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/cmd/telegraf",
+    "Test": "TestPprofAddressFlag",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/cmd/telegraf",
+    "Test": "TestPluginDirectoryFlag",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/cmd/telegraf",
+    "Test": "TestSecretsSet",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/cmd/telegraf",
+    "Test": "TestSecretsSetUnsupported",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/cmd/telegraf",
+    "Test": "TestSecretsRemove",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/cmd/telegraf",
+    "Test": "TestSecretsRemoveNonExisting",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/cmd/telegraf",
+    "Test": "TestSecretsRemoveUnsupported",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/cmd/telegraf",
+    "Test": "TestCommandConfig/deprecated_flag_--sample-config",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/cmd/telegraf",
+    "Test": "TestCommandConfig/no_filters",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/cmd/telegraf",
+    "Test": "TestCommandConfig/filter_sections_for_inputs",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/cmd/telegraf",
+    "Test": "TestCommandConfig/filter_sections_for_inputs,outputs",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/cmd/telegraf",
+    "Test": "TestCommandConfig/filter_input_plugins",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/cmd/telegraf",
+    "Test": "TestCommandConfig/filter_output_plugins",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/cmd/telegraf",
+    "Test": "TestCommandConfig/filter_processor_plugins",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/cmd/telegraf",
+    "Test": "TestCommandConfig/filter_aggregator_plugins",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/cmd/telegraf",
+    "Test": "TestCommandConfig/test_filters_before_config",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/cmd/telegraf",
+    "Test": "TestCommandConfig/test_filters_before_and_after_config",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/cmd/telegraf",
+    "Test": "TestCommandConfig",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/cmd/telegraf",
+    "Test": "TestCommandVersion",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/cmd/telegraf",
+    "Test": "TestFlagVersion",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/cmd/telegraf",
+    "Test": "TestGlobablBoolFlags",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/cmd/telegraf",
+    "Test": "TestFlagsAreSet",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/cmd/telegraf",
+    "Test": "TestLoadConfigurationTestModeSkipsDiskOutputBuffer",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/cmd/telegraf",
+    "Test": "TestGetConfigFiles",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/cmd/telegraf",
+    "Test": "TestLoadConfigurationsPermissions/agent_-w----",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/cmd/telegraf",
+    "Test": "TestLoadConfigurationsPermissions/inputs_-w----",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/cmd/telegraf",
+    "Test": "TestLoadConfigurationsPermissions/outputs_-w----",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/cmd/telegraf",
+    "Test": "TestLoadConfigurationsPermissions/telegraf.d__-w----",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/cmd/telegraf",
+    "Test": "TestLoadConfigurationsPermissions/telegraf.d__-wx---",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/cmd/telegraf",
+    "Test": "TestLoadConfigurationsPermissions/telegraf.d__rw----",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/cmd/telegraf",
+    "Test": "TestLoadConfigurationsPermissions/telegraf.d_rwx---",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/cmd/telegraf",
+    "Test": "TestLoadConfigurationsPermissions",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/agent",
+    "Test": "TestAggregatorPushWaitsForWindowEndOnEarlyTimer",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/agent",
+    "Test": "TestAggregatorPushDoesNotWaitOutClockAdjustment",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestPluginDeprecation/Error_level",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestPluginDeprecation/Warn_level",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestPluginDeprecation/None",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestPluginDeprecation",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestPluginOptionDeprecation/Error_level",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestPluginOptionDeprecation/Warn_level",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestPluginOptionDeprecation/No_removal_info",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestPluginOptionDeprecation/None",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestPluginOptionDeprecation",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestPluginOptionValueDeprecation/Error_level",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestPluginOptionValueDeprecation/Warn_level",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestPluginOptionValueDeprecation/No_removal_info",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestDiskBufferTruncate",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestDiskBufferEmptyReuse",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestDiskBufferEmptyClose",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestDiskBufferEmptyCloseRemovesDirectory",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestDiskBufferNonEmptyCloseKeepsMetrics",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestDiskBufferRetainsTrackingInformation",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestDiskBufferTrackingDroppedFromOldWal",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestDiskBufferTrackingOnOutputOutage",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestMemoryBufferAcceptCallsMetricAccept",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestCheckBufferSettings",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestDiscardBufferDropsMetrics",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestMemoryBufferSuite/TestBufferAcceptRemovesBatch",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestMemoryBufferSuite/TestBufferAcceptWritesOverwrittenBatch",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestMemoryBufferSuite/TestBufferAddCallsMetricRejectWhenNoBatch",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestMemoryBufferSuite/TestBufferAddCallsMetricRejectWhenNotInBatch",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestMemoryBufferSuite/TestBufferAddDropsOverwrittenMetrics",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestMemoryBufferSuite/TestBufferAddOverwriteAndReject",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestMemoryBufferSuite/TestBufferAddOverwriteAndRejectOffset",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestMemoryBufferSuite/TestBufferBatchLatest",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestMemoryBufferSuite/TestBufferBatchLatestWrap",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestMemoryBufferSuite/TestBufferBatchLenBufferEmpty",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestMemoryBufferSuite/TestBufferBatchLenExact",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestMemoryBufferSuite/TestBufferBatchLenFill",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestMemoryBufferSuite/TestBufferBatchLenLargerThanBuffer",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestMemoryBufferSuite/TestBufferBatchLenUnderfill",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestMemoryBufferSuite/TestBufferBatchLenZero",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestMemoryBufferSuite/TestBufferBatchNotRemoved",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestMemoryBufferSuite/TestBufferBatchRejectAcceptNoop",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestMemoryBufferSuite/TestBufferBatchRejectDropsOverwrittenBatch",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestMemoryBufferSuite/TestBufferBatchWrap",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestMemoryBufferSuite/TestBufferFlushedFull",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestMemoryBufferSuite/TestBufferFlushedPartial",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestMemoryBufferSuite/TestBufferLenEmpty",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestMemoryBufferSuite/TestBufferLenFull",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestMemoryBufferSuite/TestBufferLenOne",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestMemoryBufferSuite/TestBufferLenOverfill",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestMemoryBufferSuite/TestBufferMetricsBatchAcceptRemoved",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestMemoryBufferSuite/TestBufferMetricsOverwriteBatchAccept",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestMemoryBufferSuite/TestBufferMetricsOverwriteBatchReject",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestMemoryBufferSuite/TestBufferMultipleBatch",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestMemoryBufferSuite/TestBufferRejectAdjustFirst",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestMemoryBufferSuite/TestBufferRejectCallsMetricRejectWithOverwritten",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestMemoryBufferSuite/TestBufferRejectEmptyBatch",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestMemoryBufferSuite/TestBufferRejectLeavesBatch",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestMemoryBufferSuite/TestBufferRejectNewMetricsWrapped",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestMemoryBufferSuite/TestBufferRejectNoRoom",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestMemoryBufferSuite/TestBufferRejectNothingNewFull",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestMemoryBufferSuite/TestBufferRejectPartialRoom",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestMemoryBufferSuite/TestBufferRejectRoomExact",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestMemoryBufferSuite/TestBufferRejectRoomOverwriteOld",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestMemoryBufferSuite/TestBufferRejectWithRoom",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestMemoryBufferSuite/TestBufferRejectWrapped",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestMemoryBufferSuite/TestBufferWrapWithBatch",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestMemoryBufferSuite/TestPartialWriteBackToFront",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestMemoryBufferSuite/TestPartialWriteFrontAndGaps",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestMemoryBufferSuite",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestDiskBufferSuite/TestBufferAcceptRemovesBatch",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestDiskBufferSuite/TestBufferAcceptWritesOverwrittenBatch",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestDiskBufferSuite/TestBufferAddCallsMetricRejectWhenNoBatch",
+    "Action": "skip"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestDiskBufferSuite/TestBufferAddCallsMetricRejectWhenNotInBatch",
+    "Action": "skip"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestDiskBufferSuite/TestBufferAddDropsOverwrittenMetrics",
+    "Action": "skip"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestDiskBufferSuite/TestBufferAddOverwriteAndReject",
+    "Action": "skip"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestDiskBufferSuite/TestBufferAddOverwriteAndRejectOffset",
+    "Action": "skip"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestDiskBufferSuite/TestBufferBatchLatest",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestDiskBufferSuite/TestBufferBatchLatestWrap",
+    "Action": "skip"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestDiskBufferSuite/TestBufferBatchLenBufferEmpty",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestDiskBufferSuite/TestBufferBatchLenExact",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestDiskBufferSuite/TestBufferBatchLenFill",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestDiskBufferSuite/TestBufferBatchLenLargerThanBuffer",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestDiskBufferSuite/TestBufferBatchLenUnderfill",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestDiskBufferSuite/TestBufferBatchLenZero",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestDiskBufferSuite/TestBufferBatchNotRemoved",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestDiskBufferSuite/TestBufferBatchRejectAcceptNoop",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestDiskBufferSuite/TestBufferBatchRejectDropsOverwrittenBatch",
+    "Action": "skip"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestDiskBufferSuite/TestBufferBatchWrap",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestDiskBufferSuite/TestBufferFlushedFull",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestDiskBufferSuite/TestBufferFlushedPartial",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestDiskBufferSuite/TestBufferLenEmpty",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestDiskBufferSuite/TestBufferLenFull",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestDiskBufferSuite/TestBufferLenOne",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestDiskBufferSuite/TestBufferLenOverfill",
+    "Action": "skip"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestDiskBufferSuite/TestBufferMetricsBatchAcceptRemoved",
+    "Action": "skip"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestDiskBufferSuite/TestBufferMetricsOverwriteBatchAccept",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestDiskBufferSuite/TestBufferMetricsOverwriteBatchReject",
+    "Action": "skip"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestDiskBufferSuite/TestBufferMultipleBatch",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestDiskBufferSuite/TestBufferRejectAdjustFirst",
+    "Action": "skip"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestDiskBufferSuite/TestBufferRejectCallsMetricRejectWithOverwritten",
+    "Action": "skip"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestDiskBufferSuite/TestBufferRejectEmptyBatch",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestDiskBufferSuite/TestBufferRejectLeavesBatch",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestDiskBufferSuite/TestBufferRejectNewMetricsWrapped",
+    "Action": "skip"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestDiskBufferSuite/TestBufferRejectNoRoom",
+    "Action": "skip"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestDiskBufferSuite/TestBufferRejectNothingNewFull",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestDiskBufferSuite/TestBufferRejectPartialRoom",
+    "Action": "skip"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestDiskBufferSuite/TestBufferRejectRoomExact",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestDiskBufferSuite/TestBufferRejectRoomOverwriteOld",
+    "Action": "skip"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestDiskBufferSuite/TestBufferRejectWithRoom",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestDiskBufferSuite/TestBufferRejectWrapped",
+    "Action": "skip"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestDiskBufferSuite/TestBufferWrapWithBatch",
+    "Action": "skip"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestDiskBufferSuite/TestPartialWriteBackToFront",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestDiskBufferSuite/TestPartialWriteFrontAndGaps",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestDiskBufferSuite",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestFilterApplyEmpty",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestFilterApplyTagsDontPass",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestFilterApplyDeleteFields",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestFilterApplyDeleteAllFields",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestFilterEmpty",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestFilterNamePass",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestFilterNamePass_WithSeparator",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestFilterNameDrop",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestFilterNameDrop_WithSeparator",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestFilterFieldInclude",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestFilterFieldExclude",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestFilterTagPass",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestFilterTagDrop",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestFilterTagsNoMatches",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestFilterTagsMatches",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestFilterNamePassAndDrop",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestFilterFieldIncludeAndExclude",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestFilterTagsPassAndDrop",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestFilterMetricPass/empty",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestFilterMetricPass/exact_name_match_(pass)",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestFilterMetricPass/exact_name_match_(fail)",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestFilterMetricPass/case-insensitive_tag_match",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestFilterMetricPass/regexp_tag_match",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestFilterMetricPass/match_field_value",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestFilterMetricPass/match_timestamp_year",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestFilterMetricPass/now",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestFilterMetricPass/arithmetic",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestFilterMetricPass/logical_expression",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestFilterMetricPass/time_arithmetic",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestFilterMetricPass/complex_field_filtering",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestFilterMetricPass/complex_field_filtering_(exactly_one)",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestFilterMetricPass",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestRunningAggregatorAdd",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestRunningAggregatorAddMetricsOutsideCurrentPeriod",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestRunningAggregatorAddMetricsOutsideCurrentPeriodWithGrace",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestRunningAggregatorAddAndPushOnePeriod",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestRunningAggregatorAddDropOriginal",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestRunningAggregatorAddDoesNotModifyMetric",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestRunningAggregatorPushResetsWindowOnLargeForwardJump",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestRunningInputMakeMetricFilterAfterApplyingGlobalTags",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestRunningInputMakeMetricNoFields",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestRunningInputMakeMetricNilFields",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestRunningInputMakeMetricWithPluginTags",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestRunningInputMakeMetricFilteredOut",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestRunningInputMakeMetricWithDaemonTags",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestRunningInputMakeMetricNameOverride",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestRunningInputMakeMetricNamePrefix",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestRunningInputMakeMetricNameSuffix",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestRunningInputMetricErrorCounters",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestRunningInputMakeMetricWithAlwaysKeepingPluginTagsDisabled",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestRunningInputMakeMetricWithAlwaysKeepingLocalPluginTagsEnabled",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestRunningInputMakeMetricWithAlwaysKeepingGlobalPluginTagsEnabled",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestRunningInputMakeMetricWithAlwaysKeepingPluginTagsEnabled",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestRunningInputMakeMetricWithGatherMetricTimeSource",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestRunningInputMakeMetricWithGatherStartTimeSource",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestRunningInputMakeMetricWithGatherEndTimeSource",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestRunningInputProbingFailure",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestRunningInputProbingSuccess/non-probing_plugin_with_probe_value_set",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestRunningInputProbingSuccess/non-probing_plugin_with_probe_value_not_set",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestRunningInputProbingSuccess/probing_plugin_with_probe_value_not_set",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestRunningInputProbingSuccess",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestRunningInputStatisticsErrorsCount",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestRunningInputStatisticsGatherErrorsCount",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestRunningOutputDropFilter",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestRunningOutputPassFilter",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestRunningOutputTagIncludeNoMatch",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestRunningOutputTagExcludeMatch",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestRunningOutputTagExcludeNoMatch",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestRunningOutputTagIncludeMatch",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestRunningOutputNameOverride",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestRunningOutputNamePrefix",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestRunningOutputNameSuffix",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestRunningOutputDefault",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestRunningOutputWriteFail",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestRunningOutputWriteFailOrder",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestRunningOutputWriteFailOrder2",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestRunningOutputWriteFailOrder3",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestRunningOutputBufferFullyDrained",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestRunningOutputBufferImmediateRestartOnContinuousWrite",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestPluginOptionValueDeprecation/None",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestPluginOptionValueDeprecation/nil_value",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestPluginOptionValueDeprecation/Boolean_value",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestPluginOptionValueDeprecation/Integer_value",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestPluginOptionValueDeprecation",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestEnvironmentSubstitution/Legacy_with_${}_and_without_{}",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestEnvironmentSubstitution/Env_not_set",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestEnvironmentSubstitution/Env_not_set,_fallback_to_default",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestEnvironmentSubstitution/No_fallback",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestEnvironmentSubstitution/Mix_and_match",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestEnvironmentSubstitution/empty_but_set",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestEnvironmentSubstitution/Default_has_special_chars",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestEnvironmentSubstitution/unset_error",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestEnvironmentSubstitution/env_empty_error",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestEnvironmentSubstitution/Fallback_as_env_variable",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestEnvironmentSubstitution",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestEnvironmentSubstitutionOldBehavior/not_defined_no_brackets",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestEnvironmentSubstitutionOldBehavior/not_defined_brackets",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestEnvironmentSubstitutionOldBehavior/not_defined_no_brackets_double_dollar",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestEnvironmentSubstitutionOldBehavior/not_defined_no_brackets_backslash",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestEnvironmentSubstitutionOldBehavior/not_defined_brackets_backslash",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestEnvironmentSubstitutionOldBehavior/no_brackets_and_suffix",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestEnvironmentSubstitutionOldBehavior/no_brackets",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestEnvironmentSubstitutionOldBehavior/brackets",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestEnvironmentSubstitutionOldBehavior/no_brackets_double_dollar",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestEnvironmentSubstitutionOldBehavior/brackets_double_dollar",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestEnvironmentSubstitutionOldBehavior/no_brackets_backslash",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestEnvironmentSubstitutionOldBehavior/brackets_backslash",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestEnvironmentSubstitutionOldBehavior/fallback",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestEnvironmentSubstitutionOldBehavior/fallback_env",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestEnvironmentSubstitutionOldBehavior/regex_substitution",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestEnvironmentSubstitutionOldBehavior/empty_but_set",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestEnvironmentSubstitutionOldBehavior",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestEnvironmentSubstitutionNewBehavior/not_defined_no_brackets",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestEnvironmentSubstitutionNewBehavior/not_defined_brackets",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestEnvironmentSubstitutionNewBehavior/not_defined_no_brackets_double_dollar",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestEnvironmentSubstitutionNewBehavior/not_defined_no_brackets_backslash",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestEnvironmentSubstitutionNewBehavior/not_defined_brackets_backslash",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestEnvironmentSubstitutionNewBehavior/no_brackets_and_suffix",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestEnvironmentSubstitutionNewBehavior/no_brackets",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestEnvironmentSubstitutionNewBehavior/brackets",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestEnvironmentSubstitutionNewBehavior/no_brackets_double_dollar",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestEnvironmentSubstitutionNewBehavior/brackets_double_dollar",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestEnvironmentSubstitutionNewBehavior/no_brackets_backslash",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestEnvironmentSubstitutionNewBehavior/brackets_backslash",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestEnvironmentSubstitutionNewBehavior/fallback",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestEnvironmentSubstitutionNewBehavior/fallback_env",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestEnvironmentSubstitutionNewBehavior/regex_substitution",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestEnvironmentSubstitutionNewBehavior",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestParseConfig/empty_var_name",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestParseConfig/comment_in_command_(issue_#13643)",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestParseConfig",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestRemoveComments",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestRemoveCommentsQuotesAtEOF/empty_basic_string",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestRemoveCommentsQuotesAtEOF/empty_literal_string",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestRemoveCommentsQuotesAtEOF/non-empty_basic_string",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestRemoveCommentsQuotesAtEOF/four_double_quotes",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestRemoveCommentsQuotesAtEOF/four_single_quotes",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestRemoveCommentsQuotesAtEOF/five_double_quotes",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestRemoveCommentsQuotesAtEOF/empty_multi-line_basic_string",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestRemoveCommentsQuotesAtEOF/empty_multi-line_literal_string",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestRemoveCommentsQuotesAtEOF/trailing_newline",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestRemoveCommentsQuotesAtEOF",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestURLRetries3Fails",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestURLRetries3FailsThenPasses",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestSetPluginLabelSelections/single_selectors",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestSetPluginLabelSelections/multiple_selectors",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestSetPluginLabelSelections/invalid_selector_syntax",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestSetPluginLabelSelections/nil_selectors",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestSetPluginLabelSelections/empty_selector",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestSetPluginLabelSelections/multiple_empty_selectors",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestSetPluginLabelSelections/duplicate_within_group",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestSetPluginLabelSelections/invalid_key",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestSetPluginLabelSelections/invalid_value",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestSetPluginLabelSelections/empty_value",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestSetPluginLabelSelections/contains_only__,-,*,?",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestSetPluginLabelSelections/regex_check-_character_set",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestSetPluginLabelSelections",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestKeyRegex/simple",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestKeyRegex/alphanumeric",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestKeyRegex/with-dash",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestKeyRegex/with-dot",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestKeyRegex/with-underscore",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestKeyRegex/mixed",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestKeyRegex/single-char",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestKeyRegex/long-key",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestKeyRegex/starts-with-dot",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestKeyRegex/ends-with-dot",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestKeyRegex/two-dots",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestKeyRegex/empty",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestKeyRegex/wildcard-star",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestKeyRegex/wildcard-question",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestKeyRegex/space",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestKeyRegex/unicode",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestKeyRegex/symbols",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestKeyRegex/slash",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestKeyRegex/colon",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestKeyRegex/comma",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestKeyRegex",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestSelectorValueRegex/simple",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestSelectorValueRegex/with-wildcards",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestSelectorValueRegex/only-star",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestSelectorValueRegex/only-question",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestSelectorValueRegex/mixed-wildcards",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestSelectorValueRegex/alphanumeric",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestSelectorValueRegex/combo",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestSelectorValueRegex/dash-dot-underscore-wildcards",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestSelectorValueRegex/ends-with-wildcard",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestSelectorValueRegex/starts-with-wildcard",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestSelectorValueRegex/wildcard-middle",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestSelectorValueRegex/long-value",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestSelectorValueRegex/empty",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestSelectorValueRegex/space",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestSelectorValueRegex/unicode",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestSelectorValueRegex/control-char",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestSelectorValueRegex/symbols",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestSelectorValueRegex/slash",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestSelectorValueRegex/colon",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestSelectorValueRegex/comma",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestSelectorValueRegex/plus",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestSelectorValueRegex/pipe",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestSelectorValueRegex/caret",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestSelectorValueRegex",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestLabelValueRegex/simple",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestLabelValueRegex/alphanumeric",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestLabelValueRegex/with-dash",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestLabelValueRegex/with-dot",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestLabelValueRegex/with-underscore",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestLabelValueRegex/mixed",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestLabelValueRegex/single-char",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestLabelValueRegex/long",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestLabelValueRegex/starts-with-dot",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestLabelValueRegex/ends-with-dot",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestLabelValueRegex/two-dots",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestLabelValueRegex/empty",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestLabelValueRegex/wildcard-star",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestLabelValueRegex/wildcard-question",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestLabelValueRegex/space",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestLabelValueRegex/unicode",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestLabelValueRegex/symbols",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestLabelValueRegex/slash",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestLabelValueRegex/comma",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestLabelValueRegex/plus",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestLabelValueRegex/caret",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestLabelValueRegex/pipe",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestLabelValueRegex",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestMatches/[Backward_Compatibility]_No_selectors,_should_run",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestMatches/[Backward_Compatibility]_No_labels,_should_run",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestMatches/Simple_exact_match",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestMatches/Simple_mismatch",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestMatches/extra_labels_ignored",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestMatches/AND_inside_selector_(all_match)",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestMatches/AND_inside_selector_(partial_match_fail)",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestMatches/Simple_Wildcard_match",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestMatches/Simple_Wildcard_no_match",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestMatches/Simple_Wildcard_match_with_?",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestMatches/Simple_Wildcard_mismatch_with_?",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestMatches/Multiple_selectors_(OR_logic)_-_First_matches",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestMatches/Multiple_selectors_(OR_logic)_-_Second_matches",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestMatches/Multiple_selectors_(OR_logic)_-_None_matches",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestMatches/Multiple_labels_and_multiple_selectors_(AND_logic)",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestMatches/Multiple_labels_and_single_selector(Selective_AND)",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestMatches/complex_charset_match",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestMatches",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestSecretConstantManually",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestLinking",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestLinkingResolverError",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestGettingUnlinked",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestGettingMissingResolver",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestGettingResolverError",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestUninitializedEnclave",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestEnclaveOpenError",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestMissingResolver",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestSecretConstant/simple_string",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestSecretConstant/mail_address",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestSecretConstant",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestSecretUnquote/single_quotes",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestSecretUnquote/double_quotes",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestSecretUnquote/triple_single_quotes",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestSecretUnquote/triple_double_quotes",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestSecretUnquote/escaped_double_quotes",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestSecretUnquote/mix_double-single_quotes_(single)",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestSecretUnquote/mix_single-double_quotes_(single)",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestSecretUnquote/mix_double-single_quotes_(triple-single)",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestSecretUnquote/mix_single-double_quotes_(triple-single)",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestSecretUnquote/mix_double-single_quotes_(triple)",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestSecretUnquote/mix_single-double_quotes_(triple)",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestSecretUnquote/single_quotes_with_backslashes",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestSecretUnquote/double_quotes_with_backslashes",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestSecretUnquote/triple_single_quotes_with_backslashes",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestSecretUnquote/triple_double_quotes_with_backslashes",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestSecretUnquote",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestSecretEnvironmentVariable",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestSecretCount",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestSecretStoreStatic",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestSecretStoreInvalidKeys",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestSecretStoreDeclarationMissingID",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestSecretStoreDeclarationInvalidID/foo.bar",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestSecretStoreDeclarationInvalidID/dummy-123",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestSecretStoreDeclarationInvalidID/test!",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestSecretStoreDeclarationInvalidID/wohoo+",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestSecretStoreDeclarationInvalidID",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestSecretStoreDeclarationValidID/foobar",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestSecretStoreDeclarationValidID/dummy123",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestSecretStoreDeclarationValidID/test_id",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestSecretStoreDeclarationValidID/W0Hoo_lala123",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestSecretStoreDeclarationValidID",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestSecretImplUnprotected",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestSecretImplTestSuiteUnprotected/TestSecretEmpty",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestSecretImplTestSuiteUnprotected/TestSecretEqualTo",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestSecretImplTestSuiteUnprotected/TestSecretInvalidWarn",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestSecretImplTestSuiteUnprotected/TestSecretSet",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestSecretImplTestSuiteUnprotected/TestSecretSetResolve",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestSecretImplTestSuiteUnprotected/TestSecretSetResolveInvalid",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestSecretImplTestSuiteUnprotected/TestSecretStoreDynamic",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestSecretImplTestSuiteUnprotected/TestSecretStoreInvalidReference",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestSecretImplTestSuiteUnprotected/TestSecretStoreStaticChanging",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestSecretImplTestSuiteUnprotected",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestSecretImplTestSuiteProtected/TestSecretEmpty",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestSecretImplTestSuiteProtected/TestSecretEqualTo",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestSecretImplTestSuiteProtected/TestSecretInvalidWarn",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestSecretImplTestSuiteProtected/TestSecretSet",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestSecretImplTestSuiteProtected/TestSecretSetResolve",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestSecretImplTestSuiteProtected/TestSecretSetResolveInvalid",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestSecretImplTestSuiteProtected/TestSecretStoreDynamic",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestSecretImplTestSuiteProtected/TestSecretStoreInvalidReference",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestSecretImplTestSuiteProtected/TestSecretStoreStaticChanging",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestSecretImplTestSuiteProtected",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestRunningOutputNoRetriggerOnError",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestRunningOutputNoRetriggerOnSuccessfulPartialWriteError",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestReadBinaryFile",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestConfig_LoadSingleInputWithEnvVars",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestConfig_LoadSingleInput",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestConfig_InputCollectionJitterExplicitZeroIsSet",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestConfig_LoadSingleInput_WithSeparators",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestConfig_LoadSingleInput_WithCommentInArray",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestConfig_LoadDirectory",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestConfig_WrongCertPath",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestConfig_DefaultParser",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestConfig_DefaultExecParser",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestConfig_LoadSpecialTypes",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestConfig_DeprecatedFilters",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestConfig_FieldNotDefined/in_input_plugin_without_parser",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestConfig_FieldNotDefined/in_input_plugin_with_parser",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestConfig_FieldNotDefined/in_input_plugin_with_parser_func",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestConfig_FieldNotDefined/in_parser_of_input_plugin",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestConfig_FieldNotDefined/in_parser_of_input_plugin_with_parser-func",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestConfig_FieldNotDefined/in_processor_plugin_without_parser",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestConfig_FieldNotDefined/in_processor_plugin_with_parser",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestConfig_FieldNotDefined/in_processor_plugin_with_parser_func",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestConfig_FieldNotDefined/in_parser_of_processor_plugin",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestConfig_FieldNotDefined/in_parser_of_processor_plugin_with_parser-func",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestConfig_FieldNotDefined",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestConfig_WrongFieldType",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestConfig_InlineTables",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestConfig_TestModeSkipsOutputBuffer",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestConfig_SliceComment",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestConfig_BadOrdering",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestConfig_AzureMonitorNamespacePrefix",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestGetDefaultConfigPathFromEnvURL",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestConfig_URLLikeFileName",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestConfig_Filtering",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestConfig_SerializerInterfaceNewFormat",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestConfig_ParserInterface",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestConfig_MultipleProcessorsOrder/Test_the_order_of_multiple_unique_processosr",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestConfig_MultipleProcessorsOrder/Test_using_a_single_'order'_configuration",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestConfig_MultipleProcessorsOrder/Test_using_multiple_'order'_configurations",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestConfig_MultipleProcessorsOrder/Test_loading_multiple_configuration_files",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestConfig_MultipleProcessorsOrder/Test_loading_multiple_configuration_files_both_with_order",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestConfig_MultipleProcessorsOrder",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestConfig_ProcessorsWithParsers",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestConfigPluginIDsDifferent",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestConfigPluginIDsSame",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestPersisterInputStoreLoad",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestPersisterProcessorRegistration",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestConfigEnvVarsStrict/valid",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestConfigEnvVarsStrict/valid_multiline",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestConfigEnvVarsStrict/malicious_envvar",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestConfigEnvVarsStrict",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestConfigEnvVarsStrictFailNonString",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestConfigEnvVarsNonStrict/valid",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestConfigEnvVarsNonStrict/non-string",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestConfigEnvVarsNonStrict/valid_multiline",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestConfigEnvVarsNonStrict/non-string_multiline",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestConfigEnvVarsNonStrict",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestConfigEnvVarsNonStrictMalicious",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestInvalidTagpassSyntaxFromFile",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestValidTagpassAndTagdropSyntaxFromFile",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestConfig_SkipProcessorsBeforeAndAfterError",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestConfig_SkipProcessorsBeforeOmitsProcessors",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestConfig_SkipProcessorsBeforeWithoutAggregatorsKeepsProcessors",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestConfig_SkipProcessorsBeforeIsOrderIndependent",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestConfigDuration",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestDuration",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestSize",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestTOMLParsingStringDurations",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestTOMLParsingIntegerDurations",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestTOMLParsingFloatDurations",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestTOMLParsingStringSizes",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/config",
+    "Test": "TestTOMLParsingIntegerSizes",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestRunningOutputNoRetriggerOnUnsuccessfulPartialWriteError",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/metric",
+    "Test": "TestNewMetric",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/metric",
+    "Test": "TestHasTag",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/metric",
+    "Test": "TestAddTagOverwrites",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/metric",
+    "Test": "TestRemoveTagNoEffectOnMissingTags",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/metric",
+    "Test": "TestGetTag",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/metric",
+    "Test": "TestHasField",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/metric",
+    "Test": "TestAddFieldOverwrites",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/metric",
+    "Test": "TestAddFieldChangesType",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/metric",
+    "Test": "TestAddFieldIgnoresUnsupportedValue",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/metric",
+    "Test": "TestAddFieldKeepsCurrentValueOverUnsupportedValue",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/metric",
+    "Test": "TestRemoveFieldNoEffectOnMissingFields",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/metric",
+    "Test": "TestGetField",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/metric",
+    "Test": "TestTagList_Sorted",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/metric",
+    "Test": "TestEquals",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/metric",
+    "Test": "TestHashID",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/metric",
+    "Test": "TestHashID_Consistency",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/metric",
+    "Test": "TestHashID_Delimiting",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/metric",
+    "Test": "TestSetName",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/metric",
+    "Test": "TestAddPrefix",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/metric",
+    "Test": "TestAddSuffix",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/metric",
+    "Test": "TestValueType",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/metric",
+    "Test": "TestNewTrackingID",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/metric",
+    "Test": "TestTracking/accept",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/metric",
+    "Test": "TestTracking/reject",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/metric",
+    "Test": "TestTracking/accept_copy",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/metric",
+    "Test": "TestTracking/copy_with_accept_and_done",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/metric",
+    "Test": "TestTracking/copy_with_mixed_delivery",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/metric",
+    "Test": "TestTracking",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/metric",
+    "Test": "TestGroupTracking/accept",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/metric",
+    "Test": "TestGroupTracking/reject",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/metric",
+    "Test": "TestGroupTracking/remove",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/metric",
+    "Test": "TestGroupTracking/mixed",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/metric",
+    "Test": "TestGroupTracking",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/selfstat",
+    "Test": "TestCollectorRegisterIncrSet",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/selfstat",
+    "Test": "TestCollectorRegisterTimingIncrSet",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/selfstat",
+    "Test": "TestRegisterAndIncrAndSet",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/selfstat",
+    "Test": "TestRegisterTimingAndIncrAndSet",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/selfstat",
+    "Test": "TestStatKeyConsistency",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/selfstat",
+    "Test": "TestRegisterMetricsAndVerify",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/selfstat",
+    "Test": "TestRegisterCopy",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/internal/aether/state",
+    "Test": "TestConcurrentProducerPublicationAndRestart",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/internal/aether/state",
+    "Test": "TestUnsafeStatePathsFailWithoutRepair",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/internal/aether/state",
+    "Test": "TestInvalidIdentityIsPreserved/unknown",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/internal/aether/state",
+    "Test": "TestInvalidIdentityIsPreserved/duplicate",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/internal/aether/state",
+    "Test": "TestInvalidIdentityIsPreserved/invalid_uuid",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/internal/aether/state",
+    "Test": "TestInvalidIdentityIsPreserved/oversized",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/internal/aether/state",
+    "Test": "TestInvalidIdentityIsPreserved/corrupt",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/internal/aether/state",
+    "Test": "TestInvalidIdentityIsPreserved/version",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/internal/aether/state",
+    "Test": "TestInvalidIdentityIsPreserved",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/internal/aether/state",
+    "Test": "TestIdentityPermissionsAndSymlink",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/internal/aether/state",
+    "Test": "TestKernelLeaseAndReadOnlyObservation",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/internal/aether/state",
+    "Test": "TestPrivateHealthAtomicReadAndBounds",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestRunningOutputRetriggerOnRejectPartialWriteError",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/internal/aether/supervisor",
+    "Test": "TestCancellationWaitsForRuntimeAndRetainsHonestHealth",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/internal/aether/supervisor",
+    "Test": "TestRuntimeAndFactoryFailuresPublishFailureWithoutPrivateError/runtime",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/internal/aether/supervisor",
+    "Test": "TestRuntimeAndFactoryFailuresPublishFailureWithoutPrivateError/factory",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/internal/aether/supervisor",
+    "Test": "TestRuntimeAndFactoryFailuresPublishFailureWithoutPrivateError",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/internal/aether/supervisor",
+    "Test": "TestDuplicateRuntimeDoesNotConstructSecondCollector",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/internal/aether/supervisor",
+    "Test": "TestUnexpectedRuntimeExitIsNotSuccessfulStop",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/internal/aether/supervisor",
+    "Test": "TestHealthFailurePreventsCollectorConstruction",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/internal/aether/supervisor",
+    "Test": "TestCancelledContextDoesNotStartRuntime",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/internal/aether/telegraf",
+    "Test": "TestValidationDoesNotOpenLiveWALOrOutput",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/internal/aether/telegraf",
+    "Test": "TestValidationRejectsInvalidOrIncompleteConfig/empty",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/internal/aether/telegraf",
+    "Test": "TestValidationRejectsInvalidOrIncompleteConfig/secret_syntax",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/internal/aether/telegraf",
+    "Test": "TestValidationRejectsInvalidOrIncompleteConfig/no_plugins",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/internal/aether/telegraf",
+    "Test": "TestValidationRejectsInvalidOrIncompleteConfig/unknown_plugin",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/internal/aether/telegraf",
+    "Test": "TestValidationRejectsInvalidOrIncompleteConfig/zero_interval",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/internal/aether/telegraf",
+    "Test": "TestValidationRejectsInvalidOrIncompleteConfig",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/internal/aether/telegraf",
+    "Test": "TestNativeTelegrafPipelineCollectsAndStops",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/internal/aether/telegraf",
+    "Test": "TestReadConfigUsesBoundedRegularFile",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestRunningOutputNoRetriggerOnAllRetryPartialWriteError",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestRunningOutputInternalMetrics",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestRunningOutputStartupBehaviorInvalid",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestRunningOutputRetryableStartupBehaviorDefault",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestRunningOutputRetryableStartupBehaviorError",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestRunningOutputRetryableStartupBehaviorRetry",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestRunningOutputRetryableStartupBehaviorIgnore",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestRunningOutputNonRetryableStartupBehaviorDefault/#00",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestRunningOutputNonRetryableStartupBehaviorDefault/error",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestRunningOutputNonRetryableStartupBehaviorDefault/retry",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestRunningOutputNonRetryableStartupBehaviorDefault/ignore",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestRunningOutputNonRetryableStartupBehaviorDefault",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestRunningOutputUntypedStartupBehaviorIgnore/#00",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestRunningOutputUntypedStartupBehaviorIgnore/error",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestRunningOutputUntypedStartupBehaviorIgnore/retry",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestRunningOutputUntypedStartupBehaviorIgnore/ignore",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestRunningOutputUntypedStartupBehaviorIgnore",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestRunningOutputPartiallyStarted",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestRunningOutputWritePartialSuccess",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestRunningOutputWritePartialSuccessAndLoss",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestRunningOutputWriteBatchPartialSuccess",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestRunningOutputWriteBatchPartialSuccessAndLoss",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestRunningOutputStatisticsErrorsCount",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestRunningOutputStatisticsWriteErrorsCount",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestRunningProcessorInit",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestRunningProcessorApply/inactive_filter_applies_metrics",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestRunningProcessorApply/filter_applies",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestRunningProcessorApply/filter_doesn't_apply",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestRunningProcessorApply",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/models",
+    "Test": "TestRunningProcessorOrder",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/cmd/aether-agent",
+    "Test": "TestVersionAndRegisteredCollectorList",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/cmd/aether-agent",
+    "Test": "TestStatusSeparatesRetainedRunningSnapshotFromCurrentLease",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/cmd/aether-agent",
+    "Test": "TestValidateIsExplicitAndDoesNotEnroll",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/cmd/aether-agent",
+    "Test": "TestCLIRejectsUnimplementedAndAmbiguousCommands",
+    "Action": "pass"
+  }
+]

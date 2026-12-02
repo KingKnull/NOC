@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "source_url": "https://codeload.github.com/influxdata/telegraf/tar.gz/a88640e356fc1e35a10f63eb30f4a3a108a113b8",
+  "upstream_commit": "a88640e356fc1e35a10f63eb30f4a3a108a113b8",
+  "trust": "Verified HTTPS retrieval of the pinned public commit archive; no signature verification; no local files replaced",
+  "archive_sha256": "edafe5ba3bf6678ca74babb081edad40c21ac5d5c6e8e0d3a6e20355f0c933d0",
+  "archive_bytes": 5506006,
+  "baseline_files": 6557,
+  "upstream_files": 6554,
+  "matching_files": 6554,
+  "different_files": [],
+  "local_only": [
+    "cmd/telegraf/README.md",
+    "config/README.md",
+    "docs/developers/README.md"
+  ],
+  "upstream_only": []
+}

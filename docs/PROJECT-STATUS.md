@@ -1,6 +1,102 @@
 # AETHER ATLAS — project-status index
 
-Updated: 21 November 2026. This is a navigation and continuity index, not a second implementation registry or a production certification. Read current source and the evidence relevant to the active task; historical summaries can lag ongoing development.
+2 December 2026 database paging continuation: [DB-AUD-002 report](reports/DATABASE_PAGING_BOUNDS.md)
+advances current source to046 with64-row keyset reads, targeted cohorts and
+measured priority/native/partial indexes. Synthetic10k terminal-history p50
+428.189406→0.788461ms and mean allocation205465397→40513 bytes; not enterprise
+capacity. Earlier178-event PG/race scope passes; final migration collision and
+replay owner-SQL checks pass. Current Go requalification is PARTIAL because
+concurrently added collector tests do not compile; failed attempts are retained.
+No operating database/service operation. Full audit stays active; next complete
+current-source Go qualification, then measure log-worker due-time query plans.
+
+2 December Phase 2 continuation: [shell verification](AETHER_ATLAS_VERIFICATION_REPORT.md#phase-2-verification) and [task](../task.md#ui-015--phase-2-global-design-system-and-shell--2-december-2026) record implemented global token/font/theme/shell consolidation.24 runes components, zero diagnostics,61 unit cases and129 Chromium cases pass, zero skips/flakes; covered WCAG2.2-tag checks and eight dark/light desktop plus mobile/finder visual reviews pass.232/64/56 geometry, independent scrolling and truthful manual snapshot/context controls are active. Full directive remains IN_PROGRESS/UNQUALIFIED for complete routes/installed/production. Next authorized batch: Command Center and Operations Wallboard actual nested command-center/estate integration; retain all concurrent database/collector work.
+
+2 December agent fork: [source/backend audit](../aether-agent/docs/aether/FORK_AUDIT.md),
+[six designs/entry index](../aether-agent/docs/aether/README.md),
+[full seven-stage plan](plans/AETHER-AGENT-FORK.md) and
+[actual verification](../aether-agent/docs/aether/VERIFICATION.md) are recorded.
+All6,554 files of pinned public upstream commit a88640e3 match, with3 pre-existing
+READMEs; no imported original changed. Linux native CLI/runtime/producer/private
+health/lease foundations, new-code/race tests, selected core/CLI tests, supported
+vet and default full-registration binary/process checks pass at their declared
+scopes. Full request remains IN_PROGRESS/PARTIAL/UNQUALIFIED; broad test timeout,
+raw generated-parser vet diagnostics, central delivery/offline/management/device/
+packaging and Windows gates remain explicit. Next is Stage4 secure existing204
+metric-ingress acknowledgement and durable outage/restart qualification, reusing
+current NOC authority. No deployment or production change. See
+[task record](../task.md#agent-fork-001--telegraf-fork-audit-and-linux-foundation--2-december2026).
+
+2 December Phase 1 continuation: [current verification](AETHER_ATLAS_VERIFICATION_REPORT.md#phase-1-verification)
+and [task record](../task.md#ui-015--phase-1-svelte-5-runes-migration--2-december-2026)
+supersede the earlier missing-PATH/browser limitation for this frontend scope.
+All19 active Svelte components now use runes; compiler gate, zero Svelte
+diagnostics,8 unit-test files, production build and114 Chromium cases pass with
+zero frontend skips/flakes. Actual asset/incident detail shapes, bounded history,
+late reads and retained response identities are covered;8 final desktop captures
+were reviewed. Go1.26.10 explicit path:17 scoped contracts/vet pass;1 live-pgx
+skip (`NOC_TEST_ADMIN_URL` absent). Installed/full-route/production remains
+UNQUALIFIED. The full directive stays active. Next authorized work is
+[Phase2 token/shell consolidation](AETHER_ATLAS_IMPLEMENTATION_ROADMAP.md#phase-2--design-system-and-shell),
+including contained/collapsible navigation,24px titles and truthful status
+semantics. Preserve all concurrent database/collector work and rollback evidence.
+
+2 December database Phase2 runtime-domain repair: [report](reports/DATABASE_RUNTIME_DOMAIN_REPAIR.md)
+records additive schema044,13 repaired RLS/grant integrations,17-family-table
+capability readiness and a reproduced/repaired Zeek key-identity fence. Actual
+final PG17.12 race scope passes185 events/zero skips including117 drift cases
+and retained96-table043→044 upgrade/full replay. Full backend vet/tests pass
+(3112 test/subtest passes;97 declared skips). All owned clusters removed; no
+production migration/service operation. Full audit remains IN_PROGRESS/PARTIAL/
+UNQUALIFIED. Next: DB-AUD-002 measured bounded SQL pager selection, followed by
+remaining optimization/store/lifecycle/recovery/capacity phases. Phase1 records
+remain explicitly frozen043 rather than being rewritten as current qualification.
+
+2 December database audit baseline: [Phase1 report](reports/DATABASE_AUDIT.md),
+[all96 tables/43 migrations](reports/DATABASE_SCHEMA_INVENTORY.md),
+[ownership](architecture/DATA_OWNERSHIP_MATRIX.md),
+[isolation](architecture/TENANT_ISOLATION.md),
+[operations](operations/DATABASE_OPERATIONS.md) and
+[performance/capacity](reports/DATABASE_PERFORMANCE_BASELINE.md) are saved
+before application edits. Actual isolated PG17.12 apply/replay/core RLS and
+pooled pgx checks pass with zero skips;467 source identities still match and
+owned cluster cleanup passes.13 newer tables lack runtime grants and RLS;
+next is a reproduced, additive Phase2 integration repair. Full mandate stays
+IN_PROGRESS/PARTIAL/UNQUALIFIED; no capacity/current-schema restore/production
+claim. Existing backup/retention runbooks retain their authority and limits.
+
+2 December Splunk diagnosis: [actual installed inspection](reports/SPLUNK-FORWARDER-CUTOVER-20261121.md#missing-input-diagnosis--2-december-2026)
+confirms the old 29 real file monitors were not migrated; only an empty test file
+is enabled and journald is disabled. The service has restarted since the earlier
+copy, and current Atlas readiness/storage/TLS checks pass. Diagnosis is verified;
+restored delivery remains UNQUALIFIED. Next: real input migration with explicit
+service-account access/capture-boundary checks, then exact delivery proof. No
+runtime or permission change was made. The broader database audit stays unfinished.
+
+Updated: 2 December 2026. This is a navigation and continuity index, not a second implementation registry or a production certification. Read current source and the evidence relevant to the active task; historical summaries can lag ongoing development.
+
+2 December Phase 0 continuation: the current active Svelte/Go/OpenAPI/storage
+source was re-inspected against the enterprise directive. The six required
+reports now exist: [master audit](AETHER_ATLAS_MASTER_ENGINEERING_AUDIT.md),
+[design system](AETHER_ATLAS_DESIGN_SYSTEM.md), [page specifications](AETHER_ATLAS_PAGE_SPECIFICATIONS.md),
+[API matrix](AETHER_ATLAS_API_CAPABILITY_MATRIX.md), [roadmap](AETHER_ATLAS_IMPLEMENTATION_ROADMAP.md)
+and [verification report](AETHER_ATLAS_VERIFICATION_REPORT.md). The topology
+route now renders the existing bounded authorized `/topology/graph` contract
+with cursor paging, filters, provenance and explicit limitations; it no longer
+uses the legacy asset-service relationship table as its primary view. Frontend
+check/tests/build pass with Node24 and zero skips/diagnostics. Go/browser/
+installed acceptance remains open because Go is unavailable in this environment
+and no live installation was commissioned. Scoped IMPLEMENTED/PASSED,
+qualification UNQUALIFIED; roadmap work remains active.
+
+21 November requested Splunk location: the [current host runbook](../deployment/splunk-forwarder/README.md)
+now uses `/opt/splunkforwarder/etc/system/local` for all five configuration/TLS
+files. Existing instance server settings are preserved by a narrow CA merge;
+client/CA paths reference system-local. Private backup, native btool and byte/
+permission checks pass; the service was not restarted (PID 646887 before/after).
+[Placement evidence](reports/SPLUNK-FORWARDER-CUTOVER-20261121.md#requested-system-local-placement--21-november-2026)
+supersedes the earlier app-local location. Delivery remains NOT_RUN; journal is
+disabled. Next: operator activation and exact proof, then collection commissioning.
 
 21 November installed-forwarder follow-up: [current operating instructions](../deployment/splunk-forwarder/README.md)
 and [removal/copy evidence](reports/SPLUNK-FORWARDER-CUTOVER-20261121.md#old-runtime-removal-and-host-app-copy--21-november-2026)
@@ -147,18 +243,19 @@ not passing current tests. Next: reviewed source-qualified rule activation;
 full explorer parity remains in the separately authorized migration work.
 
 21 November Svelte migration: [UI-015](../task.md#ui-015--svelte-console-migration-and-dashboard-audit-foundation--21-november-2026)
-now serves a Svelte 5 console through the Vite entrypoint. The shell covers
-authentication, workspace scope, grouped navigation across all audited areas,
-command-center priorities, queue-first records and a source-backed investigation
-drawer. React packages and the active React entrypoint are removed; the prior
-implementation is retained only as `frontend/archive/react-console-legacy.tar.gz`
-for parity review. Typecheck, two migration tests and production build pass;
-browser/installed/production qualification remains open. Next: port the P0
-alert, incident, log, asset, metric and network workflows route by route. The
-21 November P0 increment now reads real collector telemetry, flow exporter
-evidence and enabled Zeek/Suricata sensor evidence through existing APIs; three
-Svelte tests, typecheck and production build pass. Versioned triage actions and
-deeper evidence drawers remain next.
+now serves a complete Svelte 5 console through the Vite entrypoint. The shell
+covers authentication, workspace/site scope, grouped navigation across all
+audited areas, command-center priorities, queue-first records, source-backed
+investigation, versioned response controls, log explorer/rules/detectors,
+handover/maintenance, paging/on-call and the remaining dashboard/governance
+destinations. The formerly generic destinations use the scoped maturity
+workspace and preserve loading, failed, successful-empty and unknown states.
+React packages and the active React entrypoint are removed; the prior
+implementation remains only as the non-served rollback archive
+`frontend/archive/react-console-legacy.tar.gz`. TypeScript, 49 frontend tests,
+production build and 82 production-preview Chromium cases pass with zero
+failures/skips. Installed identity, persistence, collector, load, cross-browser
+accessibility and production qualification remain open.
 
 20 November log rules: [Enable/Disable and MITRE ATT&CK references](log-intelligence/DETECTION-RULES.md#enabledisable-controls-and-attck-references--20-november-2026)
 are IMPLEMENTED with existing independent approval/version/testing requirements.

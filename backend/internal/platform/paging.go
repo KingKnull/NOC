@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"net/url"
 	"reflect"
-	"sort"
 	"strings"
 	"time"
 )
@@ -108,70 +107,55 @@ func (s *Store) DispatchOne(ctx context.Context, ws, owner string, pager PageTra
 		if err := t.RequireActive(ctx); err != nil {
 			return err
 		}
-		notices, err := t.All(ctx, "notifications")
-		if err != nil {
-			return err
-		}
-		// Oldest acknowledgement deadlines take precedence, with a stable tie-break.
-		sort.Slice(notices, func(i, j int) bool {
-			for _, key := range []string{"ack_deadline_at", "created_at"} {
-				a, _ := time.Parse(time.RFC3339Nano, Str(notices[i], key))
-				b, _ := time.Parse(time.RFC3339Nano, Str(notices[j], key))
-				if !a.Equal(b) {
-					return a.Before(b)
-				}
-			}
-			return Str(notices[i], "id") < Str(notices[j], "id")
-		})
-		for _, notice := range notices {
+		return t.pagingDispatchCandidates(ctx, func(notice Object) (bool, error) {
 			if Str(notice, "ack_state") == "acknowledged" {
-				continue
+				return false, nil
 			}
 			state := Str(notice, "state")
 			due, _ := time.Parse(time.RFC3339Nano, Str(notice, "next_attempt_at"))
 			lease, _ := time.Parse(time.RFC3339Nano, Str(notice, "lease_until"))
 			if (state != "pending" && state != "retry" && !(state == "dispatching" && !lease.After(t.now))) || due.After(t.now) {
-				continue
+				return false, nil
 			}
 			alert, err := t.Get(ctx, "alerts", Str(notice, "alert_id"))
 			if err != nil {
-				return err
+				return false, err
 			}
 			if Str(alert, "state") != "firing" || Str(alert, "routing") != "active" {
-				continue
+				return false, nil
 			}
 			before := Clone(notice)
 			if Num(notice, "attempts") == 0 {
 				notice["severity"], notice["policy_id"], notice["policy_definition_hash"] = Str(alert, "severity"), Str(alert, "policy_id"), Str(alert, "policy_definition_hash")
 			}
 			if err = t.configureNotice(ctx, notice); err != nil {
-				return err
+				return false, err
 			}
 			if Str(notice, "routing_status") != "configured" {
 				if !reflect.DeepEqual(before, notice) {
 					if err = t.Put(ctx, "notifications", notice, Num(notice, "version")); err != nil {
-						return err
+						return false, err
 					}
 					if err = t.Change(ctx, "notifications", Str(notice, "id"), Str(notice, "site")); err != nil {
-						return err
+						return false, err
 					}
 				}
-				continue
+				return false, nil
 			}
 			if _, err = t.PagingMember(ctx, Str(notice, "recipient_id"), Str(notice, "site")); err == ErrNotFound {
 				notice["routing_status"] = "recipient_unavailable"
 				notice["last_error"] = "Assigned paging recipient is no longer authorized."
 				if !reflect.DeepEqual(before, notice) {
 					if err = t.Put(ctx, "notifications", notice, Num(notice, "version")); err != nil {
-						return err
+						return false, err
 					}
 					if err = t.Change(ctx, "notifications", Str(notice, "id"), Str(notice, "site")); err != nil {
-						return err
+						return false, err
 					}
 				}
-				continue
+				return false, nil
 			} else if err != nil {
-				return err
+				return false, err
 			}
 			notice["state"] = "dispatching"
 			notice["owner"] = owner
@@ -180,16 +164,15 @@ func (s *Store) DispatchOne(ctx context.Context, ws, owner string, pager PageTra
 			notice["attempts"] = Num(notice, "attempts") + 1
 			notice["route"] = "local_webhook"
 			if err = t.Put(ctx, "notifications", notice, Num(notice, "version")); err != nil {
-				return err
+				return false, err
 			}
 			if err = t.Audit(ctx, "worker", "notification.dispatch_claimed", Str(notice, "id"), pagingAttemptEvidence(notice, "not_observed")); err != nil {
-				return err
+				return false, err
 			}
 			claimed = Clone(notice)
 			claimed["workspace_id"] = ws
-			return nil
-		}
-		return nil // Commit visible coverage gaps even when no intent can be claimed.
+			return true, nil
+		}) // Commit visible coverage gaps even when no intent can be claimed.
 	})
 	if err != nil {
 		return err

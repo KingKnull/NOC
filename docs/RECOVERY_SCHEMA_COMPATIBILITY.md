@@ -1,5 +1,26 @@
 # Recovery schema compatibility and integrity
 
+2 December 2026 current-source contract: schema **046** under
+[ADR-055](ARCHITECTURE_DECISIONS.md#adr-055--bounded-paging-reads-and-exact-legacy-clock-order).
+[Paging evidence](reports/DATABASE_PAGING_BOUNDS.md) records retained043/044/045→046
+upgrades/full replay and complete recovery SQL ledger guards. Read-only additive
+checkpoint planning includes043/044/045; this does not upgrade old full backups.
+046 physically backfills a derived lookup column, validates consistency and
+builds indexes: plan backup/WAL/disk/lock requirements before authorized execution.
+No production migration or coordinated046 restore was run; current-schema
+RPO/RTO/HA/custody/release remain UNQUALIFIED. Historical pilots below retain
+only their actual frozen schema scope.
+
+2 December2026 earlier runtime-domain contract: schema **044** under
+[ADR-053](ARCHITECTURE_DECISIONS.md#adr-053--complete-existing-domain-runtime-grants-and-rls).
+The [runtime-domain report](reports/DATABASE_RUNTIME_DOMAIN_REPAIR.md) records
+actual retained043→044 upgrade/full replay across all96 tables, complete
+quarantine/evidence ledger guards and additive checkpoint planning support.
+This is not a backup/restore test. Full backups retain exact schema identity;
+no historical artifact is relabelled. Existing schema030 physical/multi-store
+pilots below retain their actual scope. Current044 coordinated restore,
+production RPO/RTO/HA/custody and normal release remain UNQUALIFIED.
+
 17 November current source declares schema **032** under
 [ADR-037](decisions/TOPOLOGY_PROFILE_RECOVERY.md). New checkpoint payload schema2
 requires a complete signed connector/profile census; retained payload schema1

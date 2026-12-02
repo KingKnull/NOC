@@ -1,0 +1,167 @@
+[
+  {
+    "Package": "github.com/influxdata/telegraf/internal/aether/state",
+    "Test": "TestConcurrentProducerPublicationAndRestart",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/internal/aether/state",
+    "Test": "TestUnsafeStatePathsFailWithoutRepair",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/internal/aether/state",
+    "Test": "TestInvalidIdentityIsPreserved/duplicate",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/internal/aether/state",
+    "Test": "TestInvalidIdentityIsPreserved/invalid_uuid",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/internal/aether/state",
+    "Test": "TestInvalidIdentityIsPreserved/oversized",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/internal/aether/state",
+    "Test": "TestInvalidIdentityIsPreserved/corrupt",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/internal/aether/state",
+    "Test": "TestInvalidIdentityIsPreserved/version",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/internal/aether/state",
+    "Test": "TestInvalidIdentityIsPreserved/unknown",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/internal/aether/state",
+    "Test": "TestInvalidIdentityIsPreserved",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/internal/aether/state",
+    "Test": "TestIdentityPermissionsAndSymlink",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/internal/aether/state",
+    "Test": "TestKernelLeaseAndReadOnlyObservation",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/internal/aether/state",
+    "Test": "TestPrivateHealthAtomicReadAndBounds",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/internal/aether/supervisor",
+    "Test": "TestCancellationWaitsForRuntimeAndRetainsHonestHealth",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/internal/aether/supervisor",
+    "Test": "TestRuntimeAndFactoryFailuresPublishFailureWithoutPrivateError/runtime",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/internal/aether/supervisor",
+    "Test": "TestRuntimeAndFactoryFailuresPublishFailureWithoutPrivateError/factory",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/internal/aether/supervisor",
+    "Test": "TestRuntimeAndFactoryFailuresPublishFailureWithoutPrivateError",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/internal/aether/supervisor",
+    "Test": "TestDuplicateRuntimeDoesNotConstructSecondCollector",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/internal/aether/supervisor",
+    "Test": "TestUnexpectedRuntimeExitIsNotSuccessfulStop",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/internal/aether/supervisor",
+    "Test": "TestHealthFailurePreventsCollectorConstruction",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/internal/aether/supervisor",
+    "Test": "TestCancelledContextDoesNotStartRuntime",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/internal/aether/telegraf",
+    "Test": "TestValidationDoesNotOpenLiveWALOrOutput",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/internal/aether/telegraf",
+    "Test": "TestValidationRejectsInvalidOrIncompleteConfig/empty",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/internal/aether/telegraf",
+    "Test": "TestValidationRejectsInvalidOrIncompleteConfig/secret_syntax",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/internal/aether/telegraf",
+    "Test": "TestValidationRejectsInvalidOrIncompleteConfig/no_plugins",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/internal/aether/telegraf",
+    "Test": "TestValidationRejectsInvalidOrIncompleteConfig/unknown_plugin",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/internal/aether/telegraf",
+    "Test": "TestValidationRejectsInvalidOrIncompleteConfig/zero_interval",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/internal/aether/telegraf",
+    "Test": "TestValidationRejectsInvalidOrIncompleteConfig",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/internal/aether/telegraf",
+    "Test": "TestNativeTelegrafPipelineCollectsAndStops",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/internal/aether/telegraf",
+    "Test": "TestReadConfigUsesBoundedRegularFile",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/cmd/aether-agent",
+    "Test": "TestVersionAndRegisteredCollectorList",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/cmd/aether-agent",
+    "Test": "TestStatusSeparatesRetainedRunningSnapshotFromCurrentLease",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/cmd/aether-agent",
+    "Test": "TestValidateIsExplicitAndDoesNotEnroll",
+    "Action": "pass"
+  },
+  {
+    "Package": "github.com/influxdata/telegraf/cmd/aether-agent",
+    "Test": "TestCLIRejectsUnimplementedAndAmbiguousCommands",
+    "Action": "pass"
+  }
+]

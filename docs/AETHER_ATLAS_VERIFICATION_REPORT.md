@@ -1,0 +1,85 @@
+# AETHER ATLAS verification report
+
+**Verification date:** 2026-12-02  
+**Scope:** Phase 0/1 history and current Phase 2 global design system/shell  
+**Qualification:** component-level frontend evidence only; installed/production qualification remains open
+
+## Phase 2 verification
+
+**Implementation:** IMPLEMENTED for the global design-system/shell batch. **Verification:** PASSED for declared frontend/compiler/unit/build/fixture-browser/visual scope. **Qualification:** UNQUALIFIED for installed identity/stores, complete 43-route functionality, whole-product WCAG/performance and production. **Blocker:** NONE for the next authorized source batch.
+
+| Check | Actual result |
+| --- | --- |
+| Frontend check/build | 24 runes components; zero compatibility syntax/compiler warnings/Svelte errors or warnings; production build passes (153 modules). CSS 103.04kB / 17.24kB gzip; JS 332.10kB / 105.69kB gzip. |
+| Unit cases | 61 passed, zero failed/skipped, including preference bounds, all route identities/icons, page matching, honest environment/snapshot state and safe counts. |
+| Production-preview Chromium | 129 passed, zero failed/skipped/flaky; all 43 navigation destinations plus the forwarder alias exercised. |
+| Accessibility/interaction | Covered shell/dialog states pass automated WCAG 2.0/2.1/2.2 AA-tag checks; keyboard page search, group/rail preferences, storage failures, mobile focus/close/route focus, themes, local fonts and reduced motion pass. |
+| Visual | Eight dark/light desktop captures at the four specified sizes; mobile dark/light/navigation and finder reviewed. Brand/context overlap found visually, repaired in scoped mobile CSS, and verified by a geometric regression assertion. |
+| Backend/installed | No new Go/schema/storage/service change; no new backend/installed/production test claim for this frontend-only batch. Prior Phase 1 scoped Go evidence remains historical. |
+
+[Summary](../artifacts/verification/svelte-shell-20261202/summary.json), [source identities](../artifacts/verification/svelte-shell-20261202/source-identities.json), [compiler check](../artifacts/verification/svelte-shell-20261202/check.log), [unit log](../artifacts/verification/svelte-shell-20261202/unit-tests.log) and [current browser JSON](../artifacts/verification/svelte-shell-20261202/browser-results.json) retain actual outcomes. `current/` holds the final captures. Initial six browser failures (accessible shortcut/count names and hidden session details matching an older text query) were corrected and retained in `integration-browser.json`; the intermediate repaired run and visual mobile repair are also retained. No requirement was weakened. All fixture API/auth reads are intercepted; no operating installation was commissioned.
+
+Commands: Node24 PATH, `npm --prefix frontend run check`, `test`, `build`, then `NOC_CHROME_BIN=/usr/bin/google-chrome NOC_UI_VIDEO=off NOC_UI_PRODUCTION=1 NOC_UI_PORT=9360 npm --prefix frontend run e2e -- --workers=2 --reporter=line,json`, with explicit evidence/output paths. No sandbox escalation was needed in this continuation. The full directive stays active; next is the purpose-built Command Center/wallboard batch.
+
+## Phase 1 verification
+
+**Implementation:** IMPLEMENTED for the source migration and bounded asset/incident/detail repairs. **Verification:** PASSED for the declared frontend/compiler/unit/build/fixture-browser scope; backend evidence is scoped below. **Qualification:** UNQUALIFIED for installed/production behavior. **Blocker:** NONE for the next Phase 2 source batch; live pgx needs `NOC_TEST_ADMIN_URL`.
+
+| Check | Executed result |
+| --- | --- |
+| Normal frontend check/build | PASS — compiler gate reports 19 active runes components with zero compatibility syntax/warnings; `svelte-check` reports 0 errors and 0 warnings; Vite production build succeeds, 145 modules. |
+| Unit regressions | PASS — all 8 current test files, 0 failed/skipped. Four new contract cases also ran directly with the TAP reporter and passed. |
+| Production-preview Chromium | PASS — all 114 cases, 0 skipped, 0 unexpected, 0 flaky; final duration 25.8s. |
+| Selected Go contracts | PASS — 17 memory/HTTP tests; 1 explicit live-pgx skip, 0 failures. The skip reports `NOC_TEST_ADMIN_URL absent; actual pgx bulk triage/rollback/authority remains unqualified`. |
+| Go vet | PASS — `./internal/platform` with Go 1.26.10. This is not a whole-backend test/vet claim. |
+| Visual review | Eight final asset/incident captures inspected at 1280×800, 1440×900, 1600×1000 and 1920×1080. Tested document width does not overflow; detail headers wrap. Global shell/design findings remain Phase 2 work. |
+
+The component migration ran in six batches of three, retaining the existing runes topology component. Returned datasets and reviewed snapshots use raw immutable state; form drafts remain reactive. A detector review initially deep-proxied settings and failed before writes at `structuredClone`. Eight corresponding browser failures were retained, fixed with raw reviewed state, then passed on rerun. Three baseline browser failures were locator ambiguities: navigation was scoped to its landmark, and the actual Report/Protocol combobox roles were used. Product controls and backend requirements were not weakened to obtain a pass.
+
+Evidence: [summary](../artifacts/verification/svelte-runes-20261202/summary.json), [55 frontend source identities](../artifacts/verification/svelte-runes-20261202/source-identities.json), [compiler inventory](../artifacts/verification/svelte-runes-20261202/component-inventory.json), [final browser JSON](../artifacts/verification/svelte-runes-20261202/browser-results.json), [Go JSONL](../artifacts/verification/svelte-runes-20261202/go-contract-tests.jsonl), [vet log](../artifacts/verification/svelte-runes-20261202/go-vet.log), [retained detector failure run](../artifacts/verification/svelte-runes-20261202/browser-batch4-initial-results.json). The `current/` evidence directory holds the final screenshots; `browser-batch1-results.json` through `browser-batch5-results.json` retain accepted intermediate browser runs. Runtime source files were not newer than the accepted production bundle; all 55 current frontend source/test/config identities are retained separately.
+
+Commands used from the repository root (frontend uses `/home/maverick/.nvm/versions/node/v24.16.0/bin` on PATH):
+
+```sh
+npm --prefix frontend run check
+npm --prefix frontend run test
+npm --prefix frontend run build
+NOC_CHROME_BIN=/usr/bin/google-chrome NOC_UI_VIDEO=off NOC_UI_PRODUCTION=1 NOC_UI_PORT=9359 NOC_UI_OUTPUT_DIR=../artifacts/verification/svelte-runes-20261202/current npm --prefix frontend run e2e -- --workers=2 --reporter=line,json
+```
+
+Browser JSON was retained using `PLAYWRIGHT_JSON_OUTPUT_FILE` in the evidence directory. The local preview listener required the approved sandbox exception; every fixture API/auth route was intercepted, and no operating installation was commissioned. Go commands ran from `backend/` with `GOMAXPROCS=2 GOTOOLCHAIN=local GOPROXY=off GOCACHE=/tmp/aether-atlas-runes-go-cache` and the discovered `/home/maverick/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.26.10.linux-amd64/bin/go` binary:
+
+```sh
+go test -p 2 ./internal/platform -run '^(TestMajor|TestServiceRelationships|TestAlertBatch|TestResponseContext)' -count=1 -json
+go vet -p 2 ./internal/platform
+```
+
+This resolves the earlier missing-PATH/browser prerequisite for the declared scope. No full `go test ./...`, whole-repository vet, new database migration validation, live OIDC/RLS, PostgreSQL/VictoriaMetrics/VictoriaLogs loop, sustained load, stream reconnect or production evidence is claimed. Concurrent database/collector changes are preserved and excluded from this frontend delivery claim. No backend, dependency, schema, storage or operating-service change was made by this migration increment.
+
+Next: the authorized Phase 2 token/shell consolidation, followed by the remaining purpose-built route and installed acceptance phases. The complete 43-route directive remains active.
+
+## Earlier Phase 0 checks — historical
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Svelte diagnostics | `PATH=/home/maverick/.nvm/versions/node/v24.16.0/bin:$PATH npm --prefix frontend run check` | PASS — `svelte-check found 0 errors and 0 warnings` |
+| Frontend regression tests | `PATH=/home/maverick/.nvm/versions/node/v24.16.0/bin:$PATH npm --prefix frontend run test` | PASS — 7 tests, 7 passed, 0 skipped |
+| Production build | `PATH=/home/maverick/.nvm/versions/node/v24.16.0/bin:$PATH npm --prefix frontend run build` | PASS — Vite build, 145 modules transformed |
+| Diff whitespace | `git diff --check` | PASS |
+| Go static analysis/tests | `go vet ./...`, `go test ./...` | NOT RUN — `go` is unavailable on `PATH` |
+| Browser/E2E | `npm --prefix frontend run e2e` | NOT RUN in this batch; no live installed service was commissioned |
+
+## Topology batch evidence
+
+The active operations workspace now mounts `TopologyGraph.svelte` for the `topology` route. The component reads `GET {workspace}/topology/graph` with server-supported filters, follows the returned opaque cursor up to the server's bounded 1,000-link cohort, and displays revision/as-of/expiry/limitations. Nodes and links are rendered from the response only; unresolved nodes remain opaque. Link detail exposes relationship state, freshness, ports, timestamps, completeness and retained evidence references.
+
+The regression suite asserts the graph component mount, endpoint, cursor, limitations and relationship filter contract in [frontend/tests/svelte-console.test.mjs](../frontend/tests/svelte-console.test.mjs:53-66). The backend's existing live topology tests cover authorization, fixed-generation paging, site filtering and read-only refresh behavior ([backend/internal/platform/topology_live_test.go](../backend/internal/platform/topology_live_test.go:140-250)); they were not executed in this environment because Go is unavailable.
+
+## Earlier Phase 0 limitations — historical
+
+The following describes the earlier batch only. Current scoped Go/browser/visual evidence above supersedes its environment limitation; installed and full-product qualification remains open.
+
+- No populated operational workspace or authorized browser session was available for visual acceptance.
+- No Go test/vet, PostgreSQL/RLS, VictoriaMetrics/VictoriaLogs, SSE reconnect or installed deployment evidence was produced.
+- The graph currently uses bounded SVG and deterministic radial placement. A larger graph renderer should be introduced only after measuring the actual graph limits and bundle/runtime impact.
+- The full 43-route directive remains active. This report must not be read as production qualification or complete-product acceptance.

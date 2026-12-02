@@ -840,3 +840,196 @@ identity, capacity, missing state or ambiguous outcomes. Exercise labelled local
 source and disposable central-file tampering, ledger corruption, restart and
 actual log→rule→alert→incident→evidence. See
 [the execution plan](plans/LOG-CUSTODY-RECOVERY-20261121.md).
+
+## ADR-053 — complete existing domain runtime grants and RLS
+
+**Date/status:**2 December2026 / accepted within the user-authorized database
+correctness/security audit. [Baseline](reports/DATABASE_AUDIT.md).
+[Implementation and recovery plan](plans/DATABASE-AUDIT-RUNTIME-INTEGRATION.md).
+
+**Decision:** extend the established transaction-local workspace RLS contract to
+13 existing schema035–042 domain tables together with the missing runtime grants.
+Use additive migration044, preserve all data and historical migrations, ENABLE/
+FORCE the existing USING/WITH CHECK boundary, grant only the operations used by
+those domains and keep immutable evidence append-only. Verify required-domain
+privileges/forced RLS at readiness. Advance complete-set schema/recovery guards;
+retain declared read-only checkpoint planning from043 to044.
+
+**Why:** actual fresh restricted-role catalog inspection proves the domains
+have neither runtime SELECT nor RLS. Memory/source existence is not integration.
+Granting access alone would leave an unprotected row surface. Owner/runtime
+privilege escalation or disabling admission is not an acceptable workaround.
+
+**Compatibility/security:** current membership/site/actor checks, generated
+columns, provenance/terminal-state/append-only triggers, audit/history/cursor and
+recovery quarantine remain authoritative. No new dependency, table, store,
+protocol, unbounded capture or production operation. Verify old-data upgrade,
+full replay, no/invalid/foreign context, pooled reset, allowed control transitions
+and denied evidence mutation. Production qualification remains separate.
+
+**Alternatives:** keep modules inaccessible (retains the defect); add grants
+without RLS (weakens the boundary); use schema-owner runtime access (violates
+existing admission); rewrite persistence (unnecessary).
+
+**Recovery:** migration metadata changes are transactional. Live execution
+requires the documented backup and lock-window/deployment authorization. Do not
+roll back by disabling RLS or deleting evidence; use a reviewed compatible
+binary or established verified restore/quarantine procedure. Exact-version
+admission intentionally rejects an older current-schema binary after044.
+
+**ADR-053 verified continuation:** actual restricted-role regressions also
+reproduced enrolled Zeek public-key substitution through migration042's BEFORE
+UPDATE generated-column check. The same additive044 repairs that single fence
+with JSON source fields; existing key rows/history and other provenance fences
+are preserved. [Final evidence](reports/DATABASE_RUNTIME_DOMAIN_REPAIR.md)
+passes185 targeted race events/zero skips including retained96-table upgrade/
+replay, with broader backend vet/tests passing at their declared scope. No
+production migration or current-schema coordinated recovery is certified.
+
+
+## ADR-054 — additive Telegraf-based Aether agent with central authority
+
+**Status:** accepted engineering direction,2 December2026; implementation and
+qualification remain separately tracked in the [agent plan](plans/AETHER-AGENT-FORK.md).
+
+**Context:** the user authorizes a native Aether Atlas NOC Agent based on Telegraf
+while preserving its plugin engine and reusing this NOC backend. The imported
+`aether-agent/` source is an untracked subtree without standalone Git lineage;
+its1.41.0/Go1.27.0 markers are not a verified tagged upstream release. The NOC
+already implements approved Telegraf ingress/configuration, discovery/SNMP,
+inventory reconciliation, topology and Sentinel trust/control. Sentinel's
+current identity binding does not authorize a Telegraf connector.
+
+**Decision:** retain the upstream module/import path and every imported file
+initially; add `cmd/aether-agent` and `internal/aether` around exactly one native
+Telegraf runtime. Capture complete source hashes/package/dependency inventories.
+Keep the original CLI available. Local producer UUID is not a central agent,
+site, workspace or device identity. Initial Linux private state/lease and local
+health are foundations only; unknown delivery/readiness/enrollment remain
+explicit. Other platforms fail state initialization until secure storage/lease
+behavior is implemented and tested. Reuse native WAL and existing host/disk
+fencing rather than starting another metric collector or unbounded spool.
+
+NOC remains authoritative for inventory, relationships, policy and monitoring
+state. Use existing metric/neighbor/flow/log protocols within current authority;
+do not add ClickHouse, another PKI or agent database solely to match the brief.
+Adapt existing native management through a later reviewed capability/protocol
+change. Cross-module internal package reuse needs a narrow shared-library
+extraction with both consumers tested, not copied protocol/auth implementations.
+
+**Compatibility and recovery:** no database/API/credential/runtime deployment
+change in the foundation. Preserve all original files/licenses/config/plugins
+and track future deltas in the agent upstream strategy. Validate exact config
+bytes using discard buffers; only construct the real runtime under a kernel
+lease. Preserve producer state and all WAL/originals on failure. Do not derive
+an upstream revision from the parent NOC Git HEAD or rewrite parent remotes.
+Establish authenticated standalone fork ancestry before release; use tagged
+upstream sync points and verify downgrade/WAL/state/plugin compatibility.
+
+**Alternatives:** broad import migration or collection-engine rewrite adds
+unnecessary divergence; rebranding the CLI alone lacks native lifecycle/control;
+parallel management/PKI/inventory duplicates existing authority. These are
+rejected. A child-process wrapper remains an option for a justified isolation
+need, but does not replace existing managed-host storage and repair fences.
+
+**Verification:** source baseline check, native runtime and private-state/lease/
+cancellation tests, full supported plugin/config regressions, exact current
+backend authorization/transport/persistence evidence, and real nonroot Debian/
+Windows installation/update/rollback are independent gates. Component tests,
+a custom plugin build or Windows cross-compilation cannot qualify the entire
+agent. See [audit](../aether-agent/docs/aether/FORK_AUDIT.md) and
+[verification](../aether-agent/docs/aether/VERIFICATION.md).
+
+## ADR-055 — bounded paging reads and exact notification clock keys
+
+**Date/status:**2 December2026 / accepted within the continuing user-authorized
+database audit. [Plan](plans/DATABASE-PAGING-BOUNDS.md).
+
+**Decision:** keep PostgreSQL notification records, current workspace transaction
+and existing external-send/recovery fences. Replace whole-history Go loads in
+routing/escalation/dispatch with targeted cohorts and64-row keyset reads. Keep
+exact Go RFC3339Nano instant ordering, including its invalid/missing zero-time
+fallback, through an immutable numeric SQL clock helper in additive schema045.
+Use measured plans before adding any expression/cohort index. Preserve all
+original timestamp strings and table rows; do not add another queue/store.
+
+**Evidence:** the labelled isolated PG17.12 baseline at100/1000/10000 terminal
+notices returned300/3000/30000 notification SELECT rows per idle dispatch and
+allocated about2.1/20.6/205.5 MB. At10000, median latency was428.19ms across21
+samples. These are controlled synthetic component measurements, not estate
+capacity. Missing-alert cohort lookups scanned all10000 retained rows without
+a matching index. Baseline logs/plans/source identities are retained under
+`artifacts/verification/database-paging-20261202/`.
+
+**Compatibility/security:** keep all classification/maintenance semantics,
+held-record progress, ambiguity, stage uniqueness, current member/route/site
+checks, lease/generation fences, callbacks, stable delivery identities, retry
+and audit/cursor atomicity. No production action, architecture replacement,
+new dependency, destructive cleanup or broad privilege is authorized. Routing
+remains one atomic workspace sweep: memory/query batches are bounded, but total
+work/lock duration still scales with alerts and relevant active records.
+
+**Recovery:** schema/current-set/checkpoint/SQL recovery guards advance together.
+A helper/index metadata migration is transactional but requires deployment locks;
+production execution needs its own authorized backup/lock window. Never disable
+RLS or reset state for rollback. Use a compatible binary or existing verified
+restore/quarantine procedure; do not relabel older full backups. Actual upgrade,
+clock parity, SQL behavior, race and measured before/after evidence are required.
+
+
+**ADR-055 measured continuation:** the priority index is used, while the JSON
+expression lookup index remains unused under the tested runtime/RLS plan.
+Additive046 therefore supplies a nullable derived UUID alert lookup column with
+BEFORE INSERT/UPDATE synchronization and a validated source-consistency CHECK.
+Original JSON remains authoritative and unchanged. Backfill by workspace with
+local context (no RLS bypass), replace only the nonunique045 expression index
+and preserve the native index on replay. Readiness verifies projection metadata.
+Retain failed optimization evidence and test043/044/045 upgrade preservation.
+This requires WAL/disk/lock planning and an authorized backup/maintenance window;
+it is not an online-index migration or current-schema restore qualification.
+
+
+## ADR-056 — strict Aether delivery over the existing metric ingress
+
+**Date/status:**2 December2026 / accepted engineering direction for AGENT-FORK-001
+Stage4; qualification remains independent. [Plan](plans/AETHER-AGENT-DELIVERY.md).
+
+**Decision:** add an Aether-only Telegraf output using the existing JSON batch,
+nanosecond timestamps, connector Bearer credential and current
+`/api/v1/ingest/{connector}/telegraf` route. Reuse native JSON serialization,
+TLS/secret helpers and Telegraf output WAL. No new endpoint, telemetry envelope,
+collector runtime, database or identity service. Original upstream files/output
+semantics remain unchanged. This extension is justified because the generic HTTP
+output follows redirects, accepts any2xx and has optional intentional-drop
+settings, while this ingress commits with exactly204.
+
+Require HTTPS and verified trust, explicit endpoint, bounded timeout/batch/body,
+no redirects/proxy forwarding, exact204 acknowledgement and no success/drop on
+refusals or ambiguity. Exponential bounded jitter/backpressure reduces repeat
+attempts; failures preserve the native queued metrics. Health reports measured
+acknowledgement/latency/failure clocks separately from readiness/enrollment.
+Last acknowledgement is not proof of backlog drain or device health.
+
+Add bounded gzip decoding to existing metric ingress (wire and decoded body each
+at most256KiB, exactly one valid gzip member, CRC/trailing-data validation) while
+preserving identity-body behavior and accounting actual wire bytes. Existing
+current credential/definition/profile/capacity/store/domain fences remain intact.
+Compression changes no ownership or exactly-once guarantee: external metrics
+storage and final operational admission remain separate transactions.
+
+Expose an explicit operator-authorized `collector-config?runtime=aether` export;
+default export stays unchanged. Native export requires HTTPS and retains exact
+approved input/configuration binding and protected secret references. It does
+not activate an agent or grant enrollment authority. A runtime/output change can
+change native WAL identity: drain or separately approved migrate the old output
+before switching. Do not erase/relabel old WAL or claim existing1.40.3 evidence
+qualifies the fork. Flow-record output remains its separately scoped protocol.
+
+**Verification/recovery:** deterministic real-local-TLS tests for auth/CA/expiry,
+redirect/wrong2xx/oversized response, bounded gzip and malformed requests,
+backoff and secret redaction; actual native WAL outage/restart/replay; actual
+compiled Aether process against current NOC handlers and explicit store fixtures.
+Real PostgreSQL/VictoriaMetrics, disk quota/pressure/retention/priorities,
+multistore ambiguity and full deployment remain additional gates. No deployment,
+security-control relaxation, destructive operation or credential rotation is
+authorized by this decision. Preserve original queues and fail closed on errors.

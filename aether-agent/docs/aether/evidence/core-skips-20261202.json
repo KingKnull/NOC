@@ -1,0 +1,164 @@
+[
+  {
+    "package": "github.com/influxdata/telegraf/models",
+    "test": "TestDiskBufferSuite/TestBufferAddCallsMetricRejectWhenNoBatch",
+    "output": [
+      "=== RUN   TestDiskBufferSuite/TestBufferAddCallsMetricRejectWhenNoBatch",
+      "buffer_suite_test.go:728: tested buffer does not have a maximum capacity",
+      "--- SKIP: TestDiskBufferSuite/TestBufferAddCallsMetricRejectWhenNoBatch (0.00s)"
+    ]
+  },
+  {
+    "package": "github.com/influxdata/telegraf/models",
+    "test": "TestDiskBufferSuite/TestBufferAddCallsMetricRejectWhenNotInBatch",
+    "output": [
+      "=== RUN   TestDiskBufferSuite/TestBufferAddCallsMetricRejectWhenNotInBatch",
+      "buffer_suite_test.go:748: tested buffer does not have a maximum capacity",
+      "--- SKIP: TestDiskBufferSuite/TestBufferAddCallsMetricRejectWhenNotInBatch (0.00s)"
+    ]
+  },
+  {
+    "package": "github.com/influxdata/telegraf/models",
+    "test": "TestDiskBufferSuite/TestBufferAddDropsOverwrittenMetrics",
+    "output": [
+      "=== RUN   TestDiskBufferSuite/TestBufferAddDropsOverwrittenMetrics",
+      "buffer_suite_test.go:563: tested buffer does not have a maximum capacity",
+      "--- SKIP: TestDiskBufferSuite/TestBufferAddDropsOverwrittenMetrics (0.00s)"
+    ]
+  },
+  {
+    "package": "github.com/influxdata/telegraf/models",
+    "test": "TestDiskBufferSuite/TestBufferAddOverwriteAndReject",
+    "output": [
+      "=== RUN   TestDiskBufferSuite/TestBufferAddOverwriteAndReject",
+      "buffer_suite_test.go:796: tested buffer does not have a maximum capacity",
+      "--- SKIP: TestDiskBufferSuite/TestBufferAddOverwriteAndReject (0.00s)"
+    ]
+  },
+  {
+    "package": "github.com/influxdata/telegraf/models",
+    "test": "TestDiskBufferSuite/TestBufferAddOverwriteAndRejectOffset",
+    "output": [
+      "=== RUN   TestDiskBufferSuite/TestBufferAddOverwriteAndRejectOffset",
+      "buffer_suite_test.go:823: tested buffer does not have a maximum capacity",
+      "--- SKIP: TestDiskBufferSuite/TestBufferAddOverwriteAndRejectOffset (0.00s)"
+    ]
+  },
+  {
+    "package": "github.com/influxdata/telegraf/models",
+    "test": "TestDiskBufferSuite/TestBufferBatchLatestWrap",
+    "output": [
+      "=== RUN   TestDiskBufferSuite/TestBufferBatchLatestWrap",
+      "buffer_suite_test.go:187: tested buffer does not have a maximum capacity",
+      "--- SKIP: TestDiskBufferSuite/TestBufferBatchLatestWrap (0.00s)"
+    ]
+  },
+  {
+    "package": "github.com/influxdata/telegraf/models",
+    "test": "TestDiskBufferSuite/TestBufferBatchRejectDropsOverwrittenBatch",
+    "output": [
+      "=== RUN   TestDiskBufferSuite/TestBufferBatchRejectDropsOverwrittenBatch",
+      "buffer_suite_test.go:618: tested buffer does not have a maximum capacity",
+      "--- SKIP: TestDiskBufferSuite/TestBufferBatchRejectDropsOverwrittenBatch (0.00s)"
+    ]
+  },
+  {
+    "package": "github.com/influxdata/telegraf/models",
+    "test": "TestDiskBufferSuite/TestBufferLenOverfill",
+    "output": [
+      "=== RUN   TestDiskBufferSuite/TestBufferLenOverfill",
+      "buffer_suite_test.go:88: tested buffer does not have a maximum capacity",
+      "--- SKIP: TestDiskBufferSuite/TestBufferLenOverfill (0.00s)"
+    ]
+  },
+  {
+    "package": "github.com/influxdata/telegraf/models",
+    "test": "TestDiskBufferSuite/TestBufferMetricsBatchAcceptRemoved",
+    "output": [
+      "=== RUN   TestDiskBufferSuite/TestBufferMetricsBatchAcceptRemoved",
+      "buffer_suite_test.go:669: tested buffer does not have a maximum capacity",
+      "--- SKIP: TestDiskBufferSuite/TestBufferMetricsBatchAcceptRemoved (0.00s)"
+    ]
+  },
+  {
+    "package": "github.com/influxdata/telegraf/models",
+    "test": "TestDiskBufferSuite/TestBufferMetricsOverwriteBatchReject",
+    "output": [
+      "=== RUN   TestDiskBufferSuite/TestBufferMetricsOverwriteBatchReject",
+      "buffer_suite_test.go:651: tested buffer does not have a maximum capacity",
+      "--- SKIP: TestDiskBufferSuite/TestBufferMetricsOverwriteBatchReject (0.00s)"
+    ]
+  },
+  {
+    "package": "github.com/influxdata/telegraf/models",
+    "test": "TestDiskBufferSuite/TestBufferRejectAdjustFirst",
+    "output": [
+      "=== RUN   TestDiskBufferSuite/TestBufferRejectAdjustFirst",
+      "buffer_suite_test.go:504: tested buffer does not have a maximum capacity",
+      "--- SKIP: TestDiskBufferSuite/TestBufferRejectAdjustFirst (0.00s)"
+    ]
+  },
+  {
+    "package": "github.com/influxdata/telegraf/models",
+    "test": "TestDiskBufferSuite/TestBufferRejectCallsMetricRejectWithOverwritten",
+    "output": [
+      "=== RUN   TestDiskBufferSuite/TestBufferRejectCallsMetricRejectWithOverwritten",
+      "buffer_suite_test.go:772: tested buffer does not have a maximum capacity",
+      "--- SKIP: TestDiskBufferSuite/TestBufferRejectCallsMetricRejectWithOverwritten (0.00s)"
+    ]
+  },
+  {
+    "package": "github.com/influxdata/telegraf/models",
+    "test": "TestDiskBufferSuite/TestBufferRejectNewMetricsWrapped",
+    "output": [
+      "=== RUN   TestDiskBufferSuite/TestBufferRejectNewMetricsWrapped",
+      "buffer_suite_test.go:416: tested buffer does not have a maximum capacity",
+      "--- SKIP: TestDiskBufferSuite/TestBufferRejectNewMetricsWrapped (0.00s)"
+    ]
+  },
+  {
+    "package": "github.com/influxdata/telegraf/models",
+    "test": "TestDiskBufferSuite/TestBufferRejectNoRoom",
+    "output": [
+      "=== RUN   TestDiskBufferSuite/TestBufferRejectNoRoom",
+      "buffer_suite_test.go:291: tested buffer does not have a maximum capacity",
+      "--- SKIP: TestDiskBufferSuite/TestBufferRejectNoRoom (0.00s)"
+    ]
+  },
+  {
+    "package": "github.com/influxdata/telegraf/models",
+    "test": "TestDiskBufferSuite/TestBufferRejectPartialRoom",
+    "output": [
+      "=== RUN   TestDiskBufferSuite/TestBufferRejectPartialRoom",
+      "buffer_suite_test.go:384: tested buffer does not have a maximum capacity",
+      "--- SKIP: TestDiskBufferSuite/TestBufferRejectPartialRoom (0.00s)"
+    ]
+  },
+  {
+    "package": "github.com/influxdata/telegraf/models",
+    "test": "TestDiskBufferSuite/TestBufferRejectRoomOverwriteOld",
+    "output": [
+      "=== RUN   TestDiskBufferSuite/TestBufferRejectRoomOverwriteOld",
+      "buffer_suite_test.go:352: tested buffer does not have a maximum capacity",
+      "--- SKIP: TestDiskBufferSuite/TestBufferRejectRoomOverwriteOld (0.00s)"
+    ]
+  },
+  {
+    "package": "github.com/influxdata/telegraf/models",
+    "test": "TestDiskBufferSuite/TestBufferRejectWrapped",
+    "output": [
+      "=== RUN   TestDiskBufferSuite/TestBufferRejectWrapped",
+      "buffer_suite_test.go:466: tested buffer does not have a maximum capacity",
+      "--- SKIP: TestDiskBufferSuite/TestBufferRejectWrapped (0.00s)"
+    ]
+  },
+  {
+    "package": "github.com/influxdata/telegraf/models",
+    "test": "TestDiskBufferSuite/TestBufferWrapWithBatch",
+    "output": [
+      "=== RUN   TestDiskBufferSuite/TestBufferWrapWithBatch",
+      "buffer_suite_test.go:687: tested buffer does not have a maximum capacity",
+      "--- SKIP: TestDiskBufferSuite/TestBufferWrapWithBatch (0.00s)"
+    ]
+  }
+]

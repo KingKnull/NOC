@@ -1,5 +1,41 @@
 # Splunk Universal Forwarder cutover — 21 November 2026
 
+## Current repair: installed forwarder has no live host inputs
+
+The user's missing-new-logs report activates repair of the incomplete installed
+cutover, not a new collector or restoration of the deleted runtime. Preflight
+finds the installed service active with an owned Atlas socket and verified TLS,
+but only a commissioning file enabled, journal disabled, no native journal
+checkpoint, and only its own supplementary group. Atlas/source/store are ready.
+The preceding copy-only increments did not establish operational replacement.
+
+Acceptance: preserve TLS/source identity and checkpoints; back up inputs; grant
+only system-journal read membership to the service account; enable a restricted
+journal commissioning input in the requested system-local directory; validate
+native btool and restart only UF. Send labelled file and journal probes and
+verify searchable exact protected originals and SHA-256. Only after those pass
+and a vendor checkpoint exists, clear the identifier filter at system-local
+precedence, retaining that checkpoint, restart UF and verify a different journal
+identifier plus subsequent source acceptance/index observations. Treat receipt,
+search, checkpoints and quiet data separately. Leave failure in restricted scope.
+
+Do not relax TLS, make the project profile accessible, run UF as root, reset or
+copy old fishbuckets/cursors, reinstall the old package, change source/detector
+settings, or restart Atlas. Existing private API/custody and unreadable host files
+remain explicit coverage gaps; do not describe journal repair as complete parity
+or recovery of the interval without an active collector. The old app-local copy
+contains the identifier filter, so an empty system-local value must override it;
+deleting just the system-local key would inherit the filter again.
+
+Rollback preparation: retain the original inputs/metadata, group membership,
+stage records and checkpoint snapshots privately under the administrator backup
+directory. On failure retain state and the exact error; do not erase/automatically
+reset cursors or resurrect the old runtime. Any rollback/group removal must
+preserve other membership changes and avoid writing over concurrent input edits.
+
+Evidence will continue under the existing cutover report and
+`artifacts/verification/installed-splunk-config-20261121/intake-repair/`.
+
 User direction replaces the earlier Sentinel repair objective: retire the local
 Sentinel collector and use Splunk Universal Forwarder with AETHER ATLAS remaining
 the receiving/search platform. The user explicitly selected Atlas/raw TLS after
