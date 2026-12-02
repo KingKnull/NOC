@@ -139,12 +139,12 @@ test("empty collectors terminate loading and flow refinements use exact supporte
   await setup(page);
   await page.route("**/api/v1/workspaces/core/connectors?*", route => route.fulfill({ json: { items: [] } }));
   await page.goto("/?view=infrastructure");
-  await expect(page.getByText("No permitted Telegraf collectors returned", { exact: true })).toBeVisible();
+  await expect(page.getByText("No permitted Telegraf collectors on this server page", { exact: true })).toBeVisible();
   await page.route("**/api/v1/workspaces/core/connectors?*", route => route.fulfill({ json: { items: [{ ...row("exporter", "Fixture exporter"), kind: "telegraf", collector_config: { template: "flow_ipfix" } }] } }));
   await page.route("**/api/v1/workspaces/core/connectors/exporter/flows?*", route => {
     const params = new URL(route.request().url()).searchParams;
     expect(Object.fromEntries(params)).toEqual({ window: "1h", group: "source", src: "192.0.2.1", dst_port: "443", protocol: "tcp" });
-    return route.fulfill({ json: { bytes: "20", packets: "2", records: 1, top_talkers: [{ key: "192.0.2.1", bytes: "20", records: 1 }] } });
+    return route.fulfill({ json: { workspace_id: "core", connector_id: "exporter", bytes: "20", packets: "2", records: 1, top_talkers: [{ key: "192.0.2.1", bytes: "20", records: 1 }] } });
   });
   await page.getByRole("button", { name: "Flow analytics", exact: true }).click();
   await page.getByLabel("Source IP", { exact: true }).fill("192.0.2.1");

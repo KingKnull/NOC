@@ -63,5 +63,17 @@ func main() {
 	if pager != nil {
 		go store.PagingWorker(ctx, pager, func(err error) { slog.Error("paging operation failed", "error", err) })
 	}
+	network, err := platform.NewNetworkWorkerFromEnv(store)
+	if err != nil {
+		slog.Error("network discovery configuration failed", "error", err)
+		os.Exit(1)
+	}
+	networkCtx, networkCancel := context.WithCancel(ctx)
+	networkDone := make(chan struct{})
+	go func() {
+		defer close(networkDone)
+		network.Run(networkCtx, func(err error) { slog.Error("network discovery operation failed", "error", err) })
+	}()
+	defer func() { networkCancel(); <-networkDone }()
 	store.Worker(ctx, func(err error) { slog.Error("worker operation failed", "error", err) })
 }

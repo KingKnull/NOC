@@ -115,6 +115,13 @@ func advanceMetricCondition(rule MetricConditionRule, state Object, point *condi
 	if err := effects.accept(*point); err != nil {
 		return "", false, err
 	}
+	if rule.EnumState != nil {
+		breach, clear := evaluateEnumTransition(rule, state, point)
+		if _, err := applyConditionHysteresis(rule, state, *point, breach, clear, effects); err != nil {
+			return "", false, err
+		}
+		return "accepted", true, nil
+	}
 	breach, clear := point.value >= rule.FireThreshold, point.value <= rule.ClearThreshold
 	if rule.Direction == "below" {
 		breach, clear = point.value <= rule.FireThreshold, point.value >= rule.ClearThreshold
@@ -125,6 +132,14 @@ func advanceMetricCondition(rule MetricConditionRule, state Object, point *condi
 			breach, clear = metricRateThreshold(rate, rule.FireThreshold) <= 0, metricRateThreshold(rate, rule.ClearThreshold) >= 0
 		}
 	}
+	if _, err := applyConditionHysteresis(rule, state, *point, breach, clear, effects); err != nil {
+		return "", false, err
+	}
+	return "accepted", true, nil
+}
+
+func applyConditionHysteresis(rule MetricConditionRule, state Object, point conditionPoint, breach, clear bool, effects metricConditionEffects) (bool, error) {
+	changed := false
 	if Str(state, "alert_id") == "" {
 		delete(state, "recovery_since")
 		if !breach {
@@ -138,10 +153,11 @@ func advanceMetricCondition(rule MetricConditionRule, state Object, point *condi
 			}
 			state["phase"] = "pending_breach"
 			if point.at.Sub(since) >= time.Duration(rule.FireSeconds)*time.Second {
-				if err := effects.fire(*point); err != nil {
-					return "", false, err
+				if err := effects.fire(point); err != nil {
+					return false, err
 				}
 				state["phase"] = "firing"
+				changed = true
 			}
 		}
 	} else if !clear {
@@ -155,15 +171,16 @@ func advanceMetricCondition(rule MetricConditionRule, state Object, point *condi
 		}
 		state["phase"] = "pending_recovery"
 		if point.at.Sub(since) >= time.Duration(rule.RecoverySeconds)*time.Second {
-			if err := effects.clear(*point); err != nil {
-				return "", false, err
+			if err := effects.clear(point); err != nil {
+				return false, err
 			}
 			state["phase"] = "normal"
 			delete(state, "breach_since")
 			delete(state, "recovery_since")
+			changed = true
 		}
 	}
-	return "accepted", true, nil
+	return changed, nil
 }
 
 // recordRejection writes the sampled-state part of a rejection. It never touches

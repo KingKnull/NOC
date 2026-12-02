@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { assertDevPortsAvailable, launchProcess, stopProcesses, watchDevProcess } from "./dev-processes.mjs";
+import { assertDevPortsAvailable, launchProcess, stopProcesses, waitDevHttpReady, watchDevProcess } from "./dev-processes.mjs";
 import { loadLocalLogs, localLogsArguments, waitLocalLogs } from "./local-logs.mjs";
 import { loadLocalForwarder } from "./local-forwarder.mjs";
 import { openPrivateAPILog } from "./private-api-log.mjs";
@@ -227,9 +227,10 @@ try {
     await waitLocalLogs(logs, backend);
     console.log("Local Log Intelligence: authenticated VictoriaLogs and protected spool configured.");
   }
+  let api;
   if (forwarder) {
     const log = openPrivateAPILog(forwarder.apiLog);
-    const api = launch(resolve(root, "bin/noc-api"), [], { stdio: ["ignore", "pipe", "pipe"] }, "Local API");
+    api = launch(resolve(root, "bin/noc-api"), [], { stdio: ["ignore", "pipe", "pipe"] }, "Local API");
     for (const [stream, mirror] of [[api.stdout, process.stdout], [api.stderr, process.stderr]]) {
       stream.on("data", (chunk) => {
         try { log.write(chunk); mirror.write(chunk); }
@@ -239,8 +240,14 @@ try {
     api.once("close", () => { try { log.close(); } catch (error) { console.error(error.message); shutdown(1); } });
     console.log("Splunk Universal Forwarder selected; Atlas raw mTLS receiver: 127.0.0.1:17414. Forwarder lifecycle is independent.");
   } else {
-    launch(resolve(root, "bin/noc-api"), [], {}, "Local API");
+    api = launch(resolve(root, "bin/noc-api"), [], {}, "Local API");
   }
+  const apiStartupSeconds = Math.max(60, Number.parseInt(String(env.NOC_LOGS_STARTUP_TIMEOUT_SECONDS || "120"), 10) || 120) + 60;
+  await waitDevHttpReady(`http://${env.NOC_ADDR}/api/v1/auth/config`, api, {
+    timeoutMs: apiStartupSeconds * 1000,
+    label: "Local API",
+    stopping: () => stopping,
+  });
   launch("npm", ["run", "dev"], { cwd: resolve(root, "frontend") }, "Frontend development server");
   console.log(`AETHER ATLAS console: ${env.NOC_PUBLIC_URL}`);
   console.log(

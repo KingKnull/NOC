@@ -144,6 +144,7 @@ type Scanner struct {
 	Prober    Prober
 	Resolver  *net.Resolver
 	Authorize func(context.Context) error
+	Progress  func(context.Context, int, int) error
 }
 
 func (s Scanner) Run(parent context.Context, config Config) (Result, error) {
@@ -252,6 +253,10 @@ func (s Scanner) Run(parent context.Context, config Config) (Result, error) {
 				if len(observation.Probes) != 0 {
 					mu.Lock()
 					result.Observations = append(result.Observations, observation)
+					if s.Progress != nil && s.Progress(ctx, len(result.Observations), len(result.Observations)) != nil {
+						denied = true
+						cancel()
+					}
 					mu.Unlock()
 				}
 			}

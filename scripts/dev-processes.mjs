@@ -76,3 +76,27 @@ export function watchDevProcess(child, label, { stopping, onFailure, required = 
     failed(`could not start: ${error.message}`, 1);
   });
 }
+
+// Wait for a local HTTP service listener to respond OK before starting
+// reverse-proxy dependents such as Vite, failing fast if the child exits.
+export async function waitDevHttpReady(
+  url,
+  child,
+  { timeoutMs = 120000, intervalMs = 150, label = "Local service", stopping = () => false } = {},
+) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if (stopping()) return;
+    if (child.exitCode !== null || child.signalCode !== null) {
+      throw new Error(`${label} exited before readiness; check its startup output.`);
+    }
+    try {
+      const response = await fetch(url, { signal: AbortSignal.timeout(1000), redirect: "error" });
+      if (response.ok) return;
+    } catch {
+      // Service is still initializing database, migrations, or retained log indices.
+    }
+    await new Promise((resolve) => setTimeout(resolve, intervalMs));
+  }
+  throw new Error(`${label} readiness timed out waiting for ${url}.`);
+}

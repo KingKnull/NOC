@@ -1,5 +1,60 @@
 # AETHER ATLAS — project-status index
 
+2 December hard-audit remediation (AUD-REPO-20261202-FIX):
+[first implementation report](reports/HARD-AUDIT-REMEDIATION-2026-12-02.md),
+[portable results](reports/evidence/hard-audit-remediation-20261202.json) and
+[plan](plans/HARD-AUDIT-REMEDIATION-2026-12-02.md) supersede the audit's HA-001
+next action. Seven findings implemented with scoped evidence; HA-006/007 have
+real mitigations but remain IN_PROGRESS/PARTIAL for broader hot-path capacity
+and immutable APT/built-release acceptance.95 frontend cases,10 scoped Go race
+events/zero skips, actual private PG rollback/fence recovery and six original
+agent packages pass.17 distinct browser cases have11 initial plus6 corrected
+label passes under unpinned Chrome157. Original6557 identities preserved in a
+Git-only export; source image/override checks and synthetic Compose rendering
+pass. Full platform UNQUALIFIED; historical failures/fixture whitespace and
+production gates remain explicit. No operating service/deployment/migration
+or live credential change. Next: representative retained-size/concurrency
+measurement for remaining hot transactions, preserving audit/commit fences.
+
+2 December repository hard audit:
+[report](reports/REPOSITORY-HARD-AUDIT-2026-12-02.md),
+[portable results](reports/evidence/repository-hard-audit-20261202.json) and
+[scope plan](plans/REPOSITORY-HARD-AUDIT-2026-12-02.md) cover all major subsystem
+boundaries with a frozen dirty-source inventory and targeted local verification.
+Nine open findings include the actual metric-envelope/chart mismatch and13
+ignored original agent fixtures. Three baseline issues were corrected by
+concurrent commits and narrowly rechecked; the audit did not modify product code.
+Frozen full Go/Python/fixture-browser runs remain failed/partial with explicit
+skips, despite compiler/build/scoped passes. Report IMPLEMENTED; document
+qualification NOT_APPLICABLE, full platform UNQUALIFIED. Current-source drift,
+pinned-browser absence and installed/restore/capacity gates remain explicit.
+Next candidate: HA-001 canonical-envelope regression and localized adapter fix;
+audit findings do not authorize unrelated roadmap or production operations.
+
+2 December documentation/toolchain reconciliation:
+[task record](../task.md#doc-aud-002--console-stack-fork-and-toolchain-reconciliation--2-december-2026)
+corrects the active Svelte 5 stack and dates the React-era gap audit as a
+historical snapshot. The Telegraf-based Aether Atlas NOC Agent fork remains
+IN_PROGRESS/UNQUALIFIED. Current-checkout Node24 frontend tests (13 files),
+Svelte/Vite build and Go1.26.10 backend compile pass; full backend tests,
+browser E2E and installed/production qualification were not run. The separate
+unsupported-toolchain archive result is recorded without promoting it to a
+full-suite pass. Exact evidence is in [build status](BUILD_STATUS.md).
+
+2 December ANIE executable bootstrap follow-up:
+[Correction/evidence](reports/ANIE_SNMP_BOOTSTRAP.md) closes generic
+LoadSecretEnv pre-reading/copying SNMP files before the private provider. Four
+pre-change cases/five fail events; final direct70 races/2 named skips, actual
+private-file PG17.12/schema47/HTTPS/UDP race1 pass, vet/command builds pass.
+Direct full backend3274 passes/135 skips; five unrelated source drifts are
+recorded, owned inputs stable. No production action; owned cluster stopped,
+zero helper DBs/roles. [Engine](architecture/NETWORK_INTELLIGENCE_ENGINE.md),
+[identity model](architecture/NETWORK_TOPOLOGY_MODEL.md) and
+[ADR-062](decisions/ANIE_DURABLE_DISCOVERY.md) define accepted remaining contracts.
+Next implement durable run/schema/recovery/worker/API ownership and true queue/
+cancel/progress/restart states. Design is not implemented durable execution;
+full Phase2/ANIE IN_PROGRESS/PARTIAL/UNQUALIFIED, blocker NONE.
+
 2 December ANIE scoped credential foundation:
 [ADR-061/report](reports/ANIE_SNMP_CREDENTIALS.md), [configuration](operations/SNMP_CONFIGURATION.md),
 [security](operations/NETWORK_DISCOVERY_SECURITY.md) and

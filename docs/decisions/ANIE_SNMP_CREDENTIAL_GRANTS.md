@@ -86,3 +86,13 @@ revision mismatch at approval/start, per-datagram/publication fences, access aud
 and replay without duplication. Preserve existing independent UDP and workflow
 regressions. Controlled fixtures are not installed SQL, real devices or production
 qualification. Stable asset/interface identity and durable jobs remain next.
+
+## Executable bootstrap integration follow-up
+
+The [executed startup correction](../reports/ANIE_SNMP_BOOTSTRAP.md) found that the
+generic `LoadSecretEnv` path still pre-read SNMP files, created a second source
+and applied its older8KiB limit before the dedicated provider. That list now
+excludes SNMP; all acquiring consumers must use the dedicated owner unchanged.
+Real bootstrap/provider regressions and private-file SQL/HTTPS restart evidence
+supersede the earlier direct-provider-only startup scope. This does not add a
+second loader, change the grant contract or qualify an operating binary/estate.

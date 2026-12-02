@@ -41,9 +41,8 @@ type Server struct {
 	mu                       sync.Mutex
 	credential               map[string]struct{ WS, Hash string }
 	topologyCursorKey        []byte
-	snmpSecrets              snmpSecrets
-	collectSNMP              snmpCollectFunc
-	logins                   map[string]struct {
+	*networkEngine
+	logins map[string]struct {
 		Count int
 		At    time.Time
 	}
@@ -61,7 +60,7 @@ func NewServer(ctx context.Context, cfg Config, store *Store, auth *Auth) (*Serv
 	if err != nil || public.Host == "" || public.User != nil || public.RawQuery != "" || public.Fragment != "" || (public.Path != "" && public.Path != "/") || (!cfg.Dev && public.Scheme != "https") || (cfg.Dev && public.Scheme != "https" && public.Scheme != "http") {
 		return nil, fmt.Errorf("public URL must be an HTTPS origin (HTTP allowed in development)")
 	}
-	s := &Server{Config: cfg, Store: store, Auth: auth, instrumentation: newProcessMetrics(), topologyCursorKey: []byte(Token()), credential: map[string]struct{ WS, Hash string }{}, logins: map[string]struct {
+	s := &Server{Config: cfg, Store: store, Auth: auth, networkEngine: &networkEngine{Store: store}, instrumentation: newProcessMetrics(), topologyCursorKey: []byte(Token()), credential: map[string]struct{ WS, Hash string }{}, logins: map[string]struct {
 		Count int
 		At    time.Time
 	}{}}
@@ -400,6 +399,8 @@ func failure(w http.ResponseWriter, err error) {
 		return
 	}
 	switch {
+	case errors.Is(err, errAssessmentCapacity):
+		problem(w, 503, "assessment_capacity", "The complete assessment exceeds its retained-data budget. No assessment was produced. Use bounded inventory and alert views for investigation.")
 	case errors.Is(err, ErrDatabaseBusy):
 		problem(w, 503, "database_busy", "Database capacity is temporarily unavailable. Refresh current state before retrying.")
 	case errors.Is(err, ErrNotFound):

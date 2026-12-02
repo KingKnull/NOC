@@ -57,11 +57,12 @@ type Store struct {
 	sqlTracing bool
 }
 type Tx struct {
-	sql      pgx.Tx
-	mem      *MemoryState
-	WS       string
-	now      time.Time
-	identity *Auth
+	assessment *assessmentReadState
+	sql        pgx.Tx
+	mem        *MemoryState
+	WS         string
+	now        time.Time
+	identity   *Auth
 }
 
 func NewMemory() *Store {
@@ -158,6 +159,9 @@ func (t *Tx) Put(ctx context.Context, table string, o Object, expected int64) er
 	return nil
 }
 func (t *Tx) All(ctx context.Context, table string) ([]Object, error) {
+	if bounded, _ := ctx.Value(assessmentContextKey{}).(bool); bounded {
+		return t.assessmentRows(ctx, table)
+	}
 	if !tableOK(table) {
 		return nil, ErrNotFound
 	}

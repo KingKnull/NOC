@@ -43,3 +43,14 @@ Raw command logs and source manifests reside under
 summary resides under `docs/reports/evidence/`. The final report is complete when
 its findings, check outcomes, exclusions and next executable priorities are
 reviewable, links resolve and no unrelated source changes are attributed to it.
+
+## Completion record
+
+The [audit report](../reports/REPOSITORY-HARD-AUDIT-2026-12-02.md) and
+[portable results](../reports/evidence/repository-hard-audit-20261202.json) complete
+the requested review deliverable. Nine open findings and three separately
+rechecked concurrent corrections are recorded. Whole-product verification remains
+PARTIAL and qualification UNQUALIFIED; no application remediation, production
+operation or unrelated roadmap implementation was started. Existing task,
+backlog, build-status and project-status records link this result. Raw failed,
+environment-limited and successful attempts remain retained with their scopes.

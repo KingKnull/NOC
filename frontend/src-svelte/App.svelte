@@ -21,6 +21,8 @@
   import DutyWorkspace from "./DutyWorkspace.svelte";
   import ChangeWorkspace from "./ChangeWorkspace.svelte";
   import MaturityWorkspace from "./MaturityWorkspace.svelte";
+  import PageNavigation from "./PageNavigation.svelte";
+  import { parseEntityPage } from "./entityPages";
 
   let config = $state.raw<AuthConfig | null>(null);
   let user = $state.raw<User | null>(null);
@@ -34,6 +36,11 @@
   let workspace = $state("");
   let snapshot = $state.raw<Snapshot | null>(null);
   let rows = $state.raw<Entity[]>([]);
+  let collectionCursor = $state(""), collectionNext = $state(""), collectionQuery = $state(""), collectionSearch = $state("");
+  let collectionHistory = $state.raw<string[]>([]);
+  let collectionPending = $state(false), collectionError = $state("");
+  let collectionRead: AbortController | undefined;
+  let collectionAttempt = { cursor: "", history: [] as string[], query: "" };
   let loading = $state(false);
   let loadError = $state("");
   let selected = $state.raw<Entity | null>(null);
@@ -43,7 +50,7 @@
   let preferenceError = $state("");
   let lastLoaded = $state("");
   let routeRead: AbortController | null = null;
-  onDestroy(() => routeRead?.abort());
+  onDestroy(() => { routeRead?.abort(); collectionRead?.abort(); });
 
   let active = $derived(routeFor(activeRoute));
   let membership = $derived(user?.workspaces.find((item) => item.id === workspace) || null);
@@ -57,7 +64,7 @@
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape" && navOpen) closeNavigation();
     };
-    const onExpired = () => { routeRead?.abort(); user = null; snapshot = null; rows = []; selected = null; password = ""; };
+    const onExpired = () => { routeRead?.abort(); collectionRead?.abort(); user = null; snapshot = null; rows = []; selected = null; password = ""; };
     window.addEventListener("atlas:session-expired", onExpired);
     window.addEventListener("popstate", onPop);
     window.addEventListener("keydown", onKey);
@@ -97,11 +104,13 @@
         return;
       }
     }
-    routeRead?.abort(); user = null; snapshot = null; rows = []; selected = null;
+    routeRead?.abort(); collectionRead?.abort(); user = null; snapshot = null; rows = []; selected = null;
   }
 
   async function loadRoute() {
     routeRead?.abort();
+    collectionRead?.abort(); collectionPending = false; collectionError = "";
+    collectionCursor = ""; collectionNext = ""; collectionHistory = []; collectionQuery = ""; collectionSearch = "";
     const controller = new AbortController(); routeRead = controller;
     if (!workspace || !user) { loading = false; return; }
     loading = true; loadError = ""; selected = null; rows = []; snapshot = null;
@@ -114,10 +123,10 @@
       if (current.workspace_id !== requestedWorkspace) throw new Error("Snapshot evidence belongs to another workspace.");
       snapshot = current;
       if (target.collection && ["incidents", "assets"].includes(target.id)) {
-        const result = await request<{ items: Entity[] }>(`${base}/${target.collection}?limit=100`, { signal: controller.signal, cache: "no-store" });
+        const result = parseEntityPage(await request<unknown>(`${base}/${target.collection}?limit=100`, { signal: controller.signal, cache: "no-store" }));
         if (controller.signal.aborted || workspace !== requestedWorkspace || user?.id !== actor) return;
-        if (!Array.isArray(result.items)) throw new Error("The queue response is malformed; no empty result can be established.");
         rows = result.items;
+        collectionNext = result.next_cursor;
       }
       lastLoaded = new Date().toISOString();
     } catch (error) {
@@ -126,6 +135,25 @@
       loadError = error instanceof Error ? error.message : "The scoped read failed.";
       snapshot = null; rows = [];
     } finally { if (!controller.signal.aborted) loading = false; }
+  }
+
+  async function loadCollectionPage(cursor = "", history: string[] = [], query = collectionQuery) {
+    if (!user || !["assets", "incidents"].includes(activeRoute)) return;
+    collectionRead?.abort();
+    const controller = new AbortController(); collectionRead = controller;
+    const ws = workspace, actor = user.id, kind = activeRoute;
+    const current = () => !controller.signal.aborted && collectionRead === controller && workspace === ws && user?.id === actor && activeRoute === kind;
+    collectionAttempt = { cursor, history, query };
+    collectionPending = true; collectionError = ""; selected = null;
+    try {
+      const params = new URLSearchParams({ limit: "100", ...(cursor ? { cursor } : {}), ...(query ? { q: query } : {}) });
+      const page = parseEntityPage(await request<unknown>(`/api/v1/workspaces/${encodeURIComponent(ws)}/${kind}?${params}`, { signal: controller.signal, cache: "no-store" }), 100, cursor);
+      if (!current()) return;
+      rows = page.items; collectionCursor = cursor; collectionNext = page.next_cursor; collectionHistory = history;
+      collectionQuery = query; collectionSearch = query;
+    } catch (error) {
+      if (current()) { rows = []; collectionError = error instanceof Error ? error.message : "The server page is unavailable."; }
+    } finally { if (current()) collectionPending = false; }
   }
 
   function initialWorkspace(account: User) {
@@ -197,12 +225,20 @@
         {#if preferenceError}<StatusNotice message={preferenceError} tone="warning" />{/if}
         {#if loadError}<StatusNotice title="Scoped read unavailable" message={loadError} tone="error" onRetry={loadRoute} />{/if}
         {#key JSON.stringify([user.id, membership, activeRoute, lastLoaded])}
-        {#if loading}<ReadState state="loading" title="Reading permitted operational evidence…" detail="Values remain unknown until the read completes." />{:else if loadError}<p class="muted">Current route data is unavailable. Retry the scoped read above.</p>{:else if !membership}<ReadState state="empty" title="No accessible workspace is selected." detail="Workspace access is determined by your current membership." />{:else if activeRoute === "alerts"}<AlertQueue actorId={user.id} base={`/api/v1/workspaces/${encodeURIComponent(workspace)}`} csrf={user.csrf_token} sites={membership.sites} {canWrite} onOpen={(row) => selected = row} />{:else if activeRoute === "incidents"}<IncidentWorkspace {rows} base={`/api/v1/workspaces/${encodeURIComponent(workspace)}`} onOpen={(row) => selected = row} />{:else if activeRoute === "assets"}<AssetWorkspace {rows} base={`/api/v1/workspaces/${encodeURIComponent(workspace)}`} onOpen={(row) => selected = row} />{:else if ["response_dashboard", "service_dashboard", "services", "topology"].includes(activeRoute)}<OperationsWorkspace route={activeRoute} base={`/api/v1/workspaces/${encodeURIComponent(workspace)}`} onOpen={(row, kind) => selected = kind ? { ...row, __drawer_kind: kind } : row} />{:else if ["log_dashboard", "anomalies", "sources", "baselines", "saved_searches", "collection_dashboard"].includes(activeRoute)}<LogIntelligence route={activeRoute} base={`/api/v1/workspaces/${encodeURIComponent(workspace)}`} onOpen={(row, kind) => selected = { ...row, __drawer_kind: kind }} />{:else if ["notifications", "oncall_schedules", "notification_routes"].includes(activeRoute) && membership}<DutyWorkspace route={activeRoute as "notifications" | "oncall_schedules" | "notification_routes"} {user} {membership} workspaceState={snapshot?.workspace_state || "unknown"} />{:else if ["handovers", "maintenance"].includes(activeRoute) && membership}<ChangeWorkspace route={activeRoute as "handovers" | "maintenance"} {user} {membership} workspaceState={snapshot?.workspace_state || "unknown"} initialSnapshot={snapshot} />{:else if activeRoute === "detection_rules" && membership}{#key JSON.stringify([user.id, membership])}<DetectionRules {user} {membership} />{/key}
+        {#if !loading && !loadError && membership && ["assets", "incidents"].includes(activeRoute)}
+          <form class="workspace-toolbar" onsubmit={(event) => { event.preventDefault(); void loadCollectionPage("", [], collectionSearch); }}>
+            <label>Search {activeRoute} on the server<input type="search" maxlength="256" aria-label={`Search ${activeRoute} on the server`} bind:value={collectionSearch} disabled={collectionPending} /></label>
+            <button class="button" disabled={collectionPending}>Search all permitted records</button>
+          </form>
+          <PageNavigation label={activeRoute === "assets" ? "Asset inventory" : "Incident inventory"} page={collectionHistory.length + 1} previous={!!collectionHistory.length} next={!!collectionNext} disabled={collectionPending} onPrevious={() => loadCollectionPage(collectionHistory[collectionHistory.length - 1], collectionHistory.slice(0, -1))} onNext={() => loadCollectionPage(collectionNext, [...collectionHistory, collectionCursor])} />
+          {#if collectionError}<StatusNotice title="Server page unavailable" message={collectionError} tone="error" onRetry={() => loadCollectionPage(collectionAttempt.cursor, collectionAttempt.history, collectionAttempt.query)} />{/if}
+        {/if}
+        {#if loading || collectionPending}<ReadState state="loading" title="Reading permitted operational evidence…" detail="Values remain unknown until the read completes." />{:else if loadError || collectionError}<p class="muted">Current route data is unavailable. Retry the scoped read above.</p>{:else if !membership}<ReadState state="empty" title="No accessible workspace is selected." detail="Workspace access is determined by your current membership." />{:else if activeRoute === "alerts"}<AlertQueue actorId={user.id} base={`/api/v1/workspaces/${encodeURIComponent(workspace)}`} csrf={user.csrf_token} sites={membership.sites} {canWrite} onOpen={(row) => selected = row} />{:else if activeRoute === "incidents"}<IncidentWorkspace {rows} base={`/api/v1/workspaces/${encodeURIComponent(workspace)}`} onOpen={(row) => selected = row} />{:else if activeRoute === "assets"}<AssetWorkspace {rows} base={`/api/v1/workspaces/${encodeURIComponent(workspace)}`} onOpen={(row) => selected = row} />{:else if ["response_dashboard", "service_dashboard", "services", "topology"].includes(activeRoute)}<OperationsWorkspace route={activeRoute} base={`/api/v1/workspaces/${encodeURIComponent(workspace)}`} onOpen={(row, kind) => selected = kind ? { ...row, __drawer_kind: kind } : row} />{:else if ["log_dashboard", "anomalies", "sources", "baselines", "saved_searches", "collection_dashboard"].includes(activeRoute)}<LogIntelligence route={activeRoute} base={`/api/v1/workspaces/${encodeURIComponent(workspace)}`} onOpen={(row, kind) => selected = { ...row, __drawer_kind: kind }} />{:else if ["notifications", "oncall_schedules", "notification_routes"].includes(activeRoute) && membership}<DutyWorkspace route={activeRoute as "notifications" | "oncall_schedules" | "notification_routes"} {user} {membership} workspaceState={snapshot?.workspace_state || "unknown"} />{:else if ["handovers", "maintenance"].includes(activeRoute) && membership}<ChangeWorkspace route={activeRoute as "handovers" | "maintenance"} {user} {membership} workspaceState={snapshot?.workspace_state || "unknown"} initialSnapshot={snapshot} />{:else if activeRoute === "detection_rules" && membership}{#key JSON.stringify([user.id, membership])}<DetectionRules {user} {membership} />{/key}
         {:else if activeRoute === "anomaly_detectors" && membership}{#key JSON.stringify([user.id, membership])}<AnomalyDetectors {user} {membership} />{/key}
         {:else if activeRoute === "overview" || activeRoute === "wallboard"}<CommandWorkspace route={activeRoute} base={`/api/v1/workspaces/${encodeURIComponent(workspace)}`} workspaceId={workspace} sites={membership.sites} onNavigate={navigate} onOpen={(row, kind) => selected = { ...row, __drawer_kind: kind }} />
         {:else if activeRoute === "dashboards" || activeRoute === "custom_dashboards"}<DashboardsWorkspace route={activeRoute} base={`/api/v1/workspaces/${encodeURIComponent(workspace)}`} {user} {membership} workspaceState={snapshot?.workspace_state || "unknown"} onNavigate={navigate} onOpen={(row, kind) => selected = { ...row, __drawer_kind: kind }} />
         {:else if activeRoute === "logs" && membership}{#key JSON.stringify([user.id, membership])}<LogExplorer {membership} />{/key}
-        {:else if ["investigation", "infrastructure", "metrics", "flows", "network"].includes(activeRoute)}{#key activeRoute}<P0Workspaces route={activeRoute} base={`/api/v1/workspaces/${encodeURIComponent(workspace)}`} {snapshot} onOpen={(row) => selected = row} />{/key}
+        {:else if ["investigation", "infrastructure", "metrics", "flows", "network"].includes(activeRoute)}{#key activeRoute}<P0Workspaces route={activeRoute} base={`/api/v1/workspaces/${encodeURIComponent(workspace)}`} workspaceId={workspace} {snapshot} onOpen={(row) => selected = row} />{/key}
         {:else if ["inventory_candidates", "connectors", "forwarders", "monitoring_templates", "quarantine", "runbooks", "problems", "reports", "audit", "policies", "retention", "lifecycle", "platform"].includes(activeRoute)}<MaturityWorkspace route={activeRoute} base={`/api/v1/workspaces/${encodeURIComponent(workspace)}`} workspaceId={workspace} sites={membership.sites || []} serverTime={snapshot?.server_time || ""} />
         {:else}<p class="notice error" role="alert">This route is unavailable.</p>{/if}
         {/key}

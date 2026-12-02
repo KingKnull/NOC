@@ -139,6 +139,8 @@
             {@const cx = mapX(pt.tsMs, bounds.minTs, bounds.tsSpan)}
             {@const cy = mapY(pt.value, bounds.minVal, bounds.valSpan)}
             <circle
+              role="img"
+              aria-label={`${item.label} at ${pt.label}: ${fmtNum(pt.value)}`}
               {cx}
               {cy}
               r={hovered?.point.tsMs === pt.tsMs && hovered?.seriesLabel === item.label ? 4.5 : 2.6}

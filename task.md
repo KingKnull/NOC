@@ -1,5 +1,38 @@
 # AETHER ATLAS — project task status
 
+## AUD-REPO-20261202-FIX — hard-audit remediation — 2 December 2026
+
+| Field | Current outcome |
+| --- | --- |
+| Implementation | `IN_PROGRESS` overall. HA-001/002/003/004/005/008/009 `IMPLEMENTED`; HA-006 has scoped assessment budgets/measured SQL cancellation and HA-007 has strict npm/immutable image/CI controls, both broader findings remain unfinished. |
+| Verification | `PARTIAL` overall.95 frontend cases/compiler/build pass;17 distinct new browser cases have11 initial plus6 corrected-label recheck passes, system Chrome157/fixture scope.10 scoped Go race pass events/zero skips, vet/API build, actual private non-owner PG17.12/schema048 cancellation/rollback/fence recovery pass. All6557 original agent identities match Git-only export and six affected packages pass. Five release/commissioning tests and isolated Compose rendering pass. Exact failed attempts, source boundaries, bundle warning and preserved original-fixture whitespace remain recorded. |
+| Qualification | `UNQUALIFIED` for full installed/platform/estate/production. Actual PG proves only its controlled transaction/cancellation component. |
+| Blocker | `NONE` for continued safe source/measurement work. Broader hot-path retained-size/concurrency acceptance, immutable APT/package set and actual built release artifacts/rollback remain open; no complete-current-tree pass inferred across concurrent edits. |
+| Evidence | [Remediation report](docs/reports/HARD-AUDIT-REMEDIATION-2026-12-02.md), [portable results/source identities](docs/reports/evidence/hard-audit-remediation-20261202.json), [execution plan](docs/plans/HARD-AUDIT-REMEDIATION-2026-12-02.md), raw `artifacts/verification/hard-audit-remediation-20261202/`. Exact Aether fixture/metadata corrections staged for Git-only proof; no whole-tree staging, commit or push. No migration authored or operating service/deployment/credential changed; concurrent schema048 work preserved and exercised only in the owned lab. |
+| Next action | Declare retained-size/concurrency cohorts for remaining transaction hotspots; measure actual PG hold/wait/memory behavior, then apply justified domain bounds without removing serialization or audit/commit fences. Continue immutable APT/artifact release work afterward. |
+
+## AUD-REPO-20261202 — repository hard audit — 2 December 2026
+
+| Field | Current outcome |
+| --- | --- |
+| Implementation | `IMPLEMENTED` for the requested repository-wide audit and Markdown report. Application remediation and roadmap execution were not started. |
+| Verification | `PARTIAL` for product assurance: frozen backend vet/build/module integrity, Svelte check/tests/build/assets/colors, installed dependency tree and70 additive agent test events pass. Frozen full Go:3239 pass events/1 failure/133 skips; Python493 tests/1 failure/1 error/135 skips; unpinned Chrome157:177 pass/3 fail. Agent source integrity fails13 ignored/untracked original fixtures. Concurrent corrections receive2 selected Go and26 API-contract passes; no whole-current-tree pass inferred. Documentation/evidence checks are recorded with the audit artifacts. |
+| Qualification | `NOT_APPLICABLE` for this documentation deliverable; full platform remains `UNQUALIFIED`. No installed database/device/recipient/restore/capacity or production qualification was commissioned. |
+| Blocker | `NONE` for the report. Pinned Chromium is unavailable; actual-store/live gates were intentionally unconfigured. Source changed concurrently, so full-suite evidence is bound to the retained frozen snapshot. |
+| Evidence | [Hard audit](docs/reports/REPOSITORY-HARD-AUDIT-2026-12-02.md), [portable results/source identities](docs/reports/evidence/repository-hard-audit-20261202.json), [scope plan](docs/plans/REPOSITORY-HARD-AUDIT-2026-12-02.md), raw `artifacts/verification/repository-hard-audit-20261202/`. Nine open findings and three separately rechecked concurrent corrections; initial environment/probe/browser attempts retained. No application/schema/dependency/runtime changes by this audit; existing work preserved. |
+| Next action | Reproduce HA-001 using the actual collector telemetry JSON envelope, then make a localized active-chart adapter correction with unknown/zero and scope regressions. Other audit follow-ups remain queued in the existing backlog. |
+
+## DOC-AUD-002 — console, stack, fork and toolchain reconciliation — 2 December 2026
+
+| Field | Current outcome |
+| --- | --- |
+| Implementation | `IMPLEMENTED` for the bounded documentation correction: identify Svelte 5 as the active console, distinguish the historical React proposal/rollback archive, and describe the Telegraf-based Aether Atlas NOC Agent fork and its unfinished qualification accurately. |
+| Verification | `PARTIAL` overall. On this checkout, Node 24.16.0 `npm --prefix frontend run test` passed 13/13 files; `npm --prefix frontend run build` passed Svelte checking (zero errors/warnings) and Vite production bundling; Go 1.26.10 `go build ./...` exited 0. Targeted links and `git diff --check` on this task's files pass. Repository-wide `git diff --check` reports trailing whitespace in the concurrently modified generated `docs/feature-register/enterprise-feature-gap-register.v1.csv`; it was not changed here. Full Go tests, browser E2E, installed and production checks were not run. |
+| Qualification | `NOT_APPLICABLE` for this documentation task. The Telegraf-based agent remains `UNQUALIFIED` for centrally authenticated delivery, managed configuration/updates, fleet, offline release and production. |
+| Blocker | `NONE` for the documentation scope. The requested phrase “remove anything else” does not name a removal set; no upstream Telegraf sources or legacy Sentinel recovery material were deleted. |
+| Evidence | [Technology stack](docs/TECH_STACK.md), [14 November gap-audit snapshot](docs/PROJECT_GAP_AUDIT.md), [README](README.md), [fork audit/verification](aether-agent/docs/aether/FORK_AUDIT.md), [AGENT-FORK-001](#agent-fork-001--telegraf-fork-audit-and-linux-foundation--2-december2026). The caller-reported archive result (Go 1.23.2, Node 22.16, no `frontend/node_modules`, seven static checks passed/twelve environment or dependency failures) was not reproducible from the current checkout: this session had Go 1.26.10 and Node 24.16.0 available by explicit path and frontend dependencies present. The archive result is partial environment evidence, not a full-suite pass. |
+| Next action | If removal is intended, identify the exact paths/capabilities. The upstream engine, plugins, CLI, license and reference documentation are fork content; legacy Sentinel records and state code retain recovery compatibility. |
+
 ## UI-015 — Phase 3 Dashboard Directory and Saved Dashboards — 2 December 2026
 
 | Field | Current outcome |
@@ -4125,3 +4158,39 @@ work on synchronized `master`; local documentation remains uncommitted.
   scopes and system/interface acquisition, followed by all later ANIE phases.
   Revision reuse by a trusted administrator cannot be detected; old startup
   processes must all stop/drain during rotation. No full-engine completion claim.
+
+### NET-ANIE-001 executable bootstrap correction and durable contracts — 2 December 2026
+
+- Implementation: `IMPLEMENTED` for removing SNMP from the generic executable
+  file-to-environment loader so the dedicated bounded/private provider actually
+  owns startup. Four bootstrap/provider cases and FIFO coverage added; actual
+  SQL/HTTPS restart now uses private files and the real bootstrap helper.
+  Required engine/topology architecture documents and ADR-062 written as accepted
+  design; durable migration/worker/API and stable FK/alias extensions remain
+  `NOT_STARTED`. Full Phase2/ANIE remain `IN_PROGRESS`.
+- Verification: scoped `PASSED`. Before correction, four bootstrap cases/five
+  fail events reproduce copying/second-source/generic8KiB/missing-file handling.
+  Direct no-overlay70 SNMP race passes/2 named prerequisite skips; actual private-
+  file PG17.12/schema47/HTTPS/scripted UDP race1 pass/0 skips; platform/entrypoint
+  vet and all command builds pass. Direct full backend3274 passes/135 skips/0
+  failures. All owned inputs stable; five unrelated metric/report sources drifted,
+  so full-suite evidence is its compile/run snapshot, not every subsequent edit.
+  Earlier provider-only startup scope and first trailing-padding attempt retained.
+- Qualification: `UNQUALIFIED` for operating spawned binaries, root-only ownership,
+  real vendor/IdP/estate/rolling rotation/production; actual controlled component
+  SQL/TLS/UDP only. Other installed/recovery prerequisites remain skipped. Full
+  ANIE verification stays `PARTIAL`; documents do not qualify durable execution.
+- Blocker: `NONE` for continued development. Owned cluster stopped/no postmaster
+  PID/zero helper databases and roles. No schema/migration/dependency/new store/
+  endpoint or production/operating service/device/credential/firewall change.
+- Evidence: [startup implementation and limits](docs/reports/ANIE_SNMP_BOOTSTRAP.md),
+  [commands/source/drift/cleanup](docs/reports/evidence/anie-snmp-bootstrap-20261202.json),
+  [engine ownership](docs/architecture/NETWORK_INTELLIGENCE_ENGINE.md),
+  [identity model](docs/architecture/NETWORK_TOPOLOGY_MODEL.md) and
+  [ADR-062](docs/decisions/ANIE_DURABLE_DISCOVERY.md). Concurrent work preserved;
+  no frontend stage repeated for the backend-only bootstrap correction.
+- Next executable action: implement ADR-062 against existing run tables with
+  explicit queue/cancel/interrupted states, owner/generation/workspace pins,
+  migration/readiness/recovery compatibility, shared worker runtime and actual
+  crash/reclaim/cancel/ambiguity/shutdown/API verification. Then complete the full
+  discovery foundation and every later ANIE phase; no objective narrowing.

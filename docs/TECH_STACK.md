@@ -1,63 +1,97 @@
 # AETHER ATLAS technology stack
 
-Status: selected architecture v0.2; implementation 0.1.0 · 3 November 2026
+Architecture baseline: 3 November 2026 · source reconciliation: 2 December 2026.
+This page separates the implemented stack from proposed deployment choices and
+qualification targets. Source presence does not establish an installed or
+production-qualified service.
 
-## Selected foundation
+## Current implementation
 
-Use an installable Linux application suite with a Go modular monolith, separately runnable API/workers, a React/TypeScript browser console and local PostgreSQL. Reuse mature network-monitoring tools. Local ownership, offline support and recoverability are selection requirements.
+| Component | Current implementation and boundary |
+| --- | --- |
+| Operator console | Svelte 5, TypeScript and Vite in `frontend/src-svelte/`. The React console in `frontend/src/` is an offline rollback archive, not the active application. |
+| API, workers and tools | Go modular backend, standard-library HTTP routing, pgx and explicit SQL migrations. The module declares Go 1.26.0; the documented build toolchain is Go 1.26.10. |
+| Operational database | PostgreSQL; the migration set currently reaches 047. Backup, restore, RLS and production recovery have separate qualification gates. |
+| Telegraf-based agent | The development fork under [`aether-agent/`](../aether-agent/docs/aether/README.md) adds the **Aether Atlas NOC Agent** command around the retained Telegraf engine. Its central authenticated delivery, management, offline release and fleet support remain unfinished and unqualified. |
+| Metrics | Existing Telegraf integrations and local VictoriaMetrics paths. Commissioning and real-store behavior must be qualified for the installation before operational coverage is claimed. |
+| Logs | Deterministic log collection, encrypted originals, PostgreSQL metadata and VictoriaLogs search projection, each with distinct durability and recovery boundaries. |
+| Identity and ingress | OIDC application support; the local Compose profile provides Keycloak and HTTPS ingress. A configured profile is not evidence of a commissioned identity service. |
+| Administration | `nocctl`, API/workers, development launcher and commissioning configuration generator are present. |
 
-| Component | Selection | Responsibility |
+The active console dependencies are listed in [`frontend/package.json`](../frontend/package.json).
+The source tree uses Svelte 5.39.5, TypeScript 5.9.3 and Vite 7.3.7. The
+migration is recorded in [ADR-050](ARCHITECTURE_DECISIONS.md#adr-050--svelte-console-migration-and-route-parity-boundary).
+Its React-era rollback files do not make React a current dependency.
+
+The first v0.2 stack proposal named React, TanStack Router/Query/Table, Tailwind,
+Radix, ECharts and React Flow. Those are not the active console stack; do not add
+them merely to match that earlier proposal. The current console uses its Svelte
+source and installed dependencies.
+
+## Deployment choices and proposals
+
+| Area | Status | Boundary |
 | --- | --- | --- |
-| Host platform | Ubuntu Server 24.04 LTS initial qualification | Supported kernel, networking, storage, service manager and security updates |
-| UI | React, TypeScript, Vite | Bundled SPA assets served from the local HTTPS origin |
-| Navigation/data/tables | TanStack Router, Query and Table | URL-preserved views, bounded server queries and virtualized operational tables |
-| Components/charts | Tailwind, accessible Radix primitives, Apache ECharts | Consistent interaction and evidence charts; React Flow for v1 topology |
-| API/workers/CLI | Go and pgx; chi/sqlc/goose are planned choices | Domain logic, standard-library HTTP routing, explicit SQL/migrations and implemented `nocctl` foundation |
-| Operational database | PostgreSQL 17 initial qualification | Workspace RLS, entities, receipts/jobs/outbox and audit; HA/PITR separately configured |
-| Default production database HA | Patroni with three etcd voters, unless an approved existing local HA service is used | Quorum, controlled promotion and fencing; qualify operational recovery before production |
-| Ephemeral shared state | Redis is proposed; no current application integration | Current telemetry admission uses PostgreSQL; any future shared cache/limit role needs an explicit contract |
-| Redis HA if included in the release | Primary/replica with three Sentinel voters, or an approved existing local service | Implement the claimed role, then qualify failover and conservative admission during uncertainty |
-| Network monitoring | Telegraf | Approved host/vSphere/SNMP/probe templates, independent enrollment and heartbeat/sample alarms |
-| Time-series samples | Local VictoriaMetrics | Authenticated scoped ingestion/queries; raw numeric history kept outside operational PostgreSQL |
-| Identity | Local Keycloak; approved on-premises OIDC alternative | Local accounts, MFA, AD/LDAP federation; application owns scoped authorization |
-| Secrets | Local OpenBao or existing organization vault | Protected credential references, rotation and separately tested key/recovery material |
-| Self-observability | Local Prometheus, Grafana and Alertmanager | Platform metrics/alerts; independent watchdog outside the primary stack |
-| Local paging | Configured SMTP/voice/SMS/internal paging gateways | Stored on-call schedules, human acknowledgement, routing and independent fallback |
-| Objects/backups | Existing local S3-compatible storage or approved NAS/storage appliance | Authorized evidence/export objects and isolated encrypted recovery copies |
-| Delivery | Signed OCI archives and offline release manifest | Importable images, checksums, SBOM, migration compatibility and offline upgrade |
-| Hosting | Local Linux containers; Compose in development | Known, maintainable topology; redundant VM/physical hosts for production |
-| Verification | Go tests/race detector, Python checks, Node test runner and Playwright; k6 is proposed | Domain, integration, isolation, browser, offline, failure and load evidence |
+| Host platform | Ubuntu Server 24.04 LTS is an initial qualification target. | A supported OS bill of materials, clean disconnected install and upgrade/rollback remain open. |
+| PostgreSQL | PostgreSQL 17 is the initial deployment target. | HA, PITR, fencing and coordinated restore need separate implementation and operational evidence. |
+| Database HA | Patroni/etcd or an approved existing local HA service is a proposal. | No HA claim until failover, fencing and recovery are demonstrated. |
+| Redis | No Redis client or application integration is present. | Do not treat Redis as a runtime dependency or add it without a measured requirement and explicit contract. |
+| Identity and secrets | Local Keycloak/OIDC is available in commissioning configuration; OpenBao or an existing organization vault is a possible secrets provider. | Provider configuration, credentials, rotation, recovery and production operations require commissioning. |
+| Self-observability | Optional Prometheus/VictoriaMetrics profiles and a separate watchdog exist in the deployment/docs. | These are not proof of a commissioned independent monitoring service. Grafana and Alertmanager are not current application integrations. |
+| Paging | SMTP, voice, SMS or internal gateways can be configured around the existing schedules and paging workflow. | Gateway acceptance, recipient delivery and human acknowledgement are distinct states. |
+| Object and backup storage | Existing local S3-compatible or approved NAS storage may be used where configured. | Evidence custody, keys, isolated recovery and retention need their own qualification. |
+| Delivery | Signed bundle and OCI archive foundations exist. | Disconnected installation, approved image digests, SBOM/provenance, schema compatibility and rollback remain open. |
 
-Source reconciled on 15 November 2026: the current implementation uses Go with the standard-library HTTP router, pgx and explicit SQL migrations 001–030; React 19.2.0, TypeScript 5.9.3 and Vite 7.3.7 with a pinned npm lockfile; and PostgreSQL 17. The documented build toolchain is Go 1.26.10; `go.mod` declares Go 1.26.0. The `nocctl` administration CLI, API/workers, development launcher and commissioning configuration generator exist. Earlier verification records report strict frontend checking, production builds and backend compilation; this source review did not rerun them. The table includes planned libraries and supporting services: chi/sqlc/goose, TanStack, Radix/Tailwind/ECharts, Redis, OpenBao, Grafana and Alertmanager are not current application integrations. Compose includes Keycloak and optional Prometheus/VictoriaMetrics profiles, which remain uncommissioned. Do not add services solely to match the architecture table. See the [current gap audit](PROJECT_GAP_AUDIT.md) and [current and historical recovery compatibility](RECOVERY_SCHEMA_COMPATIBILITY.md).
+The Telegraf-based Aether Atlas NOC Agent is an additive development fork, not an
+official InfluxData product. The imported Telegraf engine, original CLI, plugin
+APIs and license are retained; the `aether-agent` directory contains upstream
+material as well as the Aether command and design/evidence files. The fork's
+standalone module identity remains upstream for compatibility and provenance.
+See the [fork audit](../aether-agent/docs/aether/FORK_AUDIT.md),
+[verification record](../aether-agent/docs/aether/VERIFICATION.md),
+[execution plan](plans/AETHER-AGENT-FORK.md) and
+[ADR-054](ARCHITECTURE_DECISIONS.md#adr-054--additive-telegraf-based-aether-agent-with-central-authority).
+Do not remove upstream source or retained legacy recovery material as routine
+cleanup: those files are part of the reviewed fork or preserve existing recovery
+contracts. A specific retirement requires its own scope and impact review.
 
-Signed bundle code exists, but a clean disconnected installation, production installer, approved image digests and the complete compatibility matrix remain unqualified. Ubuntu 24.04/PostgreSQL 17 are initial qualification choices. New Telegraf/VictoriaMetrics code is partial integration work; it requires commissioning before operational support is claimed.
+## Toolchain and verification
 
-## Build and integration boundaries
+Use Go 1.26.10 or a compatible patched Go 1.26 toolchain, Node.js 24, and the
+dependencies in the checked-in manifests. `backend/go.mod` declares Go 1.26.0;
+`README.md` documents Go 1.26.10 and Node 24. PostgreSQL 17 and Python 3.11+
+are required for the corresponding local database and integration checks. See
+[development setup](DEVELOPMENT.md) for prerequisites and service boundaries.
 
-Build workspace access, inventory/service context, connector normalization, alert/incident workflows, local schedules/escalation, maintenance, handover, audit, reporting and administration. Integrate collection, identity/secrets, time-series/log/flow storage and privileged device access.
+Frontend tests, Svelte checking, a Vite bundle, backend compilation, full tests,
+browser checks and installed qualification establish different scopes. A
+command run with an unsupported toolchain or missing dependencies is an
+environment-limited result, not a clean full-suite result. State the actual
+runtime, dependencies, command, exit status and skips alongside each claim.
 
-Start with centrally approved Telegraf templates for the organization’s host/vSphere/SNMP/probe scope and a local VictoriaMetrics store. The NOC binds ingress credentials to approved integrations and injects workspace/asset labels; operators query only through authorized bounded NOC endpoints. Shared vCenter/interface series require reviewed resource mapping before claiming per-resource authorization. See [collection commissioning](TELEGRAF_COLLECTION.md).
+## Integration and offline boundaries
 
-For v1, prefer existing local NetBox, configuration-backup tooling and ITSM. The current log subsystem uses VictoriaLogs; inspect its [architecture and qualified scope](log-intelligence/ARCHITECTURE.md) before considering storage changes, and avoid parallel overlapping stacks. The product remains strictly AI-free, including optional/local components, under [ADR-011](ARCHITECTURE_DECISIONS.md#adr-011--ai-free-product-and-principal-engineering-guidance).
+Use approved Telegraf configurations and scoped VictoriaMetrics access for
+metrics. The NOC binds ingress credentials to approved integrations and injects
+workspace/asset labels; operators query through authorized bounded endpoints.
+Shared vCenter/interface series need reviewed resource mapping before claiming
+per-resource authorization. See [collection commissioning](TELEGRAF_COLLECTION.md).
 
-## Architecture choices and alternatives
+For network inventory and ITSM, prefer existing local NetBox, configuration
+backup tooling and ticket systems where they meet the deployment's contracts.
+Do not add overlapping collectors, stores, brokers or identity systems without
+a measured need. The product remains strictly AI-free under
+[ADR-011](ARCHITECTURE_DECISIONS.md#adr-011--ai-free-product-and-principal-engineering-guidance).
 
-Go suits concurrent connectors, long-lived streams and local packaging. React/Vite suits an internal console whose assets can be fully bundled. Explicit SQL keeps constraints, query plans and workspace predicates reviewable. PostgreSQL jobs keep the initial durability boundary small.
+Bundle UI assets, fonts, images, migrations, CLI and required documentation. No
+runtime CDN or package download is permitted. Configure local DNS, NTP, CA and
+identity; an internet-disconnected acceptance test must cover installation,
+daily operation, configured paging and upgrade. Build-time access to a controlled
+mirror does not qualify the runtime installation as offline-ready.
 
-Python/FastAPI is viable if delivery skills strongly favor it; benchmark worker concurrency and packaging before changing the decision. LibreNMS is viable for network-centric estates with existing expertise. Existing OIDC/vault/monitoring tools should be reused when they satisfy local ownership and security contracts.
+Review actual versions, redistribution terms, notices and an SBOM before
+packaging. Every external service remains opt-in with documented destinations,
+failure behavior, ownership and recovery procedures.
 
-Kubernetes is appropriate when the organization already operates it well. Otherwise start on supported local hosts with an explicit HA design. Add NATS JetStream only after the database queue or regional/site ingestion needs fail measured targets. Kafka, a graph database, custom SNMP polling and a service per feature need a demonstrated benefit before adoption.
-
-## Offline dependency policy
-
-Bundle UI fonts/icons/assets, images, migrations, CLI and required documentation. No remote CDN or runtime package download. Configure local DNS, NTP, CA and identity. An internet-disconnected acceptance test must cover installation, daily work, configured local paging and upgrade.
-
-External integrations are opt-in with documented destinations and failure behavior. Builds may use a controlled connected environment; operational hosts install verified artifacts from an internal repository or removable media. Mirror base-OS packages through the organization's approved patching process.
-
-## Licensing and cost
-
-Review the actual versions' licenses, redistribution terms, notices and model licenses before packaging. Include notices and an SBOM. Select a Redis version/distribution with approved terms; similarly qualify every bundled monitoring, identity, vault and storage component. Core operation has no online license-activation dependency.
-
-Budget for physical/virtual hosts, redundant storage, backup isolation, site connectivity, modem/voice hardware where used, certificates, support, maintenance, rack/power/cooling and engineering staffing. Measure device templates, metric series, flows and retention separately from application event throughput. No currency estimate is reliable before hardware inventory and vendor/support quotes exist.
-
-[Architecture decisions](ARCHITECTURE_DECISIONS.md) records consequences and evidence triggers for revisiting these choices.
+[Architecture decisions](ARCHITECTURE_DECISIONS.md) records consequences and
+evidence triggers for revisiting these choices.

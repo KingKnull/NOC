@@ -1,5 +1,71 @@
 # AETHER ATLAS implementation and verification status
 
+2 December2026 — **AUD-REPO-20261202-FIX first remediation increment.**
+Implemented actual telemetry-envelope parsing/identity/freshness, unknown/count
+semantics, bounded parent/source pagination and stale query rejection. Preserved
+13 original fixtures plus exact CRLF Git checkout metadata;6557 baseline hashes
+match index-only export and six affected original packages pass. Dependency
+errors now propagate; three interactive assessments gain independent5s budgets.
+10 scoped Go race pass events/zero skips, vet/API build and actual private PG17.12/
+schema048 cancellation/write-audit-watermark rollback/same-workspace recovery
+pass; child DB/role census0/0 and owned stop0.95 frontend cases/compiler/build
+pass;17 distinct Chrome157 fixture cases have11 initial plus6 corrected-label
+passes. Bundle >500kB warning retained. Six registry-body-verified source image
+pins/npm ci/make-CI guard, five release/commissioning tests and isolated Compose
+rendering pass. Application diff whitespace passes; immutable original fixture
+whitespace is intentionally retained/reported. Seven findings IMPLEMENTED;
+HA-006/007 broader work IN_PROGRESS/PARTIAL; platform UNQUALIFIED. No operating
+service, live credential, production migration/deployment, commit or push.
+[Report](reports/HARD-AUDIT-REMEDIATION-2026-12-02.md),
+[evidence](reports/evidence/hard-audit-remediation-20261202.json).
+
+2 December2026 — **AUD-REPO-20261202 repository hard audit.**
+Completed the requested Markdown report and source/command evidence without
+application, migration, dependency, service or production changes. Frozen8241
+visible files; Go1.26.10 vet/build/module integrity, Svelte compiler/build/
+13 top-level test-file events/assets/colors/dependency tree and70 additive agent
+Go1.27.4 test events pass. Full frozen backend3239 pass/1 fail/133 skip events;
+Python493 tests/1 fail/1 error/135 skips; system Chrome157 fixture suite177 pass/
+3 fail, zero skips/flakes. Pinned Chromium absent. Agent baseline check fails13
+ignored original fixtures; no fabricated repair. Concurrent SNMP loader/OpenAPI/
+root-cause fixture corrections receive2 selected Go and26 API-contract passes.
+Nine open findings; full product verification PARTIAL/platform UNQUALIFIED.
+Report implementation IMPLEMENTED/document qualification NOT_APPLICABLE.
+Next candidate is HA-001 actual telemetry envelope through the active chart;
+implementation is not started by this review. [Report](reports/REPOSITORY-HARD-AUDIT-2026-12-02.md),
+[portable evidence](reports/evidence/repository-hard-audit-20261202.json).
+
+2 December2026 — **NET-ANIE-001 executable SNMP bootstrap correction.**
+Source tracing found generic LoadSecretEnv still pre-read/copied SNMP files,
+creating two sources and an older8KiB limit before dedicated private loading.
+Only SNMP is removed from that generic list. Four cases/five baseline failures
+now pass; direct no-overlay70 race events/2 named skips and actual private-file
+PG17.12/schema47/HTTPS/scripted UDP restart1 pass/0 skips. Platform/entrypoint vet,
+command builds and direct full backend3274 pass/135 skip/0 fail events pass.
+Five unrelated metric/report source drifts limit full-tree snapshot claims;
+all owned inputs stable. No frontend repetition, migration/dependency/store/
+endpoint or production/operating credential/service change. Owned cluster stopped,
+zero helper DBs/roles. Engine/topology identity documents and ADR-062 accepted
+as design only; durable migration/worker/API remain NOT_STARTED. Full Phase2/
+ANIE IN_PROGRESS/PARTIAL/UNQUALIFIED; next implement the durable run contract.
+[Report](reports/ANIE_SNMP_BOOTSTRAP.md),
+[evidence](reports/evidence/anie-snmp-bootstrap-20261202.json).
+
+2 December 2026 — **current-stack documentation and toolchain scope.**
+Corrected the active-console descriptions to Svelte 5 and documented the
+Telegraf-based Aether Atlas NOC Agent fork as in progress and unqualified.
+On this checkout, Node 24.16.0 frontend tests passed 13/13 files; Svelte
+checking reported zero errors/warnings and the Vite production bundle completed.
+Go 1.26.10 `go build ./...` passed. This is frontend unit/build and backend
+compile evidence only; Go tests, browser E2E, installed services and production
+qualification were not run. The separate archive run described by the user used
+Go 1.23.2/Node 22.16 with no `frontend/node_modules`; its reported seven static
+checks and twelve environment/dependency failures are partial environment
+evidence, not a clean full-suite result. That archive condition was not
+reproduced in this checkout, where the required toolchains/dependencies were
+available by explicit path. See [task record](../task.md#doc-aud-002--console-stack-fork-and-toolchain-reconciliation--2-december-2026),
+[technology stack](TECH_STACK.md) and [gap-audit snapshot](PROJECT_GAP_AUDIT.md).
+
 2 December2026 — **NET-ANIE-001 scoped credential grants and private provisioning.**
 Exact workspace/site/target startup grants, revision pins at all acquisition/
 publication boundaries, transactional access audit and duplicate-safe bounded

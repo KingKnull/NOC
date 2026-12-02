@@ -8,6 +8,35 @@ Source: [project gap audit](docs/PROJECT_GAP_AUDIT.md), [complete feature regist
 
 ## Backlog
 
+### AUD-REPO-20261202 — hard-audit follow-ups (execution authorized)
+
+[Audit findings and acceptance](docs/reports/REPOSITORY-HARD-AUDIT-2026-12-02.md)
+were authorized for implementation by “start now using the audit report”.
+Production operations and unrelated roadmap work remain outside this increment.
+Existing feature IDs and catalogue classifications remain unchanged. Overall
+implementation: `IN_PROGRESS`; verification: `PARTIAL`; qualification:
+`UNQUALIFIED`. Seven findings have scoped-verified corrections; HA-006/007 remain
+open beyond their delivered mitigations. See the [remediation report](docs/reports/HARD-AUDIT-REMEDIATION-2026-12-02.md)
+and `task.md` for independent scopes, evidence and next action.
+
+- [x] HA-001 / UI-015: consume the actual telemetry API envelope in active charts;
+  preserve unknown/zero, freshness and current-authority boundaries.
+- [x] HA-002 / AGENT-FORK-001: narrowly track the13 exact ignored upstream fixtures
+  and verify the imported baseline from a Git-only export, preserving the original
+  CRLF XML through additive scoped Git metadata.
+- [x] HA-003/004 / UI-015: complete parent inventory/source-selector pagination and
+  bind telemetry/flow/sensor results to immutable query identities.
+- [x] HA-005 / NET-ANIE-001 and service-context integration: propagate or disclose
+  neighbor dependency errors instead of consuming them as empty evidence.
+- [ ] HA-006/007: measure and bound workspace callback occupancy without weakening
+  commit/audit fences; establish reviewed immutable container/release inputs.
+  Three interactive request budgets, actual SQL cancellation/rollback/fence
+  recovery and six immutable source image pins/npm ci/CI guard are implemented.
+  Next: remaining retained-size/concurrency cohorts and immutable APT/package
+  inputs plus actual image/provenance/SBOM/scans/staged rollback acceptance.
+- [x] HA-008/009: repair chart fallback unknown/count semantics and the obsolete
+  active deployment-schema statement; retain dated historical evidence.
+
 UI-015 verification observation, 2 December: selected command-center Go tests
 are blocked by concurrent collector edits. First compile failed at
 `collector_replay.go:110` (undefined `io`); after that source changed to include

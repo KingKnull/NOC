@@ -71,6 +71,9 @@ func (s *Store) SchemaReady(ctx context.Context) error {
 	if err = s.discoveryRuntimeReady(ctx); err != nil {
 		return err
 	}
+	if err = s.networkJobsReady(ctx); err != nil {
+		return err
+	}
 	return s.RecoveryReady(ctx)
 }
 

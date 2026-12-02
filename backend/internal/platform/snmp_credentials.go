@@ -208,14 +208,14 @@ func (s snmpSecret) permits(ws, site, revision string, targets []string) bool {
 }
 
 // credentialAuthority is checked independently of plan/user/source/lease fences.
-func (s *Server) snmpCredentialAuthority(t *Tx, plan Object, config snmpPlanConfig) error {
+func (s *networkEngine) snmpCredentialAuthority(t *Tx, plan Object, config snmpPlanConfig) error {
 	secret, ok := s.snmpSecrets[config.CredentialRef]
 	if !ok || secret.Kind != Str(plan, "credential_kind") || !secret.permits(t.WS, Str(plan, "site"), config.CredentialRevision, config.Targets) {
 		return ErrConflict
 	}
 	return nil
 }
-func (s *Server) snmpCurrentRunAuthority(ctx context.Context, t *Tx, p Principal, plan, run Object) error {
+func (s *networkEngine) snmpCurrentRunAuthority(ctx context.Context, t *Tx, p Principal, plan, run Object) error {
 	if err := t.snmpRunAuthority(ctx, p, plan, run); err != nil {
 		return err
 	}

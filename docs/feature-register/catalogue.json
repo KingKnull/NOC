@@ -57,7 +57,8 @@
     "14 November shared-view increment: UI-007 now has governed workspace/site definitions and a retained version lifecycle. Current source schema is 022; matching migration/grants/rollout and verification remain deferred.",
     "2 December reconciliation: replaced archived React paths with active Svelte 5 console/test paths and updated NET-003/005/007, TEL-009/010/011/015/023/024, DET-008, UI-008/009/010/021, and REP-025 against verified backend/frontend code; installed and production qualification remain open.",
     "2 December engineering increment: implemented native SMTP paging transport (PAG-010), VictoriaMetrics hold/floor-enforced telemetry purge endpoint (TEL-006 progress), metric rate-of-change detection (DET-007), service availability interval engine, governed SLO lifecycle, error budgets, and multi-window burn evaluation (INT-009 through INT-012), plus dedicated Svelte 5 SVG charts/workspaces (TimeSeriesChart, ServiceSLOPanel, RetentionWorkspace, ReportsWorkspace, PlatformHealthWorkspace, SnmpDiscoveryWorkspace, TopologyHistoryPanel, LogIntelligence, LogExplorer, P0Workspaces). Installed/live hardware, IdP, relay, and browser acceptance remain unqualified.",
-    "2 December second engineering increment: added burn-rate alert trigger/recovery (POST /services/{id}/evaluate-burn-alert, INT-012), read-only maintenance blast-radius simulator over approved service links and 1-hop topology (POST /maintenance/simulate-impact, INT-014), deterministic SLA compliance cohort report and CSV export (GET /reports/sla, INT-013), deterministic AI-free causal root-cause ranking (GET /incidents/{id}/root-cause, INT-001/003/004), and explainable suppression projection (GET /suppressions, DET-011) with corresponding OpenAPI specs and Svelte 5 console integrations. Installed/live hardware, periodic burn-scheduler workers, multi-hop transitive simulation, and browser acceptance remain unqualified."
+    "2 December second engineering increment: added burn-rate alert trigger/recovery (POST /services/{id}/evaluate-burn-alert, INT-012), read-only maintenance blast-radius simulator over approved service links and 1-hop topology (POST /maintenance/simulate-impact, INT-014), deterministic SLA compliance cohort report and CSV export (GET /reports/sla, INT-013), deterministic AI-free causal root-cause ranking (GET /incidents/{id}/root-cause, INT-001/003/004), and explainable suppression projection (GET /suppressions, DET-011) with corresponding OpenAPI specs and Svelte 5 console integrations. Installed/live hardware, periodic burn-scheduler workers, multi-hop transitive simulation, and browser acceptance remain unqualified.",
+    "2 December third engineering increment: implemented discrete enum_state and Kleene 3-valued compound metric conditions (DET-009) across live ingest and historical backtesting with Svelte MetricConditionsPanel authoring/validation; added deterministic MTTD (GET /reports/mttd, REP-005), alert noise and event-receipt occurrence deduplication (GET /reports/noise, REP-009/REP-010), and paging delivery/engagement (GET /reports/paging, REP-011) JSON/CSV cohort reports wired into ReportsWorkspace.svelte; aligned REP-002/003/004 with GET /reports/sla. Cross-connector compounds, explicit alert false-positive disposition labels, and installed qualification remain open."
   ],
   "lab_candidate": {
     "status": "Unqualified local authoring/lab candidate",
@@ -1368,8 +1369,12 @@
         "docs/NUMERIC_POLICY_BACKTEST.md",
         "docs/reports/LOG-ANOMALY-COMPLETION.md",
         "backend/internal/platform/metric_counter_rate.go",
+        "backend/internal/platform/metric_rate_of_change.go",
+        "backend/internal/platform/metric_compound_enum.go",
+        "backend/internal/platform/metric_compound_enum_test.go",
         "backend/internal/platform/logs_anomaly.go",
-        "frontend/src-svelte/AnomalyDetectors.svelte"
+        "frontend/src-svelte/AnomalyDetectors.svelte",
+        "frontend/src-svelte/MetricConditionsPanel.svelte"
       ],
       "dependencies": [
         "Fresh ordered source evidence and exact condition identities",
@@ -1480,11 +1485,11 @@
         [
           "DET-009",
           "Compound and enum conditions",
-          "missing",
+          "partial",
           "P1",
           "v1",
           "L",
-          "No versioned multi-signal Boolean/enum condition evaluator.",
+          "Discrete enum_state rules (value_map, fire_states, clear_states, enum_unmapped safety) and Kleene 3-valued compound policies (all, any, at_least) across sibling policy rules are implemented in live ingest, backtesting, and MetricConditionsPanel; cross-connector compounds and installed qualification remain open.",
           "Evaluate approved compounds with explicit three-valued unknown semantics and timing windows.",
           "Expression schema, operand provenance and deterministic evaluation history."
         ],
@@ -3001,10 +3006,13 @@
         "docs/REPORTS_AND_EXPORTS.md",
         "docs/PLATFORM_METRICS.md",
         "backend/internal/platform/acknowledgement_reports.go",
+        "backend/internal/platform/operational_reports.go",
+        "backend/internal/platform/operational_reports_test.go",
         "backend/internal/platform/incident_outcomes.go",
         "backend/internal/platform/incident_outcome_reports.go",
         "frontend/src-svelte/IncidentWorkspace.svelte",
-        "frontend/src-svelte/MaturityWorkspace.svelte"
+        "frontend/src-svelte/MaturityWorkspace.svelte",
+        "frontend/src-svelte/ReportsWorkspace.svelte"
       ],
       "dependencies": [
         "Immutable eligible events/intervals and original timestamps",
@@ -3038,44 +3046,44 @@
         [
           "REP-002",
           "Historical SLA reports",
-          "missing",
+          "partial",
           "P1",
           "v1",
           "L",
-          "No contractual historical interval-based SLA reporting.",
+          "GET /reports/sla and ReportsWorkspace compute bounded interval SLA target compliance across approved services with JSON/CSV output; multi-period signed exclusion approvals and installed qualification remain open.",
           "Reproduce an approved SLA window with explicit unknown periods and exclusions.",
           "SLA versions, eligible interval references and report calculation artifacts."
         ],
         [
           "REP-003",
           "SLO compliance and error-budget reports",
-          "missing",
+          "partial",
           "P1",
           "v1",
           "L",
-          "No trusted objective/window/budget reporting.",
+          "GET /reports/sla and GET /services/{id}/availability compute governed SLO compliance, remaining error budget seconds, burn states, and denominator exclusions; scheduled executive report delivery and installed acceptance remain open.",
           "Report exact SLO/budget versions with denominators, missing data and consumption evidence.",
           "SLO/budget calculation records and scoped report queries."
         ],
         [
           "REP-004",
           "Historical availability reports",
-          "missing",
+          "partial",
           "P1",
           "v1",
           "L",
-          "Incident lists do not yield qualified uptime intervals.",
+          "GET /reports/sla and GET /services/{id}/availability aggregate available, unavailable, unknown, and excluded maintenance seconds from approved observation/alert intervals; historical archive replay across restores and installed acceptance remain open.",
           "Recompute service uptime/degraded/unknown periods from qualified interval evidence.",
           "Availability interval/report schema and policy/exclusion references."
         ],
         [
           "REP-005",
           "Mean time to detect (MTTD)",
-          "missing",
+          "partial",
           "P1",
           "v1",
           "M",
-          "No operational failure-start/detection measurement cohort.",
+          "GET /reports/mttd and ReportsWorkspace compute exact nanosecond observed_at to detected_at lags while separating source_event, source_sample, and local_evaluation clocks and missing/invalid observations; estate clock synchronization qualification remains open.",
           "Calculate MTTD only where failure start is known and disclose unknown/censored cohorts.",
           "Fault-start provenance, detection timestamps and cohort formula versions."
         ],
@@ -3115,33 +3123,33 @@
         [
           "REP-009",
           "Alert noise and false-positive analytics",
-          "missing",
+          "partial",
           "P1",
           "v1",
           "L",
-          "No reviewed actionable/incorrect detection cohorts and denominators.",
+          "GET /reports/noise and ReportsWorkspace classify incident-linked and human-acknowledged alerts against maintenance_suppressed, detector_retired, and auto_recovered_unactioned cohorts; explicit alert false-positive adjudication labels and installed scale remain open.",
           "Compute noise and false-positive rates from adjudicated eligible outcomes and disclose unevaluated alerts.",
           "Operator outcome labels, evaluation cohorts and formula/provenance records."
         ],
         [
           "REP-010",
           "Deduplication effectiveness analytics",
-          "missing",
+          "partial",
           "P1",
           "v1",
           "M",
-          "No operational duplicate/received-event ratio reporting.",
+          "GET /reports/noise reconciles scoped event_receipts against unique (connector_id, condition_key, occurrence_id) occurrences in [from,to) to report coalesced_events and dedup_reduction_pct; identical-source_event_id retry rejection counters and installed qualification remain open.",
           "Reconcile receipt counts and duplicates over exact source windows without double counting retries.",
           "Received/dedup event counters, source windows and cohort records."
         ],
         [
           "REP-011",
           "Paging delivery and engagement analytics",
-          "missing",
+          "partial",
           "P1",
           "v1",
           "L",
-          "No confirmed-delivery/eligible-attempt reporting distinct from engagement.",
+          "GET /reports/paging and ReportsWorkspace separately report gateway_accepted_count, delivered_callback_count, ambiguous/retry/dead_letter failures, per-channel counts, and human responder acknowledgements; live external gateway scale qualification remains open.",
           "Report confirmed delivery, unknown outcomes and responder acknowledgment separately with exact denominators.",
           "Delivery/engagement receipts, eligible attempts and aggregate definitions."
         ],

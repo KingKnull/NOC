@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, onDestroy, tick } from "svelte";
+  import { onMount, onDestroy, tick, untrack } from "svelte";
   import { APIError, formatTime, request, type Entity, type Membership, type User } from "./api";
   import { routeFor } from "./routes";
   import { canCreateDashboard, canManageDashboard, matchesDashboardIntent, parseDashboardApply, parseDashboardCapabilities, parseDashboardHistory, parseDashboardList, parseDashboardPreferences, parseDashboardRecord, stableJson, type DashboardBody, type DashboardCapabilities, type DashboardMode, type DashboardPreferences, type DashboardRecord } from "./dashboards";
@@ -26,7 +26,7 @@
   let frozen = $state.raw<DashboardRecord|null>(null);
   let capabilityRead:AbortController|null = null, listRead:AbortController|null = null, detailRead:AbortController|null = null, historyRead:AbortController|null = null, writeRead:AbortController|null = null;
   let alive = true;
-  const storageKey = `aether-atlas:dashboards:${encodeURIComponent(user.id)}:${encodeURIComponent(membership.id)}`;
+  const storageKey = untrack(() => `aether-atlas:dashboards:${encodeURIComponent(user.id)}:${encodeURIComponent(membership.id)}`);
   let canCreate = $derived(!writeAuthorityLost && canCreateDashboard(user,membership,workspaceState));
   let favorites = $derived(new Set(preferences.favorites));
   let entries = $derived.by(():Entry[] => [

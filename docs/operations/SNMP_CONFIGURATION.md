@@ -34,6 +34,9 @@ Provision secret material outside the repository in either:
 
 Configure only one variable. Profiles are immutable within a server process and
 loaded at startup. Editing a file does not hot-reload or rotate an active client.
+The generic executable `LoadSecretEnv` helper deliberately leaves SNMP files to
+this dedicated provider; it must not copy their contents into the direct SNMP
+environment variable. See the [startup correction](../reports/ANIE_SNMP_BOOTSTRAP.md).
 Do not commit provisioned configuration or credentials to source control.
 
 The envelope is at most64KiB, including whitespace, with at most16 named profiles.

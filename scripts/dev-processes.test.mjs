@@ -4,7 +4,7 @@ import { once } from "node:events";
 import test from "node:test";
 import { createServer } from "node:net";
 import { EventEmitter } from "node:events";
-import { assertDevPortsAvailable, launchProcess, stopProcesses, watchDevProcess } from "./dev-processes.mjs";
+import { assertDevPortsAvailable, launchProcess, stopProcesses, waitDevHttpReady, watchDevProcess } from "./dev-processes.mjs";
 
 test("an occupied development port rejects startup and preserves the existing service", async () => {
   const existing = createServer();
@@ -140,4 +140,26 @@ test("expected shutdown emits no misleading child failure and an unexpected clea
     assert.deepEqual(failures, stopping ? [] : [1]);
     assert.equal(reports.length, stopping ? 0 : 1);
   }
+});
+
+test("waitDevHttpReady waits for HTTP listener readiness and fails fast if the child exits", async () => {
+  const readyJob = launchProcess(process.execPath, ["--input-type=module", "-e", `
+    import { createServer } from 'node:http';
+    const server = createServer((req, res) => res.end('ok'));
+    setTimeout(() => server.listen(0, '127.0.0.1', () => console.log(server.address().port)), 80);
+  `], { stdio: ["ignore", "pipe", "inherit"] });
+  try {
+    const [output] = await once(readyJob.stdout, "data");
+    const port = Number(output.toString().trim());
+    await waitDevHttpReady(`http://127.0.0.1:${port}/`, readyJob, { timeoutMs: 3000, intervalMs: 25, label: "Test API" });
+  } finally {
+    await stopProcesses([readyJob], 100);
+  }
+
+  const deadJob = launchProcess(process.execPath, ["-e", "process.exit(2)"], { stdio: "ignore" });
+  await once(deadJob, "close");
+  await assert.rejects(
+    waitDevHttpReady("http://127.0.0.1:9/never", deadJob, { timeoutMs: 2000, intervalMs: 25, label: "Dead API" }),
+    /Dead API exited before readiness/,
+  );
 });

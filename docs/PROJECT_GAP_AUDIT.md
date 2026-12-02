@@ -4,9 +4,14 @@ Policy supersession, 14 November 2026: [ADR-011](ARCHITECTURE_DECISIONS.md#adr-0
 
 Audit date: 14 November 2026. Implementation version 0.1.0. Database migrations present through `021_telemetry_admission.sql`.
 
-This audit inspects the working tree: Go API, workers and `nocctl`, the React console, PostgreSQL migrations, deployment files, tests, and the feature catalogue at `docs/feature-register/enterprise-feature-gap-register.v1.json`. It records what is missing, what is only partly built, and what is built but still unqualified on a real installation. It does not rerun the test suite, and it does not certify a pilot or a production release.
+This audit is a 14 November 2026 source snapshot. It inspects the Go API, workers and `nocctl`, the frontend, PostgreSQL migrations, deployment files, tests, and the feature catalogue at `docs/feature-register/enterprise-feature-gap-register.v1.json`. It records what was missing, partly built, or unqualified at that review point. It did not rerun the test suite and does not certify a pilot or production release. Subsequent source and verification increments are recorded in [project status](PROJECT-STATUS.md) and [build status](BUILD_STATUS.md); do not treat every dated audit statement below as a current-tree inventory.
 
-The row-level inventory remains [Enterprise Feature Gap Register v1.0](ENTERPRISE_FEATURE_GAP_REGISTER.md). This file is the current decision view of that inventory plus source checks made on 14 November 2026.
+Current-console correction: the active browser console is Svelte 5 in
+`frontend/src-svelte/`. The React console is an offline rollback archive. This
+does not retroactively change the audit snapshot's scope or qualify the full
+application.
+
+The row-level inventory remains [Enterprise Feature Gap Register v1.0](ENTERPRISE_FEATURE_GAP_REGISTER.md). This file is the 14 November decision view of that inventory plus source checks made on that date.
 
 ## Subsequent implementation increment
 
@@ -58,7 +63,7 @@ These areas have working source and focused tests. They should be qualified and 
 - Signed backup, encryption, quarantine, and recovery-review tooling. Current-schema Go/SQL compatibility, live restore and operational release remain open.
 - Compose, a configuration generator, a Dockerfile, and signed-bundle keygen/seal/verify.
 
-`backend/go.mod` depends on pgx, go-oidc, oauth2, and the Go crypto library. The HTTP server uses the standard library. The console depends on React 19.2.0 and Vite. Current application code does not import Redis, chi, sqlc, goose, OpenBao, Grafana, or Alertmanager.
+`backend/go.mod` depends on pgx, go-oidc, oauth2, and the Go crypto library. The HTTP server uses the standard library. The active console is Svelte 5, TypeScript and Vite; the React console is retained only as an offline rollback archive. Current application code does not import Redis, chi, sqlc, goose, OpenBao, Grafana, or Alertmanager.
 
 ## Pilot blockers
 
@@ -207,11 +212,19 @@ Live tests that stay skipped without extra environment variables include backup 
 6. **Then choose estate depth.** Topology, device configuration history, or a vendor pack moves ahead of optional dashboards only when this pilot's incidents depend on it.
 7. **Keep production claims closed** until current-schema backup/recovery compatibility, offline install, upgrade and rollback, PITR, fencing, measured capacity, and an independent security review exist. Resolve the schema contract before attempting current-schema restore qualification. Redis is part of that claim only if the release actually includes it.
 
-Do not start a second time-series database, a native agent, or an AI feature to close this audit. Local VictoriaMetrics and approved Telegraf collection are the monitoring path. Optional local AI stays off the first release.
+At the 14 November audit date, the closeout did not call for a second time-series database or a native-agent replacement. On 2 December, the separate AGENT-FORK-001 work added an in-progress Telegraf-based Aether Atlas NOC Agent fork; its central delivery and installed qualification remain open and it does not close the pilot gaps here. Local VictoriaMetrics and approved Telegraf collection remain the documented metrics path. No AI feature is in scope under ADR-011.
 
 ## Evidence limit
 
 This audit read source, migrations, module files, the feature-register JSON, and the existing verification write-ups. It did not execute `make test`, a browser against a running API, a device, an identity provider, a paging gateway, or a restore. Counts will change when `docs/feature-register/catalogue.json` changes. Regenerate with `python3 scripts/generate-feature-register.py` and check with `python3 scripts/generate-feature-register.py --check`.
+
+The current stack is documented in [TECH_STACK.md](TECH_STACK.md). Its 3
+November React-era proposal is superseded by the active Svelte 5 implementation.
+The later, additive Telegraf-based **Aether Atlas NOC Agent** fork is tracked by
+[AGENT-FORK-001](../task.md#agent-fork-001--telegraf-fork-audit-and-linux-foundation--2-december2026)
+and [its seven-stage plan](plans/AETHER-AGENT-FORK.md). That fork remains
+`IN_PROGRESS` and `UNQUALIFIED`; it does not close the pilot, collector-delivery,
+installation, or production gates identified in this audit.
 
 The [documentation verification record](../artifacts/verification/project-gap-audit-2026-11-14.json) records catalogue counts, source identities, generated-artifact consistency and local-link checks. These are documentation/source checks, not execution of the application test suite or installed acceptance.
 

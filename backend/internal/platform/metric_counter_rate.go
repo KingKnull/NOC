@@ -59,6 +59,12 @@ func metricPointFloat(point conditionPoint) *float64 {
 	if point.rateOfChange != nil && point.rateOfChange.Status != "derived" {
 		return nil
 	}
+	if point.enumToken != "" {
+		return nil
+	}
+	if point.compound != nil && Str(point.compound, "outcome") == "unknown" {
+		return nil
+	}
 	value := point.value
 	return &value
 }
@@ -72,6 +78,14 @@ func metricPointEvidence(point conditionPoint) Object {
 	if point.rateOfChange != nil {
 		result["rate_of_change"] = *point.rateOfChange
 		result["value"] = metricPointFloat(point)
+	}
+	if point.enumToken != "" {
+		result["enum_token"] = point.enumToken
+		result["enum_state"] = point.enumState
+		result["value"] = nil
+	}
+	if point.compound != nil {
+		result["compound"] = point.compound
 	}
 	return result
 }

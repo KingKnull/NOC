@@ -13,3 +13,18 @@ artifacts/
 __pycache__/
 # Local go build output written by `cd backend && go build ./cmd/...`.
 backend/noc-*
+
+# Original upstream test fixtures retained by the Aether source baseline (HA-002).
+!aether-agent/internal/globpath/testdata/log1.log
+!aether-agent/internal/globpath/testdata/log2.log
+!aether-agent/internal/globpath/testdata/log\[!.log
+!aether-agent/plugins/inputs/file/dev/testfiles/grok_a.log
+!aether-agent/plugins/inputs/file/dev/testfiles/json_a.log
+!aether-agent/plugins/inputs/filestat/testdata/log1.log
+!aether-agent/plugins/inputs/filestat/testdata/log2.log
+!aether-agent/plugins/inputs/intel_baseband/testdata/logfiles/empty.log
+!aether-agent/plugins/inputs/intel_baseband/testdata/logfiles/example.log
+!aether-agent/plugins/inputs/tail/testdata/test_multiline.log
+!aether-agent/plugins/parsers/grok/testdata/test_a.log
+!aether-agent/plugins/parsers/grok/testdata/test_b.log
+!aether-agent/plugins/parsers/grok/testdata/test_multiline.log

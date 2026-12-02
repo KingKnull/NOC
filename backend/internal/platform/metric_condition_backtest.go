@@ -128,6 +128,9 @@ type metricBacktestEvent struct {
 	SampledAt    string                      `json:"sampled_at"`
 	Value        *float64                    `json:"value"`
 	Reason       string                      `json:"reason"`
+	EnumToken    string                      `json:"enum_token,omitempty"`
+	EnumState    string                      `json:"enum_state,omitempty"`
+	Compound     Object                      `json:"compound,omitempty"`
 	CounterRate  *metricCounterRateEvidence  `json:"counter_rate,omitempty"`
 	RateOfChange *metricRateOfChangeEvidence `json:"rate_of_change,omitempty"`
 }
@@ -137,6 +140,9 @@ type metricBacktestPoint struct {
 	EvaluatedAt  string                      `json:"evaluated_at"`
 	Value        *float64                    `json:"value"`
 	Disposition  string                      `json:"disposition"`
+	EnumToken    string                      `json:"enum_token,omitempty"`
+	EnumState    string                      `json:"enum_state,omitempty"`
+	Compound     Object                      `json:"compound,omitempty"`
 	CounterRate  *metricCounterRateEvidence  `json:"counter_rate,omitempty"`
 	RateOfChange *metricRateOfChangeEvidence `json:"rate_of_change,omitempty"`
 }
@@ -161,6 +167,7 @@ func (r *metricBacktestRule) event(frame int, kind string, at time.Time, point *
 	event := metricBacktestEvent{Frame: frame, Kind: kind, EvaluatedAt: Stamp(at), Reason: reason}
 	if point != nil {
 		event.SampledAt, event.Value = Stamp(point.at), metricPointFloat(*point)
+		event.EnumToken, event.EnumState, event.Compound = point.enumToken, point.enumState, point.compound
 		event.CounterRate = point.counterRate
 		event.RateOfChange = point.rateOfChange
 	}
@@ -263,8 +270,13 @@ func runMetricBacktest(ctx context.Context, history metricHistory, rules []Metri
 				code = validation.code
 			}
 		} else {
+			byKey := make(map[string]MetricConditionRule, len(results))
 			for i := range results {
 				r := &results[i]
+				byKey[r.Rule.Key] = r.Rule
+				if r.Rule.Compound != nil {
+					continue
+				}
 				points, err := conditionPoints(frame.parsed, r.Rule)
 				if err != nil {
 					return nil, err
@@ -301,10 +313,50 @@ func runMetricBacktest(ctx context.Context, history metricHistory, rules []Metri
 					r.Dispositions[disposition]++
 					r.event(index+1, "sample", frame.at, &point, disposition)
 					if len(r.Points) < maxMetricBacktestPoints {
-						r.Points = append(r.Points, metricBacktestPoint{Frame: index + 1, SampledAt: Stamp(point.at), EvaluatedAt: Stamp(frame.at), Value: metricPointFloat(point), Disposition: disposition, CounterRate: point.counterRate, RateOfChange: point.rateOfChange})
+						r.Points = append(r.Points, metricBacktestPoint{Frame: index + 1, SampledAt: Stamp(point.at), EvaluatedAt: Stamp(frame.at), Value: metricPointFloat(point), Disposition: disposition, EnumToken: point.enumToken, EnumState: point.enumState, CounterRate: point.counterRate, RateOfChange: point.rateOfChange})
 					}
 					r.PointsTruncated = r.MatchingPoints > len(r.Points)
 				}
+			}
+			states := make(Object, len(results))
+			for i := range results {
+				states[results[i].Rule.Key] = results[i].state
+			}
+			for i := range results {
+				r := &results[i]
+				if r.Rule.Compound == nil {
+					continue
+				}
+				disposition, _, err := advanceCompoundMetricCondition(r.Rule, byKey, states, history.start, frame.at, metricConditionEffects{
+					accept: func(point conditionPoint) error { return nil },
+					reject: func(point conditionPoint, reason string) error { return nil },
+					fire: func(point conditionPoint) error {
+						r.ThresholdFires++
+						metricState(states[r.Rule.Key])["alert_id"] = fmt.Sprintf("simulated-threshold-%d", r.ThresholdFires)
+						r.event(index+1, "threshold_firing", frame.at, &point, "sampled_breach")
+						return nil
+					},
+					clear: func(point conditionPoint) error {
+						r.ThresholdClears++
+						st := metricState(states[r.Rule.Key])
+						st["last_alert_id"] = st["alert_id"]
+						delete(st, "alert_id")
+						r.event(index+1, "threshold_cleared", frame.at, &point, "sampled_clear")
+						return nil
+					},
+				})
+				if err != nil {
+					return nil, err
+				}
+				r.state = metricState(states[r.Rule.Key])
+				evPoint := conditionPoint{at: frame.at, value: numFloat(r.state, "last_value"), compound: metricState(r.state["compound_evidence"])}
+				r.MatchingPoints++
+				r.Dispositions[disposition]++
+				r.event(index+1, "sample", frame.at, &evPoint, disposition)
+				if len(r.Points) < maxMetricBacktestPoints {
+					r.Points = append(r.Points, metricBacktestPoint{Frame: index + 1, SampledAt: Stamp(evPoint.at), EvaluatedAt: Stamp(frame.at), Value: metricPointFloat(evPoint), Disposition: disposition, Compound: evPoint.compound})
+				}
+				r.PointsTruncated = r.MatchingPoints > len(r.Points)
 			}
 		}
 		var count any
@@ -337,6 +389,12 @@ func runMetricBacktest(ctx context.Context, history metricHistory, rules []Metri
 		}
 		if r.Rule.RateOfChange != nil {
 			r.FinalState["rate_of_change"] = metricRateOfChangeEvidenceView(state)
+		}
+		if r.Rule.EnumState != nil {
+			r.FinalState["enum_state"] = Object{"token": Str(state, "last_enum_token"), "state": Str(state, "last_enum_state")}
+		}
+		if r.Rule.Compound != nil {
+			r.FinalState["compound"] = state["compound_evidence"]
 		}
 	}
 	return Object{"starts_at": history.StartsAt, "ends_at": history.EndsAt, "initial_state": "unobserved", "scheduler_model": "ideal_boundary_ingest_first_on_equal_clock", "frame_count": len(frames), "supplied_numeric_fields": history.samples, "frames": frames, "rules": results, "event_limit_per_rule": maxMetricBacktestEvents, "point_limit_per_rule": maxMetricBacktestPoints}, nil

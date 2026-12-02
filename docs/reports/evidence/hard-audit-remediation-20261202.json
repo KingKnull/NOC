@@ -1,0 +1,942 @@
+{
+  "schema_version": 1,
+  "task": "AUD-REPO-20261202-FIX",
+  "recorded_utc": "2026-12-02T20:31:51.402579+00:00",
+  "source_head": "7f1074765342a175046a99588cfc57d828a0f8a4",
+  "start": {
+    "captured_utc": "2026-12-02T20:00:03.561068+00:00",
+    "commit": "7f1074765342a175046a99588cfc57d828a0f8a4",
+    "status": [
+      " M MISSING_FEATURE_TASKS.md",
+      " M README.md",
+      " M api/openapi.json",
+      " M backend/cmd/noc-api/main.go",
+      " M backend/cmd/noc-worker/main.go",
+      " M backend/db/runtime_grants.sql",
+      " M backend/internal/dbschema/schema.go",
+      " M backend/internal/discovery/discovery.go",
+      " M backend/internal/platform/database.go",
+      " M backend/internal/platform/discovery.go",
+      " M backend/internal/platform/metric_condition_backtest.go",
+      " M backend/internal/platform/metric_condition_engine.go",
+      " M backend/internal/platform/metric_conditions.go",
+      " M backend/internal/platform/metric_counter_rate.go",
+      " M backend/internal/platform/reports.go",
+      " M backend/internal/platform/server.go",
+      " M backend/internal/platform/snmp_credentials.go",
+      " M backend/internal/platform/snmp_workflow.go",
+      " M docs/ARCHITECTURE_DECISIONS.md",
+      " M docs/BUILD_STATUS.md",
+      " M docs/ENTERPRISE_FEATURE_GAP_REGISTER.md",
+      " M docs/PROJECT-STATUS.md",
+      " M docs/PROJECT_GAP_AUDIT.md",
+      " M docs/TECH_STACK.md",
+      " M docs/decisions/ANIE_SNMP_CREDENTIAL_GRANTS.md",
+      " M docs/feature-register/catalogue.json",
+      " M docs/feature-register/enterprise-feature-gap-register.v1.csv",
+      " M docs/feature-register/enterprise-feature-gap-register.v1.json",
+      " M docs/operations/SNMP_CONFIGURATION.md",
+      " M docs/plans/NETWORK-INTELLIGENCE-ENGINE.md",
+      " M docs/plans/REPOSITORY-HARD-AUDIT-2026-12-02.md",
+      " M docs/reports/ANIE_SNMP_CREDENTIALS.md",
+      " M frontend/src-svelte/MaturityWorkspace.svelte",
+      " M frontend/src-svelte/ReportsWorkspace.svelte",
+      " M frontend/tests/svelte-console.test.mjs",
+      " M scripts/dev-processes.mjs",
+      " M scripts/dev-processes.test.mjs",
+      " M scripts/dev.mjs",
+      " M scripts/generate-openapi.py",
+      " M task.md",
+      " M tests/integration/test_api_contract.py",
+      "?? backend/db/migrations/048_network_run_ownership.sql",
+      "?? backend/internal/platform/metric_compound_enum.go",
+      "?? backend/internal/platform/metric_compound_enum_test.go",
+      "?? backend/internal/platform/network_jobs.go",
+      "?? backend/internal/platform/network_jobs_schema.go",
+      "?? backend/internal/platform/operational_reports.go",
+      "?? backend/internal/platform/operational_reports_test.go",
+      "?? docs/architecture/NETWORK_INTELLIGENCE_ENGINE.md",
+      "?? docs/architecture/NETWORK_TOPOLOGY_MODEL.md",
+      "?? docs/decisions/ANIE_DURABLE_DISCOVERY.md",
+      "?? docs/plans/HARD-AUDIT-REMEDIATION-2026-12-02.md",
+      "?? docs/reports/ANIE_SNMP_BOOTSTRAP.md",
+      "?? docs/reports/REPOSITORY-HARD-AUDIT-2026-12-02.md",
+      "?? docs/reports/evidence/anie-snmp-bootstrap-20261202.json",
+      "?? docs/reports/evidence/repository-hard-audit-20261202.json",
+      "?? frontend/src-svelte/MetricConditionsPanel.svelte"
+    ],
+    "files": {
+      "frontend/src-svelte/charts.ts": "76847c8261c57cb8567bc95a38fed1fa93e56660c2b0335cc43388769cbdc58a",
+      "frontend/src-svelte/P0Workspaces.svelte": "d199b819cf62d0b622f0f44badb8fc6b83341ab9a944dbfcb09916db6097c464",
+      "frontend/src-svelte/App.svelte": "45730ba80f9e6f9694d8ba160ca57d80c582f7d4fe51c1e8d943debb8faf1d00",
+      "frontend/src-svelte/AssetWorkspace.svelte": "c07f7354031a9cbba104f2afd69f4ee8b1caa718e159cacc5ed560246f32142a",
+      "frontend/src-svelte/IncidentWorkspace.svelte": "c88174db840c10d30995078c6bfa40e1b2047aaffc993215306e0ceb18d87b0e",
+      "frontend/tests/charts.test.mjs": "4d1d65e34d551b5db5a6ca6650167311ca3da28648f050c38c71e952372b89cc",
+      "backend/internal/platform/maintenance_impact.go": "5555ee08860a51adde0beddff1e0a85aee99104d72d30b4b0e9a58a47976bedf",
+      "backend/internal/platform/store_postgres.go": "6ace03747543901b2d8825aefefaefe5978c4ccb38979edf8f88e7e216b3b6a9",
+      "backend/internal/platform/database_policy.go": "d90cbc3e6d598f6767e49807273509dc4639cf4514520a920e18272d01674d2f",
+      "Dockerfile": "6535ea61e37c80ed7f414093be9c879468ea0d206269b3e0be0f3b1073fc724b",
+      ".gitignore": "4f15fdfb8e536460c27d2a3b8d6671fd522b6099dbb1eefa72e4870ae3f886cd",
+      "docs/DEPLOYMENT_AND_SECURITY.md": "e2b1facef3109849f586531403e5846fcb6f9a94c8c4f66672936da96d4b31a5"
+    }
+  },
+  "source_sha256": {
+    "frontend/src-svelte/App.svelte": "4f9256ae4c81f44a9c0365b5a681b60dfa517c1f5a9fb7df2ad3d4f0f9bc17de",
+    "frontend/src-svelte/P0Workspaces.svelte": "41889fb3a9d08d9c568443790ee8e34279c6b3fec2a8836e375861f5c9f46243",
+    "frontend/src-svelte/AssetWorkspace.svelte": "e0faf1a21ef1f5ea72a58d23e4664d8f1d93fcbc080e6b6586902436e9bab3ca",
+    "frontend/src-svelte/PageNavigation.svelte": "38025ae079adff377ef70b70c84c6d9982823c2108ee8c996c7006e842ff7f38",
+    "frontend/src-svelte/collectorTelemetry.ts": "7586db45c039e9781f521cbf3ad1499194ad6a17fd66ae03d53f14485e1e8a4a",
+    "frontend/src-svelte/entityPages.ts": "552c31f4184e98a97d0aed6918aa3e4f9ad6800896aeeb6ad7d016f7c829edca",
+    "frontend/src-svelte/charts.ts": "b99d74ddc48ff1e04596b1b56c4d9b4ad054c4ac10cbdbbcb5a06570b4c790aa",
+    "frontend/tests/charts.test.mjs": "7f416437ab8071ad9be4b5d899a2e00a44e22db82ce7fb5d34050e17a8f82f7c",
+    "frontend/tests/collector-telemetry.test.mjs": "6c615350b49f9e53bc4c3908119338b5c73d868b48f0fc8b242e264c842b7f94",
+    "frontend/tests/entity-pages.test.mjs": "4c9629978204b62015afb95833e1efeb5914157228ddb9dd972c80a76f471903",
+    "frontend/e2e/hard-audit.spec.ts": "b4d310d7336976608cdc68c03691737180df409225814b2c4b516cc1f9bfe1dc",
+    "backend/internal/platform/maintenance_impact.go": "93d7bee9218b431fb5c86e032db659f8461d5c3db32471478c84e36082d530ea",
+    "backend/internal/platform/correlation.go": "2681f61902c73c1d2a2426887c58310480d36bfce5c778ea004e664ea72600cd",
+    "backend/internal/platform/neighbor_read_failures_test.go": "024c6daa6e3caec6f2371c0bbfdd0f241f700891d1c95ecfde3fee370be8916d",
+    "backend/internal/platform/assessment_budget.go": "ae20f8b4d300ed8275b3903708d0ea2f0e74302e2c002305c5b2c9821090cd7b",
+    "backend/internal/platform/assessment_budget_test.go": "92069a928c61efb26c71a7962de4c9f40ac968822da3586f8d20eb0ca6d38daf",
+    "backend/internal/platform/assessment_budget_live_test.go": "59e4d26b34d55a4cd3080742ac9ee138ed378826a60196bf70d0dbefabac7d8a",
+    ".gitignore": "b0936a1f603292412841237891bae10dee9cc9c91e19460fd1dd084b7b9c185e",
+    "Dockerfile": "f3b10dc135054f20cb3d4b1cb802a32ba7a3504e5a4c1b2506ebadd559d815e4",
+    "deployment/compose.yaml": "fdf617cb2c0901128e23ee125f0e498c526ed58a21f42ea53f6a633fe32b623a",
+    "deployment/release-images.lock.json": "5b100865cc3ccd7357cfedd9583d629379955403a51f56a39d97178674a1bb41",
+    "scripts/check-release-inputs.py": "29be2bf3d2f1884a47a2ae4f3eea1376644e165abee2dccb3c8d20d602826e82",
+    "tests/integration/test_release_inputs.py": "1803782b44e6586a8a112d942b8c56c9bc5ca5b18a1f369cc9d100dce2daa3f9",
+    "Makefile": "342ca8b8eca5da81629e7c2a2352de6c6cfac390b45b685d2d6d2d054f7dea48",
+    ".github/workflows/verify.yml": "1267c495884473c59052979d74216e273ac452adb0cf21cc10151370f7a84f8b",
+    "docs/DEPLOYMENT_AND_SECURITY.md": "664cfbffa3683257f2e2f5d94df49e1dd0d81196f1b415adb9cd7cc2b84a8c23",
+    "aether-agent/plugins/parsers/xpath/testcases/.gitattributes": "3b070637e454fcc060e26d88e386902a941ae77cdac2bdbf4ab487cc148f1713",
+    "aether-agent/plugins/parsers/xpath/testcases/openweathermap_5d.xml": "fc22dd3aacafbeb2ba7bb9fb084fc77c49992b75b2aeb9dd4ec08ce930038bf2",
+    "aether-agent/scripts/aether/source_inventory.py": "ccfe0905c4f753b675b8eb509c286395bfab6f90351a5fe455819c4cfd94053e"
+  },
+  "backend_source_manifest_sha256": "9d94d524e62382b5ecb4bfdf23b25169d1e603bf5aa9e43a2ed8eb1374fedd7e",
+  "owned_backend_matches_executed_snapshot": {
+    "backend/internal/platform/maintenance_impact.go": true,
+    "backend/internal/platform/correlation.go": true,
+    "backend/internal/platform/neighbor_read_failures_test.go": true,
+    "backend/internal/platform/assessment_budget.go": true,
+    "backend/internal/platform/assessment_budget_test.go": true,
+    "backend/internal/platform/assessment_budget_live_test.go": true
+  },
+  "findings": {
+    "HA-001": {
+      "implementation": "IMPLEMENTED",
+      "verification": "PASSED",
+      "scope": "Canonical collector envelope, zero/empty/error/freshness and exact source identity; parser/unit and fixture browser."
+    },
+    "HA-002": {
+      "implementation": "IMPLEMENTED",
+      "verification": "PASSED",
+      "scope": "13 exact originals tracked in index; additive CRLF Git metadata; all6557 upstream identities preserved in index-only export; six original package tests."
+    },
+    "HA-003": {
+      "implementation": "IMPLEMENTED",
+      "verification": "PASSED",
+      "scope": "Parent assets/incidents server paging/search and incremental collector/sensor selectors beyond100 unrelated records."
+    },
+    "HA-004": {
+      "implementation": "IMPLEMENTED",
+      "verification": "PASSED",
+      "scope": "Immutable query identity, cancellation and late-response rejection for metrics, flow and sensors; browser fixtures."
+    },
+    "HA-005": {
+      "implementation": "IMPLEMENTED",
+      "verification": "PASSED",
+      "scope": "Three previously swallowed source/authority errors reproduced then propagated; retained legitimate denial, read-failure and legacy inference regressions under race."
+    },
+    "HA-006": {
+      "implementation": "IN_PROGRESS",
+      "verification": "PARTIAL",
+      "scope": "Five-second budget on three interactive assessments; actual private PG rollback/waiter/lease cleanup checked. Broader hot-path retained-size/capacity work remains."
+    },
+    "HA-007": {
+      "implementation": "IN_PROGRESS",
+      "verification": "PARTIAL",
+      "scope": "npm ci; six verified registry manifest pins; source and optional override guard in make/CI; isolated Compose render. APT/package snapshot, built image/SBOM/scan/rollback remain."
+    },
+    "HA-008": {
+      "implementation": "IMPLEMENTED",
+      "verification": "PASSED",
+      "scope": "Numeric unknowns/booleans/blanks cannot become zero; severity-only aggregate independent of iteration order; explicit zero totals retained."
+    },
+    "HA-009": {
+      "implementation": "IMPLEMENTED",
+      "verification": "PASSED",
+      "scope": "Active schema guidance links current source authority and ordered migrations; frozen030 historical proof preserved."
+    }
+  },
+  "checks": [
+    {
+      "name": "agent-original-fixture-tests",
+      "command": [
+        "/home/maverick/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.4.linux-amd64/bin/go",
+        "test",
+        "./internal/globpath",
+        "./plugins/inputs/file",
+        "./plugins/inputs/filestat",
+        "./plugins/inputs/tail",
+        "./plugins/inputs/intel_baseband",
+        "./plugins/parsers/grok",
+        "-count=1",
+        "-timeout=3m"
+      ],
+      "cwd": "aether-agent",
+      "exit_code": 0,
+      "seconds": 28.86,
+      "sha256": "7fe2782e4c234f31fd2415a1190ef1a2e9720705fda10bfd175812126181ac6c",
+      "log": "agent-original-fixture-tests.log",
+      "finished_utc": "2026-12-02T20:21:36.348504+00:00"
+    },
+    {
+      "name": "audit-browser",
+      "command": [
+        "npm",
+        "--prefix",
+        "frontend",
+        "run",
+        "e2e",
+        "--",
+        "hard-audit.spec.ts",
+        "--workers=2",
+        "--reporter=json"
+      ],
+      "cwd": ".",
+      "exit_code": 1,
+      "seconds": 70.832,
+      "sha256": "6d34f832132c16a163f1b4e5e2e4092f60011d393f89e7e9fca31ee5cc7125cd",
+      "log": "audit-browser.log",
+      "finished_utc": "2026-12-02T20:15:30.481199+00:00"
+    },
+    {
+      "name": "backend-api-build",
+      "command": [
+        "/home/maverick/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.26.10.linux-amd64/bin/go",
+        "build",
+        "-o",
+        "/mnt/5fd8cca6-5445-4736-8ab8-89110437bce8/Docx/NOC/artifacts/verification/hard-audit-remediation-20261202/noc-api-checked",
+        "./cmd/noc-api"
+      ],
+      "cwd": "backend",
+      "exit_code": 0,
+      "seconds": 5.122,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "log": "backend-api-build.log",
+      "finished_utc": "2026-12-02T20:21:11.219943+00:00"
+    },
+    {
+      "name": "backend-scoped-race",
+      "command": [
+        "/home/maverick/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.26.10.linux-amd64/bin/go",
+        "test",
+        "-race",
+        "./internal/platform",
+        "-run",
+        "^(TestNeighbor|TestAssessment|TestMaintenanceImpact|TestIncidentRootCause)",
+        "-count=1",
+        "-timeout=3m",
+        "-v"
+      ],
+      "cwd": "backend",
+      "exit_code": 0,
+      "seconds": 36.276,
+      "sha256": "6ae09f79f1e08587a9aa8875f4a6052d08627123176641cce2964ba658dae116",
+      "log": "backend-scoped-race.log",
+      "finished_utc": "2026-12-02T20:21:01.626168+00:00"
+    },
+    {
+      "name": "backend-scoped-vet",
+      "command": [
+        "/home/maverick/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.26.10.linux-amd64/bin/go",
+        "vet",
+        "./internal/platform"
+      ],
+      "cwd": "backend",
+      "exit_code": 0,
+      "seconds": 4.471,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "log": "backend-scoped-vet.log",
+      "finished_utc": "2026-12-02T20:21:06.097708+00:00"
+    },
+    {
+      "name": "browser-selector-recheck",
+      "command": [
+        "npm",
+        "--prefix",
+        "frontend",
+        "run",
+        "e2e",
+        "--",
+        "hard-audit.spec.ts",
+        "--grep",
+        "eligible source|delayed reply",
+        "--workers=2",
+        "--reporter=json"
+      ],
+      "cwd": ".",
+      "exit_code": 0,
+      "seconds": 2.418,
+      "sha256": "2dc48817b0016a86e11e53a8380f2ea67b1f5134222b47cc957fdc5aeb72baae",
+      "log": "browser-selector-recheck.log",
+      "finished_utc": "2026-12-02T20:25:07.281878+00:00"
+    },
+    {
+      "name": "deployment-existing-tests",
+      "command": [
+        "python3",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "tests/integration",
+        "-p",
+        "test_deployment.py",
+        "-v"
+      ],
+      "cwd": ".",
+      "exit_code": 0,
+      "seconds": 0.515,
+      "sha256": "d4397e1dc7cfebda4e2924637bfc19a2cd8d5c2d065264712de90cb3afbabc6c",
+      "log": "deployment-existing-tests.log",
+      "finished_utc": "2026-12-02T20:25:00.417519+00:00"
+    },
+    {
+      "name": "frontend-aria-build",
+      "command": [
+        "npm",
+        "--prefix",
+        "frontend",
+        "run",
+        "build"
+      ],
+      "cwd": ".",
+      "exit_code": 0,
+      "seconds": 6.325,
+      "sha256": "624a799072c3d18fe312c4f1d547ade904ec34e09014c9fd97b537d41a3edb86",
+      "log": "frontend-aria-build.log",
+      "finished_utc": "2026-12-02T20:25:04.862979+00:00"
+    },
+    {
+      "name": "frontend-build",
+      "command": [
+        "npm",
+        "--prefix",
+        "frontend",
+        "run",
+        "build"
+      ],
+      "cwd": ".",
+      "exit_code": 0,
+      "seconds": 6.275,
+      "sha256": "879c5b2b420a7d3905307c1b9263ce1ec3aed641b2a97c026d19118b17129c4e",
+      "log": "frontend-build.log",
+      "finished_utc": "2026-12-02T20:11:52.458678+00:00"
+    },
+    {
+      "name": "frontend-check",
+      "command": [
+        "npm",
+        "--prefix",
+        "frontend",
+        "run",
+        "check"
+      ],
+      "cwd": ".",
+      "exit_code": 0,
+      "seconds": 3.82,
+      "sha256": "9f3b17bdf06f5063ac9b870654d349ee2e46737b44ad19523789afb94d1fa5ab",
+      "log": "frontend-check.log",
+      "finished_utc": "2026-12-02T20:11:45.568037+00:00"
+    },
+    {
+      "name": "frontend-tests",
+      "command": [
+        "node",
+        "--test",
+        "--test-isolation=none",
+        "frontend/tests/alertQueue.test.mjs",
+        "frontend/tests/changes.test.mjs",
+        "frontend/tests/charts.test.mjs",
+        "frontend/tests/collector-telemetry.test.mjs",
+        "frontend/tests/command-center.test.mjs",
+        "frontend/tests/dashboards.test.mjs",
+        "frontend/tests/duty.test.mjs",
+        "frontend/tests/entity-pages.test.mjs",
+        "frontend/tests/log-detectors.test.mjs",
+        "frontend/tests/log-rule-state.test.mjs",
+        "frontend/tests/log-search.test.mjs",
+        "frontend/tests/operational-details.test.mjs",
+        "frontend/tests/shell.test.mjs",
+        "frontend/tests/svelte-console.test.mjs",
+        "frontend/tests/triage.test.mjs"
+      ],
+      "cwd": ".",
+      "exit_code": 0,
+      "seconds": 0.615,
+      "sha256": "79daa69aef3bd918a38173346fa8b47a23909f34dd58b3a23ae466a8d024a59d",
+      "log": "frontend-tests.log",
+      "finished_utc": "2026-12-02T20:11:46.183625+00:00"
+    },
+    {
+      "name": "neighbor-baseline",
+      "command": [
+        "/home/maverick/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.26.10.linux-amd64/bin/go",
+        "test",
+        "./internal/platform",
+        "-run",
+        "^TestNeighbor",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "backend",
+      "exit_code": 1,
+      "seconds": 12.937,
+      "sha256": "875ce1fc0bbe215f38391a984c73812cd54ed00b8fb9516dbcc968b7e10eeffb",
+      "log": "neighbor-baseline.log",
+      "finished_utc": "2026-12-02T20:12:47.609021+00:00"
+    },
+    {
+      "name": "release-input-tests",
+      "command": [
+        "python3",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "tests/integration",
+        "-p",
+        "test_release_inputs.py",
+        "-v"
+      ],
+      "cwd": ".",
+      "exit_code": 0,
+      "seconds": 0.214,
+      "sha256": "b0080edf7a1018ccd962f231578c7889e390bca04d2f44096a16ca3df0d5607c",
+      "log": "release-input-tests.log",
+      "finished_utc": "2026-12-02T20:24:59.902458+00:00"
+    },
+    {
+      "name": "release-source-check",
+      "command": [
+        "python3",
+        "scripts/check-release-inputs.py"
+      ],
+      "cwd": ".",
+      "exit_code": 0,
+      "seconds": 0.032,
+      "sha256": "296225b8b202dab37fef4a93b619d0fd81b711ca75e9a6a9757d61665129d251",
+      "log": "release-source-check.log",
+      "finished_utc": "2026-12-02T20:25:00.672127+00:00"
+    }
+  ],
+  "frontend_unit_counts": {
+    "passed": 95,
+    "failed": 0,
+    "skipped": 0,
+    "runner": "Node24 --test --test-isolation=none"
+  },
+  "browser_runs": [
+    {
+      "run": "audit-browser",
+      "stats": {
+        "startTime": "2026-12-02T20:14:20.214Z",
+        "duration": 70201.47200000001,
+        "expected": 11,
+        "skipped": 0,
+        "unexpected": 6,
+        "flaky": 0
+      }
+    },
+    {
+      "run": "browser-selector-recheck",
+      "stats": {
+        "startTime": "2026-12-02T20:25:05.257Z",
+        "duration": 1972.913,
+        "expected": 6,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      }
+    }
+  ],
+  "browser_interpretation": "17 distinct cases;11 pass in initial run, six fail for implicit select labels then pass after explicit labels. Separate source variants; not a single17-case final full run. System Chrome157; pinned Chromium not installed.",
+  "backend_race": {
+    "pass_events": 10,
+    "skips": 0,
+    "passed_cases": [
+      "TestAssessmentCancellationReleasesWorkspaceFenceLive",
+      "TestAssessmentBudgetPreservesShorterCallerDeadline",
+      "TestIncidentRootCauseDeterministicRankingAndSuppressions",
+      "TestMaintenanceImpactSimulationDetectsServicesBudgetAndOverlaps",
+      "TestNeighborEvidenceReadFailuresDoNotBecomeEmptyTopology",
+      "TestNeighborEvidenceReadFailuresDoNotBecomeEmptyTopology/assets",
+      "TestNeighborEvidenceReadFailuresDoNotBecomeEmptyTopology/authority",
+      "TestNeighborEvidenceReadFailuresDoNotBecomeEmptyTopology/link_claims",
+      "TestNeighborEvidenceReadFailuresDoNotBecomeEmptyTopology/topology_neighbor_links",
+      "TestNeighborAuthorityDenialRemainsExplicitlyRestricted"
+    ],
+    "controlled_wait": "204.392ms for the single recorded shorter-caller-deadline scenario; not a throughput percentile or estate SLO"
+  },
+  "postgres": {
+    "version": "17.12 (Debian 17.12-0+deb13u1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit",
+    "dedicated_private_cluster": true,
+    "child_database_role_census": "0|0",
+    "stop": {
+      "exit_code": 0,
+      "output": "waiting for server to shut down.... done\nserver stopped\n"
+    }
+  },
+  "agent_git_only": {
+    "exit_code": 0,
+    "output": "{\"baseline_files\": 6557, \"changed_or_missing\": [], \"unclassified_additions\": []}\n",
+    "exported_index_files": 6632,
+    "xml_index_equals_original": true
+  },
+  "agent_fixture_identity": {
+    "files": [
+      {
+        "path": "aether-agent/internal/globpath/testdata/log1.log",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "tracked_in_index": true
+      },
+      {
+        "path": "aether-agent/internal/globpath/testdata/log2.log",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "tracked_in_index": true
+      },
+      {
+        "path": "aether-agent/internal/globpath/testdata/log[!.log",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "tracked_in_index": true
+      },
+      {
+        "path": "aether-agent/plugins/inputs/file/dev/testfiles/grok_a.log",
+        "sha256": "8110cb722520e5bbc3197073cbd644713ade666f9498f149c13bf1f3d6623f03",
+        "tracked_in_index": true
+      },
+      {
+        "path": "aether-agent/plugins/inputs/file/dev/testfiles/json_a.log",
+        "sha256": "9091abb459780976ab0e0cf67f4193304872d9524f8c95aa534b0bad01fda5d8",
+        "tracked_in_index": true
+      },
+      {
+        "path": "aether-agent/plugins/inputs/filestat/testdata/log1.log",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "tracked_in_index": true
+      },
+      {
+        "path": "aether-agent/plugins/inputs/filestat/testdata/log2.log",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "tracked_in_index": true
+      },
+      {
+        "path": "aether-agent/plugins/inputs/intel_baseband/testdata/logfiles/empty.log",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "tracked_in_index": true
+      },
+      {
+        "path": "aether-agent/plugins/inputs/intel_baseband/testdata/logfiles/example.log",
+        "sha256": "7f17324d73401379525f16c052922754e2f697ed1777d139fd4925ded4505bcf",
+        "tracked_in_index": true
+      },
+      {
+        "path": "aether-agent/plugins/inputs/tail/testdata/test_multiline.log",
+        "sha256": "053137345629fd989184f30af19c818464368af47535ca15ca987084d3bd06f2",
+        "tracked_in_index": true
+      },
+      {
+        "path": "aether-agent/plugins/parsers/grok/testdata/test_a.log",
+        "sha256": "757ccbce544a042ee4d3fa76ff3ec8fb8d4b0f62345fded936e6be2767f280c7",
+        "tracked_in_index": true
+      },
+      {
+        "path": "aether-agent/plugins/parsers/grok/testdata/test_b.log",
+        "sha256": "ed71de96f8ca5bb41d3930e1daff3b989803be50c015d1a4efad4eabfcd0c601",
+        "tracked_in_index": true
+      },
+      {
+        "path": "aether-agent/plugins/parsers/grok/testdata/test_multiline.log",
+        "sha256": "719b232ba02c24f3bf8d8551c3e9407248117bb1210fec9a7c78c61b6731f3d3",
+        "tracked_in_index": true
+      }
+    ],
+    "commit_created": false
+  },
+  "registry_resolution": {
+    "resolved_utc": "2026-12-02T20:19:04.570839+00:00",
+    "purpose": "Same named source image versions resolved to immutable manifests; not a build, vulnerability scan or production approval.",
+    "images": [
+      {
+        "image": "node:24-bookworm-slim",
+        "reference": "node:24-bookworm-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f",
+        "digest": "sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f",
+        "registry_manifest": "https://registry-1.docker.io/v2/library/node/manifests/24-bookworm-slim",
+        "verified_body_sha256": "sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f",
+        "media_type": "application/vnd.oci.image.index.v1+json",
+        "platforms": [
+          {
+            "architecture": "amd64",
+            "os": "linux"
+          },
+          {
+            "architecture": "unknown",
+            "os": "unknown"
+          },
+          {
+            "architecture": "arm64",
+            "os": "linux",
+            "variant": "v8"
+          },
+          {
+            "architecture": "unknown",
+            "os": "unknown"
+          },
+          {
+            "architecture": "ppc64le",
+            "os": "linux"
+          },
+          {
+            "architecture": "unknown",
+            "os": "unknown"
+          }
+        ]
+      },
+      {
+        "image": "golang:1.26.10-bookworm",
+        "reference": "golang:1.26.10-bookworm@sha256:5de7c99eb78ca5e515a4c340235d0955ec5964a5071c492c15503d7c267da473",
+        "digest": "sha256:5de7c99eb78ca5e515a4c340235d0955ec5964a5071c492c15503d7c267da473",
+        "registry_manifest": "https://registry-1.docker.io/v2/library/golang/manifests/1.26.10-bookworm",
+        "verified_body_sha256": "sha256:5de7c99eb78ca5e515a4c340235d0955ec5964a5071c492c15503d7c267da473",
+        "media_type": "application/vnd.oci.image.index.v1+json",
+        "platforms": [
+          {
+            "architecture": "amd64",
+            "os": "linux"
+          },
+          {
+            "architecture": "unknown",
+            "os": "unknown"
+          },
+          {
+            "architecture": "arm",
+            "os": "linux",
+            "variant": "v7"
+          },
+          {
+            "architecture": "unknown",
+            "os": "unknown"
+          },
+          {
+            "architecture": "arm64",
+            "os": "linux",
+            "variant": "v8"
+          },
+          {
+            "architecture": "unknown",
+            "os": "unknown"
+          },
+          {
+            "architecture": "386",
+            "os": "linux"
+          },
+          {
+            "architecture": "unknown",
+            "os": "unknown"
+          },
+          {
+            "architecture": "ppc64le",
+            "os": "linux"
+          },
+          {
+            "architecture": "unknown",
+            "os": "unknown"
+          }
+        ]
+      },
+      {
+        "image": "debian:trixie-slim",
+        "reference": "debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0",
+        "digest": "sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0",
+        "registry_manifest": "https://registry-1.docker.io/v2/library/debian/manifests/trixie-slim",
+        "verified_body_sha256": "sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0",
+        "media_type": "application/vnd.oci.image.index.v1+json",
+        "platforms": [
+          {
+            "architecture": "amd64",
+            "os": "linux"
+          },
+          {
+            "architecture": "unknown",
+            "os": "unknown"
+          },
+          {
+            "architecture": "arm",
+            "os": "linux",
+            "variant": "v5"
+          },
+          {
+            "architecture": "unknown",
+            "os": "unknown"
+          },
+          {
+            "architecture": "arm",
+            "os": "linux",
+            "variant": "v7"
+          },
+          {
+            "architecture": "unknown",
+            "os": "unknown"
+          },
+          {
+            "architecture": "arm64",
+            "os": "linux",
+            "variant": "v8"
+          },
+          {
+            "architecture": "unknown",
+            "os": "unknown"
+          },
+          {
+            "architecture": "386",
+            "os": "linux"
+          },
+          {
+            "architecture": "unknown",
+            "os": "unknown"
+          },
+          {
+            "architecture": "ppc64le",
+            "os": "linux"
+          },
+          {
+            "architecture": "unknown",
+            "os": "unknown"
+          },
+          {
+            "architecture": "riscv64",
+            "os": "linux"
+          },
+          {
+            "architecture": "unknown",
+            "os": "unknown"
+          },
+          {
+            "architecture": "s390x",
+            "os": "linux"
+          },
+          {
+            "architecture": "unknown",
+            "os": "unknown"
+          }
+        ]
+      },
+      {
+        "image": "postgres:17.11-bookworm",
+        "reference": "postgres:17.11-bookworm@sha256:665dc7b37ac52a17e298511414c21d23ffa4e6a6ef6225b3e5d59c7afb35e994",
+        "digest": "sha256:665dc7b37ac52a17e298511414c21d23ffa4e6a6ef6225b3e5d59c7afb35e994",
+        "registry_manifest": "https://registry-1.docker.io/v2/library/postgres/manifests/17.11-bookworm",
+        "verified_body_sha256": "sha256:665dc7b37ac52a17e298511414c21d23ffa4e6a6ef6225b3e5d59c7afb35e994",
+        "media_type": "application/vnd.oci.image.index.v1+json",
+        "platforms": [
+          {
+            "architecture": "amd64",
+            "os": "linux"
+          },
+          {
+            "architecture": "unknown",
+            "os": "unknown"
+          },
+          {
+            "architecture": "arm",
+            "os": "linux",
+            "variant": "v7"
+          },
+          {
+            "architecture": "unknown",
+            "os": "unknown"
+          },
+          {
+            "architecture": "arm64",
+            "os": "linux",
+            "variant": "v8"
+          },
+          {
+            "architecture": "unknown",
+            "os": "unknown"
+          },
+          {
+            "architecture": "386",
+            "os": "linux"
+          },
+          {
+            "architecture": "unknown",
+            "os": "unknown"
+          },
+          {
+            "architecture": "ppc64le",
+            "os": "linux"
+          },
+          {
+            "architecture": "unknown",
+            "os": "unknown"
+          }
+        ]
+      },
+      {
+        "image": "caddy:2.10.2-alpine",
+        "reference": "caddy:2.10.2-alpine@sha256:4c6e91c6ed0e2fa03efd5b44747b625fec79bc9cd06ac5235a779726618e530d",
+        "digest": "sha256:4c6e91c6ed0e2fa03efd5b44747b625fec79bc9cd06ac5235a779726618e530d",
+        "registry_manifest": "https://registry-1.docker.io/v2/library/caddy/manifests/2.10.2-alpine",
+        "verified_body_sha256": "sha256:4c6e91c6ed0e2fa03efd5b44747b625fec79bc9cd06ac5235a779726618e530d",
+        "media_type": "application/vnd.oci.image.index.v1+json",
+        "platforms": [
+          {
+            "architecture": "amd64",
+            "os": "linux"
+          },
+          {
+            "architecture": "unknown",
+            "os": "unknown"
+          },
+          {
+            "architecture": "arm",
+            "os": "linux",
+            "variant": "v6"
+          },
+          {
+            "architecture": "unknown",
+            "os": "unknown"
+          },
+          {
+            "architecture": "arm",
+            "os": "linux",
+            "variant": "v7"
+          },
+          {
+            "architecture": "unknown",
+            "os": "unknown"
+          },
+          {
+            "architecture": "arm64",
+            "os": "linux",
+            "variant": "v8"
+          },
+          {
+            "architecture": "unknown",
+            "os": "unknown"
+          },
+          {
+            "architecture": "ppc64le",
+            "os": "linux"
+          },
+          {
+            "architecture": "unknown",
+            "os": "unknown"
+          },
+          {
+            "architecture": "riscv64",
+            "os": "linux"
+          },
+          {
+            "architecture": "unknown",
+            "os": "unknown"
+          },
+          {
+            "architecture": "s390x",
+            "os": "linux"
+          },
+          {
+            "architecture": "unknown",
+            "os": "unknown"
+          }
+        ]
+      },
+      {
+        "image": "quay.io/keycloak/keycloak:26.4.0",
+        "reference": "quay.io/keycloak/keycloak:26.4.0@sha256:5f3fb534cde6bf006d79f5912473e5d2c828c707cdfc52e16972803aca9d43dd",
+        "digest": "sha256:5f3fb534cde6bf006d79f5912473e5d2c828c707cdfc52e16972803aca9d43dd",
+        "registry_manifest": "https://quay.io/v2/keycloak/keycloak/manifests/26.4.0",
+        "verified_body_sha256": "sha256:5f3fb534cde6bf006d79f5912473e5d2c828c707cdfc52e16972803aca9d43dd",
+        "media_type": "application/vnd.oci.image.index.v1+json",
+        "platforms": [
+          {
+            "architecture": "amd64",
+            "os": "linux"
+          },
+          {
+            "architecture": "arm64",
+            "os": "linux"
+          },
+          {
+            "architecture": "unknown",
+            "os": "unknown"
+          },
+          {
+            "architecture": "unknown",
+            "os": "unknown"
+          }
+        ]
+      }
+    ]
+  },
+  "compose_render": {
+    "exit_code": 0,
+    "synthetic_env_only": true,
+    "configuration_only_no_daemon_operations": true,
+    "service_images": {
+      "api": "registry.fixture.test/atlas@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "gateway": "caddy:2.10.2-alpine@sha256:4c6e91c6ed0e2fa03efd5b44747b625fec79bc9cd06ac5235a779726618e530d",
+      "identity": "quay.io/keycloak/keycloak:26.4.0@sha256:5f3fb534cde6bf006d79f5912473e5d2c828c707cdfc52e16972803aca9d43dd",
+      "postgres": "postgres:17.11-bookworm@sha256:665dc7b37ac52a17e298511414c21d23ffa4e6a6ef6225b3e5d59c7afb35e994",
+      "worker": "registry.fixture.test/atlas@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    "build": {
+      "context": "/mnt/5fd8cca6-5445-4736-8ab8-89110437bce8/Docx/NOC",
+      "dockerfile": "Dockerfile"
+    }
+  },
+  "whitespace": {
+    "application_diff_exit": 0,
+    "application_diff_output": "",
+    "staged_original_fixture_diff_exit": 2,
+    "staged_original_fixture_reason": "Original tail log line has trailing space and original XML has CRLF. Exact baseline bytes retained; not normalized or suppressed to force a pass.",
+    "staged_original_fixture_log": "artifacts/verification/hard-audit-remediation-20261202/staged-original-whitespace.log"
+  },
+  "qualification": "UNQUALIFIED for full platform/installed/fleet/production; one bounded actual non-owner PG component is independently verified.",
+  "remaining": [
+    "HA-006 broader retained-size/concurrency hot-path budgets",
+    "HA-007 immutable APT/package inputs and actual built artifact/SBOM/current scans/staged rollback",
+    "Existing audit pinned-browser/installed/device/paging/fleet/custody/recovery/capacity gates"
+  ],
+  "no_production_operation": true,
+  "migration_authored": false,
+  "commit_created_by_this_task": false,
+  "staging_note": "Only exact Aether fixture/metadata corrections were staged to prove Git-only source completeness; no whole-tree add, commit or push.",
+  "baseline_audit_archive": {
+    "path": "artifacts/verification/hard-audit-remediation-20261202/baseline-audit-before-remediation.md",
+    "sha256": "de444440cf0313361052b2d4d47d5841d2d13faec2f3a231ec3e384ffa2c72d1"
+  },
+  "initial_regression_proofs": {
+    "charts_before_correction": "ses the actual backend envelope and preserves true zero (0.648179ms)\n  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n  \n  0 !== 1\n  \n      at TestContext.<anonymous> (file:///mnt/5fd8cca6-5445-4736-8ab8-89110437bce8/Docx/NOC/frontend/tests/charts.test.mjs:105:10)\n      at Test.runInAsyncScope (node:async_hooks:227:14)\n      at Test.run (node:internal/test_runner/test:1306:25)\n      at Test.processPendingSubtests (node:internal/test_runner/test:897:18)\n      at Test.postRun (node:internal/test_runner/test:1447:19)\n      at Test.run (node:internal/test_runner/test:1372:12)\n      at async Test.processPendingSubtests (node:internal/test_runner/test:897:7) {\n    generatedMessage: true,\n    code: 'ERR_ASSERTION',\n    actual: 0,\n    expected: 1,\n    operator: 'strictEqual',\n    diff: 'simple'\n  }\n\ntest at frontend/tests/charts.test.mjs:112:1\n\u2716 missing, blank and boolean samples never become measured zero (0.194111ms)\n  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n  \n  8 !== 1\n  \n      at TestContext.<anonymous> (file:///mnt/5fd8cca6-5445-4736-8ab8-89110437bce8/Docx/NOC/frontend/tests/charts.test.mjs:118:10)\n      at Test.runInAsyncScope (node:async_hooks:227:14)\n      at Test.run (node:internal/test_runner/test:1306:25)\n      at Test.processPendingSubtests (node:internal/test_runner/test:897:18)\n      at Test.postRun (node:internal/test_runner/test:1447:19)\n      at Test.run (node:internal/test_runner/test:1372:12)\n      at async Test.processPendingSubtests (node:internal/test_runner/test:897:7) {\n    generatedMessage: true,\n    code: 'ERR_ASSERTION',\n    actual: 8,\n    expected: 1,\n    operator: 'strictEqual',\n    diff: 'simple'\n  }\n\ntest at frontend/tests/charts.test.mjs:123:1\n\u2716 severity-only totals sum every category while explicit totals retain authority (0.149949ms)\n  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n  \n  3 !== 8\n  \n      at TestContext.<anonymous> (file:///mnt/5fd8cca6-5445-4736-8ab8-89110437bce8/Docx/NOC/frontend/tests/charts.test.mjs:126:10)\n      at Test.runInAsyncScope (node:async_hooks:227:14)\n      at Test.run (node:internal/test_runner/test:1306:25)\n      at Test.processPendingSubtests (node:internal/test_runner/test:897:18)\n      at Test.postRun (node:internal/test_runner/test:1447:19)\n      at Test.run (node:internal/test_runner/test:1372:12)\n      at async Test.processPendingSubtests (node:internal/test_runner/test:897:7) {\n    generatedMessage: true,\n    code: 'ERR_ASSERTION',\n    actual: 3,\n    expected: 8,\n    operator: 'strictEqual',\n    diff: 'simple'\n  }\n",
+    "neighbor_before_correction": "=== RUN   TestNeighborEvidenceReadFailuresDoNotBecomeEmptyTopology\n=== RUN   TestNeighborEvidenceReadFailuresDoNotBecomeEmptyTopology/assets\n=== RUN   TestNeighborEvidenceReadFailuresDoNotBecomeEmptyTopology/authority\n    neighbor_read_failures_test.go:63: authority failure became empty/restricted topology: <nil>\n=== RUN   TestNeighborEvidenceReadFailuresDoNotBecomeEmptyTopology/link_claims\n    neighbor_read_failures_test.go:63: link_claims failure became empty/restricted topology: <nil>\n=== RUN   TestNeighborEvidenceReadFailuresDoNotBecomeEmptyTopology/topology_neighbor_links\n    neighbor_read_failures_test.go:63: topology_neighbor_links failure became empty/restricted topology: <nil>\n--- FAIL: TestNeighborEvidenceReadFailuresDoNotBecomeEmptyTopology (0.00s)\n    --- PASS: TestNeighborEvidenceReadFailuresDoNotBecomeEmptyTopology/assets (0.00s)\n    --- FAIL: TestNeighborEvidenceReadFailuresDoNotBecomeEmptyTopology/authority (0.00s)\n    --- FAIL: TestNeighborEvidenceReadFailuresDoNotBecomeEmptyTopology/link_claims (0.00s)\n    --- FAIL: TestNeighborEvidenceReadFailuresDoNotBecomeEmptyTopology/topology_neighbor_links (0.00s)\n=== RUN   TestNeighborAuthorityDenialRemainsExplicitlyRestricted\n--- PASS: TestNeighborAuthorityDenialRemainsExplicitlyRestricted (0.00s)\nFAIL\nFAIL\tnoc.local/platform/internal/platform\t0.007s\nFAIL\n"
+  },
+  "documentation_validation": {
+    "checked_utc": "2026-12-02T20:36:57.518221+00:00",
+    "relative_links_checked": 16,
+    "missing_links": [],
+    "new_source_doc_trailing_whitespace": [],
+    "owned_source_changes_since_check_record": [],
+    "documentation_diff_check_exit": 0,
+    "documentation_diff_check_output": "",
+    "report_sha256": "61fb4891ffc027eefad75b94a39fcaf4b15f2cdc71bb2a43e12a72bd01e96d8b",
+    "report_lines": 175,
+    "continuity": {
+      "task.md": true,
+      "MISSING_FEATURE_TASKS.md": true,
+      "docs/PROJECT-STATUS.md": true,
+      "docs/BUILD_STATUS.md": true
+    },
+    "plan_complete_for_delivered_increment": true
+  }
+}

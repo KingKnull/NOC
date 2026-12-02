@@ -106,7 +106,7 @@
           {@const barH = Math.max(2, (bucket.total / maxBucket) * 120)}
           {@const critH = bucket.severities.critical ? (bucket.severities.critical / Math.max(1, bucket.total)) * barH : 0}
           {@const warnH = bucket.severities.warning ? (bucket.severities.warning / Math.max(1, bucket.total)) * barH : 0}
-          <rect {x} y={136 - barH} width={barW} height={barH} rx="2" fill="var(--color-analytics, #8250df)" opacity="0.85" onpointerenter={() => hoveredBucket = bucket} onpointerleave={() => hoveredBucket = null}>
+          <rect role="img" aria-label={`${bucket.timestamp}: ${bucket.total} events`} {x} y={136 - barH} width={barW} height={barH} rx="2" fill="var(--color-analytics, #8250df)" opacity="0.85" onpointerenter={() => hoveredBucket = bucket} onpointerleave={() => hoveredBucket = null}>
             <title>{bucket.timestamp}: {bucket.total} events</title>
           </rect>
           {#if warnH > 0}<rect {x} y={136 - warnH - critH} width={barW} height={warnH} fill="#bf8700" pointer-events="none" />{/if}

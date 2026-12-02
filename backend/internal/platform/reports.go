@@ -22,9 +22,9 @@ var errReportLimit = errors.New("report exceeds synchronous metadata budget")
 // Reports never select narrative bodies, histories, source evidence or credentials.
 var reportFields = map[string][]string{
 	"incident_outcomes": incidentOutcomeReportFields(),
-	"incidents":         {"id", "number", "site", "state", "priority", "owner", "created_at", "restored_at", "closed_at", "reopened_at"},
-	"alerts":            {"id", "asset_name", "site", "state", "severity", "origin", "occurrence_id", "created_at", "detected_at", "detection_clock", "acknowledged", "acknowledged_by", "acknowledged_at"},
-	"notifications":     {"id", "alert_id", "site", "stage", "ack_state", "acknowledged_by_id", "acknowledged_at", "ack_source"},
+	"incidents":         {"id", "number", "site", "state", "priority", "owner", "alert_id", "created_at", "restored_at", "closed_at", "reopened_at"},
+	"alerts":            {"id", "asset_name", "site", "state", "severity", "origin", "occurrence_id", "created_at", "detected_at", "detection_clock", "observed_at", "received_at", "routing", "recovery_reason", "recovered_at", "maintenance_id", "policy_id", "condition_evaluation_state", "acknowledged", "acknowledged_by", "acknowledged_at"},
+	"notifications":     {"id", "alert_id", "site", "stage", "channel", "route", "state", "delivery_state", "attempts", "gateway_accepted_at", "created_at", "last_error", "ack_state", "acknowledged_by_id", "acknowledged_at", "ack_source"},
 	"assets":            {"id", "name", "site", "state", "connector_id", "source_id", "last_seen", "monitoring_profile"},
 	"connectors":        {"id", "name", "site", "state", "last_seen", "source_time"},
 	"services":          {"id", "name", "site", "criticality", "slo_policy"},
@@ -250,6 +250,15 @@ func reportCSV(report Object, items []Object) ([]byte, error) {
 	if Str(report, "kind") == "sla" {
 		fields = []string{"id", "name", "site", "criticality", "component_count", "slo_configured", "slo_policy_name", "target_availability_pct", "unknown_handling", "exclude_maintenance", "compliance_status", "burn_alert_state", "available_seconds", "unavailable_seconds", "unknown_seconds", "excluded_maintenance_seconds", "eligible_seconds", "measured_availability_pct", "remaining_error_budget_seconds"}
 	}
+	if Str(report, "kind") == "mttd" {
+		fields = []string{"id", "asset_name", "site", "state", "severity", "origin", "occurrence_id", "detection_clock", "observed_at", "detected_at", "measurement_status", "recorded_detection_seconds", "recorded_detection_nanoseconds"}
+	}
+	if Str(report, "kind") == "noise" {
+		fields = []string{"id", "asset_name", "site", "state", "severity", "origin", "occurrence_id", "routing", "condition_evaluation_state", "acknowledged", "incident_linked", "actionable", "noise_classification", "detected_at", "created_at", "recovered_at"}
+	}
+	if Str(report, "kind") == "paging" {
+		fields = []string{"id", "alert_id", "site", "stage", "channel", "route", "state", "delivery_state", "attempts", "ack_state", "acknowledged_by_id", "acknowledged_at", "ack_source", "gateway_accepted_at", "created_at", "last_error"}
+	}
 	var out bytes.Buffer
 	writer := csv.NewWriter(&out)
 	header := append([]string{"report_id", "workspace_id", "as_of", "from", "to"}, fields...)
@@ -279,7 +288,7 @@ func (s *Server) report(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	kind, format, site := r.PathValue("report"), r.URL.Query().Get("format"), r.URL.Query().Get("site")
-	if kind != "incidents" && kind != "coverage" && kind != "acknowledgements" && kind != "outcomes" && kind != "sla" {
+	if kind != "incidents" && kind != "coverage" && kind != "acknowledgements" && kind != "outcomes" && kind != "sla" && kind != "mttd" && kind != "noise" && kind != "paging" {
 		problem(w, 404, "not_found", "The report is unavailable.")
 		return
 	}
@@ -435,6 +444,45 @@ func (s *Server) report(w http.ResponseWriter, r *http.Request) {
 			result["from"], result["to"] = Stamp(from), Stamp(to)
 			result["formula_version"] = "service-availability-interval-sla-v1"
 			result["measurement_note"] = "Deterministic service-level interval compliance over [from, to), evaluated at as_of across approved asset_service_links, monitoring observation windows, availability alerts, and approved maintenance exclusions. Unmonitored/stale spans remain unknown_seconds; insufficient evidence never becomes compliant."
+		} else if kind == "mttd" {
+			alerts, err := t.reportRows(ctx, "alerts", m, site)
+			if err != nil {
+				return err
+			}
+			stats, items = mttdReport(alerts, from, to, t.now)
+			result["from"], result["to"] = Stamp(from), Stamp(to)
+			result["formula_version"] = "observation-to-first-detection-mttd-v1"
+			result["measurement_note"] = "Detection cohort [from, to), evaluated at as_of. Computes observed_at to first-firing detected_at in exact integer nanoseconds while separating source_event, source_sample, and local_evaluation clocks. Missing or inverted clocks remain excluded from means."
+		} else if kind == "noise" {
+			alerts, err := t.reportRows(ctx, "alerts", m, site)
+			if err != nil {
+				return err
+			}
+			incidents, err := t.reportRows(ctx, "incidents", m, site)
+			if err != nil {
+				return err
+			}
+			connectors, err := t.reportRows(ctx, "connectors", m, site)
+			if err != nil {
+				return err
+			}
+			receipts, err := t.reportEventReceipts(ctx, connectors)
+			if err != nil {
+				return err
+			}
+			stats, items = noiseDedupReport(alerts, incidents, receipts, from, to, t.now)
+			result["from"], result["to"] = Stamp(from), Stamp(to)
+			result["formula_version"] = "alert-actionability-and-receipt-dedup-v1"
+			result["measurement_note"] = "Evaluated over [from, to) at as_of across permitted event_receipts, alerts, and incident links. Separates actionable (incident-linked or human-acknowledged) alerts from maintenance-suppressed, retired-rule, and unactioned auto-recovered alerts, and measures occurrence deduplication reduction."
+		} else if kind == "paging" {
+			notices, err := t.reportRows(ctx, "notifications", m, site)
+			if err != nil {
+				return err
+			}
+			stats, items = pagingDeliveryReport(notices, from, to, t.now)
+			result["from"], result["to"] = Stamp(from), Stamp(to)
+			result["formula_version"] = "paging-delivery-and-engagement-v1"
+			result["measurement_note"] = "Notification creation cohort [from, to), evaluated at as_of. Separates local gateway acceptance, confirmed gateway delivery callbacks, ambiguous/retry/dead-letter failures, and human responder acknowledgements."
 		} else {
 			assets, err := t.reportRows(ctx, "assets", m, site)
 			if err != nil {

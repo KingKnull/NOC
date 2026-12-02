@@ -1147,3 +1147,67 @@ loading. Legacy profiles are disabled until explicitly granted; retained plans
 stay readable/revocable. Rotation requires a new revision, restart and fresh
 independent plan approval. No new secret store/table/service or live operation.
 Durable jobs, persistent rotation journal and stable device identity remain open.
+
+## ADR-062 — durable discovery run ownership and worker fences
+
+Date:2 December2026. Accepted design; implementation NOT_STARTED.
+[Decision and acceptance](decisions/ANIE_DURABLE_DISCOVERY.md),
+[engine ownership](architecture/NETWORK_INTELLIGENCE_ENGINE.md) and
+[stable topology identity contract](architecture/NETWORK_TOPOLOGY_MODEL.md).
+Extend existing discovery/SNMP runs with true queue/cancel/interruption states,
+finite owner/generation/attempt claims, current plan/workspace/credential fences,
+transactional admission/audit and bounded restart/shutdown/progress. Preserve
+inline/history contracts and exact recovery/RLS/readiness; no duplicate queue,
+store/inventory/graph or secret owner. Migration/worker/API implementation is next;
+this decision does not change current schema47 or qualify durable execution.
+
+
+## ADR-063 — complete-or-error interactive assessment budgets
+
+Date: 2 December 2026. Accepted for HA-006 source remediation and isolated tests.
+The three read-only root-cause, suppression and maintenance-impact handlers retain
+one five-second caller budget. Their full-collection reads use a private context
+marker and transaction-owned complete-table cache, maximum 5000 rows per table,
+16000 distinct decoded rows and 16 MiB JSON per transaction, 256 KiB per row.
+Limits are defensive component guardrails, not supported fleet capacity. SQL
+returns at most limit+1 rows and replaces oversized payloads with a null overflow
+sentinel. Exceeding a limit returns HTTP 503 `assessment_capacity` and no result;
+it must never become an empty or apparently complete negative inference.
+
+Baseline actual non-owner PG17.12/schema048 observations at 100/1000/10000 alerts
+show increasing hold/allocation; exact raw samples and subsequent verification
+are retained under `artifacts/verification/hard-audit-continuation-20261202/`.
+Cache only these read-only callbacks, including nested SLO calculations. Leave
+durable workers, general Store.With and unrelated API reads unchanged. Preserve
+workspace/site checks, RLS, cursor lock, rollback, audit and commit watermark.
+No schema/data migration. Source rollback restores earlier assessment behavior;
+no production execution is included. Larger estates need scoped SQL projections
+and measured acceptance rather than silently raising limits. General callback,
+worker and enterprise resource-envelope qualification remains separate.
+
+## ADR-064 — source-bound release package closure and attribution
+
+Date: 2 December 2026. Accepted for HA-007 isolated candidate verification.
+Retain the existing pinned base/service images and strict npm lock. Freeze the
+runtime's signed Debian snapshot, exact amd64 installed package closure and
+SHA-256 of each downloaded package; the Docker installer verifies both downloaded
+bytes and final dpkg state. Other architectures fail explicitly until their own
+reviewed locks exist. HTTP archive transport bootstraps CA via mandatory signed
+APT metadata; historical snapshot expiry alone is waived. No unauthenticated or
+insecure-repository override. Runtime packages require intentional lock review.
+
+The controlled candidate scan identified fixed go-jose and libzstd issues;
+update only go-jose v4.1.3→v4.1.6 and libzstd1 to the Debian fixed package while
+retaining other versions. Use the 20261202T200000Z snapshot and fixed passwd/login.defs packages;
+raise the pinned build/CI compiler to Go1.26.11 for GO-2026-6859. Retain earlier scan
+and build evidence, and rescan the corrected artifact. Unfixed scanner findings
+are not accepted risks or security clearance. Add build-time upstream Go/npm
+attribution inventories with explicit upstream omissions; preserve font/OFL
+notices. No new runtime dependency, store, API, schema or production action.
+Source rollback restores prior dependency/input locks, but the security findings
+then recur; a deployed rollback requires normal compatibility/backup approval.
+The artifact attribution scan also identifies seven Svelte advisories fixed by
+5.55.7; pin that compiler/runtime version and recheck the console. This is a
+reviewed dependency correction, not a UI redesign. Actual artifact
+provenance/SBOM, isolated smoke/identity acceptance and security
+results are independent of source checks and remain required before release.

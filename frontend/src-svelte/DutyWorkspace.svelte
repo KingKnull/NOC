@@ -27,7 +27,7 @@
   let listError = $state(""), calendarError = $state(""), detailError = $state(""), actionError = $state(""), notice = $state(""), memberError = $state("");
   let cursor = "", history = $state.raw<string[]>([]);
   let search = $state(""), appliedSearch = "";
-  let site = $state(membership.sites?.[0] || ""), appliedSite = $state(untrack(() => site));
+  let site = $state(untrack(() => membership.sites?.[0] || "")), appliedSite = $state(untrack(() => site));
   let horizon = $state(7);
   const today = new Date(); today.setUTCHours(0, 0, 0, 0);
   let from = $state(today.toISOString().slice(0, 10));

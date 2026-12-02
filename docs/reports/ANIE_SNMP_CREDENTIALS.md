@@ -11,6 +11,10 @@ restart-revision and scoped-console increment. Verification: `PASSED` for the
 scopes below, including explicit isolated-backend views and named skips.
 Qualification: `UNQUALIFIED` for actual vendors, operating estate, rolling
 multi-replica rotation and production. Blocker: `NONE` for continued development.
+
+Later [executable-bootstrap correction](ANIE_SNMP_BOOTSTRAP.md) reproduces and fixes
+the generic `_FILE` bootstrap integration missed by this increment's direct
+provider/handler tests. The results below retain their original declared scope.
 The full Phase2 foundation and eight-phase ANIE objective remain
 `IN_PROGRESS` / `PARTIAL` / `UNQUALIFIED`.
 

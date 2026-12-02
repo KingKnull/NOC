@@ -75,26 +75,33 @@ function segmentSeriesPoints(rawPoints: ChartPoint[]): { segments: ChartPoint[][
   return { segments, gapCount };
 }
 
+function finiteNumber(value: unknown): number | null {
+  if (typeof value !== "number" && typeof value !== "string") return null;
+  if (typeof value === "string" && (!value.trim() || value.trim() !== value)) return null;
+  const number = Number(value);
+  return Number.isFinite(number) ? number : null;
+}
+
 function parseRawPoints(values: unknown): ChartPoint[] {
   if (!Array.isArray(values)) return [];
   const points: ChartPoint[] = [];
   for (const item of values) {
     if (Array.isArray(item) && item.length >= 2) {
-      const rawTs = Number(item[0]);
-      const rawVal = Number(item[1]);
-      if (!Number.isFinite(rawTs) || !Number.isFinite(rawVal)) continue;
+      const rawTs = finiteNumber(item[0]);
+      const rawVal = finiteNumber(item[1]);
+      if (rawTs === null || rawVal === null) continue;
       // Heuristic: Prometheus uses epoch seconds (~1.7e9); JS uses ms (~1.7e12).
       const tsMs = rawTs > 1e11 ? rawTs : rawTs * 1000;
       points.push({ tsMs, label: formatShortTime(tsMs), value: rawVal });
     } else if (item && typeof item === "object") {
       const rec = item as Record<string, unknown>;
-      const rawVal = Number(rec.value);
+      const rawVal = finiteNumber(rec.value);
       const rawTs = typeof rec.timestamp === "string"
         ? Date.parse(rec.timestamp)
         : typeof rec.ts === "number"
           ? (rec.ts > 1e11 ? rec.ts : rec.ts * 1000)
           : Number.NaN;
-      if (Number.isFinite(rawTs) && Number.isFinite(rawVal)) {
+      if (Number.isFinite(rawTs) && rawVal !== null) {
         points.push({ tsMs: rawTs, label: formatShortTime(rawTs), value: rawVal });
       }
     }
@@ -104,11 +111,18 @@ function parseRawPoints(values: unknown): ChartPoint[] {
 
 /**
  * Extracts validated telemetry series without interpolating or zeroing missing gaps.
- * Accepts Prometheus matrix responses (`data.result`), `{ series: [...] }`, or `{ values: [...] }`.
+ * Accepts the collector API's `{ series: { status, data } }`, a matrix,
+ * `{ series: [...] }`, or `{ values: [...] }`.
  */
 export function extractTelemetrySeries(payload: unknown): TelemetrySeries[] {
   if (!payload || typeof payload !== "object") return [];
   const root = payload as Record<string, unknown>;
+  if (root.series && typeof root.series === "object" && !Array.isArray(root.series)) {
+    const matrix = root.series as Record<string, unknown>;
+    const data = matrix.data as Record<string, unknown> | undefined;
+    if (matrix.status !== "success" || !data || data.resultType !== "matrix" || !Array.isArray(data.result)) return [];
+    return extractTelemetrySeries(matrix);
+  }
   const data = root.data && typeof root.data === "object" ? (root.data as Record<string, unknown>) : null;
   const rawList: Array<{ label: string; values: unknown }> = [];
 
@@ -163,6 +177,7 @@ export function normalizeTimelineBuckets(analyticsPayload: unknown): TimelineBuc
   if (!analyticsPayload || typeof analyticsPayload !== "object") return [];
   const root = analyticsPayload as Record<string, unknown>;
   const byTs = new Map<string, TimelineBucket>();
+  const explicitTotals = new Set<string>();
 
   const timeline = Array.isArray(root.timeline)
     ? root.timeline
@@ -174,9 +189,10 @@ export function normalizeTimelineBuckets(analyticsPayload: unknown): TimelineBuc
     const rec = row as Record<string, unknown>;
     const ts = String(rec.timestamp || rec.ts || "");
     const tsMs = Date.parse(ts);
-    const count = Number(rec.count ?? rec.total ?? 0);
-    if (!ts || !Number.isFinite(tsMs) || !Number.isFinite(count) || count < 0) continue;
+    const count = finiteNumber(rec.count === undefined ? rec.total : rec.count);
+    if (!ts || !Number.isFinite(tsMs) || count === null || count < 0) continue;
     byTs.set(ts, { timestamp: ts, tsMs, total: count, severities: {} });
+    explicitTotals.add(ts);
   }
 
   const sevTimeline = Array.isArray(root.severity_timeline) ? root.severity_timeline : [];
@@ -186,19 +202,19 @@ export function normalizeTimelineBuckets(analyticsPayload: unknown): TimelineBuc
     const ts = String(rec.timestamp || "");
     const tsMs = Date.parse(ts);
     const sev = String(rec.severity || "unknown").toLowerCase() || "unknown";
-    const count = Number(rec.count ?? 0);
-    if (!ts || !Number.isFinite(tsMs) || !Number.isFinite(count) || count < 0) continue;
+    const count = finiteNumber(rec.count);
+    if (!ts || !Number.isFinite(tsMs) || count === null || count < 0) continue;
     let bucket = byTs.get(ts);
     if (!bucket) {
       bucket = { timestamp: ts, tsMs, total: 0, severities: {} };
       byTs.set(ts, bucket);
     }
     bucket.severities[sev] = (bucket.severities[sev] || 0) + count;
-    if (bucket.total === 0) {
-      bucket.total = Object.values(bucket.severities).reduce((a, b) => a + b, 0);
-    }
   }
 
+  for (const [timestamp, bucket] of byTs) {
+    if (!explicitTotals.has(timestamp)) bucket.total = Object.values(bucket.severities).reduce((a, b) => a + b, 0);
+  }
   return [...byTs.values()].sort((a, b) => a.tsMs - b.tsMs);
 }
 

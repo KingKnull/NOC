@@ -157,6 +157,8 @@ func (s *Server) registerSnmpRoutes() {
 	s.mux.HandleFunc("POST /api/v1/workspaces/{ws}/snmp/plans/{id}/revoke", s.snmpRevoke)
 	s.mux.HandleFunc("POST /api/v1/workspaces/{ws}/snmp/plans/{id}/runs", s.snmpRun)
 	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/snmp/runs/{id}", s.snmpRunRead)
+	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/snmp/runs", s.networkRuns("snmp"))
+	s.mux.HandleFunc("POST /api/v1/workspaces/{ws}/snmp/runs/{id}/cancel", s.networkCancel("snmp"))
 	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/snmp/runs/{id}/endpoints", s.snmpRunEndpoints)
 	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/snmp/endpoint-candidates", s.snmpEndpointCandidates)
 	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/snmp/endpoint-groups", s.snmpEndpointGroups)
@@ -557,6 +559,7 @@ type snmpRunConfig struct {
 	MaxResponseBytes int
 	LocalChassis     topology.Identity
 	Authorize        func(context.Context) error
+	Progress         func(context.Context, int, int) error
 }
 
 type snmpCollectFunc func(ctx context.Context, config snmpRunConfig) snmpCollection
@@ -629,6 +632,15 @@ func collectSNMPLive(ctx context.Context, rc snmpRunConfig) snmpCollection {
 			result.State, result.Error, result.Observed, result.Endpoints, result.Found = "failed", err.Error(), nil, nil, 0
 		}
 		collection.Agents = append(collection.Agents, result)
+		if rc.Progress != nil {
+			rows := 0
+			for _, a := range collection.Agents {
+				rows += a.Found
+			}
+			if err := rc.Progress(ctx, len(collection.Agents), rows); err != nil {
+				cancel()
+			}
+		}
 	}
 	collection.CompletedAt = time.Now().UTC()
 	return collection
@@ -998,7 +1010,8 @@ func (s *Server) snmpRun(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body struct {
-		Reason string `json:"reason"`
+		Reason        string `json:"reason"`
+		ExecutionMode string `json:"execution_mode,omitempty"`
 	}
 	key := r.Header.Get("Idempotency-Key")
 	if decode(r, &body) != nil || strings.TrimSpace(body.Reason) == "" || len(body.Reason) > 4000 || key == "" || len(key) > 128 {
@@ -1006,6 +1019,10 @@ func (s *Server) snmpRun(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	hash := HashToken(string(Marshal(body)))
+	if body.ExecutionMode != "" {
+		s.queueNetworkRun(w, r, p, m, "snmp", body.Reason, body.ExecutionMode, hash)
+		return
+	}
 	var run Object
 	var config snmpPlanConfig
 	var localChassis topology.Identity
@@ -1032,6 +1049,11 @@ func (s *Server) snmpRun(w http.ResponseWriter, r *http.Request) {
 		}
 		if err = s.snmpCurrentRunAuthority(r.Context(), t, p, plan, nil); err != nil {
 			return err
+		}
+		if active, err := t.networkHasBackground(r.Context()); err != nil {
+			return err
+		} else if active {
+			return ErrConflict
 		}
 		allRuns, err := t.discoveryRows(r.Context(), "snmp_runs")
 		if err != nil {
@@ -1122,50 +1144,7 @@ func (s *Server) snmpRun(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return err
 		}
-		result, state := snmpAssembleResult(plan, collection)
-		if s.snmpCurrentRunAuthority(commitCtx, t, p, plan, current) != nil {
-			state = "authorization_changed"
-			result.fields["state"] = state
-			delete(result.fields, "batch")
-			result.fields["rows_published"], result.fields["endpoint_rows"] = 0, 0
-		}
-		if state == "failed" {
-			delete(result.fields, "batch")
-			result.fields["rows_published"] = 0
-		}
-		if state == "completed" || state == "completed_truncated" {
-			if len(result.kept) > 0 {
-				batch := topology.Batch{SchemaVersion: 1, BatchID: ID(), ProfileHash: Str(plan, "profile_hash"), ObservedAt: collection.CompletedAt, Complete: state == "completed", Observations: result.kept}
-				receipt, err := t.admitTopologyBatch(commitCtx, Str(plan, "connector_id"), string(Marshal(batch)), p.Name, "snmp.batch.admitted", Object{"plan_id": plan["id"], "run_id": current["id"]})
-				if err != nil {
-					return err
-				}
-				result.fields["batch"] = Object{"id": batch.BatchID, "receipt": Str(receipt, "payload_hash"), "profile_hash": batch.ProfileHash, "connector_id": Str(plan, "connector_id")}
-			}
-			if len(result.keptEndpoints) > 0 {
-				if err := admitEndpointObservations(commitCtx, t, plan, current, collection.CompletedAt, p.Name, result.keptEndpoints); err != nil {
-					return err
-				}
-				if err := snmpRouteEndpointCandidates(commitCtx, t, plan, current, p.Name); err != nil {
-					return err
-				}
-			}
-		}
-		current["state"], current["result"], current["completed_at"] = state, result.object(), Stamp(t.now)
-		if err = t.discoveryPut(commitCtx, "snmp_runs", current, Num(current, "version")); err != nil {
-			return err
-		}
-		if Str(plan, "active_run_id") == Str(current, "id") {
-			delete(plan, "active_run_id")
-			plan["latest_run_id"] = current["id"]
-			if err = t.discoveryPut(commitCtx, "snmp_plans", plan, Num(plan, "version")); err != nil {
-				return err
-			}
-		}
-		if err = t.Audit(commitCtx, p.Name, "snmp.finished", Str(current, "id"), Object{"state": state, "rows_acquired": result.fields["rows_acquired"], "rows_published": result.fields["rows_published"]}); err != nil {
-			return err
-		}
-		if err = t.Change(commitCtx, "snmp_plans", Str(plan, "id"), Str(plan, "site")); err != nil {
+		if err := s.finishSNMP(commitCtx, t, p, plan, current, collection, ""); err != nil {
 			return err
 		}
 		run = current
@@ -1527,4 +1506,57 @@ func (s *Server) snmpEndpointGroups(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	respond(w, 200, out)
+}
+
+func (s *networkEngine) finishSNMP(ctx context.Context, t *Tx, p Principal, plan, current Object, collection snmpCollection, forced string) error {
+	result, state := snmpAssembleResult(plan, collection)
+	if forced != "" || s.snmpCurrentRunAuthority(ctx, t, p, plan, current) != nil {
+		state = "authorization_changed"
+		if forced != "" {
+			state = forced
+		}
+		result.fields["state"] = state
+		delete(result.fields, "batch")
+		result.fields["rows_published"], result.fields["endpoint_rows"] = 0, 0
+	}
+	if state == "failed" {
+		delete(result.fields, "batch")
+		result.fields["rows_published"] = 0
+	}
+	if state == "completed" || state == "completed_truncated" {
+		if len(result.kept) > 0 {
+			batch := topology.Batch{SchemaVersion: 1, BatchID: ID(), ProfileHash: Str(plan, "profile_hash"), ObservedAt: collection.CompletedAt, Complete: state == "completed", Observations: result.kept}
+			receipt, err := t.admitTopologyBatch(ctx, Str(plan, "connector_id"), string(Marshal(batch)), p.Name, "snmp.batch.admitted", Object{"plan_id": plan["id"], "run_id": current["id"]})
+			if err != nil {
+				return err
+			}
+			result.fields["batch"] = Object{"id": batch.BatchID, "receipt": Str(receipt, "payload_hash"), "profile_hash": batch.ProfileHash, "connector_id": Str(plan, "connector_id")}
+		}
+		if len(result.keptEndpoints) > 0 {
+			if err := admitEndpointObservations(ctx, t, plan, current, collection.CompletedAt, p.Name, result.keptEndpoints); err != nil {
+				return err
+			}
+			if err := snmpRouteEndpointCandidates(ctx, t, plan, current, p.Name); err != nil {
+				return err
+			}
+		}
+	}
+	current["state"], current["result"], current["completed_at"] = state, result.object(), Stamp(t.now)
+	if err := t.discoveryPut(ctx, "snmp_runs", current, Num(current, "version")); err != nil {
+		return err
+	}
+	if Str(plan, "state") != "revoked" && Str(plan, "active_run_id") == Str(current, "id") {
+		delete(plan, "active_run_id")
+		plan["latest_run_id"] = current["id"]
+		if err := t.discoveryPut(ctx, "snmp_plans", plan, Num(plan, "version")); err != nil {
+			return err
+		}
+	}
+	if err := t.Audit(ctx, p.Name, "snmp.finished", Str(current, "id"), Object{"state": state, "rows_acquired": result.fields["rows_acquired"], "rows_published": result.fields["rows_published"]}); err != nil {
+		return err
+	}
+	if err := t.Change(ctx, "snmp_plans", Str(plan, "id"), Str(plan, "site")); err != nil {
+		return err
+	}
+	return nil
 }

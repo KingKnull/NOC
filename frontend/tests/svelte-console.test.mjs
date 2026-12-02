@@ -15,7 +15,7 @@ test("Svelte is the only served frontend entrypoint", async () => {
   const legacyRuntime = "re" + "act";
   assert.equal(legacyRuntime in packageJSON.dependencies, false);
   assert.equal(`${legacyRuntime}-dom` in packageJSON.dependencies, false);
-  assert.equal(packageJSON.dependencies.svelte, "5.39.5");
+  assert.equal(packageJSON.dependencies.svelte, "5.55.7");
 });
 
 test("operational routes are represented without fabricated records", async () => {
@@ -114,6 +114,16 @@ test("dedicated UI workspaces wire availability SLO, retention purge, reports, a
 
   assert.match(slo, /evaluate-burn-alert/);
   assert.match(reports, /sla/);
+  assert.match(reports, /mttd/);
+  assert.match(reports, /noise/);
+  assert.match(reports, /paging/);
+  const mcp = await read("src-svelte/MetricConditionsPanel.svelte");
+  assert.match(mcp, /condition-validate/);
+  assert.match(mcp, /condition-propose/);
+  assert.match(mcp, /enum_state/);
+  assert.match(mcp, /compound/);
+  const maturity = await read("src-svelte/MaturityWorkspace.svelte");
+  assert.match(maturity, /MetricConditionsPanel/);
   const change = await read("src-svelte/ChangeWorkspace.svelte");
   assert.match(change, /\/maintenance\/simulate-impact/);
   const inc = await read("src-svelte/IncidentWorkspace.svelte");

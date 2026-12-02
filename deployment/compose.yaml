@@ -1,7 +1,7 @@
 name: noc-os
 services:
   postgres:
-    image: ${NOC_POSTGRES_IMAGE:-postgres:17.11-bookworm}
+    image: ${NOC_POSTGRES_IMAGE:-postgres:17.11-bookworm@sha256:665dc7b37ac52a17e298511414c21d23ffa4e6a6ef6225b3e5d59c7afb35e994}
     restart: unless-stopped
     environment:
       POSTGRES_DB: noc
@@ -20,7 +20,7 @@ services:
       retries: 30
 
   identity:
-    image: ${NOC_KEYCLOAK_IMAGE:-quay.io/keycloak/keycloak:26.4.0}
+    image: ${NOC_KEYCLOAK_IMAGE:-quay.io/keycloak/keycloak:26.4.0@sha256:5f3fb534cde6bf006d79f5912473e5d2c828c707cdfc52e16972803aca9d43dd}
     restart: unless-stopped
     entrypoint: [/bin/bash, /opt/noc/keycloak-entrypoint.sh]
     command: [start, --import-realm]
@@ -42,7 +42,7 @@ services:
       postgres: {condition: service_healthy}
 
   gateway:
-    image: ${NOC_CADDY_IMAGE:-caddy:2.10.2-alpine}
+    image: ${NOC_CADDY_IMAGE:-caddy:2.10.2-alpine@sha256:4c6e91c6ed0e2fa03efd5b44747b625fec79bc9cd06ac5235a779726618e530d}
     restart: unless-stopped
     environment:
       NOC_HOST: ${NOC_HOST:?Run make configure}

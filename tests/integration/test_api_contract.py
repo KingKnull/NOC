@@ -299,7 +299,7 @@ class APIContract(unittest.TestCase):
         schemas = contract["components"]["schemas"]
         rule = schemas["MetricConditionRule"]
         self.assertFalse(rule["additionalProperties"])
-        self.assertEqual(set(rule["required"]), set(rule["properties"]) - {"gap_alarm", "counter_rate", "rate_of_change"})
+        self.assertEqual(set(rule["required"]), set(rule["properties"]) - {"gap_alarm", "counter_rate", "rate_of_change", "enum_state", "compound"})
         self.assertEqual(rule["properties"]["fire_seconds"]["minimum"], 0)
         self.assertEqual(rule["properties"]["max_age_seconds"]["minimum"], 60)
         context = schemas["MetricConditionContext"]
@@ -506,7 +506,14 @@ class APIContract(unittest.TestCase):
             op = contract["paths"][f"/api/v1/workspaces/{{ws}}/services/{{id}}/{slo_act}"]["post"]
             self.assertIn("412", op["responses"])
             self.assertTrue(any(p["name"] == "X-CSRF-Token" and p["required"] for p in op["parameters"]))
-        self.assertIn("sla", contract["paths"]["/api/v1/workspaces/{ws}/reports/{report}"]["get"]["parameters"][1]["schema"]["enum"])
+        report_enum = contract["paths"]["/api/v1/workspaces/{ws}/reports/{report}"]["get"]["parameters"][1]["schema"]["enum"]
+        for expected_report in ("sla", "mttd", "noise", "paging"):
+            self.assertIn(expected_report, report_enum)
+        self.assertIn("MetricEnumStatePolicy", schemas)
+        self.assertIn("MetricCompoundPolicy", schemas)
+        self.assertEqual(schemas["MetricCompoundPolicy"]["properties"]["operator"]["enum"], ["all", "any", "at_least"])
+        self.assertIn("enum", schemas["MetricConditionRule"]["properties"]["direction"]["enum"])
+        self.assertIn("compound", schemas["MetricConditionRule"]["properties"]["direction"]["enum"])
         for get_path in ("/api/v1/workspaces/{ws}/suppressions", "/api/v1/workspaces/{ws}/incidents/{id}/root-cause"):
             self.assertIn("get", contract["paths"][get_path])
         for post_path in ("/api/v1/workspaces/{ws}/services/{id}/evaluate-burn-alert", "/api/v1/workspaces/{ws}/maintenance/simulate-impact"):

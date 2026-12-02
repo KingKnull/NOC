@@ -29,6 +29,8 @@ func (s *Server) registerDiscoveryRoutes() {
 	s.mux.HandleFunc("POST /api/v1/workspaces/{ws}/discovery/plans/{id}/revoke", s.discoveryRevoke)
 	s.mux.HandleFunc("POST /api/v1/workspaces/{ws}/discovery/plans/{id}/runs", s.discoveryRun)
 	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/discovery/runs/{id}", s.discoveryRunRead)
+	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/discovery/runs", s.networkRuns("address"))
+	s.mux.HandleFunc("POST /api/v1/workspaces/{ws}/discovery/runs/{id}/cancel", s.networkCancel("address"))
 }
 
 // discoveryTable bounds the tables sharing the discovery-style versioned
@@ -441,7 +443,8 @@ func (s *Server) discoveryRun(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body struct {
-		Reason string `json:"reason"`
+		Reason        string `json:"reason"`
+		ExecutionMode string `json:"execution_mode,omitempty"`
 	}
 	key := r.Header.Get("Idempotency-Key")
 	if decode(r, &body) != nil || strings.TrimSpace(body.Reason) == "" || len(body.Reason) > 4000 || key == "" || len(key) > 128 {
@@ -449,6 +452,10 @@ func (s *Server) discoveryRun(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	hash := HashToken(string(Marshal(body)))
+	if body.ExecutionMode != "" {
+		s.queueNetworkRun(w, r, p, m, "address", body.Reason, body.ExecutionMode, hash)
+		return
+	}
 	var run Object
 	var config discovery.Config
 	replay := false
@@ -474,6 +481,11 @@ func (s *Server) discoveryRun(w http.ResponseWriter, r *http.Request) {
 		}
 		if err = t.discoveryRunAuthority(r.Context(), p, plan, nil); err != nil {
 			return err
+		}
+		if active, err := t.networkHasBackground(r.Context()); err != nil {
+			return err
+		} else if active {
+			return ErrConflict
 		}
 		allRuns, err := t.discoveryRows(r.Context(), "discovery_runs")
 		if err != nil {
@@ -551,31 +563,7 @@ func (s *Server) discoveryRun(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return err
 		}
-		state := result.State
-		if t.discoveryRunAuthority(commitCtx, p, plan, current) != nil {
-			state = "authorization_changed"
-		}
-		current["state"], current["result"], current["completed_at"], current["inventory_state"] = state, result, Stamp(t.now), "not_published"
-		if state == "completed" {
-			if err = t.publishDiscoveryInventory(commitCtx, plan, current, result); err != nil {
-				return err
-			}
-			current["inventory_state"] = "review_required"
-		}
-		if err = t.discoveryPut(commitCtx, "discovery_runs", current, Num(current, "version")); err != nil {
-			return err
-		}
-		if Str(plan, "state") != "revoked" && Str(plan, "active_run_id") == Str(current, "id") {
-			delete(plan, "active_run_id")
-			plan["latest_run_id"] = current["id"]
-			if err = t.discoveryPut(commitCtx, "discovery_plans", plan, Num(plan, "version")); err != nil {
-				return err
-			}
-		}
-		if err = t.Audit(commitCtx, p.Name, "discovery.completed", Str(current, "id"), Object{"state": state, "observed": result.Observed, "expected": result.Expected, "inventory_state": current["inventory_state"]}); err != nil {
-			return err
-		}
-		if err = t.Change(commitCtx, "discovery_plans", Str(plan, "id"), Str(plan, "site")); err != nil {
+		if err := finishAddress(commitCtx, t, p, plan, current, result, ""); err != nil {
 			return err
 		}
 		run = current
@@ -729,4 +717,38 @@ func (s *Server) discoveryRunRead(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	respond(w, 200, result)
+}
+
+func finishAddress(ctx context.Context, t *Tx, p Principal, plan, current Object, result discovery.Result, forced string) error {
+	state := result.State
+	if forced != "" || t.discoveryRunAuthority(ctx, p, plan, current) != nil {
+		state = "authorization_changed"
+		if forced != "" {
+			state = forced
+		}
+	}
+	current["state"], current["result"], current["completed_at"], current["inventory_state"] = state, result, Stamp(t.now), "not_published"
+	if state == "completed" {
+		if err := t.publishDiscoveryInventory(ctx, plan, current, result); err != nil {
+			return err
+		}
+		current["inventory_state"] = "review_required"
+	}
+	if err := t.discoveryPut(ctx, "discovery_runs", current, Num(current, "version")); err != nil {
+		return err
+	}
+	if Str(plan, "state") != "revoked" && Str(plan, "active_run_id") == Str(current, "id") {
+		delete(plan, "active_run_id")
+		plan["latest_run_id"] = current["id"]
+		if err := t.discoveryPut(ctx, "discovery_plans", plan, Num(plan, "version")); err != nil {
+			return err
+		}
+	}
+	if err := t.Audit(ctx, p.Name, "discovery.completed", Str(current, "id"), Object{"state": state, "observed": result.Observed, "expected": result.Expected, "inventory_state": current["inventory_state"]}); err != nil {
+		return err
+	}
+	if err := t.Change(ctx, "discovery_plans", Str(plan, "id"), Str(plan, "site")); err != nil {
+		return err
+	}
+	return nil
 }

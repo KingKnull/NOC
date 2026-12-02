@@ -93,3 +93,38 @@ test("normalizeRankBars and compact formatters handle edge inputs accurately", (
   assert.equal(formatDurationSeconds(null), "Not measured");
   assert.equal(formatDurationSeconds(3600), "1.0h");
 });
+
+test("collector telemetry uses the actual backend envelope and preserves true zero", () => {
+  const envelope = { connector_id: "collector-a", as_of: "2026-12-02T10:01:00Z", series: {
+    status: "success", data: { resultType: "matrix", result: [{
+      metric: { __name__: "telegraf_cpu_usage_idle", connector_id: "collector-a" },
+      values: [[1796205600, "91.5"], [1796205660, "0"]],
+    }] },
+  } };
+  const rows = extractTelemetrySeries(envelope);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].pointCount, 2);
+  assert.equal(rows[0].latest, 0);
+  assert.equal(rows[0].max, 91.5);
+  assert.deepEqual(extractTelemetrySeries({ ...envelope, series: { status: "success", data: { resultType: "matrix", result: [] } } }), []);
+});
+
+test("missing, blank and boolean samples never become measured zero", () => {
+  const rows = extractTelemetrySeries({ values: [
+    [1796205600, null], [1796205660, ""], [1796205720, "  "], [1796205780, false],
+    [1796205840, true], [null, "4"], [false, "5"], [1796205900, "0"],
+  ] });
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].pointCount, 1);
+  assert.equal(rows[0].latest, 0);
+  assert.equal(rows[0].min, 0);
+});
+
+test("severity-only totals sum every category while explicit totals retain authority", () => {
+  const timeline = [{ timestamp: "2026-12-02T10:00:00Z", severity: "critical", count: 3 },
+    { timestamp: "2026-12-02T10:00:00Z", severity: "warning", count: 5 }];
+  assert.equal(normalizeTimelineBuckets({ severity_timeline: timeline })[0].total, 8);
+  assert.equal(normalizeTimelineBuckets({ severity_timeline: [...timeline].reverse() })[0].total, 8);
+  assert.equal(normalizeTimelineBuckets({ timeline: [{ timestamp: timeline[0].timestamp, count: 0 }], severity_timeline: timeline })[0].total, 0);
+  assert.deepEqual(normalizeTimelineBuckets({ timeline: [{ timestamp: timeline[0].timestamp, count: null }], severity_timeline: [] }), []);
+});

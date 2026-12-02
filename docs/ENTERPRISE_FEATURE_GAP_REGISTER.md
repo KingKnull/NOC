@@ -4,7 +4,7 @@ Initial catalogue source review: 2026-11-05; latest catalogue update: 2026-12-02
 
 Consolidated inventory of the supplied enterprise gap audit, current source implementations, original F-001–F-045 requirements and AC-01–AC-44 release gates. Optional expansions remain explicit; no production capability or vendor compatibility is certified.
 
-This register contains **311 features**: 64 implemented foundations, 98 partial implementations and 149 missing features. All remain unqualified for their full declared release scope. Architectural gaps are an additional classification, not a fourth mutually exclusive implementation state.
+This register contains **311 features**: 64 implemented foundations, 106 partial implementations and 141 missing features. All remain unqualified for their full declared release scope. Architectural gaps are an additional classification, not a fourth mutually exclusive implementation state.
 
 The [complete JSON](feature-register/enterprise-feature-gap-register.v1.json) and [CSV](feature-register/enterprise-feature-gap-register.v1.csv) contain every requested field for every row: dependencies, security, API/database work, acceptance, milestone, complexity, competitive reference and completion evidence. The [catalogue](feature-register/catalogue.json) is the editable source; regenerate with `python3 scripts/generate-feature-register.py` and verify with `python3 scripts/generate-feature-register.py --check`. The [current validation record](../artifacts/verification/telemetry-workload-021.json) records artifact identities and the limits of these checks. The [initial 5 November validation](../artifacts/verification/enterprise-feature-register-020.json) remains historical evidence for that catalogue snapshot.
 
@@ -46,6 +46,7 @@ The JSON/CSV `gap_kinds` array preserves overlapping classifications: a partial 
 - 2 December reconciliation: replaced archived React paths with active Svelte 5 console/test paths and updated NET-003/005/007, TEL-009/010/011/015/023/024, DET-008, UI-008/009/010/021, and REP-025 against verified backend/frontend code; installed and production qualification remain open.
 - 2 December engineering increment: implemented native SMTP paging transport (PAG-010), VictoriaMetrics hold/floor-enforced telemetry purge endpoint (TEL-006 progress), metric rate-of-change detection (DET-007), service availability interval engine, governed SLO lifecycle, error budgets, and multi-window burn evaluation (INT-009 through INT-012), plus dedicated Svelte 5 SVG charts/workspaces (TimeSeriesChart, ServiceSLOPanel, RetentionWorkspace, ReportsWorkspace, PlatformHealthWorkspace, SnmpDiscoveryWorkspace, TopologyHistoryPanel, LogIntelligence, LogExplorer, P0Workspaces). Installed/live hardware, IdP, relay, and browser acceptance remain unqualified.
 - 2 December second engineering increment: added burn-rate alert trigger/recovery (POST /services/{id}/evaluate-burn-alert, INT-012), read-only maintenance blast-radius simulator over approved service links and 1-hop topology (POST /maintenance/simulate-impact, INT-014), deterministic SLA compliance cohort report and CSV export (GET /reports/sla, INT-013), deterministic AI-free causal root-cause ranking (GET /incidents/{id}/root-cause, INT-001/003/004), and explainable suppression projection (GET /suppressions, DET-011) with corresponding OpenAPI specs and Svelte 5 console integrations. Installed/live hardware, periodic burn-scheduler workers, multi-hop transitive simulation, and browser acceptance remain unqualified.
+- 2 December third engineering increment: implemented discrete enum_state and Kleene 3-valued compound metric conditions (DET-009) across live ingest and historical backtesting with Svelte MetricConditionsPanel authoring/validation; added deterministic MTTD (GET /reports/mttd, REP-005), alert noise and event-receipt occurrence deduplication (GET /reports/noise, REP-009/REP-010), and paging delivery/engagement (GET /reports/paging, REP-011) JSON/CSV cohort reports wired into ReportsWorkspace.svelte; aligned REP-002/003/004 with GET /reports/sla. Cross-connector compounds, explicit alert false-positive disposition labels, and installed qualification remain open.
 
 ## Engine boundaries
 
@@ -66,8 +67,8 @@ Counts include the operating-assurance and qualification activities retained in 
 | Engine | Implemented foundations | Partial | Missing | Total | Architectural gaps |
 | --- | --- | --- | --- | --- | --- |
 | Discovery | 3 | 8 | 11 | 22 | 4 |
-| Monitoring | 16 | 23 | 47 | 86 | 3 |
-| Intelligence | 5 | 14 | 21 | 40 | 5 |
+| Monitoring | 16 | 24 | 46 | 86 | 3 |
+| Intelligence | 5 | 21 | 14 | 40 | 5 |
 | Operations | 30 | 22 | 48 | 100 | 4 |
 | Trust | 10 | 31 | 22 | 63 | 0 |
 
@@ -197,7 +198,7 @@ The [current project gap audit](../docs/PROJECT_GAP_AUDIT.md) is the decision vi
 | DET-006 | Missing and untrusted evidence alarms | implemented | Live disconnect and per-rule retirement qualification remain open. | P0 / Pilot | M |
 | DET-007 | Rate-of-change detection | implemented | Signed and absolute rate_of_change gauge policies with live/backtest parity, explicit rate_baseline/rate_gap/rate_invalid states, and mutual exclusion with counter_rate are implemented and race-tested; installed qualification remains open. | P1 / v1 | M |
 | DET-008 | Counter-rate calculations | partial | Exact rational monotonic uint64 counter-rate derivation (counter_baseline, counter_gap, counter_reset, derived) and backtest exist. Real vendor wrap/reset/discontinuity semantics and installed qualification remain open. | P1 / v1 | M |
-| DET-009 | Compound and enum conditions | missing | No versioned multi-signal Boolean/enum condition evaluator. | P1 / v1 | L |
+| DET-009 | Compound and enum conditions | partial | Discrete enum_state rules (value_map, fire_states, clear_states, enum_unmapped safety) and Kleene 3-valued compound policies (all, any, at_least) across sibling policy rules are implemented in live ingest, backtesting, and MetricConditionsPanel; cross-connector compounds and installed qualification remain open. | P1 / v1 | L |
 | DET-010 | Alert storm control | partial | Bounded worker/dedup controls do not prove storm fairness and operational throughput. | P0 / Production | L |
 | DET-011 | Explainable suppression and maintenance | partial | GET /suppressions and OperationsWorkspace project active/scheduled maintenance windows and alert routing=maintenance_suppressed reasons while keeping security signals pageable; arbitrary source-policy suppression rules and installed acceptance remain open. | P1 / v1 | L |
 | DET-012 | Dynamic thresholds | missing | No governed baseline training/threshold revision. | P2 / v2 | L |
@@ -342,16 +343,16 @@ The [current project gap audit](../docs/PROJECT_GAP_AUDIT.md) is the decision vi
 | ID | Feature | Implementation | Gap to close | Priority / milestone | Complexity |
 | --- | --- | --- | --- | --- | --- |
 | REP-001 | Scoped metadata reports and CSV export | implemented | Installed query budgets, authorization and spreadsheet handling remain unqualified. | P0 / Pilot | M |
-| REP-002 | Historical SLA reports | missing | No contractual historical interval-based SLA reporting. | P1 / v1 | L |
-| REP-003 | SLO compliance and error-budget reports | missing | No trusted objective/window/budget reporting. | P1 / v1 | L |
-| REP-004 | Historical availability reports | missing | Incident lists do not yield qualified uptime intervals. | P1 / v1 | L |
-| REP-005 | Mean time to detect (MTTD) | missing | No operational failure-start/detection measurement cohort. | P1 / v1 | M |
+| REP-002 | Historical SLA reports | partial | GET /reports/sla and ReportsWorkspace compute bounded interval SLA target compliance across approved services with JSON/CSV output; multi-period signed exclusion approvals and installed qualification remain open. | P1 / v1 | L |
+| REP-003 | SLO compliance and error-budget reports | partial | GET /reports/sla and GET /services/{id}/availability compute governed SLO compliance, remaining error budget seconds, burn states, and denominator exclusions; scheduled executive report delivery and installed acceptance remain open. | P1 / v1 | L |
+| REP-004 | Historical availability reports | partial | GET /reports/sla and GET /services/{id}/availability aggregate available, unavailable, unknown, and excluded maintenance seconds from approved observation/alert intervals; historical archive replay across restores and installed acceptance remain open. | P1 / v1 | L |
+| REP-005 | Mean time to detect (MTTD) | partial | GET /reports/mttd and ReportsWorkspace compute exact nanosecond observed_at to detected_at lags while separating source_event, source_sample, and local_evaluation clocks and missing/invalid observations; estate clock synchronization qualification remains open. | P1 / v1 | M |
 | REP-006 | Mean time to acknowledge (MTTA) | partial | Retained first-detection clocks, earliest exact-site human acknowledgement cohorts, exact duration/rational means and scoped API/console/CSV are implemented. Full installed acceptance, scale and final verification remain open. | P1 / v1 | M |
 | REP-007 | Mean time to restore or resolve (MTTR) | partial | Independent restoration/resolution proposals and approvals, current response-episode/group binding and separate exact report denominators with scoped console/exports are implemented. New workflow verification, uniform truth-model coverage and installed acceptance remain open. | P1 / v1 | M |
 | REP-008 | Mean time between failures (MTBF) | missing | No qualified operating-time and failure recurrence model. | P2 / v2 | M |
-| REP-009 | Alert noise and false-positive analytics | missing | No reviewed actionable/incorrect detection cohorts and denominators. | P1 / v1 | L |
-| REP-010 | Deduplication effectiveness analytics | missing | No operational duplicate/received-event ratio reporting. | P1 / v1 | M |
-| REP-011 | Paging delivery and engagement analytics | missing | No confirmed-delivery/eligible-attempt reporting distinct from engagement. | P1 / v1 | L |
+| REP-009 | Alert noise and false-positive analytics | partial | GET /reports/noise and ReportsWorkspace classify incident-linked and human-acknowledged alerts against maintenance_suppressed, detector_retired, and auto_recovered_unactioned cohorts; explicit alert false-positive adjudication labels and installed scale remain open. | P1 / v1 | L |
+| REP-010 | Deduplication effectiveness analytics | partial | GET /reports/noise reconciles scoped event_receipts against unique (connector_id, condition_key, occurrence_id) occurrences in [from,to) to report coalesced_events and dedup_reduction_pct; identical-source_event_id retry rejection counters and installed qualification remain open. | P1 / v1 | M |
+| REP-011 | Paging delivery and engagement analytics | partial | GET /reports/paging and ReportsWorkspace separately report gateway_accepted_count, delivered_callback_count, ambiguous/retry/dead_letter failures, per-channel counts, and human responder acknowledgements; live external gateway scale qualification remains open. | P1 / v1 | L |
 | REP-012 | Coverage completeness and collector-health KPIs | partial | Scoped coverage/backlog metrics exist; estate eligibility and complete KPI reporting remain incomplete. | P0 / Pilot | M |
 | REP-013 | Recovery verification rate | missing | No independently verified recovery cohort reporting. | P1 / v1 | M |
 | REP-014 | Incident recurrence analytics | missing | Manual problem cohorts lack automatic trend/recurrence reporting. | P2 / v2 | L |

@@ -38,7 +38,7 @@
   let loading = $state(true), contextLoading = $state(true), detailLoading = $state(false), busy = $state(false), alive = false, denied = $state(false), showDraft = $state(false), reviewed = $state(false);
   let listError = $state(""), contextError = $state(""), detailError = $state(""), actionError = $state(""), notice = $state("");
   let cursor = "", history = $state.raw<string[]>([]), search = $state(""), appliedSearch = "";
-  let site = $state(membership.sites?.[0] || ""), appliedSite = $state(untrack(() => site));
+  let site = $state(untrack(() => membership.sites?.[0] || "")), appliedSite = $state(untrack(() => site));
   let name = $state(""), summary = $state(""), incoming = $state(""), reason = $state(""), starts = $state(""), ends = $state("");
   let calendarDate = $state(new Date().toISOString().slice(0, 10));
   const controllers = new Set<AbortController>();

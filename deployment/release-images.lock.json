@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "resolved_utc": "2026-12-02T20:19:04.570839+00:00",
+  "purpose": "Immutable identities for the existing named build and default service inputs; not a vulnerability assessment or release qualification.",
+  "images": {
+    "node:24-bookworm-slim": "node:24-bookworm-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f",
+    "debian:trixie-slim": "debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0",
+    "postgres:17.11-bookworm": "postgres:17.11-bookworm@sha256:665dc7b37ac52a17e298511414c21d23ffa4e6a6ef6225b3e5d59c7afb35e994",
+    "caddy:2.10.2-alpine": "caddy:2.10.2-alpine@sha256:4c6e91c6ed0e2fa03efd5b44747b625fec79bc9cd06ac5235a779726618e530d",
+    "quay.io/keycloak/keycloak:26.4.0": "quay.io/keycloak/keycloak:26.4.0@sha256:5f3fb534cde6bf006d79f5912473e5d2c828c707cdfc52e16972803aca9d43dd",
+    "golang:1.26.11-bookworm": "golang:1.26.11-bookworm@sha256:ea47ee45f1284d60f9cc09cb2c3bb4f508c256b640bd8bb30342ff13d1adcb52"
+  },
+  "runtime": {
+    "architecture": "amd64",
+    "snapshot": "20261202T200000Z",
+    "package_count": 122,
+    "downloaded_deb_count": 47,
+    "input_sha256": {
+      "deployment/runtime-snapshot.list": "05645d04979a91b45447f94eea830f894033a7ba2fc87c7172df3205faf25db1",
+      "deployment/runtime-packages.amd64.lock": "03d93ff433b7b3cd03ca6701578a2fbb2ece77d6368e24d0ecc30f2b79895b0e",
+      "deployment/runtime-debs.amd64.sha256": "040a5d6964ca29a75810277b730b238c5c4190efd8f78a32d1510461b999472b",
+      "scripts/install-runtime-packages.sh": "3cf10e40c7a8938313810b90e6a8c1352b1b62d1d73b4c57b7c9a0b35104489f"
+    }
+  }
+}

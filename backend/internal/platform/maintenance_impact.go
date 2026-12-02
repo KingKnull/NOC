@@ -2,6 +2,7 @@ package platform
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"sort"
@@ -34,8 +35,17 @@ func (t *Tx) discoverTopologyNeighbors(ctx context.Context, p Principal, m Membe
 	neighborIDs := map[string]string{}
 	topologyRestricted := false
 	if _, authErr := t.discoveryAuthority(ctx, p, nil, "read"); authErr == nil {
-		claims, _ := t.discoveryRows(ctx, "link_claims")
-		observed, _ := t.topologyLatestLinks(ctx)
+		claims, err := t.discoveryRows(ctx, "link_claims")
+		if err != nil {
+			return nil, nil, false, err
+		}
+		if len(claims) > assessmentTableRows {
+			return nil, nil, false, errAssessmentCapacity
+		}
+		observed, err := t.topologyLatestLinks(ctx)
+		if err != nil {
+			return nil, nil, false, err
+		}
 		_, edges := buildLinkGraph(claims, observed, nil, "", 1, linkClaimConflicts(claims), map[string][]string{})
 		for _, edge := range edges {
 			fromAid := assetByAlias[Str(edge, "from_device")]
@@ -50,8 +60,10 @@ func (t *Tx) discoverTopologyNeighbors(ctx context.Context, p Principal, m Membe
 				}
 			}
 		}
-	} else {
+	} else if errors.Is(authErr, ErrNotFound) {
 		topologyRestricted = true
+	} else {
+		return nil, nil, false, authErr
 	}
 	return visibleAssets, neighborIDs, topologyRestricted, nil
 }
@@ -60,7 +72,9 @@ func (t *Tx) discoverTopologyNeighbors(ctx context.Context, p Principal, m Membe
 // SLO budget impact, overlapping maintenance collisions, active faults, and
 // 1-hop topology adjacency for a proposed asset maintenance window (INT-014).
 func (s *Server) simulateMaintenanceImpact(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
+	ctx, cancel := boundedAssessmentContext(r.Context())
+	defer cancel()
+	r = r.WithContext(ctx)
 	p, m, ok := s.scope(w, r, "engineer")
 	if !ok || !s.csrf(w, r, p) {
 		return
@@ -123,7 +137,7 @@ func (s *Server) simulateMaintenanceImpact(w http.ResponseWriter, r *http.Reques
 		}
 
 		type impactEntry struct {
-			service Object
+			service  Object
 			relation string
 		}
 		impactedMap := map[string]impactEntry{}
@@ -189,16 +203,16 @@ func (s *Server) simulateMaintenanceImpact(w http.ResponseWriter, r *http.Reques
 				}
 			}
 			impactedServices = append(impactedServices, Object{
-				"service_id":                     sid,
-				"service_name":                   Str(entry.service, "name"),
-				"criticality":                    Str(entry.service, "criticality"),
-				"site":                           Str(entry.service, "site"),
-				"relation":                       entry.relation,
-				"slo_configured":                 pol != nil,
-				"exclude_maintenance":            excludeMaint,
-				"remaining_error_budget_seconds": remainingBudget,
+				"service_id":                      sid,
+				"service_name":                    Str(entry.service, "name"),
+				"criticality":                     Str(entry.service, "criticality"),
+				"site":                            Str(entry.service, "site"),
+				"relation":                        entry.relation,
+				"slo_configured":                  pol != nil,
+				"exclude_maintenance":             excludeMaint,
+				"remaining_error_budget_seconds":  remainingBudget,
 				"would_exhaust_budget_if_counted": wouldExhaust,
-				"burn_alert_state":               Str(sli, "burn_alert_state"),
+				"burn_alert_state":                Str(sli, "burn_alert_state"),
 			})
 		}
 

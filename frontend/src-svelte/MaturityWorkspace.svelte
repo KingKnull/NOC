@@ -5,6 +5,7 @@
   import ReportsWorkspace from "./ReportsWorkspace.svelte";
   import PlatformHealthWorkspace from "./PlatformHealthWorkspace.svelte";
   import SnmpDiscoveryWorkspace from "./SnmpDiscoveryWorkspace.svelte";
+  import MetricConditionsPanel from "./MetricConditionsPanel.svelte";
 
   interface Props {
     route: string;
@@ -42,7 +43,7 @@
   const currentTime = untrack(() => Date.parse(serverTime));
   let from = $state(Number.isFinite(currentTime) ? new Date(currentTime - 86400000).toISOString().slice(0, 16) : "");
   let to = $state(Number.isFinite(currentTime) ? new Date(currentTime).toISOString().slice(0, 16) : "");
-  let selectedSite = $state(sites[0] || "");
+  let selectedSite = $state(untrack(() => sites[0] || ""));
   let reportKind = $state("incidents"), retentionSection = $state("status");
   let loadedReportKind = $state(""), loadedRetentionSection = $state("");
   let loading = $state(false);
@@ -256,6 +257,9 @@
               <details><summary>Record details</summary><pre>{JSON.stringify(detail, null, 2)}</pre></details>
             {/if}
           </section>
+          {#if route === "connectors" && String(selected.kind || "") === "telegraf" && wsMembership}
+            <MetricConditionsPanel {base} connector={selected} {detail} membership={wsMembership} csrf={sessionUser?.csrf_token || ""} onChanged={refresh} />
+          {/if}
         {/if}
       {/if}
     {/if}

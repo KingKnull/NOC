@@ -13,6 +13,9 @@ import (
 // 1-hop topology adjacency, approved service co-membership, availability signal,
 // temporal precedence, and matching site (INT-001, INT-003, INT-004).
 func (s *Server) incidentRootCause(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := boundedAssessmentContext(r.Context())
+	defer cancel()
+	r = r.WithContext(ctx)
 	p, m, ok := s.scope(w, r, "read")
 	if !ok {
 		return
@@ -187,16 +190,16 @@ func (s *Server) incidentRootCause(w http.ResponseWriter, r *http.Request) {
 			rankedItems = append(rankedItems, c.item)
 		}
 		out = Object{
-			"workspace_id":        m.ID,
-			"incident_id":         Str(inc, "id"),
-			"primary_alert_id":    primaryAlertID,
-			"primary_asset_id":    primaryAssetID,
-			"as_of":               Stamp(t.now),
-			"topology_restricted": topologyRestricted,
+			"workspace_id":         m.ID,
+			"incident_id":          Str(inc, "id"),
+			"primary_alert_id":     primaryAlertID,
+			"primary_asset_id":     primaryAssetID,
+			"as_of":                Stamp(t.now),
+			"topology_restricted":  topologyRestricted,
 			"hypotheses_truncated": truncated,
-			"items":               rankedItems,
-			"scoring_model":       "deterministic-rule-graph-v1",
-			"limitations":         "Deterministic temporal, topology-graph, and service-dependency correlation score only (ADR-011; zero machine learning or AI). Never an independent probability or verified root cause.",
+			"items":                rankedItems,
+			"scoring_model":        "deterministic-rule-graph-v1",
+			"limitations":          "Deterministic temporal, topology-graph, and service-dependency correlation score only (ADR-011; zero machine learning or AI). Never an independent probability or verified root cause.",
 		}
 		return nil
 	})
@@ -210,6 +213,9 @@ func (s *Server) incidentRootCause(w http.ResponseWriter, r *http.Request) {
 // workspaceSuppressions projects explainable alert suppressions alongside active
 // and upcoming maintenance windows and classification policies (DET-011).
 func (s *Server) workspaceSuppressions(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := boundedAssessmentContext(r.Context())
+	defer cancel()
+	r = r.WithContext(ctx)
 	_, m, ok := s.scope(w, r, "read")
 	if !ok {
 		return
@@ -281,20 +287,20 @@ func (s *Server) workspaceSuppressions(w http.ResponseWriter, r *http.Request) {
 				explanation = fmt.Sprintf("Severity or routing modified by approved workspace policy %s.", Str(a, "policy_id"))
 			}
 			items = append(items, Object{
-				"alert_id":              Str(a, "id"),
-				"asset_id":              Str(a, "asset_id"),
-				"asset_name":            Str(a, "asset_name"),
-				"site":                  Str(a, "site"),
-				"state":                 Str(a, "state"),
-				"severity":              Str(a, "severity"),
-				"routing":               routing,
-				"suppression_reason":    reason,
-				"explanation":           explanation,
-				"maintenance_id":        mid,
-				"maintenance_name":      Str(mw, "name"),
-				"policy_id":             Str(a, "policy_id"),
-				"summary":               Str(a, "summary"),
-				"observed_at":           Str(a, "observed_at"),
+				"alert_id":           Str(a, "id"),
+				"asset_id":           Str(a, "asset_id"),
+				"asset_name":         Str(a, "asset_name"),
+				"site":               Str(a, "site"),
+				"state":              Str(a, "state"),
+				"severity":           Str(a, "severity"),
+				"routing":            routing,
+				"suppression_reason": reason,
+				"explanation":        explanation,
+				"maintenance_id":     mid,
+				"maintenance_name":   Str(mw, "name"),
+				"policy_id":          Str(a, "policy_id"),
+				"summary":            Str(a, "summary"),
+				"observed_at":        Str(a, "observed_at"),
 			})
 		}
 		sort.Slice(items, func(i, j int) bool {

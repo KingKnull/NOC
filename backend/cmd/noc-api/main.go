@@ -74,6 +74,12 @@ func main() {
 	}
 	handler.StartSentinelServices(ctx)
 	if cfg.RunWorker {
+		waitNetwork, networkErr := handler.StartNetworkWorker(ctx, func(err error) { slog.Error("network discovery operation failed", "error", err) })
+		if networkErr != nil {
+			slog.Error("network discovery configuration failed", "error", networkErr)
+			os.Exit(1)
+		}
+		defer func() { cancel(); waitNetwork() }()
 		pager, pagingErr := platform.PagingFromEnv()
 		if pagingErr != nil {
 			slog.Error("paging configuration failed", "error", pagingErr)

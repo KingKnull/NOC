@@ -50,7 +50,7 @@ AETHER ATLAS extends one Go backend and one Svelte console. Operational metadata
 | **Operator console** | Svelte 5, TypeScript and Vite; triage, investigation, configuration and administration. |
 | **API and workers** | Go HTTP services, background processing and administration commands. |
 | **Operational state** | PostgreSQL with pgx, migrations and authorization/RLS controls; assets, configuration, incidents, receipts and audit records. |
-| **Metric collection and storage** | Native SENTINEL and existing Telegraf integrations; VictoriaMetrics for time-series samples. |
+| **Metric collection and storage** | Existing Telegraf integrations and VictoriaMetrics. The Telegraf-based Aether Atlas NOC Agent fork is under development; central delivery and installed qualification remain open. |
 | **Logs** | Native log collection, an encrypted original journal, PostgreSQL metadata and VictoriaLogs search projection. |
 | **Identity and ingress** | OIDC authentication; the local commissioning profile supplies Keycloak and a Caddy HTTPS gateway. |
 | **Evidence and recovery** | Protected artifacts, independent signing trust and explicit verification/reconciliation procedures. |
@@ -65,9 +65,19 @@ See [architecture](docs/ARCHITECTURE.md), [data and API design](docs/DATA_MODEL_
 
 Splunk Universal Forwarder is the selected host-log collector, with AETHER ATLAS as the ingestion and search destination. The local raw-TLS listener authenticates a pinned client certificate and binds it to an approved source, asset and site. Raw transport has no Splunk indexer acknowledgement, source-offset provenance or exactly-once guarantee.
 
-The forwarder runs independently of `make dev`; stopping collection leaves the console available. Sentinel autostart is retired. Its encrypted backlog, identity, keys, schemas and historical evidence remain intact for separate recovery. UF does not replace native FIM/software inventory or CPU metrics; existing Telegraf and device collectors remain separate.
+The forwarder runs independently of `make dev`; stopping collection leaves the console available. Legacy Sentinel autostart is retired. Its encrypted backlog, identity, keys, schemas and historical evidence remain intact for separate recovery. UF does not replace native FIM/software inventory or CPU metrics; existing Telegraf and device collectors remain separate.
 
 Use the [Splunk forwarder setup and operating contract](docs/log-intelligence/SPLUNK-FORWARDER.md). Historical native documentation remains in the [Sentinel guide](docs/sentinel/README.md) for compatibility and recovery, not automatic activation.
+
+## Telegraf-based agent
+
+The **Aether Atlas NOC Agent** is an additive development fork of Telegraf in
+[`aether-agent/`](aether-agent/docs/aether/README.md). Its upstream engine,
+plugins and original CLI are retained; the fork adds a separate `aether-agent`
+command. It is not yet an authenticated, centrally managed or production-
+qualified replacement for deployed collectors. See the [fork audit](aether-agent/docs/aether/FORK_AUDIT.md),
+[verification record](aether-agent/docs/aether/VERIFICATION.md) and
+[seven-stage plan](docs/plans/AETHER-AGENT-FORK.md).
 
 ## Quick start
 
@@ -77,7 +87,7 @@ Use a Linux development machine and run the local launcher as a normal user.
 
 | Requirement | Version or purpose |
 | --- | --- |
-| **Go** | 1.26.10 or a compatible patched 1.26 toolchain; the module declares Go 1.26.0. |
+| **Go** | 1.26.11 or a compatible patched 1.26 toolchain; the module declares Go 1.26.0. |
 | **Node.js and npm** | Node.js 24; frontend dependencies are declared in `frontend/package.json` and its lockfile. |
 | **PostgreSQL** | PostgreSQL 17 server/client tools for the disposable local development database. |
 | **Python** | Python 3.11+ for integration/schema checks and existing adapters. |
@@ -131,7 +141,8 @@ For installation, upgrades and recovery, use the relevant runbooks:
 - [Deployment and security](docs/DEPLOYMENT_AND_SECURITY.md)
 - [Telegraf collection](docs/TELEGRAF_COLLECTION.md)
 - [Log ingestion and source collection](docs/log-intelligence/INGESTION.md)
-- [Native SENTINEL deployment](docs/sentinel/DEPLOYMENT.md)
+- [Legacy SENTINEL recovery documentation](docs/sentinel/DEPLOYMENT.md)
+- [Aether Atlas NOC Agent fork](aether-agent/docs/aether/README.md)
 - [Paging and response coordination](docs/RESPONSE_COORDINATION.md)
 - [Backup and restore proofs](docs/BACKUP_AND_RESTORE_PROOFS.md)
 - [Recovery schema compatibility](docs/RECOVERY_SCHEMA_COMPATIBILITY.md)
@@ -209,7 +220,7 @@ Use the [project-status index](docs/PROJECT-STATUS.md) for current records and s
 | **Build and run locally** | [Development and commissioning](docs/DEVELOPMENT.md) |
 | **Understand the design** | [Architecture](docs/ARCHITECTURE.md) · [ADRs](docs/ARCHITECTURE_DECISIONS.md) · [Data/API](docs/DATA_MODEL_AND_API.md) |
 | **Operate the console** | [Operator experience](docs/OPERATOR_EXPERIENCE.md) · [Command center](docs/COMMAND_CENTER.md) · [Response cockpit](docs/RESPONSE_COCKPIT.md) |
-| **Configure collection** | [Telegraf](docs/TELEGRAF_COLLECTION.md) · [SENTINEL](docs/sentinel/README.md) · [Logs](docs/log-intelligence/README.md) · [Discovery](docs/NETWORK_DISCOVERY.md) |
+| **Configure collection** | [Telegraf](docs/TELEGRAF_COLLECTION.md) · [Aether Atlas NOC Agent fork](aether-agent/docs/aether/README.md) · [Legacy SENTINEL recovery](docs/sentinel/README.md) · [Logs](docs/log-intelligence/README.md) · [Discovery](docs/NETWORK_DISCOVERY.md) |
 | **Investigate and respond** | [Numeric conditions](docs/METRIC_CONDITIONS.md) · [Service diagnostics](docs/SERVICE_DIAGNOSTICS.md) · [Major incidents](docs/MAJOR_INCIDENTS.md) · [Problems](docs/PROBLEM_MANAGEMENT.md) |
 | **Protect and restore evidence** | [Backups](docs/BACKUP_AND_RESTORE_PROOFS.md) · [Encrypted storage](docs/ENCRYPTED_BACKUP_STORAGE.md) · [Retention/holds](docs/RETENTION_AND_HOLDS.md) · [Recovery review](docs/RECOVERY_REVIEW.md) |
 | **Review scope and progress** | [Requirements](docs/PRODUCT_REQUIREMENTS.md) · [Capability register](docs/ENTERPRISE_FEATURE_GAP_REGISTER.md) · [Backlog](MISSING_FEATURE_TASKS.md) · [Build status](docs/BUILD_STATUS.md) · [Task registry](task.md) |

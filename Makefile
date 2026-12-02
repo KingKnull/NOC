@@ -16,6 +16,7 @@ forwarder-status:
 install:
 	npm install --prefix frontend --no-audit --no-fund
 check:
+	python3 scripts/check-release-inputs.py
 	npm --prefix frontend run check
 	cd backend && $(GO) vet ./...
 test:

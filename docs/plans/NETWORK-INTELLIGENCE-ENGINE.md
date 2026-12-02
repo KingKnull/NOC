@@ -266,19 +266,29 @@ required delivery or verification remains open.
 
 ## Next executable action
 
-ADR-059 execution correction, ADR-060 bounded gosnmp and ADR-061 scoped startup
-credentials/private provisioning/access audit/revision pins are implemented with
-retained adverse attempts, scoped races, actual disposable SQL/HTTPS/loopback,
-backend checks and narrow active-console verification. This does not complete
-Phase2 or ANIE. Do not rerun completed audit/library/transport/credential stages
-without changed inputs or a new failure.
+ADR-059 execution, ADR-060 transport and ADR-061 scoped credential increments are
+implemented with retained evidence. The subsequent
+[executable-bootstrap correction](../reports/ANIE_SNMP_BOOTSTRAP.md) closes the
+shared generic-loader call-chain gap and preserves direct/private-file authority.
+The [engine architecture](../architecture/NETWORK_INTELLIGENCE_ENGINE.md) and
+[stable topology identity contract](../architecture/NETWORK_TOPOLOGY_MODEL.md)
+now define current ownership and required asset/interface/evidence semantics.
+[ADR-062](../decisions/ANIE_DURABLE_DISCOVERY.md) is accepted durable-execution
+design; migration/worker/API implementation remains NOT_STARTED. Current schema47
+and inline runs remain authoritative. Do not repeat completed audit/library/
+transport/credential/bootstrap stages without changed inputs or a new failure.
 
-Next define stable asset/interface identity and durable execution/schema/recovery
-contracts against existing assets/inventory review/interface entities and current
-schema47. Preserve historical label-based entities while adding explicit asset
-bindings and conflict/manual-resolution semantics; neither management IP nor a
-per-client SNMP engine pin is hardware identity. Inspect current migrations and
-recovery fences before recording the next ADR. Implement durable jobs/claims/
-restarts/cancellation/progress, retention/schedules/large approved scopes and
-system/interface acquisition, then every later phase. Persistent rotation journal,
-rolling-replica revocation and actual vendor/estate/capacity gates remain open.
+Next implement ADR-062: inspect the then-current migration ledger; extend existing
+SNMP/address run state and owner/generation/attempt/workspace-version fences with
+matching readiness/recovery/compatibility; factor one shared domain runtime;
+implement durable background admission, reclaim/restart, cancellation/progress,
+bounded pools/health/shutdown and actual restricted SQL/process/API verification.
+Do not claim queued work is already running or completed, or let a stale worker
+publish its successor. Preserve inline/history and credential/source authority.
+
+Then complete governed retention/schedules/large approved scopes and system/
+interface acquisition, explicit asset/FK/alias/manual conflict resolution and all
+later phases. Label-based entities stay readable and unresolved until reviewed;
+management IP, ifIndex and a per-client engine pin are not persistent hardware
+identity. Persistent rotation journals/rolling replicas and actual vendor/estate/
+capacity/production gates remain open. Full Phase2 and ANIE stay IN_PROGRESS.

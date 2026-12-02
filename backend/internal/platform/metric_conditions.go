@@ -34,6 +34,8 @@ type MetricConditionRule struct {
 	GapAlarm        *MetricGapAlarmPolicy     `json:"gap_alarm,omitempty"`
 	CounterRate     *MetricCounterRatePolicy  `json:"counter_rate,omitempty"`
 	RateOfChange    *MetricRateOfChangePolicy `json:"rate_of_change,omitempty"`
+	EnumState       *MetricEnumStatePolicy    `json:"enum_state,omitempty"`
+	Compound        *MetricCompoundPolicy     `json:"compound,omitempty"`
 }
 
 func conditionIdentityTag(key string) bool {
@@ -65,7 +67,7 @@ func parseMetricConditions(text, template string) ([]MetricConditionRule, error)
 		if json.Unmarshal(entry, &fields) != nil || fields == nil {
 			return nil, fmt.Errorf("invalid condition rule")
 		}
-		allowed := map[string]bool{"gap_alarm": true, "counter_rate": true, "rate_of_change": true}
+		allowed := map[string]bool{"gap_alarm": true, "counter_rate": true, "rate_of_change": true, "enum_state": true, "compound": true}
 		for _, key := range []string{"key", "name", "measurement", "field", "identity_tags", "unit", "direction", "fire_threshold", "clear_threshold", "fire_seconds", "recovery_seconds", "max_age_seconds", "severity"} {
 			allowed[key] = true
 			if raw, ok := fields[key]; !ok || string(raw) == "null" {
@@ -77,10 +79,11 @@ func parseMetricConditions(text, template string) ([]MetricConditionRule, error)
 				return nil, fmt.Errorf("invalid condition field %s", key)
 			}
 		}
+		hasEnum, hasCompound := fields["enum_state"] != nil, fields["compound"] != nil
 		var rule MetricConditionRule
 		d := json.NewDecoder(strings.NewReader(string(entry)))
 		d.DisallowUnknownFields()
-		if d.Decode(&rule) != nil || !telemetryName.MatchString(rule.Key) || seen[rule.Key] || strings.TrimSpace(rule.Name) == "" || utf8.RuneCountInString(rule.Name) > 128 || strings.TrimSpace(rule.Unit) == "" || utf8.RuneCountInString(rule.Unit) > 32 || !telemetryName.MatchString(rule.Measurement) || !telemetryName.MatchString(rule.Field) || strings.HasPrefix(rule.Measurement, "internal_") || !metricForTemplate(template, rule.Measurement) || rule.IdentityTags == nil || len(rule.IdentityTags) > 32 {
+		if d.Decode(&rule) != nil || !telemetryName.MatchString(rule.Key) || seen[rule.Key] || strings.TrimSpace(rule.Name) == "" || utf8.RuneCountInString(rule.Name) > 128 || strings.TrimSpace(rule.Unit) == "" || utf8.RuneCountInString(rule.Unit) > 32 || !telemetryName.MatchString(rule.Measurement) || !telemetryName.MatchString(rule.Field) || strings.HasPrefix(rule.Measurement, "internal_") || (!hasCompound && !metricForTemplate(template, rule.Measurement)) || rule.IdentityTags == nil || len(rule.IdentityTags) > 32 {
 			return nil, fmt.Errorf("invalid condition identity, measurement, field, name or unit")
 		}
 		for key, value := range rule.IdentityTags {
@@ -88,17 +91,37 @@ func parseMetricConditions(text, template string) ([]MetricConditionRule, error)
 				return nil, fmt.Errorf("invalid condition resource tags; use exact retained identity tags, excluding result/status_code")
 			}
 		}
-		if math.IsNaN(rule.FireThreshold) || math.IsInf(rule.FireThreshold, 0) || math.IsNaN(rule.ClearThreshold) || math.IsInf(rule.ClearThreshold, 0) || (rule.Direction != "above" && rule.Direction != "below") || (rule.Direction == "above" && rule.ClearThreshold >= rule.FireThreshold) || (rule.Direction == "below" && rule.ClearThreshold <= rule.FireThreshold) || rule.FireSeconds < 0 || rule.FireSeconds > 86400 || rule.RecoverySeconds < 0 || rule.RecoverySeconds > 86400 || rule.MaxAgeSeconds < 60 || rule.MaxAgeSeconds > 86400 || (rule.Severity != "warning" && rule.Severity != "major" && rule.Severity != "critical") {
+		if math.IsNaN(rule.FireThreshold) || math.IsInf(rule.FireThreshold, 0) || math.IsNaN(rule.ClearThreshold) || math.IsInf(rule.ClearThreshold, 0) || rule.FireSeconds < 0 || rule.FireSeconds > 86400 || rule.RecoverySeconds < 0 || rule.RecoverySeconds > 86400 || rule.MaxAgeSeconds < 60 || rule.MaxAgeSeconds > 86400 || (rule.Severity != "warning" && rule.Severity != "major" && rule.Severity != "critical") {
 			return nil, fmt.Errorf("invalid condition thresholds, hysteresis, delays, freshness or severity")
+		}
+		switch {
+		case hasCompound:
+			if hasEnum || rule.Direction != "compound" || rule.Measurement != "compound" || rule.Field != "compound" || len(rule.IdentityTags) != 0 || rule.FireThreshold != 0 || rule.ClearThreshold != 0 {
+				return nil, fmt.Errorf("compound rules require direction=compound, measurement=compound, field=compound, empty identity_tags, and zero thresholds")
+			}
+		case hasEnum:
+			if rule.Direction != "enum" || rule.FireThreshold != 0 || rule.ClearThreshold != 0 {
+				return nil, fmt.Errorf("enum_state rules require direction=enum and zero numeric thresholds")
+			}
+		default:
+			if (rule.Direction != "above" && rule.Direction != "below") || (rule.Direction == "above" && rule.ClearThreshold >= rule.FireThreshold) || (rule.Direction == "below" && rule.ClearThreshold <= rule.FireThreshold) {
+				return nil, fmt.Errorf("invalid condition thresholds, hysteresis, delays, freshness or severity")
+			}
 		}
 		if raw, supplied := fields["gap_alarm"]; supplied {
 			policy, err := metricGapJSON(raw)
 			if err != nil {
 				return nil, fmt.Errorf("invalid numeric gap alarm policy: %w", err)
 			}
+			if hasCompound && policy.Enabled {
+				return nil, fmt.Errorf("compound rules inherit leaf gap alarms and cannot enable gap_alarm directly")
+			}
 			rule.GapAlarm = policy
 		}
 		if raw, supplied := fields["counter_rate"]; supplied {
+			if hasEnum || hasCompound {
+				return nil, fmt.Errorf("counter_rate cannot be combined with enum_state or compound")
+			}
 			policy, err := parseMetricCounterRate(raw)
 			if err != nil || rule.FireThreshold < 0 || rule.ClearThreshold < 0 {
 				return nil, fmt.Errorf("invalid explicit monotonic counter rate policy or negative rate thresholds")
@@ -106,8 +129,8 @@ func parseMetricConditions(text, template string) ([]MetricConditionRule, error)
 			rule.CounterRate = policy
 		}
 		if raw, supplied := fields["rate_of_change"]; supplied {
-			if rule.CounterRate != nil {
-				return nil, fmt.Errorf("rate_of_change cannot be combined with counter_rate on the same rule")
+			if rule.CounterRate != nil || hasEnum || hasCompound {
+				return nil, fmt.Errorf("rate_of_change cannot be combined with counter_rate, enum_state, or compound")
 			}
 			policy, err := parseMetricRateOfChange(raw)
 			if err != nil {
@@ -118,10 +141,27 @@ func parseMetricConditions(text, template string) ([]MetricConditionRule, error)
 			}
 			rule.RateOfChange = policy
 		}
+		if raw, supplied := fields["enum_state"]; supplied {
+			policy, err := parseMetricEnumState(raw)
+			if err != nil {
+				return nil, err
+			}
+			rule.EnumState = policy
+		}
+		if raw, supplied := fields["compound"]; supplied {
+			policy, err := parseMetricCompound(raw)
+			if err != nil {
+				return nil, err
+			}
+			rule.Compound = policy
+		}
 		seen[rule.Key] = true
 		rules = append(rules, rule)
 	}
 	sort.Slice(rules, func(i, j int) bool { return rules[i].Key < rules[j].Key })
+	if err := validateCompoundDependencies(rules); err != nil {
+		return nil, err
+	}
 	if len(Marshal(rules)) > 16000 {
 		return nil, fmt.Errorf("invalid canonical condition definition size; maximum 16000 bytes")
 	}
@@ -309,11 +349,17 @@ type conditionPoint struct {
 	rawValue     float64
 	identity     string
 	uncertain    string
+	enumToken    string
+	enumState    string
+	compound     Object
 	counterRate  *metricCounterRateEvidence
 	rateOfChange *metricRateOfChangeEvidence
 }
 
 func conditionPoints(batch TelegrafBatch, rule MetricConditionRule) ([]conditionPoint, error) {
+	if rule.Compound != nil {
+		return nil, nil
+	}
 	points := []conditionPoint{}
 	for _, metric := range batch.Metrics {
 		if metric.Name != rule.Measurement {
@@ -327,7 +373,11 @@ func conditionPoints(batch TelegrafBatch, rule MetricConditionRule) ([]condition
 		if err != nil {
 			return nil, err
 		}
-		if !numeric && rule.CounterRate == nil {
+		var enumTok string
+		var enumOK bool
+		if rule.EnumState != nil {
+			enumTok, enumOK = metricEnumToken(raw, numeric, value)
+		} else if !numeric && rule.CounterRate == nil {
 			continue
 		}
 		tags := map[string]string{}
@@ -345,6 +395,18 @@ func conditionPoints(batch TelegrafBatch, rule MetricConditionRule) ([]condition
 		}
 		point := conditionPoint{at: time.Unix(0, metric.Timestamp).UTC(), value: value, rawValue: value}
 		point.identity = HashToken(string(Marshal(Object{"sampled_at": Stamp(point.at), "value": value, "tags": tags, "measurement": metric.Name, "field": rule.Field})))
+		if rule.EnumState != nil {
+			point.value = 0
+			point.enumToken = enumTok
+			point.identity = HashToken(string(Marshal(Object{"sampled_at": Stamp(point.at), "enum_token": enumTok, "tags": tags, "measurement": metric.Name, "field": rule.Field})))
+			if !enumOK {
+				point.uncertain = "invalid_enum_value"
+			} else if mapped, mappedOK := rule.EnumState.ValueMap[enumTok]; mappedOK {
+				point.enumState = mapped
+			} else {
+				point.uncertain = "enum_unmapped"
+			}
+		}
 		if rule.RateOfChange != nil {
 			point.value = 0 // No rate exists until a second fresh ordered sample arrives.
 			point.rateOfChange = &metricRateOfChangeEvidence{
@@ -391,6 +453,13 @@ func (t *Tx) fireMetricCondition(ctx context.Context, source, asset, policy Obje
 	}
 	if point.rateOfChange != nil {
 		metricState(alert["evidence"])["rate_of_change"] = *point.rateOfChange
+	}
+	if point.enumToken != "" {
+		metricState(alert["evidence"])["enum_token"] = point.enumToken
+		metricState(alert["evidence"])["enum_state"] = point.enumState
+	}
+	if point.compound != nil {
+		metricState(alert["evidence"])["compound"] = point.compound
 	}
 	policies, err := t.All(ctx, "policies")
 	if err != nil {
@@ -446,6 +515,13 @@ func (t *Tx) recoverMetricCondition(ctx context.Context, state Object, policy Ob
 	if point.rateOfChange != nil {
 		alert["recovery_evidence"].(Object)["rate_of_change"] = *point.rateOfChange
 	}
+	if point.enumToken != "" {
+		alert["recovery_evidence"].(Object)["enum_token"] = point.enumToken
+		alert["recovery_evidence"].(Object)["enum_state"] = point.enumState
+	}
+	if point.compound != nil {
+		alert["recovery_evidence"].(Object)["compound"] = point.compound
+	}
 	timeline, _ := alert["timeline"].([]any)
 	alert["timeline"] = append(timeline, Object{"action": "Numeric clear observed for the approved recovery window", "author": "metric-detector", "at": Stamp(t.now), "audience": "operational", "evidence": fmt.Sprintf("%g %s sampled at %s", point.value, rule.Unit, Stamp(point.at))})
 	if err := t.Put(ctx, "alerts", alert, Num(alert, "version")); err != nil {
@@ -487,7 +563,12 @@ func (t *Tx) evaluateMetricConditions(ctx context.Context, source Object, batch 
 		states = Object{}
 	}
 	changed := false
+	byKey := make(map[string]MetricConditionRule, len(rules))
 	for _, rule := range rules {
+		byKey[rule.Key] = rule
+		if rule.Compound != nil {
+			continue
+		}
 		points, err := conditionPoints(batch, rule)
 		if err != nil {
 			return false, err
@@ -514,6 +595,27 @@ func (t *Tx) evaluateMetricConditions(ctx context.Context, source Object, batch 
 		if len(state) > 0 {
 			states[rule.Key] = state
 		}
+	}
+	for _, rule := range rules {
+		if rule.Compound == nil {
+			continue
+		}
+		_, compChanged, err := advanceCompoundMetricCondition(rule, byKey, states, approvedAt, t.now, metricConditionEffects{
+			accept: func(point conditionPoint) error { return nil },
+			reject: func(point conditionPoint, reason string) error {
+				return t.Audit(ctx, "metric-detector", "condition.evidence_rejected", Str(source, "id"), Object{"policy_hash": Str(policy, "definition_hash"), "rule_key": rule.Key, "sample_hash": point.identity, "sampled_at": Stamp(point.at), "reason": reason})
+			},
+			fire: func(point conditionPoint) error {
+				return t.fireMetricCondition(ctx, source, asset, policy, rule, metricState(states[rule.Key]), point)
+			},
+			clear: func(point conditionPoint) error {
+				return t.recoverMetricCondition(ctx, metricState(states[rule.Key]), policy, rule, point)
+			},
+		})
+		if err != nil {
+			return false, err
+		}
+		changed = changed || compChanged
 	}
 	source["condition_states"] = states
 	next, enabled, gapChanged, err := t.evaluateMetricCoverage(ctx, source, asset)
@@ -629,6 +731,12 @@ func (s *Server) metricConditionContext(w http.ResponseWriter, r *http.Request) 
 			}
 			if rule.RateOfChange != nil {
 				item["rate_of_change"] = metricRateOfChangeEvidenceView(state)
+			}
+			if rule.EnumState != nil {
+				item["enum_state"] = Object{"token": Str(state, "last_enum_token"), "state": Str(state, "last_enum_state")}
+			}
+			if rule.Compound != nil {
+				item["compound"] = state["compound_evidence"]
 			}
 			if id := Str(state, "alert_id"); id != "" {
 				alert, err := t.Get(ctx, "alerts", id)

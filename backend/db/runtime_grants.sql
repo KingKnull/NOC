@@ -107,3 +107,6 @@ GRANT EXECUTE ON FUNCTION paging_clock_ns(text) TO NOC_RUNTIME_ROLE;
 
 -- ADR-057: private immutable scheduling classifiers; never LEAKPROOF.
 GRANT EXECUTE ON FUNCTION log_work_clock_047(text),log_work_ready_047(jsonb) TO NOC_RUNTIME_ROLE;
+
+GRANT EXECUTE ON FUNCTION network_ready_workspaces_048(integer) TO NOC_RUNTIME_ROLE;
+REVOKE ALL ON FUNCTION fence_network_job_048() FROM NOC_RUNTIME_ROLE;

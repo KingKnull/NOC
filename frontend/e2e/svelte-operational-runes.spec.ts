@@ -51,10 +51,21 @@ test("asset runes keep filtering reactive and follow bounded relationship cursor
     cursors.push(params.get("cursor") || "");
     return route.fulfill({ json: relationshipPage("one", params.has("cursor") ? "" : "next-link", params.has("cursor") ? "Fixture second service page" : "Fixture first service page") });
   });
+  const searches: string[] = [];
+  await page.route("**/api/v1/workspaces/core/assets?*", route => {
+    const query = new URL(route.request().url()).searchParams.get("q") || "";
+    searches.push(query);
+    return route.fulfill({ json: { items: rows("assets").filter(row => row.name.includes(query)), next_cursor: "" } });
+  });
   await page.goto("/?view=assets");
-  await page.getByRole("textbox", { name: "Search assets" }).fill("two");
+  await page.getByRole("searchbox", { name: "Search assets on the server", exact: true }).fill("two");
+  await page.getByRole("button", { name: "Search all permitted records", exact: true }).click();
   await expect(page.getByRole("row").filter({ hasText: "Fixture assets one" })).toHaveCount(0);
-  await page.getByRole("textbox", { name: "Search assets" }).fill("");
+  await expect(page.getByRole("row").filter({ hasText: "Fixture assets two" })).toBeVisible();
+  await page.getByRole("searchbox", { name: "Search assets on the server", exact: true }).fill("");
+  await page.getByRole("button", { name: "Search all permitted records", exact: true }).click();
+  await expect(page.getByRole("row").filter({ hasText: "Fixture assets one" })).toBeVisible();
+  expect(searches).toContain("two");
   await selectRecord(page, "assets", "one");
   const detail = page.getByRole("complementary", { name: "Asset relationships" });
   await expect(detail.getByText("Fixture first service page", { exact: true })).toBeVisible();

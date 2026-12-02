@@ -9,7 +9,7 @@
 
   let { membership }: Props = $props();
 
-  type ReportKind = "incidents" | "outcomes" | "acknowledgements" | "coverage" | "sla";
+  type ReportKind = "incidents" | "outcomes" | "acknowledgements" | "coverage" | "sla" | "mttd" | "noise" | "paging";
   let kind = $state<ReportKind>("incidents");
   let site = $state("");
   const defaultFrom = new Date(Date.now() - 7 * 86400_000).toISOString().slice(0, 19) + "Z";
@@ -63,6 +63,9 @@
         <option value="acknowledgements">Human alert acknowledgement latency</option>
         <option value="coverage">Monitoring check coverage snapshot</option>
         <option value="sla">Service SLA compliance cohort</option>
+        <option value="mttd">Mean time to detect (MTTD cohort)</option>
+        <option value="noise">Alert noise &amp; dedup effectiveness</option>
+        <option value="paging">Paging delivery &amp; engagement</option>
       </select>
     </label>
     {#if kind !== "coverage"}
@@ -89,6 +92,15 @@
       {:else if kind === "sla"}
         <article class="kpi"><span>Compliant / Breached</span><strong>{String(stats.compliant_services ?? 0)} / {String(stats.breached_services ?? 0)}</strong><small>Active SLOs: {String(stats.with_active_slo ?? 0)} · Unmeasured: {String(stats.insufficient_evidence_services ?? 0)}</small></article>
         <article class="kpi"><span>Mean availability</span><strong>{typeof stats.mean_measured_availability_pct === "number" ? `${stats.mean_measured_availability_pct.toFixed(2)}%` : "Insufficient evidence"}</strong><small>As of {formatTime(String(report.as_of || ""))}</small></article>
+      {:else if kind === "mttd"}
+        <article class="kpi"><span>Detection samples</span><strong>{String(stats.detection_samples ?? 0)} / {String(stats.cohort_alerts ?? 0)}</strong><small>Missing obs: {String(stats.missing_observation ?? 0)} · Source clocks: {String(stats.source_event_clocks ?? 0)}</small></article>
+        <article class="kpi"><span>Mean / Max MTTD</span><strong>{stats.mean_detection_seconds !== undefined && stats.mean_detection_seconds !== null ? formatDurationSeconds(stats.mean_detection_seconds) : "Unmeasured"}</strong><small>Max: {stats.max_detection_seconds !== undefined && stats.max_detection_seconds !== null ? formatDurationSeconds(stats.max_detection_seconds) : "—"}</small></article>
+      {:else if kind === "noise"}
+        <article class="kpi"><span>Actionable vs Noise</span><strong>{typeof stats.actionable_rate_pct === "number" ? `${stats.actionable_rate_pct.toFixed(1)}%` : "Unmeasured"}</strong><small>Actionable: {String(stats.actionable_alerts ?? 0)} · Suppressed: {String(stats.maintenance_suppressed ?? 0)} · Retired: {String(stats.retired_alerts ?? 0)}</small></article>
+        <article class="kpi"><span>Dedup reduction</span><strong>{typeof stats.dedup_reduction_pct === "number" ? `${stats.dedup_reduction_pct.toFixed(1)}%` : "Unmeasured"}</strong><small>{String(stats.coalesced_events ?? 0)} coalesced across {String(stats.total_receipts ?? 0)} receipts</small></article>
+      {:else if kind === "paging"}
+        <article class="kpi"><span>Confirmed delivery</span><strong>{typeof stats.delivery_confirmed_pct === "number" ? `${stats.delivery_confirmed_pct.toFixed(1)}%` : "Unmeasured"}</strong><small>Delivered: {String(stats.delivered_callback_count ?? 0)} · Gateway accepted: {String(stats.gateway_accepted_count ?? 0)} · Retry/DL: {String(Number(stats.retry_count ?? 0) + Number(stats.dead_letter_count ?? 0))}</small></article>
+        <article class="kpi"><span>Responder engagement</span><strong>{typeof stats.responder_engagement_pct === "number" ? `${stats.responder_engagement_pct.toFixed(1)}%` : "Unmeasured"}</strong><small>Human acks: {String(stats.human_acknowledged_count ?? 0)} of {String(stats.cohort_notifications ?? 0)}</small></article>
       {:else}
         <article class="kpi"><span>Cohort incidents</span><strong>{String(stats.cohort_incidents ?? items.length)}</strong><small>Restoration samples: {String(stats.restoration_samples ?? 0)}</small></article>
         <article class="kpi"><span>Mean recorded restoration</span><strong>{formatDurationSeconds(stats.mean_recorded_restoration_seconds)}</strong><small>Missing/invalid stayed excluded from mean</small></article>
@@ -103,8 +115,8 @@
             <tr>
               <td><strong>{label(row.summary || row.name || row.asset_name || row.id)}</strong><small>{label(row.id || row.occurrence_id)}</small></td>
               <td>{label(row.site)} · {label(row.kind || row.state)}</td>
-              <td><span class="state">{label(row.compliance_status || row.measurement_status || row.status || row.state)}</span></td>
-              <td>{row.measured_availability_pct !== undefined && row.measured_availability_pct !== null ? `${Number(row.measured_availability_pct).toFixed(2)}% (unknown ${formatDurationSeconds(row.unknown_seconds)})` : row.recorded_restoration_seconds !== undefined && row.recorded_restoration_seconds !== null ? formatDurationSeconds(row.recorded_restoration_seconds) : row.ack_seconds ? `${row.ack_seconds}s` : formatTime(String(row.detected_at || row.created_at || row.last_seen || ""))}</td>
+              <td><span class="state">{label(row.compliance_status || row.noise_classification || row.measurement_status || row.status || row.state)}</span></td>
+              <td>{row.measured_availability_pct !== undefined && row.measured_availability_pct !== null ? `${Number(row.measured_availability_pct).toFixed(2)}% (unknown ${formatDurationSeconds(row.unknown_seconds)})` : row.recorded_detection_seconds !== undefined && row.recorded_detection_seconds !== null ? `${row.recorded_detection_seconds}s lag` : row.recorded_restoration_seconds !== undefined && row.recorded_restoration_seconds !== null ? formatDurationSeconds(row.recorded_restoration_seconds) : row.ack_seconds ? `${row.ack_seconds}s` : row.delivery_state ? `${row.delivery_state} (${row.ack_state || "unacked"})` : formatTime(String(row.detected_at || row.created_at || row.last_seen || ""))}</td>
             </tr>
           {/each}
         </tbody></table>

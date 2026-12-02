@@ -1,0 +1,1610 @@
+{
+  "schema_version": 1,
+  "audit_id": "AUD-REPO-20261202",
+  "date": "2026-12-02",
+  "created_utc": "2026-12-02T19:48:21.768157+00:00",
+  "scope": "Repository-wide source inventory, targeted cross-subsystem inspection, isolated local checks and diagnostic probes; not an exhaustive line-by-line review or production qualification.",
+  "baseline": {
+    "commit": "cfccf3a5ea636a7940deb88d847a08f3cbf13075",
+    "captured_utc": "2026-12-02T19:02:19.424799+00:00",
+    "file_count": 8241,
+    "bytes": 54957884,
+    "changed_during_copy": [],
+    "dirty_status": [
+      " M backend/internal/platform/reports.go",
+      " M backend/internal/platform/reports_test.go",
+      " M backend/internal/platform/server.go",
+      " M backend/internal/platform/service_slos.go",
+      " M backend/internal/platform/service_slos_test.go",
+      " M backend/internal/platform/snmp_execution_test.go",
+      " M backend/internal/platform/snmp_workflow.go",
+      " M backend/internal/platform/snmp_workflow_test.go",
+      " M frontend/e2e/svelte-command.spec.ts",
+      " M frontend/e2e/svelte-console.spec.ts",
+      " M frontend/e2e/svelte-migration.spec.ts",
+      "?? backend/internal/platform/correlation.go",
+      "?? backend/internal/platform/correlation_test.go",
+      "?? backend/internal/platform/maintenance_impact.go",
+      "?? backend/internal/platform/maintenance_impact_test.go",
+      "?? backend/internal/platform/snmp_credentials.go",
+      "?? backend/internal/platform/snmp_credentials_file_linux.go",
+      "?? backend/internal/platform/snmp_credentials_file_other.go",
+      "?? backend/internal/platform/snmp_credentials_test.go",
+      "?? docs/decisions/ANIE_SNMP_CREDENTIAL_GRANTS.md",
+      "?? docs/plans/REPOSITORY-HARD-AUDIT-2026-12-02.md"
+    ]
+  },
+  "recheck": {
+    "commit": "7f1074765342a175046a99588cfc57d828a0f8a4",
+    "captured_utc": "2026-12-02T19:44:39.681819+00:00",
+    "changed_since_snapshot": [
+      "api/openapi.json",
+      "backend/internal/platform/config.go",
+      "backend/internal/platform/correlation_test.go",
+      "backend/internal/platform/metric_condition_backtest.go",
+      "backend/internal/platform/metric_condition_engine.go",
+      "backend/internal/platform/metric_conditions.go",
+      "backend/internal/platform/metric_counter_rate.go",
+      "backend/internal/platform/reports.go",
+      "backend/internal/platform/snmp_credentials_test.go",
+      "backend/internal/platform/snmp_workflow.go",
+      "docs/ARCHITECTURE_DECISIONS.md",
+      "docs/BUILD_STATUS.md",
+      "docs/ENTERPRISE_FEATURE_GAP_REGISTER.md",
+      "docs/NETWORK_DISCOVERY.md",
+      "docs/PROJECT-STATUS.md",
+      "docs/PROJECT_GAP_AUDIT.md",
+      "docs/TECH_STACK.md",
+      "docs/feature-register/catalogue.json",
+      "docs/feature-register/enterprise-feature-gap-register.v1.csv",
+      "docs/feature-register/enterprise-feature-gap-register.v1.json",
+      "docs/operations/SNMP_CONFIGURATION.md",
+      "docs/plans/NETWORK-INTELLIGENCE-ENGINE.md",
+      "docs/reports/ANIE_SNMP_TRANSPORT.md",
+      "docs/reports/NETWORK_ENGINE_AUDIT.md",
+      "frontend/e2e/svelte-console.spec.ts",
+      "frontend/e2e/svelte-migration.spec.ts",
+      "frontend/src-svelte/ChangeWorkspace.svelte",
+      "frontend/src-svelte/IncidentWorkspace.svelte",
+      "frontend/src-svelte/MaturityWorkspace.svelte",
+      "frontend/src-svelte/OperationsWorkspace.svelte",
+      "frontend/src-svelte/ReportsWorkspace.svelte",
+      "frontend/src-svelte/ServiceSLOPanel.svelte",
+      "frontend/src-svelte/SnmpDiscoveryWorkspace.svelte",
+      "frontend/tests/svelte-console.test.mjs",
+      "scripts/generate-openapi.py",
+      "scripts/snmp_openapi.py",
+      "task.md",
+      "tests/integration/test_api_contract.py"
+    ]
+  },
+  "toolchains": {
+    "backend_go": "go1.26.10 linux/amd64",
+    "agent_go": "go1.27.4 linux/amd64",
+    "node": "v24.16.0",
+    "browser": "Google Chrome 157.0.8103.78; unpinned fallback",
+    "pinned_browser_available": false
+  },
+  "checks": [
+    {
+      "id": "aether-foundation-tests",
+      "command": [
+        "/home/maverick/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.4.linux-amd64/bin/go",
+        "test",
+        "-json",
+        "-count=1",
+        "-p=2",
+        "-timeout=4m",
+        "./internal/aether/..."
+      ],
+      "cwd": "aether-agent",
+      "exit_code": 0,
+      "timed_out": false,
+      "seconds": 24.916,
+      "log": "aether-foundation-tests.log",
+      "sha256": "0e9500c17794e33f68a46033e2c9c76844d4bf9656f732da1c324053ecfc2b16",
+      "bytes": 76565
+    },
+    {
+      "id": "aether-source-integrity",
+      "command": [
+        "python3",
+        "scripts/aether/source_inventory.py"
+      ],
+      "cwd": "aether-agent",
+      "exit_code": 1,
+      "timed_out": false,
+      "seconds": 1.166,
+      "log": "aether-source-integrity.log",
+      "sha256": "80b04f2f58325c20e0571c68a93b9dad62f53656fd093d6ac7bf6c2bbd9f6cfd",
+      "bytes": 698
+    },
+    {
+      "id": "backend-build-local-cache",
+      "command": [
+        "/home/maverick/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.26.10.linux-amd64/bin/go",
+        "build",
+        "./..."
+      ],
+      "cwd": "backend",
+      "exit_code": 0,
+      "timed_out": false,
+      "seconds": 2.118,
+      "log": "backend-build-local-cache.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "id": "backend-build",
+      "command": [
+        "/home/maverick/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.26.10.linux-amd64/bin/go",
+        "build",
+        "./..."
+      ],
+      "cwd": "backend",
+      "exit_code": 1,
+      "timed_out": false,
+      "seconds": 0.064,
+      "log": "backend-build.log",
+      "sha256": "5d4b71c131828b04f922a64983ab29933acd70689abb7a017f96d5f64eae7f5a",
+      "bytes": 144
+    },
+    {
+      "id": "backend-mod-integrity-local-cache",
+      "command": [
+        "/home/maverick/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.26.10.linux-amd64/bin/go",
+        "mod",
+        "verify"
+      ],
+      "cwd": "backend",
+      "exit_code": 0,
+      "timed_out": false,
+      "seconds": 0.615,
+      "log": "backend-mod-integrity-local-cache.log",
+      "sha256": "b4537ed75f533f993f371954de47e42a793b8e5b0587577de7e27fb3e50696bd",
+      "bytes": 21
+    },
+    {
+      "id": "backend-mod-integrity",
+      "command": [
+        "/home/maverick/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.26.10.linux-amd64/bin/go",
+        "mod",
+        "verify"
+      ],
+      "cwd": "backend",
+      "exit_code": 0,
+      "timed_out": false,
+      "seconds": 0.715,
+      "log": "backend-mod-integrity.log",
+      "sha256": "b4537ed75f533f993f371954de47e42a793b8e5b0587577de7e27fb3e50696bd",
+      "bytes": 21
+    },
+    {
+      "id": "backend-tests-local-cache",
+      "command": [
+        "/home/maverick/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.26.10.linux-amd64/bin/go",
+        "test",
+        "-json",
+        "-count=1",
+        "-p=2",
+        "-timeout=12m",
+        "./..."
+      ],
+      "cwd": "backend",
+      "exit_code": 1,
+      "timed_out": false,
+      "seconds": 49.914,
+      "log": "backend-tests-local-cache.log",
+      "sha256": "314c773c2d8d8c37b315923c4a0cc3c212a26b5076be7ff6e4a7f5f138ff8260",
+      "bytes": 1569970
+    },
+    {
+      "id": "backend-tests-loopback",
+      "command": [
+        "/home/maverick/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.26.10.linux-amd64/bin/go",
+        "test",
+        "-json",
+        "-count=1",
+        "-p=2",
+        "-timeout=12m",
+        "./..."
+      ],
+      "cwd": "backend",
+      "exit_code": 1,
+      "timed_out": false,
+      "seconds": 149.339,
+      "log": "backend-tests-loopback.log",
+      "sha256": "1158e0ea3987fa38d843063f4dd74df63745114a9c25bc553211dd2185b77841",
+      "bytes": 3292812,
+      "test_events": {
+        "pass": 3239,
+        "fail": 1,
+        "skip": 133
+      },
+      "failed_tests": [
+        "TestIncidentRootCauseDeterministicRankingAndSuppressions"
+      ],
+      "package_results": [
+        {
+          "package": "noc.local/platform/cmd/noc-api",
+          "action": "skip"
+        },
+        {
+          "package": "noc.local/platform/cmd/noc-log-archive",
+          "action": "skip"
+        },
+        {
+          "package": "noc.local/platform/cmd/noc-log-collector",
+          "action": "skip"
+        },
+        {
+          "package": "noc.local/platform/cmd/aether-sentinel",
+          "action": "pass"
+        },
+        {
+          "package": "noc.local/platform/cmd/noc-log-evidence-verify",
+          "action": "pass"
+        },
+        {
+          "package": "noc.local/platform/cmd/noc-osquery-agent",
+          "action": "pass"
+        },
+        {
+          "package": "noc.local/platform/cmd/noc-neighbor-capture",
+          "action": "pass"
+        },
+        {
+          "package": "noc.local/platform/cmd/noc-wal-decode",
+          "action": "pass"
+        },
+        {
+          "package": "noc.local/platform/cmd/noc-worker",
+          "action": "skip"
+        },
+        {
+          "package": "noc.local/platform/cmd/noc-zeek-sensor",
+          "action": "pass"
+        },
+        {
+          "package": "noc.local/platform/cmd/nocctl",
+          "action": "pass"
+        },
+        {
+          "package": "noc.local/platform/db",
+          "action": "skip"
+        },
+        {
+          "package": "noc.local/platform/internal/agentproof",
+          "action": "pass"
+        },
+        {
+          "package": "noc.local/platform/internal/bundle",
+          "action": "pass"
+        },
+        {
+          "package": "noc.local/platform/internal/collectorauth",
+          "action": "pass"
+        },
+        {
+          "package": "noc.local/platform/internal/collectorwal",
+          "action": "pass"
+        },
+        {
+          "package": "noc.local/platform/internal/dbschema",
+          "action": "pass"
+        },
+        {
+          "package": "noc.local/platform/internal/diagnostics",
+          "action": "pass"
+        },
+        {
+          "package": "noc.local/platform/internal/endpoint",
+          "action": "pass"
+        },
+        {
+          "package": "noc.local/platform/internal/discovery",
+          "action": "pass"
+        },
+        {
+          "package": "noc.local/platform/internal/localexec",
+          "action": "skip"
+        },
+        {
+          "package": "noc.local/platform/internal/evidence",
+          "action": "pass"
+        },
+        {
+          "package": "noc.local/platform/internal/logintel",
+          "action": "pass"
+        },
+        {
+          "package": "noc.local/platform/internal/neighborcapture",
+          "action": "pass"
+        },
+        {
+          "package": "noc.local/platform/internal/neighbordelivery",
+          "action": "pass"
+        },
+        {
+          "package": "noc.local/platform/internal/networkintel",
+          "action": "pass"
+        },
+        {
+          "package": "noc.local/platform/internal/oncall",
+          "action": "pass"
+        },
+        {
+          "package": "noc.local/platform/internal/osquery",
+          "action": "pass"
+        },
+        {
+          "package": "noc.local/platform/internal/logcollector",
+          "action": "pass"
+        },
+        {
+          "package": "noc.local/platform/internal/recovery",
+          "action": "pass"
+        },
+        {
+          "package": "noc.local/platform/internal/sentinel",
+          "action": "pass"
+        },
+        {
+          "package": "noc.local/platform/internal/sentinelcontrol",
+          "action": "pass"
+        },
+        {
+          "package": "noc.local/platform/internal/sentinelrecords",
+          "action": "pass"
+        },
+        {
+          "package": "noc.local/platform/internal/snmp",
+          "action": "pass"
+        },
+        {
+          "package": "noc.local/platform/internal/spoolpublish",
+          "action": "pass"
+        },
+        {
+          "package": "noc.local/platform/internal/spoolslot",
+          "action": "skip"
+        },
+        {
+          "package": "noc.local/platform/internal/topology",
+          "action": "pass"
+        },
+        {
+          "package": "noc.local/platform/internal/zeekintel",
+          "action": "pass"
+        },
+        {
+          "package": "noc.local/platform/internal/platform",
+          "action": "fail"
+        }
+      ]
+    },
+    {
+      "id": "backend-tests",
+      "command": [
+        "/home/maverick/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.26.10.linux-amd64/bin/go",
+        "test",
+        "-json",
+        "-count=1",
+        "-p=2",
+        "-timeout=12m",
+        "./..."
+      ],
+      "cwd": "backend",
+      "exit_code": 1,
+      "timed_out": false,
+      "seconds": 0.114,
+      "log": "backend-tests.log",
+      "sha256": "f6274404e3c55e7a93698b9a537260219e928e26b045de114d9c767f1a4aa339",
+      "bytes": 636,
+      "test_events": {
+        "pass": 0,
+        "fail": 0,
+        "skip": 0
+      },
+      "failed_tests": [],
+      "package_results": [
+        {
+          "package": "./...",
+          "action": "fail"
+        }
+      ]
+    },
+    {
+      "id": "backend-vet-local-cache",
+      "command": [
+        "/home/maverick/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.26.10.linux-amd64/bin/go",
+        "vet",
+        "./..."
+      ],
+      "cwd": "backend",
+      "exit_code": 0,
+      "timed_out": false,
+      "seconds": 17.9,
+      "log": "backend-vet-local-cache.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "id": "backend-vet",
+      "command": [
+        "/home/maverick/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.26.10.linux-amd64/bin/go",
+        "vet",
+        "./..."
+      ],
+      "cwd": "backend",
+      "exit_code": 1,
+      "timed_out": false,
+      "seconds": 0.114,
+      "log": "backend-vet.log",
+      "sha256": "5d4b71c131828b04f922a64983ab29933acd70689abb7a017f96d5f64eae7f5a",
+      "bytes": 144
+    },
+    {
+      "id": "catalogue-consistency",
+      "command": [
+        "python3",
+        "scripts/generate-feature-register.py",
+        "--check"
+      ],
+      "cwd": ".",
+      "exit_code": 0,
+      "timed_out": false,
+      "seconds": 0.064,
+      "log": "catalogue-consistency.log",
+      "sha256": "cade4d588449106c9e6077769350025bd2e4450da98c2cf056426f2b44cb58bd",
+      "bytes": 596
+    },
+    {
+      "id": "current-api-contract",
+      "command": [
+        "python3",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "tests/integration",
+        "-p",
+        "test_api_contract.py",
+        "-v"
+      ],
+      "cwd": ".",
+      "exit_code": 0,
+      "timed_out": false,
+      "seconds": 0.266,
+      "log": "current-api-contract.log",
+      "sha256": "c2f504e9363a8fd1097c967c7e8b00be990169067ebf5a25830a4a4b0c95ebac",
+      "bytes": 5017
+    },
+    {
+      "id": "current-snmp-rootcause",
+      "command": [
+        "/home/maverick/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.26.10.linux-amd64/bin/go",
+        "test",
+        "-overlay",
+        "/mnt/5fd8cca6-5445-4736-8ab8-89110437bce8/Docx/NOC/artifacts/verification/repository-hard-audit-20261202/snmp-recheck-overlay.json",
+        "./internal/platform",
+        "-run",
+        "^(TestAuditSNMPEntrypointKeepsExclusiveFileSource|TestIncidentRootCauseDeterministicRankingAndSuppressions)$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "backend",
+      "exit_code": 0,
+      "timed_out": false,
+      "seconds": 22.766,
+      "log": "current-snmp-rootcause.log",
+      "sha256": "690fedef5fe7d77e06ce2266ad2dc9e191241526f6ce1c0b3fa45fe96e3a141b",
+      "bytes": 320
+    },
+    {
+      "id": "dependency-tree",
+      "command": [
+        "npm",
+        "--prefix",
+        "frontend",
+        "ls",
+        "--all",
+        "--json"
+      ],
+      "cwd": ".",
+      "exit_code": 0,
+      "timed_out": false,
+      "seconds": 0.365,
+      "log": "dependency-tree.log",
+      "sha256": "b989b1dd2d04edd1544f48c08c5651036eb2a271f05a7083f21be517585d6791",
+      "bytes": 14790
+    },
+    {
+      "id": "frontend-browser-system-chrome-shorttmp",
+      "command": [
+        "npm",
+        "--prefix",
+        "frontend",
+        "run",
+        "e2e",
+        "--",
+        "--workers=2",
+        "--reporter=json"
+      ],
+      "cwd": ".",
+      "exit_code": 1,
+      "timed_out": false,
+      "seconds": 93.782,
+      "log": "frontend-browser-system-chrome-shorttmp.log",
+      "sha256": "3a95037386df280b1ab14dc5a604a5e1bc1b274cc7b7f065ba48e2bce8a36ec6",
+      "bytes": 215008
+    },
+    {
+      "id": "frontend-browser-system-chrome",
+      "command": [
+        "npm",
+        "--prefix",
+        "frontend",
+        "run",
+        "e2e",
+        "--",
+        "--workers=2",
+        "--reporter=json"
+      ],
+      "cwd": ".",
+      "exit_code": 1,
+      "timed_out": false,
+      "seconds": 37.493,
+      "log": "frontend-browser-system-chrome.log",
+      "sha256": "bdef179a650e91edf9d5aec856bbf3d0efac5594671edf195eae1cc9de6cde21",
+      "bytes": 3435491
+    },
+    {
+      "id": "frontend-build",
+      "command": [
+        "npm",
+        "--prefix",
+        "frontend",
+        "run",
+        "build"
+      ],
+      "cwd": ".",
+      "exit_code": 0,
+      "timed_out": false,
+      "seconds": 5.974,
+      "log": "frontend-build.log",
+      "sha256": "ba1cc3565596bef1f77b9c406bc97516a1f9a0c87f83c66443471d03bb66cf0f",
+      "bytes": 859
+    },
+    {
+      "id": "frontend-check",
+      "command": [
+        "npm",
+        "--prefix",
+        "frontend",
+        "run",
+        "check"
+      ],
+      "cwd": ".",
+      "exit_code": 0,
+      "timed_out": false,
+      "seconds": 3.971,
+      "log": "frontend-check.log",
+      "sha256": "4823b65e7974f74a9161ff175730d72f0bef22d80818d47a48f4a74c832df833",
+      "bytes": 441
+    },
+    {
+      "id": "frontend-probes-attempt001",
+      "command": [
+        "node",
+        "/mnt/5fd8cca6-5445-4736-8ab8-89110437bce8/Docx/NOC/artifacts/verification/repository-hard-audit-20261202/audit_frontend_probes.mjs"
+      ],
+      "cwd": ".",
+      "exit_code": 1,
+      "timed_out": false,
+      "seconds": 0.265,
+      "log": "frontend-probes.log",
+      "sha256": "6a1ce6c866ea537fb3113fb104145747e066e715dbd63628dc93b135ad6b4579",
+      "bytes": 1965
+    },
+    {
+      "id": "frontend-probes",
+      "command": [
+        "node",
+        "/mnt/5fd8cca6-5445-4736-8ab8-89110437bce8/Docx/NOC/artifacts/verification/repository-hard-audit-20261202/audit_frontend_probes.mjs"
+      ],
+      "cwd": ".",
+      "exit_code": 0,
+      "timed_out": false,
+      "seconds": 0.265,
+      "log": "frontend-probes.log",
+      "sha256": "87344a9ac11b1f1408381affd527e91bd1b0776fabfbe4fe5958fbe40b23235a",
+      "bytes": 1225
+    },
+    {
+      "id": "frontend-tests",
+      "command": [
+        "npm",
+        "--prefix",
+        "frontend",
+        "run",
+        "test"
+      ],
+      "cwd": ".",
+      "exit_code": 0,
+      "timed_out": false,
+      "seconds": 0.465,
+      "log": "frontend-tests.log",
+      "sha256": "0a4d5bd6d1cae50abe998b079cef1ef20059d2712eff07224daa32fe24c078c9",
+      "bytes": 762
+    },
+    {
+      "id": "python-integration",
+      "command": [
+        "python3",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "tests/integration",
+        "-v"
+      ],
+      "cwd": ".",
+      "exit_code": 1,
+      "timed_out": false,
+      "seconds": 28.559,
+      "log": "python-integration.log",
+      "sha256": "d60683209b2c020ab06c144230aae29b75be47756cb9f46acc4357e4784cc344",
+      "bytes": 99295
+    },
+    {
+      "id": "snmp-startup-integration",
+      "command": [
+        "/home/maverick/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.26.10.linux-amd64/bin/go",
+        "test",
+        "-overlay",
+        "/mnt/5fd8cca6-5445-4736-8ab8-89110437bce8/Docx/NOC/artifacts/verification/repository-hard-audit-20261202/snmp-probe-overlay.json",
+        "./internal/platform",
+        "-run",
+        "^TestAuditSNMPFileSurvivesEntrypointSecretLoading$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "backend",
+      "exit_code": 1,
+      "timed_out": false,
+      "seconds": 11.935,
+      "log": "snmp-startup-integration.log",
+      "sha256": "b1513b5519a28b26cbf6799ed47ccecd324da64763197683d3ee8b4e5b251b3b",
+      "bytes": 342
+    },
+    {
+      "id": "snmp-startup-probe-attempt001",
+      "command": [
+        "/home/maverick/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.26.10.linux-amd64/bin/go",
+        "test",
+        "-overlay",
+        "/mnt/5fd8cca6-5445-4736-8ab8-89110437bce8/Docx/NOC/artifacts/verification/repository-hard-audit-20261202/snmp-probe-overlay.json",
+        "./internal/platform",
+        "-run",
+        "^TestAuditSNMPFileSurvivesEntrypointSecretLoading$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "backend",
+      "exit_code": 1,
+      "timed_out": false,
+      "seconds": 11.982,
+      "log": "snmp-startup-probe.log",
+      "sha256": "90e4bab638a9c082ecc20801368277aeccf6c77a367b4f50d9a103e3880407ba",
+      "bytes": 317
+    },
+    {
+      "id": "snmp-startup-probe-host",
+      "command": [
+        "/home/maverick/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.26.10.linux-amd64/bin/go",
+        "test",
+        "-overlay",
+        "/mnt/5fd8cca6-5445-4736-8ab8-89110437bce8/Docx/NOC/artifacts/verification/repository-hard-audit-20261202/snmp-probe-overlay.json",
+        "./internal/platform",
+        "-run",
+        "^TestAuditSNMPFileSurvivesEntrypointSecretLoading$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "backend",
+      "exit_code": 1,
+      "timed_out": false,
+      "seconds": 1.066,
+      "log": "snmp-startup-probe-host.log",
+      "sha256": "90e4bab638a9c082ecc20801368277aeccf6c77a367b4f50d9a103e3880407ba",
+      "bytes": 317
+    },
+    {
+      "id": "snmp-startup-probe",
+      "command": [
+        "/home/maverick/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.26.10.linux-amd64/bin/go",
+        "test",
+        "-overlay",
+        "/mnt/5fd8cca6-5445-4736-8ab8-89110437bce8/Docx/NOC/artifacts/verification/repository-hard-audit-20261202/snmp-probe-overlay.json",
+        "./internal/platform",
+        "-run",
+        "^TestAuditSNMPFileSurvivesEntrypointSecretLoading$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "backend",
+      "exit_code": 1,
+      "timed_out": false,
+      "seconds": 11.836,
+      "log": "snmp-startup-probe.log",
+      "sha256": "90e4bab638a9c082ecc20801368277aeccf6c77a367b4f50d9a103e3880407ba",
+      "bytes": 317
+    },
+    {
+      "id": "telegraf-owned-listener-original",
+      "command": [
+        "python3",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "tests/integration",
+        "-p",
+        "test_local_telegraf_setup.py",
+        "-k",
+        "test_recovery_stops_only_this_projects_owned_listeners",
+        "-v"
+      ],
+      "cwd": "/mnt/5fd8cca6-5445-4736-8ab8-89110437bce8/Docx/NOC",
+      "exit_code": 0,
+      "timed_out": false,
+      "seconds": 0.114,
+      "log": "telegraf-owned-listener-original.log",
+      "sha256": "af9f458547bdfdb05a60f1bf3fd71571d2e269e6886204f6f16cee887baa7588",
+      "bytes": 266
+    },
+    {
+      "id": "topology-focal-probe",
+      "command": [
+        "/home/maverick/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.26.10.linux-amd64/bin/go",
+        "test",
+        "-overlay",
+        "/mnt/5fd8cca6-5445-4736-8ab8-89110437bce8/Docx/NOC/artifacts/verification/repository-hard-audit-20261202/topology-probe-overlay.json",
+        "./internal/platform",
+        "-run",
+        "^TestAuditFocalTopologyMustNotDisappearBehindGlobalGraphLimit$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "backend",
+      "exit_code": 0,
+      "timed_out": false,
+      "seconds": 11.334,
+      "log": "topology-focal-probe.log",
+      "sha256": "44e59ae31ecb8d9b104095c500a28304945f0145e5648ff7bd495fb86e280424",
+      "bytes": 337
+    },
+    {
+      "id": "ui-assets",
+      "command": [
+        "npm",
+        "run",
+        "check:ui-assets"
+      ],
+      "cwd": ".",
+      "exit_code": 0,
+      "timed_out": false,
+      "seconds": 0.164,
+      "log": "ui-assets.log",
+      "sha256": "54f060f8a4fd59b7f2a45930eeeb0027103af42b9c54ff630e5c7ac1099d64f9",
+      "bytes": 172
+    },
+    {
+      "id": "ui-colors",
+      "command": [
+        "npm",
+        "run",
+        "check:ui-colors"
+      ],
+      "cwd": ".",
+      "exit_code": 0,
+      "timed_out": false,
+      "seconds": 0.164,
+      "log": "ui-colors.log",
+      "sha256": "d9b808ed5304350e02ffc47eb7be6ce67d12179e2c56c92eeab8faf4174b4400",
+      "bytes": 178
+    }
+  ],
+  "backend_full": {
+    "test_events": {
+      "pass": 3239,
+      "skip": 133,
+      "fail": 1
+    },
+    "package_results": {
+      "noc.local/platform/cmd/noc-api": "skip",
+      "noc.local/platform/cmd/noc-log-archive": "skip",
+      "noc.local/platform/cmd/noc-log-collector": "skip",
+      "noc.local/platform/cmd/aether-sentinel": "pass",
+      "noc.local/platform/cmd/noc-log-evidence-verify": "pass",
+      "noc.local/platform/cmd/noc-osquery-agent": "pass",
+      "noc.local/platform/cmd/noc-neighbor-capture": "pass",
+      "noc.local/platform/cmd/noc-wal-decode": "pass",
+      "noc.local/platform/cmd/noc-worker": "skip",
+      "noc.local/platform/cmd/noc-zeek-sensor": "pass",
+      "noc.local/platform/cmd/nocctl": "pass",
+      "noc.local/platform/db": "skip",
+      "noc.local/platform/internal/agentproof": "pass",
+      "noc.local/platform/internal/bundle": "pass",
+      "noc.local/platform/internal/collectorauth": "pass",
+      "noc.local/platform/internal/collectorwal": "pass",
+      "noc.local/platform/internal/dbschema": "pass",
+      "noc.local/platform/internal/diagnostics": "pass",
+      "noc.local/platform/internal/endpoint": "pass",
+      "noc.local/platform/internal/discovery": "pass",
+      "noc.local/platform/internal/localexec": "skip",
+      "noc.local/platform/internal/evidence": "pass",
+      "noc.local/platform/internal/logintel": "pass",
+      "noc.local/platform/internal/neighborcapture": "pass",
+      "noc.local/platform/internal/neighbordelivery": "pass",
+      "noc.local/platform/internal/networkintel": "pass",
+      "noc.local/platform/internal/oncall": "pass",
+      "noc.local/platform/internal/osquery": "pass",
+      "noc.local/platform/internal/logcollector": "pass",
+      "noc.local/platform/internal/recovery": "pass",
+      "noc.local/platform/internal/sentinel": "pass",
+      "noc.local/platform/internal/sentinelcontrol": "pass",
+      "noc.local/platform/internal/sentinelrecords": "pass",
+      "noc.local/platform/internal/snmp": "pass",
+      "noc.local/platform/internal/spoolpublish": "pass",
+      "noc.local/platform/internal/spoolslot": "skip",
+      "noc.local/platform/internal/topology": "pass",
+      "noc.local/platform/internal/zeekintel": "pass",
+      "noc.local/platform/internal/platform": "fail"
+    },
+    "failure_excerpts": [
+      {
+        "test": "TestIncidentRootCauseDeterministicRankingAndSuppressions",
+        "output": "    correlation_test.go:95: expected upstream topology neighbor first with >=100 score, got map[alert_id:d707f7b1-b4d3-4c8b-acdf-64c0c6e0971c asset_id:fe5be434-9334-4fbc-a4dc-aee4c2c05b87 asset_name:TRP-CORE-01 detected_at:2026-12-02T19:23:31Z factors:[availability_outage_signal incident_primary_alert preceded_incident_opening same_site] routing:active score:70 severity:critical signal_kind:availability site:Tripoli DC state:firing summary:Leaf packet loss]\n"
+      },
+      {
+        "test": "TestIncidentRootCauseDeterministicRankingAndSuppressions",
+        "output": "--- FAIL: TestIncidentRootCauseDeterministicRankingAndSuppressions (0.11s)\n"
+      }
+    ]
+  },
+  "agent_foundation": {
+    "test_events": {
+      "pass": 70
+    },
+    "package_results": {
+      "github.com/influxdata/telegraf/internal/aether/state": "pass",
+      "github.com/influxdata/telegraf/internal/aether/supervisor": "pass",
+      "github.com/influxdata/telegraf/internal/aether/telegraf": "pass",
+      "github.com/influxdata/telegraf/internal/aether/transport": "pass"
+    },
+    "failure_excerpts": []
+  },
+  "browser": {
+    "stats": {
+      "startTime": "2026-12-02T19:40:29.188Z",
+      "duration": 93125.613,
+      "expected": 177,
+      "skipped": 0,
+      "unexpected": 3,
+      "flaky": 0
+    },
+    "failures": [
+      {
+        "file": "svelte-console.spec.ts",
+        "line": 36,
+        "title": "maturity destinations use the Svelte workspaces and retain scoped empty state",
+        "status": "unexpected",
+        "error": "\u001b[31mTest timeout of 30000ms exceeded.\u001b[39m"
+      },
+      {
+        "file": "svelte-migration.spec.ts",
+        "line": 19,
+        "title": "login preserves deep links and logout sends CSRF, retaining identity on rejection",
+        "status": "unexpected",
+        "error": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: getByRole('heading', { name: 'Approved operational guidance' })\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" getByRole('heading', { name: 'Approved operational guidance' }) with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for getByRole('heading', { name: 'Approved operational guidance' })\u001b[22m\n"
+      },
+      {
+        "file": "svelte-migration.spec.ts",
+        "line": 72,
+        "title": "retention status and paged holds retain independent response shapes",
+        "status": "unexpected",
+        "error": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: getByText('hold-one', { exact: true })\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" getByText('hold-one', { exact: true }) with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for getByText('hold-one', { exact: true })\u001b[22m\n"
+      }
+    ]
+  },
+  "frontend_probes": {
+    "command": [
+      "node",
+      "/mnt/5fd8cca6-5445-4736-8ab8-89110437bce8/Docx/NOC/artifacts/verification/repository-hard-audit-20261202/audit_frontend_probes.mjs"
+    ],
+    "cwd": ".",
+    "exit_code": 0,
+    "timed_out": false,
+    "seconds": 0.265,
+    "log": "frontend-probes.log",
+    "sha256": "87344a9ac11b1f1408381affd527e91bd1b0776fabfbe4fe5958fbe40b23235a",
+    "bytes": 1225,
+    "tail": "{\n  \"metric_matrix\": {\n    \"input_shape\": \"collectorTelemetry {series:{status,data:{resultType,result}}}\",\n    \"direct_matrix_series\": 1,\n    \"actual_api_envelope_series\": 0\n  },\n  \"null_metric\": {\n    \"input\": \"{values:[[1796238000,null]]}\",\n    \"output\": [\n      {\n        \"id\": \"s-0-Metric\",\n        \"label\": \"Metric\",\n        \"segments\": [\n          [\n            {\n              \"tsMs\": 1796238000000,\n              \"label\": \"19:00:00Z\",\n              \"value\": 0\n            }\n          ]\n        ],\n        \"min\": 0,\n        \"max\": 0,\n        \"latest\": 0,\n        \"pointCount\": 1,\n        \"gapCount\": 0\n      }\n    ]\n  },\n  \"severity_only\": {\n    \"input\": {\n      \"severity_timeline\": [\n        {\n          \"timestamp\": \"2026-12-02T10:00:00Z\",\n          \"severity\": \"critical\",\n          \"count\": 3\n        },\n        {\n          \"timestamp\": \"2026-12-02T10:00:00Z\",\n          \"severity\": \"warning\",\n          \"count\": 5\n        }\n      ]\n    },\n    \"output\": [\n      {\n        \"timestamp\": \"2026-12-02T10:00:00Z\",\n        \"tsMs\": 1796205600000,\n        \"total\": 3,\n        \"severities\": {\n          \"critical\": 3,\n          \"warning\": 5\n        }\n      }\n    ]\n  },\n  \"telemetry_caller_passes_entire_envelope\": true\n}\n"
+  },
+  "missing_agent_fixtures": [
+    {
+      "path": "aether-agent/internal/globpath/testdata/log1.log",
+      "exists_in_live_checkout": true,
+      "tracked": false,
+      "ignored": true,
+      "live_matches_baseline": true
+    },
+    {
+      "path": "aether-agent/internal/globpath/testdata/log2.log",
+      "exists_in_live_checkout": true,
+      "tracked": false,
+      "ignored": true,
+      "live_matches_baseline": true
+    },
+    {
+      "path": "aether-agent/internal/globpath/testdata/log[!.log",
+      "exists_in_live_checkout": true,
+      "tracked": false,
+      "ignored": true,
+      "live_matches_baseline": true
+    },
+    {
+      "path": "aether-agent/plugins/inputs/file/dev/testfiles/grok_a.log",
+      "exists_in_live_checkout": true,
+      "tracked": false,
+      "ignored": true,
+      "live_matches_baseline": true
+    },
+    {
+      "path": "aether-agent/plugins/inputs/file/dev/testfiles/json_a.log",
+      "exists_in_live_checkout": true,
+      "tracked": false,
+      "ignored": true,
+      "live_matches_baseline": true
+    },
+    {
+      "path": "aether-agent/plugins/inputs/filestat/testdata/log1.log",
+      "exists_in_live_checkout": true,
+      "tracked": false,
+      "ignored": true,
+      "live_matches_baseline": true
+    },
+    {
+      "path": "aether-agent/plugins/inputs/filestat/testdata/log2.log",
+      "exists_in_live_checkout": true,
+      "tracked": false,
+      "ignored": true,
+      "live_matches_baseline": true
+    },
+    {
+      "path": "aether-agent/plugins/inputs/intel_baseband/testdata/logfiles/empty.log",
+      "exists_in_live_checkout": true,
+      "tracked": false,
+      "ignored": true,
+      "live_matches_baseline": true
+    },
+    {
+      "path": "aether-agent/plugins/inputs/intel_baseband/testdata/logfiles/example.log",
+      "exists_in_live_checkout": true,
+      "tracked": false,
+      "ignored": true,
+      "live_matches_baseline": true
+    },
+    {
+      "path": "aether-agent/plugins/inputs/tail/testdata/test_multiline.log",
+      "exists_in_live_checkout": true,
+      "tracked": false,
+      "ignored": true,
+      "live_matches_baseline": true
+    },
+    {
+      "path": "aether-agent/plugins/parsers/grok/testdata/test_a.log",
+      "exists_in_live_checkout": true,
+      "tracked": false,
+      "ignored": true,
+      "live_matches_baseline": true
+    },
+    {
+      "path": "aether-agent/plugins/parsers/grok/testdata/test_b.log",
+      "exists_in_live_checkout": true,
+      "tracked": false,
+      "ignored": true,
+      "live_matches_baseline": true
+    },
+    {
+      "path": "aether-agent/plugins/parsers/grok/testdata/test_multiline.log",
+      "exists_in_live_checkout": true,
+      "tracked": false,
+      "ignored": true,
+      "live_matches_baseline": true
+    }
+  ],
+  "inventory": {
+    "source_snapshot": "source-frozen.json",
+    "files": 8241,
+    "backend_modules": [
+      {
+        "path": "backend/internal/agentproof",
+        "production_files": 4,
+        "test_files": 4,
+        "go_lines": 1336
+      },
+      {
+        "path": "backend/internal/bundle",
+        "production_files": 1,
+        "test_files": 1,
+        "go_lines": 301
+      },
+      {
+        "path": "backend/internal/collectorauth",
+        "production_files": 3,
+        "test_files": 2,
+        "go_lines": 811
+      },
+      {
+        "path": "backend/internal/collectorwal",
+        "production_files": 1,
+        "test_files": 1,
+        "go_lines": 169
+      },
+      {
+        "path": "backend/internal/dbschema",
+        "production_files": 1,
+        "test_files": 1,
+        "go_lines": 128
+      },
+      {
+        "path": "backend/internal/diagnostics",
+        "production_files": 1,
+        "test_files": 1,
+        "go_lines": 318
+      },
+      {
+        "path": "backend/internal/discovery",
+        "production_files": 1,
+        "test_files": 1,
+        "go_lines": 574
+      },
+      {
+        "path": "backend/internal/endpoint",
+        "production_files": 1,
+        "test_files": 1,
+        "go_lines": 629
+      },
+      {
+        "path": "backend/internal/evidence",
+        "production_files": 4,
+        "test_files": 3,
+        "go_lines": 2361
+      },
+      {
+        "path": "backend/internal/localexec",
+        "production_files": 1,
+        "test_files": 0,
+        "go_lines": 62
+      },
+      {
+        "path": "backend/internal/logcollector",
+        "production_files": 11,
+        "test_files": 11,
+        "go_lines": 5413
+      },
+      {
+        "path": "backend/internal/logintel",
+        "production_files": 27,
+        "test_files": 19,
+        "go_lines": 12468
+      },
+      {
+        "path": "backend/internal/neighborcapture",
+        "production_files": 8,
+        "test_files": 8,
+        "go_lines": 2684
+      },
+      {
+        "path": "backend/internal/neighbordelivery",
+        "production_files": 3,
+        "test_files": 2,
+        "go_lines": 1762
+      },
+      {
+        "path": "backend/internal/networkintel",
+        "production_files": 1,
+        "test_files": 1,
+        "go_lines": 303
+      },
+      {
+        "path": "backend/internal/oncall",
+        "production_files": 1,
+        "test_files": 1,
+        "go_lines": 513
+      },
+      {
+        "path": "backend/internal/osquery",
+        "production_files": 3,
+        "test_files": 3,
+        "go_lines": 1787
+      },
+      {
+        "path": "backend/internal/platform",
+        "production_files": 171,
+        "test_files": 206,
+        "go_lines": 109735
+      },
+      {
+        "path": "backend/internal/recovery",
+        "production_files": 24,
+        "test_files": 20,
+        "go_lines": 11758
+      },
+      {
+        "path": "backend/internal/sentinel",
+        "production_files": 39,
+        "test_files": 40,
+        "go_lines": 19378
+      },
+      {
+        "path": "backend/internal/sentinelcontrol",
+        "production_files": 4,
+        "test_files": 4,
+        "go_lines": 1187
+      },
+      {
+        "path": "backend/internal/sentinelrecords",
+        "production_files": 2,
+        "test_files": 2,
+        "go_lines": 570
+      },
+      {
+        "path": "backend/internal/snmp",
+        "production_files": 8,
+        "test_files": 7,
+        "go_lines": 4166
+      },
+      {
+        "path": "backend/internal/spoolpublish",
+        "production_files": 2,
+        "test_files": 3,
+        "go_lines": 1251
+      },
+      {
+        "path": "backend/internal/spoolslot",
+        "production_files": 1,
+        "test_files": 0,
+        "go_lines": 70
+      },
+      {
+        "path": "backend/internal/topology",
+        "production_files": 1,
+        "test_files": 1,
+        "go_lines": 356
+      },
+      {
+        "path": "backend/internal/zeekintel",
+        "production_files": 5,
+        "test_files": 4,
+        "go_lines": 2070
+      }
+    ],
+    "openapi": {
+      "paths": 254,
+      "operations": 292,
+      "literal_routes": 208,
+      "missing_literal_routes": [
+        {
+          "method": "POST",
+          "path": "/api/v1/workspaces/{ws}/services/{id}/evaluate-burn-alert",
+          "source": "backend/internal/platform/server.go",
+          "line": 257,
+          "documented": false
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/workspaces/{ws}/maintenance/simulate-impact",
+          "source": "backend/internal/platform/server.go",
+          "line": 258,
+          "documented": false
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/workspaces/{ws}/suppressions",
+          "source": "backend/internal/platform/server.go",
+          "line": 259,
+          "documented": false
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/workspaces/{ws}/incidents/{id}/root-cause",
+          "source": "backend/internal/platform/server.go",
+          "line": 260,
+          "documented": false
+        }
+      ]
+    },
+    "secret_scan": {
+      "method": "three high-signal patterns; candidate locations only; no credential values exported; not a complete secret scan",
+      "candidates": [
+        {
+          "path": "aether-agent/config/testdata/special_types.key",
+          "line": 1,
+          "kind": "private_key_marker",
+          "test_or_example_path": true
+        },
+        {
+          "path": "aether-agent/plugins/outputs/http/http_test.go",
+          "line": 589,
+          "kind": "private_key_marker",
+          "test_or_example_path": true
+        },
+        {
+          "path": "aether-agent/plugins/secretstores/googlecloud/testdata/gdch-missing-ca-cert-path.json",
+          "line": 6,
+          "kind": "private_key_marker",
+          "test_or_example_path": true
+        },
+        {
+          "path": "aether-agent/plugins/secretstores/googlecloud/testdata/gdch.json",
+          "line": 6,
+          "kind": "private_key_marker",
+          "test_or_example_path": true
+        },
+        {
+          "path": "aether-agent/plugins/secretstores/googlecloud/testdata/service-account-key.json",
+          "line": 5,
+          "kind": "private_key_marker",
+          "test_or_example_path": true
+        },
+        {
+          "path": "aether-agent/testutil/pki/cakey.pem",
+          "line": 1,
+          "kind": "private_key_marker",
+          "test_or_example_path": true
+        },
+        {
+          "path": "aether-agent/testutil/pki/client.pem",
+          "line": 19,
+          "kind": "private_key_marker",
+          "test_or_example_path": true
+        },
+        {
+          "path": "aether-agent/testutil/pki/clientenc.pem",
+          "line": 19,
+          "kind": "private_key_marker",
+          "test_or_example_path": true
+        },
+        {
+          "path": "aether-agent/testutil/pki/clientenckey.pem",
+          "line": 1,
+          "kind": "private_key_marker",
+          "test_or_example_path": true
+        },
+        {
+          "path": "aether-agent/testutil/pki/clientkey.pem",
+          "line": 1,
+          "kind": "private_key_marker",
+          "test_or_example_path": true
+        },
+        {
+          "path": "aether-agent/testutil/pki/clientkey.pkcs8.pem",
+          "line": 1,
+          "kind": "private_key_marker",
+          "test_or_example_path": true
+        },
+        {
+          "path": "aether-agent/testutil/pki/server.pem",
+          "line": 19,
+          "kind": "private_key_marker",
+          "test_or_example_path": true
+        },
+        {
+          "path": "aether-agent/testutil/pki/serverkey.pem",
+          "line": 1,
+          "kind": "private_key_marker",
+          "test_or_example_path": true
+        },
+        {
+          "path": "scripts/sentinel-release.py",
+          "line": 339,
+          "kind": "private_key_marker",
+          "test_or_example_path": false
+        }
+      ]
+    },
+    "catalogue": {
+      "feature_rows": 311,
+      "implementation": {
+        "partial": 94,
+        "implemented": 64,
+        "missing": 153
+      },
+      "priority": {
+        "P1": 131,
+        "P0": 121,
+        "P2": 52,
+        "P3": 7
+      }
+    },
+    "go_modules": [
+      "aether-agent/go.mod",
+      "backend/go.mod",
+      "third_party/telegraf-wal/go.mod"
+    ]
+  },
+  "findings": [
+    {
+      "id": "HA-001",
+      "priority": "P1",
+      "kind": "reproduced integration defect",
+      "state": "OPEN",
+      "title": "Active telemetry chart does not consume the actual API envelope",
+      "sources": [
+        "backend/internal/platform/collectors.go",
+        "frontend/src-svelte/P0Workspaces.svelte",
+        "frontend/src-svelte/charts.ts"
+      ]
+    },
+    {
+      "id": "HA-002",
+      "priority": "P2",
+      "kind": "reproduced repository completeness defect",
+      "state": "OPEN",
+      "title": "Thirteen original agent fixtures are ignored and untracked",
+      "sources": [
+        ".gitignore",
+        "aether-agent/scripts/aether/source_inventory.py",
+        "aether-agent/docs/aether/SOURCE_BASELINE.json"
+      ]
+    },
+    {
+      "id": "HA-003",
+      "priority": "P2",
+      "kind": "source-verified visibility defect",
+      "state": "OPEN",
+      "title": "First-page-only asset, incident and source selection",
+      "sources": [
+        "frontend/src-svelte/App.svelte",
+        "frontend/src-svelte/AssetWorkspace.svelte",
+        "frontend/src-svelte/IncidentWorkspace.svelte",
+        "frontend/src-svelte/P0Workspaces.svelte"
+      ]
+    },
+    {
+      "id": "HA-004",
+      "priority": "P2",
+      "kind": "source-verified response identity defect",
+      "state": "OPEN",
+      "title": "P0 query controls can change without invalidating displayed results",
+      "sources": [
+        "frontend/src-svelte/P0Workspaces.svelte"
+      ]
+    },
+    {
+      "id": "HA-005",
+      "priority": "P2",
+      "kind": "source-verified error handling defect; runtime impact conditional",
+      "state": "OPEN",
+      "title": "Neighbor inference discards dependency errors",
+      "sources": [
+        "backend/internal/platform/maintenance_impact.go",
+        "backend/internal/platform/correlation.go"
+      ]
+    },
+    {
+      "id": "HA-006",
+      "priority": "P2",
+      "kind": "source-verified availability risk; capacity unmeasured",
+      "state": "OPEN",
+      "title": "Unbounded callbacks and workspace serialization share a failure boundary",
+      "sources": [
+        "backend/internal/platform/store_postgres.go",
+        "backend/internal/platform/store.go",
+        "backend/internal/platform/database_policy.go",
+        "backend/cmd/noc-api/main.go"
+      ]
+    },
+    {
+      "id": "HA-007",
+      "priority": "P2",
+      "kind": "source-verified release reproducibility risk",
+      "state": "OPEN",
+      "title": "Container builds do not enforce an immutable resolved input set",
+      "sources": [
+        "Dockerfile",
+        "deployment/compose.yaml"
+      ]
+    },
+    {
+      "id": "HA-008",
+      "priority": "P3",
+      "kind": "reproduced helper defects; production reachability limited",
+      "state": "OPEN",
+      "title": "Chart fallback normalization coerces unknowns and undercounts severity-only totals",
+      "sources": [
+        "frontend/src-svelte/charts.ts"
+      ]
+    },
+    {
+      "id": "HA-009",
+      "priority": "P2",
+      "kind": "source-verified operational documentation defect",
+      "state": "OPEN",
+      "title": "Active security/deployment guidance states an obsolete current schema",
+      "sources": [
+        "docs/DEPLOYMENT_AND_SECURITY.md",
+        "backend/internal/dbschema/schema.go"
+      ]
+    },
+    {
+      "id": "C-001",
+      "priority": "P1",
+      "kind": "reproduced baseline startup defect",
+      "state": "CORRECTED_CONCURRENTLY_SCOPED_RECHECK_PASSED",
+      "title": "SNMP file source was expanded into a conflicting environment source",
+      "sources": [
+        "backend/internal/platform/config.go",
+        "backend/internal/platform/snmp_credentials.go"
+      ]
+    },
+    {
+      "id": "C-002",
+      "priority": "P2",
+      "kind": "baseline API contract defect",
+      "state": "CORRECTED_CONCURRENTLY_SCOPED_RECHECK_PASSED",
+      "title": "Four new routes absent from the baseline OpenAPI contract",
+      "sources": [
+        "backend/internal/platform/server.go",
+        "api/openapi.json"
+      ]
+    },
+    {
+      "id": "C-003",
+      "priority": "P2",
+      "kind": "baseline regression test failure",
+      "state": "CORRECTED_CONCURRENTLY_SCOPED_RECHECK_PASSED",
+      "title": "Root-cause ranking fixture omitted commissioning and ignored failed setup responses",
+      "sources": [
+        "backend/internal/platform/correlation_test.go"
+      ]
+    }
+  ],
+  "finding_source_identities": {
+    ".gitignore": {
+      "frozen_sha256": "4f15fdfb8e536460c27d2a3b8d6671fd522b6099dbb1eefa72e4870ae3f886cd",
+      "recheck_sha256": "4f15fdfb8e536460c27d2a3b8d6671fd522b6099dbb1eefa72e4870ae3f886cd"
+    },
+    "Dockerfile": {
+      "frozen_sha256": "6535ea61e37c80ed7f414093be9c879468ea0d206269b3e0be0f3b1073fc724b",
+      "recheck_sha256": "6535ea61e37c80ed7f414093be9c879468ea0d206269b3e0be0f3b1073fc724b"
+    },
+    "aether-agent/docs/aether/SOURCE_BASELINE.json": {
+      "frozen_sha256": "32439aedcca1e0107f6bdddffe10729248df16dee03a6876e549365a740b51c4",
+      "recheck_sha256": "32439aedcca1e0107f6bdddffe10729248df16dee03a6876e549365a740b51c4"
+    },
+    "aether-agent/scripts/aether/source_inventory.py": {
+      "frozen_sha256": "142b02be0c5e8e0afbfd6309cc2c1f936e40af391666b35353e189489643d49d",
+      "recheck_sha256": "142b02be0c5e8e0afbfd6309cc2c1f936e40af391666b35353e189489643d49d"
+    },
+    "api/openapi.json": {
+      "frozen_sha256": "cf4e1db9f6c01590f2355689cca182af993775fa50d2dda8f28315565c7443cf",
+      "recheck_sha256": "8d70446af9fbaefa26d03ef8f57d1f504f642921272ec6ab943f48ad0c1cc156"
+    },
+    "backend/cmd/noc-api/main.go": {
+      "frozen_sha256": "c88dbbed53b479373c0c8ccf8197b23adccf88358f6a4f47dbe0177e6e98d00a",
+      "recheck_sha256": "c88dbbed53b479373c0c8ccf8197b23adccf88358f6a4f47dbe0177e6e98d00a"
+    },
+    "backend/internal/dbschema/schema.go": {
+      "frozen_sha256": "77cb12667eabdcf076c176e01f098d639ca6c408a0a01667ad0adf091367ca03",
+      "recheck_sha256": "77cb12667eabdcf076c176e01f098d639ca6c408a0a01667ad0adf091367ca03"
+    },
+    "backend/internal/platform/collectors.go": {
+      "frozen_sha256": "07bfb02758f68a9461df24d682b3db4cb2a0612b003269c7d4c2f8dbd9b05086",
+      "recheck_sha256": "07bfb02758f68a9461df24d682b3db4cb2a0612b003269c7d4c2f8dbd9b05086"
+    },
+    "backend/internal/platform/config.go": {
+      "frozen_sha256": "1557346b9f68e6be4b17c65fd12f1533d0377b1017417569bc90eb19f41381b7",
+      "recheck_sha256": "e892de8b1267bf33bf6a61c4af39febdff51fbbba3cdfb6cacc59151b0deb8db"
+    },
+    "backend/internal/platform/correlation.go": {
+      "frozen_sha256": "3281fe69c6f7568bf8f3122072c95a079423bcbba1fad3669b887142380368e8",
+      "recheck_sha256": "3281fe69c6f7568bf8f3122072c95a079423bcbba1fad3669b887142380368e8"
+    },
+    "backend/internal/platform/correlation_test.go": {
+      "frozen_sha256": "3ff23adc886840529bb0fcdd152cc5f0bb6946fed99d054c32072913c41c92b8",
+      "recheck_sha256": "1b011f92068de946b60926c8758eef3ca0c562e6b6610ca5496d6db1de49e634"
+    },
+    "backend/internal/platform/database_policy.go": {
+      "frozen_sha256": "d90cbc3e6d598f6767e49807273509dc4639cf4514520a920e18272d01674d2f",
+      "recheck_sha256": "d90cbc3e6d598f6767e49807273509dc4639cf4514520a920e18272d01674d2f"
+    },
+    "backend/internal/platform/maintenance_impact.go": {
+      "frozen_sha256": "5555ee08860a51adde0beddff1e0a85aee99104d72d30b4b0e9a58a47976bedf",
+      "recheck_sha256": "5555ee08860a51adde0beddff1e0a85aee99104d72d30b4b0e9a58a47976bedf"
+    },
+    "backend/internal/platform/server.go": {
+      "frozen_sha256": "e7beb445d8862794f18a737f4debe6cf89fc686b1ff4ef70db42b7d236673e0c",
+      "recheck_sha256": "e7beb445d8862794f18a737f4debe6cf89fc686b1ff4ef70db42b7d236673e0c"
+    },
+    "backend/internal/platform/snmp_credentials.go": {
+      "frozen_sha256": "249f556e5edf94c98ff5497df33ac88f3d8653e902a01b38c19a0a3ac5a9b5ef",
+      "recheck_sha256": "249f556e5edf94c98ff5497df33ac88f3d8653e902a01b38c19a0a3ac5a9b5ef"
+    },
+    "backend/internal/platform/store.go": {
+      "frozen_sha256": "b3c14302cec93e265a14e4e689543f7c3d24f219d73d3a82decbecea241566eb",
+      "recheck_sha256": "b3c14302cec93e265a14e4e689543f7c3d24f219d73d3a82decbecea241566eb"
+    },
+    "backend/internal/platform/store_postgres.go": {
+      "frozen_sha256": "6ace03747543901b2d8825aefefaefe5978c4ccb38979edf8f88e7e216b3b6a9",
+      "recheck_sha256": "6ace03747543901b2d8825aefefaefe5978c4ccb38979edf8f88e7e216b3b6a9"
+    },
+    "deployment/compose.yaml": {
+      "frozen_sha256": "f6b5e97c6de975255540781faa8bf7d7e7a7fd919caeb1b935bff5b2c1b51f7a",
+      "recheck_sha256": "f6b5e97c6de975255540781faa8bf7d7e7a7fd919caeb1b935bff5b2c1b51f7a"
+    },
+    "docs/DEPLOYMENT_AND_SECURITY.md": {
+      "frozen_sha256": "e2b1facef3109849f586531403e5846fcb6f9a94c8c4f66672936da96d4b31a5",
+      "recheck_sha256": "e2b1facef3109849f586531403e5846fcb6f9a94c8c4f66672936da96d4b31a5"
+    },
+    "frontend/src-svelte/App.svelte": {
+      "frozen_sha256": "45730ba80f9e6f9694d8ba160ca57d80c582f7d4fe51c1e8d943debb8faf1d00",
+      "recheck_sha256": "45730ba80f9e6f9694d8ba160ca57d80c582f7d4fe51c1e8d943debb8faf1d00"
+    },
+    "frontend/src-svelte/AssetWorkspace.svelte": {
+      "frozen_sha256": "c07f7354031a9cbba104f2afd69f4ee8b1caa718e159cacc5ed560246f32142a",
+      "recheck_sha256": "c07f7354031a9cbba104f2afd69f4ee8b1caa718e159cacc5ed560246f32142a"
+    },
+    "frontend/src-svelte/IncidentWorkspace.svelte": {
+      "frozen_sha256": "ac84ff31c2d6c9f9f57e671673f5ac2c39567b05f96c6d7461e79418e6b40d4a",
+      "recheck_sha256": "c88174db840c10d30995078c6bfa40e1b2047aaffc993215306e0ceb18d87b0e"
+    },
+    "frontend/src-svelte/P0Workspaces.svelte": {
+      "frozen_sha256": "d199b819cf62d0b622f0f44badb8fc6b83341ab9a944dbfcb09916db6097c464",
+      "recheck_sha256": "d199b819cf62d0b622f0f44badb8fc6b83341ab9a944dbfcb09916db6097c464"
+    },
+    "frontend/src-svelte/charts.ts": {
+      "frozen_sha256": "76847c8261c57cb8567bc95a38fed1fa93e56660c2b0335cc43388769cbdc58a",
+      "recheck_sha256": "76847c8261c57cb8567bc95a38fed1fa93e56660c2b0335cc43388769cbdc58a"
+    }
+  },
+  "raw_evidence": "artifacts/verification/repository-hard-audit-20261202/",
+  "raw_source_manifest_sha256": "913efc1b18140646aa23a2b685136b5e03a36b53c0f6a431b08917e5f5b54635",
+  "limitations": [
+    "No live database/service credentials configured; 133 backend and 135 Python skips remain explicit.",
+    "No current-schema coordinated restore, production deployment, service cutover, device scan, destructive test, host-loss experiment or capacity qualification.",
+    "No current online CVE intelligence, complete dependency security clearance, all-plugin/all-OS review or new independent human accessibility acceptance.",
+    "Full passing stages were not repeated after concurrent source drift; targeted rechecks do not make the whole current tree green.",
+    "Raw logs, source manifests and diagnostic overlays are gitignored local artifacts; this summary retains portable results and source identities."
+  ],
+  "diagnostic_excerpts": {
+    "snmp-startup-integration": "=== RUN   TestAuditSNMPFileSurvivesEntrypointSecretLoading\n    audit_snmp_probe_test.go:11: documented file-based provisioning fails after the actual entrypoint loader: invalid or unsafe SNMP credential provisioning\n--- FAIL: TestAuditSNMPFileSurvivesEntrypointSecretLoading (0.00s)\nFAIL\nFAIL\tnoc.local/platform/internal/platform\t0.007s\nFAIL\n",
+    "current-snmp-rootcause": "=== RUN   TestAuditSNMPEntrypointKeepsExclusiveFileSource\n--- PASS: TestAuditSNMPEntrypointKeepsExclusiveFileSource (0.00s)\n=== RUN   TestIncidentRootCauseDeterministicRankingAndSuppressions\n--- PASS: TestIncidentRootCauseDeterministicRankingAndSuppressions (0.13s)\nPASS\nok  \tnoc.local/platform/internal/platform\t0.138s\n",
+    "topology-focal-probe": "=== RUN   TestAuditFocalTopologyMustNotDisappearBehindGlobalGraphLimit\n    audit_topology_probe_test.go:11: global_nodes=200 global_edges=130 focused_nodes=2 focused_edges=1 target_visible_in_global=true\n--- PASS: TestAuditFocalTopologyMustNotDisappearBehindGlobalGraphLimit (0.00s)\nPASS\nok  \tnoc.local/platform/internal/platform\t0.008s\n",
+    "aether-source-integrity": "{\"baseline_files\": 6557, \"changed_or_missing\": [\"internal/globpath/testdata/log1.log\", \"internal/globpath/testdata/log2.log\", \"internal/globpath/testdata/log[!.log\", \"plugins/inputs/file/dev/testfiles/grok_a.log\", \"plugins/inputs/file/dev/testfiles/json_a.log\", \"plugins/inputs/filestat/testdata/log1.log\", \"plugins/inputs/filestat/testdata/log2.log\", \"plugins/inputs/intel_baseband/testdata/logfiles/empty.log\", \"plugins/inputs/intel_baseband/testdata/logfiles/example.log\", \"plugins/inputs/tail/testdata/test_multiline.log\", \"plugins/parsers/grok/testdata/test_a.log\", \"plugins/parsers/grok/testdata/test_b.log\", \"plugins/parsers/grok/testdata/test_multiline.log\"], \"unclassified_additions\": []}\n",
+    "current-api-contract": "serves_optional_gauge_mode_and_unknown_values (test_api_contract.APIContract.test_counter_rate_contract_preserves_optional_gauge_mode_and_unknown_values) ... ok\ntest_every_implemented_route_has_unique_contract_operation (test_api_contract.APIContract.test_every_implemented_route_has_unique_contract_operation) ... ok\ntest_incident_readiness_contract_distinguishes_partial_review_and_evidence_metadata (test_api_contract.APIContract.test_incident_readiness_contract_distinguishes_partial_review_and_evidence_metadata) ... ok\ntest_log_attack_mapping_is_read_only_reference_metadata (test_api_contract.APIContract.test_log_attack_mapping_is_read_only_reference_metadata) ... ok\ntest_numeric_policy_backtest_preserves_history_scope_and_simulation_boundary (test_api_contract.APIContract.test_numeric_policy_backtest_preserves_history_scope_and_simulation_boundary) ... ok\ntest_numeric_policy_validation_is_exact_scoped_and_has_no_operational_effects (test_api_contract.APIContract.test_numeric_policy_validation_is_exact_scoped_and_has_no_operational_effects) ... ok\ntest_numeric_rules_require_explicit_windows_identity_and_uncertainty (test_api_contract.APIContract.test_numeric_rules_require_explicit_windows_identity_and_uncertainty) ... ok\ntest_paging_evidence_declares_bound_continuation_and_metadata_only_history (test_api_contract.APIContract.test_paging_evidence_declares_bound_continuation_and_metadata_only_history) ... ok\ntest_paging_reconciliation_contract_preserves_distinct_delivery_and_review (test_api_contract.APIContract.test_paging_reconciliation_contract_preserves_distinct_delivery_and_review) ... ok\ntest_rate_of_change_telemetry_purge_and_service_slo_contracts (test_api_contract.APIContract.test_rate_of_change_telemetry_purge_and_service_slo_contracts) ... ok\ntest_readiness_challenge_is_optional_and_binds_only_a_checked_response (test_api_contract.APIContract.test_readiness_challenge_is_optional_and_binds_only_a_checked_response) ... ok\ntest_recurring_calendar_contract_exposes_review_and_coverage_limits (test_api_contract.APIContract.test_recurring_calendar_contract_exposes_review_and_coverage_limits) ... ok\ntest_replacement_contract_requires_complete_reference_and_explicit_review (test_api_contract.APIContract.test_replacement_contract_requires_complete_reference_and_explicit_review) ... ok\ntest_selected_numeric_coverage_is_optional_and_separate_from_thresholds (test_api_contract.APIContract.test_selected_numeric_coverage_is_optional_and_separate_from_thresholds) ... ok\ntest_telemetry_admission_snapshot_is_read_only_and_restricts_workspace_usage (test_api_contract.APIContract.test_telemetry_admission_snapshot_is_read_only_and_restricts_workspace_usage) ... ok\n\n----------------------------------------------------------------------\nRan 26 tests in 0.180s\n\nOK\n"
+  },
+  "documentation_validation": {
+    "checked_utc": "2026-12-02T19:51:21.057939+00:00",
+    "local_links_checked": 30,
+    "missing_links": [],
+    "diff_check_exit": 0,
+    "diff_check_output": "",
+    "new_report_plan_trailing_whitespace": [],
+    "changed_open_finding_sources_since_recheck": [],
+    "open_findings": 9,
+    "prior_concurrent_task_record_preserved": true,
+    "audit_markers": {
+      "task.md": 1,
+      "MISSING_FEATURE_TASKS.md": 1,
+      "docs/PROJECT-STATUS.md": 0,
+      "docs/BUILD_STATUS.md": 1
+    },
+    "report_sha256": "de444440cf0313361052b2d4d47d5841d2d13faec2f3a231ec3e384ffa2c72d1",
+    "plan_sha256": "298ce73f10d2dae38e2b4ef2fd8503ad368277b2c47099d5af677ac1e66c7755"
+  }
+}
