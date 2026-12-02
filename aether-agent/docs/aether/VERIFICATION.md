@@ -178,14 +178,31 @@ reimplemented. Final normal/race/core/native-process checks include this fix.
   secret-redaction and a universal shutdown bound are not proven. Local native
   command has no automatic runtime restart or remote administration listener.
 
-Next executable action remains within the authorized goal: qualify Stage4 against
-a disposable instance of the actual backend contract, then exercise native
-Telegraf WAL outage/restart and ambiguous replay under the existing host/disk
-guard. Continue to network intelligence and central management after that gate.
-Finish whole-module/OS compatibility and installed gates as separately recorded
-work. Preserve the full scope and current source/evidence; no further user
-approval is needed for ordinary safe development. Production activation remains
-separately authorized.
+The Aether WAL now also has a subprocess crash/restart test. It starts the real
+Telegraf runtime in a child test process, forces a disk-backed metric to remain
+queued through repeated HTTP503 responses, kills that process, and starts a new
+process on the same WAL. The restarted runtime delivers the original timestamp,
+receives empty204, and confirms its queue is empty before graceful shutdown. This
+is a local TLS fixture and a process-level WAL result; it does not exercise the
+NOC server or managed host/disk guard.
+
+The attempted backend contract suite is currently blocked before test execution.
+`/usr/local/go/bin/go test ./internal/platform -run
+'TestAetherExportIsExplicitScopedAndPreservesApprovedInputs|TestCompressedTelegrafUsesCurrentAdmissionAndCredentialFences|TestCollectorBufferRevisionIsolationAndLegacyMode'
+-count=1` fails to compile the parent backend package because committed
+`backend/internal/platform/service_slos.go` references undefined `ctx` at lines
+567, 570, 590, 593, 609, 612, 618 and 622. No agent or backend source was changed
+for this attempt. The source review still confirms the expected authenticated
+connector ingress, server-owned scope injection and empty204 success contract;
+that review is not an executed end-to-end test.
+
+Next executable action remains within the authorized goal: once the parent
+backend build blocker is repaired by its owner, rerun the targeted backend
+contract tests and exercise the Aether output against a disposable backend
+instance. Then qualify ambiguous replay and the existing host/disk guard before
+moving to network intelligence. Whole-module/OS compatibility and installed
+gates remain separate work. Preserve the full scope and current source/evidence;
+production activation remains separately authorized.
 
 
 ## Final documentation and source checks
@@ -229,12 +246,14 @@ Verification after this change:
 | `go test -p 1 -timeout=60s -count=1 ./internal/aether/transport` outside the sandbox for local TLS binding | PASS; package completed in1.598s |
 | `go test -race -p 1 -count=1 ./internal/aether/supervisor` | PASS |
 | `go test -p 1 -timeout=45s -count=1 -run '^TestAetherWALReplaysQueuedMetricAfterRuntimeRestart$' ./internal/aether/telegraf` outside the sandbox for local TLS binding | PASS; actual runtime closes/reopens Telegraf disk WAL after HTTP503, then replays the same nanosecond timestamp and receives empty204 |
+| `go test -p 1 -timeout=45s -count=1 -run '^TestAetherWALSurvivesAgentProcessCrash$' ./internal/aether/telegraf` | PASS; child runtime process is killed with a queued WAL metric, then a new process replays the same timestamp, receives empty204, confirms an empty queue, and shuts down cleanly |
 | `go test -race -p 1 -timeout=90s -count=1 ./internal/aether/telegraf` outside the sandbox | PASS; runtime package including the WAL outage/restart test |
 | `go vet -p 2 ./internal/aether/supervisor ./internal/aether/transport ./internal/aether/telegraf` | PASS |
 | `go test -p 2 -tags 'custom inputs.file outputs.file parsers.influx serializers.influx' -count=1 ./cmd/aether-agent` | PASS; command package |
 | Restricted-plugin `go build` plus `aether-agent-stage4 collectors list` | PASS; registry reports outputs `aether` and `file`, input `file`; this does not verify the full plugin registry |
 | Combined CLI/supervisor/transport/runtime test attempt | FAILED as a whole: loopback binding was blocked in sandbox and all-plugin CLI compilation exhausted `/tmp`; the isolated loopback-enabled transport rerun passed. CLI package was not re-run. |
 | Initial loopback-enabled transport attempt | FAILED after60s because the timeout fixture waited only for `Request.Context`, which the server did not observe while the handler performed no I/O. The fixture now exits after a bounded1.5s; the final transport suite passes. |
+| Targeted parent backend ingress/configuration tests | FAILED before test execution; package compilation stops on eight undefined `ctx` references in the existing `backend/internal/platform/service_slos.go` (lines 567, 570, 590, 593, 609, 612, 618, 622). No parent source was modified. |
 
 The Aether output's per-process attempts, failure counts, status and backoff
 remain in memory. Only the last confirmed export time is retained in lifecycle

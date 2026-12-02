@@ -47,7 +47,7 @@ func TestRetentionTelemetryPurgeEnforcesArchiveFloorHoldsAndStoreFailure(t *test
 	owner := f.retentionAdmin(t)
 	now := time.Now().UTC()
 	f.store.Clock = func() time.Time { return now }
-	f.retentionPolicy(t, owner, now.Add(-time.Hour))
+	f.retentionPolicy(t, owner, now)
 
 	var deleteCalls atomic.Int32
 	var failDelete atomic.Bool
@@ -79,7 +79,22 @@ func TestRetentionTelemetryPurgeEnforcesArchiveFloorHoldsAndStoreFailure(t *test
 		t.Fatalf("active workspace telemetry purge returned %d: %s", r.Code, r.Body.String())
 	}
 
-	// Suspend and archive workspace with 1-day retention floor.
+	// Acknowledge all alerts while workspace is active, then suspend and archive with 1-day retention floor.
+	if err := f.store.With(context.Background(), CoreWorkspace, func(tx *Tx) error {
+		alerts, err := tx.All(context.Background(), "alerts")
+		if err != nil {
+			return err
+		}
+		for _, alert := range alerts {
+			alert["acknowledged"] = true
+			if err = tx.Put(context.Background(), "alerts", alert, Num(alert, "version")); err != nil {
+				return err
+			}
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
 	r := f.keyed("/api/v1/workspaces/"+CoreWorkspace+"/lifecycle", Object{"state": "suspended", "reason": "Decommission"}, 1, ID())
 	if r.Code != 200 {
 		t.Fatal(r.Code, r.Body.String())

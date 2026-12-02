@@ -9,10 +9,13 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
+	"os/signal"
 	"path/filepath"
 	"strings"
 	"sync"
 	"sync/atomic"
+	"syscall"
 	"testing"
 	"time"
 
@@ -330,5 +333,209 @@ func TestAetherWALReplaysQueuedMetricAfterRuntimeRestart(t *testing.T) {
 	defer receivedMu.Unlock()
 	if len(received) < 2 || len(received[len(received)-1]) != 1 || received[len(received)-1][0] != timestamp || accepted.Load() == 0 {
 		t.Fatalf("restart did not replay the original metric exactly as queued: requests=%v accepted=%d", received, accepted.Load())
+	}
+}
+
+func TestAetherWALSurvivesAgentProcessCrash(t *testing.T) {
+	if configPath := os.Getenv("AETHER_WAL_PROCESS_CONFIG"); configPath != "" {
+		data, err := os.ReadFile(configPath)
+		if err != nil {
+			t.Fatal("read process fixture config")
+		}
+		runner, err := New(data)
+		if err != nil {
+			t.Fatal("initialize process fixture runtime")
+		}
+		ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
+		defer cancel()
+		done := make(chan error, 1)
+		go func() { done <- runner.Run(ctx) }()
+		if marker := os.Getenv("AETHER_WAL_PROCESS_ACK"); marker != "" {
+			deadline := time.NewTimer(10 * time.Second)
+			ticker := time.NewTicker(10 * time.Millisecond)
+			defer deadline.Stop()
+			defer ticker.Stop()
+			for {
+				stats := runner.Stats()
+				if len(stats.Outputs) == 1 && stats.Outputs[0].QueuedMetrics == 0 && stats.Outputs[0].LastAcknowledgedAt != nil {
+					if err := os.WriteFile(marker, []byte(stats.Outputs[0].LastAcknowledgedAt.UTC().Format(time.RFC3339Nano)), 0600); err != nil {
+						t.Fatal("write acknowledgement marker")
+					}
+					break
+				}
+				select {
+				case err := <-done:
+					if err != nil {
+						t.Fatal("run process fixture runtime", err)
+					}
+					t.Fatal("runtime stopped before the queued metric was acknowledged")
+				case <-deadline.C:
+					t.Fatal("runtime did not acknowledge the queued metric")
+				case <-ticker.C:
+				}
+			}
+		}
+		cancel()
+		if err := <-done; err != nil {
+			t.Fatal("run process fixture runtime", err)
+		}
+		return
+	}
+
+	dir := t.TempDir()
+	input := filepath.Join(dir, "metric.influx")
+	buffer := filepath.Join(dir, "wal")
+	configPath := filepath.Join(dir, "aether-agent.conf")
+	caPath := filepath.Join(dir, "noc-ca.pem")
+	ackPath := filepath.Join(dir, "acknowledged.txt")
+	const timestamp = int64(1700000000123456789)
+	const token = "fixture-bearer-credential-not-production"
+	const path = "/api/v1/ingest/11111111-1111-4111-8111-111111111111/telegraf"
+	if err := os.WriteFile(input, []byte(fmt.Sprintf("aether_fixture value=42i %d\n", timestamp)), 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	var available atomic.Bool
+	var requests atomic.Int32
+	var accepted atomic.Int32
+	var receivedMu sync.Mutex
+	var received [][]int64
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost || r.URL.Path != path || r.Header.Get("Authorization") != "Bearer "+token {
+			http.Error(w, "fixture request did not match the NOC contract", http.StatusBadRequest)
+			return
+		}
+		body, err := io.ReadAll(io.LimitReader(r.Body, 256*1024+1))
+		if err != nil || len(body) > 256*1024 {
+			http.Error(w, "invalid fixture body", http.StatusBadRequest)
+			return
+		}
+		var batch struct {
+			Metrics []struct {
+				Timestamp int64             `json:"timestamp"`
+				Tags      map[string]string `json:"tags"`
+			} `json:"metrics"`
+		}
+		if err := json.Unmarshal(body, &batch); err != nil {
+			http.Error(w, "invalid fixture JSON", http.StatusBadRequest)
+			return
+		}
+		times := make([]int64, 0, len(batch.Metrics))
+		for _, metric := range batch.Metrics {
+			if metric.Tags["noc_config_revision"] != strings.Repeat("a", 64) {
+				http.Error(w, "fixture metric lost its approved revision", http.StatusBadRequest)
+				return
+			}
+			times = append(times, metric.Timestamp)
+		}
+		receivedMu.Lock()
+		received = append(received, times)
+		receivedMu.Unlock()
+		requests.Add(1)
+		if !available.Load() {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+		accepted.Add(1)
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer server.Close()
+	if err := os.WriteFile(caPath, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: server.Certificate().Raw}), 0600); err != nil {
+		t.Fatal(err)
+	}
+	config := fmt.Sprintf(`[agent]
+ interval = "200ms"
+ precision = "1ns"
+ flush_interval = "20ms"
+ round_interval = false
+ metric_batch_size = 10
+ buffer_strategy = "disk_write_through"
+ buffer_directory = %q
+ buffer_disk_sync = true
+
+[[inputs.file]]
+ files = [%q]
+ data_format = "influx"
+
+[[processors.override]]
+ [processors.override.tags]
+  noc_config_revision = "%s"
+
+[[outputs.aether]]
+ url = %q
+ token = %q
+ tls_ca = %q
+ timeout = "1s"
+ compression = "identity"
+`, buffer, input, strings.Repeat("a", 64), server.URL+path, token, caPath)
+	if err := os.WriteFile(configPath, []byte(config), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := Validate([]byte(config)); err != nil {
+		t.Fatal(err)
+	}
+
+	start := func() *exec.Cmd {
+		t.Helper()
+		cmd := exec.Command(os.Args[0], "-test.run=^TestAetherWALSurvivesAgentProcessCrash$")
+		cmd.Env = append(os.Environ(), "AETHER_WAL_PROCESS_CONFIG="+configPath, "AETHER_WAL_PROCESS_ACK="+ackPath)
+		if err := cmd.Start(); err != nil {
+			t.Fatal("start runtime process", err)
+		}
+		return cmd
+	}
+	await := func(condition func() bool, message string) {
+		t.Helper()
+		deadline := time.NewTimer(8 * time.Second)
+		defer deadline.Stop()
+		ticker := time.NewTicker(10 * time.Millisecond)
+		defer ticker.Stop()
+		for {
+			if condition() {
+				return
+			}
+			select {
+			case <-deadline.C:
+				t.Fatal(message)
+			case <-ticker.C:
+			}
+		}
+	}
+
+	first := start()
+	await(func() bool { return requests.Load() >= 1 }, "first process did not transmit telemetry during the outage")
+	if err := os.WriteFile(input, nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	await(func() bool { return requests.Load() >= 2 }, "first process did not retain and retry telemetry during the outage")
+	if err := first.Process.Kill(); err != nil {
+		t.Fatal("crash first runtime process", err)
+	}
+	if err := first.Wait(); err == nil {
+		t.Fatal("forced process termination unexpectedly reported a clean exit")
+	}
+	available.Store(true)
+
+	second := start()
+	await(func() bool { _, err := os.Stat(ackPath); return accepted.Load() > 0 && err == nil }, "restarted process did not replay WAL telemetry and confirm acknowledgement")
+	if err := second.Process.Signal(syscall.SIGTERM); err != nil {
+		t.Fatal("signal graceful shutdown", err)
+	}
+	if err := second.Wait(); err != nil {
+		t.Fatal("restarted runtime process did not stop cleanly", err)
+	}
+
+	receivedMu.Lock()
+	defer receivedMu.Unlock()
+	containsTimestamp := func(values []int64) bool {
+		for _, value := range values {
+			if value == timestamp {
+				return true
+			}
+		}
+		return false
+	}
+	if len(received) < 3 || !containsTimestamp(received[0]) || !containsTimestamp(received[len(received)-1]) {
+		t.Fatalf("crash/restart did not preserve the same queued metric: requests=%v", received)
 	}
 }

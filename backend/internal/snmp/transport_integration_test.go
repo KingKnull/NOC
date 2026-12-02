@@ -209,3 +209,23 @@ func TestTransportConfigDoesNotSerializeSecrets(t *testing.T) {
 		}
 	}
 }
+
+func TestTransportCanceledOwnerCannotStartLaterRequest(t *testing.T) {
+	conn, cfg := authorityTestSocket(t)
+	var authorizations atomic.Int32
+	cfg.Authorize = func(context.Context) error { authorizations.Add(1); return nil }
+	owner, cancel := context.WithCancel(context.Background())
+	client, err := Open(owner, cfg, cfg.Agents[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer client.Close()
+	cancel()
+	if _, err := client.Get(context.Background(), mustOID(securityOID)); !errors.Is(err, context.Canceled) {
+		t.Fatal("canceled owner admitted a later operation", err)
+	}
+	if authorizations.Load() != 0 {
+		t.Fatal("canceled owner started acquisition")
+	}
+	authorityAssertNoDatagram(t, conn)
+}

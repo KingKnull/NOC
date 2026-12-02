@@ -1,0 +1,123 @@
+<script lang="ts">
+  import { untrack } from "svelte";
+  import { formatTime, label, request, type Entity, type Membership } from "./api";
+  import { formatDurationSeconds } from "./charts";
+
+  interface Props {
+    membership: Membership;
+  }
+
+  let { membership }: Props = $props();
+
+  type ReportKind = "incidents" | "outcomes" | "acknowledgements" | "coverage";
+  let kind = $state<ReportKind>("incidents");
+  let site = $state("");
+  const defaultFrom = new Date(Date.now() - 7 * 86400_000).toISOString().slice(0, 19) + "Z";
+  const defaultTo = new Date().toISOString().slice(0, 19) + "Z";
+  let from = $state(defaultFrom);
+  let to = $state(defaultTo);
+
+  let report = $state.raw<Record<string, unknown> | null>(null);
+  let loading = $state(false);
+  let error = $state("");
+
+  let base = $derived(`/api/v1/workspaces/${encodeURIComponent(membership.id)}/reports/${kind}`);
+  let queryString = $derived.by(() => {
+    const p = new URLSearchParams();
+    if (site.trim()) p.set("site", site.trim());
+    if (kind !== "coverage") {
+      p.set("from", from.trim());
+      p.set("to", to.trim());
+    }
+    return p.toString();
+  });
+  let items = $derived(Array.isArray(report?.items) ? (report.items as Entity[]) : []);
+  let stats = $derived((report?.stats && typeof report.stats === "object" ? report.stats : {}) as Record<string, unknown>);
+
+  async function runReport() {
+    loading = true;
+    error = "";
+    try {
+      const sep = queryString ? `?${queryString}` : "";
+      report = await request<Record<string, unknown>>(`${base}${sep}`, { cache: "no-store" });
+    } catch (cause) {
+      report = null;
+      error = cause instanceof Error ? cause.message : "Report read failed.";
+    } finally {
+      loading = false;
+    }
+  }
+
+  $effect(() => {
+    const dep = `${membership.id}:${kind}`;
+    if (dep) untrack(() => void runReport());
+  });
+</script>
+
+<section class="reports-shell" aria-label="Scoped evidence reports">
+  <form class="panel rep-controls" onsubmit={(e) => { e.preventDefault(); void runReport(); }}>
+    <label>Report kind
+      <select bind:value={kind}>
+        <option value="incidents">Incident MTTR &amp; closure cohort</option>
+        <option value="outcomes">Approved incident outcomes (MTTD/MTTR)</option>
+        <option value="acknowledgements">Human alert acknowledgement latency</option>
+        <option value="coverage">Monitoring check coverage snapshot</option>
+      </select>
+    </label>
+    {#if kind !== "coverage"}
+      <label>From (RFC3339 UTC)<input required bind:value={from} /></label>
+      <label>To (RFC3339 UTC)<input required bind:value={to} /></label>
+    {/if}
+    <label>Site scope (optional)<input bind:value={site} placeholder={membership.sites?.join(", ") || "All permitted sites"} /></label>
+    <button class="button primary" disabled={loading}>{loading ? "Loading…" : "Run report"}</button>
+    <a class="button" href={`${base}?${queryString ? queryString + "&" : ""}format=csv`} download={`aether-${kind}-report.csv`}>Export CSV</a>
+  </form>
+
+  {#if error}<div class="notice error" role="alert"><strong>Report error</strong><span>{error}</span></div>
+  {:else if loading}<div class="loading-panel" aria-busy="true"><div class="spinner"></div><strong>Computing report cohort…</strong></div>
+  {:else if report}
+    <div class="rep-kpis">
+      <article class="kpi"><span>Report ID</span><strong class="mono">{String(report.report_id || "").slice(0, 8)}</strong><small>Formula: {label(report.formula_version || report.kind)}</small></article>
+      <article class="kpi"><span>Returned items</span><strong>{items.length}</strong><small>{report.truncated ? "Truncated to limit" : "Complete permitted cohort"}</small></article>
+      {#if kind === "coverage"}
+        <article class="kpi"><span>Profiled / Covered assets</span><strong>{String(stats.profiled_assets ?? 0)} / {String(stats.covered_assets ?? 0)}</strong><small>Unprofiled: {String(stats.unprofiled_assets ?? 0)}</small></article>
+        <article class="kpi"><span>Current checks</span><strong>{String(stats.current_checks ?? 0)} / {String(stats.expected_checks ?? 0)}</strong><small>As of {formatTime(String(report.as_of || ""))}</small></article>
+      {:else if kind === "acknowledgements"}
+        <article class="kpi"><span>Ack samples</span><strong>{String(stats.acknowledged_samples ?? stats.samples ?? 0)}</strong><small>Unacked: {String(stats.unacknowledged ?? 0)}</small></article>
+        <article class="kpi"><span>Mean time to ack</span><strong>{stats.mean_seconds !== undefined && stats.mean_seconds !== null ? formatDurationSeconds(Number(stats.mean_seconds)) : "Unmeasured"}</strong><small>As of {formatTime(String(report.as_of || ""))}</small></article>
+      {:else}
+        <article class="kpi"><span>Cohort incidents</span><strong>{String(stats.cohort_incidents ?? items.length)}</strong><small>Restoration samples: {String(stats.restoration_samples ?? 0)}</small></article>
+        <article class="kpi"><span>Mean recorded restoration</span><strong>{formatDurationSeconds(stats.mean_recorded_restoration_seconds)}</strong><small>Missing/invalid stayed excluded from mean</small></article>
+      {/if}
+    </div>
+
+    <div class="panel table-scroll">
+      <div class="panel-head"><div><p class="eyebrow">{kind.toUpperCase()} COHORT ROWS</p><h3>{items.length} row{items.length === 1 ? "" : "s"}</h3></div></div>
+      {#if items.length}
+        <table><thead><tr><th>Record / Name</th><th>Site / Source</th><th>Status / Measurement</th><th>Duration / Clock</th></tr></thead><tbody>
+          {#each items as row}
+            <tr>
+              <td><strong>{label(row.summary || row.name || row.asset_name || row.id)}</strong><small>{label(row.id || row.occurrence_id)}</small></td>
+              <td>{label(row.site)} · {label(row.kind || row.state)}</td>
+              <td><span class="state">{label(row.measurement_status || row.status || row.state)}</span></td>
+              <td>{row.recorded_restoration_seconds !== undefined && row.recorded_restoration_seconds !== null ? formatDurationSeconds(row.recorded_restoration_seconds) : row.ack_seconds ? `${row.ack_seconds}s` : formatTime(String(row.detected_at || row.created_at || row.last_seen || ""))}</td>
+            </tr>
+          {/each}
+        </tbody></table>
+      {:else}<div class="empty"><strong>No rows matched this interval and site</strong><p>An empty cohort never implies zero historical operational activity outside the window.</p></div>{/if}
+    </div>
+    <p class="measurement-note">{label(report.measurement_note)}</p>
+  {/if}
+</section>
+
+<style>
+  .reports-shell { display: grid; gap: 14px; }
+  .rep-controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; padding: 14px; }
+  .rep-controls label { display: grid; gap: 4px; font-size: 12px; flex: 1 1 190px; }
+  .rep-controls input, .rep-controls select { padding: 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--elevated); color: var(--text); }
+  .rep-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+  .mono { font-family: var(--font-mono); font-size: 16px; }
+  .measurement-note { color: var(--muted); font-size: 12px; margin: 0; }
+  @media (max-width: 900px) { .rep-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 600px) { .rep-kpis { grid-template-columns: 1fr; } }
+</style>

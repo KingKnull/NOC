@@ -2,6 +2,8 @@ package snmp
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"io"
@@ -118,6 +120,9 @@ type Client struct {
 }
 
 func Open(ctx context.Context, cfg Config, agent string) (*Client, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	if err := cfg.Validate(); err != nil {
 		return nil, err
 	}
@@ -150,8 +155,21 @@ func Open(ctx context.Context, cfg Config, agent string) (*Client, error) {
 	}
 	if err := runtime.Connect(); err != nil {
 		cancel()
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
 		return nil, ErrProtocol
 	}
+	// The upstream default seeds request and message IDs with the same value.
+	// Preserve independently randomized manager identifiers at our boundary.
+	var seed [8]byte
+	if _, err := rand.Read(seed[:]); err != nil {
+		_ = runtime.Close()
+		cancel()
+		return nil, ErrProtocol
+	}
+	runtime.SetRequestID(binary.BigEndian.Uint32(seed[:4]))
+	runtime.SetMsgID(binary.BigEndian.Uint32(seed[4:]))
 	c := &Client{cfg: cfg, conn: runtime.Conn, runtime: runtime, life: life, cancel: cancel}
 	runtime.Conn = &boundedConn{Conn: c.conn, client: c}
 	return c, nil
@@ -186,6 +204,9 @@ func (c *Client) Close() error {
 func (c *Client) operationContext(parent context.Context) (context.Context, context.CancelFunc) {
 	ctx, cancel := context.WithTimeout(parent, time.Duration(c.cfg.BudgetSeconds)*time.Second)
 	stop := context.AfterFunc(c.life, cancel)
+	if c.life.Err() != nil {
+		cancel() // an already-canceled owner must not wait for callback scheduling
+	}
 	return ctx, func() { stop(); cancel() }
 }
 

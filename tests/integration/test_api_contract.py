@@ -299,7 +299,7 @@ class APIContract(unittest.TestCase):
         schemas = contract["components"]["schemas"]
         rule = schemas["MetricConditionRule"]
         self.assertFalse(rule["additionalProperties"])
-        self.assertEqual(set(rule["required"]), set(rule["properties"]) - {"gap_alarm", "counter_rate"})
+        self.assertEqual(set(rule["required"]), set(rule["properties"]) - {"gap_alarm", "counter_rate", "rate_of_change"})
         self.assertEqual(rule["properties"]["fire_seconds"]["minimum"], 0)
         self.assertEqual(rule["properties"]["max_age_seconds"]["minimum"], 60)
         context = schemas["MetricConditionContext"]
@@ -490,3 +490,19 @@ class APIContract(unittest.TestCase):
             self.assertIn("ADR-011", description)
             self.assertIn("never a compromise probability", description)
         self.assertNotIn("Isolation Forest, LLM", create["summary"])
+
+    def test_rate_of_change_telemetry_purge_and_service_slo_contracts(self):
+        contract = json.loads((ROOT / "api/openapi.json").read_text())
+        schemas = contract["components"]["schemas"]
+        roc = schemas["MetricRateOfChangePolicy"]
+        self.assertFalse(roc["additionalProperties"])
+        self.assertEqual(roc["properties"]["mode"]["enum"], ["signed", "absolute"])
+        purge = contract["paths"]["/api/v1/workspaces/{ws}/retention/telemetry-purge"]["post"]
+        self.assertIn("412", purge["responses"])
+        self.assertIn("503", purge["responses"])
+        avail = contract["paths"]["/api/v1/workspaces/{ws}/services/{id}/availability"]["get"]
+        self.assertEqual(avail["responses"]["200"]["content"]["application/json"]["schema"], {"$ref": "#/components/schemas/ServiceAvailabilityReport"})
+        for slo_act in ("slo-propose", "slo-approve", "slo-retire"):
+            op = contract["paths"][f"/api/v1/workspaces/{{ws}}/services/{{id}}/{slo_act}"]["post"]
+            self.assertIn("412", op["responses"])
+            self.assertTrue(any(p["name"] == "X-CSRF-Token" and p["required"] for p in op["parameters"]))

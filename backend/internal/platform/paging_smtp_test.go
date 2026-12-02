@@ -347,8 +347,14 @@ func TestPagingFromEnvAndDispatchOneSMTP(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if len(notices) == 0 || Str(notices[0], "route") != "local_smtp" || Str(notices[0], "state") != "gateway_accepted" || Str(notices[0], "ack_state") != "awaiting" {
-			t.Fatalf("unexpected notification state after SMTP dispatch: %+v", notices)
+		dispatched := 0
+		for _, n := range notices {
+			if Str(n, "route") == "local_smtp" && Str(n, "state") == "gateway_accepted" && Str(n, "ack_state") == "awaiting" {
+				dispatched++
+			}
+		}
+		if dispatched != 1 {
+			t.Fatalf("expected 1 gateway_accepted local_smtp notice after SMTP dispatch, got %d in %+v", dispatched, notices)
 		}
 		return nil
 	})

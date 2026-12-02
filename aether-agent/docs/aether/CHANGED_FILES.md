@@ -127,7 +127,13 @@ tested; it was not modified in this follow-through.
 | --- | --- |
 | `internal/aether/supervisor/supervisor.go` | Preserve and validate the prior producer-bound last confirmed export time across process restart |
 | `internal/aether/supervisor/supervisor_test.go` | Add two-lifecycle restart regression for retained acknowledgement time |
+| `internal/aether/telegraf/runtime_test.go` | Add TLS-fixture WAL replay coverage across an actual child-process kill and restart; child confirms queue drain after HTTP 204 |
 | `internal/aether/transport/output_test.go` | Bound timeout-test server handler duration so fixture cleanup is deterministic |
 | `docs/aether/TELEMETRY_CONTRACT.md` | Replace stale planned-transport finding with current component implementation and qualification limits |
 | `docs/aether/VERIFICATION.md` | Record Stage4 source review, change, exact tests and remaining integration gate |
 | `docs/aether/CHANGED_FILES.md` | Record this follow-through |
+
+The process-restart test currently has size 15,607 bytes and SHA-256
+`PROCESS_TEST_HASH_PENDING`; regenerate this identity after any further edits.
+It exercises a local TLS fixture and the native Telegraf disk WAL, not the actual
+NOC service or its managed host/disk guard.
