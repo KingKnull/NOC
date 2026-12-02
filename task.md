@@ -1,15 +1,114 @@
 # AETHER ATLAS — project task status
 
+## DB-AUD-008 — dependency cancellation and authority review — 2 December 2026
+
+| Field | Current outcome |
+| --- | --- |
+| Implementation | `IMPLEMENTED` for the bounded source review and explicit next-case definition; product behavior unchanged. The complete Phase4/six-phase mandate remains `IN_PROGRESS`. |
+| Verification | `PASSED` for source/test-path review of native projection, log indexing, store adapters and existing reliability cases; documentation references and consistency checked. No application tests or live store scenarios were run for this documentation increment. |
+| Qualification | `UNQUALIFIED` for actual-store cancellation during in-flight writes, authority revocation during writes, freshness SLO, sustained backpressure, coordinated047 recovery and production. |
+| Blocker | `NONE` for controlled follow-up. Cancellation can leave a native claim until its two-minute lease expires when the caller context prevents recording the ambiguous result. |
+| Evidence | [Outage plan review](docs/plans/DATABASE-DEPENDENCY-OUTAGES.md#bounded-cancellation-and-authority-review--2-december-2026), `backend/internal/platform/sentinel_projection.go`, `backend/internal/platform/logs_worker_receipts.go`, `backend/internal/platform/telemetry_store.go`, `backend/internal/logintel/victorialogs.go`, `backend/internal/platform/logs_worker_reliability_test.go`. Existing memory tests and real clean-stop VM/VL cohorts have separate scopes. |
+| Next action | Add a separately opted-in actual authenticated PG17/current047/VM1.154.0 barrier case for cancellation during a confirmed external write and a separate authority change during write. Verify SQL lease/offset/original state and independently query the store; retain at-least-once ambiguity explicitly. |
+
+## DB-AUD-008 — actual log-store process outage — 2 December2026
+
+| Field | Current outcome |
+| --- | --- |
+| Implementation | `IMPLEMENTED` for separately opted-in VL stop/restart mode and idempotent owned-child lifecycle in the actual native log fixture. Product code unchanged; full Phase4/six-phase mandate `IN_PROGRESS`. |
+| Verification | `PASSED`:1 new actual race case/zero skips/failures on non-owner PG17.12/current047/authenticated VL1.54.0. Real VL stops/listener closes/health unavailable; two originals remain exact, receipts accepted+storage_write_unconfirmed with attempt1/released claims, indexed count0/failure delta2. Immediate pass honors stored due time; same-origin/data new PID/auth401 and actual due deadline yield2 scoped/masked queryable events. Both VL processes and PG exit0, DB/role census0/0, no owned group, directory removed. |
+| Qualification | `UNQUALIFIED` for exhaustive timeout/cancellation/authority/backpressure/freshness, pre-existing VL-data/backup recovery, arbitrary crash/media/host loss, sustained capacity, coordinated047 restore and production. Full mandate verification `PARTIAL`. |
+| Blocker | `NONE` for controlled continuation. Handled retry/accepted original is distinct from confirmed indexing. |
+| Evidence | [VM/VL process results](docs/reports/DATABASE_DEPENDENCY_OUTAGES.md), [plan](docs/plans/DATABASE-DEPENDENCY-OUTAGES.md), `artifacts/verification/database-vl-process-20261202/`. Current751 identities differ from VM-run only in opt-in log fixture; all product/other750 inputs match. Actual producer hash/59-dependency attestation justify reuse without rebuild. Prior full suite/source and successful stages remain historical, not repeated. No operating service/credential/queue/checkpoint, migration/security/lifecycle change. |
+| Next action | Review remaining bounded timeout/cancellation/current-authority/backpressure/freshness and qualify current047 coordinated recovery in new owned stores; preserve reviewed lifecycle/IO/deployment and capacity gates. Splunk input restoration remains separate and unfinished. |
+
+## DB-AUD-008 — actual metric-store process outage — 2 December2026
+
+| Field | Current outcome |
+| --- | --- |
+| Implementation | `IMPLEMENTED` for a separately opted-in VM stop/restart mode in the shared native-library fixture. Product code unchanged; full Phase4/six-phase mandate `IN_PROGRESS`. |
+| Verification | `PASSED`:1 new actual race case/zero skips/failures on non-owner PG17.12/current047/VM1.154.0. Owned VM shutdown exit0 and closed port precede actual worker failure; exact original, retry_pending/offset0/released claim and pending agent state retained. Immediate pass claims0; stored30s deadline honored without clock/policy/lease/checkpoint edits. New VM PID with auth enforced yields indexed offset1/query; revocation preserves original. Both VM processes/PG stop exit0, DB/role census0/0, no owned test group, directory removed. |
+| Qualification | `UNQUALIFIED` for standalone host sampling in this new case, VL-process outage, exhaustive failure/authority/backpressure/freshness, pre-existing VM-data recovery, arbitrary crash/media/host loss, coordinated047 restore, sustained capacity and production. Full mandate verification `PARTIAL`. |
+| Blocker | `NONE` for continued controlled verification. A handled work-attempt count is not an indexed count; original receipt and downstream metric projection remain distinct. |
+| Evidence | [Result](docs/reports/DATABASE_DEPENDENCY_OUTAGES.md), [plan](docs/plans/DATABASE-DEPENDENCY-OUTAGES.md), `artifacts/verification/database-vm-process-20261202/`. Current751 inputs differ from preceding standalone snapshot only in the opt-in native fixture; all product/other750 inputs agree. Prior full suite retains its historical source/scope, successful stages not repeated. No operating service/credential/capture-state, migration or security change. |
+| Next action | Actual VL-process stop/restart with retained original/SQL pending/index/query behavior; broaden timeout/cancellation/authority/backpressure/freshness, then reviewed lifecycle/IO/deployment and current047 SQL/original/key/VM/VL restore/capacity. Separate Splunk input restoration remains unfinished. |
+
+## DB-AUD-008 — standalone CPU/log/certificate store reliability — 2 December2026
+
+| Field | Current outcome |
+| --- | --- |
+| Implementation | `IMPLEMENTED` for the standalone CPU fixture's current authenticated bootstrap marker prerequisite and corruption-negative control. Product code unchanged in this continuation; full Phase4/six-phase mandate remains `IN_PROGRESS`. |
+| Verification | `PASSED` for two new actual race cases on non-owner PG17.12/current047/authenticated VM1.154.0/VL1.54.0: standalone kernel33 CPU series, three original/three fresh receipts, settled-publication SIGKILL/restart, ingress503/lost committed reply/exact provenance; separate actual two-log/receipt/VL scope and two crashes plus generation2 certificate renewal with lost renew/activate replies, preserved ciphertext/key/producer and historical VM visibility. Both successful labs clean, DB/role census0/0; no remaining owned process group. |
+| Qualification | `UNQUALIFIED` for fleet/sustained load, arbitrary crash/media/host loss, store-process outage, exhaustive current-authority/freshness/backpressure, coordinated047 restore and production. Full mandate verification `PARTIAL`. |
+| Blocker | `NONE` for controlled continuation. Initial stale CPU marker fixture failure retained; its post-test child census NOT_RUN, entire owned cluster removed. Corrected fixture authenticates the exact marker and refuses a corrupt inspection copy without retained-byte mutation; unknown files are not deleted/allowed. |
+| Evidence | [Report](docs/reports/DATABASE_NATIVE_STORES.md), [plan](docs/plans/DATABASE-NATIVE-VM-QUALIFICATION.md), `artifacts/verification/database-native-standalone-vm-20261202/` and `database-native-stores-20261202/`. Same751 inputs across successful CPU/renewal; only two previously skipped fixtures differ from prior full suite, all product inputs match. Exact producer hash and actual59-dependency graph justify reuse without rebuild. Prior passed stages not repeated; no operating service/credential/queue/checkpoint, migration/security/lifecycle change. |
+| Next action | Extend actual dependency-store outages/timeouts/cancellation and current-authority/backpressure/freshness; complete reviewed lifecycle/IO/deployment and coordinated047 SQL/original/key/VM/VL restore/capacity. Preserve the distinction between actual kernel CPU and the deliberately seeded historical renewal metric. Separate Splunk input restoration remains unfinished. |
+
+## DB-AUD-008 — authenticated native-library VM branch — 2 December2026
+
+| Field | Current outcome |
+| --- | --- |
+| Implementation | `IMPLEMENTED` for opt-in fixture BasicAuth/status correction and stale schema log label. No product code change in this continuation. Full Phase4/six-phase mandate remains `IN_PROGRESS`. |
+| Verification | `PASSED` for the newly exercised actual race scenario: native-library TLS1.3 enrollment/configuration/original/SQL-failure orphan/queue-reopen/retry/immutable fences/revoke plus real authenticated VM1.154.0 indexed receipt/offset1/query. One test passes/zero skips/failures on non-owner PG17.12/current047. Baseline reproduces query-auth failure with authentication retained; both labs prove unauthenticated401/authenticated200, child DB/role census0/0 and full owned cleanup. |
+| Qualification | `UNQUALIFIED` for standalone daemon host measurements, exhaustive dependency/authority/outage/restart/backpressure/freshness, sustained capacity, coordinated047 recovery and production. Full mandate verification `PARTIAL`. |
+| Blocker | `NONE` for controlled continuation. Prior full suite is retained at its exact source boundary, not rerun/relabelled; only the previously skipped live fixture differs from751 prior inputs and is now separately race-tested. All production inputs match. |
+| Evidence | [Result](docs/reports/DATABASE_NATIVE_VM.md), [plan](docs/plans/DATABASE-NATIVE-VM-QUALIFICATION.md), `artifacts/verification/database-native-vm-20261202/`. Baseline and qualified source/commands/failures/cleanup remain. No operating service/data/credential/queue/checkpoint, migration, security relaxation or new infrastructure. |
+| Next action | Qualify actual standalone producer projection and current-authority/ambiguous-retry behavior against owned authenticated VM; widen dependency outage/restart/backpressure/freshness and category-specific lifecycle/IO/deployment/coordinated047 recovery/capacity. Separate Splunk input restoration remains unfinished. |
+
+## DB-AUD-008 — Phase4 metrics/logs response reliability — 2 December2026
+
+| Field | Current outcome |
+| --- | --- |
+| Implementation | `IMPLEMENTED` for the reproduced VictoriaMetrics false204 response-completion defect: reject failed/oversized bounded acknowledgement reads, preserve safe503, admission charges and caller-owned retry. Complete Phase4/six-phase mandate remains `IN_PROGRESS`. |
+| Verification | `PASSED` for declared scopes:131 focused race pass events/four explicit live skips; actual disposable non-owner PG47/VM1.154.0 accepted-before-truncated-response,87 unchanged operational workspace tables, retained cost, explicit exact retry and valid-zero/missing queries; separate actual VL1.54.0 ingestion/search/scope/pagination/analytics case passes. Full backend vet/tests/build exit0,3151 test/subtest passes/128 explicit skips. |
+| Qualification | `UNQUALIFIED` for actual native-producer projection to VM, exhaustive outage/cancellation/restart/backpressure/freshness, enterprise capacity, coordinated047 recovery and production. Full mandate verification `PARTIAL`. |
+| Blocker | `NONE` for controlled continuation. Baseline/fixture/wrapper failures retained; actual VM case passed and was independently reconstructed after the reporting parser failed, without rerunning it. Post-test child database/role census NOT_RUN; entire owned cluster was stopped/removed. |
+| Evidence | [Report](docs/reports/DATABASE_TELEMETRY_RELIABILITY.md), [plan](docs/plans/DATABASE-VM-WRITE-AMBIGUITY.md), [operations](docs/operations/DATABASE_OPERATIONS.md#telemetry-write-completion-and-ambiguous-outcomes); `artifacts/verification/database-vm-response-20261202/`. Native SQL/VM, VL and full regression751 identities agree; focused drift is only a previously skipped live fixture column spelling corrected before actual SQL execution. Source archive/member verification retained. All owned store processes/directories removed; no operating/migration/credential/queue/checkpoint/lifecycle change. |
+| Next action | Extend actual dependency outage/cancellation/process-restart/backpressure and stale/missing/zero matrices. Before authenticated native-to-VM qualification, reproduce the optional live fixture's missing instant-query BasicAuth and repair the fixture rather than disabling authentication; that branch remains NOT_RUN. Continue category-specific lifecycle, synchronous IO/deployment budgets and coordinated047 SQL/original/key/VM/VL restore/capacity. Splunk input restoration remains a separate unfinished local-operations task. |
+
+## DB-AUD-006/007 — native payload ownership and lifecycle — 2 December2026
+
+| Field | Current outcome |
+| --- | --- |
+| Implementation | `IN_PROGRESS` for complete native/flow lifecycle. Original/SQL metadata baseline,5000/connector flow boundary/safe-error repair and fixed-size native capacity observations are `IMPLEMENTED`. Observations reuse actual complete scans/confirmed append, with real validity/time/age and unknown usage; native metrics add no filesystem/SQL/kernel-lock work and never govern admission/deletion. No storage/migration/durable layout/retention change. FIM accounting protection and scoped OpenAPI503 responses remain. |
+| Verification | `PARTIAL` overall; current native-observation increment `PASSED`: pre-change scan baseline,15 functional race cases including actual child-only EFBIG, current scan/copy case and3 actual native/mTLS/PG47/protected HTTPS cases pass. Retained original/retry/reopen/typed/pending/unknown/quota/race/privacy/time semantics pass. Full current backend vet/tests/all-command builds exit0,3140 passes/127 explicit skips;749 source identities agree. Earlier flow10-case/native IPFIX checks and all failed pre-fix/fixture/wrapper evidence retain their own boundaries. Actual VM projection, reviewed lifecycle, sustained capacity and coordinated-recovery remain NOT_RUN/unqualified. |
+| Qualification | `UNQUALIFIED` for reviewed reclamation, sustained/high-volume native/flow capacity, VM/VL, coordinated current-schema restore and production. Only the bounded3-record native loopback IPFIX/HTTPS/non-owner SQL pilot is `PILOT_VALIDATED`; numeric storage there is explicitly a test double. |
+| Blocker | `NONE` for controlled continuation. Finite retained limits do not replenish; safe capacity refusal is not retention enforcement. |
+| Evidence | [Native ownership](docs/reports/DATABASE_PAYLOAD_LIFECYCLE.md), [flow](docs/reports/DATABASE_FLOW_STORAGE.md), [current native observations](docs/reports/DATABASE_NATIVE_CAPACITY.md), [observation plan](docs/plans/DATABASE-NATIVE-CAPACITY-OBSERVABILITY.md), [retention](docs/RETENTION_AND_HOLDS.md); `artifacts/verification/database-native-capacity-20261202/combined-qualification.json` plus earlier source-bound payload/flow evidence. Getter copies allocate no heap in the measured race case; historical copy is not live truth or an admission speedup.749 current inputs/member-hash archive agree;001–047 unchanged. Owned SQL/roles/native children cleaned; no operating service/credential/queue/checkpoint/data change. |
+| Next action | Category-specific reviewed dependency/hold/replay/tombstone/recovery rules before reclamation; preserve observations as metadata only. Qualify native422 behavior, synchronous filesystem/deployment budgets and sustained envelope. Continue actual VM/VL failure/backpressure/query/freshness and coordinated047 SQL/original/key/VM/VL recovery/capacity. Full six-phase mandate remains active. |
+
+## DB-AUD-003/004 — measured pool admission and observability — 2 December2026
+
+| Field | Current outcome |
+| --- | --- |
+| Implementation | `IMPLEMENTED` for corrected post-admission operation clocks, configurable bounded pool/workspace setup, independent rollback cleanup, safe503 and fixed-cardinality authenticated pool/SQL/With metrics plus optional loopback worker exporter. Existing cursor/UI-watermark/RLS/authority/recovery fences and pool sizes preserved. Full DB-AUD-003/004 and six-phase mandate `IN_PROGRESS`. |
+| Verification | `PASSED` for the declared increment: baseline6 and smoke15 race events; current25 focused/306 SQL race cases plus1 dedicated SCRAM-loopback batch case, zero test-level fails/skips. Actual deadlock, commit cancellation/ambiguity, panic/rollback/PID reuse, internal/caller budgets and protected worker HTTP pass. Full backend vet/tests/worker build exit0;3133 unit/component passes/124 explicit test skips. All744 captured backend inputs agree. Original functional wrapper's no-test-package classification failure is retained and independently audited, not rerun or hidden. |
+| Qualification | `UNQUALIFIED` for installed deployment, complete direct-operation/statement/transaction policy, deployment connection envelope, sustained/fleet/cold-cache capacity, coordinated047 multi-store restore and production. Full mandate verification `PARTIAL`. |
+| Blocker | `NONE` for continued safe development. Five-second acquisition/admission defaults are finite but untuned; same-workspace serialization remains intentional, not optimized away. |
+| Evidence | [Report](docs/reports/DATABASE_POOL_OBSERVABILITY.md), [plan](docs/plans/DATABASE-POOL-OBSERVABILITY.md), ADR058, [metrics](docs/PLATFORM_METRICS.md#postgresql-pool-and-workspace-admission); `artifacts/verification/database-pool-20261202/`. Controlled120ms hold clock lag122.114278→0.003647ms (pool),122.750786→0.008957ms (workspace), point observations only. No schema/historical migration/service/DSN/credential/queue/checkpoint change; owned clusters removed. |
+| Next action | DB-AUD-006/007 native payload ownership/lifecycle inventory and measured retention contract; complete remaining direct-operation budgets and VM/VL failure/backpressure/freshness, coordinated047 SQL/original/key/VM/VL recovery and capacity. Preserve the complete user mandate and all historical failed evidence. |
+
+## DB-AUD-005 — bounded log-worker scheduling — 2 December 2026
+
+| Field | Current outcome |
+| --- | --- |
+| Implementation | `IMPLEMENTED` for047 private expression due/recent/readiness keys, sparse legacy cohort and bounded canonical/legacy global merges. Original JSON/columns/history, staged-age/fairness/claims and workspace RLS remain authority; no new store/table/column/payload rewrite. |
+| Verification | `PASSED` for the declared scopes:146 distinct SQL/race events across145 successful broad cases plus the prerequisite-corrected batch case, no unresolved fail/skip;2340 clock comparisons;48 actual old/current prepared plans and exact selected-object equivalence;043–046 upgrade/replay/custom-object preservation; full backend vet/tests exit0,3128 passes/112 declared skips. Only later drift is evidence reporting in the skipped installed-dashboard test; current platform vet/compilation passes separately. Preserve all initial skip/failure artifacts and source boundaries. |
+| Qualification | `UNQUALIFIED` for enterprise/sustained/cold-cache load, representative legacy share, index write/WAL/IO growth, coordinated047 restore and production. |
+| Blocker | `NONE` for continuing the full mandate. The all-legacy compatibility cohort remains scan/sort-bound with modestly higher measured latency and larger buffer work; not a universal performance improvement. |
+| Evidence | [Current report](docs/reports/DATABASE_LOG_WORK_PLANS.md), [plan](docs/plans/DATABASE-LOG-WORK-PLANS.md), ADR057; `artifacts/verification/database-log-work-20261202/combined-qualification.json`, `qualified/`, `batch-loopback/`, `regressions/`, `current-compilation/`.10k due custom-plan old/current22.942/0.667ms and4156/59 hits; point observations, not percentiles/capacity.001–046 unchanged;047 frozen. All owned clusters/child DBs/roles cleaned; no operating migration/service/configuration action. |
+| Next action | DB-AUD-003/004: measure workspace cursor wait/hold and pool acquisition/deadline/observability behavior without weakening UI commit-watermark/recovery fences. Native payload lifecycle, VM/VL failure/backpressure/freshness and coordinated047 recovery/capacity remain open. Full six-phase goal active. |
+
 ## DB-AUD-002 — bounded paging and schema046 — 2 December 2026
 
 | Field | Current outcome |
 | --- | --- |
 | Implementation | `IMPLEMENTED` for64-row SQL pages/targeted routing/escalation/dispatch/acknowledgement paths and045/046 indexes/projection. JSON remains authority; actual clock/claim/callback/recovery fences retained. |
-| Verification | `PARTIAL` overall: earlier source-bound178 SQL/race events/zero fail/skip, measured runtime/RLS plans and21-sample controlled before/after scopes pass. Final guard-only owner-SQL preservation/upgrade/replay checks pass. Current-source Go requalification fails concurrent collector test compilation; no test pass is inferred. Recovered broader output has3113 passes/106 skips/no fails but unknown runner/vet exits and no source snapshot. |
+| Verification | `PASSED` for181 current-source SQL/race events/zero failures/skips, owner-SQL migration collisions/replay, measured runtime/RLS plans,21-sample before/after and full backend vet/exit0. Broader regression remains `PARTIAL`: latest outer command exits143 after2686 passes/60 skips/no observed failures; no owned child remains and sender/cause is unknown. Older recovered output has3113 passes/106 skips/no failures but unknown wrapper exits/source agreement. |
 | Qualification | `UNQUALIFIED` for enterprise capacity, active/sustained/fleet load, online migration, coordinated046 restore and production. |
-| Blocker | Concurrent backend test compilation blocks current Go confirmation; safe SQL analysis/documentation continues. No production or operating service prerequisite is used as a test substitute. |
+| Blocker | `NONE` for the bounded paging component. Full backend attempt is interrupted, not passing. Current source compiles; only the missing io import and nonexistent realtime fixture timestamp were repaired in concurrent collector files, preserving other work. |
 | Evidence | [Report](docs/reports/DATABASE_PAGING_BOUNDS.md), [plan](docs/plans/DATABASE-PAGING-BOUNDS.md), ADR055; `artifacts/verification/database-paging-20261202/`.10000 terminal-history synthetic p50 changes428.189406→0.788461ms and mean allocated bytes205465397→40513; not enterprise capacity. All owned SQL clusters stopped/removed. No operating migration, service, credential, source, queue or checkpoint action. |
-| Next action | Complete current-source Go qualification, then actual log-worker due-time plans (DB-AUD-005); full six-phase mandate stays active.046 physical backfill/validation/index scans need verified backup/WAL/disk/lock planning before approved live execution. |
+| Next action | Current Go qualification is complete for this component. DB-AUD-005 now implements/qualifies the047 query correction; next measure workspace/pool occupancy and observability. Broader current-source regression outcomes are recorded with that increment. Full six-phase mandate stays active.046 physical backfill/validation/index scans need verified backup/WAL/disk/lock planning before approved live execution. |
 
 ## AGENT-FORK-001 — Telegraf fork audit and Linux foundation — 2 December2026
 
@@ -21,6 +120,17 @@
 | Blocker | `NONE` for further safe development. Standalone fork ancestry/release trust, all-plugin finished test coverage and secure existing-protocol delivery remain open prerequisites; no missing central service is assumed from old documentation. |
 | Evidence | [Audit](aether-agent/docs/aether/FORK_AUDIT.md), [full plan and fourteen acceptance gates](docs/plans/AETHER-AGENT-FORK.md), [verification/every command outcome](aether-agent/docs/aether/VERIFICATION.md), [changed files](aether-agent/docs/aether/CHANGED_FILES.md), [ADR054](docs/ARCHITECTURE_DECISIONS.md#adr-054--additive-telegraf-based-aether-agent-with-central-authority). Both supplied specifications are retained verbatim. Full binary lives under ignored `aether-agent/build/aether/`; parent Git identity is not used as fork provenance. No database/API migration, live service/credential/configuration or production operation by this increment. Concurrent unrelated work is preserved. |
 | Next action | Continue Stage4: implement a narrow authenticated adapter/hook for the existing Telegraf JSON ingress with exact204 acknowledgement, redirect/proxy/response limits, measured acknowledgement clock and bounded backoff; prove disposable TLS/backend/WAL outage and restart behavior using existing storage/repair authority. Then execute the remaining stages in order. Do not repeat the completed audit/design or mark the full agent complete. |
+
+## UI-015 — Phase 3 Command Center and Wallboard — 2 December 2026
+
+| Field | Current outcome |
+| --- | --- |
+| Implementation | `IMPLEMENTED` for this bounded frontend contract batch: dedicated overview/wallboard workspace, actual twelve nested groups/exact totals/eight-item bounds, coherent estate health/coverage/collector/type evidence and explicit aggregate unavailability. Real manual/30/60/120 polling, pause/error/cleanup, fullscreen/scale and owning versioned detail/queue navigation. Full Phase 3/full directive remains `IN_PROGRESS`. |
+| Verification | `PARTIAL` overall. Frontend/compiler/unit/build/fixture-browser/visual `PASSED`:25 runes components, zero diagnostics, 68 unit cases, 146 full Chromium cases and 8 extra visual cases, zero skips/flakes. Covered WCAG2.2 tags, mobile keyboard scrolling, dark/light/fullscreen and all four desktop sizes. Selected Go contracts `FAILED` before execution on unrelated concurrent package compilation; no backend pass inferred. |
+| Qualification | `UNQUALIFIED` for installed identity/RLS/stores, complete routes, persistent streams, comprehensive accessibility/performance and production. |
+| Blocker | Backend test package currently fails at concurrent `aether_collectors_test.go:64` (`f.now` undefined); initial missing `io` import changed before retry. No blocker for safe independent dashboard frontend development. |
+| Evidence | [Verification](docs/AETHER_ATLAS_VERIFICATION_REPORT.md#phase-3-command-center-and-wallboard-verification), [plan](docs/plans/AETHER-ATLAS-PHASE3-COMMAND.md), [81 frontend identities/results/captures and backend failures](artifacts/verification/command-workspaces-20261202/summary.json). No backend/dependency/schema/storage/credential/service change by this task; concurrent work preserved. |
+| Next action | Rerun selected command Go contracts after the owning compile repair; continue Dashboard Directory and Saved Dashboards with actual shared-view/dashboard capabilities, scope, mutation versions/history and authorization. Remaining Phase 3–9 gates stay open. |
 
 ## UI-015 — Phase 2 global design system and shell — 2 December 2026
 
@@ -698,7 +808,7 @@ Original delivery record, retained as historical evidence:
 - Verification: `PASSED` for this frontend scope: TypeScript check/build exit0; 210 component tests/zero failures/skips; 77 fixture browser tests exit0; 29-destination audit with 28 permitted desktop/mobile screens and retention access fallback, dedicated 320px light/RTL, existing tablet/forced-color/reduced-motion and populated regressions. Catalogue regeneration/check preserves 309 IDs, 45 requirements and 44 acceptance references; links/diff checked. Normal video-mode browser prerequisites failed because ffmpeg is missing; audit uses screenshots/traces. Earlier 62/6, 68/5 and 74/3 browser and 209/1 component results stay disclosed in the report.
 - Qualification: `UNQUALIFIED` for installed/production operation; UI fixture checks do not establish identity/RLS, actual collectors/stores, outage duration, SLA, capacity, HA or recovery. No API/schema migration, dependency or production operation.
 - Blocker: `NONE` for this increment. Remaining domain dashboards require the real measurement/source contracts recorded in the audit; custom definitions/widgets remain UI-008/UI-009 work. UI-010 reconciled from obsolete missing text to partial, without closing its display-session acceptance.
-- Evidence: [audit and execution report](docs/reports/DASHBOARD-UI-UX-AUDIT.md), [plan](docs/plans/DASHBOARD-UI-UX.md), [source/screenshot manifest](artifacts/dashboard-audit/manifest.json). Baseline `2e8ef8c`; existing concurrent log/Sentinel/operator work preserved. Node24/system Chrome/localhost Vite. Production build retains the large-bundle warning (871.88kB minified/241.60kB gzip); performance follow-up recorded.
+- Evidence: [audit and execution report](docs/reports/DASHBOARD-UI-UX-AUDIT.md), [plan](docs/plans/DASHBOARD-UI-UX.md), [source/screenshot manifest](artifacts/dashboard-audit/manifest.json). Baseline `2e8ef8c`; existing concurrent log/Sentinel/operator work preserved. Node 24/system Chrome/localhost Vite. Production build retains the large-bundle warning (871.88kB minified/241.60kB gzip); performance follow-up recorded.
 - Next action: installed current-site/revocation acceptance for the new views; then define governed widget/query budgets under UI-009 before persisted custom dashboard definitions under UI-008. This session executed the dashboard audit's available-data scope and did not start the unrelated platform roadmap.
 
 Roadmap/code recheck: Implementation `IMPLEMENTED` — reconciled dashboard-related B/UI/INT/REP requirements against frontend/backend/OpenAPI/migrations; corrected ninth-mode navigation to eight primary modes under Command center, preserving all29 destinations. UI-007/UI-010 remain partial; UI-008/UI-009 and domain measurements remain missing/incomplete. Verification `PARTIAL` across added checks: type/build exit0,210 component tests/zero skips and78 browser fixture tests exit0 (56.3s), catalogue/link/diff checks pass; existing `check:ui-assets` fails in unchanged command-palette.css before font-integrity checks.157 pinned source inputs stayed unchanged during verification. Qualification `UNQUALIFIED` for installed/product operation; blocker `NONE` for this comparison/correction. Evidence: [crosswalk](docs/reports/DASHBOARD-UI-UX-AUDIT.md#roadmap-and-code-recheck--15-november-2026), [separate manifest](artifacts/dashboard-audit/roadmap-recheck-001/manifest.json); original77-test evidence preserved. Next: installed dashboard current-site/revocation acceptance; centralized-typography failure recorded in existing backlog; no unrelated roadmap implementation.
@@ -730,7 +840,7 @@ Roadmap/code recheck: Implementation `IMPLEMENTED` — reconciled dashboard-rela
 - Evidence: [report](docs/reports/SENTINEL-APPROVED-CONFIGURATION.md),
   [plan](docs/plans/SENTINEL-APPROVED-CONFIGURATION.md),
   [source/result aggregate](artifacts/verification/sentinel-configuration-final-001.json).
-  Go1.26.10/Linux amd64, frozen exact sources/archives, private workspace scratch,
+  Go 1.26.10/Linux amd64, frozen exact sources/archives, private workspace scratch,
   component CA/activation fixtures and non-root network-disabled private tmpfs.
   Runner commands/modes and exact exclusions are retained in the report/aggregate.
 - Next executable action: installed non-owner PostgreSQL/native-process signed
@@ -1681,7 +1791,7 @@ SEN-STORAGE-003 closure — Implementation: `IMPLEMENTED` for metric capacity-re
 
 Evidence: [report](docs/reports/SENTINEL-CAPACITY-ACCOUNTING.md), [aggregate124 companions](artifacts/verification/sentinel-capacity-final-001.json), [ADR-023](docs/decisions/SENTINEL_CAPACITY_ACCOUNTING.md), [runbook](docs/sentinel/STORAGE-PRESSURE.md). Final installed has root plus two pass events/zero skips, runner/test exit 0, no timeout, unchanged frozen source806 files and complete owned cleanup. Byte case reports29 sample/30,653 measurement refusal lower bounds and one uncertain restart; inode failure reports0 ordinary refusals with one uncertain restart, preserving originals and actual receipts/query/fresh collection. Component332 scoped library race events/two excluded skips, platform three races/zero skips, kernel six cases/zero skips, frontend eight component tests/typing/build,23 API/two parser tests and frozen regeneration pass. Scoped vet/native/API builds pass. Auxiliary source197 files is independent; concurrent operator/local-log changes receive no qualification.
 
-Retained failures: isolated old outbox with current corruption regressions fails orphan-checkpoint and missing-state cases (root plus two fail events, Go exit1). Final startup validates accounting before any recovery and refuses retained metadata without state. Earlier captures001/002 retain their pre-correction scopes. Auxiliary001 passes individual checks but runner exits1 after concurrent operator helper/regeneration drift; auxiliary002 aligns/freeze-checks API bytes and passes. Initial Node PATH failure127 is recorded and corrected using existing Node24.16.0. Failed/partial history remains pinned rather than promoted to passing verification.
+Retained failures: isolated old outbox with current corruption regressions fails orphan-checkpoint and missing-state cases (root plus two fail events, Go exit1). Final startup validates accounting before any recovery and refuses retained metadata without state. Earlier captures001/002 retain their pre-correction scopes. Auxiliary001 passes individual checks but runner exits1 after concurrent operator helper/regeneration drift; auxiliary002 aligns/freeze-checks API bytes and passes. Initial Node PATH failure127 is recorded and corrected using existing Node 24.16.0. Failed/partial history remains pinned rather than promoted to passing verification.
 
 No new database migration, ingestion endpoint, store, collector, external dependency or production change. Preserve lock metadata with state/originals/keys; older strict receivers require receiver-first upgrade, and an old agent is not an accounting-preserving rollback. Metric counters are admission-refusal lower bounds, not total source loss. Next executable action: a bounded extended offline replay exercise with actual stores, concurrent fresh observations and queue/drain/resource/fairness bounds, followed by checkpoint-aware log/typed accounting. Signed packages/update/rollback, supported estate, full regression and media/power/host/key/coordinated store recovery remain separate open gates.
 
@@ -2168,7 +2278,7 @@ coordinated actual original/key/SQL/VM/VL recovery gates.
 - Evidence: [report](docs/reports/NON-SENTINEL-ROADMAP-RECHECK.md),
   [plan](docs/plans/NON-SENTINEL-ROADMAP-RECHECK.md),
   [aggregate source/command/results](artifacts/verification/roadmap-retest-20261115/summary.json)
-  at HEAD2e8ef8c, Linux/amd64/module-selected Go1.26.0/Node24.16.0; scoped
+  at HEAD2e8ef8c, Linux/amd64/module-selected Go1.26.0/Node 24.16.0; scoped
   identities and failures retained. Catalogue309 IDs/45 requirements/44 gates
   and six partial recovery statuses preserved; generated consistency passes.
   Actual monitoring-loop preflight exits2/schema30 with missing lab settings;
@@ -2205,7 +2315,7 @@ coordinated actual original/key/SQL/VM/VL recovery gates.
   [plan](docs/plans/ROADMAP-RECOVERY-CLI.md),
   [aggregate](artifacts/verification/roadmap-recovery-cli-20261115/summary.json),
   [exact final lab](artifacts/verification/roadmap-recovery-cli-20261115/pilot-recovery-database-004.json).
-  Linux/amd64/Go1.26.10/PostgreSQL17/GnuPG, HEAD2e8ef8c plus pinned working-tree
+  Linux/amd64/Go 1.26.10/PostgreSQL17/GnuPG, HEAD2e8ef8c plus pinned working-tree
   inputs. Original HEAD schema21 fixture failures, earlier wrapper/build/startup
   failures, a scoped runner overlay and14 unexercised concurrent source deltas
   remain disclosed. `NOC_SMOKE_CLI` selects a separate binary; final lab uses
@@ -2244,7 +2354,7 @@ coordinated actual original/key/SQL/VM/VL recovery gates.
   [replay regression](artifacts/verification/roadmap-continue-20261115/parser-upgrade/report.json).
   HEAD2e8ef8c plus four parser files, four frontend files and one new platform test;
   45 frozen library/66 scoped replay/149 frontend inputs remain stable in their
-  recorded runs. Go1.26.0 library and1.26.10 replay, Node24.16.0/system Chrome;
+  recorded runs. Go1.26.0 library and1.26.10 replay, Node 24.16.0/system Chrome;
   real masked localhost index/API reads, encrypted private fixture journal and
   fixture index/browser. VMware compatibility reconstructs its indexed header;
   no exact originals were downloaded. Default page157,219 total/100 returned,
@@ -2284,7 +2394,7 @@ coordinated actual original/key/SQL/VM/VL recovery gates.
   [pilot designation](docs/PILOT_SUPPORT_MATRIX.md). HEAD2e8ef8c +568/570/778
   archived frozen input identities, unchanged snapshots and44 archived built
   files. Later7/6/4 source deltas are separately disclosed. Debian13/amd64,
-  Go1.26.10, Telegraf1.40.3, pinned cached VM image, PostgreSQL17 and Chrome157.
+  Go 1.26.10, Telegraf1.40.3, pinned cached VM image, PostgreSQL17 and Chrome157.
   Commands: `run-collector-lab.py --run --scenario monitoring-loop`; `--race
   --scenario linux-reliability`; `--race --scenario commit-recovery`;
   `qualify-pilot-components.py --run --suite recovery --race --exclude-native`
@@ -2330,7 +2440,7 @@ coordinated actual original/key/SQL/VM/VL recovery gates.
   [report](docs/reports/OIDC-INSTALLED-ACCEPTANCE.md),
   [aggregate](artifacts/verification/roadmap-identity-20261115/summary.json).
   HEAD2e8ef8c plus retained785 exact inputs/44 built files; frozen sources and
-  captured worktree agree, archives verify. Go1.26.10/Node24.16.0/Chrome157.0.8103.78,
+  captured worktree agree, archives verify. Go 1.26.10/Node 24.16.0/Chrome157.0.8103.78,
   Keycloak digest and private output/command/failure identities are retained.
   No matching owned clusters/containers remain; temporary credentials/keys/realm
   are removed after services stop. Reload-cancelled reads and intentional TLS/
@@ -2370,7 +2480,7 @@ coordinated actual original/key/SQL/VM/VL recovery gates.
 - Evidence: [plan](docs/plans/ROADMAP-MULTISTORE-RECOVERY.md),
   [report](docs/reports/ROADMAP-MULTISTORE-RECOVERY.md),
   [aggregate](artifacts/verification/roadmap-multistore-20261115/summary.json).
-  PostgreSQL17.11/schema030, Go1.26.10, Telegraf1.40.3, GnuPG, VM/tools1.154.0 and
+  PostgreSQL17.11/schema030, Go 1.26.10, Telegraf1.40.3, GnuPG, VM/tools1.154.0 and
   VL1.54.0; final11.42s race scenario and1.374004s quiesced capture are bounded lab
   timings, not general RPO/RTO. Tagged vendor source supports the empty metrics-
   listener workaround; no panic is accepted as backup success. Sentinel untouched.
@@ -3023,15 +3133,15 @@ collector configurations were not changed. AI features remain retired by ADR-011
   in progress and is not represented as complete.
 - Implementation: IMPLEMENTED for moving22 existing topology semantic typography
   declarations into the centralized stylesheet; no selector or token changes.
-- Verification: PASSED for Node24.22.3 frontend typecheck,256 component tests,
+- Verification: PASSED for Node 24.22.3 frontend typecheck,256 component tests,
   production build, typography/font integrity/package checks and Python443 tests/
   184 explicit prerequisite skips. PARTIAL overall: Go test/vet/build and browser
   E2E NOT_RUN because this environment has no Go toolchain or browser executable.
   Catalogue consistency remains blocked by seven absent historical evidence files.
 - Qualification: UNQUALIFIED for product, installed or production readiness.
 - Findings: frontend build retains the 961.62kB minified JavaScript chunk warning;
-  no threshold was suppressed. Initial Node22 invocation lacked Node24's test
-  isolation option; the declared Node24 toolchain passed without source workaround.
+  no threshold was suppressed. Initial Node22 invocation lacked Node 24's test
+  isolation option; the declared Node 24 toolchain passed without source workaround.
 - Evidence: [repository audit report](docs/reports/REPOSITORY-AUDIT-2026-11-17.md).
   No migration, dependency, production operation or synthetic historical evidence.
 - Next action: continue NET-TOPOLOGY-003 measured AF_PACKET receive/kernel-drop
@@ -3050,7 +3160,7 @@ collector configurations were not changed. AI features remain retired by ADR-011
 - Verification: NOT_RUN for Go in this checkout because no Go toolchain is present.
   No Go test, race, vet, build or isolated namespace test is claimed.
 - Qualification: UNQUALIFIED. No device-estate or production claim.
-- Blocker: Go1.26.10 and the owned namespace lab are not available locally. Attempt
+- Blocker: Go 1.26.10 and the owned namespace lab are not available locally. Attempt
   remote CI for compile and component tests; run isolated saturation acceptance only
   in a host that satisfies the dedicated unshare/veth prerequisites.
 - Evidence: [plan](docs/plans/TOPOLOGY-CAPTURE-LOSS-ACCOUNTING.md) and updated
@@ -3095,7 +3205,7 @@ collector configurations were not changed. AI features remain retired by ADR-011
 - Implementation: IMPLEMENTED for route/panel lazy loading and strict CI check
   ordering; no route, data, authorization, or evidence semantics changed. Deferred
   chunks retain the existing local CSS/font assets.
-- Verification: PASSED — Node24.22.3 typecheck,256/256 frontend component tests,
+- Verification: PASSED — Node 24.22.3 typecheck,256/256 frontend component tests,
   production build,29 local font/license checks, Python443 tests/184 explicit
   prerequisite skips, and188/188 browser E2E in5.8 minutes. The local E2E browser
   was Chromium153 from an npm package, not Playwright's pinned Chromium156.
@@ -3495,7 +3605,7 @@ collector configurations were not changed. AI features remain retired by ADR-011
   checks. Initial `df -hT` measured `/tmp` tmpfs at100%, only6.8MiB available;
   workspace had16GiB available and inode exhaustion was absent. The API build
   passed with `/tmp` still at100%/3.1MiB available and disk-backed scratch.
-  Node24 `--check scripts/dev.mjs` and scoped `git diff --check` exit0.
+  Node 24 `--check scripts/dev.mjs` and scoped `git diff --check` exit0.
 - Qualification: NOT_APPLICABLE — development tooling, no product release gate.
 - Blocker: NONE for the fix. This session's `make dev` startup first hit sandbox
   loopback EPERM, then correctly refused occupied ports outside the sandbox.
@@ -3620,9 +3730,9 @@ work on synchronized `master`; local documentation remains uncommitted.
   aggregates; missing metrics and >2,000-record estate scans stay unavailable.
   Incoming table/inspector extraction is preserved, with evidence/context pivots,
   readable occurrence clocks, real bulk controls and explicit unknown states.
-- Verification: `PASSED` for Node24 types/build, 288 component tests, 184 contrast
+- Verification: `PASSED` for Node 24 types/build, 288 component tests, 184 contrast
   checks, 21 font integrity checks, 80 frozen production-browser scenarios,
-  Go1.26.10 full backend (3,001 passes/90 external skips), vet/command builds,
+  Go 1.26.10 full backend (3,001 passes/90 external skips), vet/command builds,
   Python447 (311 passes/136 external skips) and conflict/whitespace checks.
   Source/fixture/standalone SQL/browser scopes do not certify installed operation.
 - Qualification: `UNQUALIFIED` for installed/production estate and human acceptance.
@@ -3739,8 +3849,8 @@ work on synchronized `master`; local documentation remains uncommitted.
   top-level passes/71 passing test events, one separately executed disposable
   PostgreSQL/VictoriaLogs/HTTPS lifecycle pass, one frontend control test and
   three isolated Chromium fixture workflows. The initial two opt-in skips are
-  explicit; the anomaly lifecycle was rerun with zero skips. Go1.26.10 and
-  Node26.13.0 used; README Node24, full-suite/race/production/accuracy checks not run.
+  explicit; the anomaly lifecycle was rerun with zero skips. Go 1.26.10 and
+  Node26.13.0 used; README Node 24, full-suite/race/production/accuracy checks not run.
 - Qualification: `NOT_APPLICABLE` for assessment; anomaly operational accuracy
   and capacity remain `UNQUALIFIED`.
 - Blocker: `NONE` for assessment; live operation needs reviewed detector
@@ -3800,7 +3910,7 @@ work on synchronized `master`; local documentation remains uncommitted.
 - Qualification: `UNQUALIFIED` for operational coverage/accuracy/fleet/production.
 - Blocker: `NONE` for feature implementation; UI-014/DASH-UI-001 retains13px/14px
   typography and auto-refresh-wrapper assertion follow-up. Node26.13.0 used;
-  README Node24 not rerun. No new actual-store finding write qualification.
+  README Node 24 not rerun. No new actual-store finding write qualification.
 - Evidence: [operating/verification record](docs/log-intelligence/DETECTION-RULES.md#enabledisable-controls-and-attck-references--20-november-2026),
   [plan](docs/plans/LOG-RULE-CONTROLS-ATTACK.md), [ADR-049](docs/ARCHITECTURE_DECISIONS.md#adr-049--read-only-log-catalogue-attck-annotations),
   [source/results/primary extract/captures](artifacts/verification/log-rule-controls-attack-20261120/summary.json).
@@ -3832,7 +3942,7 @@ work on synchronized `master`; local documentation remains uncommitted.
   frontend migration, fleet and production; browser writes are labeled fixtures.
 - Blocker: `NONE` for this bounded continuation. The two archived React explorer
   failures are historical, not rerun/passed; full explorer parity remains in the
-  migration scope. Node26.13.0 used; README Node24, new Go/actual-store finding
+  migration scope. Node26.13.0 used; README Node 24, new Go/actual-store finding
   write acceptance and full repository checks were not run for frontend-only work.
 - Evidence: [operating record](docs/log-intelligence/DETECTION-RULES.md#active-console-continuation--21-november-2026),
   [plan continuation](docs/plans/LOG-RULE-CONTROLS-ATTACK.md#21-november-continuation-preserve-the-active-console-migration),

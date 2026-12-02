@@ -26,6 +26,18 @@ import (
 // Runs only on an explicitly disposable PostgreSQL17 administrator endpoint.
 // Creates/removes its own database/runtime role; shared lab data is untouched.
 func TestSentinelInstalledNativeClientPostgresRLSExactRecoveryAndMetricProjection(t *testing.T) {
+	runSentinelInstalledNativeClientPostgres(t, false)
+}
+
+func TestSentinelInstalledNativeClientPostgresVMProcessOutageRecovery(t *testing.T) {
+	if os.Getenv("NOC_TEST_SENTINEL_VM_RESTART") != "disposable-lab" {
+		t.Skip("explicit owned VM process-restart runner required")
+	}
+	runSentinelInstalledNativeClientPostgres(t, true)
+}
+
+func runSentinelInstalledNativeClientPostgres(t *testing.T, restartVM bool) {
+	t.Helper()
 	if os.Getenv("NOC_TEST_SENTINEL") != "disposable-lab" {
 		t.Skip("NOC_TEST_SENTINEL=disposable-lab, dedicated noc_acceptance_lab PostgreSQL17 and optional isolated VM endpoint required")
 	}
@@ -303,7 +315,11 @@ func TestSentinelInstalledNativeClientPostgresRLSExactRecoveryAndMetricProjectio
 	// Real optional metric projection into a separately commissioned disposable
 	// VictoriaMetrics instance. Original above remains exact; float64 is projection.
 	vmOrigin := os.Getenv("NOC_TEST_SENTINEL_VM_URL")
+	var outageEvidence Object
 	if vmOrigin == "" {
+		if restartVM {
+			t.Fatal("actual process-restart mode requires its owned VM origin")
+		}
 		t.Log("actual VictoriaMetrics projection NOT RUN: explicit disposable VM URL absent")
 	} else {
 		vmURL, e := url.Parse(vmOrigin)
@@ -315,6 +331,9 @@ func TestSentinelInstalledNativeClientPostgresRLSExactRecoveryAndMetricProjectio
 			t.Fatal(e)
 		}
 		server.Telemetry = vm
+		if restartVM {
+			outageEvidence = sentinelVMProcessOutage(t, ctx, server, store, vm, sampleRequest, canonical, hash)
+		}
 		processed, e := server.ProcessSentinelSamples(ctx, CoreWorkspace, 1)
 		if e != nil || processed != 1 {
 			t.Fatal("actual VM projection failed", processed, e)
@@ -334,6 +353,7 @@ func TestSentinelInstalledNativeClientPostgresRLSExactRecoveryAndMetricProjectio
 		var observed bool
 		for attempt := 0; attempt < 100; attempt++ {
 			req, _ := http.NewRequestWithContext(ctx, "GET", queryURL, nil)
+			req.SetBasicAuth("noc", vm.Password)
 			resp, e := vm.Client.Do(req)
 			if e != nil {
 				t.Fatal("disposable VM query unavailable")
@@ -348,6 +368,9 @@ func TestSentinelInstalledNativeClientPostgresRLSExactRecoveryAndMetricProjectio
 			}
 			decodeErr := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&result)
 			resp.Body.Close()
+			if resp.StatusCode != http.StatusOK {
+				t.Fatal("authenticated disposable VM query failed", resp.StatusCode)
+			}
 			if decodeErr == nil && result.Status == "success" && len(result.Data.Result) == 1 {
 				value := result.Data.Result[0].Value
 				if len(value) != 2 {
@@ -374,6 +397,9 @@ func TestSentinelInstalledNativeClientPostgresRLSExactRecoveryAndMetricProjectio
 		if !observed {
 			t.Fatal("actual VM query did not expose admitted sample in observed time range")
 		}
+		if restartVM {
+			outageEvidence["indexed_after_restart"], outageEvidence["queried_after_restart"] = true, true
+		}
 		t.Log("actual VictoriaMetrics write+query passed; metric value is float64 projection, encrypted exact9007199254740993 original remains authoritative")
 	}
 	// Revoke current certificate in SQL-backed operator flow; retained originals
@@ -386,5 +412,89 @@ func TestSentinelInstalledNativeClientPostgresRLSExactRecoveryAndMetricProjectio
 	if err != nil || !bytes.Equal(raw, canonical) {
 		t.Fatal("revocation destroyed retained original", err)
 	}
-	t.Log("actual PostgreSQL17/schema027 replay, non-owner forced RLS, native TLS1.3 client enrollment/config/ACK/first sample, durable SQL-failure orphan/restart/retry, queue producer restart, separate current approval, desired/applied distinction, secret redaction, immutable receipt/certificate fences and revoke passed; no production/multi-store/HA/renewal qualification")
+	if restartVM {
+		outageEvidence["revocation_original_preserved"] = true
+		t.Log("SENTINEL_VM_OUTAGE_EVIDENCE " + string(Marshal(outageEvidence)))
+	}
+	t.Log("actual PostgreSQL17/current-schema replay, non-owner forced RLS, native TLS1.3 client enrollment/config/ACK/first sample, durable SQL-failure orphan/restart/retry, queue producer restart, separate current approval, desired/applied distinction, secret redaction, immutable receipt/certificate fences and revoke passed; no production/multi-store/HA/renewal qualification")
+}
+
+// The parent owns the real VM processes. These fixed-name files coordinate only
+// this explicit private lab; they are not product commands or recovery authority.
+func sentinelVMProcessOutage(t *testing.T, ctx context.Context, server *Server, store *Store, vm *VictoriaMetrics, request sentinel.SampleRequest, canonical []byte, hash string) Object {
+	t.Helper()
+	directory := os.Getenv("NOC_TEST_SENTINEL_VM_RESTART_DIR")
+	info, err := os.Lstat(directory)
+	if !filepath.IsAbs(directory) || err != nil || !info.IsDir() || info.Mode().Perm() != 0700 {
+		t.Fatal("private owned VM-restart barrier directory required")
+	}
+	publish := func(name string) {
+		t.Helper()
+		file, err := os.OpenFile(filepath.Join(directory, name), os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+		if err != nil {
+			t.Fatal("private VM-restart signal creation failed")
+		}
+		if _, err := io.WriteString(file, "owned-disposable-vm-restart-v1\n"); err != nil {
+			file.Close()
+			t.Fatal("private VM-restart signal write failed")
+		}
+		if err := file.Close(); err != nil {
+			t.Fatal("private VM-restart signal close failed")
+		}
+	}
+	wait := func(name string) {
+		t.Helper()
+		sentinelExpiryWait(t, ctx, 35*time.Second, "owned VM-restart parent signal missing", func() bool {
+			info, err := os.Lstat(filepath.Join(directory, name))
+			if errors.Is(err, os.ErrNotExist) {
+				return false
+			}
+			if err != nil || !info.Mode().IsRegular() || info.Mode().Perm() != 0600 {
+				t.Fatal("invalid private VM-restart parent signal")
+			}
+			return true
+		})
+	}
+	publish("ready-to-stop")
+	wait("store-stopped")
+	vm.Client.CloseIdleConnections()
+	if n, err := server.ProcessSentinelSamples(ctx, CoreWorkspace, 1); err != nil || n != 1 {
+		t.Fatal("actual stopped-store projection did not record a retry attempt", n, err)
+	}
+	var row, agent Object
+	if err := store.With(ctx, CoreWorkspace, func(tx *Tx) error {
+		var err error
+		row, err = tx.sentinelGet(ctx, "sentinel_samples", request.EventID)
+		if err != nil {
+			return err
+		}
+		agent, err = tx.sentinelGet(ctx, "sentinel_agents", request.Sample.AgentID)
+		return err
+	}); err != nil {
+		t.Fatal("actual stopped-store retained state unavailable")
+	}
+	if Str(row, "state") != "retry_pending" || Str(row, "projection_error") != "metric_store_unavailable_or_ambiguous" || Num(row, "projection_offset") != 0 || Str(row, "projection_owner") != "" || Str(agent, "last_sample_state") != "retry_pending" {
+		t.Fatal("stopped-store failure lost retry/offset/claim or visible pending state")
+	}
+	original, err := server.Sentinel.Journal.Get(ctx, CoreWorkspace, request.Sample.AgentID, request.EventID, hash)
+	if err != nil || !bytes.Equal(original, canonical) {
+		t.Fatal("stopped-store projection changed the accepted original")
+	}
+	retryAt, err := time.Parse(time.RFC3339Nano, Str(row, "retry_at"))
+	if err != nil || !retryAt.After(time.Now()) {
+		t.Fatal("actual projection retry deadline missing or already expired")
+	}
+	if n, err := server.ProcessSentinelSamples(ctx, CoreWorkspace, 1); err != nil || n != 0 {
+		t.Fatal("worker ignored stored dependency retry deadline", n, err)
+	}
+	publish("failure-observed")
+	wait("store-restarted")
+	timer := time.NewTimer(time.Until(retryAt) + 25*time.Millisecond)
+	defer timer.Stop()
+	select {
+	case <-ctx.Done():
+		t.Fatal("owned VM-restart retry wait cancelled")
+	case <-timer.C:
+	}
+	return Object{"actual_vm_process_outage": true, "state_during_outage": Str(row, "state"), "offset_during_outage": Num(row, "projection_offset"), "released_projection_claim": true, "agent_pending_state_retained": true, "original_sha256": hash, "exact_original_preserved": true, "stored_retry_deadline_honored": true, "retry_at": Str(row, "retry_at"), "application_clock_or_backoff_changed": false, "synthetic_client_sample": true, "production_ready": false}
 }

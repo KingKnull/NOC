@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"time"
 	"testing"
 )
 
@@ -61,7 +62,7 @@ func TestCompressedTelegrafUsesCurrentAdmissionAndCredentialFences(t *testing.T)
 	f,connector,token:=telegrafFixture(t);connector=approveTelegraf(t,f,proposeTelegraf(t,f,connector))
 	store:=&testTelemetryStore{};f.s.Telemetry=store
 	definition:=monitoringProfile(connector,"collector_config")
-	raw,_:=json.Marshal(telegrafPayload(definition,f.now,true));wire:=collectorGzip(t,raw)
+	raw,_:=json.Marshal(telegrafPayload(definition,time.Now(),true));wire:=collectorGzip(t,raw)
 	send:=func(credential string,body []byte)*httptest.ResponseRecorder {
 		r:=httptest.NewRequest("POST","/api/v1/ingest/"+f.connector+"/telegraf",bytes.NewReader(body));r.Header.Set("Content-Type","application/json");r.Header.Set("Content-Encoding","gzip");r.Header.Set("Authorization","Bearer "+credential);w:=httptest.NewRecorder();f.s.ServeHTTP(w,r);return w
 	}

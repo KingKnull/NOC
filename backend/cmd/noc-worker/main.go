@@ -3,10 +3,13 @@ package main
 import (
 	"context"
 	"log/slog"
+	"net"
+	"net/http"
 	"noc.local/platform/internal/platform"
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
 )
 
 func main() {
@@ -22,6 +25,31 @@ func main() {
 		os.Exit(1)
 	}
 	defer store.Pool.Close()
+	metricsServer, err := platform.WorkerMetricsServer(store)
+	if err != nil {
+		slog.Error("worker metrics configuration failed", "error", err)
+		os.Exit(1)
+	}
+	if metricsServer != nil {
+		listener, listenErr := net.Listen("tcp", metricsServer.Addr)
+		if listenErr != nil {
+			slog.Error("worker metrics listener failed", "error", listenErr)
+			os.Exit(1)
+		}
+		defer func() {
+			shutdownCtx, stop := context.WithTimeout(context.Background(), 5*time.Second)
+			defer stop()
+			_ = metricsServer.Shutdown(shutdownCtx)
+		}()
+		go func() {
+			if serveErr := metricsServer.Serve(listener); serveErr != nil && serveErr != http.ErrServerClosed {
+				slog.Error("worker metrics listener failed", "error", serveErr)
+				cancel()
+			}
+		}()
+		slog.Info("worker metrics listener starting", "address", listener.Addr().String())
+	}
+
 	if err = store.LogWorkerFromEnv(ctx, func(err error) { slog.Error("log worker operation failed", "error", err) }); err != nil {
 		slog.Error("log worker configuration failed", "error", err)
 		os.Exit(1)

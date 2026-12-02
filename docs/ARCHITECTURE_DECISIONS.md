@@ -1033,3 +1033,81 @@ Real PostgreSQL/VictoriaMetrics, disk quota/pressure/retention/priorities,
 multistore ambiguity and full deployment remain additional gates. No deployment,
 security-control relaxation, destructive operation or credential rotation is
 authorized by this decision. Preserve original queues and fail closed on errors.
+
+## ADR-057 — exact log-work clock indexes and bounded legacy merge
+
+Date:2 December2026. Accepted for controlled implementation/qualification;
+production migration and capacity remain unqualified. Continues DB-AUD-005.
+
+Actual runtime/RLS plans scan/sort10000 retained/due rows twice for80 receipt
+results. Native-column prototypes improve that path but require a heap rewrite.
+A smaller strict-offset clock-expression prototype plus an indexed readiness
+probe preserves all32 canonical fixture results, uses ordered indexes and avoids
+zero-result future/staged scans. Keep failed unguarded-expression plans: those
+can be slower than the original. Evidence is under database-log-work-20261202.
+
+Use private versioned047 immutable functions only for validated explicit-offset
+ISO timestamps, preserving PostgreSQL timestamptz precision/rounding with pinned
+UTC/ISO interpretation. Normalize terminal Z to numeric+00:00; never interpret
+relative/named/unzoned timestamps in stored keys. Unknown/invalid forms return
+NULL from this classifier and remain on the original SQL cast path. Freeze
+function body/settings; refuse drift on migration replay and readiness rather
+than replacing an immutable function behind existing keys. Future semantic
+changes require versioned functions/indexes and deliberate rebuilding.
+
+Keep JSON and existing stores authoritative. Add due/recent/readiness expression
+indexes and a sparse legacy-cohort index; no new table/column/queue/store or
+payload rewrite. Merge bounded canonical and original-cast legacy candidates
+before choosing global oldest/recent halves. Preserve staged30-second age,
+odd/small limits, timestamp errors/NULL/infinities/session-dependent legacy
+interpretation, workspace RLS, claims/current authority and external-I/O fences.
+Do not mark helpers LEAKPROOF or bypass RLS. Qualify exact result/error equivalence,
+actual prepared runtime plans, migration collision/replay and worker failures.
+
+Ordinary transactional index creation still scans/builds/WAL and takes locks;
+measure index size/write cost and plan approved backup/free-space/WAL/lock/replica
+budgets before live execution. No online/concurrent-index protocol is introduced.
+Failure before commit rolls back; afterward retain additive schema or recover a
+matching verified pre-change backup into an isolated target. Never relabel older
+full backups. Advance exact schema/recovery guards to047 and retain046 read-only
+checkpoint planning; this does not qualify coordinated047 recovery or production.
+
+## ADR-058 — observable bounded workspace admission and fresh operation clocks
+
+Date:2 December2026. Controlled implementation; not production tuning or deployment.
+DB-AUD-003/004 follows the047 log-work qualification.
+
+Private PG47 traces distinguish pool wait from same-workspace cursor admission;
+independent workspaces progress when a connection is free. A controlled120ms
+hold reproduces callback clocks already122ms old because Store.With samples time
+before either wait. Caller cancellation works but there is no internal admission
+budget or exported pool/SQL/transaction phase visibility.
+
+Preserve the cursor lock and UI commit ordering, workspace/current-authority/RLS
+checks, leases and separate recovery gateway fence. Acquire/release explicitly
+with driver-equivalent transaction lifetime, bounded independent rollback cleanup,
+and operation time sampled only after successful authorization/admission. Do not
+cancel callbacks/commit/external I/O with a setup deadline. Add configurable5s
+pool acquisition and5s begin/setup/workspace/authorization budgets (100ms–5m);
+shorter caller contexts win. Internal admission expiry is a typed503 database_busy,
+not a claim that an entire multi-stage request had no prior effect; no automatic
+retry/Retry-After. Callback/commit errors keep their existing identities and
+ambiguous commit outcomes remain explicit. No blanket statement/transaction
+cutoff or larger pool is justified by this small fixture.
+
+Expose bounded, process-local pool statistics, client operation lifecycle/errors,
+With phases/outcomes/inflight and admission settings through the existing bearer-
+protected metrics path. No SQL/arguments/IDs/workspaces/hosts/errors become labels.
+Use cached pinned pgx5.11 contracts; preserve context/resource cleanup and report
+query duration as including row consumption. Support a separately configured
+literal-loopback-only worker /metrics listener using the same identity; default
+worker listener remains absent. No public binding/new credentials or metrics
+store. Scrape/queue/DB health remain distinct and unknown values stay unknown.
+
+Qualify real contention/cancellation/cleanup/clock freshness, rollback/panic/commit
+ambiguity, safe labels/authentication and actual worker listener behavior under
+race checks. Keep configuration/deployment resource-envelope, direct-pool paths,
+callback/statement/transaction deadline policy and comprehensive load/VM/VL/
+current047 recovery gates open. No schema/migration, operating service, live DSN,
+credentials or firewall change. Ordinary source rollback needs no data migration;
+production activation requires the normal approved deployment procedure.

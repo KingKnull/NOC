@@ -67,6 +67,14 @@ func TestDashboardsInstalled(t *testing.T) {
 		t.Fatal("owned lab administrator unavailable")
 	}
 	defer owner.Close(context.Background())
+	var installedSchema int
+	var installedPostgres string
+	if err = owner.QueryRow(ctx, "SELECT max(version) FROM schema_migrations").Scan(&installedSchema); err != nil {
+		t.Fatal(err)
+	}
+	if err = owner.QueryRow(ctx, "SHOW server_version").Scan(&installedPostgres); err != nil {
+		t.Fatal(err)
+	}
 	if _, err = owner.Exec(ctx, `UPDATE memberships SET role='operator',sites='["Tripoli DC"]'::jsonb WHERE user_id=$1 AND workspace_id=$2`, secondary, CoreWorkspace); err != nil {
 		t.Fatal(err)
 	}
@@ -162,5 +170,5 @@ func TestDashboardsInstalled(t *testing.T) {
 	if audits < 4 {
 		t.Fatal("definition/open audit missing")
 	}
-	fmt.Println("DASHBOARD_INSTALLED " + string(Marshal(Object{"status": "PASSED", "non_owner_postgresql": true, "schema": 30, "records_per_site": 230, "max_items": 8, "persistence": true, "rls": true, "history_immutable": true, "revision_conflict": true, "site_revocation": true, "disabled_user": true, "retire_restore": true, "audited_opens_mutations": true, "browser_api_mocks": false, "production_qualified": false})))
+	fmt.Println("DASHBOARD_INSTALLED " + string(Marshal(Object{"status": "PASSED", "non_owner_postgresql": true, "schema": installedSchema, "postgres_version": installedPostgres, "records_per_site": 230, "max_items": 8, "persistence": true, "rls": true, "history_immutable": true, "revision_conflict": true, "site_revocation": true, "disabled_user": true, "retire_restore": true, "audited_opens_mutations": true, "browser_api_mocks": false, "production_qualified": false})))
 }

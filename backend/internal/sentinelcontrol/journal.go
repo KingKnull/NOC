@@ -21,10 +21,11 @@ var ErrCapacity = errors.New("sentinel_journal_capacity")
 var ErrConflict = errors.New("sentinel_original_identity_conflict")
 
 type Journal struct {
-	directory  string
-	aead       cipher.AEAD
-	maxBytes   int64
-	maxRecords int
+	directory   string
+	aead        cipher.AEAD
+	maxBytes    int64
+	maxRecords  int
+	observation journalObservation
 }
 
 func NewJournal(directory string, key []byte, maxBytes int64, maxRecords int) (*Journal, error) {
@@ -53,7 +54,7 @@ func NewJournal(directory string, key []byte, maxBytes int64, maxRecords int) (*
 	if err != nil {
 		return nil, err
 	}
-	j := &Journal{directory, aead, maxBytes, maxRecords}
+	j := &Journal{directory: directory, aead: aead, maxBytes: maxBytes, maxRecords: maxRecords}
 	err = j.withLock(context.Background(), func() error { _, _, err := j.usage(); return err })
 	return j, err
 }
@@ -87,7 +88,9 @@ func (j *Journal) withLock(ctx context.Context, fn func() error) error {
 	defer syscall.Flock(int(f.Fd()), syscall.LOCK_UN)
 	return fn()
 }
-func (j *Journal) usage() (int64, int, error) {
+func (j *Journal) usage() (size int64, count int, err error) {
+	complete, pending := false, 0
+	defer func() { j.observeCapacity(size, count, pending, complete) }()
 	dir, err := os.OpenFile(j.directory, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_DIRECTORY, 0)
 	if err != nil {
 		return 0, 0, err
@@ -100,8 +103,6 @@ func (j *Journal) usage() (int64, int, error) {
 	if len(entries) > j.maxRecords+1024 {
 		return 0, 0, ErrCapacity
 	}
-	var size int64
-	count := 0
 	for _, entry := range entries {
 		if entry.Name() == ".lock" {
 			continue
@@ -112,7 +113,11 @@ func (j *Journal) usage() (int64, int, error) {
 		}
 		size += info.Size()
 		count++
+		if strings.HasPrefix(entry.Name(), ".pending-") {
+			pending++
+		}
 	}
+	complete = true
 	if size > j.maxBytes || count > j.maxRecords {
 		return size, count, ErrCapacity
 	}
@@ -160,7 +165,13 @@ func (j *Journal) Put(ctx context.Context, workspace, agent, event string, raw [
 // putOriginal retains the existing sample publication/byte layout while typed
 // record callers supply a separately derived scope/event namespace.
 func (j *Journal) putOriginal(ctx context.Context, key string, raw []byte) (string, error) {
-	err := j.withLock(ctx, func() error {
+	err := j.withLock(ctx, func() (result error) {
+		publishing := false
+		defer func() {
+			if publishing && result != nil {
+				j.invalidateCapacityObservation()
+			}
+		}()
 		existing, e := j.read(key)
 		if e == nil {
 			if !bytes.Equal(existing, raw) {
@@ -195,6 +206,7 @@ func (j *Journal) putOriginal(ctx context.Context, key string, raw []byte) (stri
 		if e != nil {
 			return e
 		}
+		publishing = true
 		temp := f.Name()
 		defer os.Remove(temp)
 		defer f.Close()
@@ -213,7 +225,11 @@ func (j *Journal) putOriginal(ctx context.Context, key string, raw []byte) (stri
 		if e = os.Remove(temp); e != nil {
 			return e
 		}
-		return j.syncDirectory()
+		if e = j.syncDirectory(); e != nil {
+			return e
+		}
+		j.observeCapacityAppend(needed)
+		return nil
 	})
 	return key, err
 }

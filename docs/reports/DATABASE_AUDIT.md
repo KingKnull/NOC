@@ -1,5 +1,11 @@
 # Database architecture and reliability audit — Phase 1 baseline
 
+**Current Phase4 continuation:** [VM response ambiguity and actual VM/VL evidence](DATABASE_TELEMETRY_RELIABILITY.md)
+records a reproduced false204 caused by ignoring the successful response body's
+read error, the bounded correction, current047 actual SQL/VM and VL scopes, and
+full backend regressions. This does not change the frozen baseline below or
+complete dependency/freshness/backpressure, lifecycle/recovery/capacity qualification.
+
 **Frozen Phase1 boundary:** the assessment/catalog below records schema043 before
 application changes. The later [Phase2 runtime-domain repair](DATABASE_RUNTIME_DOMAIN_REPAIR.md) advances source to044, adds
 the missing13 RLS/grant integrations, rejects capability drift at readiness and

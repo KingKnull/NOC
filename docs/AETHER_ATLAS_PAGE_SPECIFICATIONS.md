@@ -77,3 +77,18 @@ All 43 destinations now share the extracted runes navigation and toolbar, actual
 Covered interactions: expanded/rail modes, collapsible groups, validated per-user preferences and storage failure recovery, keyboard tooltips, bounded page finder, actual workspace/session/environment context, snapshot/outbox provenance, theme/clock, native mobile dialog/focus restoration and reduced motion. Eight dark/light desktop captures plus 390×844 mobile and finder were reviewed. Existing queue/detail/maintenance/duty/log regressions still pass in the 129-case suite. [Shell evidence](../artifacts/verification/svelte-shell-20261202/summary.json).
 
 Next route batch is Command Center and Operations Wallboard. Inspect the actual nested `groups` and bounded `estate` command-center projection; the existing flat snapshot and wallboard field assumptions do not satisfy the target operational model. Keep aggregate unavailability separate from valid attention totals, and preserve backend-defined scope/health/coverage provenance.
+
+## Phase 3 batch A — Command Center and Operations Wallboard
+
+| Field | Implemented behavior and evidence boundary |
+| --- | --- |
+| Routes / purpose | `overview`: scoped attention and estate review. `wallboard`: compact operational display with actual fullscreen/scale. |
+| Components | CommandWorkspace, strict command-center parser, existing StatusNotice/ReadState/NativeIcon and owning record drawer. App retains session/workspace remount fences. |
+| Data source | Existing Go `/command-center`, fixed server-ranked groups and bounded estate aggregate. No backend/dependency/schema change. |
+| Attention | Exact critical/firing/incident/collector totals, selectable twelve-group sample, response ownership/deadlines, paging ambiguity/failure, major incidents and recent alert/incident update context. Groups overlap and are not summed. |
+| Estate | Backend-assessed health, raw observed state/freshness, periodic coverage, collector buckets, service context and up to six asset/service metadata summaries. Aggregate overflow remains unavailable without erasing valid attention. |
+| Controls | Explicit manual/30/60/120 polling with offline/hidden/error pause and cleanup; real fullscreen and standard/large scale; existing owning queues/detail reads. Viewer receives no mutation controls. |
+| Verification | 68 unit cases, 146 full Chromium cases,8 additional visual cases, zero frontend skips/flakes/diagnostics; populated top/estate/table views at all four desktop sizes, mobile dark/light and fullscreen reviewed. |
+| Remaining limits | Current Go package-test compilation is blocked by concurrent collector changes. No installed identity/stores, live stream, measured host-performance/service-availability integration or full-product qualification is claimed. |
+
+[Plan](plans/AETHER-ATLAS-PHASE3-COMMAND.md), [source identities and results](../artifacts/verification/command-workspaces-20261202/summary.json). Next is Dashboard Directory and Saved Dashboards against the actual dashboard/shared-view/capability/version contracts, followed by the remaining Phase 3 routes and later phases.

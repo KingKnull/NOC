@@ -1,22 +1,215 @@
 # AETHER ATLAS implementation and verification status
 
-2 December 2026 — **DB-AUD-002 paging bounds and schema046.** Routing,
-escalation, dispatch, route/schedule and legacy acknowledgement now use64-row
-SQL pages/targeted cohorts. Measured runtime/RLS plans justify045 priority and046
-native alert projection/partial indexes. JSON remains authority; trigger and
-validated CHECK preserve projection consistency.043/044/045 upgrades/full replay
-preserve all original columns across96 tables.178-event earlier SQL/race scope
-passes; new owner-SQL collision checks refuse/preserve custom columns/indexes and
-repair an owned disabled trigger. Current-source Go qualification remains PARTIAL
-because concurrent collector test compilation is unfinished; attempts retained.
-Recovered broader log has3113 passes/106 skips/no failures, but wrapper exit and
-source agreement are unknown.10k synthetic idle p50 is428.189406→0.788461ms,
-allocation205465397→40513 bytes; no active/fleet/capacity claim. Migration046 does
-physical backfill/validation/index work and needs approved backup/WAL/disk/lock
-planning. No production migration/service/credential action. [Report](reports/DATABASE_PAGING_BOUNDS.md),
-[plan](plans/DATABASE-PAGING-BOUNDS.md), ADR055. Full database mandate active.
+2 December2026 — **DB-AUD-008 bounded cancellation/authority source review.**
+Reviewed native projection, log indexing, VM/VL adapters and existing reliability
+tests. Parent cancellation can leave a native projection claim until its two-minute
+lease expires because the result write uses the canceled context; offset and exact
+original remain unchanged, and retry can duplicate an externally accepted sample.
+Post-write native/log authority fences prevent false SQL indexed state but cannot
+undo a completed external write. Producer timestamps are preserved without an
+established freshness SLO; sustained backpressure remains unqualified. Existing
+cancellation/claim tests are memory-backed; current real VM/VL cases cover clean
+process stops only. Documentation/source review only: no application tests or
+live services run. Next: separate authenticated actual-VM cancellation and
+authority-change barriers with SQL and query evidence. [Plan](plans/DATABASE-DEPENDENCY-OUTAGES.md).
 
-2 December 2026 — **UI-015 Phase 2 global design system and shell.** Canonical tokens/offline fonts, native runes sidebar/toolbar/icons, shared notice/read states, 232/64/56 geometry, 24px titles, independent scrolling, validated per-user rail/groups, native mobile/finder dialogs and dark/light themes are implemented. Workspace/environment/session, browser clock and manual snapshot provenance use actual API state; paging count means snapshot records. All 43 route IDs/alias retained. Zero diagnostics,24 runes components,61 unit cases and129 Chromium cases pass with zero skips/flakes. Eight desktop dark/light and mobile/finder captures reviewed; accessible names/hidden session content and mobile header overlap corrected with retained evidence. Covered automated WCAG2.0/2.1/2.2 AA-tag checks pass; full installed/all-route/production remains UNQUALIFIED. No backend/dependency/schema/service change; concurrent work preserved. [Evidence](../artifacts/verification/svelte-shell-20261202/summary.json), [task](../task.md#ui-015--phase-2-global-design-system-and-shell--2-december-2026). Full directive active; next is actual Command Center/wallboard nested projection integration.
+2 December2026 — **DB-AUD-008 actual VL-process outage/recovery.**
+One new native file-log/PG17.12/current047/VL1.54.0 race case passes. Real owned
+VL stops/listener closes/health unavailable;2 exact originals persist with
+accepted+storage_write_unconfirmed receipts/attempt1/released claims, indexed0
+and failure delta2. Immediate pass honors stored due time; new same-origin/data
+PID retains authentication401, actual due deadline permits2 scoped/masked
+queryable events. Both VL processes/PG stop exit0,0/0 DB/role census, no owned
+group and directory removed. Only opt-in log fixture differs from prior751
+inputs, product code unchanged. Actual producer hash/59-dependency proof reused;
+no rebuild or prior successful stage repeated. No operating service/credential/
+capture-state, migration/security/lifecycle change. Full mandate active/PARTIAL/
+UNQUALIFIED for wider matrix, lifecycle/budgets/current047 coordinated restore/
+capacity. [Report](reports/DATABASE_DEPENDENCY_OUTAGES.md),
+[plan](plans/DATABASE-DEPENDENCY-OUTAGES.md).
+
+2 December2026 — **DB-AUD-008 actual VM-process outage/recovery.**
+One new opt-in race case passes on PG17.12/current047/authenticated VM1.154.0.
+Parent stops only owned VM (exit0/closed port), actual worker retains exact
+original/retry_pending/offset0/released claim and agent pending state; immediate
+pass claims0. Actual persisted30s retry deadline honored without clock/backoff/
+checkpoint changes; new authenticated VM PID yields indexed offset1/query and
+original survives revocation. Both VM processes/PG stop exit0,0/0 child DB/role
+census, no owned test group, directory removed. Native-library deterministic
+sample; no pre-existing VM-data/host-loss/backup/production claim. Only opt-in
+fixture differs from preceding751 inputs; product code unchanged, no prior
+successful stage repeated. Full mandate active/PARTIAL/UNQUALIFIED; next actual
+VL-process/wider failure/freshness/backpressure, lifecycle and047 recovery/capacity.
+[Report](reports/DATABASE_DEPENDENCY_OUTAGES.md),
+[plan](plans/DATABASE-DEPENDENCY-OUTAGES.md).
+
+2 December2026 — **DB-AUD-008 standalone native-store reliability.**
+Two actual race cases pass on current047/non-owner PG17.12/authenticated VM1.154.0/
+VL1.54.0. Standalone kernel33 CPU series,3 originals/3 fresh receipts, ingress503,
+settled-publication crash/restart and lost-reply exact retry pass. Initial CPU
+fixture failure misclassified current bootstrap seal; test now authenticates it
+and proves corrupt-copy refusal without retained-byte mutation. Separate real
+daemon/VL2-log originals/scope/two-crash case and generation2 renewal with lost
+renew/activate replies, preserved keys/ciphertexts/producer and real historical
+VM projection pass. Historical metric is seeded, distinct from actual CPU.
+Both successful labs clean,0/0 child DB/role census, no owned process group.
+Actual59 producer dependency identities/hash justify reuse; no unchanged rebuild
+or prior successful stage repeated. Same751 successful inputs; only two formerly
+skipped fixtures differ from prior full-suite snapshot, all product inputs match.
+No operating capture/credential/service, migration/security/lifecycle change.
+Full mandate active/PARTIAL/UNQUALIFIED for wider reliability, lifecycle/budgets,
+coordinated047 restore and capacity. [Report](reports/DATABASE_NATIVE_STORES.md),
+[plan](plans/DATABASE-NATIVE-VM-QUALIFICATION.md).
+
+2 December2026 — **DB-AUD-008 authenticated native-library VM projection.**
+An unchanged opt-in fixture fails its separate VM query without BasicAuth;
+authenticated query200/unauthenticated401 preflight proves the prerequisite.
+Added query authentication/status validation and corrected stale schema027 log
+label only. The actual native-library TLS1.3/SQL/original/queue-reopen/retry/fence/
+revoke case plus authenticated VM1.154.0 projection/indexed receipt/offset1/query
+passes under race on PG17.12/current047; one pass/zero skips/failures. Exact
+integer original remains authoritative over float64 projection. Both labs stop/
+remove, DB/role census0/0. Only the previously skipped opt-in fixture differs
+from prior751 inputs; product code unchanged, earlier successful stages not
+repeated. This is synthetic sample/client-protocol evidence, not standalone
+daemon host measurement, full reliability/recovery/capacity or production.
+Full mandate active/PARTIAL/UNQUALIFIED. [Report](reports/DATABASE_NATIVE_VM.md),
+[plan](plans/DATABASE-NATIVE-VM-QUALIFICATION.md).
+
+2 December2026 — **DB-AUD-008 Phase4 VM/VL response reliability.**
+Reproduced false204 after truncated200/response-body timeout. VM adapter now
+rejects failed or over4096-byte acknowledgement reads, preserving safe503,
+attempted-write cost and caller-owned retry.131 focused race pass events/four
+explicit live skips; actual PG47/VM1.154.0 confirms accepted-before-truncated-reply
+samples,87 unchanged operational workspace tables, retained cost, explicit
+unchanged retry and valid-zero/missing query distinction. Existing actual
+VL1.54.0 ingestion/verification/retry/dedup/scope/paging/analytics case passes.
+Full backend vet/tests/build exit0,3151 passes/128 explicit skips;751 final
+backend identities agree. Baseline/fixture and post-test parser failures retained;
+independent output reconstruction verifies the already passed VM scenario without
+rerunning it. Post-test role/DB census NOT_RUN; all owned stores/directories
+stopped/removed. No migration/dependency/operating service/capture-state change.
+Full six-phase mandate active/PARTIAL/UNQUALIFIED; native projection, broader
+dependency reliability, lifecycle, IO budgets and coordinated047 recovery/capacity
+remain open. [Report](reports/DATABASE_TELEMETRY_RELIABILITY.md),
+[plan](plans/DATABASE-VM-WRITE-AMBIGUITY.md).
+
+2 December2026 — **DB-AUD-006/007 bounded native capacity observations.**
+Existing complete startup/admission scans and confirmed append populate a
+fixed-size process-local observation; quota never reads the cache. Nine fixed
+authenticated series expose limits, historical file bytes/count/pending paths
+and actual time/age/validity, omitting unknown usage. No new native scrape
+filesystem/SQL/kernel-lock work, periodic scanner, journal layout or lifecycle
+operation. Baseline1/1000/10000-file scan observations,15 functional race cases,
+current scan/copy case and three actual native/mTLS/PG47/protected HTTPS cases
+pass. Actual child-only EFBIG invalidates usage and preserves confirmed bytes;
+other-handle stale cache cannot bypass admission, duplicate reads do not fake
+freshness and unknown/pending paths stay intact. Full backend vet/tests/build
+exit0:3140 passes/127 explicit skips,749 agreeing source inputs/member-hash
+verified archive. Snapshot getter zero allocations; warm point timings do not
+qualify production capacity or admission speedup. Unchanged producer binary
+is dependency/hash verified and reused. Owned SQL/roles/native children cleaned;
+no operating/migration/credential change. Full mandate active/unqualified for
+reviewed retention, IO budgets, VM/VL and current coordinated restore/capacity.
+[Report](reports/DATABASE_NATIVE_CAPACITY.md),
+[plan](plans/DATABASE-NATIVE-CAPACITY-OBSERVABILITY.md).
+
+2 December2026 — **DB-AUD-006/007 populated flow storage and safe failures.**
+Actual restricted PG47/HTTP100/1000/4999 cohorts retain distinct JSON/stored/
+physical growth points;4999 rows occupy9322496 total relation bytes. Concurrent
+application boundary gives one204/one422 at5000; duplicate/conflict/malformed
+atomicity, runtime immutability/RLS and age-without-reclamation pass. Reproduced
+SQL23514 message/SQLSTATE disclosure and inner admission400 misclassification
+are fixed by a private fixed-reason input error type and shared safe500/503
+mapping; existing input400 messages/cap422 remain. Authoritative flow OpenAPI
+source adds only the two503 response definitions, preserving other contract work.
+Ten race cases pass/one declared native skip; that installed Telegraf1.40.3
+pilot subsequently passes separately with3 exact records, TLS/outage/restart/site
+checks and explicit numeric-store test double. Full current backend vet/tests/
+all-command builds exit0,3133 passes/127 explicit skips;745 source identities
+agree and archived sources verify. Failed baselines/original skipped wrapper
+remain. All owned clusters/DBs/roles/native children cleaned; no migration or
+operating service/retention change. Full mandate active; native visibility,
+reviewed lifecycle, VM/VL, coordinated047 restore and capacity remain open.
+[Report](reports/DATABASE_FLOW_STORAGE.md), [plan](plans/DATABASE-PAYLOAD-LIFECYCLE.md).
+
+2 December2026 — **DB-AUD-006/007 measured native payload boundary.** Existing
+canonical metric/software/FIM originals live in encrypted journal files, while
+current SQL stores receipt/projection/snapshot metadata. Three actual native/
+mTLS/non-owner PG47 cohorts retain deidentified JSON/stored/physical and journal
+byte observations. The2040-package226692-byte original is not copied into SQL
+receipt arrays. Initial metric/software pass; FIM hand-built heartbeat correctly
+fails permanent-accounting downgrade. Surgical fixture correction explicitly
+tests denial then preserves real metric/typed reports; full FIM native/SQL/race
+passes separately, with current compile/vet. Source/overlay/build hashes and
+initial parser/preflight/test failures remain; no passing native/build repeated.
+Only the previously skipped FIM test differs from the prior full-suite snapshot;
+all production sources unchanged. Owned clusters/children/roles cleaned. No
+store/migration/operating service/retention action. VM projection/flow workload/
+sustained growth/reclamation/current recovery remain NOT_RUN or unqualified;
+finite caps are not TTL. [Report](reports/DATABASE_PAYLOAD_LIFECYCLE.md),
+[plan](plans/DATABASE-PAYLOAD-LIFECYCLE.md) and task record retain full active scope.
+
+2 December2026 — **DB-AUD-003/004 measured admission and observability.**
+Controlled actual PG47 pool/lock holds reproduce122ms stale callback clocks;
+post-admission sampling reduces lag to0.003647/0.008957ms without removing waits,
+cursor serialization, UI watermark or authority/recovery/RLS fences. Separate
+configurable5s acquisition/setup budgets, typed503, independent rollback cleanup
+and fixed safe client/pool/workspace metrics plus optional authenticated loopback
+worker exporter are implemented. Current25 focused/306 SQL race cases and one
+SCRAM-loopback batch rollback case pass/zero test-level fails/skips. Real engine
+deadlock, commit ambiguity, panic, cancellation/PID reuse and worker HTTP pass.
+Full backend vet/tests/worker build exit0,3133 passes/124 explicit test skips;
+744 current backend/SQL/JSON/module identities agree. Original wrapper failure
+for a no-test-files package and staging diagnostic error remain recorded; no
+passing test was rerun to erase those attempts. All owned clusters removed;
+no migration/dependency/live service/credential/DSN change. Untuned budgets,
+direct-operation policy, payload lifecycle, VM/VL, capacity and coordinated047
+recovery remain open/full mandate active and unqualified.
+[Report](reports/DATABASE_POOL_OBSERVABILITY.md), ADR058 and
+[task](../task.md#db-aud-003004--measured-pool-admission-and-observability--2-december2026).
+
+2 December 2026 — **DB-AUD-005/schema047 implemented query correction.**
+Strict private clock-expression due/recent/readiness indexes and sparse legacy
+cohort plus bounded global merges replace scan/sort amplification for canonical
+work; JSON/history/RLS/claims/oldest-recent/staged30-second behavior retained.
+146 distinct SQL/race passes across the broad run and one prerequisite-corrected
+SCRAM-loopback batch retry;2340 clock comparisons,48 actual implemented old/new
+plans and043–046 upgrades/replay/collision preservation pass. Preserve the earlier
+opt-in skip and binding failure.10k due custom-plan22.942→0.667ms/4156→59 hits;
+point fixture result, not capacity. All-legacy cost is worse and remains open.
+Full backend vet/tests exit0,3128 passes/112 skips; only later source drift is
+skipped-dashboard-test evidence reporting, separately compiled/vetted.001–046
+unchanged,047 frozen; no new table/column/store/dependency/API or payload rewrite.
+All owned clusters/DBs/roles cleaned; no operating migration/service/credential
+change. Index scans/build/WAL/lock budgets and matching backup approval required
+before live execution. [Report](reports/DATABASE_LOG_WORK_PLANS.md), ADR057 and
+[task](../task.md#db-aud-005--bounded-log-worker-scheduling--2-december-2026)
+retain adverse results/source scopes and next workspace/pool instrumentation work.
+Full database mandate active; capacity/coordinated047 restore/production unqualified.
+
+2 December2026 — **UI-015 Phase3 Command Center/Wallboard contract batch.** Dedicated native Svelte workspace now consumes actual nested command groups and bounded estate aggregates. Exact totals, ranked samples, server-clock deadlines, qualified availability/raw observations/coverage/collectors/ingestion uncertainty and unavailable aggregates remain distinct. Explicit off/30/60/120 polling pauses hidden/offline/error and cleans up; real fullscreen/scale and existing owning detail/queue navigation pass.25 runes components, zero diagnostics, 68 unit cases, 146 Chromium cases and 8 extra viewport capture cases pass, zero skips/flakes. Eight top/eight estate/four asset desktop plus mobile dark/light/fullscreen reviewed. Overall verification PARTIAL: selected Go contracts fail before execution on concurrent collector test compilation (`f.now`), after an earlier missing `io` import changed. Both failures retained; no unrelated collector edit. No backend/dependency/schema/service change by this task. [Evidence](../artifacts/verification/command-workspaces-20261202/summary.json), [task](../task.md#ui-015--phase-3-command-center-and-wallboard--2-december-2026). Full directive remains active/UNQUALIFIED; next actual dashboard/shared-view management contracts.
+
+2 December 2026 — **DB-AUD-002 paging bounds/schema046 and DB-AUD-005 plans.**
+Routing/escalation/dispatch/route/schedule/legacy acknowledgement use64-row SQL
+pages and targeted cohorts.045/046 exact priority/native/partial indexes are
+measured; JSON authority, trigger/CHECK and recovery/claim/callback fences remain.
+Current181 SQL/race events/zero fail/skip, standalone owner-SQL collision/replay
+and full backend vet pass.031–045 historical files retain their scope;001–044
+bytes and frozen045 are preserved.10k synthetic terminal-history p50 changes
+428.189406→0.788461ms, allocation205465397→40513 bytes. Latest broader test
+command exits143/PARTIAL after2686 passes/60 skips/no failures observed; sender
+unknown and no owned runner/test remains. Initial compile/harness failures and
+older recovered3113-pass/106-skip/unknown-exit log stay retained.32 exact-source
+log-worker runtime/RLS plans confirm two cohort scans/sorts for80 due receipts
+and scans for zero-result future/staged work. Query correction is not implemented.
+All owned clusters stopped/removed; no production migration/service/credential
+change.046 needs verified backup/WAL/disk/lock planning. Full mandate active;
+capacity/coordinated046 restore/production UNQUALIFIED. [Paging report](reports/DATABASE_PAGING_BOUNDS.md),
+[log-worker report](reports/DATABASE_LOG_WORK_PLANS.md) and task records retain
+next design/equivalence/regression work.
+
+2 December 2026 — **UI-015 Phase 2 global design system and shell.** Canonical tokens/offline fonts, native runes sidebar/toolbar/icons, shared notice/read states, 232/64/56 geometry, 24px titles, independent scrolling, validated per-user rail/groups, native mobile/finder dialogs and dark/light themes are implemented. Workspace/environment/session, browser clock and manual snapshot provenance use actual API state; paging count means snapshot records. All 43 route IDs/alias retained. Zero diagnostics,24 runes components,61 unit cases and129 Chromium cases pass with zero skips/flakes. Eight desktop dark/light and mobile/finder captures reviewed; accessible names/hidden session content and mobile header overlap corrected with retained evidence. Covered automated WCAG 2.0/2.1/2.2 AA-tag checks pass; full installed/all-route/production remains UNQUALIFIED. No backend/dependency/schema/service change; concurrent work preserved. [Evidence](../artifacts/verification/svelte-shell-20261202/summary.json), [task](../task.md#ui-015--phase-2-global-design-system-and-shell--2-december-2026). Full directive active; next is actual Command Center/wallboard nested projection integration.
 
 2 December2026 — **AGENT-FORK-001 audit, design and Linux foundation.** Read both
 agent-fork specifications and preserved their complete seven-stage scope. Added
@@ -48,7 +241,7 @@ paging and late-read handling; preserved response identity/version/CSRF controls
 frozen handovers, log query/cutoff/original handling and operational zero values.
 Zero Svelte diagnostics, eight unit-test files, production build and all 114
 production-preview Chromium cases pass, zero skips/flakes. Eight asset/incident
-captures reviewed at 1280×800,1440×900,1600×1000,1920×1080. Go1.26.10 was found
+captures reviewed at 1280×800,1440×900,1600×1000,1920×1080. Go 1.26.10 was found
 outside PATH:17 scoped memory/HTTP contracts and platform vet pass;1 live-pgx test
 skipped because `NOC_TEST_ADMIN_URL` is absent. An eight-case detector proxy/clone
 regression was retained, fixed with immutable review state and passed on rerun.
@@ -1838,7 +2031,7 @@ Unknown stays historical. Full roadmap and release gates remain open.
 15 November current CLI/database recovery qualification:
 [ROADMAP-RECOVERY-002](reports/ROADMAP-RECOVERY-CLI.md) verifies four concurrently
 repaired schema030 CLI smokes (28 check groups) and four helper tests with an
-isolated Go1.26.10 binary. The pilot runner now supports explicit database-only
+isolated Go 1.26.10 binary. The pilot runner now supports explicit database-only
 scope/races, selected Go cache, TCP-only disposable listener and private retained
 outputs. Final exact-runner/frozen-source lab passes129 Go race events and47
 actual PostgreSQL17 SQL isolation/recovery cases, zero skips/failures, genuine
@@ -3362,7 +3555,7 @@ browser cases pass; broader29 has27 passes/two explorer failures reproduced with
 the retained pre-change component overlay, preserved in UI-014/DASH-UI-001.
 Actual local UI/API33-rule reference/control readback passes with rule states
 unchanged32 draft/one testing. Feature verification PASSED; broader acceptance
-PARTIAL; operational accuracy/production UNQUALIFIED. Node26 used, Node24 not run.
+PARTIAL; operational accuracy/production UNQUALIFIED. Node26 used, Node 24 not run.
 No migration/dependency or live activation/credential/restart/production action
 executed by this task. Next: existing explorer follow-up and commissioned rule
 coverage/historical review/independent activation.
@@ -3381,7 +3574,7 @@ failures are retained/corrected; unknown fixture API reads now abort. Actual
 read-only local33-rule UI/API verification shows19 mapped/14 unmapped and
 unchanged32 draft/one testing. Product sources/archive hash-verified. Scoped
 IMPLEMENTED/PASSED; full migration/operational accuracy/production UNQUALIFIED.
-Node26 used; Node24/new backend/store acceptance not run. No operating activation,
+Node26 used; Node 24/new backend/store acceptance not run. No operating activation,
 restart, migration, dependency, credentials or production action. Old React
 explorer failures remain historical and do not become passing Svelte tests.
 [Record](log-intelligence/DETECTION-RULES.md#active-console-continuation--21-november-2026),

@@ -22,6 +22,12 @@ const flowRecordLimit = 5000
 var errFlowCapacity = errors.New("flow record budget reached")
 var flowFields = []string{"src", "dst", "src_port", "dst_port", "protocol", "in_bytes", "in_packets", "flow_start_ms", "flow_end_ms", "flow_id", "observation_domain_id", "template_id", "in_snmp", "out_snmp"}
 
+// Only fixed input-validation reasons are safe to expose as invalid_flow.
+// SQL, connection and admission failures keep the shared server-error mapping.
+type flowInputError string
+
+func (e flowInputError) Error() string { return string(e) }
+
 func validateFlowSettings(settings Object) error {
 	if _, err := flowMappedAssets(settings); err != nil {
 		return err
@@ -91,34 +97,34 @@ func flowUint(raw json.RawMessage, maximum uint64) (uint64, error) {
 	text := string(raw)
 	n, err := strconv.ParseUint(text, 10, 64)
 	if err != nil || n > maximum || strconv.FormatUint(n, 10) != text {
-		return 0, fmt.Errorf("flow values require canonical unsigned integers")
+		return 0, flowInputError("flow values require canonical unsigned integers")
 	}
 	return n, nil
 }
 func normalizedFlow(metric TelegrafMetric, definition Object, now time.Time) (Object, error) {
 	settings := monitoringProfile(definition, "settings")
 	if validateFlowSettings(settings) != nil || metric.Name != "netflow" || len(metric.Tags) != 3 || metric.Tags["noc_config_revision"] != Str(definition, "definition_hash") || metric.Tags["source"] != Str(settings, "exporter_ip") || metric.Tags["version"] != "IPFIX" || len(metric.Fields) != len(flowFields) {
-		return nil, fmt.Errorf("flow target, fields or revision differs from the approved IPFIX profile")
+		return nil, flowInputError("flow target, fields or revision differs from the approved IPFIX profile")
 	}
 	result := Object{}
 	for _, key := range flowFields {
 		raw, exists := metric.Fields[key]
 		if !exists {
-			return nil, fmt.Errorf("required IPFIX evidence is missing")
+			return nil, flowInputError("required IPFIX evidence is missing")
 		}
 		if key == "src" || key == "dst" || key == "protocol" {
 			var value string
 			if json.Unmarshal(raw, &value) != nil {
-				return nil, fmt.Errorf("invalid flow address/protocol")
+				return nil, flowInputError("invalid flow address/protocol")
 			}
 			if key == "protocol" {
 				if value != "tcp" && value != "udp" && value != "icmp" && value != "ipv6-icmp" {
-					return nil, fmt.Errorf("unsupported flow protocol")
+					return nil, flowInputError("unsupported flow protocol")
 				}
 			} else {
 				ip := net.ParseIP(value)
 				if ip == nil {
-					return nil, fmt.Errorf("invalid flow address")
+					return nil, flowInputError("invalid flow address")
 				}
 				value = ip.String()
 			}
@@ -139,14 +145,14 @@ func normalizedFlow(metric TelegrafMetric, definition Object, now time.Time) (Ob
 		result[key] = strconv.FormatUint(n, 10)
 	}
 	if Str(result, "observation_domain_id") != Str(settings, "observation_domain_id") || Str(result, "template_id") != Str(settings, "template_id") {
-		return nil, fmt.Errorf("IPFIX domain or template differs from the approved profile")
+		return nil, flowInputError("IPFIX domain or template differs from the approved profile")
 	}
 	start, _ := strconv.ParseInt(Str(result, "flow_start_ms"), 10, 64)
 	end, _ := strconv.ParseInt(Str(result, "flow_end_ms"), 10, 64)
 	observed := time.Unix(0, metric.Timestamp).UTC()
 	approved, _ := time.Parse(time.RFC3339Nano, Str(definition, "approved_at"))
 	if metric.Timestamp <= 0 || observed.After(now.Add(time.Minute)) || now.Sub(observed) > 24*time.Hour || observed.Before(approved) || start <= 0 || end < start || end-start > int64((24*time.Hour)/time.Millisecond) || end > observed.Add(time.Minute).UnixMilli() || now.UnixMilli()-end > int64((24*time.Hour)/time.Millisecond) {
-		return nil, fmt.Errorf("invalid or stale flow clocks")
+		return nil, flowInputError("invalid or stale flow clocks")
 	}
 	result["exporter_ip"] = Str(settings, "exporter_ip")
 	result["sampling_status"] = Str(settings, "sampling_status")
@@ -336,10 +342,11 @@ func (s *Server) ingestFlows(w http.ResponseWriter, r *http.Request, ws string, 
 		return
 	}
 	if err != nil {
-		if errors.Is(err, ErrConflict) || errors.Is(err, ErrNotFound) || errors.Is(err, ErrWorkspaceInactive) || errors.Is(err, ErrRecoveryQuarantined) {
-			failure(w, err)
+		var input flowInputError
+		if errors.As(err, &input) {
+			problem(w, 400, "invalid_flow", input.Error())
 		} else {
-			problem(w, 400, "invalid_flow", err.Error())
+			failure(w, err)
 		}
 		return
 	}

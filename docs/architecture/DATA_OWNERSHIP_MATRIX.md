@@ -1,5 +1,29 @@
 # Data ownership matrix — existing stores and Go domains
 
+Current [native retained-capacity visibility](../reports/DATABASE_NATIVE_CAPACITY.md)
+adds only fixed-size process-local historical metadata observations. The
+existing encrypted journal remains original/quota authority; metrics copies
+never govern admission, retention or deletion and are not another store.
+Other handles can change disk without updating this sample; validity/time/age
+and unknown usage are explicit. No persisted entity or journal layout changes.
+
+2 December2026 [measured native ownership continuation](../reports/DATABASE_PAYLOAD_LIFECYCLE.md):
+canonical native metric/software/FIM originals are in the existing encrypted
+`sentinelcontrol.Journal`; SQL stores receipt/projection/snapshot/review metadata.
+API package/file details re-read originals. Normalized flow evidence is the
+separate bounded5000-per-connector SQL pilot. Three actual native/mTLS/PG47
+cohorts verify this distinction; no new store or blanket payload offload is
+justified. Retained SQL/journal caps are not TTL/reclamation, and sustained
+growth/native reviewed lifecycle/current coordinated restore remain open.
+The frozen043 allocation below retains its historical scope.
+
+Current047 [log-work correction](../reports/DATABASE_LOG_WORK_PLANS.md) stores only
+index keys derived from existing authoritative JSON; no new clock column/entity,
+queue, raw-payload copy or lifecycle authority. Unknown/session-dependent formats
+retain original SQL interpretation. Four indexes add storage/write cost and do
+not define receipt/history retention or prove custody/recovery.046's notification
+projection remains the separate earlier derived-column contract.
+
 Current source continuation: [schema046 paging](../reports/DATABASE_PAGING_BOUNDS.md)
 keeps notification JSON as authority. Nullable native `notifications.alert_id`
 is an index projection enforced by a synchronization trigger and validated CHECK;

@@ -391,6 +391,8 @@ func failure(w http.ResponseWriter, err error) {
 		return
 	}
 	switch {
+	case errors.Is(err, ErrDatabaseBusy):
+		problem(w, 503, "database_busy", "Database capacity is temporarily unavailable. Refresh current state before retrying.")
 	case errors.Is(err, ErrNotFound):
 		problem(w, 404, "not_found", "The resource is unavailable.")
 	case errors.Is(err, ErrIdempotency):

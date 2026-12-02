@@ -19,7 +19,7 @@ def main():
  scratch=lab/'scratch';scratch.mkdir(mode=0o700)
  env={k:v for k,v in os.environ.items() if not k.startswith('NOC_TEST_') and k!='PGPASSWORD'}
  env.update(GOTOOLCHAIN='local',GOCACHE=str(ROOT/'.cache/dashboard-go'),GOTMPDIR=str(scratch),TMPDIR=str(scratch),GOMAXPROCS='2',GOFLAGS='-p=2',GORACE='atexit_sleep_ms=0',NOC_NODE='/home/maverick/.nvm/versions/node/v24.16.0/bin/node',NOC_DASHBOARD_TEST='disposable-lab',NOC_DASHBOARD_ARTIFACT_DIR=str(out))
- report={'status':'running','commands':[],'errors':[],'scope':'test-owned PostgreSQL17/non-owner schema30, actual HTTPS handlers and compiled React browser; labelled lab records, not production/IdP/real-estate qualification'}
+ report={'status':'running','commands':[],'errors':[],'scope':'test-owned PostgreSQL17/non-owner current-schema runtime (actual version in cases), HTTPS handlers and compiled Svelte browser; labelled lab records, not production/IdP/real-estate qualification'}
  def save(): (out/'result.json').write_text(json.dumps(report,indent=2)+'\n')
  def run(cmd,label,timeout=240):
   log=out/(label+'.log')
@@ -59,6 +59,10 @@ def main():
     report['owned_postgres_stopped']=r.returncode==0 and not (data/'postmaster.pid').exists()
     if not report['owned_postgres_stopped']:code=1
    except Exception as e:report['errors'].append(str(e));code=1
+  if report.get('owned_postgres_stopped'):
+   shutil.rmtree(data)
+   password.unlink(missing_ok=True)
+   report['owned_cluster_removed']=not data.exists() and not password.exists()
   report['source_unchanged']=all(digest(snapshot/name)==value for name,value in inputs.items())
   report['working_tree_deltas']=[name for name,value in inputs.items() if not (ROOT/name).is_file() or digest(ROOT/name)!=value]
   if not report['source_unchanged']:code=1

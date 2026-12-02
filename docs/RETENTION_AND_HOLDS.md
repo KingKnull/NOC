@@ -1,5 +1,32 @@
 # Retention policies, legal holds and reviewed cleanup
 
+Current [native capacity observations](reports/DATABASE_NATIVE_CAPACITY.md)
+describe historical encrypted-file usage only. Configured ceilings and cached
+points never authorize admission, expiry, deletion, orphan cleanup or release
+of a hold. Invalid usage is omitted; stale points keep their actual age and
+other processes can change disk without refreshing this handle. The journal's
+existing authoritative scans/locks/reserve checks and retained originals are
+unchanged. Reviewed native/flow lifecycle and recovery requirements remain open.
+
+Current [flow SQL/native qualification](reports/DATABASE_FLOW_STORAGE.md) confirms
+that5000 retained records remain after a25-hour fixture age advance: time-window
+filtering is not expiry, and a fresh admission still receives422 at capacity.
+Duplicate stability and atomic batch rollback do not authorize any deletion.
+Reviewed native/flow reclamation and current hold/dependency/replay/recovery
+contracts remain unimplemented; the existing inventory compaction below is
+unchanged. No flow/native purge or larger retained cap was introduced.
+
+2 December2026 [current047 native/flow lifecycle assessment](reports/DATABASE_PAYLOAD_LIFECYCLE.md)
+distinguishes journal originals from SQL receipt/snapshot metadata. The inventory
+compaction control below does not expire native sample/typed receipts, their
+encrypted originals or normalized flow evidence. Native100000/workspace,
+typed4096/agent and flow5000/connector retained caps are finite admission limits,
+not retention periods or sustainable high-volume capacity. No native original/
+receipt delete path or flow purge is activated by a policy age field. Reviewed
+native/flow dependency/hold/replay/recovery and physical reclamation remain open;
+existing originals, current software/FIM bases and immutable provenance stay
+preserved. Three native footprint cohorts do not qualify retention execution.
+
 Implementation 0.1.0 · schema 017 · partial F-002/F-044. This control plane manages reviewed retention rules, durable holds and bounded inventory payload compaction. Complete workspace removal, protected external evidence copies and restore-time revocation enforcement remain release work. See [build status](BUILD_STATUS.md).
 
 ## Current behavior

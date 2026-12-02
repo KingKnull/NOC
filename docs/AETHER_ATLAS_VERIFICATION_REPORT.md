@@ -1,8 +1,28 @@
 # AETHER ATLAS verification report
 
 **Verification date:** 2026-12-02  
-**Scope:** Phase 0/1 history and current Phase 2 global design system/shell  
+**Scope:** Phase 0/1/2 history and current Phase 3 Command Center/Wallboard integration
 **Qualification:** component-level frontend evidence only; installed/production qualification remains open
+
+## Phase 3 Command Center and Wallboard verification
+
+**Implementation:** IMPLEMENTED for the bounded nested projection frontend batch; full directive remains IN_PROGRESS. **Verification:** PARTIAL overall: frontend/compiler/unit/build/fixture-browser/visual PASSED, selected Go contracts FAILED before test execution on concurrent package-test compilation. **Qualification:** UNQUALIFIED for installed identity/RLS/stores, complete route features, streams/performance and production.
+
+| Check | Actual result |
+| --- | --- |
+| Frontend check/build | 25 runes components, zero compiler warnings/compatibility syntax/Svelte diagnostics; Vite 156 modules, CSS 110.48 kB / 18.27 kB gzip and JS 351.22 kB / 111.69 kB gzip. |
+| Unit | 68 passed, zero failed/skipped. Seven new cases cover true zero, exact totals above sample size, scope/clocks/bounds/duplicates/continuation, aggregate overflow, coherent estate totals, safe metadata and server-clock deadlines. Helpers are unchanged since that run. |
+| Full production-preview Chromium | 146 passed, zero failed/skipped/flaky. Includes 17 new command cases and preserved shell/log/triage/duty/change/detail workflows. |
+| Additional visual run | Eight existing populated viewport cases reran with capture-only extensions for estate/table views; all pass. Runtime source unchanged after the full suite. |
+| Covered interaction/accessibility | Manual/30s polling, no default poll, offline/hidden/error pause, cleanup, late scope replies, viewer drawer, safe text, empty/error/overflow, real fullscreen/refusal, scale, mobile keyboard scrolling and automated WCAG 2.0/2.1/2.2 AA-tag checks pass. |
+| Visual review | Eight top and eight estate desktop captures, four asset-evidence captures, mobile dark/light and real large fullscreen reviewed. A blank numeric/string refresh select was repaired and regression-tested; wallboard list density was adjusted. |
+| Selected Go | First attempt failed at `collector_replay.go:110` (undefined `io`). After concurrent source added the import, retry failed at `aether_collectors_test.go:64` (`f.now` undefined). Zero command tests executed. Vet not run after that prerequisite failure. Both JSONL results retained; no unrelated source repair by this task. |
+
+[Summary](../artifacts/verification/command-workspaces-20261202/summary.json), [81 frontend identities](../artifacts/verification/command-workspaces-20261202/source-identities.json), [backend contract/observed concurrent identities](../artifacts/verification/command-workspaces-20261202/backend-source-identities.json), [build log](../artifacts/verification/command-workspaces-20261202/build.log), [full browser JSON](../artifacts/verification/command-workspaces-20261202/browser-results.json), [extra visual JSON](../artifacts/verification/command-workspaces-20261202/visual-browser.json), [initial Go](../artifacts/verification/command-workspaces-20261202/go-contract-tests.jsonl) and [Go retry](../artifacts/verification/command-workspaces-20261202/go-contract-retry-tests.jsonl). `current/` holds full-suite captures and `visual/` the extra estate/table captures. Initial browser run 33/34 and the repaired 17-case run are retained. The mobile scroll fix adds a labeled focusable region with a narrowly documented compiler false-positive suppression; actual keyboard and axe checks pass.
+
+Frontend commands use Node 24 as documented, `npm --prefix frontend run test` and `build`, then production-preview Chromium on isolated port 9361 with 2 workers and retained JSON/log/output paths. Go 1.26.10 uses `GOMAXPROCS=2 GOTOOLCHAIN=local GOPROXY=off GOCACHE=/tmp/aether-atlas-runes-go-cache`, `go test -p 2 ./internal/platform -run '^TestCommandCenter' -count=1 -json`. The existing standalone-PostgreSQL test prerequisites were read; no test executed or database started because compilation failed. Fixture API/auth paths are intercepted; no operating API, service, credential, dependency, migration or storage change by this task.
+
+Next: rerun selected Go contracts after the concurrent test repair, and continue the authorized Dashboard Directory/Saved Dashboards source batch independently. Phase2 evidence above/below is a frozen earlier baseline; current source identities are this batch's manifest.
 
 ## Phase 2 verification
 
@@ -19,7 +39,7 @@
 
 [Summary](../artifacts/verification/svelte-shell-20261202/summary.json), [source identities](../artifacts/verification/svelte-shell-20261202/source-identities.json), [compiler check](../artifacts/verification/svelte-shell-20261202/check.log), [unit log](../artifacts/verification/svelte-shell-20261202/unit-tests.log) and [current browser JSON](../artifacts/verification/svelte-shell-20261202/browser-results.json) retain actual outcomes. `current/` holds the final captures. Initial six browser failures (accessible shortcut/count names and hidden session details matching an older text query) were corrected and retained in `integration-browser.json`; the intermediate repaired run and visual mobile repair are also retained. No requirement was weakened. All fixture API/auth reads are intercepted; no operating installation was commissioned.
 
-Commands: Node24 PATH, `npm --prefix frontend run check`, `test`, `build`, then `NOC_CHROME_BIN=/usr/bin/google-chrome NOC_UI_VIDEO=off NOC_UI_PRODUCTION=1 NOC_UI_PORT=9360 npm --prefix frontend run e2e -- --workers=2 --reporter=line,json`, with explicit evidence/output paths. No sandbox escalation was needed in this continuation. The full directive stays active; next is the purpose-built Command Center/wallboard batch.
+Commands: Node 24 PATH, `npm --prefix frontend run check`, `test`, `build`, then `NOC_CHROME_BIN=/usr/bin/google-chrome NOC_UI_VIDEO=off NOC_UI_PRODUCTION=1 NOC_UI_PORT=9360 npm --prefix frontend run e2e -- --workers=2 --reporter=line,json`, with explicit evidence/output paths. No sandbox escalation was needed in this continuation. The full directive stays active; next is the purpose-built Command Center/wallboard batch.
 
 ## Phase 1 verification
 

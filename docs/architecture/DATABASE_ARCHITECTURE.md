@@ -1,5 +1,14 @@
 # Existing database architecture — Phase 1 snapshot
 
+Current source continuation: [log-worker/schema047](../reports/DATABASE_LOG_WORK_PLANS.md)
+adds private strict clock classification and four measured expression/partial
+indexes with bounded canonical/legacy selection. No new database/store/table/
+column or duplicated payload authority; existing JSON and storage roles remain.
+Actual047 catalog:96 tables/622 columns/258 indexes/62 functions. Exact recovery
+admission and046 read-only checkpoint planning advance; full backups stay schema-
+bound and coordinated047 restore remains unqualified. Older assessment blocks
+below retain their explicit frozen boundaries.
+
 Current source continuation: [DB-AUD-002/schema046](../reports/DATABASE_PAGING_BOUNDS.md)
 adds bounded paging reads, exact priority keys and a synchronized native lookup
 projection of existing notification JSON. Storage responsibilities and source

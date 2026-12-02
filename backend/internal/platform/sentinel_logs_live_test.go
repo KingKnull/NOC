@@ -52,6 +52,12 @@ func sentinelLogsTLSHost(t *testing.T, handler http.Handler, trust sentinelTestT
 func TestSentinelEnrolledLogsPostgresVictoriaLogsCrashReplay(t *testing.T) {
 	runSentinelEnrolledLogsPilot(t, false)
 }
+func TestSentinelEnrolledLogsPostgresVictoriaLogsProcessOutageRecovery(t *testing.T) {
+	if os.Getenv("NOC_TEST_SENTINEL_VL_RESTART") != "disposable-lab" {
+		t.Skip("explicit owned VictoriaLogs process-restart runner required")
+	}
+	runSentinelEnrolledLogsPilot(t, false)
+}
 func TestSentinelLogAccountingPostgresVictoriaLogsCrashReplay(t *testing.T) {
 	if os.Getenv("NOC_TEST_SENTINEL_LOG_ACCOUNTING") != "disposable-lab" {
 		t.Skip("explicit enrolled accounting lab required")
@@ -66,6 +72,10 @@ func TestSentinelRenewalPostgresVictoriaStoresCrashReplay(t *testing.T) {
 }
 func runSentinelEnrolledLogsPilot(t *testing.T, renewal bool, logAccounting ...bool) {
 	accounting := len(logAccounting) > 0 && logAccounting[0]
+	restartVL := os.Getenv("NOC_TEST_SENTINEL_VL_RESTART") == "disposable-lab"
+	if restartVL && (renewal || accounting) {
+		t.Fatal("select the dedicated log-store process-outage mode alone")
+	}
 	if os.Getenv("NOC_TEST_SENTINEL_LOGS") != "disposable-lab" {
 		t.Skip("explicit disposable PostgreSQL17/native binary/VictoriaLogs lab required")
 	}
@@ -108,24 +118,51 @@ func runSentinelEnrolledLogsPilot(t *testing.T, renewal bool, logAccounting ...b
 	password := strings.Repeat("disposable-log-secret-", 2)
 	passwordPath := filepath.Join(dir, "vl.password")
 	os.WriteFile(passwordPath, []byte(password), 0600)
-	vlLog, err := os.OpenFile(filepath.Join(dir, "vl.log"), os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
-	if err != nil {
-		t.Fatal(err)
+	var vl *exec.Cmd
+	var vlDone chan error
+	vlRunning := false
+	vlPIDs := []int{}
+	startVL := func(label string) {
+		t.Helper()
+		output, err := os.OpenFile(filepath.Join(dir, label), os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+		if err != nil {
+			t.Fatal(err)
+		}
+		vl = exec.CommandContext(ctx, vlBinary, "-httpListenAddr="+strings.TrimPrefix(vlOrigin, "http://"), "-storageDataPath="+filepath.Join(dir, "vl-data"), "-retentionPeriod=1d", "-httpAuth.username=noc", "-httpAuth.password=file://"+passwordPath, "-memory.allowedBytes=67108864")
+		vl.Stdout, vl.Stderr = output, output
+		if err := vl.Start(); err != nil {
+			output.Close()
+			t.Fatal(err)
+		}
+		vlDone = make(chan error, 1)
+		vlRunning = true
+		vlPIDs = append(vlPIDs, vl.Process.Pid)
+		go func(command *exec.Cmd, done chan error, output *os.File) {
+			err := command.Wait()
+			output.Close()
+			done <- err
+		}(vl, vlDone, output)
 	}
-	vl := exec.CommandContext(ctx, vlBinary, "-httpListenAddr="+strings.TrimPrefix(vlOrigin, "http://"), "-storageDataPath="+filepath.Join(dir, "vl-data"), "-retentionPeriod=1d", "-httpAuth.username=noc", "-httpAuth.password=file://"+passwordPath, "-memory.allowedBytes=67108864")
-	vl.Stdout, vl.Stderr = vlLog, vlLog
-	if err = vl.Start(); err != nil {
-		t.Fatal(err)
-	}
-	vlDone := make(chan error, 1)
-	go func() { vlDone <- vl.Wait(); vlLog.Close() }()
-	defer func() {
+	stopVL := func() error {
+		if !vlRunning {
+			return nil
+		}
 		vl.Process.Signal(syscall.SIGTERM)
 		select {
-		case <-vlDone:
+		case err := <-vlDone:
+			vlRunning = false
+			return err
 		case <-time.After(5 * time.Second):
 			vl.Process.Kill()
 			<-vlDone
+			vlRunning = false
+			return fmt.Errorf("owned VictoriaLogs required forced stop")
+		}
+	}
+	startVL("vl.log")
+	defer func() {
+		if err := stopVL(); err != nil && restartVL {
+			t.Error("owned VictoriaLogs cleanup failed")
 		}
 	}()
 	backend, err := logintel.NewVictoriaLogs(vlOrigin, password, []string{"127.0.0.1"}, true)
@@ -449,6 +486,78 @@ func runSentinelEnrolledLogsPilot(t *testing.T, renewal bool, logAccounting ...b
 			t.Fatal("non-UTF8 original changed")
 		}
 	}
+	var storeOutageEvidence Object
+	if restartVL {
+		if err := stopVL(); err != nil {
+			t.Fatal("initial owned VictoriaLogs stop did not complete cleanly")
+		}
+		backend.Client.CloseIdleConnections()
+		connection, err := net.DialTimeout("tcp", strings.TrimPrefix(vlOrigin, "http://"), time.Second)
+		if err == nil {
+			connection.Close()
+			t.Fatal("owned VictoriaLogs listener remained available after stop")
+		}
+		if backend.Health(ctx).Available {
+			t.Fatal("stopped actual VictoriaLogs falsely reported available")
+		}
+		failedBefore := server.Logs.Failed.Load()
+		if err := server.indexLogReceipts(ctx, CoreWorkspace, receipts); err != nil {
+			t.Fatal("actual log-store failure could not persist retry state", err)
+		}
+		pending := []Object{}
+		latestDue := time.Time{}
+		if err := store.With(ctx, CoreWorkspace, func(tx *Tx) error {
+			for _, receipt := range receipts {
+				row, err := tx.logGet(ctx, "receipt", Str(receipt, "id"))
+				if err != nil {
+					return err
+				}
+				due, err := time.Parse(time.RFC3339Nano, Str(row, "due_at"))
+				if err != nil || !due.After(time.Now()) || Str(row, "state") != "accepted" || Str(row, "last_error") != "storage_write_unconfirmed" || Str(row, "indexed_at") != "" || Str(row, "claim_owner") != "" || Str(row, "claim_expires_at") != "" || Num(row, "attempts") != 1 {
+					return fmt.Errorf("stopped log-store receipt lost accepted/backoff/claim state")
+				}
+				if due.After(latestDue) {
+					latestDue = due
+				}
+				pending = append(pending, row)
+			}
+			return nil
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if server.Logs.Indexed.Load() != 0 || server.Logs.Failed.Load() != failedBefore+int64(len(receipts)) {
+			t.Fatal("actual stopped log-store failure falsely published indexed progress")
+		}
+		for _, receipt := range pending {
+			original, err := journal.Get(ctx, logintel.Scope{WorkspaceID: CoreWorkspace}, Str(receipt, "id"))
+			if err != nil || original.RawBase64 != base64.StdEncoding.EncodeToString(line) {
+				t.Fatal("actual log-store outage changed retained original")
+			}
+		}
+		if err := server.indexLogReceipts(ctx, CoreWorkspace, pending); err != nil || server.Logs.Failed.Load() != failedBefore+int64(len(receipts)) {
+			t.Fatal("log worker ignored actual stored retry deadline")
+		}
+		startVL("vl-restarted.log")
+		sentinelExpiryWait(t, ctx, 10*time.Second, "restarted owned VictoriaLogs unavailable", func() bool { return backend.Health(ctx).Available })
+		request, _ := http.NewRequestWithContext(ctx, "GET", vlOrigin+"/metrics", nil)
+		response, err := backend.Client.Do(request)
+		if err != nil {
+			t.Fatal("restarted owned VictoriaLogs auth check unavailable")
+		}
+		response.Body.Close()
+		if response.StatusCode != http.StatusUnauthorized || len(vlPIDs) != 2 || vlPIDs[0] == vlPIDs[1] {
+			t.Fatal("VictoriaLogs restart lost authentication or process identity")
+		}
+		timer := time.NewTimer(time.Until(latestDue) + 25*time.Millisecond)
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+			t.Fatal("owned VictoriaLogs retry deadline cancelled")
+		case <-timer.C:
+		}
+		receipts = pending
+		storeOutageEvidence = Object{"actual_vl_process_outage": true, "vl_pids": vlPIDs, "listener_closed_after_stop": true, "initial_vl_stop_exit": 0, "state_during_outage": "accepted", "last_error_during_outage": "storage_write_unconfirmed", "released_claims": len(receipts), "indexed_during_outage": 0, "exact_originals_retained": len(receipts), "stored_retry_deadline_honored": true, "restart_authentication_enforced": true, "clock_policy_or_checkpoint_changed": false, "synthetic_file_events": true, "production_ready": false}
+	}
 	if err = server.indexLogReceipts(ctx, CoreWorkspace, receipts); err != nil {
 		t.Fatal("real index write failed", err)
 	}
@@ -491,6 +600,15 @@ func runSentinelEnrolledLogsPilot(t *testing.T, renewal bool, logAccounting ...b
 		renewalEvidence["lost_renewal_replies"] = renewalLostReplies.Load()
 	}
 	evidence := Object{"schema_version": dbschema.Current, "native_binary_sha256": fileSHA256ForSentinel(t, binary), "victorialogs_binary_sha256": fileSHA256ForSentinel(t, vlBinary), "actual_native_process": true, "sigkill_restarts": 2, "offline_events": 2, "lost_receipt_replies": dropped.Load(), "exact_originals": 2, "actual_index_visible": 2, "workspace_site_isolation": true, "runtime_role_nonowner": true, "raw_base64_and_provenance_excluded_from_index": true, "production_ready": false}
+	if restartVL {
+		if err := stopVL(); err != nil {
+			t.Fatal("restarted owned VictoriaLogs stop did not complete cleanly")
+		}
+		storeOutageEvidence["restarted_vl_stop_exit"], storeOutageEvidence["actual_index_visible_after_restart"] = 0, len(receipts)
+		evidence["store_process_outage"] = storeOutageEvidence
+		t.Log("SENTINEL_VL_OUTAGE_EVIDENCE " + string(Marshal(evidence)))
+		return
+	}
 	raw, _ = json.Marshal(evidence)
 	if renewal {
 		evidence["renewal"] = renewalEvidence

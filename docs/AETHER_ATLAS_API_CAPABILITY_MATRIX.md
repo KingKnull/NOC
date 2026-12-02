@@ -6,7 +6,7 @@
 | --- | --- | --- | --- |
 | Session | `/api/v1/auth/config`, `/api/v1/me`, `/auth/login`, `/auth/logout` | `App.svelte`, `api.ts` | Implemented local/OIDC bootstrap; session expiry event in `api.ts:22-27` |
 | Workspace snapshot | `/api/v1/workspaces/{ws}/snapshot` | `App.svelte` | Implemented scoped read; unknown/error states preserved |
-| Command center | `/command-center`, `/dashboard-widgets` | `App.svelte`, `OperationsWorkspace.svelte` | Implemented source-backed read; populated acceptance open |
+| Command center | `/command-center`, `/dashboard-widgets` | `CommandWorkspace.svelte`; dashboard capabilities remain separate | Nested attention/estate contract integrated and fixture-verified for overview/wallboard; installed acceptance open |
 | Dashboards/views | `/dashboards`, `/shared-views`, history/data paths | `MaturityWorkspace.svelte` | Contract exists; route-specific workflow verification open |
 | Alerts | `/alerts`, `/alerts/bulk-triage`, response/network context | `AlertQueue.svelte`, drawer | Implemented bounded triage flow; backend authorization remains authoritative |
 | Incidents | `/incidents`, coordination, links, outcomes | `IncidentWorkspace.svelte`, drawer | Implemented scoped workflow; closure acceptance open |
@@ -47,3 +47,11 @@ Authoritative sources: [serviceRelationships](../backend/internal/platform/servi
 ## Phase 2 shell consumers — 2 December 2026
 
 `ShellToolbar.svelte` consumes only the existing auth config, current user/membership and authorized workspace snapshot passed by App. `environmentState` reads explicit `development`/`training_data` booleans from `/api/v1/auth/config` (`server.go:160–161`). `snapshotCount` accepts only safe nonnegative integer counts from `/snapshot` (`server.go:766` onward), including zero. `notifications` is a scoped record total, not an unread count. The outbox action navigates to the existing `notifications` route; the finder searches static route metadata because no general cross-module record-search API exists in the inspected contract. No new request, mutation, endpoint or schema is introduced by shell extraction. Persistent SSE/WebSocket consumption remains open; manual snapshot status is explicit.
+
+## Command Center / Wallboard contract integration
+
+`GET /api/v1/workspaces/{ws}/command-center` accepts no query fields and authorizes backend read scope (`command_center.go:263`). It returns `workspace_id`, `workspace_state`, `as_of`, `site_scope`, twelve `groups`, `estate`, a 900-second recent-update window and measurement definitions. Each group has exact `total`, up to eight safe metadata `items`, `limit:8` and `more_available`; totals can exceed the loaded sample and overlap other groups. Records carry `kind`, identity/version and explicit observation provenance. Deadlines are evaluated against the returned server clock, not the browser clock.
+
+`command_estate.go:117` bounds each estate family to 2,000 records and asset/service summaries to six. `status:unavailable` carries a reason and budget while the attention groups remain valid. Available health buckets must sum to asset total; collector buckets sum to collector total; periodic-check and type totals remain separate. Backend-qualified health does not establish ingestion, historical uptime or service availability. `parseCommandProjection` rejects foreign/malformed/expanded scope, incoherent counts, false continuation and oversized/duplicate metadata rather than showing zero/empty success.
+
+The frontend performs manual reads or explicitly selected 30/60/120-second polling. It pauses hidden/offline, stops on error until manual retry, prevents overlapping subscriptions/reads and aborts superseded scopes. Metadata opens the exact existing owning detail; version/CSRF/permission controls remain in the backend and existing drawer. Estate summaries without versions navigate to inventory/services instead of inventing a mutation identity. No backend contract or migration changed. Selected backend tests remain unexecuted because current concurrent collector test compilation fails; source inspection and fixtures are not installed acceptance.

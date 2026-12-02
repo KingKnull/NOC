@@ -20,3 +20,11 @@ Use calm, compact attention-first composition: exact critical/alert/incident/col
 ## Boundaries
 
 No deployment, live operational mutation, migration or service restart. Snapshot shell status remains manual. Persistent SSE/WebSocket protocol/reconnect qualification, general metric time-series, actual service availability, full route functionality and installed/production qualification remain separate gates. Preserve all concurrent database/collector changes.
+
+## Batch outcome — 2 December 2026
+
+The bounded frontend integration is IMPLEMENTED. Frontend/compiler/unit/build/fixture-browser/visual verification PASSED: 25 runes components, zero diagnostics, 68 unit cases, 146 full Chromium cases and 8 additional capture-only viewport cases, zero skips/flakes. Real polling pause/cleanup, safe late replies, viewer drawer, fullscreen/refusal and display scale pass. Eight top/eight estate/four asset-evidence desktop captures, mobile dark/light and large fullscreen were reviewed. The mobile table now has actual keyboard scrolling; a scoped Svelte compiler false-positive suppression explains why that scroll region is intentionally focusable. The blank refresh selection and wallboard density found visually were repaired.
+
+Overall verification remains PARTIAL because selected Go contracts cannot compile through concurrent collector work: first missing `io`, then `aether_collectors_test.go:64` undefined `f.now`. No command tests executed, no live PostgreSQL launched and no backend pass claimed. Failures are retained and recorded in the existing backlog. Qualification remains UNQUALIFIED. [Exact identities/outcomes](../../artifacts/verification/command-workspaces-20261202/summary.json).
+
+Next executable work: retry the selected Go contracts after the owning source changes; independently inspect `dashboards.go`, `shared_views.go`, existing dashboard tests and OpenAPI to implement Dashboard Directory and Saved Dashboards. The full directive and later phases remain active.

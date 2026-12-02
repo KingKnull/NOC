@@ -83,7 +83,13 @@ func (v *VictoriaMetrics) Write(ctx context.Context, samples []TelemetrySample) 
 		return fmt.Errorf("telemetry store unavailable")
 	}
 	defer response.Body.Close()
-	_, _ = io.Copy(io.Discard, io.LimitReader(response.Body, 4096))
+	// A successful status alone cannot complete an ambiguous transport result.
+	// Keep the acknowledgement bounded and leave unchanged-batch retry ownership
+	// with the caller; the store may already have accepted these samples.
+	n, readErr := io.Copy(io.Discard, io.LimitReader(response.Body, 4097))
+	if readErr != nil || n > 4096 {
+		return fmt.Errorf("telemetry store unavailable")
+	}
 	if response.StatusCode < 200 || response.StatusCode > 299 {
 		return fmt.Errorf("telemetry store rejected samples")
 	}

@@ -104,3 +104,6 @@ GRANT SELECT,INSERT ON osquery_runs,osquery_agent_receipts,zeek_runs,zeek_observ
 REVOKE UPDATE,DELETE ON osquery_runs,osquery_agent_receipts,zeek_runs,zeek_observations,zeek_sensor_receipts FROM NOC_RUNTIME_ROLE;
 
 GRANT EXECUTE ON FUNCTION paging_clock_ns(text) TO NOC_RUNTIME_ROLE;
+
+-- ADR-057: private immutable scheduling classifiers; never LEAKPROOF.
+GRANT EXECUTE ON FUNCTION log_work_clock_047(text),log_work_ready_047(jsonb) TO NOC_RUNTIME_ROLE;

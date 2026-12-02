@@ -1,5 +1,93 @@
 # Database operations — implemented controls and audit gaps
 
+## Telemetry write completion and ambiguous outcomes
+
+The current [response reliability correction](../reports/DATABASE_TELEMETRY_RELIABILITY.md)
+rejects VictoriaMetrics response-read errors or bodies above4096 bytes before
+operational acceptance. Complete2xx compatibility and the10s client deadline
+remain; shorter caller contexts win. A503 can follow an import that the store
+already accepted. Preserve and explicitly retry the unchanged batch through the
+owning collector/native retry path; the adapter adds no application retry.
+Attempted-write admission cost is retained. Do not infer missing store samples,
+query visibility, durable recovery or exactly-once behavior from the response.
+
+Real disposable PG47/VM1.154.0 evidence confirms accepted-before-truncated-reply
+samples, withheld operational evidence, retained cost and successful unchanged
+retry. Real VL1.54.0 adapter ingestion/search/isolation checks also pass. These
+scopes do not prove native-producer delivery, full source freshness/backpressure,
+coordinated recovery, sustained capacity or production readiness. No installed
+service, retained queue/checkpoint, credential or lifecycle policy was operated.
+
+[Actual dependency-process outage evidence](../reports/DATABASE_DEPENDENCY_OUTAGES.md)
+separately confirms retained original/SQL pending state with VM and VL really
+stopped. Work-attempt completion is not an indexed count: VM retains
+`retry_pending`/offset0 and VL retains `accepted`/`storage_write_unconfirmed`,
+with released claims and no false indexed progress. Existing stored retry
+deadlines are honored before restart permits actual queries. These are clean
+owned-process restarts of unprojected samples/events; they do not certify
+pre-existing store data, backup recovery, media/host loss or production capacity.
+
+## Native original capacity observations
+
+Current047 [implemented visibility](../reports/DATABASE_NATIVE_CAPACITY.md)
+exports fixed-size copied native-journal observations through the existing
+authenticated exporter. [Exact series semantics](../PLATFORM_METRICS.md#native-original-capacity-observations)
+distinguish configured limits, last complete observation/confirmed append,
+actual time/age and unknown values. Native metrics add no filesystem scan,
+SQL call, kernel journal-lock acquisition or periodic scanner. A stale sample
+or valid flag does not establish live shared-directory state, storage/content
+health, ingestion freshness or permission to admit/delete.
+
+Quota remains authoritative in the existing per-admission scan/lock/reserve
+checks. Other processes do not refresh this handle's memory; reopen scans
+actual storage. Pending/unknown/orphan paths remain preserved. Invalid
+observations omit usage, retaining configured limits and last good time.
+No lifecycle action, migration, durable layout or operating service change.
+Full native reviewed retention, synchronous IO budgets, VM/VL and coordinated
+current recovery/capacity remain open.
+
+## Current pool and admission policy — schema047
+
+2 December2026 [measured implementation](../reports/DATABASE_POOL_OBSERVABILITY.md),
+ADR058: runtime startup uses parsed `pgxpool.NewWithConfig` in both modes,
+installing fixed-cardinality lifecycle tracing. Development maximum12 and
+non-development DSN pool settings stay unchanged. This supersedes only the
+pool/admission statements in the frozen043 assessment below.
+
+`NOC_DATABASE_ACQUIRE_TIMEOUT` and `NOC_DATABASE_ADMISSION_TIMEOUT` each default
+to5s, range100ms–5m; invalid values fail startup without echoing values. The
+first bounds `Store.With` pool acquisition; the second separately bounds BEGIN,
+installation/scope setup, cursor admission and workspace authorization. Shorter
+caller contexts win. Clock/lease time is sampled immediately before the admitted
+callback, after waits. Callback/COMMIT retain the original caller context;
+these settings are not blanket query/transaction/request timeouts. Uncommitted
+failures/panics get independent bounded3s rollback then release/discard. Preserve
+original errors/panics and ambiguous commit results; no automatic retries.
+Internal admission expiry maps to safe503 `database_busy` without `Retry-After`.
+A multi-stage request may already have earlier committed effects.
+
+Pool/client/workspace phase, outcome and cleanup metrics are on the existing
+authenticated exporter. Workers can separately opt into a literal-loopback-only
+listener using `NOC_WORKER_METRICS_ADDR` and the existing installation metrics
+identity. See [exact metrics and limits](../PLATFORM_METRICS.md#postgresql-pool-and-workspace-admission).
+No operating listener/configuration was changed here. The5s defaults are not
+estate sizing; direct-pool/startup/callback/statement/transaction budget and
+deployment connection-envelope work remain open. Do not remove cursor locks or
+increase pool limits on the strength of controlled120ms fixture holds.
+
+## Current migration boundary
+
+Current source continuation: [log-work/schema047](../reports/DATABASE_LOG_WORK_PLANS.md)
+supersedes046.047 adds private frozen immutable clock classifiers and four
+expression/partial indexes; unknown formats keep original session SQL casts.
+No heap payload/column rewrite by047 itself. Index scans/build/WAL/locks still
+need matching verified backup, reserve and approved maintenance planning. Older
+upgrade chains include046's physical projection backfill. Replay/readiness refuse
+changed indexed function contracts; do not replace helpers behind stored keys.
+All SQL/race and backend outcomes/source exceptions are in the report. Coordinated
+047 restore and production duration remain unqualified. Frozen assessments below
+retain their historical scope, not current migration instructions.
+
 Current source continuation: [paging bounds/schema046](../reports/DATABASE_PAGING_BOUNDS.md)
 supersedes044 as the declared source target.045 adds exact nanosecond priority;
 046 adds the JSON-derived notification alert lookup, synchronization/check and

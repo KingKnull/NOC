@@ -8,7 +8,6 @@
     workspaceId: string;
     sites: string[];
     serverTime: string;
-    onNavigate: (id: string) => void;
   }
 
   let {
@@ -16,20 +15,11 @@
     base,
     workspaceId,
     sites,
-    serverTime,
-    onNavigate
+    serverTime
   }: Props = $props();
 
   type Payload = Record<string, unknown>;
-  const destinations = [
-    ["overview", "Command center"], ["wallboard", "Operations wallboard"],
-    ["custom_dashboards", "Saved dashboards"], ["response_dashboard", "Response overview"],
-    ["service_dashboard", "Service overview"], ["log_dashboard", "Log intelligence dashboard"],
-    ["collection_dashboard", "Collection health"],
-  ];
   const metadata: Record<string, { title: string; path: string; paged?: boolean }> = {
-    dashboards: { title: "Operational dashboards", path: "" },
-    custom_dashboards: { title: "Saved dashboard definitions", path: "/dashboards", paged: true },
     inventory_candidates: { title: "Unmanaged inventory candidates", path: "/inventory_candidates", paged: true },
     connectors: { title: "Collector inventory", path: "/connectors", paged: true },
     forwarders: { title: "Forwarder source health", path: "/logs/sources", paged: true },
@@ -51,13 +41,13 @@
   let selectedSite = $state(sites[0] || "");
   let reportKind = $state("incidents"), retentionSection = $state("status");
   let loadedReportKind = $state(""), loadedRetentionSection = $state("");
-  let loading = $state(false), loadingDetail = $state(false);
-  let error = $state(""), detailError = $state(""), query = $state(""), cursor = "", nextCursor = $state("");
+  let loading = $state(false);
+  let error = $state(""), query = $state(""), cursor = "", nextCursor = $state("");
   let history = $state.raw<string[]>([]);
   let payload = $state.raw<Payload | null>(null), detail = $state.raw<Payload | null>(null);
   let selected = $state.raw<Entity | null>(null);
   let rows = $state.raw<Entity[]>([]);
-  let listRead: AbortController | undefined, detailRead: AbortController | undefined;
+  let listRead: AbortController | undefined;
 
   let filtered = $derived(rows.filter(row => {
     const needle = query.trim().toLowerCase();
@@ -66,9 +56,9 @@
   }));
 
   onMount(() => {
-    if (route !== "dashboards" && route !== "reports") void load();
+    if (route !== "reports") void load();
   });
-  onDestroy(() => { listRead?.abort(); detailRead?.abort(); });
+  onDestroy(() => { listRead?.abort(); });
 
   function object(value: unknown): value is Payload {
     return !!value && typeof value === "object" && !Array.isArray(value);
@@ -90,11 +80,11 @@
 
   async function load() {
     listRead?.abort();
-    detailRead?.abort();
+   
     const read = new AbortController();
     listRead = read;
     loading = true;
-    error = ""; detailError = ""; payload = null; detail = null; selected = null; nextCursor = ""; rows = [];
+    error = ""; payload = null; detail = null; selected = null; nextCursor = ""; rows = [];
     const section = retentionSection, kind = reportKind;
     try {
       let path = route === "platform" ? meta.path : `${base}${meta.path}`;
@@ -146,31 +136,7 @@
     cursor = history[history.length - 1]; history = history.slice(0, -1); void load();
   }
 
-  async function inspect(row: Entity) {
-    detailRead?.abort();
-    selected = row; detail = null; detailError = ""; loadingDetail = false;
-    if (route !== "custom_dashboards" || row.state !== "active") { detail = row; return; }
-
-    const read = new AbortController();
-    detailRead = read;
-    loadingDetail = true;
-    try {
-      if (!Number.isSafeInteger(row.version) || row.version < 1) throw new Error("Dashboard revision is missing.");
-      const result = await request<unknown>(`${base}/dashboards/${encodeURIComponent(row.id)}/data`, {
-        version: row.version, cache: "no-store", signal: read.signal,
-      });
-      if (read.signal.aborted) return;
-      if (!object(result) || result.workspace_id !== workspaceId || result.id !== row.id || result.version !== row.version ||
-          !Array.isArray(result.widgets) || !result.widgets.every(object)) {
-        throw new Error("Dashboard data does not match the selected revision.");
-      }
-      detail = result;
-    } catch (cause) {
-      if (!read.signal.aborted) detailError = cause instanceof Error ? cause.message : "Dashboard data is unavailable.";
-    } finally {
-      if (!read.signal.aborted) loadingDetail = false;
-    }
-  }
+  function inspect(row: Entity) { selected = row; detail = row; }
 
   function title(row: Entity) {
     return label(row.name || row.summary || row.title || row.asset_name || row.action || row.event_type || row.number || row.id);
@@ -179,13 +145,6 @@
 
 <section class="maturity-workspace" aria-busy={loading}>
   <div class="p0-intro"><h2>{meta.title}</h2></div>
-  {#if route === "dashboards"}
-    <div class="panel directory">
-      {#each destinations as [id, name]}
-        <button class="button" onclick={() => onNavigate(id)}>{name}</button>
-      {/each}
-    </div>
-  {:else}
     {#if route === "reports"}
       <form class="workspace-toolbar" onsubmit={(event) => { event.preventDefault(); void refresh(); }}>
         <label>Report<select bind:value={reportKind}><option value="incidents">Incident closure</option><option value="outcomes">Incident outcomes</option><option value="acknowledgements">Acknowledgements</option><option value="coverage">Coverage</option></select></label>
@@ -262,32 +221,19 @@
         {#if selected}
           <section class="panel projection" aria-label="Selected record">
             <h3>{title(selected)}</h3>
-            {#if loadingDetail}<p role="status">Reading dashboard data…</p>
-            {:else if detailError}<p class="notice error" role="alert">{detailError}</p>
-            {:else if detail}
-              {#if route === "custom_dashboards" && Array.isArray(detail.widgets)}
-                {#each detail.widgets as widget}
-                  <section>
-                    <h4>{label(widget.source || widget.id)}</h4>
-                    <p>{typeof widget.total === "number" ? widget.total.toLocaleString() : label(widget.status)}</p>
-                    {#if Array.isArray(widget.items)}<ul>{#each widget.items as item}<li>{title(item)}</li>{/each}</ul>{/if}
-                    <small>{label(widget.note)}</small>
-                  </section>
-                {/each}
-              {/if}
+            {#if detail}
               <details><summary>Record details</summary><pre>{JSON.stringify(detail, null, 2)}</pre></details>
             {/if}
           </section>
         {/if}
       {/if}
     {/if}
-  {/if}
 </section>
 
 <style>
   .maturity-workspace { display: grid; gap: 16px; }
-  .workspace-toolbar, .directory { display: flex; gap: 12px; align-items: end; flex-wrap: wrap; }
-  .directory, .projection { padding: 18px; }
+  .workspace-toolbar { display: flex; gap: 12px; align-items: end; flex-wrap: wrap; }
+  .projection { padding: 18px; }
   .projection dl { display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; }
   .projection dd { margin: 0; }
   .projection pre { max-height: 420px; overflow: auto; color: var(--muted); white-space: pre-wrap; overflow-wrap: anywhere; }

@@ -3,7 +3,6 @@ package platform
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"sort"
 	"strings"
@@ -11,7 +10,6 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -49,11 +47,14 @@ type MemoryState struct {
 	ProblemEntries        map[string][]Object
 }
 type Store struct {
-	Pool     *pgxpool.Pool
-	mu       sync.Mutex
-	mem      *MemoryState
-	Clock    func() time.Time
-	Identity *Auth
+	Pool       *pgxpool.Pool
+	mu         sync.Mutex
+	mem        *MemoryState
+	Clock      func() time.Time
+	Identity   *Auth
+	limits     databaseLimits
+	database   databaseMetrics
+	sqlTracing bool
 }
 type Tx struct {
 	sql      pgx.Tx
@@ -70,46 +71,14 @@ func (s *Store) With(ctx context.Context, ws string, fn func(*Tx) error) error {
 	if !validID.MatchString(ws) {
 		return ErrNotFound
 	}
+	if s.Pool != nil {
+		return s.withPostgres(ctx, ws, fn)
+	}
 	now := time.Now()
 	if s.Clock != nil {
 		now = s.Clock()
 	}
-	if s.Pool != nil {
-		tx, err := s.Pool.Begin(ctx)
-		if err != nil {
-			return err
-		}
-		defer tx.Rollback(ctx)
-		if _, err = tx.Exec(ctx, "SELECT require_normal_installation()"); err != nil {
-			return recoveryError(err)
-		}
-		if _, err = tx.Exec(ctx, "SELECT set_config('app.workspace_id',$1,true)", ws); err != nil {
-			return err
-		}
-		if _, err = tx.Exec(ctx, "INSERT INTO ui_cursors(workspace_id) VALUES($1) ON CONFLICT DO NOTHING", ws); err != nil {
-			// A native request can name an absent workspace before membership is
-			// resolved. Preserve transaction/serialization ordering and translate
-			// only this exact missing-scope constraint, not unrelated FK failures.
-			var pg *pgconn.PgError
-			if errors.As(err, &pg) && pg.Code == "23503" && pg.SchemaName == "public" && pg.TableName == "ui_cursors" && pg.ConstraintName == "ui_cursors_workspace_id_fkey" {
-				return ErrNotFound
-			}
-			return err
-		}
-		// Serialize one workspace's domain commits and cursor allocation; other workspaces proceed independently.
-		var cursor int64
-		if err = tx.QueryRow(ctx, "SELECT cursor FROM ui_cursors WHERE workspace_id=$1 FOR UPDATE", ws).Scan(&cursor); err != nil {
-			return err
-		}
-		workspaceTx := &Tx{sql: tx, WS: ws, now: now, identity: s.Identity}
-		if err = workspaceTx.CheckWorkspaceAccess(ctx); err != nil {
-			return err
-		}
-		if err = fn(workspaceTx); err != nil {
-			return err
-		}
-		return tx.Commit(ctx)
-	}
+
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.mem.RecoveryQuarantined {

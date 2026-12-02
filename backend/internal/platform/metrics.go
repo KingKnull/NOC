@@ -129,7 +129,7 @@ func (m *processMetrics) render() string {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	var out strings.Builder
-	fmt.Fprintf(&out, "# HELP noc_process_start_time_seconds API process start timestamp. Counters reset on restart.\n# TYPE noc_process_start_time_seconds gauge\nnoc_process_start_time_seconds %.3f\n", float64(m.started.UnixMilli())/1000)
+	fmt.Fprintf(&out, "# HELP noc_process_start_time_seconds Process metrics initialization timestamp. Counters reset on restart.\n# TYPE noc_process_start_time_seconds gauge\nnoc_process_start_time_seconds %.3f\n", float64(m.started.UnixMilli())/1000)
 	out.WriteString("# HELP noc_http_requests_total API requests by registered route and HTTP status class; streams/probes/metrics/static assets excluded.\n# TYPE noc_http_requests_total counter\n")
 	keys := []string{}
 	for key := range m.requests {
@@ -174,6 +174,8 @@ func (s *Server) metrics(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	var out strings.Builder
 	out.WriteString(s.instrumentation.render())
+	s.Store.appendDatabaseMetrics(&out)
+	s.appendNativeCapacityMetrics(&out)
 	if s.Logs != nil {
 		metricGauge(&out, "noc_logs_process_indexed_events", "Log events confirmed indexed by this process since startup.", s.Logs.Indexed.Load())
 		metricGauge(&out, "noc_logs_process_worker_failures", "Log worker failures observed by this process since startup.", s.Logs.Failed.Load())

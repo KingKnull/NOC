@@ -1,5 +1,11 @@
 # Database paging bounds — DB-AUD-002
 
+Later [log-worker/schema047 correction](DATABASE_LOG_WORK_PLANS.md) now implements
+and qualifies the next measured scheduling slice. This report retains the exact
+schema046 paging evidence, counts and source identities; “current”/next-action
+statements below refer to that recorded boundary. It is not a new047 pager SQL
+qualification or a whole-platform capacity/recovery claim.
+
 Date: 2 December 2026. Source revision: `ee5e0c2c5fa25078df38faa1cf6651da5f398f91`
 plus the exact per-run dirty source identities in the retained evidence. This
 continues the six-phase database mandate after the frozen schema043 audit and
@@ -7,9 +13,10 @@ schema044 runtime-domain repair. PostgreSQL, VictoriaMetrics, VictoriaLogs,
 Telegraf and the Svelte console retain their responsibilities.
 
 Implementation: **IMPLEMENTED** for the bounded paging paths and migrations.
-Verification: **PARTIAL** — recorded SQL/race and performance scopes pass; the
-final collision/replay guards pass standalone owner-SQL qualification, while
-current-source Go confirmation is blocked by concurrent test compilation.
+Verification: **PASSED for the declared paging SQL/race/measurement scope** —
+181 current-source test/subtest events, zero failures/skips, plus owner-SQL
+collision/replay checks and full backend vet. Broader full-backend regression
+completion remains **PARTIAL** because its latest command was interrupted.
 Qualification: **UNQUALIFIED** for enterprise capacity, production, online
 migration and current-schema coordinated recovery. No operating database,
 service, configuration, credential, queue or checkpoint was changed.
@@ -139,6 +146,9 @@ rewrite original JSON, reset the database or relabel older recovery evidence.
 | `regressions/` | Recovered JSON log contains3113 passing test events,106 skips and no failures. All tested package events pass; no wrapper exit record or source manifest survived. `recovered-log-summary.json` records unknown Go/vet exit status rather than inventing one. |
 | `hardening/` | Initial final-guard qualification FAILED at compilation in concurrent collector code: undefined `ErrInvalid` and missing `io`. No platform SQL tests executed; owned cluster removed. The first error was subsequently corrected externally; this increment added only the missing `io` import in `collector_replay.go`. |
 | `hardening-current/` | Second attempt FAILED at compilation in concurrent `aether_collectors_test.go`: undefined fixture field `f.now`. No platform SQL tests executed; owned cluster removed. |
+| `hardening-qualified/` | PASSED:181 test/subtest events, zero failures/skips, exit0,23.015 s; current-source race/PG suite includes all three new collision subtests and owned disabled-trigger replay. Source unchanged and owned cluster stopped/removed. |
+| `vet-qualified/` | Full backend `go vet ./...` PASSED/exit0, with source agreement to the captured regression snapshot. |
+| `regressions-qualified/` | PARTIAL: outer command exited143 with2686 pass/60 skip events and no failures observed; no owned runner/go/platform test remained at process inspection. No Go command exit or final wrapper summary survived. The sender/cause is unknown. Source hashes still agree; the corrected compressed-collector fixture test passes in this log. This is not a full-suite pass. |
 | `migration-hardening-sql/` | PASSED/exit0: private PostgreSQL17 owner-only SQL fixtures reject/preserve a custom UUID column and two same-shape custom expression indexes (including whitespace-bearing JSON key). Ledger and all original columns across96 tables remain unchanged on refusal. Normal045→046 and full replay pass; owned disabled trigger repairs and validated CHECK rejects tampering. Source unchanged; owned cluster removed. This is not restricted-runtime Go qualification. |
 
 The178-event scope includes3072 SQL/Go clock comparisons in three time zones
@@ -152,9 +162,8 @@ was added.
 The new collision cases retain an operator-owned UUID column/value and custom
 same-shape indexes, require refusal with rollback and preserve the ledger and all
 original columns. They also require an owned disabled trigger to repair on full
-replay. These cases pass the retained owner-SQL runner. Their Go source still requires
-a successful package build and actual execution; compilation failure is not a
-Go test pass.
+replay. These cases pass the retained owner-SQL runner and the subsequent current-source
+181-event Go/race run. Initial compile failures remain preserved separately.
 
 Each completed SQL runner recorded source identities, commands, exit status and
 owned cluster cleanup. Initial parser/fixture/query failures remain retained.
@@ -173,13 +182,20 @@ use command exit status and Go fail/skip events.
 - Paging bound/capacity/query-trace and runtime-upgrade tests, historical044/045
   grant fixtures: repeatable controlled measurements, SQL behavior and preservation.
 - `collector_replay.go`: add the missing standard-library `io` import required
-  by its existing bounded body read; no collector behavior changed.
-- ADR-055, paging plan, this report and linked status/operations/capacity/recovery
+  by its existing bounded body read. The concurrent collector test now uses
+  `time.Now()` rather than a nonexistent fixture field, matching the existing
+  realtime helper. Only the timestamp expression/import were changed; its
+  actual compressed-collector case subsequently passes. No whole-file
+  formatting or collector behavior changed.
+- [ADR-055](../ARCHITECTURE_DECISIONS.md#adr-055--bounded-paging-reads-and-exact-notification-clock-keys), paging plan, this report and linked status/operations/capacity/recovery
   records: measured outcomes, migration risks and explicit qualification limits.
 
-Next: complete current046 collision/replay qualification and scoped vet when
-concurrent package work compiles, then measure the actual log-worker due-time
-plans (DB-AUD-005). DB-AUD-003/004 pool/deadline/observability, native payload
+Current046 collision/replay qualification and full backend vet are complete for
+their declared scopes. The [log-worker follow-up](DATABASE_LOG_WORK_PLANS.md)
+now retains32 actual-source runtime/RLS plans and confirms the remaining scan/
+sort cost. Next: design and qualify the smallest timestamp/index correction,
+preserving due/staged eligibility, oldest/recent fairness and receipt authority;
+complete broader backend regressions without treating the interrupted run as a pass. DB-AUD-003/004 pool/deadline/observability, native payload
 ownership/lifecycle, VM/VL failures/backpressure, current-schema coordinated
 restore and broader capacity/production gates remain unfinished. Full six-phase
 goal remains active; no capacity or production completion is claimed.

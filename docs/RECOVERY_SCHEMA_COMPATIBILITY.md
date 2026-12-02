@@ -1,7 +1,18 @@
 # Recovery schema compatibility and integrity
 
-2 December 2026 current-source contract: schema **046** under
-[ADR-055](ARCHITECTURE_DECISIONS.md#adr-055--bounded-paging-reads-and-exact-legacy-clock-order).
+2 December 2026 current-source contract: schema **047** under
+[ADR057](ARCHITECTURE_DECISIONS.md#adr-057--exact-log-work-clock-indexes-and-bounded-legacy-merge).
+[Actual SQL/upgrade evidence](reports/DATABASE_LOG_WORK_PLANS.md) covers populated
+043–046→047/full replay and complete recovery admission. Read-only additive
+checkpoint planning retains046. Full archives remain schema-bound; historical
+030/032 pilots are not relabelled.047 adds indexes/private frozen clock helpers,
+not a coordinated restore; older chains retain046's physical backfill. Production
+migration/locks/WAL/disk/backup approval and coordinated047 RPO/RTO/HA/custody/
+release qualification remain open. Never edit an indexed immutable body behind
+stored keys or reset old data to obtain migration admission.
+
+2 December 2026 earlier paging contract: schema **046** under
+[ADR-055](ARCHITECTURE_DECISIONS.md#adr-055--bounded-paging-reads-and-exact-notification-clock-keys).
 [Paging evidence](reports/DATABASE_PAGING_BOUNDS.md) records retained043/044/045→046
 upgrades/full replay and complete recovery SQL ledger guards. Read-only additive
 checkpoint planning includes043/044/045; this does not upgrade old full backups.

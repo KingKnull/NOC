@@ -1,5 +1,13 @@
 # Tenant isolation — current database assessment
 
+Current047 [log-worker qualification](../reports/DATABASE_LOG_WORK_PLANS.md) preserves
+bound workspace scope, forced RLS and current receipt/claim authorization. No
+helper is marked LEAKPROOF and no RLS/security fence is bypassed.146 distinct
+SQL/race pass events include mixed-clock selection, invisible invalid foreign
+clocks, immutable-key admission and the actual nonowner batch rollback/unlocked-
+backend case. This is scoped component evidence, not exhaustive API/store/
+production isolation. Existing frozen043/044/046 boundaries below stay historical.
+
 Current source continuation: [paging/schema046](../reports/DATABASE_PAGING_BOUNDS.md)
 preserves workspace predicates, transaction-local scope and forced RLS. The new
 projection backfill visits existing workspaces and restores prior scope; no RLS

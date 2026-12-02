@@ -31,8 +31,11 @@ var schema044RuntimeGrants string
 //go:embed testdata/schema045_runtime_grants.sql
 var schema045RuntimeGrants string
 
+//go:embed testdata/schema046_runtime_grants.sql
+var schema046RuntimeGrants string
+
 func TestDiscoveryDomainRuntimeUpgradeReplayLive(t *testing.T) {
-	for _, version := range []int{43, 44, 45} {
+	for _, version := range []int{43, 44, 45, 46} {
 		t.Run(fmt.Sprintf("schema%03d", version), func(t *testing.T) { checkDomainRuntimeUpgrade(t, version) })
 	}
 }
@@ -44,6 +47,9 @@ func checkDomainRuntimeUpgrade(t *testing.T, historicalSchema int) {
 
 	if historicalSchema == 45 {
 		grants, grantHash = schema045RuntimeGrants, "c5f6acbb60d4034f5cd90247f4698bdd50d1253f284a1ea2e69cd2e5cb858723"
+	}
+	if historicalSchema == 46 {
+		grants, grantHash = schema046RuntimeGrants, "c5f6acbb60d4034f5cd90247f4698bdd50d1253f284a1ea2e69cd2e5cb858723"
 	}
 	lab := newPooledWorkspaceLab(t, 1)
 	ctx := lab.ctx
@@ -273,6 +279,66 @@ func checkDomainRuntimeUpgrade(t *testing.T, historicalSchema int) {
 			})
 		}
 	}
+
+	if historicalSchema == 46 {
+		t.Run("refuse_unowned_log_clock", func(t *testing.T) {
+			if _, err := owner.Exec(ctx, "CREATE FUNCTION public.log_work_clock_047(raw text) RETURNS timestamptz LANGUAGE plpgsql AS $$ BEGIN RETURN NULL; END $$"); err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() {
+				if _, err := owner.Exec(ctx, "DROP FUNCTION public.log_work_clock_047(text)"); err != nil {
+					t.Error(err)
+				}
+			})
+			var before, after string
+			if err := owner.QueryRow(ctx, "SELECT pg_get_functiondef('public.log_work_clock_047(text)'::regprocedure)").Scan(&before); err != nil {
+				t.Fatal(err)
+			}
+			if err := Migrate(ctx, u.String(), role, password); err == nil || !strings.Contains(err.Error(), "log-work clock function differs or is unowned") {
+				t.Fatal("unowned function not refused", err)
+			}
+			if err := owner.QueryRow(ctx, "SELECT pg_get_functiondef('public.log_work_clock_047(text)'::regprocedure)").Scan(&after); err != nil || before != after {
+				t.Fatal("unowned function changed", err)
+			}
+			unchanged := snapshot()
+			for name, value := range retained {
+				if unchanged[name] != value {
+					t.Fatal("function refusal changed retained table", name)
+				}
+			}
+		})
+		t.Run("refuse_unowned_log_work_index", func(t *testing.T) {
+			if _, err := owner.Exec(ctx, "CREATE INDEX log_work_due_047 ON log_records(workspace_id,id)"); err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() {
+				if _, err := owner.Exec(ctx, "DROP INDEX log_work_due_047"); err != nil {
+					t.Error(err)
+				}
+			})
+			var before, after string
+			if err := owner.QueryRow(ctx, "SELECT pg_get_indexdef('public.log_work_due_047'::regclass)").Scan(&before); err != nil {
+				t.Fatal(err)
+			}
+			if err := Migrate(ctx, u.String(), role, password); err == nil || !strings.Contains(err.Error(), "log-work index differs or is unowned") {
+				t.Fatal("unowned index not refused", err)
+			}
+			if err := owner.QueryRow(ctx, "SELECT pg_get_indexdef('public.log_work_due_047'::regclass)").Scan(&after); err != nil || before != after {
+				t.Fatal("unowned index changed", err)
+			}
+			var noFunctions bool
+			if err := owner.QueryRow(ctx, "SELECT to_regprocedure('public.log_work_clock_047(text)') IS NULL AND to_regprocedure('public.log_work_ready_047(jsonb)') IS NULL").Scan(&noFunctions); err != nil || !noFunctions {
+				t.Fatal("refused migration leaked function DDL", err)
+			}
+			unchanged := snapshot()
+			for name, value := range retained {
+				if unchanged[name] != value {
+					t.Fatal("index refusal changed retained table", name)
+				}
+			}
+		})
+	}
+
 	for _, phase := range []string{"upgrade", "replay"} {
 		if phase == "replay" {
 			if _, err := owner.Exec(ctx, "ALTER TABLE notifications DISABLE TRIGGER notification_alert_projection"); err != nil {

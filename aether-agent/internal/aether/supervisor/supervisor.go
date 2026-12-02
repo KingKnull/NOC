@@ -4,6 +4,7 @@ package supervisor
 import (
 	"context"
 	"errors"
+	"os"
 	"runtime"
 	"time"
 
@@ -79,6 +80,18 @@ func (s *Supervisor) Run(ctx context.Context) error {
 		return err
 	}
 	health := Health{SchemaVersion: 1, ProducerID: producer.ProducerID, Version: s.Version, OperatingSystem: runtime.GOOS, Architecture: runtime.GOARCH, State: "starting", Readiness: "unknown", Enrollment: "not_enrolled", StartedAt: time.Now().UTC()}
+	var previous Health
+	if err = s.Store.ReadHealth(&previous); err == nil {
+		if previous.SchemaVersion != health.SchemaVersion || previous.ProducerID != producer.ProducerID {
+			return errors.New("retained health identity does not match this producer")
+		}
+		if previous.LastSuccessfulExport != nil {
+			acknowledged := *previous.LastSuccessfulExport
+			health.LastSuccessfulExport = &acknowledged
+		}
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return errors.New("retained health evidence is invalid; preserve it for reviewed recovery")
+	}
 	var runner Runtime
 	publish := func(status string) error {
 		health.State, health.UpdatedAt = status, time.Now().UTC()

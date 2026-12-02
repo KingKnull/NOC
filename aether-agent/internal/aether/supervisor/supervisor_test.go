@@ -20,6 +20,19 @@ type testRuntime struct {
 	exit    bool
 }
 
+type acknowledgementRuntime struct {
+	entered chan struct{}
+	stats   Stats
+}
+
+func (r *acknowledgementRuntime) Run(ctx context.Context) error {
+	close(r.entered)
+	<-ctx.Done()
+	return ctx.Err()
+}
+
+func (r *acknowledgementRuntime) Stats() Stats { return r.stats }
+
 func (r *testRuntime) Run(ctx context.Context) error {
 	if r.entered != nil {
 		close(r.entered)
@@ -86,6 +99,45 @@ func TestCancellationWaitsForRuntimeAndRetainsHonestHealth(t *testing.T) {
 	}
 	if held, err := store.LeaseHeld(); err != nil || held {
 		t.Fatalf("runtime lease retained: %v/%v", held, err)
+	}
+}
+
+func TestLastAcknowledgedExportSurvivesRuntimeRestart(t *testing.T) {
+	store, _ := storeForTest(t)
+	acknowledged := time.Date(2026, time.December, 2, 12, 30, 0, 0, time.UTC)
+
+	run := func(stats Stats) {
+		runner := &acknowledgementRuntime{entered: make(chan struct{}), stats: stats}
+		s := Supervisor{Store: store, Factory: func() (Runtime, error) { return runner, nil }, Version: "fixture", Interval: 10 * time.Millisecond}
+		ctx, cancel := context.WithCancel(context.Background())
+		done := make(chan error, 1)
+		go func() { done <- s.Run(ctx) }()
+		select {
+		case <-runner.entered:
+		case <-time.After(3 * time.Second):
+			cancel()
+			t.Fatal("runtime did not enter")
+		}
+		cancel()
+		select {
+		case err := <-done:
+			if err != nil {
+				t.Fatal(err)
+			}
+		case <-time.After(3 * time.Second):
+			t.Fatal("runtime did not stop")
+		}
+	}
+
+	run(Stats{Outputs: []Collector{{Plugin: "fixture", LastAcknowledgedAt: &acknowledged}}})
+	run(Stats{Outputs: []Collector{{Plugin: "fixture"}}})
+
+	var health Health
+	if err := store.ReadHealth(&health); err != nil {
+		t.Fatal(err)
+	}
+	if health.State != "stopped" || health.LastSuccessfulExport == nil || !health.LastSuccessfulExport.Equal(acknowledged) {
+		t.Fatalf("last confirmed export was lost across restart: %+v", health)
 	}
 }
 

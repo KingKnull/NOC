@@ -482,6 +482,28 @@ func TestSentinelFIMInstalledDaemonPostgresOriginalBaselineAndFences(t *testing.
 	queueHealth := sentinel.QueueStats{MaxBytes: 16 << 20, MaxEvents: 64, State: "ready"}
 	fimHealth := sentinel.FIMHealth{ObservedAt: time.Now().UTC(), State: "captured", CollectionState: "complete", FileCount: 2, PolicySHA256: pending.Request.FileIntegrity.PolicySHA256, Queue: queueHealth}
 	heartbeatRequest := sentinel.HeartbeatRequest{ProtocolVersion: 1, ProducerID: pending.Request.ProducerID, ObservedAt: time.Now().UTC(), AppliedConfigRevision: "1", AppliedConfigSHA256: issued.ConfigSHA256, Queue: queueHealth, FileIntegrity: &fimHealth}
+	// The real daemon has advertised permanent metric/typed accounting. A
+	// hand-built family-health fixture must not downgrade either ledger.
+	var reportedQueue, reportedRecordsQueue sentinel.QueueStats
+	if err = store.With(ctx, CoreWorkspace, func(tx *Tx) error {
+		agent, err := tx.sentinelGet(ctx, "sentinel_agents", issued.AgentID)
+		if err != nil {
+			return err
+		}
+		if err := json.Unmarshal(Marshal(agent["reported_queue"]), &reportedQueue); err != nil {
+			return err
+		}
+		return json.Unmarshal(Marshal(agent["reported_records_queue"]), &reportedRecordsQueue)
+	}); err != nil {
+		t.Fatal("actual native queue accounting unavailable", err)
+	}
+	if reportedQueue.CapacityAccounting == nil || reportedRecordsQueue.TypedCapacityAccounting == nil {
+		t.Fatal("actual daemon did not advertise permanent queue accounting")
+	}
+	if _, err = client.Heartbeat(ctx, heartbeatRequest); err == nil {
+		t.Fatal("family health fixture erased permanent queue accounting")
+	}
+	heartbeatRequest.Queue, heartbeatRequest.RecordsQueue = reportedQueue, &reportedRecordsQueue
 	if _, err = client.Heartbeat(ctx, heartbeatRequest); err != nil {
 		t.Fatal("installed FIM heartbeat rejected", err)
 	}

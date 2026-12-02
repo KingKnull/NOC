@@ -65,6 +65,9 @@ func (s *Store) SchemaReady(ctx context.Context) error {
 	if !pagingProjection {
 		return fmt.Errorf("notification alert projection is incomplete; apply matching migrations")
 	}
+	if err = s.logWorkClocksReady(ctx); err != nil {
+		return err
+	}
 	if err = s.discoveryRuntimeReady(ctx); err != nil {
 		return err
 	}
@@ -168,6 +171,10 @@ func Migrate(ctx context.Context, dsn, runtimeName, password string) error {
 }
 
 func Open(ctx context.Context, cfg Config) (*Store, error) {
+	limits, err := databaseLimitsFromEnv()
+	if err != nil {
+		return nil, err
+	}
 	dsn := cfg.DatabaseURL
 	if cfg.Dev {
 		password := Token()
@@ -183,6 +190,8 @@ func Open(ctx context.Context, cfg Config) (*Store, error) {
 		dsn = connection.ConnConfig.ConnString()
 		// ConnString retains the original string; use the modified configuration directly.
 		connection.MaxConns = 12
+		store := &Store{limits: limits, sqlTracing: true}
+		connection.ConnConfig.Tracer = &databaseTracer{metrics: &store.database}
 		pool, err := pgxpool.NewWithConfig(ctx, connection)
 		if err != nil {
 			return nil, err
@@ -191,7 +200,7 @@ func Open(ctx context.Context, cfg Config) (*Store, error) {
 			pool.Close()
 			return nil, err
 		}
-		store := &Store{Pool: pool}
+		store.Pool = pool
 		if err = store.RuntimeRoleReady(ctx); err != nil {
 			pool.Close()
 			return nil, err
@@ -202,7 +211,13 @@ func Open(ctx context.Context, cfg Config) (*Store, error) {
 		}
 		return store, nil
 	}
-	pool, err := pgxpool.New(ctx, dsn)
+	connection, err := pgxpool.ParseConfig(dsn)
+	if err != nil {
+		return nil, err
+	}
+	store := &Store{limits: limits, sqlTracing: true}
+	connection.ConnConfig.Tracer = &databaseTracer{metrics: &store.database}
+	pool, err := pgxpool.NewWithConfig(ctx, connection)
 	if err != nil {
 		return nil, err
 	}
@@ -210,7 +225,7 @@ func Open(ctx context.Context, cfg Config) (*Store, error) {
 		pool.Close()
 		return nil, err
 	}
-	store := &Store{Pool: pool}
+	store.Pool = pool
 	if err = store.RuntimeRoleReady(ctx); err != nil {
 		pool.Close()
 		return nil, err

@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/tls"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -23,6 +24,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 	"noc.local/platform/internal/sentinel"
+	"noc.local/platform/internal/spoolpublish"
 )
 
 func TestSentinelCPUUtilizationInstalledNativePostgresVMRestart(t *testing.T) {
@@ -209,6 +211,7 @@ func TestSentinelCPUUtilizationInstalledNativePostgresVMRestart(t *testing.T) {
 	// for inspection. Never delete it or weaken the outbox to qualify this path.
 	var frozenState struct {
 		NextSequence uint64 `json:"next_sequence"`
+		Key          []byte `json:"key"`
 	}
 	freezeAttempts := 0
 	sentinelExpiryWait(t, ctx, 5*time.Second, "CPU publication/checkpoint did not settle before crash", func() bool {
@@ -232,12 +235,15 @@ func TestSentinelCPUUtilizationInstalledNativePostgresVMRestart(t *testing.T) {
 		settled := e == nil && json.Unmarshal(raw, &frozenState) == nil
 		n := 0
 		unknown := []string{}
+		bootstrapSeen := false
 		for _, entry := range files() {
 			if !entry.Type().IsRegular() {
 				settled = false
 			}
 			switch entry.Name() {
 			case "state.json", "instance.lock":
+			case spoolpublish.BootstrapComplete:
+				bootstrapSeen = true
 			default:
 				name := entry.Name()
 				if len(name) == 27 && strings.HasSuffix(name, ".sample") {
@@ -250,7 +256,21 @@ func TestSentinelCPUUtilizationInstalledNativePostgresVMRestart(t *testing.T) {
 				}
 			}
 		}
-		settled = settled && n >= 3 && frozenState.NextSequence == uint64(n+1)
+		settled = settled && bootstrapSeen && n >= 3 && frozenState.NextSequence == uint64(n+1)
+		if settled {
+			// The owned writer is stopped. Authenticate the current completion
+			// seal with its private key and the production metric binding; merely
+			// recognizing a filename must not qualify a damaged bootstrap.
+			directory, err := os.Open(local.Queue.Directory)
+			if err != nil {
+				t.Fatal("stopped CPU bootstrap directory unavailable")
+			}
+			err = spoolpublish.VerifyBootstrap(directory, "aether/sentinel/metric-bootstrap/v1\x00"+issued.AgentID, frozenState.Key, "instance.lock")
+			directory.Close()
+			if err != nil {
+				t.Fatal("stopped CPU bootstrap completion did not authenticate")
+			}
+		}
 		if !settled {
 			// Names/counts only: state.json contains the private queue key.
 			t.Logf("CPU freeze retry: samples=%d next_sequence=%d unknown=%v", n, frozenState.NextSequence, unknown)
@@ -299,6 +319,36 @@ func TestSentinelCPUUtilizationInstalledNativePostgresVMRestart(t *testing.T) {
 	}
 	copyConfig := *local.Queue
 	copyConfig.Directory = inspection
+	// Corrupt only the stopped inspection copy. Its seal must be rejected by
+	// the actual outbox opener without repairing/deleting any copied bytes.
+	sealPath := filepath.Join(inspection, spoolpublish.BootstrapComplete)
+	seal, e := os.ReadFile(sealPath)
+	if e != nil {
+		t.Fatal("inspection bootstrap completion missing")
+	}
+	if e = os.WriteFile(sealPath, []byte("corrupt fixture bootstrap completion"), 0600); e != nil {
+		t.Fatal(e)
+	}
+	corruptFiles := sentinelQueueFiles(t, inspection, "*")
+	corrupt, corruptErr := sentinel.OpenOutboxWithHistory(copyConfig, issued.AgentID, fingerprint, history)
+	if corrupt != nil {
+		corrupt.Close()
+	}
+	if !errors.Is(corruptErr, sentinel.ErrQueueIntegrity) {
+		t.Fatal("corrupt inspection bootstrap completion was not refused")
+	}
+	afterRefusal := sentinelQueueFiles(t, inspection, "*")
+	if len(corruptFiles) != len(afterRefusal) {
+		t.Fatal("corrupt inspection refusal changed retained file set")
+	}
+	for name, hash := range corruptFiles {
+		if afterRefusal[name] != hash {
+			t.Fatal("corrupt inspection refusal changed retained bytes")
+		}
+	}
+	if e = os.WriteFile(sealPath, seal, 0600); e != nil {
+		t.Fatal(e)
+	}
 	q, e := sentinel.OpenOutboxWithHistory(copyConfig, issued.AgentID, fingerprint, history)
 	if e != nil {
 		t.Fatalf("stopped CPU inspection failed: %v; file hashes=%v", e, originalFiles)
@@ -486,5 +536,5 @@ func TestSentinelCPUUtilizationInstalledNativePostgresVMRestart(t *testing.T) {
 	if e = store.Pool.QueryRow(ctx, "SELECT rolsuper,rolbypassrls FROM pg_roles WHERE rolname=current_user").Scan(&super, &bypass); e != nil || super || bypass {
 		t.Fatal("SQL runtime bypass", e)
 	}
-	t.Log("SENTINEL_CPU_EVIDENCE " + string(Marshal(Object{"actual_native_process": true, "actual_kernel_aggregate_and_cores": true, "actual_mtls": mtls, "actual_nonowner_postgresql": true, "actual_vm_cpu_visible": visible, "cpu_basis_consistent": true, "admitted_originals": len(originals), "exact_originals_and_receipts": true, "original_sha256": hashes, "identity_sha256": identityDigest, "producer_id": producer, "restart_baseline_omitted": restartBaseline, "fresh_receipts": countReceipts() - len(originals), "lost_reply_attempts": retries, "outage_requests": faults, "writer_reaped": true, "restart_exit": 0, "native_failure_signal": "SIGKILL", "crash_boundary": "settled_publication", "freeze_attempts": freezeAttempts, "frozen_next_sequence": frozenState.NextSequence, "production_ready": false})))
+	t.Log("SENTINEL_CPU_EVIDENCE " + string(Marshal(Object{"actual_native_process": true, "actual_kernel_aggregate_and_cores": true, "actual_mtls": mtls, "actual_nonowner_postgresql": true, "actual_vm_cpu_visible": visible, "cpu_basis_consistent": true, "admitted_originals": len(originals), "exact_originals_and_receipts": true, "original_sha256": hashes, "identity_sha256": identityDigest, "producer_id": producer, "restart_baseline_omitted": restartBaseline, "fresh_receipts": countReceipts() - len(originals), "lost_reply_attempts": retries, "outage_requests": faults, "writer_reaped": true, "restart_exit": 0, "native_failure_signal": "SIGKILL", "crash_boundary": "settled_publication", "freeze_attempts": freezeAttempts, "frozen_next_sequence": frozenState.NextSequence, "bootstrap_completion_authenticated": true, "corrupt_bootstrap_copy_refused_without_mutation": true, "production_ready": false})))
 }

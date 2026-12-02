@@ -41,7 +41,7 @@ The repository is an existing operational platform. Work proceeds in bounded bat
 
 ## Phase 3 — workspace and operations
 
-**Next authorized batch:** Command Center and Operations Wallboard using the actual nested command-center groups/estate response and explicit aggregate-limit/health/coverage provenance. Then complete directory/saved-view, alert, incident, investigation, response, paging, on-call, handover and maintenance flows against their existing handlers. Preserve version, CSRF, idempotency, audit and approval requirements.
+**State:** IN_PROGRESS. Batch A Command Center/Operations Wallboard nested groups/estate integration is IMPLEMENTED; frontend/compiler/unit/build/fixture-browser/visual verification PASSED (25 runes components, 68 unit cases, 146 Chromium cases and 8 extra capture cases). Selected Go contracts are blocked before execution by concurrent collector test compilation, so overall verification stays PARTIAL and qualification UNQUALIFIED. [Plan](plans/AETHER-ATLAS-PHASE3-COMMAND.md), [evidence](../artifacts/verification/command-workspaces-20261202/summary.json). Next: Dashboard Directory and Saved Dashboards against actual dashboard/shared-view/capability/version contracts. Then alert, incident, investigation, response, paging, on-call, handover and maintenance depth. Preserve version, CSRF, idempotency, audit and approval requirements.
 
 ## Phase 4 — infrastructure
 

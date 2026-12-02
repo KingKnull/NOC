@@ -64,3 +64,15 @@ indexes in046 and retain before/after plans. Active/unacknowledged and write-hea
 workloads still need separate capacity measurements; empty-cohort speed is not a
 universal throughput claim. Legacy callback/console acknowledgement SQL is also
 paged at64; the existing exact-site1000-record conflict limit remains unchanged.
+
+## Recorded outcome — 2 December 2026
+
+[Report](../reports/DATABASE_PAGING_BOUNDS.md) records the measured comparison,
+failed index attempts, current181-event SQL/race success, exact upgrade/replay/
+custom-object preservation, full vet and explicit broader interrupted-suite limit.
+046 now refuses unowned projection objects/custom UUID columns and exact
+same-shape custom expression indexes, preserving them on transaction rollback.
+All owned clusters stopped/removed. This closes the bounded implementation/
+qualification slice, not active/sustained capacity, transaction occupancy,
+production migration or coordinated046 recovery. The [next log-work plan](DATABASE-LOG-WORK-PLANS.md)
+has32 runtime/RLS observations and remains a measured correction task.

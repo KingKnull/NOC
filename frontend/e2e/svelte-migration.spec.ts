@@ -1,3 +1,4 @@
+import { dashboardRecordFixture, dashboardListFixture, dashboardCapabilitiesFixture, dashboardDataFixture, dashboardTime } from "../tests/fixtures/dashboards";
 import { test, expect, type Page } from "@playwright/test";
 
 const membership = { id: "core", name: "Core", role: "admin", state: "active", sites: null };
@@ -84,16 +85,19 @@ test("retention status and paged holds retain independent response shapes", asyn
   await expect(page.getByRole("button", { name: "hold-one", exact: true })).toBeVisible();
 });
 
-test("active dashboard reads use If-Match and render widgets", async ({ page }) => {
-  await setup(page);
-  await page.route("**/api/v1/workspaces/core/dashboards?*", route => route.fulfill({ json: { items: [row("dashboard", "Fixture dashboard")] } }));
+test("active dashboard reads use audited apply and If-Match and render the authored widgets", async ({ page }) => {
+  await setup(page); const definition = dashboardRecordFixture();
+  await page.route("**/api/v1/workspaces/core/dashboard-widgets", route => route.fulfill({ json: dashboardCapabilitiesFixture() }));
+  await page.route("**/api/v1/workspaces/core/dashboards?*", route => route.fulfill({ json: dashboardListFixture([definition]) }));
+  await page.route("**/api/v1/workspaces/core/dashboards/dashboard", route => route.fulfill({ json: definition }));
+  await page.route("**/api/v1/workspaces/core/dashboards/dashboard/apply", route => { expect(route.request().headers()["if-match"]).toBe("2"); expect(route.request().headers()["x-csrf-token"]).toBe("fixture-csrf"); return route.fulfill({ json: { id: definition.id, workspace_id: "core", version: 2, as_of: dashboardTime, definition: definition.definition } }); });
   await page.route("**/api/v1/workspaces/core/dashboards/dashboard/data", route => {
     expect(route.request().headers()["if-match"]).toBe("2");
-    return route.fulfill({ json: { workspace_id: "core", id: "dashboard", version: 2, widgets: [{ id: "assets", source: "assets", kind: "record_count", total: 17, note: "Inventory count" }] } });
+    return route.fulfill({ json: dashboardDataFixture(definition) });
   });
   await page.goto("/?view=custom_dashboards");
   await page.getByRole("button", { name: "Fixture dashboard", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "assets", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Registered assets", exact: true })).toBeVisible();
   await expect(page.getByText("17", { exact: true })).toBeVisible();
 });
 

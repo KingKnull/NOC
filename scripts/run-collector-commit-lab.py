@@ -23,7 +23,9 @@ def digest(path):
 def source_files(root):
     paths = [root / 'backend/go.mod', root / 'backend/go.sum', root / 'deployment/monitoring-loop.lab.yaml']
     paths += list((root / 'backend').rglob('*.go'))
-    paths += list((root / 'backend/db').rglob('*.sql'))
+    # Embedded mappings and schema test fixtures are build inputs too.
+    paths += list((root / 'backend').rglob('*.sql'))
+    paths += list((root / 'backend').rglob('*.json'))
     paths += list((root / 'scripts').glob('*.py'))
     candidate = root / 'third_party/telegraf-wal'
     if candidate.is_dir():

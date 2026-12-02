@@ -231,3 +231,15 @@ Coordinated046 recovery, production RPO/RTO/HA and custody qualification stay op
 Before live046 backfill/index execution, require a verified matching pre-change
 backup, originals/keys, capacity/WAL/lock planning and approved recovery procedure.
 No live backup schedule, restore, migration or recovery release was performed.
+
+### Later log-work schema047 source — 2 December 2026
+
+[DB-AUD-005](reports/DATABASE_LOG_WORK_PLANS.md) advances current source to047.
+Populated043–046 upgrades/full replay preserve all original columns across96
+tables; new047 changes add no table/column/payload rewrite. These are SQL/worker
+checks, not backup/restore proof. Exact source/recovery admission and046 read-only
+planning do not upgrade old full archives. Coordinated047 restore, RPO/RTO/HA and
+custody remain unqualified.047 ordinary index scans/builds/WAL/locks still need
+matching verified backup/originals/keys, reserve, measured maintenance budgets
+and approved execution. No live backup schedule, migration, restore, recovery
+release or operating service was changed by this increment.

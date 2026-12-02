@@ -23281,6 +23281,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "Temporarily unavailable; inspect current state before retrying",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         }
       }
@@ -23522,6 +23532,16 @@
           },
           "500": {
             "description": "Dependency failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Temporarily unavailable; inspect current state before retrying",
             "content": {
               "application/json": {
                 "schema": {
@@ -33767,6 +33787,9 @@
                               "runbooks",
                               "problems",
                               "priority_alerts",
+                              "critical_unacknowledged",
+                              "active_incidents",
+                              "monitoring_failures",
                               "unacknowledged",
                               "unowned",
                               "overdue_acknowledgements",
@@ -52898,6 +52921,9 @@
               "runbooks",
               "problems",
               "priority_alerts",
+              "critical_unacknowledged",
+              "active_incidents",
+              "monitoring_failures",
               "unacknowledged",
               "unowned",
               "overdue_acknowledgements",

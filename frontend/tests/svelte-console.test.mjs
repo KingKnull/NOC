@@ -71,7 +71,7 @@ test("every maturity destination has a source-backed Svelte workspace", async ()
   const workspace = await read("src-svelte/MaturityWorkspace.svelte");
   const app = await read("src-svelte/App.svelte");
   for (const id of [
-    "dashboards", "custom_dashboards", "inventory_candidates", "connectors",
+    "inventory_candidates", "connectors",
     "forwarders", "monitoring_templates", "quarantine", "runbooks", "problems",
     "reports", "audit", "policies", "retention", "lifecycle", "platform",
   ]) {
@@ -79,6 +79,8 @@ test("every maturity destination has a source-backed Svelte workspace", async ()
     assert.match(workspace, new RegExp(`${id}:`));
     assert.match(app, new RegExp(id));
   }
+  assert.match(app, /DashboardsWorkspace/);
+  assert.match(await read("src-svelte/DashboardsWorkspace.svelte"), /Saved dashboard definitions/);
   assert.match(workspace, /No .* returned/);
   assert.match(workspace, /The workspace read failed/);
 

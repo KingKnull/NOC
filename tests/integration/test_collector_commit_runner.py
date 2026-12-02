@@ -174,14 +174,19 @@ class CommitEvidence(unittest.TestCase):
     def test_snapshot_is_independent_and_archive_has_exact_source_bytes(self):
         with tempfile.TemporaryDirectory() as folder:
             root, frozen = Path(folder)/'root', Path(folder)/'frozen'
+            embedded = ('backend/internal/logintel/attack_mappings.json',
+                        'backend/internal/platform/testdata/schema043_runtime_grants.sql',
+                        'backend/internal/evidence/testdata/checkpoint.json')
             for name in ('backend/go.mod', 'backend/go.sum', 'backend/sample.go', 'backend/db/example.sql',
                          'deployment/monitoring-loop.lab.yaml', 'scripts/runner.py',
                          'third_party/telegraf-wal/wal.go', 'third_party/telegraf-wal/LICENSE',
-                         'third_party/telegraf-wal/UPSTREAM.json'):
+                          'third_party/telegraf-wal/UPSTREAM.json', *embedded):
                 p = root/name
                 p.parent.mkdir(parents=True, exist_ok=True)
                 p.write_text('original '+name)
             manifest = FREEZE.freeze(root, frozen)
+            self.assertTrue(set(embedded).issubset(manifest),
+                            'snapshot omitted embedded backend JSON/SQL data')
             (root/'backend/sample.go').write_text('concurrent edit')
             self.assertEqual((frozen/'backend/sample.go').read_text(), 'original backend/sample.go')
             bundle = Path(folder)/'source.tar.gz'

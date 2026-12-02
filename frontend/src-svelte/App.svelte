@@ -6,6 +6,7 @@
   import StatusNotice from "./StatusNotice.svelte";
   import ReadState from "./ReadState.svelte";
   import ShellToolbar from "./ShellToolbar.svelte";
+  import DashboardsWorkspace from "./DashboardsWorkspace.svelte";
   import CommandWorkspace from "./CommandWorkspace.svelte";
   import DetectionRules from "./DetectionRules.svelte";
   import AnomalyDetectors from "./AnomalyDetectors.svelte";
@@ -52,7 +53,7 @@
   onMount(() => {
     try { if (localStorage.getItem("aether-atlas:theme") === "light") theme = "light"; }
     catch { preferenceError = "Theme preference could not be loaded. Changes apply to this session."; }
-    const onPop = () => { activeRoute = routeFor(new URL(location.href).searchParams.get("view") || "overview").id; loadRoute(); };
+    const onPop = () => { if (user) { workspace = initialWorkspace(user); syncScopeUrl(false); } navOpen = false; activeRoute = routeFor(new URL(location.href).searchParams.get("view") || "overview").id; loadRoute(); };
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape" && navOpen) closeNavigation();
     };
@@ -73,7 +74,7 @@
         if (!(error instanceof APIError) || error.status !== 401) throw error;
       }
       if (user) {
-        workspace = initialWorkspace(user);
+        workspace = initialWorkspace(user); syncScopeUrl(false);
         activeRoute = routeFor(new URL(location.href).searchParams.get("view") || "overview").id;
         await loadRoute();
       }
@@ -82,7 +83,7 @@
 
   async function login() {
     loginError = ""; loginPending = true;
-    try { user = await request<User>("/auth/login", { method: "POST", body: { username, password } }); workspace = initialWorkspace(user); activeRoute = routeFor(new URL(location.href).searchParams.get("view") || "overview").id; await loadRoute(); }
+    try { user = await request<User>("/auth/login", { method: "POST", body: { username, password } }); workspace = initialWorkspace(user); syncScopeUrl(false); activeRoute = routeFor(new URL(location.href).searchParams.get("view") || "overview").id; await loadRoute(); }
     catch (error) { loginError = error instanceof Error ? error.message : "Sign-in failed"; }
     finally { loginPending = false; password = ""; }
   }
@@ -128,8 +129,17 @@
   }
 
   function initialWorkspace(account: User) {
-    return account.workspaces.find(item => item.state === "active")?.id ||
+    const requested = new URL(location.href).searchParams.get("workspace");
+    return account.workspaces.find(item => item.id === requested && (item.state === "active" || ["admin", "lead", "auditor"].includes(item.role)))?.id ||
+      account.workspaces.find(item => item.state === "active")?.id ||
       account.workspaces.find(item => ["admin", "lead", "auditor"].includes(item.role))?.id || "";
+  }
+
+  function syncScopeUrl(push: boolean) {
+    const url = new URL(location.href), previous = url.searchParams.get("workspace");
+    if (previous && previous !== workspace) url.searchParams.delete("dashboard");
+    if (workspace) url.searchParams.set("workspace", workspace); else url.searchParams.delete("workspace");
+    if (push) history.pushState({}, "", url); else history.replaceState({}, "", url);
   }
 
   function closeNavigation() {
@@ -140,7 +150,7 @@
 
   function navigate(id: string) {
     activeRoute = routeFor(id).id; navOpen = false;
-    const url = new URL(location.href); url.searchParams.set("view", activeRoute); history.pushState({}, "", url);
+    const url = new URL(location.href); url.searchParams.delete("dashboard"); url.searchParams.delete("view"); if (workspace) url.searchParams.set("workspace", workspace); url.searchParams.set("view", activeRoute); history.pushState({}, "", url);
     loadRoute();
     void tick().then(() => { document.querySelector("main.content")?.scrollTo(0, 0); document.getElementById("page-title")?.focus({ preventScroll: true }); });
   }
@@ -148,6 +158,7 @@
   function chooseWorkspace(id: string) {
     if (!scopedWorkspaces.some(item => item.id === id)) return;
     workspace = id;
+    syncScopeUrl(true);
     loadRoute();
   }
 
@@ -189,9 +200,10 @@
         {#if loading}<ReadState state="loading" title="Reading permitted operational evidence…" detail="Values remain unknown until the read completes." />{:else if loadError}<p class="muted">Current route data is unavailable. Retry the scoped read above.</p>{:else if !membership}<ReadState state="empty" title="No accessible workspace is selected." detail="Workspace access is determined by your current membership." />{:else if activeRoute === "alerts"}<AlertQueue actorId={user.id} {rows} base={`/api/v1/workspaces/${encodeURIComponent(workspace)}`} csrf={user.csrf_token} {canWrite} onOpen={(row) => selected = row} onRefresh={loadRoute} />{:else if activeRoute === "incidents"}<IncidentWorkspace {rows} base={`/api/v1/workspaces/${encodeURIComponent(workspace)}`} onOpen={(row) => selected = row} />{:else if activeRoute === "assets"}<AssetWorkspace {rows} base={`/api/v1/workspaces/${encodeURIComponent(workspace)}`} onOpen={(row) => selected = row} />{:else if ["response_dashboard", "service_dashboard", "services", "topology"].includes(activeRoute)}<OperationsWorkspace route={activeRoute} base={`/api/v1/workspaces/${encodeURIComponent(workspace)}`} onOpen={(row, kind) => selected = kind ? { ...row, __drawer_kind: kind } : row} />{:else if ["log_dashboard", "anomalies", "sources", "baselines", "saved_searches", "collection_dashboard"].includes(activeRoute)}<LogIntelligence route={activeRoute} base={`/api/v1/workspaces/${encodeURIComponent(workspace)}`} onOpen={(row, kind) => selected = { ...row, __drawer_kind: kind }} />{:else if ["notifications", "oncall_schedules", "notification_routes"].includes(activeRoute) && membership}<DutyWorkspace route={activeRoute as "notifications" | "oncall_schedules" | "notification_routes"} {user} {membership} workspaceState={snapshot?.workspace_state || "unknown"} />{:else if ["handovers", "maintenance"].includes(activeRoute) && membership}<ChangeWorkspace route={activeRoute as "handovers" | "maintenance"} {user} {membership} workspaceState={snapshot?.workspace_state || "unknown"} initialSnapshot={snapshot} />{:else if activeRoute === "detection_rules" && membership}{#key JSON.stringify([user.id, membership])}<DetectionRules {user} {membership} />{/key}
         {:else if activeRoute === "anomaly_detectors" && membership}{#key JSON.stringify([user.id, membership])}<AnomalyDetectors {user} {membership} />{/key}
         {:else if activeRoute === "overview" || activeRoute === "wallboard"}<CommandWorkspace route={activeRoute} base={`/api/v1/workspaces/${encodeURIComponent(workspace)}`} workspaceId={workspace} sites={membership.sites} onNavigate={navigate} onOpen={(row, kind) => selected = { ...row, __drawer_kind: kind }} />
+        {:else if activeRoute === "dashboards" || activeRoute === "custom_dashboards"}<DashboardsWorkspace route={activeRoute} base={`/api/v1/workspaces/${encodeURIComponent(workspace)}`} {user} {membership} workspaceState={snapshot?.workspace_state || "unknown"} onNavigate={navigate} onOpen={(row, kind) => selected = { ...row, __drawer_kind: kind }} />
         {:else if activeRoute === "logs" && membership}{#key JSON.stringify([user.id, membership])}<LogExplorer {membership} />{/key}
         {:else if ["investigation", "infrastructure", "metrics", "flows", "network"].includes(activeRoute)}{#key activeRoute}<P0Workspaces route={activeRoute} base={`/api/v1/workspaces/${encodeURIComponent(workspace)}`} {snapshot} onOpen={(row) => selected = row} />{/key}
-        {:else if ["dashboards", "custom_dashboards", "inventory_candidates", "connectors", "forwarders", "monitoring_templates", "quarantine", "runbooks", "problems", "reports", "audit", "policies", "retention", "lifecycle", "platform"].includes(activeRoute)}<MaturityWorkspace route={activeRoute} base={`/api/v1/workspaces/${encodeURIComponent(workspace)}`} workspaceId={workspace} sites={membership.sites || []} serverTime={snapshot?.server_time || ""} onNavigate={navigate} />
+        {:else if ["inventory_candidates", "connectors", "forwarders", "monitoring_templates", "quarantine", "runbooks", "problems", "reports", "audit", "policies", "retention", "lifecycle", "platform"].includes(activeRoute)}<MaturityWorkspace route={activeRoute} base={`/api/v1/workspaces/${encodeURIComponent(workspace)}`} workspaceId={workspace} sites={membership.sites || []} serverTime={snapshot?.server_time || ""} />
         {:else}<p class="notice error" role="alert">This route is unavailable.</p>{/if}
         {/key}
       </main>
