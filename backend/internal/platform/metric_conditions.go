@@ -389,6 +389,9 @@ func (t *Tx) fireMetricCondition(ctx context.Context, source, asset, policy Obje
 	if point.counterRate != nil {
 		metricState(alert["evidence"])["counter_rate"] = *point.counterRate
 	}
+	if point.rateOfChange != nil {
+		metricState(alert["evidence"])["rate_of_change"] = *point.rateOfChange
+	}
 	policies, err := t.All(ctx, "policies")
 	if err != nil {
 		return err
@@ -439,6 +442,9 @@ func (t *Tx) recoverMetricCondition(ctx context.Context, state Object, policy Ob
 	alert["recovery_reason"], alert["recovery_evidence"] = "approved_numeric_clear", Object{"rule": rule, "value": point.value, "sampled_at": Stamp(point.at), "recovery_since": state["recovery_since"], "policy_hash": Str(policy, "definition_hash")}
 	if point.counterRate != nil {
 		alert["recovery_evidence"].(Object)["counter_rate"] = *point.counterRate
+	}
+	if point.rateOfChange != nil {
+		alert["recovery_evidence"].(Object)["rate_of_change"] = *point.rateOfChange
 	}
 	timeline, _ := alert["timeline"].([]any)
 	alert["timeline"] = append(timeline, Object{"action": "Numeric clear observed for the approved recovery window", "author": "metric-detector", "at": Stamp(t.now), "audience": "operational", "evidence": fmt.Sprintf("%g %s sampled at %s", point.value, rule.Unit, Stamp(point.at))})
@@ -620,6 +626,9 @@ func (s *Server) metricConditionContext(w http.ResponseWriter, r *http.Request) 
 			item := Object{"rule": rule, "phase": phase, "trust_state": trust, "sampled_at": Str(state, "last_sample_at"), "value": value, "breach_since": Str(state, "breach_since"), "recovery_since": Str(state, "recovery_since")}
 			if rule.CounterRate != nil {
 				item["counter_rate"] = metricCounterEvidence(state)
+			}
+			if rule.RateOfChange != nil {
+				item["rate_of_change"] = metricRateOfChangeEvidenceView(state)
 			}
 			if id := Str(state, "alert_id"); id != "" {
 				alert, err := t.Get(ctx, "alerts", id)

@@ -84,6 +84,28 @@ func advanceMetricCondition(rule MetricConditionRule, state Object, point *condi
 			return baseline, true, nil
 		}
 	}
+	if rule.RateOfChange != nil {
+		baseline, err := deriveMetricRateOfChange(rule, state, point, last)
+		if err != nil {
+			return "", false, err
+		}
+		state["rate_raw_value"] = point.rawValue
+		state["rate_of_change_evidence"] = *point.rateOfChange
+		if baseline != "" {
+			state["last_sample_at"], state["last_sample_hash"], state["trust_state"] = Stamp(point.at), point.identity, baseline
+			delete(state, "last_value")
+			state["rejected_at"] = Stamp(now)
+			delete(state, "last_rejection_hash")
+			delete(state, "breach_since")
+			delete(state, "recovery_since")
+			if Str(state, "alert_id") == "" {
+				state["phase"] = "unobserved"
+			} else {
+				state["phase"] = "firing"
+			}
+			return baseline, true, nil
+		}
+	}
 	if !last.IsZero() && point.at.Sub(last) > time.Duration(rule.MaxAgeSeconds)*time.Second {
 		delete(state, "breach_since")
 		delete(state, "recovery_since")
