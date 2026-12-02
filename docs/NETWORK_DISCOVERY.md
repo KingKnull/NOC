@@ -19,6 +19,10 @@ Svelte controls remain in the [ANIE plan](plans/NETWORK-INTELLIGENCE-ENGINE.md).
 For the separate existing SNMP path, the [2 December execution correction](reports/NETWORK_DISCOVERY_EXECUTION_FENCES.md)
 documents one run-wide budget, per-datagram authority checks and the current
 single-observer LLDP constraint. These do not change address-probe semantics.
+The [current SNMP configuration guide](operations/SNMP_CONFIGURATION.md) and
+[bounded gosnmp transport report](reports/ANIE_SNMP_TRANSPORT.md) describe the
+subsequent runtime/security increment and its remaining credential limitations.
+
 
 ## Immutable approved scope
 

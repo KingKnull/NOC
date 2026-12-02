@@ -80,13 +80,20 @@
 {:else}
   <div class="chart-card">
     <div class="chart-header">
-      <div class="chart-legend" role="list" aria-label="Series legend">
+      <div class="chart-legend" aria-label="Series legend">
         {#each series as item, idx (item.id)}
-          <span class="legend-item" role="listitem">
+          {@const latestSeg = item.segments[item.segments.length - 1]}
+          {@const latestPt = latestSeg?.[latestSeg.length - 1] || null}
+          <button
+            type="button"
+            class="legend-item"
+            onclick={() => { if (latestPt) hovered = { seriesLabel: item.label, point: latestPt }; }}
+            onfocus={() => { if (latestPt) hovered = { seriesLabel: item.label, point: latestPt }; }}
+          >
             <span class="swatch" style:background={palette[idx % palette.length]}></span>
             <span>{item.label}</span>
             <small>min {fmtNum(item.min)} · max {fmtNum(item.max)}{item.gapCount ? ` · ${item.gapCount} gap${item.gapCount === 1 ? "" : "s"}` : ""}</small>
-          </span>
+          </button>
         {/each}
       </div>
       {#if hovered}
@@ -136,14 +143,11 @@
               {cy}
               r={hovered?.point.tsMs === pt.tsMs && hovered?.seriesLabel === item.label ? 4.5 : 2.6}
               fill={color}
-              tabindex="0"
-              role="graphics-symbol"
-              aria-label={`${item.label} at ${pt.label}: ${fmtNum(pt.value)}`}
               onpointerenter={() => hovered = { seriesLabel: item.label, point: pt }}
-              onfocus={() => hovered = { seriesLabel: item.label, point: pt }}
               onpointerleave={() => hovered = null}
-              onblur={() => hovered = null}
-            />
+            >
+              <title>{item.label} at {pt.label}: {fmtNum(pt.value)}</title>
+            </circle>
           {/each}
         {/each}
       {/each}
@@ -155,7 +159,7 @@
   .chart-card { display: grid; gap: 10px; border: 1px solid var(--border); border-radius: 8px; padding: 12px; background: var(--bg); }
   .chart-header { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 10px; }
   .chart-legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 12px; }
-  .legend-item { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .legend-item { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; border: 1px solid var(--border); background: var(--elevated); color: var(--text); border-radius: 6px; padding: 4px 8px; min-height: 28px; }
   .legend-item small { color: var(--muted); }
   .swatch { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
   .chart-readout { font-family: var(--font-mono); font-size: 12px; background: var(--elevated); padding: 4px 8px; border-radius: 6px; border: 1px solid var(--border); }
@@ -163,5 +167,4 @@
   .grid-line { stroke: var(--border); stroke-width: 1; stroke-dasharray: 2 3; }
   .axis-label { fill: var(--muted); font-size: 11px; font-family: var(--font-mono); }
   circle { cursor: crosshair; }
-  circle:focus-visible { outline: 2px solid var(--color-border-focus); }
 </style>

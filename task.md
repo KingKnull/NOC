@@ -4049,3 +4049,39 @@ work on synchronized `master`; local documentation remains uncommitted.
   Continue durable jobs/schedules, system/interface acquisition and every later
   phase of the complete plan. The one-observer guard is temporary protection,
   not completion of multi-device identity or the foundation.
+
+### NET-ANIE-001 Phase2 increment — bounded gosnmp runtime — 2 December 2026
+
+- Implementation: `IMPLEMENTED` for ADR-060's single private gosnmp1.47.0
+  runtime behind existing read-only Get/Walk, exact wire/identity/security/
+  context/Get-OID/monotonic-walk/datagram bounds, owner/operation cancellation,
+  exact Counter64, secret-free serialization/errors and owned-key cleanup.
+  Existing authority/run budgets remain. Full Phase2/ANIE `IN_PROGRESS`.
+- Verification: `PASSED` for declared final snapshots. Pre-change protocol
+  controls19 fail/3 pass events; first adapter14 fail/41 pass retained and
+  corrected (destructive decode on outgoing ciphertext and invalid lexical
+  fixture OID order/discovery report). Final89 network-package+36 workflow
+  race pass events/20 installed skips; full vet/build/module verification and
+  license packaging pass. Initial full backend suite3209 pass/133 skip/2 fail
+  events exposed a pre-existing raw-TLS fixture counting staged receipts before
+  journal publication. Strengthened accepted-state barrier keeps300ms/two exact
+  originals/all denials:6 focused race passes and final3211 pass/133 skip/0 fail
+  full backend events. Only that test changed between full-suite snapshots;
+  checked source inputs stayed stable during each final stage.
+- Qualification: `UNQUALIFIED` for installed SQL/per-datagram capacity, actual
+  vendor/estate and production; controlled independent loopback codec/crypto
+  fixtures and memory workflow authority only. Skips are not installed passes.
+- Blocker: `NONE` for continued development. No migration/new endpoint/store,
+  service/device/credential operation, container build or production deployment.
+- Evidence: [ADR-060](docs/decisions/ANIE_SNMP_TRANSPORT.md),
+  [implementation/results/limits](docs/reports/ANIE_SNMP_TRANSPORT.md),
+  [source/commands/failures/skips/module and notice pins](docs/reports/evidence/anie-snmp-transport-20261202.json),
+  [current configuration](docs/operations/SNMP_CONFIGURATION.md). Actual pinned
+  license matches module; bin notice copy verified and Dockerfile packages it.
+  No frontend suite repeated for this backend-only increment. Concurrent
+  aether-agent/frontend/source records preserved.
+- Next executable action: implement scoped credential workspace/site/target
+  grants, bounded private-file/duplicate-safe JSON loading, access audit and
+  revision/rotation; define stable asset/interface bindings, then durable
+  jobs/schedules/retention/large scopes and system/interface acquisition.
+  Transport pinning is per acquisition, not persistent device identity.

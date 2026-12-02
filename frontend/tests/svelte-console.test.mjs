@@ -85,3 +85,30 @@ test("every maturity destination has a source-backed Svelte workspace", async ()
   assert.match(workspace, /The workspace read failed/);
 
 });
+
+test("dedicated UI workspaces wire availability SLO, retention purge, reports, and topology history contracts", async () => {
+  const slo = await read("src-svelte/ServiceSLOPanel.svelte");
+  assert.match(slo, /\/availability\?window=/);
+  assert.match(slo, /slo-propose/);
+  assert.match(slo, /slo-approve/);
+  assert.match(slo, /Insufficient evidence/);
+
+  const retention = await read("src-svelte/RetentionWorkspace.svelte");
+  assert.match(retention, /telemetry-purge/);
+  assert.match(retention, /confirm_workspace_id/);
+  assert.match(retention, /holdTargetKind/);
+
+  const reports = await read("src-svelte/ReportsWorkspace.svelte");
+  assert.match(reports, /acknowledgements/);
+  assert.match(reports, /outcomes/);
+  assert.match(reports, /format=csv/);
+
+  const topoHist = await read("src-svelte/TopologyHistoryPanel.svelte");
+  assert.match(topoHist, /\/topology\/history\/snapshots/);
+  assert.match(topoHist, /\/topology\/history\/compare/);
+
+  const snmp = await read("src-svelte/SnmpDiscoveryWorkspace.svelte");
+  assert.match(snmp, /\/snmp\/plans/);
+  assert.match(snmp, /\/snmp\/endpoint-groups/);
+  assert.match(snmp, /\/inventory_candidates\/bulk-import/);
+});

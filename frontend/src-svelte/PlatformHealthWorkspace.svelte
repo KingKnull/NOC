@@ -21,8 +21,8 @@
   <div class="plat-grid">
     <article class="kpi"><span>PostgreSQL / store</span><strong>{label(health.database)}</strong><small>Verified via transactional ping</small></article>
     <article class="kpi"><span>Paging transport</span><strong>{label(health.paging)}</strong><small>Gateway acceptance != human ack</small></article>
-    <article class="kpi"><span>Worker loop</span><strong>{label(worker.status || health.worker_status || "reported")}</strong><small>Pending jobs: {String(worker.pending_jobs ?? "—")} · Oldest: {formatTime(String(worker.oldest_job_at || ""))}</small></article>
-    <article class="kpi"><span>VictoriaLogs backend</span><strong>{logs.available === true ? "Reachable" : label(logs.status || health.logs_status)}</strong><small>{label(logs.backend || "victorialogs")}</small></article>
+    <article class="kpi"><span>Worker measurement</span><strong>{label(health.workers_measurement || worker.status || health.worker_status)}</strong><small>Pending jobs: {String(worker.pending_jobs ?? "—")} · Oldest: {formatTime(String(worker.oldest_job_at || ""))}</small></article>
+    <article class="kpi"><span>Backup / Log store</span><strong>{label(health.backup)}</strong><small>{logs.available === true ? "VictoriaLogs reachable" : label(logs.status || logs.backend || "Metadata reported")}</small></article>
   </div>
   <details class="panel"><summary>Full platform diagnostic JSON</summary><pre>{JSON.stringify(health, null, 2)}</pre></details>
 </section>

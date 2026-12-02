@@ -247,6 +247,11 @@ Verification after this change:
 | `go test -race -p 1 -count=1 ./internal/aether/supervisor` | PASS |
 | `go test -p 1 -timeout=45s -count=1 -run '^TestAetherWALReplaysQueuedMetricAfterRuntimeRestart$' ./internal/aether/telegraf` outside the sandbox for local TLS binding | PASS; actual runtime closes/reopens Telegraf disk WAL after HTTP503, then replays the same nanosecond timestamp and receives empty204 |
 | `go test -p 1 -timeout=45s -count=1 -run '^TestAetherWALSurvivesAgentProcessCrash$' ./internal/aether/telegraf` | PASS; child runtime process is killed with a queued WAL metric, then a new process replays the same timestamp, receives empty204, confirms an empty queue, and shuts down cleanly |
+| `/usr/local/go/bin/go test -p 1 -timeout=90s -count=1 ./internal/aether/telegraf` | PASS; complete Aether Telegraf runtime package after process-restart test changes |
+| `/usr/local/go/bin/go test -race -p 1 -timeout=120s -count=1 ./internal/aether/telegraf` | PASS; complete runtime package, including child process kill/restart and controlled shutdown |
+| `/usr/local/go/bin/go test -p 1 -timeout=90s -count=5 -run '^TestAetherWALSurvivesAgentProcessCrash$' ./internal/aether/telegraf` | PASS; five repeated crash/restart runs, no flakes |
+| `/usr/local/go/bin/go vet ./internal/aether/telegraf ./internal/aether/transport ./internal/aether/supervisor` | PASS; all three scoped packages |
+| Initial race run of `TestAetherWALSurvivesAgentProcessCrash` | FAILED in test harness shutdown: Go's test child reported SIGTERM despite Telegraf completing its stop log. Replaced signal-driven helper shutdown with a private stop marker; full package race rerun passes. |
 | `go test -race -p 1 -timeout=90s -count=1 ./internal/aether/telegraf` outside the sandbox | PASS; runtime package including the WAL outage/restart test |
 | `go vet -p 2 ./internal/aether/supervisor ./internal/aether/transport ./internal/aether/telegraf` | PASS |
 | `go test -p 2 -tags 'custom inputs.file outputs.file parsers.influx serializers.influx' -count=1 ./cmd/aether-agent` | PASS; command package |

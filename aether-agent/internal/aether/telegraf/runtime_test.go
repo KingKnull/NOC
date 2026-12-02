@@ -10,12 +10,10 @@ import (
 	"net/http/httptest"
 	"os"
 	"os/exec"
-	"os/signal"
 	"path/filepath"
 	"strings"
 	"sync"
 	"sync/atomic"
-	"syscall"
 	"testing"
 	"time"
 
@@ -346,10 +344,28 @@ func TestAetherWALSurvivesAgentProcessCrash(t *testing.T) {
 		if err != nil {
 			t.Fatal("initialize process fixture runtime")
 		}
-		ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
+		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
 		done := make(chan error, 1)
 		go func() { done <- runner.Run(ctx) }()
+		stopPath := os.Getenv("AETHER_WAL_PROCESS_STOP")
+		if stopPath != "" {
+			go func() {
+				ticker := time.NewTicker(10 * time.Millisecond)
+				defer ticker.Stop()
+				for {
+					if _, err := os.Stat(stopPath); err == nil {
+						cancel()
+						return
+					}
+					select {
+					case <-ctx.Done():
+						return
+					case <-ticker.C:
+					}
+				}
+			}()
+		}
 		if marker := os.Getenv("AETHER_WAL_PROCESS_ACK"); marker != "" {
 			deadline := time.NewTimer(10 * time.Second)
 			ticker := time.NewTicker(10 * time.Millisecond)
@@ -388,6 +404,7 @@ func TestAetherWALSurvivesAgentProcessCrash(t *testing.T) {
 	configPath := filepath.Join(dir, "aether-agent.conf")
 	caPath := filepath.Join(dir, "noc-ca.pem")
 	ackPath := filepath.Join(dir, "acknowledged.txt")
+	stopPath := filepath.Join(dir, "stop-runtime")
 	const timestamp = int64(1700000000123456789)
 	const token = "fixture-bearer-credential-not-production"
 	const path = "/api/v1/ingest/11111111-1111-4111-8111-111111111111/telegraf"
@@ -478,10 +495,16 @@ func TestAetherWALSurvivesAgentProcessCrash(t *testing.T) {
 	start := func() *exec.Cmd {
 		t.Helper()
 		cmd := exec.Command(os.Args[0], "-test.run=^TestAetherWALSurvivesAgentProcessCrash$")
-		cmd.Env = append(os.Environ(), "AETHER_WAL_PROCESS_CONFIG="+configPath, "AETHER_WAL_PROCESS_ACK="+ackPath)
+		cmd.Env = append(os.Environ(), "AETHER_WAL_PROCESS_CONFIG="+configPath, "AETHER_WAL_PROCESS_ACK="+ackPath, "AETHER_WAL_PROCESS_STOP="+stopPath)
 		if err := cmd.Start(); err != nil {
 			t.Fatal("start runtime process", err)
 		}
+		t.Cleanup(func() {
+			if cmd.ProcessState == nil {
+				_ = cmd.Process.Kill()
+				_ = cmd.Wait()
+			}
+		})
 		return cmd
 	}
 	await := func(condition func() bool, message string) {
@@ -518,8 +541,8 @@ func TestAetherWALSurvivesAgentProcessCrash(t *testing.T) {
 
 	second := start()
 	await(func() bool { _, err := os.Stat(ackPath); return accepted.Load() > 0 && err == nil }, "restarted process did not replay WAL telemetry and confirm acknowledgement")
-	if err := second.Process.Signal(syscall.SIGTERM); err != nil {
-		t.Fatal("signal graceful shutdown", err)
+	if err := os.WriteFile(stopPath, []byte("stop"), 0600); err != nil {
+		t.Fatal("request graceful shutdown", err)
 	}
 	if err := second.Wait(); err != nil {
 		t.Fatal("restarted runtime process did not stop cleanly", err)

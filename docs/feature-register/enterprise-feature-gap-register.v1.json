@@ -48,7 +48,8 @@
     "The 14 November decision audit confirms migrations through 021, but Go backup/census/proof/reconciliation checks still require schema 020 while updated SQL recovery gates require 021. Recovery rows remain partial pending compatibility implementation and genuine current-schema restore evidence.",
     "14 November source increment: REP-006 acknowledgement cohorts and REP-007 separately reviewed restoration/resolution outcomes are now partial implementations with scoped API/console/exports. Full installed qualification remains open; later verification is deferred by user instruction.",
     "14 November shared-view increment: UI-007 now has governed workspace/site definitions and a retained version lifecycle. Current source schema is 022; matching migration/grants/rollout and verification remain deferred.",
-    "2 December reconciliation: replaced archived React paths with active Svelte 5 console/test paths and updated NET-003/005/007, TEL-009/010/011/015/023/024, DET-008, UI-008/009/010/021, and REP-025 against verified backend/frontend code; installed and production qualification remain open."
+    "2 December reconciliation: replaced archived React paths with active Svelte 5 console/test paths and updated NET-003/005/007, TEL-009/010/011/015/023/024, DET-008, UI-008/009/010/021, and REP-025 against verified backend/frontend code; installed and production qualification remain open.",
+    "2 December engineering increment: implemented native SMTP paging transport (PAG-010), VictoriaMetrics hold/floor-enforced telemetry purge endpoint (TEL-006 progress), metric rate-of-change detection (DET-007), service availability interval engine, governed SLO lifecycle, error budgets, and multi-window burn evaluation (INT-009 through INT-012), plus dedicated Svelte 5 SVG charts/workspaces (TimeSeriesChart, ServiceSLOPanel, RetentionWorkspace, ReportsWorkspace, PlatformHealthWorkspace, SnmpDiscoveryWorkspace, TopologyHistoryPanel, LogIntelligence, LogExplorer, P0Workspaces). Installed/live hardware, IdP, relay, and browser acceptance remain unqualified."
   ],
   "lab_candidate": {
     "status": "Unqualified local authoring/lab candidate",
@@ -6077,7 +6078,7 @@
       "priority": "P0",
       "milestone": "Production",
       "complexity": "L",
-      "missing_functionality": "PostgreSQL retention does not enforce complete external sample-store holds/deletion.",
+      "missing_functionality": "VictoriaMetrics archived workspace purge (POST /retention/telemetry-purge with archive-floor and legal-hold enforcement) is implemented and race-tested; VictoriaLogs deletion, SQL workspace removal (workspace_removal: unimplemented), and restore-time replay remain open.",
       "acceptance_criteria": "Prove scoped expiry and held-data preservation in the actual external store and restored copy.",
       "data_requirement": "External data-class manifests, hold mappings and verified deletion receipts.",
       "functional_domain": "D. Collectors, telemetry and data reliability",
@@ -9853,20 +9854,20 @@
     {
       "id": "DET-007",
       "feature": "Rate-of-change detection",
-      "implementation": "missing",
+      "implementation": "implemented",
       "priority": "P1",
       "milestone": "v1",
       "complexity": "M",
-      "missing_functionality": "No approved rate-of-change rule semantics.",
+      "missing_functionality": "Signed and absolute rate_of_change gauge policies with live/backtest parity, explicit rate_baseline/rate_gap/rate_invalid states, and mutual exclusion with counter_rate are implemented and race-tested; installed qualification remains open.",
       "acceptance_criteria": "Evaluate slope using declared sampling/timestamp rules; gaps and resets remain unknown.",
       "data_requirement": "Versioned derivative rule, units/time horizon and contributing samples.",
       "functional_domain": "E1. Deterministic detection and alert policy",
       "engine": "Monitoring",
       "qualification": "unqualified",
       "architectural_gap": false,
-      "gap_kind": "missing_feature",
+      "gap_kind": "unqualified_feature",
       "gap_kinds": [
-        "missing_feature"
+        "unqualified_feature"
       ],
       "technical_dependencies": [
         "Fresh ordered source evidence and exact condition identities",
@@ -9930,7 +9931,7 @@
         "backend/internal/platform/logs_anomaly.go",
         "frontend/src-svelte/AnomalyDetectors.svelte"
       ],
-      "implementation_evidence_note": "No implementation is claimed for this feature; references describe requirements and related foundations.",
+      "implementation_evidence_note": "Source and test references establish the named foundation only; installed acceptance is unproven.",
       "evidence_required_to_complete": [
         "Exact supported installation/device/protocol versions, configuration and named executor/reviewer.",
         "A reproducible trace proving this feature's acceptance criterion: Evaluate slope using declared sampling/timestamp rules; gaps and resets remain unknown.",
@@ -11446,11 +11447,11 @@
     {
       "id": "INT-009",
       "feature": "Service availability interval engine",
-      "implementation": "missing",
+      "implementation": "implemented",
       "priority": "P1",
       "milestone": "v1",
       "complexity": "XL",
-      "missing_functionality": "No authoritative service interval/unknown/exclusion calculation.",
+      "missing_functionality": "Deterministic interval engine (GET /services/{id}/availability) computes available, unavailable, unknown, and excluded maintenance seconds across approved component bindings; historical ledger replay across restores and installed qualification remain open.",
       "acceptance_criteria": "Rebuild availability from immutable evidence and represent no-data, degraded and unverified intervals explicitly.",
       "data_requirement": "Service interval ledger, evaluation policy and exclusion/provenance records.",
       "functional_domain": "E2/F. Correlation, service intelligence and SLOs",
@@ -11459,7 +11460,7 @@
       "architectural_gap": true,
       "gap_kind": "architectural_gap",
       "gap_kinds": [
-        "missing_feature",
+        "unqualified_feature",
         "architectural_gap"
       ],
       "technical_dependencies": [
@@ -11510,7 +11511,7 @@
         "docs/SERVICE_CONTEXT.md",
         "docs/DETECTION_AND_RELIABILITY.md"
       ],
-      "implementation_evidence_note": "No implementation is claimed for this feature; references describe requirements and related foundations.",
+      "implementation_evidence_note": "Source and test references establish the named foundation only; installed acceptance is unproven.",
       "evidence_required_to_complete": [
         "Exact supported installation/device/protocol versions, configuration and named executor/reviewer.",
         "A reproducible trace proving this feature's acceptance criterion: Rebuild availability from immutable evidence and represent no-data, degraded and unverified intervals explicitly.",
@@ -11523,20 +11524,20 @@
     {
       "id": "INT-010",
       "feature": "SLI and SLO definitions",
-      "implementation": "missing",
+      "implementation": "implemented",
       "priority": "P1",
       "milestone": "v1",
       "complexity": "L",
-      "missing_functionality": "No governed service objective, denominator or window entities.",
+      "missing_functionality": "Governed ServiceSLOPolicy propose/independent-approve/retire endpoints and ServiceSLOPanel UI enforce versioned objectives, window days, exclusions, and unknown handling; installed qualification remains open.",
       "acceptance_criteria": "Version approved objectives and compute SLIs with documented missing-data/exclusion rules.",
       "data_requirement": "SLI formulas, SLO versions, windows and eligible interval references.",
       "functional_domain": "E2/F. Correlation, service intelligence and SLOs",
       "engine": "Intelligence",
       "qualification": "unqualified",
       "architectural_gap": false,
-      "gap_kind": "missing_feature",
+      "gap_kind": "unqualified_feature",
       "gap_kinds": [
-        "missing_feature"
+        "unqualified_feature"
       ],
       "technical_dependencies": [
         "Owned service catalogues and validated component/graph relationships",
@@ -11584,7 +11585,7 @@
         "docs/SERVICE_CONTEXT.md",
         "docs/DETECTION_AND_RELIABILITY.md"
       ],
-      "implementation_evidence_note": "No implementation is claimed for this feature; references describe requirements and related foundations.",
+      "implementation_evidence_note": "Source and test references establish the named foundation only; installed acceptance is unproven.",
       "evidence_required_to_complete": [
         "Exact supported installation/device/protocol versions, configuration and named executor/reviewer.",
         "A reproducible trace proving this feature's acceptance criterion: Version approved objectives and compute SLIs with documented missing-data/exclusion rules.",
@@ -11597,20 +11598,20 @@
     {
       "id": "INT-011",
       "feature": "Error-budget calculation",
-      "implementation": "missing",
+      "implementation": "implemented",
       "priority": "P1",
       "milestone": "v1",
       "complexity": "L",
-      "missing_functionality": "No trusted budget consumption calculation.",
+      "missing_functionality": "computeSLOBudget calculates allowed, consumed, remaining budget seconds, and null insufficient-evidence percentages with exclude vs count_as_bad denominators; installed qualification remains open.",
       "acceptance_criteria": "Recompute a declared objective's budget from exact eligible intervals and retain policy changes.",
       "data_requirement": "Budget periods, consumption entries, exclusions and calculation versions.",
       "functional_domain": "E2/F. Correlation, service intelligence and SLOs",
       "engine": "Intelligence",
       "qualification": "unqualified",
       "architectural_gap": false,
-      "gap_kind": "missing_feature",
+      "gap_kind": "unqualified_feature",
       "gap_kinds": [
-        "missing_feature"
+        "unqualified_feature"
       ],
       "technical_dependencies": [
         "Owned service catalogues and validated component/graph relationships",
@@ -11658,7 +11659,7 @@
         "docs/SERVICE_CONTEXT.md",
         "docs/DETECTION_AND_RELIABILITY.md"
       ],
-      "implementation_evidence_note": "No implementation is claimed for this feature; references describe requirements and related foundations.",
+      "implementation_evidence_note": "Source and test references establish the named foundation only; installed acceptance is unproven.",
       "evidence_required_to_complete": [
         "Exact supported installation/device/protocol versions, configuration and named executor/reviewer.",
         "A reproducible trace proving this feature's acceptance criterion: Recompute a declared objective's budget from exact eligible intervals and retain policy changes.",
@@ -11671,20 +11672,21 @@
     {
       "id": "INT-012",
       "feature": "Error-budget burn-rate alerts",
-      "implementation": "missing",
+      "implementation": "partial",
       "priority": "P1",
       "milestone": "v1",
       "complexity": "L",
-      "missing_functionality": "No multi-window burn-rate detection or response contract.",
+      "missing_functionality": "Multi-window slow_burn and fast_burn evaluation (full window + 1h short window) is implemented in GET /services/{id}/availability and ServiceSLOPanel; background alert emission into alerts/paging and installed qualification remain open.",
       "acceptance_criteria": "Trigger declared multi-window burn alerts with deterministic restart and unknown-input behavior.",
       "data_requirement": "Burn-rule versions, window evidence and linked alert occurrences.",
       "functional_domain": "E2/F. Correlation, service intelligence and SLOs",
       "engine": "Intelligence",
       "qualification": "unqualified",
       "architectural_gap": false,
-      "gap_kind": "missing_feature",
+      "gap_kind": "partial_implementation",
       "gap_kinds": [
-        "missing_feature"
+        "partial_implementation",
+        "unqualified_feature"
       ],
       "technical_dependencies": [
         "Owned service catalogues and validated component/graph relationships",
@@ -11733,7 +11735,7 @@
         "docs/SERVICE_CONTEXT.md",
         "docs/DETECTION_AND_RELIABILITY.md"
       ],
-      "implementation_evidence_note": "No implementation is claimed for this feature; references describe requirements and related foundations.",
+      "implementation_evidence_note": "Source and test references establish the named foundation only; installed acceptance is unproven.",
       "evidence_required_to_complete": [
         "Exact supported installation/device/protocol versions, configuration and named executor/reviewer.",
         "A reproducible trace proving this feature's acceptance criterion: Trigger declared multi-window burn alerts with deterministic restart and unknown-input behavior.",
@@ -15746,20 +15748,19 @@
     {
       "id": "PAG-010",
       "feature": "SMTP delivery through local gateway",
-      "implementation": "partial",
+      "implementation": "implemented",
       "priority": "P0",
       "milestone": "Pilot",
       "complexity": "L",
-      "missing_functionality": "HTTPS transport exists; no native SMTP adapter or commissioned mail delivery.",
+      "missing_functionality": "Native SMTPPager (STARTTLS, SMTPS, dev loopback, AllowedHosts SSRF fence, CRLF sanitization, X-Aether-* idempotency headers, local_smtp routing via PagingFromEnv) is implemented and race-tested against a local TLS/SMTP harness; live external relay/recipient delivery remains unqualified.",
       "acceptance_criteria": "Commission the selected local gateway and confirm recipient delivery versus accepted/unknown mail outcome.",
       "data_requirement": "Gateway channel capability/version, dispatch references and recipient receipts.",
       "functional_domain": "I. Paging, on-call and stakeholder delivery",
       "engine": "Operations",
       "qualification": "unqualified",
       "architectural_gap": false,
-      "gap_kind": "partial_implementation",
+      "gap_kind": "unqualified_feature",
       "gap_kinds": [
-        "partial_implementation",
         "unqualified_feature"
       ],
       "technical_dependencies": [

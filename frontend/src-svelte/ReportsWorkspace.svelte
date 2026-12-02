@@ -32,7 +32,7 @@
     return p.toString();
   });
   let items = $derived(Array.isArray(report?.items) ? (report.items as Entity[]) : []);
-  let stats = $derived((report?.stats && typeof report.stats === "object" ? report.stats : {}) as Record<string, unknown>);
+  let stats = $derived((report?.summary && typeof report.summary === "object" ? report.summary : {}) as Record<string, unknown>);
 
   async function runReport() {
     loading = true;

@@ -1,7 +1,8 @@
 import { test, expect, type Page, type Route } from "@playwright/test";
 
 const asOf = "2026-12-02T00:00:00Z";
-const rows = (kind: string) => ["one", "two"].map(id => ({ id, version: 2, name: `Fixture ${kind} ${id}`, state: "unknown", severity: "high", site: "Fixture site" }));
+const alertIDs = { one: "71000000-0000-4000-8000-000000000001", two: "71000000-0000-4000-8000-000000000002" };
+const rows = (kind: string) => (["one", "two"] as const).map(id => ({ id: kind === "alerts" ? alertIDs[id] : id, version: 2, name: `Fixture ${kind} ${id}`, state: kind === "alerts" ? "firing" : "unknown", severity: kind === "alerts" ? "critical" : "high", acknowledged: false, site: "Fixture site", ...(kind === "alerts" ? { queue_order: { sort: "priority", ack_deadline_at: "", deadline_status: "not_scheduled", basis: "original_stage_zero_notification", as_of: asOf } } : {}) }));
 async function setup(page: Page, kind: "assets" | "incidents" | "alerts" | "services", role = "admin") {
   await page.route("**/api/v1/**", route => route.fulfill({ status: 404, json: { message: "Unconfigured fixture path" } }));
   await page.route("**/auth/**", route => route.abort());
@@ -13,7 +14,9 @@ async function setup(page: Page, kind: "assets" | "incidents" | "alerts" | "serv
   await page.route("**/api/v1/workspaces/core/snapshot", route => route.fulfill({ json: {
     workspace_id: "core", workspace_state: "active", workspace_version: 1, server_time: asOf, counts: {},
   } }));
-  await page.route(`**/api/v1/workspaces/core/${kind}?*`, route => route.fulfill({ json: { items: rows(kind), next_cursor: "" } }));
+  await page.route(`**/api/v1/workspaces/core/${kind}?*`, route => route.fulfill({ json: kind === "alerts"
+    ? { items: rows(kind), sort: "priority", as_of: asOf }
+    : { items: rows(kind), next_cursor: "" } }));
 }
 const relationshipPage = (asset: string, next = "", name = `Fixture service for ${asset}`) => ({
   as_of: asOf, scope_limited: true, next_cursor: next,
@@ -152,7 +155,7 @@ test("viewer alert queue exposes no bulk mutation action", async ({ page }) => {
   let posts = 0;
   page.on("request", request => { if (request.method() === "POST") posts++; });
   await page.goto("/?view=alerts");
-  await expect(page.getByRole("heading", { name: "2 scoped alerts" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "2 alert records on this server page" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Apply to selected" })).toHaveCount(0);
   expect(posts).toBe(0);
 });
@@ -160,8 +163,8 @@ test("viewer alert queue exposes no bulk mutation action", async ({ page }) => {
 async function drawerFixture(page: Page, recordVersion = 2) {
   await setup(page, "alerts");
   const current = { ...rows("alerts")[0], version: recordVersion };
-  await page.route("**/api/v1/workspaces/core/alerts/one", route => route.fulfill({ json: current }));
-  await page.route("**/api/v1/workspaces/core/alerts/one/response", route => route.fulfill({ json: {
+  await page.route(`**/api/v1/workspaces/core/alerts/${alertIDs.one}`, route => route.fulfill({ json: current }));
+  await page.route(`**/api/v1/workspaces/core/alerts/${alertIDs.one}/response`, route => route.fulfill({ json: {
     workspace_id: "core", workspace_state: "active", record_id: current.id, record_version: current.version,
     owner: { status: "unassigned" }, eligible_members: { items: [] }, groups: {}, as_of: asOf,
   } }));
@@ -176,7 +179,7 @@ async function drawerFixture(page: Page, recordVersion = 2) {
 test("runes drawer retains the exact version, CSRF and identity after a lost mutation reply", async ({ page }) => {
   const { current, trigger, dialog } = await drawerFixture(page);
   const keys: string[] = [], bodies: unknown[] = [];
-  await page.route("**/api/v1/workspaces/core/alerts/one/acknowledge", route => {
+  await page.route(`**/api/v1/workspaces/core/alerts/${alertIDs.one}/acknowledge`, route => {
     const headers = route.request().headers();
     expect(headers["if-match"]).toBe("2");
     expect(headers["x-csrf-token"]).toBe("fixture-csrf");
@@ -207,8 +210,8 @@ test("a newer drawer revision requires a queue refresh before another mutation",
 
 test("foreign response context cannot authorize a drawer action", async ({ page }) => {
   await setup(page, "alerts");
-  await page.route("**/api/v1/workspaces/core/alerts/one", route => route.fulfill({ json: rows("alerts")[0] }));
-  await page.route("**/api/v1/workspaces/core/alerts/one/response", route => route.fulfill({ json: {
+  await page.route(`**/api/v1/workspaces/core/alerts/${alertIDs.one}`, route => route.fulfill({ json: rows("alerts")[0] }));
+  await page.route(`**/api/v1/workspaces/core/alerts/${alertIDs.one}/response`, route => route.fulfill({ json: {
     workspace_state: "active", record_id: "foreign", record_version: 2,
   } }));
   await page.goto("/?view=alerts");
@@ -223,7 +226,7 @@ test("closing a drawer discards a late mutation acknowledgement", async ({ page 
   let release!: () => void, completed!: () => void;
   const delayed = new Promise<void>(resolve => { release = resolve; });
   const settled = new Promise<void>(resolve => { completed = resolve; });
-  await page.route("**/api/v1/workspaces/core/alerts/one/acknowledge", async route => {
+  await page.route(`**/api/v1/workspaces/core/alerts/${alertIDs.one}/acknowledge`, async route => {
     await delayed;
     await route.fulfill({ json: { ...rows("alerts")[0], version: 3 } }).catch(() => {});
     completed();

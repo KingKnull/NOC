@@ -133,7 +133,7 @@ tested; it was not modified in this follow-through.
 | `docs/aether/VERIFICATION.md` | Record Stage4 source review, change, exact tests and remaining integration gate |
 | `docs/aether/CHANGED_FILES.md` | Record this follow-through |
 
-The process-restart test currently has size 15,607 bytes and SHA-256
-`PROCESS_TEST_HASH_PENDING`; regenerate this identity after any further edits.
+The process-restart test currently has size 17,243 bytes and SHA-256
+`91292743c0c60865fce05106eaf468cb526dc28e92220a8981f3ee92e0ab7caa`.
 It exercises a local TLS fixture and the native Telegraf disk WAL, not the actual
 NOC service or its managed host/disk guard.

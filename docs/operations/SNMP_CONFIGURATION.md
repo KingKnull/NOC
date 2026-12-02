@@ -52,9 +52,9 @@ Illustrative schema only; these are deliberately non-operational example values:
 {"edge-read":{"kind":"v3-authPriv","user_name":"EXAMPLE_ONLY_USER","auth_passphrase":"EXAMPLE_ONLY_AUTH_PASSWORD","priv_passphrase":"EXAMPLE_ONLY_PRIV_PASSWORD"}}
 ```
 
-The v3 username is nonempty and at most64 characters. Passphrases are8–64
-characters; embedded NUL/CR/LF are rejected. A v2c entry uses only `kind` and
-`community`, with the same8–64-character secret bound. Unknown entry fields or
+The v3 username is nonempty and at most64 bytes. Passphrases are8–64
+bytes; embedded NUL/CR/LF are rejected. A v2c entry uses only `kind` and
+`community`, with the same8–64-byte secret bound. Unknown entry fields or
 unsupported credential kinds fail startup rather than silently changing protocol.
 
 Profiles are currently installation-wide. Workspace/site/target-specific secret
@@ -80,7 +80,7 @@ the currently authorized workspace; UI visibility is not authorization.
    approved topology profile. Read `/topology/profiles` for its current exact
    connector/profile hash binding. The current workflow requires this existing
    observer; it does not bootstrap new device identity automatically.
-2. An engineer/admin proposes `POST /snmp/plans` with a reason, site,
+2. An engineer/lead/admin proposes `POST /snmp/plans` with a reason, site,
    `Idempotency-Key`, `schema_version=1`, explicit selected `tables`, literal
    targets, credential reference, connector/profile hash and finite budgets.
    Supported families are `lldp`, `arp`, `fdb`.

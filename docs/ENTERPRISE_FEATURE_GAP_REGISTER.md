@@ -4,7 +4,7 @@ Initial catalogue source review: 2026-11-05; latest catalogue update: 2026-12-02
 
 Consolidated inventory of the supplied enterprise gap audit, current source implementations, original F-001–F-045 requirements and AC-01–AC-44 release gates. Optional expansions remain explicit; no production capability or vendor compatibility is certified.
 
-This register contains **311 features**: 59 implemented foundations, 94 partial implementations and 158 missing features. All remain unqualified for their full declared release scope. Architectural gaps are an additional classification, not a fourth mutually exclusive implementation state.
+This register contains **311 features**: 64 implemented foundations, 94 partial implementations and 153 missing features. All remain unqualified for their full declared release scope. Architectural gaps are an additional classification, not a fourth mutually exclusive implementation state.
 
 The [complete JSON](feature-register/enterprise-feature-gap-register.v1.json) and [CSV](feature-register/enterprise-feature-gap-register.v1.csv) contain every requested field for every row: dependencies, security, API/database work, acceptance, milestone, complexity, competitive reference and completion evidence. The [catalogue](feature-register/catalogue.json) is the editable source; regenerate with `python3 scripts/generate-feature-register.py` and verify with `python3 scripts/generate-feature-register.py --check`. The [current validation record](../artifacts/verification/telemetry-workload-021.json) records artifact identities and the limits of these checks. The [initial 5 November validation](../artifacts/verification/enterprise-feature-register-020.json) remains historical evidence for that catalogue snapshot.
 
@@ -44,6 +44,7 @@ The JSON/CSV `gap_kinds` array preserves overlapping classifications: a partial 
 - 14 November source increment: REP-006 acknowledgement cohorts and REP-007 separately reviewed restoration/resolution outcomes are now partial implementations with scoped API/console/exports. Full installed qualification remains open; later verification is deferred by user instruction.
 - 14 November shared-view increment: UI-007 now has governed workspace/site definitions and a retained version lifecycle. Current source schema is 022; matching migration/grants/rollout and verification remain deferred.
 - 2 December reconciliation: replaced archived React paths with active Svelte 5 console/test paths and updated NET-003/005/007, TEL-009/010/011/015/023/024, DET-008, UI-008/009/010/021, and REP-025 against verified backend/frontend code; installed and production qualification remain open.
+- 2 December engineering increment: implemented native SMTP paging transport (PAG-010), VictoriaMetrics hold/floor-enforced telemetry purge endpoint (TEL-006 progress), metric rate-of-change detection (DET-007), service availability interval engine, governed SLO lifecycle, error budgets, and multi-window burn evaluation (INT-009 through INT-012), plus dedicated Svelte 5 SVG charts/workspaces (TimeSeriesChart, ServiceSLOPanel, RetentionWorkspace, ReportsWorkspace, PlatformHealthWorkspace, SnmpDiscoveryWorkspace, TopologyHistoryPanel, LogIntelligence, LogExplorer, P0Workspaces). Installed/live hardware, IdP, relay, and browser acceptance remain unqualified.
 
 ## Engine boundaries
 
@@ -64,9 +65,9 @@ Counts include the operating-assurance and qualification activities retained in 
 | Engine | Implemented foundations | Partial | Missing | Total | Architectural gaps |
 | --- | --- | --- | --- | --- | --- |
 | Discovery | 3 | 8 | 11 | 22 | 4 |
-| Monitoring | 15 | 23 | 48 | 86 | 3 |
-| Intelligence | 2 | 9 | 29 | 40 | 5 |
-| Operations | 29 | 23 | 48 | 100 | 4 |
+| Monitoring | 16 | 23 | 47 | 86 | 3 |
+| Intelligence | 5 | 10 | 25 | 40 | 5 |
+| Operations | 30 | 22 | 48 | 100 | 4 |
 | Trust | 10 | 31 | 22 | 63 | 0 |
 
 Priorities: P0: 121; P1: 131; P2: 52; P3: 7. All full-scope qualification remains open.
@@ -163,7 +164,7 @@ The [current project gap audit](../docs/PROJECT_GAP_AUDIT.md) is the decision vi
 | TEL-003 | Collector disk buffering | partial | Capture, alarms, signed repair/release/backout controls and reviewed retries exist. Optional immutable local storage policy now stops/fences managed writers on pressure/unverified inspection, contains supervisor death and requires fresh explicit resume without altering WAL. Installed Telegraf synthetic native-restart evidence exists. Hard quotas/reserve, postbackout reconciliation, real authority/custody, API/store delivery and outage/loss/drain qualification remain incomplete. | P0 / Pilot | L |
 | TEL-004 | Backpressure and sustained rate budgets | partial | Durable telemetry workspace/collector integer sample/byte reservations now precede external writes, with exact policy parsing, no refunds, explicit temporary/permanent errors and scoped read-only usage. General producer/event quotas, measured multi-replica retry/backpressure and installed outage/drain qualification remain open. | P0 / Pilot | L |
 | TEL-005 | Storage capacity and cardinality controls | partial | Attempted-series budgets/expiry/reservations and scoped visibility, storage alarms and opt-in supervised stop/resume are implemented. An offline exact declared model now computes retry/rate/series/burst costs and outage WAL/shared-disk budgets. Neither modeling nor periodic observation enforces disk quotas. Native WAL/disk reserve, measured allocation/loss and actual label-explosion/pressure/service-user/gateway qualification remain incomplete. | P0 / Production | L |
-| TEL-006 | Telemetry retention, deletion and legal holds | partial | PostgreSQL retention does not enforce complete external sample-store holds/deletion. | P0 / Production | L |
+| TEL-006 | Telemetry retention, deletion and legal holds | partial | VictoriaMetrics archived workspace purge (POST /retention/telemetry-purge with archive-floor and legal-hold enforcement) is implemented and race-tested; VictoriaLogs deletion, SQL workspace removal (workspace_removal: unimplemented), and restore-time replay remain open. | P0 / Production | L |
 | TEL-007 | Collector freshness and selected-value coverage | implemented | Accepted-source/configuration-bound check freshness and atomic operational admission exist; oldest queued age and installed disconnect/replacement/credential/failure qualification remain open. | P0 / Pilot | M |
 | TEL-008 | Collector configuration canary and rollback | missing | No central staged rollout/health gate/automatic bounded rollback. | P1 / v1 | L |
 | TEL-009 | Log ingestion and search | partial | Durable encrypted journal, PostgreSQL receipts, VictoriaLogs search/export/tail and Svelte LogExplorer/LogIntelligence exist. Real Splunk UF 29-input migration, log archive custody recovery and installed qualification remain open. | P1 / v1 | XL |
@@ -193,7 +194,7 @@ The [current project gap audit](../docs/PROJECT_GAP_AUDIT.md) is the decision vi
 | DET-004 | Numeric threshold detection | implemented | Selected real series/units and store failure qualification remain open. | P0 / Pilot | M |
 | DET-005 | Hysteresis and sampled windows | implemented | Live timing/jitter/restart and threshold-profile qualification remain open. | P0 / Pilot | M |
 | DET-006 | Missing and untrusted evidence alarms | implemented | Live disconnect and per-rule retirement qualification remain open. | P0 / Pilot | M |
-| DET-007 | Rate-of-change detection | missing | No approved rate-of-change rule semantics. | P1 / v1 | M |
+| DET-007 | Rate-of-change detection | implemented | Signed and absolute rate_of_change gauge policies with live/backtest parity, explicit rate_baseline/rate_gap/rate_invalid states, and mutual exclusion with counter_rate are implemented and race-tested; installed qualification remains open. | P1 / v1 | M |
 | DET-008 | Counter-rate calculations | partial | Exact rational monotonic uint64 counter-rate derivation (counter_baseline, counter_gap, counter_reset, derived) and backtest exist. Real vendor wrap/reset/discontinuity semantics and installed qualification remain open. | P1 / v1 | M |
 | DET-009 | Compound and enum conditions | missing | No versioned multi-signal Boolean/enum condition evaluator. | P1 / v1 | L |
 | DET-010 | Alert storm control | partial | Bounded worker/dedup controls do not prove storm fairness and operational throughput. | P0 / Production | L |
@@ -217,10 +218,10 @@ The [current project gap audit](../docs/PROJECT_GAP_AUDIT.md) is the decision vi
 | INT-006 | Probable-cause ranking | missing | No measured ranking and operator feedback loop. | P2 / v2 | L |
 | INT-007 | Automatic incident recurrence detection | missing | Problem cohorts exist; automatic recurrence matching is absent. | P2 / v2 | L |
 | INT-008 | Service impact assessment | partial | Recorded operator impact exists; automated validated dependency impact is absent. | P1 / v1 | L |
-| INT-009 | Service availability interval engine | missing | No authoritative service interval/unknown/exclusion calculation. | P1 / v1 | XL |
-| INT-010 | SLI and SLO definitions | missing | No governed service objective, denominator or window entities. | P1 / v1 | L |
-| INT-011 | Error-budget calculation | missing | No trusted budget consumption calculation. | P1 / v1 | L |
-| INT-012 | Error-budget burn-rate alerts | missing | No multi-window burn-rate detection or response contract. | P1 / v1 | L |
+| INT-009 | Service availability interval engine | implemented | Deterministic interval engine (GET /services/{id}/availability) computes available, unavailable, unknown, and excluded maintenance seconds across approved component bindings; historical ledger replay across restores and installed qualification remain open. | P1 / v1 | XL |
+| INT-010 | SLI and SLO definitions | implemented | Governed ServiceSLOPolicy propose/independent-approve/retire endpoints and ServiceSLOPanel UI enforce versioned objectives, window days, exclusions, and unknown handling; installed qualification remains open. | P1 / v1 | L |
+| INT-011 | Error-budget calculation | implemented | computeSLOBudget calculates allowed, consumed, remaining budget seconds, and null insufficient-evidence percentages with exclude vs count_as_bad denominators; installed qualification remains open. | P1 / v1 | L |
+| INT-012 | Error-budget burn-rate alerts | partial | Multi-window slow_burn and fast_burn evaluation (full window + 1h short window) is implemented in GET /services/{id}/availability and ServiceSLOPanel; background alert emission into alerts/paging and installed qualification remain open. | P1 / v1 | L |
 | INT-013 | Historical SLA and service-level intelligence | partial | Incident metadata reports do not establish contractual availability or SLA compliance. | P1 / v1 | XL |
 | INT-014 | Maintenance impact simulation | missing | No governed dependency simulation of proposed maintenance. | P1 / v1 | L |
 | INT-015 | Independent operational truth model | partial | Several workflows distinguish observations/assessment; uniform API/timeline truth labels remain incomplete. | P0 / Pilot | L |
@@ -296,7 +297,7 @@ The [current project gap audit](../docs/PROJECT_GAP_AUDIT.md) is the decision vi
 | PAG-007 | Retry, lease and ambiguous outcome handling | implemented | Real accepted-but-response-lost and stale-worker gateway tests remain unqualified. | P0 / Pilot | L |
 | PAG-008 | Authenticated gateway callbacks | implemented | Actual gateway authentication/replay and ordering qualification remain open. | P0 / Pilot | M |
 | PAG-009 | Reviewed final-fallback resend | implemented | Real duplicate-risk review and recipient evidence remain unqualified. | P0 / Pilot | M |
-| PAG-010 | SMTP delivery through local gateway | partial | HTTPS transport exists; no native SMTP adapter or commissioned mail delivery. | P0 / Pilot | L |
+| PAG-010 | SMTP delivery through local gateway | implemented | Native SMTPPager (STARTTLS, SMTPS, dev loopback, AllowedHosts SSRF fence, CRLF sanitization, X-Aether-* idempotency headers, local_smtp routing via PagingFromEnv) is implemented and race-tested against a local TLS/SMTP harness; live external relay/recipient delivery remains unqualified. | P0 / Pilot | L |
 | PAG-011 | SMS delivery through local gateway | partial | No native SMS adapter or commissioned SMS recipient path. | P0 / Pilot | L |
 | PAG-012 | Voice calling through local gateway | partial | No native voice adapter or qualified responder engagement. | P0 / Pilot | L |
 | PAG-013 | Telegram integration | missing | No declared native or gateway-owned Telegram connector qualification. | P1 / v1 | M |

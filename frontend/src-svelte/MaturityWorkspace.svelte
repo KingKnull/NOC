@@ -1,6 +1,10 @@
 <script lang="ts">
   import { onMount, onDestroy, untrack } from "svelte";
-  import { formatTime, label, request, type Entity } from "./api";
+  import { formatTime, label, request, type Entity, type Membership, type User } from "./api";
+  import RetentionWorkspace from "./RetentionWorkspace.svelte";
+  import ReportsWorkspace from "./ReportsWorkspace.svelte";
+  import PlatformHealthWorkspace from "./PlatformHealthWorkspace.svelte";
+  import SnmpDiscoveryWorkspace from "./SnmpDiscoveryWorkspace.svelte";
 
   interface Props {
     route: string;
@@ -44,6 +48,23 @@
   let loading = $state(false);
   let error = $state(""), query = $state(""), cursor = "", nextCursor = $state("");
   let history = $state.raw<string[]>([]);
+  let sessionUser = $state.raw<User | null>(null);
+  let wsLifecycle = $state.raw<Record<string, unknown> | null>(null);
+  let inspectedCandidate = $state.raw<Entity | null>(null);
+  let wsMembership = $derived.by<Membership | null>(() => {
+    if (!sessionUser) return null;
+    return sessionUser.workspaces.find((m) => m.id === workspaceId) || null;
+  });
+
+  function loadSessionAndLifecycle() {
+    if (!base) return;
+    void request<User>("/api/v1/me").then((u) => { sessionUser = u; }).catch(() => undefined);
+    void request<Record<string, unknown>>(`${base}/lifecycle`).then((lc) => { wsLifecycle = lc; }).catch(() => undefined);
+  }
+  $effect(() => {
+    const dep = `${workspaceId}:${base}`;
+    if (dep) untrack(() => loadSessionAndLifecycle());
+  });
   let payload = $state.raw<Payload | null>(null), detail = $state.raw<Payload | null>(null);
   let selected = $state.raw<Entity | null>(null);
   let rows = $state.raw<Entity[]>([]);
@@ -145,6 +166,11 @@
 
 <section class="maturity-workspace" aria-busy={loading}>
   <div class="p0-intro"><h2>{meta.title}</h2></div>
+  {#if route === "retention" && wsMembership}
+    <RetentionWorkspace membership={wsMembership} csrf={sessionUser?.csrf_token || ""} workspaceVersion={Number(wsLifecycle?.version || 1)} workspaceState={String(wsLifecycle?.state || "active")} onChanged={loadSessionAndLifecycle} />
+  {:else if route === "reports" && wsMembership}
+    <ReportsWorkspace membership={wsMembership} />
+  {:else}
     {#if route === "reports"}
       <form class="workspace-toolbar" onsubmit={(event) => { event.preventDefault(); void refresh(); }}>
         <label>Report<select bind:value={reportKind}><option value="incidents">Incident closure</option><option value="outcomes">Incident outcomes</option><option value="acknowledgements">Acknowledgements</option><option value="coverage">Coverage</option></select></label>
@@ -173,15 +199,20 @@
     {:else if loading}
       <p role="status">Reading {meta.title.toLowerCase()}…</p>
     {:else if payload}
-      {#if route === "platform" || route === "lifecycle" || (route === "retention" && loadedRetentionSection === "status")}
+      {#if route === "platform"}
+        <PlatformHealthWorkspace health={payload} onRefresh={refresh} {loading} />
+      {:else if route === "inventory_candidates" && wsMembership}
+        <SnmpDiscoveryWorkspace membership={wsMembership} csrf={sessionUser?.csrf_token || ""} candidates={rows} onRefreshCandidates={refresh} onOpenCandidate={(row) => inspectedCandidate = row} />
+        {#if inspectedCandidate}
+          <section class="panel projection">
+            <div class="panel-head"><h4>Selected candidate: {label(inspectedCandidate.name || inspectedCandidate.id)}</h4><button class="button" type="button" onclick={() => inspectedCandidate = null}>Close</button></div>
+            <pre>{JSON.stringify(inspectedCandidate, null, 2)}</pre>
+          </section>
+        {/if}
+      {:else if route === "lifecycle" || (route === "retention" && loadedRetentionSection === "status")}
         <section class="panel projection">
-          {#if route === "platform"}
-            <h3>Installation health</h3>
-            <dl><dt>Database</dt><dd>{label(payload.database)}</dd><dt>Worker measurement</dt><dd>{label(payload.workers_measurement)}</dd><dt>Paging</dt><dd>{label(payload.paging)}</dd><dt>Backup recovery</dt><dd>{label(payload.backup)}</dd></dl>
-          {:else}
-            <h3>{route === "lifecycle" ? "Workspace state" : "Current retention policy"}</h3>
-            <dl><dt>State</dt><dd>{label(payload.state || payload.workspace_state)}</dd><dt>Retain until</dt><dd>{formatTime(String(payload.retention_until || ""))}</dd></dl>
-          {/if}
+          <h3>{route === "lifecycle" ? "Workspace state" : "Current retention policy"}</h3>
+          <dl><dt>State</dt><dd>{label(payload.state || payload.workspace_state)}</dd><dt>Retain until</dt><dd>{formatTime(String(payload.retention_until || ""))}</dd></dl>
           <details><summary>Response details</summary><pre>{JSON.stringify(payload, null, 2)}</pre></details>
         </section>
       {:else}
@@ -228,6 +259,7 @@
         {/if}
       {/if}
     {/if}
+  {/if}
 </section>
 
 <style>

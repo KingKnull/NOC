@@ -23,12 +23,12 @@ test("alert queue follows server cursors, clears page selection and binds every 
   await page.getByRole("button", { name: "Previous page", exact: true }).click(); await ready(page);
 
   await page.getByRole("textbox", { name: "Search metadata", exact: true }).fill("router core");
-  await page.getByLabel("State", { exact: true }).selectOption("firing");
-  await page.getByLabel("Severity", { exact: true }).selectOption("major");
-  await page.getByLabel("Site", { exact: true }).selectOption("Benghazi");
-  await page.getByLabel("Acknowledged", { exact: true }).selectOption("false");
-  await page.getByLabel("Source group", { exact: true }).selectOption("metric_coverage");
-  await page.getByLabel("Queue order", { exact: true }).selectOption("deadline");
+  await page.getByRole("combobox", { name: "State", exact: true }).selectOption("firing");
+  await page.getByRole("combobox", { name: "Severity", exact: true }).selectOption("major");
+  await page.getByRole("combobox", { name: "Site", exact: true }).selectOption("Benghazi");
+  await page.getByRole("combobox", { name: "Acknowledged", exact: true }).selectOption("false");
+  await page.getByRole("combobox", { name: "Source group", exact: true }).selectOption("metric_coverage");
+  await page.getByRole("combobox", { name: "Queue order", exact: true }).selectOption("deadline");
   await page.getByRole("button", { name: "Apply filters", exact: true }).click();
   await expect(page.getByText("Fixture router alert 2", { exact: true })).toBeVisible();
   const filtered = state.requests.at(-1)!;

@@ -1,7 +1,9 @@
 <script lang="ts">
   import { untrack } from "svelte";
-  import { formatTime, label, request, type Entity } from "./api";
+  import { formatTime, label, request, type Entity, type Membership, type User } from "./api";
   import TopologyGraph from "./TopologyGraph.svelte";
+  import TopologyHistoryPanel from "./TopologyHistoryPanel.svelte";
+  import ServiceSLOPanel from "./ServiceSLOPanel.svelte";
 
   interface Props {
     route?: string;
@@ -11,6 +13,13 @@
 
   let { route = "response_dashboard", base = "", onOpen = () => undefined }: Props = $props();
   type Page = { items?: Entity[]; [key: string]: unknown };
+  let topologyTab = $state<"graph" | "history">("graph");
+  let sessionUser = $state.raw<User | null>(null);
+  let wsMembership = $derived.by<Membership | null>(() => {
+    if (!sessionUser || !base) return null;
+    const wsId = decodeURIComponent(base.split("/").pop() || "");
+    return sessionUser.workspaces.find((m) => m.id === wsId) || null;
+  });
   let records = $state.raw<Entity[]>([]);
   let selected = $state.raw<Entity | null>(null);
   let related = $state.raw<Entity[]>([]);
@@ -63,6 +72,13 @@
   $effect(() => {
     if (route && base) untrack(() => { void load(); });
   });
+  $effect(() => {
+    if (base && !sessionUser) {
+      untrack(() => {
+        void request<User>("/api/v1/me").then((u) => { sessionUser = u; }).catch(() => undefined);
+      });
+    }
+  });
 </script>
 
 <section class="operations-workspace">
@@ -75,7 +91,15 @@
     <div class="kpi-row"><article class="kpi critical"><span>Incidents</span><strong>{metric("incidents")}</strong><small>Current scoped records</small></article><article class="kpi warning"><span>Alerts</span><strong>{metric("alerts")}</strong><small>Current scoped records</small></article><article class="kpi"><span>Notifications</span><strong>{metric("notifications")}</strong><small>Outbox records returned</small></article></div>
     <section class="panel table-panel"><div class="panel-head"><div><p class="eyebrow">RESPONSE QUEUE</p><h3>Signals requiring coordination</h3></div><button class="button" onclick={load}>Refresh</button></div><div class="table-scroll"><table><thead><tr><th>Record</th><th>Severity</th><th>Owner</th><th>State</th><th>Updated</th></tr></thead><tbody>{#each filtered as row (row.id)}<tr tabindex="0" onclick={() => inspect(row)} onkeydown={(event) => event.key === "Enter" && inspect(row)}><td><strong>{label(row.name || row.summary || row.id)}</strong><small>{label(row.type || row.source_name)}</small></td><td>{label(row.severity)}</td><td>{label(row.owner)}</td><td>{label(row.state || row.status)}</td><td>{formatTime(String(row.updated_at || row.observed_at || ""))}</td></tr>{/each}</tbody></table></div>{#if !filtered.length}<div class="empty"><strong>No response records returned</strong><p>An empty queue is not proof that response readiness is healthy.</p></div>{/if}</section>
   {:else if route === "topology"}
-    <TopologyGraph {base} />
+    <div class="topo-switcher" role="tablist" aria-label="Topology views">
+      <button type="button" role="tab" aria-selected={topologyTab === "graph"} class:active={topologyTab === "graph"} onclick={() => topologyTab = "graph"}>Live dependency graph</button>
+      <button type="button" role="tab" aria-selected={topologyTab === "history"} class:active={topologyTab === "history"} onclick={() => topologyTab = "history"}>Snapshot history &amp; diff</button>
+    </div>
+    {#if topologyTab === "graph"}
+      <TopologyGraph {base} />
+    {:else}
+      <TopologyHistoryPanel {base} />
+    {/if}
   {:else}
     <div class="workspace-toolbar"><div class="filter-search"><span>⌕</span><input bind:value={query} placeholder={`Filter ${title.toLowerCase()}`} aria-label={`Filter ${title}`} /></div><span class="row-count">{filtered.length} shown · {records.length} loaded</span><button class="button" onclick={load}>Refresh</button></div>
     <div class="service-layout"><section class="panel table-panel"><div class="table-scroll"><table><thead><tr><th>Service</th><th>Criticality</th><th>Owner</th><th>Health</th><th>Availability</th><th>Last change</th></tr></thead><tbody>{#each filtered as row (row.id)}<tr tabindex="0" class:selected={selected?.id === row.id} onclick={() => inspect(row)} onkeydown={(event) => event.key === "Enter" && inspect(row)}><td><strong>{label(row.name || row.service || row.id)}</strong><small>{label(row.environment || row.site)}</small></td><td>{label(row.criticality || row.business_criticality)}</td><td>{label(row.owner || row.technical_owner)}</td><td>{label(row.health || row.state)}</td><td>{label(row.availability || row.slo)}</td><td>{formatTime(String(row.last_change || row.updated_at || ""))}</td></tr>{/each}</tbody></table></div>{#if !filtered.length}<div class="empty"><strong>No services returned</strong><p>Service absence is distinct from healthy service operation.</p></div>{/if}</section>
@@ -90,6 +114,9 @@
           {:else if detailError}<div class="notice error" role="alert"><span>{detailError}</span><button class="button" onclick={() => inspect(selected as Entity)}>Retry</button></div>
           {:else if related.length}<div class="dependency-list">{#each related as item}<div><strong>{label(item.name || item.component || item.asset_name || item.id)}</strong><span>{label(item.state || item.health)} · {label(item.relationship_type || item.provenance)}</span></div>{/each}</div>
           {:else}<div class="empty"><strong>No component records returned</strong><p>This completed read does not establish that the service has no dependencies.</p></div>{/if}
+          {#if selected && wsMembership && sessionUser}
+            <ServiceSLOPanel service={selected} membership={wsMembership} csrf={sessionUser.csrf_token} onUpdated={load} />
+          {/if}
         {/if}
       </aside>
     </div>
@@ -101,6 +128,9 @@
   .workspace-toolbar { display: flex; gap: 12px; align-items: center; }.workspace-toolbar .filter-search { flex: 1; }
   .service-layout { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(280px, .7fr); gap: 16px; align-items: start; }.service-detail { padding: 18px; min-height: 420px; }.service-detail h4 { margin: 22px 0 10px; }
   tr.selected { background: var(--elevated); box-shadow: inset 3px 0 var(--accent); }.dependency-list { display: grid; gap: 8px; }.dependency-list div { display: grid; gap: 4px; padding: 11px; border: 1px solid var(--border); }.dependency-list span { color: var(--muted); font-size: 11px; }
+  .topo-switcher { display: flex; gap: 8px; flex-wrap: wrap; }
+  .topo-switcher button { padding: 6px 12px; border: 1px solid var(--border); border-radius: 6px; background: var(--elevated); color: var(--text); font-size: 13px; }
+  .topo-switcher button.active { border-color: var(--accent); background: var(--accent); color: var(--color-on-brand, #fff); }
   @media (max-width: 900px) { .service-layout { grid-template-columns: 1fr; } }
   @media (max-width: 600px) { .workspace-toolbar { align-items: stretch; flex-direction: column; } }
 </style>

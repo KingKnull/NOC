@@ -1,5 +1,22 @@
 # AETHER ATLAS implementation and verification status
 
+2 December2026 — **NET-ANIE-001 bounded gosnmp runtime.**
+Pinned gosnmp1.47.0 replaces custom runtime protocol processing behind existing
+read-only/budget/current-authority gates. Exact version/IDs/security/engine/
+context/OID/size checks, Counter64, cancellation, secret-safe errors/JSON and
+key cleanup pass controlled independent loopback tests.125 scoped race passes/
+20 installed skips; vet/build/module verify/license packaging pass. Initial
+full-suite raw-TLS fixture race is retained, then corrected accepted-state
+barrier passes6 races and final3211 full-backend events/133 skips/0 failures.
+Production inputs unchanged between those full runs; no weakened deadline or
+original/denial checks. Current operator guide and actual license shipping
+paths added. Full Phase2/ANIE remains IN_PROGRESS/PARTIAL/UNQUALIFIED; next
+scoped credentials/safe loader/audit/rotation, stable identity and durable
+execution/system-interface acquisition. No migration/new endpoint/store,
+container build, operating service/device/credential or production action.
+[Report](reports/ANIE_SNMP_TRANSPORT.md),
+[evidence](reports/evidence/anie-snmp-transport-20261202.json).
+
 2 December2026 — **NET-ANIE-001 Phase2 SNMP execution correction.**
 Actual loopback regressions reproduce excessive1s→1.804336477s/eight requests,
 eight requests after first-packet revocation and unsupported multi-target

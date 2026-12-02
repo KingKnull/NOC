@@ -106,7 +106,9 @@
           {@const barH = Math.max(2, (bucket.total / maxBucket) * 120)}
           {@const critH = bucket.severities.critical ? (bucket.severities.critical / Math.max(1, bucket.total)) * barH : 0}
           {@const warnH = bucket.severities.warning ? (bucket.severities.warning / Math.max(1, bucket.total)) * barH : 0}
-          <rect {x} y={136 - barH} width={barW} height={barH} rx="2" fill="var(--color-analytics, #8250df)" opacity="0.85" tabindex="0" role="graphics-symbol" aria-label={`${bucket.timestamp}: ${bucket.total} events`} onpointerenter={() => hoveredBucket = bucket} onfocus={() => hoveredBucket = bucket} onpointerleave={() => hoveredBucket = null} onblur={() => hoveredBucket = null} />
+          <rect {x} y={136 - barH} width={barW} height={barH} rx="2" fill="var(--color-analytics, #8250df)" opacity="0.85" onpointerenter={() => hoveredBucket = bucket} onpointerleave={() => hoveredBucket = null}>
+            <title>{bucket.timestamp}: {bucket.total} events</title>
+          </rect>
           {#if warnH > 0}<rect {x} y={136 - warnH - critH} width={barW} height={warnH} fill="#bf8700" pointer-events="none" />{/if}
           {#if critH > 0}<rect {x} y={136 - critH} width={barW} height={critH} fill="#cf222e" pointer-events="none" />{/if}
         {/each}
@@ -153,7 +155,6 @@
   .intelligence-panel.full { grid-column: 1 / -1; }
   .intelligence-panel pre { max-height: 220px; overflow: auto; color: var(--muted); white-space: pre-wrap; font-size: 12px; }
   .volume-svg { width: 100%; height: auto; display: block; margin-bottom: 8px; }
-  .volume-svg rect:focus-visible { outline: 2px solid var(--color-border-focus); }
   .axis-label { fill: var(--muted); font-size: 11px; font-family: var(--font-mono); }
   .bucket-readout { font-family: var(--font-mono); font-size: 12px; color: var(--text); }
   .bar-list { display: grid; gap: 10px; margin-bottom: 12px; }

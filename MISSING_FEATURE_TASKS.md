@@ -4465,3 +4465,20 @@ exists; historical evidence remains readable and endpoint-only multi-agent
 plans remain. Transport/security/license, credential target/workspace policy,
 stable identity/interface, durable jobs/schedules/retention and all later ANIE
 requirements stay open under the [same full plan](docs/plans/NETWORK-INTELLIGENCE-ENGINE.md).
+
+
+2 December ANIE transport continuation: [ADR-060/report](docs/reports/ANIE_SNMP_TRANSPORT.md)
+implements the pinned single read-only gosnmp runtime with source-bound125
+scoped race passes/20 installed skips, vet/build/module/notice checks. Full
+Phase2/ANIE remains IN_PROGRESS/PARTIAL/UNQUALIFIED; credential workspace/site/
+target grants, safe private-file/JSON loading, audit/rotation and stable device/
+interface identity remain next, followed by durable discovery execution and
+the complete plan. Do not repeat the completed transport selection audit.
+
+Verification finding resolved in fixture only: initial full backend suite
+FAILED the raw-TLS accepted case because it counted staged receipts before
+journal original publication. The test now waits/asserts accepted state under
+the same300ms deadline, preserving exact originals and all binding denials.
+Six focused races and final3211 full-backend pass events/133 skips/0 failures
+pass; initial2 fail events remain recorded. No log ingestion production code
+changed. [Evidence](docs/reports/evidence/anie-snmp-transport-20261202.json).

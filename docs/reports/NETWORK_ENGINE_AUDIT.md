@@ -241,3 +241,15 @@ L2/L3, Telegraf, main-graph/change/history, active Svelte and qualification work
 in the user's order. The independently corrected dashboard compile failure and its changed-source
 check are recorded in the existing backlog for continuity. Full ANIE remains
 active and incomplete.
+
+
+### 2 December transport continuation
+
+The retained Phase1 library/transport findings above are superseded only for
+the [ADR-060 runtime increment](ANIE_SNMP_TRANSPORT.md): pinned gosnmp, strict
+response bindings, exact counters, authority/cancellation and packaging are
+implemented with executed source-bound evidence. The initial response-security
+and adapter/full-suite failures remain retained. Credential workspace/site/
+target grants, safe file loading/rotation and stable inventory identity remain
+next under the same full plan; this does not close the discovery foundation or
+any later ANIE phase.

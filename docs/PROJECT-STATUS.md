@@ -1,5 +1,18 @@
 # AETHER ATLAS — project-status index
 
+2 December ANIE bounded gosnmp runtime:
+[ADR-060/report](reports/ANIE_SNMP_TRANSPORT.md), [configuration](operations/SNMP_CONFIGURATION.md)
+and [source/results](reports/evidence/anie-snmp-transport-20261202.json) record
+reproduced downgrade/identity/discovery/bounds failures and the replacement
+read-only runtime.125 scoped race pass events/20 installed skips, vet/build/
+module/notice checks pass. Initial full suite failed a raw-TLS staged-receipt
+fixture race; accepted-state barrier preserves300ms/all originals/denials,
+6 focused race passes and final3211 backend passes/133 skips. Failed attempts
+remain retained; stable checked inputs, only fixture differs across full runs.
+Full Phase2/ANIE IN_PROGRESS/PARTIAL/UNQUALIFIED; next credential grants/safe
+loading/audit/rotation and stable identity, durable execution and acquisition.
+No schema/new endpoint/store, service/device/credential/production action.
+
 2 December ANIE Phase2 execution increment:
 [ADR-059/report](reports/NETWORK_DISCOVERY_EXECUTION_FENCES.md) and
 [source/results](reports/evidence/anie-execution-20261202.json) retain3 reproduced

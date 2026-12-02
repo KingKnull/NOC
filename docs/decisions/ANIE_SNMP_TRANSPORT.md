@@ -67,3 +67,10 @@ errors, API inventory/topology compatibility, race checks, vet/build and actual
 module/license pins. Qualification remains limited to executed scopes. Credential
 isolation/rotation, durable jobs/schedules, device/interface identity and the
 complete eight-phase ANIE implementation remain active.
+
+
+Executed implementation and retained failures/results are in the
+[transport report](../reports/ANIE_SNMP_TRANSPORT.md). Current operating limits
+and unfinished credential-provider work are in the
+[SNMP configuration guide](../operations/SNMP_CONFIGURATION.md). Full Phase2
+and ANIE remain open; this decision does not authorize production activation.

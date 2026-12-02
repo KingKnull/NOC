@@ -113,7 +113,12 @@ func TestRawTLSBindingEnforcesSourcePeerAndCertificate(t *testing.T) {
 					t.Fatal(err)
 				}
 				if scenario == "accepted" && len(receipts) == 2 {
-					break
+					// A staged receipt is visible before Journal.Put publishes its
+					// original. Wait for the existing acceptance fence, not merely
+					// the row count, before reading the two protected originals.
+					if Str(receipts[0], "state") == "accepted" && Str(receipts[1], "state") == "accepted" {
+						break
+					}
 				}
 				time.Sleep(time.Millisecond)
 			}
@@ -128,6 +133,9 @@ func TestRawTLSBindingEnforcesSourcePeerAndCertificate(t *testing.T) {
 			}
 			originals := map[string]bool{}
 			for _, receipt := range receipts {
+				if Str(receipt, "state") != "accepted" {
+					t.Fatalf("original acceptance incomplete: %s", Str(receipt, "state"))
+				}
 				e, err := f.s.Logs.Journal.Get(ctx, logintel.Scope{WorkspaceID: CoreWorkspace}, Str(receipt, "id"))
 				if err != nil {
 					t.Fatal(err)

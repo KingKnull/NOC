@@ -64,6 +64,13 @@ source-pinned follow-up check passed. All remain bounded evidence.
 
 ## Phase 2 — discovery foundation
 
+2 December transport increment: the single pinned gosnmp runtime and strict
+read-only response boundary are now implemented and checked; see the
+[transport report](../reports/ANIE_SNMP_TRANSPORT.md) and
+[configuration guide](../operations/SNMP_CONFIGURATION.md). Library/license
+selection and this transport increment do not need repeating. The complete
+credential/identity/durable-execution foundation remains open.
+
 Execute in this order, with source/current-worktree rechecks before each write:
 
 - Reproduce A01 (whole-run timeout), A02 (per-agent observer attribution) and
@@ -251,11 +258,16 @@ required delivery or verification remains open.
 
 ## Next executable action
 
-The first Phase2 budget/authority/observer correction is now implemented; see
-[the scoped evidence and remaining limits](../reports/NETWORK_DISCOVERY_EXECUTION_FENCES.md).
-Next inspect pinned SNMP library/license/security and existing v3 discovery
-validation, choose the single read-only transport extension and define explicit
-credential workspace/site/target and stable asset/interface bindings. Continue
-durable jobs/schedules and system/interface acquisition, then all later phases.
-The complete foundation remains open; this correction does not redefine ANIE's
-scope or establish production readiness.
+The ADR-059 execution correction and ADR-060 bounded gosnmp runtime are
+implemented with retained adverse baselines, scoped races, backend verification
+and notice packaging. Do not rerun the completed audit/transport stages without
+changed inputs or a new failure.
+
+Next implement explicit workspace/site/target credential grants and bounded
+private-file loading with duplicate-key rejection, correct JSON whitespace
+handling, safe access audit and revision/rotation fencing. Define the related
+current-authority and stable asset/interface identity contracts before extending
+acquisition. Continue durable jobs/claims/cancellation/progress, recurring
+schedules/retention and large approved scopes, system/interface discovery, then
+all later phases. Full Phase2 and ANIE remain open; the transport's per-client
+engine pin is not persistent device identity or credential isolation.

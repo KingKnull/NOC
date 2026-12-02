@@ -55,7 +55,8 @@
     "The 14 November decision audit confirms migrations through 021, but Go backup/census/proof/reconciliation checks still require schema 020 while updated SQL recovery gates require 021. Recovery rows remain partial pending compatibility implementation and genuine current-schema restore evidence.",
     "14 November source increment: REP-006 acknowledgement cohorts and REP-007 separately reviewed restoration/resolution outcomes are now partial implementations with scoped API/console/exports. Full installed qualification remains open; later verification is deferred by user instruction.",
     "14 November shared-view increment: UI-007 now has governed workspace/site definitions and a retained version lifecycle. Current source schema is 022; matching migration/grants/rollout and verification remain deferred.",
-    "2 December reconciliation: replaced archived React paths with active Svelte 5 console/test paths and updated NET-003/005/007, TEL-009/010/011/015/023/024, DET-008, UI-008/009/010/021, and REP-025 against verified backend/frontend code; installed and production qualification remain open."
+    "2 December reconciliation: replaced archived React paths with active Svelte 5 console/test paths and updated NET-003/005/007, TEL-009/010/011/015/023/024, DET-008, UI-008/009/010/021, and REP-025 against verified backend/frontend code; installed and production qualification remain open.",
+    "2 December engineering increment: implemented native SMTP paging transport (PAG-010), VictoriaMetrics hold/floor-enforced telemetry purge endpoint (TEL-006 progress), metric rate-of-change detection (DET-007), service availability interval engine, governed SLO lifecycle, error budgets, and multi-window burn evaluation (INT-009 through INT-012), plus dedicated Svelte 5 SVG charts/workspaces (TimeSeriesChart, ServiceSLOPanel, RetentionWorkspace, ReportsWorkspace, PlatformHealthWorkspace, SnmpDiscoveryWorkspace, TopologyHistoryPanel, LogIntelligence, LogExplorer, P0Workspaces). Installed/live hardware, IdP, relay, and browser acceptance remain unqualified."
   ],
   "lab_candidate": {
     "status": "Unqualified local authoring/lab candidate",
@@ -1123,7 +1124,7 @@
           "P0",
           "Production",
           "L",
-          "PostgreSQL retention does not enforce complete external sample-store holds/deletion.",
+          "VictoriaMetrics archived workspace purge (POST /retention/telemetry-purge with archive-floor and legal-hold enforcement) is implemented and race-tested; VictoriaLogs deletion, SQL workspace removal (workspace_removal: unimplemented), and restore-time replay remain open.",
           "Prove scoped expiry and held-data preservation in the actual external store and restored copy.",
           "External data-class manifests, hold mappings and verified deletion receipts."
         ],
@@ -1456,11 +1457,11 @@
         [
           "DET-007",
           "Rate-of-change detection",
-          "missing",
+          "implemented",
           "P1",
           "v1",
           "M",
-          "No approved rate-of-change rule semantics.",
+          "Signed and absolute rate_of_change gauge policies with live/backtest parity, explicit rate_baseline/rate_gap/rate_invalid states, and mutual exclusion with counter_rate are implemented and race-tested; installed qualification remains open.",
           "Evaluate slope using declared sampling/timestamp rules; gaps and resets remain unknown.",
           "Versioned derivative rule, units/time horizon and contributing samples."
         ],
@@ -1712,44 +1713,44 @@
         [
           "INT-009",
           "Service availability interval engine",
-          "missing",
+          "implemented",
           "P1",
           "v1",
           "XL",
-          "No authoritative service interval/unknown/exclusion calculation.",
+          "Deterministic interval engine (GET /services/{id}/availability) computes available, unavailable, unknown, and excluded maintenance seconds across approved component bindings; historical ledger replay across restores and installed qualification remain open.",
           "Rebuild availability from immutable evidence and represent no-data, degraded and unverified intervals explicitly.",
           "Service interval ledger, evaluation policy and exclusion/provenance records."
         ],
         [
           "INT-010",
           "SLI and SLO definitions",
-          "missing",
+          "implemented",
           "P1",
           "v1",
           "L",
-          "No governed service objective, denominator or window entities.",
+          "Governed ServiceSLOPolicy propose/independent-approve/retire endpoints and ServiceSLOPanel UI enforce versioned objectives, window days, exclusions, and unknown handling; installed qualification remains open.",
           "Version approved objectives and compute SLIs with documented missing-data/exclusion rules.",
           "SLI formulas, SLO versions, windows and eligible interval references."
         ],
         [
           "INT-011",
           "Error-budget calculation",
-          "missing",
+          "implemented",
           "P1",
           "v1",
           "L",
-          "No trusted budget consumption calculation.",
+          "computeSLOBudget calculates allowed, consumed, remaining budget seconds, and null insufficient-evidence percentages with exclude vs count_as_bad denominators; installed qualification remains open.",
           "Recompute a declared objective's budget from exact eligible intervals and retain policy changes.",
           "Budget periods, consumption entries, exclusions and calculation versions."
         ],
         [
           "INT-012",
           "Error-budget burn-rate alerts",
-          "missing",
+          "partial",
           "P1",
           "v1",
           "L",
-          "No multi-window burn-rate detection or response contract.",
+          "Multi-window slow_burn and fast_burn evaluation (full window + 1h short window) is implemented in GET /services/{id}/availability and ServiceSLOPanel; background alert emission into alerts/paging and installed qualification remain open.",
           "Trigger declared multi-window burn alerts with deterministic restart and unknown-input behavior.",
           "Burn-rule versions, window evidence and linked alert occurrences."
         ],
@@ -2538,11 +2539,11 @@
         [
           "PAG-010",
           "SMTP delivery through local gateway",
-          "partial",
+          "implemented",
           "P0",
           "Pilot",
           "L",
-          "HTTPS transport exists; no native SMTP adapter or commissioned mail delivery.",
+          "Native SMTPPager (STARTTLS, SMTPS, dev loopback, AllowedHosts SSRF fence, CRLF sanitization, X-Aether-* idempotency headers, local_smtp routing via PagingFromEnv) is implemented and race-tested against a local TLS/SMTP harness; live external relay/recipient delivery remains unqualified.",
           "Commission the selected local gateway and confirm recipient delivery versus accepted/unknown mail outcome.",
           "Gateway channel capability/version, dispatch references and recipient receipts."
         ],
