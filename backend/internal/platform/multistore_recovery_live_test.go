@@ -184,7 +184,8 @@ func TestMultistoreRecoveryInstalledSQLMetricsLogsOriginalsKeysAndCurrentAuthori
 		return monitoringLoopCall(t, ctx, client, api.URL, actor, method, path, body, version, "", expected)
 	}
 	base := func(ws string) string { return "/api/v1/workspaces/" + ws }
-	nativeAsset := call(operator, "POST", base(CoreWorkspace)+"/assets", Object{"name": "Recovery fixture native host", "source_id": "lab:recovery:native-host", "site": "East", "type": "server"}, 0, 201)
+	nativeConnector := call(operator, "POST", base(CoreWorkspace)+"/connectors", Object{"name": "Recovery fixture native enrollment", "kind": "telegraf", "site": "East"}, 0, 201)
+	nativeAsset := call(operator, "POST", base(CoreWorkspace)+"/assets", Object{"name": "Recovery fixture native host", "source_id": "lab:recovery:native-host", "connector_id": Str(nativeConnector, "id"), "site": "East", "type": "server"}, 0, 201)
 	nativeBase := base(CoreWorkspace) + "/sentinel"
 	nativeProposal := call(operator, "POST", nativeBase+"/enrollments", Object{"site": "East", "asset_id": Str(nativeAsset, "id"), "hostname": "recovery-native-host", "configuration_yaml": sentinelTestManaged}, 0, 201)
 	nativeApproval := call(reviewer, "POST", nativeBase+"/enrollments/"+Str(nativeProposal, "id")+"/approve", Object{}, Num(nativeProposal, "version"), 200)

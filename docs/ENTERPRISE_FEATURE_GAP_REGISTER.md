@@ -1,10 +1,10 @@
 # AETHER ATLAS — Enterprise Feature Gap Register v1.0
 
-Initial catalogue source review: 2026-11-05; latest catalogue update: 2026-11-17. Production readiness is not established.
+Initial catalogue source review: 2026-11-05; latest catalogue update: 2026-12-02. Production readiness is not established.
 
 Consolidated inventory of the supplied enterprise gap audit, current source implementations, original F-001–F-045 requirements and AC-01–AC-44 release gates. Optional expansions remain explicit; no production capability or vendor compatibility is certified.
 
-This register contains **311 features**: 60 implemented foundations, 82 partial implementations and 169 missing features. All remain unqualified for their full declared release scope. Architectural gaps are an additional classification, not a fourth mutually exclusive implementation state.
+This register contains **311 features**: 59 implemented foundations, 94 partial implementations and 158 missing features. All remain unqualified for their full declared release scope. Architectural gaps are an additional classification, not a fourth mutually exclusive implementation state.
 
 The [complete JSON](feature-register/enterprise-feature-gap-register.v1.json) and [CSV](feature-register/enterprise-feature-gap-register.v1.csv) contain every requested field for every row: dependencies, security, API/database work, acceptance, milestone, complexity, competitive reference and completion evidence. The [catalogue](feature-register/catalogue.json) is the editable source; regenerate with `python3 scripts/generate-feature-register.py` and verify with `python3 scripts/generate-feature-register.py --check`. The [current validation record](../artifacts/verification/telemetry-workload-021.json) records artifact identities and the limits of these checks. The [initial 5 November validation](../artifacts/verification/enterprise-feature-register-020.json) remains historical evidence for that catalogue snapshot.
 
@@ -43,6 +43,7 @@ The JSON/CSV `gap_kinds` array preserves overlapping classifications: a partial 
 - The 14 November decision audit confirms migrations through 021, but Go backup/census/proof/reconciliation checks still require schema 020 while updated SQL recovery gates require 021. Recovery rows remain partial pending compatibility implementation and genuine current-schema restore evidence.
 - 14 November source increment: REP-006 acknowledgement cohorts and REP-007 separately reviewed restoration/resolution outcomes are now partial implementations with scoped API/console/exports. Full installed qualification remains open; later verification is deferred by user instruction.
 - 14 November shared-view increment: UI-007 now has governed workspace/site definitions and a retained version lifecycle. Current source schema is 022; matching migration/grants/rollout and verification remain deferred.
+- 2 December reconciliation: replaced archived React paths with active Svelte 5 console/test paths and updated NET-003/005/007, TEL-009/010/011/015/023/024, DET-008, UI-008/009/010/021, and REP-025 against verified backend/frontend code; installed and production qualification remain open.
 
 ## Engine boundaries
 
@@ -62,10 +63,10 @@ Counts include the operating-assurance and qualification activities retained in 
 
 | Engine | Implemented foundations | Partial | Missing | Total | Architectural gaps |
 | --- | --- | --- | --- | --- | --- |
-| Discovery | 3 | 5 | 14 | 22 | 4 |
-| Monitoring | 15 | 18 | 53 | 86 | 3 |
-| Intelligence | 2 | 8 | 30 | 40 | 5 |
-| Operations | 30 | 20 | 50 | 100 | 4 |
+| Discovery | 3 | 8 | 11 | 22 | 4 |
+| Monitoring | 15 | 23 | 48 | 86 | 3 |
+| Intelligence | 2 | 9 | 29 | 40 | 5 |
+| Operations | 29 | 23 | 48 | 100 | 4 |
 | Trust | 10 | 31 | 22 | 63 | 0 |
 
 Priorities: P0: 121; P1: 131; P2: 52; P3: 7. All full-scope qualification remains open.
@@ -82,11 +83,11 @@ The [current project gap audit](../docs/PROJECT_GAP_AUDIT.md) is the decision vi
 | --- | --- | --- | --- | --- | --- |
 | NET-001 | Active network discovery engine | partial | Bounded independently approved literal-IP/CIDR TCP and IPv4 ICMP scans now retain runs and stage reviewed inventory; installed schema25 HTTPS/PostgreSQL evidence covers TCP/exclusions/approval/retry/adoption/RLS. Supported-estate ICMP, broader discovery protocols, stable device identity reconciliation and production acceptance remain open. | P1 / v1 | XL |
 | NET-002 | Reviewed source-neutral inventory import | implemented | Installed source ingestion, absence semantics and operator review remain unqualified. | P0 / Pilot | M |
-| NET-003 | ARP and MAC discovery | missing | No protocol-derived ARP/MAC acquisition or endpoint reconciliation. | P1 / v1 | L |
+| NET-003 | ARP and MAC discovery | partial | Deterministic ARP/FDB reconciliation join, identity-candidate routing, grouped endpoint reads and governed SNMP execution fences exist on the backend. Svelte UI parity, real vendor ARP/FDB polling across estates and installed qualification remain open. | P1 / v1 | L |
 | NET-004 | LLDP and CDP neighbor discovery | partial | Governed normalized LLDP/CDP originals, retained graph reconciliation and bounded Linux passive acquisition with observer-scoped stable rows, private durable exact HTTPS delivery and current-authority denial are implemented. NET-TOPOLOGY-004 adds measured unsigned32 reset-window socket counters, truthful retained summaries and explicit unknown/failure states; synthetic namespace/API/PG evidence is bounded and does not prove total network loss. Remote SNMP polling, actual vendor/device estates, fleet operations and production qualification remain open. | P1 / v1 | L |
-| NET-005 | Physical and logical link mapping | missing | Ports, circuits, VLANs and logical links lack native graph representation. | P1 / v1 | L |
+| NET-005 | Physical and logical link mapping | partial | Versioned link claims, scoped link graph, interface entities and VLAN membership entities exist on the backend. Svelte UI consumption, automated port/cable discovery and installed qualification remain open. | P1 / v1 | L |
 | NET-006 | Inventory source drift review | implemented | Live source conflict/authority and lifecycle qualification remain open. | P0 / Pilot | M |
-| NET-007 | Topology history and change tracking | missing | No graph history or topology change comparison. | P2 / v2 | L |
+| NET-007 | Topology history and change tracking | partial | Retained source-observation snapshot history and deterministic comparison endpoints exist. Svelte history/compare UI, physical graph diffing and estate qualification remain open. | P2 / v2 | L |
 | NET-008 | Automatic network topology | partial | Real approved reported-neighbor graph generations, filters/list/detail/keyboard views and retained source/governance evidence are implemented. The bounded native passive producer feeds that contract. NET-TOPOLOGY-004 adds reauthorized Previous paging, bounded zoom/fit/reset and keyboard/list focus without changing historical-evidence semantics. ARP/FDB and complete interface/cable/circuit/VLAN/dependency discovery, commissioned estate topology and full automatic network acceptance remain open. | P1 / v1 | XL |
 | NET-009 | Redundancy-aware topology and impact | missing | No path/redundancy evaluation for alternate links or HA members. | P1 / v1 | XL |
 | NET-010 | VMware inventory and migrations | partial | Generic inventory and vSphere metrics lack datastore/snapshot/HA/vMotion discovery. | P1 / v1 | L |
@@ -165,13 +166,13 @@ The [current project gap audit](../docs/PROJECT_GAP_AUDIT.md) is the decision vi
 | TEL-006 | Telemetry retention, deletion and legal holds | partial | PostgreSQL retention does not enforce complete external sample-store holds/deletion. | P0 / Production | L |
 | TEL-007 | Collector freshness and selected-value coverage | implemented | Accepted-source/configuration-bound check freshness and atomic operational admission exist; oldest queued age and installed disconnect/replacement/credential/failure qualification remain open. | P0 / Pilot | M |
 | TEL-008 | Collector configuration canary and rollback | missing | No central staged rollout/health gate/automatic bounded rollback. | P1 / v1 | L |
-| TEL-009 | Log ingestion and search | missing | No dedicated durable log pipeline, store or investigation API. | P1 / v1 | XL |
-| TEL-010 | Syslog ingestion | missing | No syslog listener/parser/durable receipt path. | P1 / v1 | L |
-| TEL-011 | Network flow ingestion and analysis | missing | No exporter/template/flow pipeline or top-talker investigation. | P1 / v1 | XL |
+| TEL-009 | Log ingestion and search | partial | Durable encrypted journal, PostgreSQL receipts, VictoriaLogs search/export/tail and Svelte LogExplorer/LogIntelligence exist. Real Splunk UF 29-input migration, log archive custody recovery and installed qualification remain open. | P1 / v1 | XL |
+| TEL-010 | Syslog ingestion | partial | RFC5425/BSD syslog parsing, tls-raw UF listener and bounded TLS listener orchestration exist. Commissioned fleet syslog inputs and installed delivery qualification remain open. | P1 / v1 | L |
+| TEL-011 | Network flow ingestion and analysis | partial | Bounded Telegraf IPFIX flow ingestion, top-talker aggregation and Svelte flows view exist. NetFlow/sFlow support, richer visualizations and production scale remain open. | P1 / v1 | XL |
 | TEL-012 | Distributed tracing pipeline | missing | No span ingestion/store/query or trace-service mapping. | P2 / v2 | XL |
 | TEL-013 | NetFlow adapter | missing | No version-qualified NetFlow parser/exporter lifecycle. | P1 / v1 | L |
 | TEL-014 | sFlow adapter | missing | No sampled counter/packet ingestion or scaling semantics. | P1 / v1 | L |
-| TEL-015 | IPFIX adapter | missing | No IPFIX template/enterprise-field handling. | P1 / v1 | L |
+| TEL-015 | IPFIX adapter | partial | Bounded Telegraf inputs.netflow IPFIX profile validation and uint64 field ingestion exist. Native enterprise-field/template parsing and real hardware exporter qualification remain open. | P1 / v1 | L |
 | TEL-016 | Log, metric and trace correlation | missing | No qualified cross-signal investigation joins. | P2 / v2 | XL |
 | TEL-017 | gNMI streaming telemetry | missing | No supported subscription/encoding/path adapter. | P2 / v2 | L |
 | TEL-018 | Multi-site collectors and proxies | partial | Site-scoped collectors exist; distributed partition/buffering and repair are unqualified. | P0 / Production | XL |
@@ -179,8 +180,8 @@ The [current project gap audit](../docs/PROJECT_GAP_AUDIT.md) is the decision vi
 | TEL-020 | Telemetry backlog recovery throughput | partial | Accepted-source freshness, native replay/repair/backout and opt-in storage resume remain distinct from measured oldest queued age. An offline declared model now subtracts ongoing arrivals from successful recovery service and exports conditional drain estimates or explicit non-drain constraints. Postbackout reconciliation/source renewal, custody/holds, duplicate/rejected handling and measured live outage/drain/recovery remain incomplete. | P0 / Production | L |
 | TEL-021 | Duplicate, delayed and out-of-order telemetry | partial | The live detector records a delayed sample, an exact replay and a sample inside a refused stretch as condition.evidence_rejected instead of discarding the reason, so a dropped sample is distinguishable from one that never arrived; recording never touches sampled state, so a replay cannot advance the accepted watermark, refresh sustained evidence, reset a counter baseline or clear recorded uncertainty, and the refusals hold after a server rebuild against the same store. The producer (WAL) and time-series store replay contract, operator visibility of rejections and installed qualification remain open. | P0 / Pilot | M |
 | TEL-022 | Retained device check evidence history | implemented | Retained accepting-definition history exists; installed provenance/retention/browser/storage qualification remains open. | P0 / Pilot | M |
-| TEL-023 | osquery endpoint inventory and posture telemetry | partial | The governed evidence contract is implemented: immutable reviewed pack revisions with declared columns and freshness windows, deliberate exact host enrollments, append-only runs bound to the exact revision and definition hash, and posture that keeps value/missing/error/absent distinct with per-answer freshness. No osquery agent, TLS/CA enrollment transport, scheduled execution, differential/removal semantics or host-state projection exists, so nothing is collected from a real host yet. | P1 / v1 | L |
-| TEL-024 | Zeek network session metadata integration | partial | The offline pilot, accepted `zeek` source handling and a governed sensor layer are implemented: enrolled sensors with an immutable reviewed script set and declared visibility, immutable per-run receipts bound to the exact script-set hash and capture window, measured-or-unknown packet loss with capture lag, coverage that never reports unknown loss as zero, and run-namespaced session keys. Live capture, periodic in-progress session observations, cross-sensor correlation and installed sensor evidence remain open. | P1 / v1 | L |
+| TEL-023 | osquery endpoint inventory and posture telemetry | partial | The governed evidence contract, differential/removal engine, signed transport and cmd/noc-osquery-agent foundation exist. Live host scheduling, Svelte console management and installed fleet qualification remain open. | P1 / v1 | L |
+| TEL-024 | Zeek network session metadata integration | partial | The offline pilot, zeekintel capture/correlation/incremental/transport packages, cmd/noc-zeek-sensor and migration 044 key-substitution fence exist. Live estate deployment, Svelte management parity and production qualification remain open. | P1 / v1 | L |
 
 ### E1. Deterministic detection and alert policy
 
@@ -193,7 +194,7 @@ The [current project gap audit](../docs/PROJECT_GAP_AUDIT.md) is the decision vi
 | DET-005 | Hysteresis and sampled windows | implemented | Live timing/jitter/restart and threshold-profile qualification remain open. | P0 / Pilot | M |
 | DET-006 | Missing and untrusted evidence alarms | implemented | Live disconnect and per-rule retirement qualification remain open. | P0 / Pilot | M |
 | DET-007 | Rate-of-change detection | missing | No approved rate-of-change rule semantics. | P1 / v1 | M |
-| DET-008 | Counter-rate calculations | missing | No qualified wrap/reset/discontinuity rate evaluator. | P1 / v1 | M |
+| DET-008 | Counter-rate calculations | partial | Exact rational monotonic uint64 counter-rate derivation (counter_baseline, counter_gap, counter_reset, derived) and backtest exist. Real vendor wrap/reset/discontinuity semantics and installed qualification remain open. | P1 / v1 | M |
 | DET-009 | Compound and enum conditions | missing | No versioned multi-signal Boolean/enum condition evaluator. | P1 / v1 | L |
 | DET-010 | Alert storm control | partial | Bounded worker/dedup controls do not prove storm fairness and operational throughput. | P0 / Production | L |
 | DET-011 | Explainable suppression and maintenance | partial | Maintenance/source policy foundations lack complete explainable event suppression. | P1 / v1 | L |
@@ -318,9 +319,9 @@ The [current project gap audit](../docs/PROJECT_GAP_AUDIT.md) is the decision vi
 | UI-005 | Server-side whole-query queue sorting | implemented | Live pagination/concurrency and operator acceptance remain unqualified. | P0 / Pilot | M |
 | UI-006 | Personal browser-local saved views | partial | Local views exist; governed account-side synchronization is absent. | P1 / v1 | M |
 | UI-007 | Shared saved views | partial | Versioned workspace/site definitions, owner/lead lifecycle and ownership transfers, authorized exact restoration and scoped history are implemented. Tests, accessibility and installed qualification are deferred. | P1 / v1 | M |
-| UI-008 | Custom dashboards | missing | No approved dashboard definitions or bounded cross-panel queries. | P1 / v1 | L |
-| UI-009 | Dashboard widget framework | missing | No supported custom widget schema/capability lifecycle. | P1 / v1 | L |
-| UI-010 | Wallboard mode | partial | Fixed scoped operations wallboard implements freshness, access/session failures, fullscreen and focus restoration. Governed dashboard definitions and dedicated scoped display-session controls remain missing; installed wall-display acceptance remains unqualified. | P1 / v1 | M |
+| UI-008 | Custom dashboards | partial | Governed schema-v2 dashboard definitions and Svelte DashboardsWorkspace/DashboardEditor/DashboardPreview exist. Richer widget visualizations and installed RLS/persistence qualification remain open. | P1 / v1 | L |
+| UI-009 | Dashboard widget framework | partial | Versioned dashboard-widgets capability contract (record_count and attention_list schema v1 widgets) and Svelte editor/preview exist. Custom query/chart widget schemas and installed acceptance remain open. | P1 / v1 | L |
+| UI-010 | Wallboard mode | partial | CommandWorkspace wallboard mode implements freshness, access/session failures, fullscreen and focus restoration, alongside governed dashboard definitions. Dedicated wall-display session controls and installed display acceptance remain open. | P1 / v1 | M |
 | UI-011 | Responsive mobile operator experience | partial | Responsive foundations exist; dedicated poor-link/touch workflow remains unqualified. | P1 / v1 | L |
 | UI-012 | Keyboard navigation qualification | partial | Focused fixture checks exist; all installed console workflows lack keyboard acceptance. | P0 / Production | M |
 | UI-013 | Screen-reader qualification | missing | No complete screen-reader acceptance evidence. | P0 / Production | M |
@@ -331,7 +332,7 @@ The [current project gap audit](../docs/PROJECT_GAP_AUDIT.md) is the decision vi
 | UI-018 | Pending-batch recovery and verified results | implemented | Same-tab fixture evidence exists; full installed/cross-device attempt recovery remains open. | P0 / Pilot | M |
 | UI-019 | Multi-tenant customer portal | missing | No delegated customer portal or customer lifecycle model. | P2 / Optional | XL |
 | UI-020 | Executive service-health portal | missing | No business-facing governed service-health portal. | P2 / Optional | L |
-| UI-021 | Scoped live streams and reconnect continuity | implemented | SSE/cursor and collector request/context guards exist; installed reconnect, revocation, failed-refresh and stale-result browser qualification remain open. | P0 / Pilot | M |
+| UI-021 | Scoped live streams and reconnect continuity | partial | Backend /stream SSE endpoint, cursor/collector context guards and LogExplorer bounded tail SSE exist; the Svelte console shell currently uses manual snapshot refresh and bounded polling rather than a persistent global /stream client, and installed reconnect/revocation acceptance remains open. | P0 / Pilot | M |
 | UI-022 | Monitoring evidence and change-history investigation | implemented | Lazy history panels exist; complete browser paging/focus/permission acceptance remains open. | P0 / Pilot | M |
 
 ### K. Reports, operational KPIs and capacity analytics
@@ -362,7 +363,7 @@ The [current project gap audit](../docs/PROJECT_GAP_AUDIT.md) is the decision vi
 | REP-022 | Cross-site comparison | missing | No comparable per-site metric/cohort normalization. | P2 / v2 | M |
 | REP-023 | Custom report builder | missing | No governed custom formula/query definition builder. | P2 / v2 | L |
 | REP-024 | Platform SLIs and backlog metrics | partial | Authenticated gauges exist; release SLIs and sustained envelopes are unproven. | P0 / Production | M |
-| REP-025 | Network traffic and top-talker analytics | missing | No flow-backed traffic attribution/search reports. | P2 / v2 | L |
+| REP-025 | Network traffic and top-talker analytics | partial | Bounded IPFIX top-talker flow queries and Svelte flows projection exist. Flow-backed scheduled reports, NetFlow/sFlow attribution and production scale remain open. | P2 / v2 | L |
 
 ### L. Identity, isolation, evidence and security governance
 

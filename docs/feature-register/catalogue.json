@@ -54,7 +54,8 @@
     "TanStack, Radix/Tailwind/ECharts, chi/sqlc/goose, Redis HA and other architecture-table choices must not be mistaken for current application dependencies or deployed services.",
     "The 14 November decision audit confirms migrations through 021, but Go backup/census/proof/reconciliation checks still require schema 020 while updated SQL recovery gates require 021. Recovery rows remain partial pending compatibility implementation and genuine current-schema restore evidence.",
     "14 November source increment: REP-006 acknowledgement cohorts and REP-007 separately reviewed restoration/resolution outcomes are now partial implementations with scoped API/console/exports. Full installed qualification remains open; later verification is deferred by user instruction.",
-    "14 November shared-view increment: UI-007 now has governed workspace/site definitions and a retained version lifecycle. Current source schema is 022; matching migration/grants/rollout and verification remain deferred."
+    "14 November shared-view increment: UI-007 now has governed workspace/site definitions and a retained version lifecycle. Current source schema is 022; matching migration/grants/rollout and verification remain deferred.",
+    "2 December reconciliation: replaced archived React paths with active Svelte 5 console/test paths and updated NET-003/005/007, TEL-009/010/011/015/023/024, DET-008, UI-008/009/010/021, and REP-025 against verified backend/frontend code; installed and production qualification remain open."
   ],
   "lab_candidate": {
     "status": "Unqualified local authoring/lab candidate",
@@ -107,7 +108,15 @@
         "backend/internal/platform/discovery.go",
         "backend/db/migrations/025_network_discovery.sql",
         "docs/NETWORK_DISCOVERY.md",
-        "docs/reports/NETWORK-DISCOVERY-VERIFICATION.md"
+        "docs/reports/NETWORK-DISCOVERY-VERIFICATION.md",
+        "backend/internal/platform/snmp_workflow.go",
+        "backend/internal/platform/linkmap.go",
+        "backend/internal/platform/linkgraph.go",
+        "backend/internal/platform/interfaceentities.go",
+        "backend/internal/platform/vlanentities.go",
+        "backend/internal/platform/topology_history.go",
+        "backend/internal/platform/topology_graph.go",
+        "frontend/src-svelte/TopologyGraph.svelte"
       ],
       "dependencies": [
         "Declared estate and source identity authority",
@@ -152,11 +161,11 @@
         [
           "NET-003",
           "ARP and MAC discovery",
-          "missing",
+          "partial",
           "P1",
           "v1",
           "L",
-          "No protocol-derived ARP/MAC acquisition or endpoint reconciliation.",
+          "Deterministic ARP/FDB reconciliation join, identity-candidate routing, grouped endpoint reads and governed SNMP execution fences exist on the backend. Svelte UI parity, real vendor ARP/FDB polling across estates and installed qualification remain open.",
           "Join approved ARP/FDB observations with aging and multi-interface ambiguity; stale entries cannot establish live presence.",
           "Timestamped ARP/FDB observations, interface binding and identity candidates."
         ],
@@ -174,11 +183,11 @@
         [
           "NET-005",
           "Physical and logical link mapping",
-          "missing",
+          "partial",
           "P1",
           "v1",
           "L",
-          "Ports, circuits, VLANs and logical links lack native graph representation.",
+          "Versioned link claims, scoped link graph, interface entities and VLAN membership entities exist on the backend. Svelte UI consumption, automated port/cable discovery and installed qualification remain open.",
           "Represent distinct physical/logical relationships with endpoints, provenance and conflicts.",
           "Versioned interface/link/circuit entities and scoped graph queries."
         ],
@@ -196,11 +205,11 @@
         [
           "NET-007",
           "Topology history and change tracking",
-          "missing",
+          "partial",
           "P2",
           "v2",
           "L",
-          "No graph history or topology change comparison.",
+          "Retained source-observation snapshot history and deterministic comparison endpoints exist. Svelte history/compare UI, physical graph diffing and estate qualification remain open.",
           "Compare topology at two times and attribute changes to source observations without rewriting history.",
           "Temporal graph snapshots, edge validity intervals and scoped diff API."
         ],
@@ -964,7 +973,7 @@
         "docs/COLLECTOR_WAL_EXPORT.md",
         "backend/internal/platform/collector_repair.go",
         "backend/internal/platform/collector_repair_test.go",
-        "frontend/src/CollectorRepairPanel.tsx",
+        "frontend/src-svelte/MaturityWorkspace.svelte",
         "docs/COLLECTOR_REPAIR.md",
         "scripts/collector-host.py",
         "scripts/smoke-collector-host.py",
@@ -1004,8 +1013,6 @@
         "backend/internal/platform/telemetry_capacity_snapshot_test.go",
         "backend/db/migrations/021_telemetry_admission.sql",
         "frontend/src/admissionCapacity.ts",
-        "frontend/src/AdmissionCapacityPanel.tsx",
-        "frontend/tests/admission-capacity.test.mjs",
         "docs/TELEMETRY_ADMISSION.md",
         "deployment/telemetry-capacity.example.json",
         "artifacts/verification/telemetry-capacity-021.json",
@@ -1021,7 +1028,18 @@
         "backend/internal/platform/telemetry_workload_test.go",
         "backend/cmd/nocctl/telemetry_workload_test.go",
         "tests/integration/test_telemetry_workload_cli.py",
-        "artifacts/verification/telemetry-workload-021.json"
+        "artifacts/verification/telemetry-workload-021.json",
+        "backend/internal/platform/flows.go",
+        "backend/internal/platform/logs_api.go",
+        "backend/internal/platform/logs_listeners.go",
+        "backend/internal/logintel/syslog.go",
+        "backend/internal/logintel/victorialogs.go",
+        "backend/internal/osquery/osquery.go",
+        "backend/cmd/noc-osquery-agent/main.go",
+        "backend/internal/zeekintel/zeekintel.go",
+        "backend/cmd/noc-zeek-sensor/main.go",
+        "frontend/src-svelte/P0Workspaces.svelte",
+        "frontend/src-svelte/LogExplorer.svelte"
       ],
       "dependencies": [
         "Approved Telegraf configuration and per-resource binding",
@@ -1134,33 +1152,33 @@
         [
           "TEL-009",
           "Log ingestion and search",
-          "missing",
+          "partial",
           "P1",
           "v1",
           "XL",
-          "No dedicated durable log pipeline, store or investigation API.",
+          "Durable encrypted journal, PostgreSQL receipts, VictoriaLogs search/export/tail and Svelte LogExplorer/LogIntelligence exist. Real Splunk UF 29-input migration, log archive custody recovery and installed qualification remain open.",
           "Persist approved logs with bounded retention/search, scope isolation and explicit ingestion loss.",
           "Log schemas/receipts, selected store, index budgets and authorized search APIs."
         ],
         [
           "TEL-010",
           "Syslog ingestion",
-          "missing",
+          "partial",
           "P1",
           "v1",
           "L",
-          "No syslog listener/parser/durable receipt path.",
+          "RFC5425/BSD syslog parsing, tls-raw UF listener and bounded TLS listener orchestration exist. Commissioned fleet syslog inputs and installed delivery qualification remain open.",
           "Normalize supported syslog transport formats and declare UDP loss or durable TLS acknowledgment limits.",
           "Sender/transport identity, parser versions and durable log receipts."
         ],
         [
           "TEL-011",
           "Network flow ingestion and analysis",
-          "missing",
+          "partial",
           "P1",
           "v1",
           "XL",
-          "No exporter/template/flow pipeline or top-talker investigation.",
+          "Bounded Telegraf IPFIX flow ingestion, top-talker aggregation and Svelte flows view exist. NetFlow/sFlow support, richer visualizations and production scale remain open.",
           "Ingest declared flow protocols with sampling/template-loss semantics and bounded query budgets.",
           "Exporter/template state, flow records, sampling metadata and retention/query contracts."
         ],
@@ -1200,11 +1218,11 @@
         [
           "TEL-015",
           "IPFIX adapter",
-          "missing",
+          "partial",
           "P1",
           "v1",
           "L",
-          "No IPFIX template/enterprise-field handling.",
+          "Bounded Telegraf inputs.netflow IPFIX profile validation and uint64 field ingestion exist. Native enterprise-field/template parsing and real hardware exporter qualification remain open.",
           "Handle template expiry, unknown fields and restarts with explicit undecodable/lost evidence.",
           "Observation domains, template versions and field mappings."
         ],
@@ -1292,7 +1310,7 @@
           "P1",
           "v1",
           "L",
-          "The governed evidence contract is implemented: immutable reviewed pack revisions with declared columns and freshness windows, deliberate exact host enrollments, append-only runs bound to the exact revision and definition hash, and posture that keeps value/missing/error/absent distinct with per-answer freshness. No osquery agent, TLS/CA enrollment transport, scheduled execution, differential/removal semantics or host-state projection exists, so nothing is collected from a real host yet.",
+          "The governed evidence contract, differential/removal engine, signed transport and cmd/noc-osquery-agent foundation exist. Live host scheduling, Svelte console management and installed fleet qualification remain open.",
           "Collect declared osquery queries from enrolled hosts into scope-isolated, provenance-carrying records with explicit result freshness, schema/column drift and collection-loss evidence; never treat a missing row as proof that a host lacks a fact.",
           "Query packs with immutable revisions, host enrollment identity, per-run receipts, result schemas and per-query freshness/absence state."
         ],
@@ -1303,7 +1321,7 @@
           "P1",
           "v1",
           "L",
-          "The offline pilot, accepted `zeek` source handling and a governed sensor layer are implemented: enrolled sensors with an immutable reviewed script set and declared visibility, immutable per-run receipts bound to the exact script-set hash and capture window, measured-or-unknown packet loss with capture lag, coverage that never reports unknown loss as zero, and run-namespaced session keys. Live capture, periodic in-progress session observations, cross-sensor correlation and installed sensor evidence remain open.",
+          "The offline pilot, zeekintel capture/correlation/incremental/transport packages, cmd/noc-zeek-sensor and migration 044 key-substitution fence exist. Live estate deployment, Svelte management parity and production qualification remain open.",
           "Enroll one declared passive sensor through the approved source/profile contract and carry its session metadata end to end with explicit visibility limits, per-run UID namespacing, incremental-versus-cumulative periodic observations, bounded query budgets and declared loss/lag; correlate only with visible evidence and never infer coverage from silence.",
           "Sensor/discovery identity with script-set revisions and digests, per-run session keys, periodic incremental observations, loss/lag receipts, correlation windows and visibility/coverage declarations."
         ]
@@ -1344,9 +1362,12 @@
         "backend/internal/platform/metric_gap_engine.go",
         "backend/internal/platform/metric_condition_backtest.go",
         "backend/internal/platform/metric_condition_backtest_test.go",
-        "frontend/src/NumericBacktestPanel.tsx",
+        "frontend/src-svelte/DetectionRules.svelte",
         "docs/NUMERIC_POLICY_BACKTEST.md",
-        "docs/reports/LOG-ANOMALY-COMPLETION.md"
+        "docs/reports/LOG-ANOMALY-COMPLETION.md",
+        "backend/internal/platform/metric_counter_rate.go",
+        "backend/internal/platform/logs_anomaly.go",
+        "frontend/src-svelte/AnomalyDetectors.svelte"
       ],
       "dependencies": [
         "Fresh ordered source evidence and exact condition identities",
@@ -1446,11 +1467,11 @@
         [
           "DET-008",
           "Counter-rate calculations",
-          "missing",
+          "partial",
           "P1",
           "v1",
           "M",
-          "No qualified wrap/reset/discontinuity rate evaluator.",
+          "Exact rational monotonic uint64 counter-rate derivation (counter_baseline, counter_gap, counter_reset, derived) and backtest exist. Real vendor wrap/reset/discontinuity semantics and installed qualification remain open.",
           "Handle declared widths, resets and missed intervals without false traffic spikes.",
           "Counter width/reset metadata, discontinuity marker and rate evidence."
         ],
@@ -2652,24 +2673,34 @@
         "AC-34"
       ],
       "references": [
-        "frontend/src/App.tsx",
-        "frontend/src/consoleLocation.ts",
-        "frontend/src/CommandCenter.tsx",
+        "frontend/src-svelte/App.svelte",
+        "frontend/src-svelte/routes.ts",
+        "frontend/src-svelte/CommandWorkspace.svelte",
         "frontend/src/triageJournal.ts",
-        "frontend/e2e/console.spec.ts",
+        "frontend/e2e/svelte-console.spec.ts",
+        "frontend/e2e/svelte-command.spec.ts",
+        "frontend/e2e/svelte-dashboards.spec.ts",
         "docs/UI_ACCEPTANCE.md",
         "docs/QUEUE_VIEWS.md",
         "frontend/src/triageResult.ts",
         "artifacts/verification/triage-recovery-020.json",
-        "frontend/src/MonitoringTimelinePanel.tsx",
-        "frontend/src/CollectorPanel.tsx",
+        "frontend/src-svelte/AssetWorkspace.svelte",
+        "frontend/src-svelte/InvestigationDrawer.svelte",
+        "frontend/src-svelte/MaturityWorkspace.svelte",
         "frontend/src/collectorEvidence.ts",
-        "frontend/tests/collector-evidence.test.mjs",
-        "frontend/tests/support/browser-collector.tsx",
+        "frontend/tests/svelte-console.test.mjs",
+        "frontend/tests/command-center.test.mjs",
+        "frontend/tests/dashboards.test.mjs",
+        "frontend/tests/shell.test.mjs",
         "scripts/smoke-collector-evidence.mjs",
         "backend/internal/platform/shared_views.go",
-        "frontend/src/SharedQueueViews.tsx",
-        "docs/SHARED_VIEWS.md"
+        "frontend/src-svelte/DashboardsWorkspace.svelte",
+        "frontend/src-svelte/DashboardEditor.svelte",
+        "frontend/src-svelte/DashboardPreview.svelte",
+        "frontend/src-svelte/dashboards.ts",
+        "docs/SHARED_VIEWS.md",
+        "frontend/src-svelte/ShellToolbar.svelte",
+        "frontend/src-svelte/SidebarNavigation.svelte"
       ],
       "dependencies": [
         "Current scoped APIs and stable query/record identities",
@@ -2769,22 +2800,22 @@
         [
           "UI-008",
           "Custom dashboards",
-          "missing",
+          "partial",
           "P1",
           "v1",
           "L",
-          "No approved dashboard definitions or bounded cross-panel queries.",
+          "Governed schema-v2 dashboard definitions and Svelte DashboardsWorkspace/DashboardEditor/DashboardPreview exist. Richer widget visualizations and installed RLS/persistence qualification remain open.",
           "Create scoped dashboards with independently bounded queries and explicit stale/no-data states.",
           "Dashboard/layout definitions, widget query bindings and access policy."
         ],
         [
           "UI-009",
           "Dashboard widget framework",
-          "missing",
+          "partial",
           "P1",
           "v1",
           "L",
-          "No supported custom widget schema/capability lifecycle.",
+          "Versioned dashboard-widgets capability contract (record_count and attention_list schema v1 widgets) and Svelte editor/preview exist. Custom query/chart widget schemas and installed acceptance remain open.",
           "Render approved widgets with bounded inputs and accessible unknown/error presentation.",
           "Widget capability/schema versions, bindings and query budgets."
         ],
@@ -2795,7 +2826,7 @@
           "P1",
           "v1",
           "M",
-          "Fixed scoped operations wallboard implements freshness, access/session failures, fullscreen and focus restoration. Governed dashboard definitions and dedicated scoped display-session controls remain missing; installed wall-display acceptance remains unqualified.",
+          "CommandWorkspace wallboard mode implements freshness, access/session failures, fullscreen and focus restoration, alongside governed dashboard definitions. Dedicated wall-display session controls and installed display acceptance remain open.",
           "Show approved service/queue state on a wall display and visibly signal stale or revoked sessions.",
           "Wallboard definition, refresh policy and scoped display session controls."
         ],
@@ -2912,11 +2943,11 @@
         [
           "UI-021",
           "Scoped live streams and reconnect continuity",
-          "implemented",
+          "partial",
           "P0",
           "Pilot",
           "M",
-          "SSE/cursor and collector request/context guards exist; installed reconnect, revocation, failed-refresh and stale-result browser qualification remain open.",
+          "Backend /stream SSE endpoint, cursor/collector context guards and LogExplorer bounded tail SSE exist; the Svelte console shell currently uses manual snapshot refresh and bounded polling rather than a persistent global /stream client, and installed reconnect/revocation acceptance remains open.",
           "Reconnect using scoped cursors, reject foreign streams and superseded replies, clear failed-refresh samples and refresh safely after revocation or missed history.",
           "Existing SSE/cursor/snapshot contracts and identity/configuration/request-bound collector refresh state."
         ],
@@ -2958,7 +2989,8 @@
         "backend/internal/platform/acknowledgement_reports.go",
         "backend/internal/platform/incident_outcomes.go",
         "backend/internal/platform/incident_outcome_reports.go",
-        "frontend/src/IncidentOutcomePanel.tsx"
+        "frontend/src-svelte/IncidentWorkspace.svelte",
+        "frontend/src-svelte/MaturityWorkspace.svelte"
       ],
       "dependencies": [
         "Immutable eligible events/intervals and original timestamps",
@@ -3245,11 +3277,11 @@
         [
           "REP-025",
           "Network traffic and top-talker analytics",
-          "missing",
+          "partial",
           "P2",
           "v2",
           "L",
-          "No flow-backed traffic attribution/search reports.",
+          "Bounded IPFIX top-talker flow queries and Svelte flows projection exist. Flow-backed scheduled reports, NetFlow/sFlow attribution and production scale remain open.",
           "Report sampled traffic by declared scopes with template-loss/sampling uncertainty and privacy controls.",
           "Normalized flow aggregates, sampling metadata and authorized report queries."
         ]
@@ -5379,7 +5411,7 @@
       "INTEG-013"
     ]
   },
-  "last_updated": "2026-11-17",
+  "last_updated": "2026-12-02",
   "validation_record": "artifacts/verification/telemetry-workload-021.json",
   "audit_report": "docs/ENTERPRISE_NOC_SOURCE_AUDIT.md"
 }
