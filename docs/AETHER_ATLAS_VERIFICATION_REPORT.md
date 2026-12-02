@@ -103,3 +103,21 @@ The following describes the earlier batch only. Current scoped Go/browser/visual
 - No Go test/vet, PostgreSQL/RLS, VictoriaMetrics/VictoriaLogs, SSE reconnect or installed deployment evidence was produced.
 - The graph currently uses bounded SVG and deterministic radial placement. A larger graph renderer should be introduced only after measuring the actual graph limits and bundle/runtime impact.
 - The full 43-route directive remains active. This report must not be read as production qualification or complete-product acceptance.
+
+## Phase 3 — Dashboard Directory and Saved Dashboards
+
+**Implementation:** IMPLEMENTED for the `dashboards` and `custom_dashboards` frontend batch. **Verification:** PARTIAL overall; frontend/compiler/unit/build/fixture-browser/visual scope PASSED. **Qualification:** UNQUALIFIED for installed identity/RLS/database persistence and production. **Blocker:** no frontend blocker; the selected Go contract command cannot compile the current modified platform test package because `backend/internal/platform/sentinel_live_test.go:359` refers to undefined `sentinelVMWriteBoundary`. This unrelated test file was not changed by this batch.
+
+| Check | Executed result |
+| --- | --- |
+| Type/Svelte diagnostics | PASS — Node24, runes gate reports28 active components, `svelte-check` reports0 errors/0 warnings. |
+| Unit regressions | PASS — all79 tests, 0 failed/skipped. |
+| Production build | PASS — Vite transformed163 modules. |
+| Focused production-preview Chromium | PASS — all31 dashboard cases, 0 failed/skipped/flaky. Covers directory and saved management routes, permissions, create/edit/duplicate/rename/retire/restore, exact read-back, ambiguous outcomes, bounded history, scope, reload, refresh cleanup and local preference failures. Every API/auth request was intercepted by fixture handlers. |
+| Accessibility / visual | Covered WCAG2.2-tag checks pass. Directory/management/data/editor captures were reviewed at1280×800,1440×900,1600×1000,1920×1080; mobile light-mode directory reviewed at390px. Table clipping at narrow widths is horizontally contained by the shared table scroller; no document-width overflow is reported by the browser case. |
+| Go dashboard contract | NOT EXECUTED — compilation fails before test selection due to the concurrent Sentinel test symbol above. A current Go regression now compares the backend capability registry with both OpenAPI source enums; the generated OpenAPI source and existing document include the current 20 supported sources. |
+| Installed PostgreSQL/RLS/browser runner | NOT EXECUTED — the existing opt-in runner has been adapted to the active Svelte controls and emits the actual installed migration/PostgreSQL version, but running it requires its explicit disposable PostgreSQL environment and a compilable Go test package. |
+
+The dashboard capability, complete-list, exact definition, revision-bound data, sharing scope and history parsers live in `frontend/src-svelte/dashboards.ts`; the page uses `DashboardsWorkspace.svelte`, `DashboardEditor.svelte` and `DashboardPreview.svelte`. A Vite parser failure caused by a browser `history` name shadow was found, corrected with `window.history` and a build-compatible default parameter, then the compiler/build and all31 browser tests passed. No API, schema, database, dependency, service or operating installation change was made by this batch.
+
+Evidence and captured results: [Playwright JSON and images](../artifacts/verification/saved-dashboards-20261202/). The current worktree also contains the adapted isolated runner (`frontend/scripts/installed-dashboards.mjs` and `backend/internal/platform/dashboards_live_test.go`); neither test-owned PostgreSQL nor a production system was started here. Selected Go contract execution should be retried after the concurrent test compilation repair. The next feature batch is server-paged/filterable alert triage; the rest of Phase 3–9 remains active.

@@ -142,21 +142,26 @@ type miniEntry struct {
 
 // miniAgent serves a canned LLDP identity table over read-only v2c UDP.
 type miniAgent struct {
-	conn      *net.UDPConn
-	community string
-	mib       []miniEntry
+	conn          *net.UDPConn
+	community     string
+	mib           []miniEntry
+	beforeRequest func()
 }
 
 // startMiniAgent serves two remote neighbor rows and two local port ids in
 // the exact IEEE 802.1AB identity columns. Loc-only rows are not neighbors.
 func startMiniAgent(t *testing.T, community string) *miniAgent {
+	return startMiniAgentWithHook(t, community, nil)
+}
+
+func startMiniAgentWithHook(t *testing.T, community string, beforeRequest func()) *miniAgent {
 	t.Helper()
 	conn, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
 	if err != nil {
 		t.Fatal(err)
 	}
 	locCol := "1.0.8802.1.1.2.1.3.7.1.3"
-	a := &miniAgent{conn: conn, community: community, mib: []miniEntry{
+	a := &miniAgent{conn: conn, community: community, beforeRequest: beforeRequest, mib: []miniEntry{
 		{"1.0.8802.1.1.2.1.4.1.1.4.0.10.2", 0x02, 4, nil},
 		{"1.0.8802.1.1.2.1.4.1.1.5.0.10.2", 0x04, 0, []byte{0x00, 0x11, 0x22, 0x33, 0x44, 0x55}},
 		{"1.0.8802.1.1.2.1.4.1.1.6.0.10.2", 0x02, 5, nil},
@@ -173,8 +178,15 @@ func startMiniAgent(t *testing.T, community string) *miniAgent {
 		{locCol + ".20", 0x04, 0, []byte("Eth20")},
 	}}
 	sort.Slice(a.mib, func(i, j int) bool { return compareOID(a.mib[i].oid, a.mib[j].oid) < 0 })
-	go a.serve()
-	t.Cleanup(func() { _ = conn.Close() })
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		a.serve()
+	}()
+	t.Cleanup(func() {
+		_ = conn.Close()
+		<-done
+	})
 	return a
 }
 
@@ -186,6 +198,9 @@ func (a *miniAgent) serve() {
 		n, peer, err := a.conn.ReadFromUDP(buf)
 		if err != nil {
 			return
+		}
+		if a.beforeRequest != nil {
+			a.beforeRequest()
 		}
 		a.handle(buf[:n], peer)
 	}

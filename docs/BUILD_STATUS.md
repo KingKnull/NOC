@@ -1,5 +1,36 @@
 # AETHER ATLAS implementation and verification status
 
+2 December2026 — **NET-ANIE-001 Phase2 SNMP execution correction.**
+Actual loopback regressions reproduce excessive1s→1.804336477s/eight requests,
+eight requests after first-packet revocation and unsupported multi-target
+observer attribution. Shared run deadline, cancellation-interrupted reads and
+pre-datagram current authority now pass; new LLDP proposals/runs require one
+observer target while retained history and endpoint-only multi-agent plans
+remain. Final87 scoped race pass events/20 installed skips/0 failures, scoped
+vet/backend build pass on stable checked inputs. OpenAPI description-only
+regeneration and current Svelte/API discovery guidance updated. No migration,
+dependency/new endpoint, installed service, device/credential/production action.
+Component correction IMPLEMENTED/PASSED; full Phase2/ANIE IN_PROGRESS/PARTIAL/
+UNQUALIFIED. Next transport/security/credential/identity decisions and durable
+execution/system-interface acquisition, then the complete remaining plan.
+[Report](reports/NETWORK_DISCOVERY_EXECUTION_FENCES.md),
+[evidence](reports/evidence/anie-execution-20261202.json).
+
+2 December2026 — **NET-ANIE-001 Phase1 repository audit.**
+Read both user specifications, charter/index/relevant source, schemas, API and
+active Svelte consumers. Existing approved discovery/SNMP/neighbor/IP-MAC/governed
+interface/VLAN/history/Telegraf paths are reusable; whole-run SNMP deadlines,
+source attribution, credential scope, durable jobs/schedules, system/interface
+identity, routing, canonical connections and active-console integration remain.
+74 scoped Go pass events/20 installed SQL-recovery skips/0 failures; initial
+Svelte error retained, concurrently corrected dashboard input recheck passes.
+Documentation/source baseline only; no application/schema/dependency/runtime
+change by this phase, no installed/vendor/production qualification. Full engine
+IN_PROGRESS/PARTIAL/UNQUALIFIED, blocker NONE for development. Next Phase2
+SNMP execution/authority/identity regressions and fixes, then the complete plan.
+[Audit](reports/NETWORK_ENGINE_AUDIT.md), [plan](plans/NETWORK-INTELLIGENCE-ENGINE.md),
+[evidence](reports/evidence/anie-audit-20261202.json).
+
 2 December2026 — **DB-AUD-008 bounded cancellation/authority source review.**
 Reviewed native projection, log indexing, VM/VL adapters and existing reliability
 tests. Parent cancellation can leave a native projection claim until its two-minute
@@ -3679,6 +3710,16 @@ Next: qualifying retained samples/source fields and supported-toolchain release
 review, preserving current thresholds and states.
 [Current record](log-intelligence/ANOMALY_DETECTION.md#16-approved-runtime-follow-up--21-november-2026),
 [actual runtime/capture evidence](../artifacts/verification/log-anomaly-learning-20261121/reload/summary.json).
+
+2 December 2026 — **Log analytics window parameter repair.** The active
+Log Intelligence dashboard's `window=24h` volume/source calls were rejected by
+the strict event-search parser, causing the entire dashboard load to fail.
+Analytics now validates its bounded relative window separately, preserving
+unknown/repeated parameter rejection and the search API contract. Focused
+platform regression passed for valid, duplicate, unsupported, mixed and unknown
+parameters plus rejection on event search. No migration, service operation or
+production change; installed/production qualification remains open. See
+[`LOG-SEARCH-001`](../task.md#log-search-001--analytics-window-parameter-rejection--2-december-2026).
 21 November 2026 — **UI-015 Svelte migration completion increment.** The active
 Vite graph now dispatches every audited navigation destination to a specialized
 Svelte workflow or the source-backed maturity workspace; the old generic route

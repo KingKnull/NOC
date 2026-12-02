@@ -72,24 +72,26 @@ must retain authority across service restart; disk persistence by itself is not
 an offline/lossless guarantee.
 
 
-## Stage4 security finding from inspected code
+## Stage4 metric output component
 
-`plugins/outputs/http/http.go` currently accepts any2xx, consumes a successful
-response body without a byte cap and provides `non_retryable_statuscodes` that
-returns success after logging intentional loss. The common HTTP client has no
-redirect override in its output configuration and therefore uses Go's default
-redirect handling. The backend's generated template selects this existing
-output. Those semantics are not enough to assert an exact204 authenticated
-managed-delivery acknowledgement or bounded/redirect-safe response handling.
+`internal/aether/transport` supplies the additive `outputs.aether` plugin. It
+preserves Telegraf's JSON batch shape and native output buffer/WAL ownership; it
+does not change `plugins/outputs/http`. Configuration requires the current NOC
+metric-ingress URL shape, a bounded Bearer credential, verified TLS and complete
+client-certificate pairs when mTLS is configured. Requests disable redirects and
+proxy forwarding, apply bounded timeouts and request/response sizes, and treat
+only an empty HTTP204 as acknowledgement. Other responses and network errors
+return errors so Telegraf retains the batch; status reports omit credentials and
+response bodies. Retry-After and capped jittered backoff are applied, and the
+actual acknowledgement time is exposed to supervisor health.
 
-Before commissioning the fork's central transport, add a narrowly reviewed
-extension or a justified upstream-compatible hook that preserves existing users,
-reuses the same Telegraf JSON/HTTP protocol and WAL, forbids credential-bearing
-redirects/proxy forwarding, bounds response bytes/time, accepts only the actual
-backend acknowledgement, retains refused/ambiguous batches and records a real
-acknowledgement clock. Test real local TLS/CA/auth denials, malicious redirects,
-wrong2xx, oversized bodies, outages and restart replay. Do not enable upstream
-nonretryable-drop settings to turn failures into successful delivery. This is
-open implementation work, not a second telemetry protocol or a reason to add a
-new storage engine. Compression support and decompression bounds must also be
-verified against the actual receiver before activation.
+The component's local TLS tests cover exact serialization/acknowledgement,
+redirect refusal, wrong success codes, authorization/refusal responses, response
+bounds, backoff/recovery, invalid batches, untrusted certificates and timeouts.
+This is component evidence only. The actual NOC service/VictoriaMetrics path,
+operator-exported configuration, production mTLS identity, WAL outage/restart
+and ambiguous replay have not been commissioned. Delivery counters/backoff are
+in-memory; the supervisor retains only the last confirmed export time across an
+agent process restart. Native disk WAL remains unbounded and depends on existing
+host/disk repair fences. Do not claim end-to-end Stage4 qualification or
+lossless/exactly-once delivery until those limits are exercised and bounded.

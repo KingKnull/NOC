@@ -4435,3 +4435,33 @@ build pass; initial sandbox failures retained. Existing native PID3370926 and
 live import were preserved. No provider message, source fix, migration or service
 change. Next executable candidate: bounded starter/exact-revision/lock-guidance
 correction, followed by scoped removal/channel design under implementation scope.
+
+
+### ANIE audit continuity — 2 December 2026
+
+NET-ANIE-001 remains IN_PROGRESS/PARTIAL/UNQUALIFIED for the full eight-phase
+[engine plan](docs/plans/NETWORK-INTELLIGENCE-ENGINE.md). Existing NET-001/003/004/
+005/007 and NET-SNMP/NET-TOPOLOGY records retain their bounded historical scope.
+The [audit](docs/reports/NETWORK_ENGINE_AUDIT.md) lists remaining discovery,
+identity/interface, canonical physical/logical, L2/L3/routing, telemetry,
+change/dependency, durable scheduling/worker and active Svelte work; none is
+closed by source presence or the 74 scoped baseline passes/20 installed skips.
+
+Independent finding: baseline Svelte check FAILED because dashboard-local
+`history` shadowed browser history at `DashboardsWorkspace.svelte:41`. Concurrent
+work corrected the call to `window.history.replaceState`; source-pinned recheck
+PASSED/0 errors/0 warnings. Initial failure and changed-input follow-up are in
+[the evidence](docs/reports/evidence/anie-audit-20261202.json). This task did not
+edit that application source. No remaining compile blocker from that finding;
+full frontend/installed acceptance remains separate.
+
+
+2 December ANIE continuation: the [SNMP execution correction](docs/reports/NETWORK_DISCOVERY_EXECUTION_FENCES.md)
+closes only its reproduced shared-budget/current-authority/observer-attribution
+regressions (87 scoped race pass events/20 installed skips; vet/build pass).
+Full NET-ANIE-001 remains IN_PROGRESS/PARTIAL/UNQUALIFIED. A multi-target LLDP
+plan now fails new acquisition until explicit per-target observer identity
+exists; historical evidence remains readable and endpoint-only multi-agent
+plans remain. Transport/security/license, credential target/workspace policy,
+stable identity/interface, durable jobs/schedules/retention and all later ANIE
+requirements stay open under the [same full plan](docs/plans/NETWORK-INTELLIGENCE-ENGINE.md).

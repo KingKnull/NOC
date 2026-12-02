@@ -1111,3 +1111,16 @@ callback/statement/transaction deadline policy and comprehensive load/VM/VL/
 current047 recovery gates open. No schema/migration, operating service, live DSN,
 credentials or firewall change. Ordinary source rollback needs no data migration;
 production activation requires the normal approved deployment procedure.
+
+## ADR-059 — SNMP execution budgets and observer attribution
+
+Date:2 December2026. Accepted for controlled ANIE Phase2 development.
+[Decision and compatibility/verification](decisions/NETWORK_DISCOVERY_EXECUTION_FENCES.md).
+Use one approved collection deadline across all agents/families, interrupt
+canceled UDP reads and recheck current plan/run authority before every datagram
+(including v3 discovery/retries). Keep independent publication fences and fixed
+public authority errors. LLDP needs one explicitly governed observer per target;
+unbound multi-target LLDP proposals/runs fail before collection while historical
+reads and endpoint-only four-agent plans remain. Full multi-device bindings,
+durable scheduling, identity/interface discovery and qualification stay open.
+No migration, new service, dependency or production operation.

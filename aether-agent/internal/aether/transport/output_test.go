@@ -208,7 +208,14 @@ func TestUntrustedCertificateAndRequestTimeoutNeverAcknowledge(t *testing.T) {
 		t.Fatal("untrusted certificate accepted")
 	}
 	t.Run("timeout", func(t *testing.T) {
-		o, _ := tlsOutput(t, func(w http.ResponseWriter, r *http.Request) { <-r.Context().Done() })
+		// A handler that only waits on Request.Context may not observe a client
+		// timeout until it performs I/O. Keep the fixture bounded and let it exit.
+		o, _ := tlsOutput(t, func(w http.ResponseWriter, r *http.Request) {
+			timer := time.NewTimer(1500 * time.Millisecond)
+			defer timer.Stop()
+			<-timer.C
+			w.WriteHeader(http.StatusNoContent)
+		})
 		start := time.Now()
 		err := o.Write([]telegraf.Metric{sample()})
 		if err == nil || time.Since(start) > 3*time.Second || o.DeliveryStatus().LastAcknowledgedAt != nil {

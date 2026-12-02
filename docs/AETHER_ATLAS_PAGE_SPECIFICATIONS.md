@@ -8,8 +8,8 @@ The primary-interface column describes the target information architecture; it d
 | Route | Primary interface | Evidence boundary / next acceptance |
 | --- | --- | --- |
 | `overview` | Command attention queue, response deadlines, collection gaps and recent activity | Snapshot and command-center projections; verify populated operator review |
-| `dashboards` | Searchable dashboard directory with ownership/favorites | Shared-view/dashboard handlers; verify create/edit permissions |
-| `custom_dashboards` | Saved dashboard list, visibility, history and actions | Shared-view history and mutation endpoints |
+| `dashboards` | Searchable directory of built-in operational destinations and governed saved definitions; purpose categories, browser-local favorites/recent | `DashboardsWorkspace.svelte`; bounded current dashboard inventory and current server capability registry |
+| `custom_dashboards` | Saved-definition inventory, sharing/owner/revision/state, authorized preview and management, immutable history | `DashboardsWorkspace.svelte`, `DashboardEditor.svelte`, `DashboardPreview.svelte`; versioned shared-view dashboard endpoints |
 | `wallboard` | High-density attention, incident, collection and service display | Command-center projection; verify fullscreen/readability |
 | `alerts` | Triage table, filters, ownership, acknowledgement and bulk outcomes | Alerts/bulk-triage with version/idempotency fences |
 | `incidents` | Incident queue, timeline, ownership, SLA and closure evidence | Incident coordination/outcome handlers |
@@ -92,3 +92,17 @@ Next route batch is Command Center and Operations Wallboard. Inspect the actual 
 | Remaining limits | Current Go package-test compilation is blocked by concurrent collector changes. No installed identity/stores, live stream, measured host-performance/service-availability integration or full-product qualification is claimed. |
 
 [Plan](plans/AETHER-ATLAS-PHASE3-COMMAND.md), [source identities and results](../artifacts/verification/command-workspaces-20261202/summary.json). Next is Dashboard Directory and Saved Dashboards against the actual dashboard/shared-view/capability/version contracts, followed by the remaining Phase 3 routes and later phases.
+
+## Phase 3 batch B — Dashboard Directory and Saved Dashboards
+
+| Field | Implemented behavior and evidence boundary |
+| --- | --- |
+| Routes / purpose | `dashboards` discovers built-in operational views and real saved definitions; `custom_dashboards` manages retained definitions and exact revisions. |
+| Components | `DashboardsWorkspace.svelte` with purpose/category search, ownership/sharing, browser-local favorite/recent filters, saved inventory, details/history, plus separate editor and data preview components. |
+| Data source | Existing `GET /dashboards`, `GET /dashboard-widgets`, current definition reads, audited `/apply`, revision-bound `/data`, history, create/PATCH, retire and restore routes over retained shared-view storage. No API or storage changes. |
+| Integrity and controls | Strict capability/list/definition/data parsers; current workspace/site/role/CSRF/server flags and version checks; exact read-back before success; no automatic replay on ambiguous writes; rename preserves definition/scope; duplicate gets a new identity; retired records do not open. Widget reads preserve true zero and explicit errors, cap lists at eight, and never imply health from empty results. |
+| History and browser state | Twenty-revision server pages remain read-only. Local preferences persist only bounded route/dashboard identities and browser clocks under actor/workspace keys; corrupt or blocked storage is surfaced without blocking the directory. |
+| Verification | 79 frontend unit cases, zero Svelte diagnostics, production build and 31 focused production-preview Chromium cases pass with zero skips/failures. Covered actual request headers/paths through fixtures, permission refusal, conflicts/lost/malformed replies, workspace/site isolation, URL reload, polling cleanup, keyboard/mobile/light/dark and four desktop sizes. Captures are retained under `artifacts/verification/saved-dashboards-20261202/`. |
+| Remaining limits | The focused Go dashboard contract did not execute because package compilation stopped in concurrent `sentinel_live_test.go:359` on undefined `sentinelVMWriteBoundary`. No installed PostgreSQL/RLS/persistence or production qualification is claimed. |
+
+[Batch plan](plans/AETHER-ATLAS-PHASE3-DASHBOARDS.md), [verification details](AETHER_ATLAS_VERIFICATION_REPORT.md#phase-3-dashboard-directory-and-saved-dashboards), [captured test evidence](../artifacts/verification/saved-dashboards-20261202/).

@@ -53,6 +53,7 @@ var (
 	ErrWritePDU   = errors.New("snmp: write/unsupported PDU refused")
 	ErrBudget     = errors.New("snmp: acquisition budget exceeded")
 	ErrAuth       = errors.New("snmp: authentication or privacy failure")
+	ErrAuthority  = errors.New("snmp: current acquisition authority unavailable")
 	ErrProtocol   = errors.New("snmp: protocol violation")
 	ErrUnexpected = errors.New("snmp: unexpected response")
 )

@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -26,22 +27,40 @@ import (
 // Runs only on an explicitly disposable PostgreSQL17 administrator endpoint.
 // Creates/removes its own database/runtime role; shared lab data is untouched.
 func TestSentinelInstalledNativeClientPostgresRLSExactRecoveryAndMetricProjection(t *testing.T) {
-	runSentinelInstalledNativeClientPostgres(t, false)
+	runSentinelInstalledNativeClientPostgres(t, false, "")
 }
 
 func TestSentinelInstalledNativeClientPostgresVMProcessOutageRecovery(t *testing.T) {
 	if os.Getenv("NOC_TEST_SENTINEL_VM_RESTART") != "disposable-lab" {
 		t.Skip("explicit owned VM process-restart runner required")
 	}
-	runSentinelInstalledNativeClientPostgres(t, true)
+	runSentinelInstalledNativeClientPostgres(t, true, "")
 }
 
-func runSentinelInstalledNativeClientPostgres(t *testing.T, restartVM bool) {
+func TestSentinelInstalledNativeClientPostgresVMWriteCancellation(t *testing.T) {
+	if os.Getenv("NOC_TEST_SENTINEL_VM_BOUNDARY") != "cancel" {
+		t.Skip("explicit owned authenticated VM cancellation lab required")
+	}
+	runSentinelInstalledNativeClientPostgres(t, false, "cancel")
+}
+
+func TestSentinelInstalledNativeClientPostgresVMAuthorityChangeDuringWrite(t *testing.T) {
+	if os.Getenv("NOC_TEST_SENTINEL_VM_BOUNDARY") != "revoke" {
+		t.Skip("explicit owned authenticated VM authority lab required")
+	}
+	runSentinelInstalledNativeClientPostgres(t, false, "revoke")
+}
+
+func runSentinelInstalledNativeClientPostgres(t *testing.T, restartVM bool, projectionBoundary string) {
 	t.Helper()
 	if os.Getenv("NOC_TEST_SENTINEL") != "disposable-lab" {
 		t.Skip("NOC_TEST_SENTINEL=disposable-lab, dedicated noc_acceptance_lab PostgreSQL17 and optional isolated VM endpoint required")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 150*time.Second)
+	duration := 150 * time.Second
+	if projectionBoundary == "cancel" {
+		duration = 260 * time.Second // Includes the unchanged two-minute projection lease.
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), duration)
 	defer cancel()
 	dsn := os.Getenv("NOC_TEST_ADMIN_URL")
 	origin, err := monitoringLoopAdmin(dsn)
@@ -317,8 +336,8 @@ func runSentinelInstalledNativeClientPostgres(t *testing.T, restartVM bool) {
 	vmOrigin := os.Getenv("NOC_TEST_SENTINEL_VM_URL")
 	var outageEvidence Object
 	if vmOrigin == "" {
-		if restartVM {
-			t.Fatal("actual process-restart mode requires its owned VM origin")
+		if restartVM || projectionBoundary != "" {
+			t.Fatal("actual VM process/boundary mode requires its owned VM origin")
 		}
 		t.Log("actual VictoriaMetrics projection NOT RUN: explicit disposable VM URL absent")
 	} else {
@@ -331,20 +350,41 @@ func runSentinelInstalledNativeClientPostgres(t *testing.T, restartVM bool) {
 			t.Fatal(e)
 		}
 		server.Telemetry = vm
-		if restartVM {
+		if projectionBoundary != "" {
+			var revoke func()
+			if projectionBoundary == "revoke" {
+				revoke = func() {
+					call(requester, "POST", agentPath+"/revoke", Object{"reason": "Disposable in-flight projection authority verification"}, "", 200)
+				}
+			}
+			sentinelVMWriteBoundary(t, ctx, server, store, vm, sampleRequest, sample.ObservedAt, canonical, hash, projectionBoundary, revoke)
+		} else if restartVM {
 			outageEvidence = sentinelVMProcessOutage(t, ctx, server, store, vm, sampleRequest, canonical, hash)
-		}
-		processed, e := server.ProcessSentinelSamples(ctx, CoreWorkspace, 1)
-		if e != nil || processed != 1 {
-			t.Fatal("actual VM projection failed", processed, e)
 		}
 		var row Object
 		if e = store.With(ctx, CoreWorkspace, func(tx *Tx) error {
 			var err error
 			row, err = tx.sentinelGet(ctx, "sentinel_samples", sampleRequest.EventID)
 			return err
-		}); e != nil || Str(row, "state") != "indexed" || Num(row, "projection_offset") != 1 {
-			t.Fatalf("indexed receipt/progress missing: state=%q code=%q offset=%d error=%v", Str(row, "state"), Str(row, "projection_error"), Num(row, "projection_offset"), e)
+		}); e != nil {
+			t.Fatal("native projection receipt unavailable", e)
+		}
+		if projectionBoundary == "" {
+			processed, processErr := server.ProcessSentinelSamples(ctx, CoreWorkspace, 1)
+			if processErr != nil || processed != 1 {
+				t.Fatal("actual VM projection failed", processed, processErr)
+			}
+			if e = store.With(ctx, CoreWorkspace, func(tx *Tx) error {
+				var err error
+				row, err = tx.sentinelGet(ctx, "sentinel_samples", sampleRequest.EventID)
+				return err
+			}); e != nil || Str(row, "state") != "indexed" || Num(row, "projection_offset") != 1 {
+				t.Fatalf("indexed receipt/progress missing: state=%q code=%q offset=%d error=%v", Str(row, "state"), Str(row, "projection_error"), Num(row, "projection_offset"), e)
+			}
+		} else if projectionBoundary == "cancel" && (Str(row, "state") != "indexed" || Num(row, "projection_offset") != 1) {
+			t.Fatalf("canceled write did not recover after lease expiry: state=%q offset=%d", Str(row, "state"), Num(row, "projection_offset"))
+		} else if projectionBoundary == "revoke" && (Str(row, "state") != "accepted" || Num(row, "projection_offset") != 0 || Str(row, "projection_owner") == "") {
+			t.Fatalf("revoked authority crossed projection fence: state=%q offset=%d owner=%q", Str(row, "state"), Num(row, "projection_offset"), Str(row, "projection_owner"))
 		}
 		query := fmt.Sprintf(`sentinel_system_interrupts{tenant=%q,agent_id=%q}`, CoreWorkspace, issued.AgentID)
 		// Preserve fractional capture time: rounding down to Unix seconds asks
@@ -404,7 +444,9 @@ func runSentinelInstalledNativeClientPostgres(t *testing.T, restartVM bool) {
 	}
 	// Revoke current certificate in SQL-backed operator flow; retained originals
 	// remain readable from the journal but native agent APIs reject future contact.
-	call(requester, "POST", agentPath+"/revoke", Object{"reason": "Explicit disposable installed verification"}, "", 200)
+	if projectionBoundary != "revoke" {
+		call(requester, "POST", agentPath+"/revoke", Object{"reason": "Explicit disposable installed verification"}, "", 200)
+	}
 	if _, _, err = client.Configuration(ctx); err == nil {
 		t.Fatal("SQL revoked certificate retained API authority")
 	}
@@ -497,4 +539,190 @@ func sentinelVMProcessOutage(t *testing.T, ctx context.Context, server *Server, 
 	case <-timer.C:
 	}
 	return Object{"actual_vm_process_outage": true, "state_during_outage": Str(row, "state"), "offset_during_outage": Num(row, "projection_offset"), "released_projection_claim": true, "agent_pending_state_retained": true, "original_sha256": hash, "exact_original_preserved": true, "stored_retry_deadline_honored": true, "retry_at": Str(row, "retry_at"), "application_clock_or_backoff_changed": false, "synthetic_client_sample": true, "production_ready": false}
+}
+
+// The owned VM has already accepted the import before this barrier releases (or
+// observes caller cancellation). This proves SQL receipt outcomes separately
+// from a potentially completed external side effect.
+func sentinelVMWriteBoundary(t *testing.T, ctx context.Context, server *Server, store *Store, vm *VictoriaMetrics, request sentinel.SampleRequest, observedAt time.Time, canonical []byte, hash, mode string, revoke func()) {
+	t.Helper()
+	if mode != "cancel" && mode != "revoke" || mode == "revoke" && revoke == nil {
+		t.Fatal("invalid VM projection boundary mode")
+	}
+	accepted := make(chan struct{}, 1)
+	release := make(chan struct{})
+	gate := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost || r.URL.Path != "/api/v1/import" {
+			http.NotFound(w, r)
+			return
+		}
+		upstream := r.Clone(r.Context())
+		origin, err := url.Parse(vm.URL)
+		if err != nil {
+			http.Error(w, "fixture origin invalid", http.StatusBadGateway)
+			return
+		}
+		upstream.URL = &url.URL{Scheme: origin.Scheme, Host: origin.Host, Path: r.URL.Path}
+		upstream.RequestURI, upstream.Host = "", origin.Host
+		response, err := vm.Client.Do(upstream)
+		if err != nil {
+			http.Error(w, "owned VM write unavailable", http.StatusBadGateway)
+			return
+		}
+		body, readErr := io.ReadAll(io.LimitReader(response.Body, 4097))
+		response.Body.Close()
+		if readErr != nil || len(body) > 4096 || response.StatusCode != http.StatusNoContent {
+			http.Error(w, "owned VM write acknowledgement invalid", http.StatusBadGateway)
+			return
+		}
+		accepted <- struct{}{}
+		if mode == "cancel" {
+			<-r.Context().Done()
+			return
+		}
+		select {
+		case <-release:
+			w.WriteHeader(response.StatusCode)
+		case <-r.Context().Done():
+		}
+	}))
+	defer gate.Close()
+	adapter, err := NewVictoriaMetrics(gate.URL, vm.Password, []string{"127.0.0.1"}, true)
+	if err != nil {
+		t.Fatal("owned VM boundary adapter unavailable")
+	}
+	defer adapter.Client.CloseIdleConnections()
+	server.Telemetry = adapter
+	projectionCtx, cancelProjection := context.WithCancel(ctx)
+	processedCh := make(chan struct {
+		count int
+		err   error
+	}, 1)
+	go func() {
+		count, err := server.ProcessSentinelSamples(projectionCtx, CoreWorkspace, 1)
+		processedCh <- struct {
+			count int
+			err   error
+		}{count, err}
+	}()
+	select {
+	case <-accepted:
+	case <-ctx.Done():
+		cancelProjection()
+		t.Fatal("owned VM did not accept the projection before the boundary")
+	case <-time.After(15 * time.Second):
+		cancelProjection()
+		t.Fatal("owned VM write barrier was not reached")
+	}
+	if mode == "cancel" {
+		cancelProjection()
+	} else {
+		revoke()
+		close(release)
+	}
+	var result struct {
+		count int
+		err   error
+	}
+	select {
+	case result = <-processedCh:
+	case <-ctx.Done():
+		cancelProjection()
+		t.Fatal("worker did not return from the VM boundary")
+	case <-time.After(15 * time.Second):
+		cancelProjection()
+		t.Fatal("worker remained blocked after the VM boundary")
+	}
+	cancelProjection()
+	if result.count != 1 || result.err == nil {
+		t.Fatalf("ambiguous boundary returned count=%d error=%v", result.count, result.err)
+	}
+	var row Object
+	if err = store.With(ctx, CoreWorkspace, func(tx *Tx) error {
+		var readErr error
+		row, readErr = tx.sentinelGet(ctx, "sentinel_samples", request.EventID)
+		return readErr
+	}); err != nil {
+		t.Fatal("SQL projection receipt unavailable after boundary")
+	}
+	lease, err := time.Parse(time.RFC3339Nano, Str(row, "lease_until"))
+	if err != nil || !lease.After(time.Now()) || Str(row, "state") != "accepted" || Num(row, "projection_offset") != 0 || Str(row, "projection_owner") == "" {
+		t.Fatalf("in-flight boundary lost its lease or advanced SQL state: state=%q offset=%d owner=%q lease=%q", Str(row, "state"), Num(row, "projection_offset"), Str(row, "projection_owner"), Str(row, "lease_until"))
+	}
+	original, err := server.Sentinel.Journal.Get(ctx, CoreWorkspace, request.Sample.AgentID, request.EventID, hash)
+	if err != nil || !bytes.Equal(original, canonical) {
+		t.Fatal("in-flight boundary changed accepted original", err)
+	}
+	if mode == "revoke" {
+		var agent Object
+		if err = store.With(ctx, CoreWorkspace, func(tx *Tx) error {
+			var readErr error
+			agent, readErr = tx.sentinelGet(ctx, "sentinel_agents", request.Sample.AgentID)
+			return readErr
+		}); err != nil || Str(agent, "state") != "revoked" {
+			t.Fatal("authority revocation did not commit before releasing VM reply", err)
+		}
+	}
+	if count, err := server.ProcessSentinelSamples(ctx, CoreWorkspace, 1); err != nil || count != 0 {
+		t.Fatal("live projection lease was ignored after the boundary", count, err)
+	}
+	query := fmt.Sprintf(`sentinel_system_interrupts{tenant=%q,agent_id=%q}`, CoreWorkspace, request.Sample.AgentID)
+	queryURL := vm.URL + "/api/v1/query?" + url.Values{"query": {query}, "time": {observedAt.Format(time.RFC3339Nano)}, "nocache": {"1"}}.Encode()
+	checkActual := func() bool {
+		req, _ := http.NewRequestWithContext(ctx, http.MethodGet, queryURL, nil)
+		req.SetBasicAuth("noc", vm.Password)
+		response, err := vm.Client.Do(req)
+		if err != nil {
+			return false
+		}
+		defer response.Body.Close()
+		var result struct {
+			Status string `json:"status"`
+			Data   struct {
+				Result []struct {
+					Value []json.RawMessage `json:"value"`
+				} `json:"result"`
+			} `json:"data"`
+		}
+		if response.StatusCode != http.StatusOK || json.NewDecoder(io.LimitReader(response.Body, 1<<20)).Decode(&result) != nil || result.Status != "success" || len(result.Data.Result) != 1 {
+			return false
+		}
+		return len(result.Data.Result[0].Value) == 2
+	}
+	visible := false
+	for attempt := 0; attempt < 100; attempt++ {
+		if visible = checkActual(); visible {
+			break
+		}
+		select {
+		case <-ctx.Done():
+			t.Fatal("actual VM visibility wait exceeded lab deadline")
+		case <-time.After(100 * time.Millisecond):
+		}
+	}
+	if !visible {
+		t.Fatal("actual VM did not retain the import whose acknowledgement was interrupted")
+	}
+	evidence := Object{"mode": mode, "actual_vm_accepted_before_boundary": true, "worker_returned_error": true, "sql_state_after_boundary": Str(row, "state"), "sql_offset_after_boundary": Num(row, "projection_offset"), "claim_retained_until_lease_expiry": true, "exact_original_preserved": true, "external_query_visible_before_sql_completion": true, "immediate_pass_claimed_zero": true}
+	if mode == "cancel" {
+		timer := time.NewTimer(time.Until(lease) + 50*time.Millisecond)
+		defer timer.Stop()
+		select {
+		case <-ctx.Done():
+			t.Fatal("canceled-write lease expiry wait exceeded lab deadline")
+		case <-timer.C:
+		}
+		server.Telemetry = vm
+		if count, err := server.ProcessSentinelSamples(ctx, CoreWorkspace, 1); err != nil || count != 1 {
+			t.Fatal("ambiguous accepted write did not recover after lease expiry", count, err)
+		}
+		if !checkActual() {
+			t.Fatal("actual VM query lost the stable projection after retry")
+		}
+		evidence["lease_expired_before_retry"], evidence["indexed_after_retry"] = true, true
+	} else {
+		evidence["authority_revoked_before_response_release"] = true
+		evidence["post_write_fence_withheld_indexing"] = true
+	}
+	t.Log("SENTINEL_VM_WRITE_BOUNDARY_EVIDENCE " + string(Marshal(evidence)))
 }

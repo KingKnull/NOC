@@ -1,0 +1,756 @@
+{
+  "task": "NET-ANIE-001",
+  "phase": 1,
+  "date": "2026-12-02",
+  "scope": "Read-only repository investigation and focused existing-test baselines; documentation output only. No installed or vendor qualification.",
+  "initial_git_head": "dfc83e8d3fb43d544a41091247217f0d1b7c4cc5",
+  "reviewed_git_head": "dfc83e8d3fb43d544a41091247217f0d1b7c4cc5",
+  "initial_git_status": " M aether-agent/internal/aether/transport/output_test.go\n",
+  "audited_source_drift_before_document_record_updates": [],
+  "missing_sources": [
+    "backend/internal/platform/linkclaims.go"
+  ],
+  "source_sha256": {
+    "AGENTS.md": "ab4a96ed9a78d317f3016593ace97bbaf9c592abb5d75417ae04f5ca9d4c98b9",
+    "README.md": "5228423c4f09c1c523ae13a1b337810249fd736670c2a171425d247d2a5e9608",
+    "api/openapi.json": "52f9c6cfb6a08099a8db10d62cd9bb83c34492001d6eaa622f5dffb2d06df70a",
+    "backend/cmd/noc-worker/main.go": "bdaffef2999ca1b0dfacc040bc61dc53bb565e2f73e25d9184e31fab8cfdbf6e",
+    "backend/db/migrations/001_foundation.sql": "a95fe20fabc2c4ac0819acdd5e38e098d9b479372366e709b1dc93e807a6c8a2",
+    "backend/db/migrations/002_query_indexes.sql": "cd8b69ef17526693a1d454897f9003f2feaf04ec2b1e934847deaa762d250b12",
+    "backend/db/migrations/003_worker_health.sql": "79c92ffe0411e79452ab6acbdd6a51dc864451fabad85b1fb23d5899bbd93f19",
+    "backend/db/migrations/004_response_coordination.sql": "9b6091c7df0174c9825d6afc653004cc4af983bd41ce826f172121e7f558b2b8",
+    "backend/db/migrations/005_classification_policies.sql": "66dc47983840e35f26c1e04aace1c8c89126c9d9053aa4f31269a4336831bda1",
+    "backend/db/migrations/006_workspace_lifecycle.sql": "9b18dbba2bf320ec16a9757ed39dc0bceda37264d6d8add70d2e077af7dcd614",
+    "backend/db/migrations/007_major_incidents.sql": "515be8fda61a76b7af253c6731bc7cdf77fb711c3181d19aceae127958c2e3fb",
+    "backend/db/migrations/008_backlog_measurements.sql": "f1db6c5e4cfdf028ec50b5bf850faad5bdb866fab3ffa5f988a1f4907668d7d5",
+    "backend/db/migrations/009_monitoring_coverage.sql": "7f9848ca9cccdcc1932ddcf8fedb2caeddb9adec019b8fea4d9b3db7a1792166",
+    "backend/db/migrations/010_inventory_review.sql": "846b25330f02cfa70389890736a24ed8213360698edc355e9541f4552ee525a6",
+    "backend/db/migrations/011_coverage_alarms.sql": "474270f74fa309a7e6d8905beb9dc7a1da6a87a9a5a04051f7342a3c1dbc8443",
+    "backend/db/migrations/012_monitoring_templates.sql": "8ac39ec16ba81a7d94dc7c43c27c71a864237b652d010d1100644f5374ab21c0",
+    "backend/db/migrations/013_coverage_history.sql": "55819ec4943b52030b61ffa3e7879d24456122ff9c5b6d2d74c21822c6ea723e",
+    "backend/db/migrations/014_service_context.sql": "4028c8eaa57a84e0e08367441840ad426753343ee7a44c29fd57c2300cf510fe",
+    "backend/db/migrations/015_problem_management.sql": "6a250e78858cc26fec76cfe32d3362ad517535ec0a6319e311051d0d786c7408",
+    "backend/db/migrations/016_monitoring_timeline.sql": "2212471604617dfddc179be4607f88aa41594ee3bbf724f955261608da27a75c",
+    "backend/db/migrations/017_retention_controls.sql": "c41dcfa5855aa0c6b17d617cf528d66a30a8b9d847c41e194b807cf1b0956496",
+    "backend/db/migrations/018_evidence_checkpoints.sql": "6402636b79a08f20a9662faba94698102646c3261b6ff45bd93a6563983ea9ed",
+    "backend/db/migrations/019_recovery_quarantine.sql": "abfe89a905cc30b573fdb756eb2566b76f3029832a498e06af84d157ded7d245",
+    "backend/db/migrations/020_recovery_evidence.sql": "59f01355aa0d78618221227a5c100597f61887ee2026a999ba0c297c93100b2c",
+    "backend/db/migrations/021_telemetry_admission.sql": "1d2cb2c54ad2e3c7671d428d26afa0a2fce02decc1c57f4d6cd3ae4d11f38646",
+    "backend/db/migrations/022_shared_views.sql": "b00682091b75e14cb346f76b822835e2a3383394304f50299c5dddb14c445cdc",
+    "backend/db/migrations/023_log_intelligence.sql": "17bd1187b9bbe3e060f041366151c71a819c6e6f519bcda47cafbf8e9c2e2583",
+    "backend/db/migrations/024_flow_records.sql": "8ee5f5ef3a7b23559f8ff3fa61ceef26334e7cba46a850256aab5b940d4598a6",
+    "backend/db/migrations/025_network_discovery.sql": "6ea81fdb31033e164da40dea8b9671799156c954dd956d6957e350803e3181bb",
+    "backend/db/migrations/026_log_admission_scopes.sql": "9df0623e513ad660123b1af6ad832d1cc0bd3be16f877cac3769d03afa49f3d0",
+    "backend/db/migrations/027_sentinel_control.sql": "91581dd2de5f0fc155ecdba54647a80aae900a0dce7a2d1d4849ffb413107c25",
+    "backend/db/migrations/028_sentinel_certificates.sql": "2265b54a1f3ff147128021af221e77da095895a5a4ccabebcaaa1dcc22503a4d",
+    "backend/db/migrations/029_sentinel_records.sql": "773277405323e5f839cd14498bfcfc22f0eccdf1ec041edec9e233fbc7df64fd",
+    "backend/db/migrations/030_sentinel_file_integrity.sql": "6fccac15b7a768c2c0fbbe88c9626feebebb616bc4b8fdeaf7bcc4e81fb2f39c",
+    "backend/db/migrations/031_topology_neighbor_evidence.sql": "7ece8b44674791ca5930e31402ebf84fd1c393ce53fe81a4532148d1ba9550a1",
+    "backend/db/migrations/032_topology_recovery_governance.sql": "a3930d17593cab3da1cd42a0bda1ada7b86e4cd374e3e19b7f96049ccb37cd5b",
+    "backend/db/migrations/033_snmp_workflow.sql": "7754af8aac61b3071a0409f6ed3925ff580f8f30a9c2d7ae5e7d361aae7bcccf",
+    "backend/db/migrations/034_snmp_endpoint_observations.sql": "7d4092c909962bf33a3d7a736c87852d659c14926678224ae08f7b53932dfac0",
+    "backend/db/migrations/035_link_claims.sql": "ea60a9a28313af10ba4102c5efe8930c7cab1fbae7b4162586ccc7d63f452377",
+    "backend/db/migrations/036_interface_entities.sql": "817dedb12f8af38a6700baa6067e6a9317f917c13019b71ddd6957484650e935",
+    "backend/db/migrations/037_vlan_entities.sql": "8d5571f7243f24e9b8e6615c4f0261108f9a7914363afa1d8c1436d3ffd22741",
+    "backend/db/migrations/038_osquery_evidence.sql": "2d59f28b5f0df863248f7e480ba13b68deebf466e965b8a285215a18170d19b7",
+    "backend/db/migrations/039_zeek_sensors.sql": "3c1228adf30dbd1b26b2e69c963800dc2d34cf9c36fed650042c4913213b35df",
+    "backend/db/migrations/040_zeek_observations.sql": "88a275e451485919d937e9b69c0c1d8b4f162adba4c6216a33c36a9579999b2e",
+    "backend/db/migrations/041_osquery_agent_transport.sql": "0f6d7a0332ccad46b6b606a04629b24f743f17206ed2f55c209746c8802bed8d",
+    "backend/db/migrations/042_zeek_sensor_transport.sql": "cca926fb1ad1a402e5a83cec14056812dd75880de4a3c16bc0e2299fedb1489b",
+    "backend/db/migrations/043_log_anomaly.sql": "cb79a8d557ff882b61c3ecc3e57f509be75fedba11e10c92fab1327d458b20ac",
+    "backend/db/migrations/044_domain_runtime_isolation.sql": "09b19a331fde1a5c7660f6d467ec78e05dd6543754ba55cd62242e1a915a997d",
+    "backend/db/migrations/045_paging_read_bounds.sql": "7e0a92973f587aa3c3205f608c9d69b03bd3ba999a74b778b0b7c717c5cde450",
+    "backend/db/migrations/046_notification_alert_projection.sql": "582bafc1fb4425ecb49506a13840e12d243d4c0f175e41a05c5585ffd1812c47",
+    "backend/db/migrations/047_log_work_clock_indexes.sql": "0f6fed7ec2cfdf0ebcb3dd9a7a7185024f48cc7bb00424bf01fa4f6d3d46d520",
+    "backend/db/runtime_grants.sql": "c8b722cf394b95d9e1979c0610e943cdd1ed0ba542578de8d1da3bbed90446ef",
+    "backend/go.mod": "6e95121cf0de467bd09447cf9a5de5b825eb769676614bf75e83013f8873e45a",
+    "backend/internal/dbschema/schema.go": "77cb12667eabdcf076c176e01f098d639ca6c408a0a01667ad0adf091367ca03",
+    "backend/internal/discovery/discovery.go": "b871c9bdf476b35c51a4b494482ccd7c7d81e135dd927c0ba81bac5317237d39",
+    "backend/internal/discovery/discovery_test.go": "63b42f0ee367d9050eb6bcfe5ff6102d03ee4ecefabe92595483dcadc16e3c2a",
+    "backend/internal/endpoint/reconcile.go": "c8ea5636deffe19bf7d7025dbcdc47fdd791f275151d0f12aab0cedce6a8f425",
+    "backend/internal/endpoint/reconcile_test.go": "5e009b17ad403796e134af3df30feee8fde769168164a8d0888321c98f845b3a",
+    "backend/internal/neighborcapture/capture.go": "7b8786a50d81ca2dd79c6d7bca75808599f0967b6fd680242390828850e5ce5f",
+    "backend/internal/neighborcapture/capture_linux.go": "a6e298270bcc2a5e523b52206c3cfba6bcc49070bf5d0ec07ca26b381d44a6a4",
+    "backend/internal/neighborcapture/capture_linux_test.go": "43c065cf95a1fb0ab844926f3e21e7a81a5bbcc2a7b208f252efae3684f9093c",
+    "backend/internal/neighborcapture/capture_test.go": "bdb21577dc181dff4cac8ab2a2f5502faa578251ca85f8bb7fa3123e0bc0ceb5",
+    "backend/internal/neighborcapture/capture_unsupported.go": "86fffd4a137c716a8e49175197fb8be18343cb5afc9f3274527b744051af5642",
+    "backend/internal/neighborcapture/capture_unsupported_test.go": "49f4a15c5be685a6e3be1bab753ddd86ff657ae9a55665a81971184d9046e46c",
+    "backend/internal/neighborcapture/kernel.go": "1b8c885b1a489e29e62392c68ad3ff8658a00d98ac7a901931f49767e13c53c3",
+    "backend/internal/neighborcapture/kernel_linux.go": "32e8ba557a03bb2d3457d0a96af0fec2575a3a985e52b7f0618b378cd2885caf",
+    "backend/internal/neighborcapture/kernel_linux_test.go": "dff7874835a4772cf595be991d3ccc6fed4b49db0265d15e1c9ebc8b50566f36",
+    "backend/internal/neighborcapture/kernel_syscall_linux.go": "923acc2d1ff770f48e54b7deb89df83ac8707c968394e74f315c9b27dd4cd66f",
+    "backend/internal/neighborcapture/kernel_syscall_linux_386.go": "63ad5d70ae2984b9298586ea36a12459770400eee35040779f32b9fbe8fcc504",
+    "backend/internal/neighborcapture/kernel_test.go": "5ebecfcdcddf4d0eaa4ff27ef781fc0195e8c53e15ba753c9f7fda9b3930a573",
+    "backend/internal/neighborcapture/parser.go": "71db590185eb266a5a7181a595ea9f3c4bac201d831f3077552073660f590588",
+    "backend/internal/neighborcapture/parser_negative_test.go": "d69b8c9eb03ed34ea0d83df3a97440e503b64cc7116bc9379ac530c3c09bd53b",
+    "backend/internal/neighborcapture/parser_test.go": "7d0bd64175f12be1d0921fdf66826e97131e9fba8d5c67887ceedd646e93c4d7",
+    "backend/internal/neighborcapture/row_identity_test.go": "5bb2c16ffcd967b4120e8b8b53e48959bf948b610da28801a4fbb0b2f4124a1f",
+    "backend/internal/neighbordelivery/config.go": "022b30b80b64057e2771ca030eda845f40e6c942a6e20c2e16a956bd01a87158",
+    "backend/internal/neighbordelivery/config_test.go": "841be00e22607cccfc1d24f07726948853d0f3c321a9ff2b949e600986e37ab2",
+    "backend/internal/neighbordelivery/delivery_test.go": "6a770c1fac4b22c8577f1d72a69c86cc2478d1a4890042d02617c0a2b790c845",
+    "backend/internal/neighbordelivery/spool.go": "a5a679c63c21d5bb16ae0b8735d47e680421fa52c0a636b6d1467f2de34de701",
+    "backend/internal/neighbordelivery/transport.go": "f5038ec139f99eaf33c19bdd787b215e49336de1165d3aa35638865c1911261a",
+    "backend/internal/networkintel/metadata.go": "22e08ec65482e83067420e0dc490c83314b112c5060e84d671695daf0ecd8818",
+    "backend/internal/networkintel/metadata_test.go": "674e27aab72b9af769ef500e355fe0996e7b54f3f9b3900dd48ecae5f84cd1e7",
+    "backend/internal/platform/auth.go": "cd20662c83632455026670fb94ce4cc6badbd594422866aa0e10ce3585ae2fc3",
+    "backend/internal/platform/collectors.go": "07bfb02758f68a9461df24d682b3db4cb2a0612b003269c7d4c2f8dbd9b05086",
+    "backend/internal/platform/discovery.go": "3d7428c13069ec55c37e48bd9ef46a362873549c1febf85fad330acd37d11d93",
+    "backend/internal/platform/events.go": "6781276ce93aba9d5a96faa35d6f39c1eb8bcfd5935959bd0e43fef6f1972d6e",
+    "backend/internal/platform/health.go": "d1edf9b55c65c03e2d84b97ab61bb9b38435593e5c4b8084f065ca87ed298dd2",
+    "backend/internal/platform/interfaceentities.go": "859cb7cf26e69616a1e8109a04b6d3687db9bb68e5f697712517a875bdf9a77a",
+    "backend/internal/platform/inventory.go": "1c1050482367e88d4ae188ec781bbf6eab611eef522bf9676d88c33556c73ba8",
+    "backend/internal/platform/linkgraph.go": "bec3ad27fd9ecbe7f8280beda9667dae386ad41d00c2c8cee1ab2f7d9aee6890",
+    "backend/internal/platform/network_investigation.go": "126cc19a0c1c92da87878ae0a7fd69b015909d5735c4b1485a4c4f952c6b7f1e",
+    "backend/internal/platform/network_metadata.go": "4da42e70e03c223ceae93e4a105e5c5feab29f530814c15036ce34b556fee247",
+    "backend/internal/platform/server.go": "0c77b8082eb0c54c137c3a657105baf5092ee10d7a0335a3c634d7b4f8fd0dfb",
+    "backend/internal/platform/snmp_workflow.go": "c40233fdc4d99876e7bd6389360afc2a2a4b5274e08e775b5e3b8fb3520387f8",
+    "backend/internal/platform/store.go": "b3c14302cec93e265a14e4e689543f7c3d24f219d73d3a82decbecea241566eb",
+    "backend/internal/platform/store_postgres.go": "6ace03747543901b2d8825aefefaefe5978c4ccb38979edf8f88e7e216b3b6a9",
+    "backend/internal/platform/topology_graph.go": "5279f041a290d97bdd9397c6cc3c951c1c7cc8239e013653d9ad0a5a633ae0f5",
+    "backend/internal/platform/topology_history.go": "c9f311006e6e844a77a5548a8de519505402cf724c41a5b33c52dd71bdaa9084",
+    "backend/internal/platform/topology_history_storage.go": "10a18ed3034992059caf79b91849ce36906e9e51034cfb590ad83e05601a305d",
+    "backend/internal/platform/topology_ingest.go": "4a7ce731c59f900c88a02bd0b6132cdd9bf194f5e26fd648b743cc9adf546c04",
+    "backend/internal/platform/topology_profiles.go": "1fd215f0bc5fecf6c53b42e9b3652cb9c0a3a27e3bdfbf5cc30a6601f6c87c8c",
+    "backend/internal/platform/topology_storage.go": "e83f008d03281d4b37cd87b26c5748d1ce28eea1d021d18c53741f291a872c4a",
+    "backend/internal/platform/vlanentities.go": "f8858045048dd0b43fb333525a456ec7b6906dca79e70990e90d73debc778dea",
+    "backend/internal/snmp/agent_test.go": "afe2a13f643a400ef4ae99b9ebd7dba19c10e3b244da60c4031cf53461d18992",
+    "backend/internal/snmp/ber.go": "0a43ccdf516e7325614ec80facbe0062ecf5f5d018e50eb68b91465077ea9a46",
+    "backend/internal/snmp/ber_pdu_test.go": "685096554ab20e77ef8cd963f6d2a7a9925841baec2ff45e4520518c8e9a1ab8",
+    "backend/internal/snmp/client.go": "7296d4d04016dc27b923fff78b6a6bba625a3cd8c2d5d73fd202d495375c6fd3",
+    "backend/internal/snmp/endpoints.go": "9d6942361242d62865a7e898cd4ed5d735addeb698ffa7c9192aff14c2224b45",
+    "backend/internal/snmp/endpoints_test.go": "8d27b6119442292c25584c81440c50fb9561f5f450dcdaedfe03b731fa3333e6",
+    "backend/internal/snmp/lldp.go": "61b5cb357f0bb4157c83b69b5f6e988caf5476cb5d810be29bebdcb7334d3e72",
+    "backend/internal/snmp/message.go": "a1695d1feda5b4c2b7e8991805fd06777303a5ce47f2cc6478c36b17dd735c46",
+    "backend/internal/snmp/pdu.go": "6df1c253d5b14dbe4319b365f689d32d50cd799bdae5e54f41e536d547295f24",
+    "backend/internal/snmp/usm.go": "644ad7e89b187cd274e407dd035ec883c34db89576f4d1dcdead5210caa11615",
+    "backend/internal/snmp/usm_test.go": "75b5c7eeca8a482b5071cc84fddf40d512d7f1c1af2e85ebd7de570e9764d029",
+    "backend/internal/topology/topology.go": "f4b838adbae1878938823694b2bee7ac5d4a6ea6af443e680b4636821b76f93a",
+    "backend/internal/topology/topology_test.go": "3b136ed8de0a7ee0423dc42d0cacd6fa1f7c95c57e465ae63ed4569f953ef80f",
+    "docs/BUILD_STATUS.md": "96d8a5f6e0912973f4e3f05f931608455459dfa4a52d52851cc52cf3548de1d0",
+    "docs/NETWORK_DISCOVERY.md": "79ea1bceef891964bad6d7af76d0335b81be319683d8d11c54b29c06f06d862c",
+    "docs/PRINCIPAL-ENGINEER-SPEC.md": "80b6f5ee88b16a430389100cc5f865b0b4755a96f31573b0cf321290d025d06b",
+    "docs/PROJECT-STATUS.md": "b42fc6f9a3bdbbd43aa06ddcab29151348f1884c9b61c25ebc263948beb84129",
+    "docs/TELEGRAF_COLLECTION.md": "453ee7f0bc80a2045ab001a75fd388c44d1b0a6abbc59f4d21b03a074e328989",
+    "frontend/package.json": "0317ca02fae480aea6cb58cb64aae36e8c21395ecad2842c5453beb0255e2cf8",
+    "frontend/src-svelte/MaturityWorkspace.svelte": "ae1a87687d3ebff1ae1783e828885d3d335c87330bbcd3de5572823acee1dc12",
+    "frontend/src-svelte/OperationsWorkspace.svelte": "55430743cb1b7bb235a2150c6569a429f112518ddfcdb40496c29cdb2ff4df8b",
+    "frontend/src-svelte/TopologyGraph.svelte": "772fbdd1817ddafc77bf7d6d36fa67e7328575194197ecf335d48da1134c0bb2",
+    "frontend/src-svelte/routes.ts": "78f64c285c839f29592ff83f367849230b96fe8e2fda304f72611071eade483f",
+    "scripts/discovery_openapi.py": "3eb00d9fdf91c3b6c7000733fc5f2ccbb119eb73f76fe09ebc7e6a81f0c4fe94",
+    "scripts/snmp_openapi.py": "dfca290d58e5f27953c80c1818deb5fc34d14066ed8b59b288056f8083389012",
+    "task.md": "6b738064662249d38dfbbb9a91e0f21fc6cfea7887dfb495009639cdbc47a378"
+  },
+  "input_specifications": {
+    "/home/maverick/.codex/attachments/335c4551-8ca0-4774-940a-eafb33ac8e53/pasted-text-2.txt": "159f9b2605f5aa727475d72dca04970b1098b9bca3b7aa024b18b62357f5d58f",
+    "/home/maverick/.codex/attachments/335c4551-8ca0-4774-940a-eafb33ac8e53/pasted-text-1.txt": "6b60c91d3415518d9dc0dc1661e4a7ba885028e16d04e6abaf40f4cf961bc1a7"
+  },
+  "toolchains": {
+    "go": "go1.26.10 linux/amd64",
+    "node": "v24.16.0",
+    "baseline_default_go": "go1.25.0",
+    "baseline_default_node": "v22.23.5"
+  },
+  "commands": [
+    {
+      "name": "go-network",
+      "cwd": "backend",
+      "command": [
+        "go",
+        "test",
+        "./internal/discovery",
+        "./internal/snmp",
+        "./internal/topology",
+        "./internal/endpoint",
+        "-count=1",
+        "-json"
+      ],
+      "exit_code": 0,
+      "elapsed_seconds": 1.418,
+      "log_sha256": "836352ef7430ec30edaa8f9aeb94618ca4b4c0d3e2427fc5f9249b3788e937db",
+      "cached_log": ".cache/anie-audit-20261202/go-network.log",
+      "test_events": {
+        "pass": 44
+      },
+      "events": [
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/discovery",
+          "Test": "TestExactTargetBoundsAndNoDNSDestinationResolution"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/discovery",
+          "Test": "TestNativeTCPLoopbackConnectRefuseAndCancel"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/endpoint",
+          "Test": "TestJoinScopesBindingsPerAgentAndKeepsCrossAgentAmbiguity"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/endpoint",
+          "Test": "TestJoinPreservesMultiInterfaceAmbiguityExactly"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/endpoint",
+          "Test": "TestJoinAgesEvidenceAndStaleCannotClaimRecentPresence"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/endpoint",
+          "Test": "TestJoinIdentityPairAndProvenanceSurvive"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/endpoint",
+          "Test": "TestJoinFailsClosedOnInvalidOrDuplicateEvidence"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/endpoint",
+          "Test": "TestJoinIsDeterministicAcrossInputOrder"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/endpoint",
+          "Test": "TestGroupByAggregatesBindingsAcrossInterfacesAndAgents"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/topology",
+          "Test": "TestReconcileTypedReciprocityAndStaleConflicts"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/topology",
+          "Test": "TestReconcileParallelLinksCyclesAndAmbiguity"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/topology",
+          "Test": "TestReconcileParallelLinksBetweenSameAssets"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/topology",
+          "Test": "TestFreshnessPreservesMissingAndZeroTTL"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/topology",
+          "Test": "TestIdentityNeverGuessesPortIndexOrChassis"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/topology",
+          "Test": "TestBatchBoundsAliasesDuplicateRowsAndClocks"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/snmp",
+          "Test": "TestLoopbackV2cWalkAcquiresLLDPIdentities"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/snmp",
+          "Test": "TestLoopbackV3AuthPrivWalk"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/snmp",
+          "Test": "TestLoopbackV3WrongPassphraseRejected"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/snmp",
+          "Test": "TestLoopbackAllowlistRefusal"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/snmp",
+          "Test": "TestLoopbackBudgetAndTruncation"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/snmp",
+          "Test": "TestConfigBounds"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/snmp",
+          "Test": "TestBERIntegerRoundTripMinimal"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/snmp",
+          "Test": "TestBERUintRoundTrip"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/snmp",
+          "Test": "TestBEROIDRoundTrip"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/snmp",
+          "Test": "TestBEROIDStrict"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/snmp",
+          "Test": "TestBERTLVBounds"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/snmp",
+          "Test": "TestPDUWriteRefusal"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/snmp",
+          "Test": "TestPDURoundTrip"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/snmp",
+          "Test": "TestVarbindLimits"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/snmp",
+          "Test": "TestMessageV2cRoundTrip"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/snmp",
+          "Test": "TestDecodeARPValidEntriesBindNetworkAndPhysical"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/snmp",
+          "Test": "TestDecodeARPUnmappedValuesAreNeverCoerced"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/snmp",
+          "Test": "TestDecodeARPRejectsUnexpectedColumnsAndIndexes"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/snmp",
+          "Test": "TestDecodeFDBBindsMacToBridgePort"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/snmp",
+          "Test": "TestDecodeIfNamesBindsInterfaces"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/snmp",
+          "Test": "TestDecodeFdbPortIfIndexBindsBridgePorts"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/snmp",
+          "Test": "TestUSMPassphraseAndLocalization"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/snmp",
+          "Test": "TestUSMAuthTamperRejection"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/snmp",
+          "Test": "TestUSMPrivacyRoundTrip"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/snmp",
+          "Test": "TestFindAuthFieldAndZero"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/snmp",
+          "Test": "TestZeroizeClearsPassphrases"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/discovery",
+          "Test": "TestCancellationBoundsWorkersAndDenialPreventsNetwork"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/discovery",
+          "Test": "TestICMPCapabilityIsExplicit"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/discovery",
+          "Test": "TestExclusionsAndSharedRateLimiterPreventOutboundStarts"
+        }
+      ],
+      "packages": [
+        {
+          "package": "noc.local/platform/internal/endpoint",
+          "outcome": "pass"
+        },
+        {
+          "package": "noc.local/platform/internal/topology",
+          "outcome": "pass"
+        },
+        {
+          "package": "noc.local/platform/internal/snmp",
+          "outcome": "pass"
+        },
+        {
+          "package": "noc.local/platform/internal/discovery",
+          "outcome": "pass"
+        }
+      ]
+    },
+    {
+      "name": "go-platform-network",
+      "cwd": "backend",
+      "command": [
+        "go",
+        "test",
+        "./internal/platform",
+        "-run",
+        "^Test(SNMP|Topology|Discovery|InterfaceEntity|VlanEntity|LinkGraph|BuildLinkGraph)",
+        "-count=1",
+        "-json"
+      ],
+      "exit_code": 0,
+      "elapsed_seconds": 9.997,
+      "log_sha256": "1e4a0f408bb39e0f41c756257b7e92ce3d0942b4d9e1750e67e246d51777660f",
+      "cached_log": ".cache/anie-audit-20261202/go-platform-network.log",
+      "test_events": {
+        "skip": 20,
+        "pass": 30
+      },
+      "events": [
+        {
+          "Action": "skip",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestDiscoveryInstalledNonOwnerPersistenceScopeAndEvidenceFences"
+        },
+        {
+          "Action": "skip",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestDiscoveryDomainRuntimeIsolationLive"
+        },
+        {
+          "Action": "skip",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestDiscoveryDomainRuntimeReadinessLive"
+        },
+        {
+          "Action": "skip",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestDiscoveryDomainRuntimeUpgradeReplayLive/schema043"
+        },
+        {
+          "Action": "skip",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestDiscoveryDomainRuntimeUpgradeReplayLive/schema044"
+        },
+        {
+          "Action": "skip",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestDiscoveryDomainRuntimeUpgradeReplayLive/schema045"
+        },
+        {
+          "Action": "skip",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestDiscoveryDomainRuntimeUpgradeReplayLive/schema046"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestDiscoveryDomainRuntimeUpgradeReplayLive"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestDiscoveryNewServerRoutesRequireAuthenticationAndCurrentSite"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestDiscoveryApprovalRolesScopeExpiryAndRetryContracts"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestDiscoveryRealTCPToReviewedInventoryPreservesSilenceAndOriginalEvidence"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestInterfaceEntityValidationFailsClosed"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestInterfaceEntityConflictsRepresentDisagreements"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestInterfaceEntityWorkflowVersionsRenamesAndRetracts"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestBuildLinkGraphKeepsClaimAndObservedEdgesDistinct"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestLinkGraphWorkflowServesClaimAndObservedAdjacency"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestSNMPWorkflowGovernanceSecretExclusionAndPublication"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestSNMPWorkflowMidRunRevokeSuppressesAdmissionAndTruncationBoundsRows"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestSNMPLoopbackRealEnginePublishesSourcedRows"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestSNMPSecretBoundsRefuseInvalidProvisioning"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestSNMPWorkflowEndpointTablesPublishBindingsWithoutNeighborInvention"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestSNMPWorkflowEndpointCandidatesJoinAgesAndPreserveAmbiguity"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestSNMPEndpointCandidateRoutingKeepsAdoptionContracts"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestSNMPWorkflowEndpointGroupsAggregateBindingsConservatively"
+        },
+        {
+          "Action": "skip",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestTopologyLiveRestrictedHTTPProfilesOriginalsGraphAndCurrentAuthority"
+        },
+        {
+          "Action": "skip",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestTopologyRecoverySQLIdentityHashParity"
+        },
+        {
+          "Action": "skip",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestTopologyRecoverySQLImportPreservesOriginalsAndRetry"
+        },
+        {
+          "Action": "skip",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestTopologyRecoverySQLNegativeCohortsRollback"
+        },
+        {
+          "Action": "skip",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestTopologyRecoverySQLForgedRuntimeGUCAndConcurrentRetry"
+        },
+        {
+          "Action": "skip",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestTopologyRecoverySQLNewAndOlderGovernance/proposed_existing_false"
+        },
+        {
+          "Action": "skip",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestTopologyRecoverySQLNewAndOlderGovernance/approved_existing_false"
+        },
+        {
+          "Action": "skip",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestTopologyRecoverySQLNewAndOlderGovernance/approved_existing_true"
+        },
+        {
+          "Action": "skip",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestTopologyRecoverySQLNewAndOlderGovernance/revoked_existing_false"
+        },
+        {
+          "Action": "skip",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestTopologyRecoverySQLNewAndOlderGovernance/revoked_existing_true"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestTopologyRecoverySQLNewAndOlderGovernance"
+        },
+        {
+          "Action": "skip",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestTopologyRecoverySQLPostMergeFailureRollback"
+        },
+        {
+          "Action": "skip",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestTopologyRecoverySQLMigrationReplay"
+        },
+        {
+          "Action": "skip",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestTopologySchemaLive"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestTopologyAPIExactWireReceiptsPersistentProjectionAndReadBudget"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestTopologyAPIPagesDetectQueryActorRevisionExpiryAndIgnoreAlertStorms"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestTopologyAPIProfileGovernanceCurrentScopeAndGenericProjection"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestTopologyAPICredentialAndEndpointScopeFenceCurrentPages"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestTopologyAPIObserverSiteFilterPreservesAuthorizedReciprocalWitnesses"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestTopologyAPIValidationFailuresAndConcurrentDuplicateAdmission"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestTopologyHistorySnapshotsPageByDescendingPublicationRevision"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestTopologyHistoryComparePagingKeepsChangedRowsOnContinuation"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestTopologyHistoryFiltersHiddenPublicationOriginsBeforeDisclosure"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestVlanEntityValidationFailsClosed"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestVlanEntityConflictsRepresentDisagreements"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestVlanEntityWorkflowVersionsRenamesAndRetracts"
+        }
+      ],
+      "packages": [
+        {
+          "package": "noc.local/platform/internal/platform",
+          "outcome": "pass"
+        }
+      ]
+    },
+    {
+      "name": "svelte-check",
+      "cwd": ".",
+      "command": [
+        "npm",
+        "--prefix",
+        "frontend",
+        "run",
+        "check"
+      ],
+      "exit_code": 1,
+      "elapsed_seconds": 3.471,
+      "log_sha256": "687df69c98e1e3b9367996461ecbb544783f5de273d91bdfaac661bbc5cf6c5d",
+      "cached_log": ".cache/anie-audit-20261202/svelte-check.log",
+      "test_events": {},
+      "events": [],
+      "packages": [],
+      "diagnostic": "\n> aether-atlas-console@0.1.0 check\n> node scripts/check-svelte-runes.mjs && svelte-check --tsconfig ./tsconfig.json\n\nSvelte 5 runes gate: 28 active components, zero compatibility syntax or compiler warnings.\nLoading svelte-check in workspace: /mnt/5fd8cca6-5445-4736-8ab8-89110437bce8/Docx/NOC/frontend\nGetting Svelte diagnostics...\n\n/mnt/5fd8cca6-5445-4736-8ab8-89110437bce8/Docx/NOC/frontend/src-svelte/DashboardsWorkspace.svelte:41:212\nError: Property 'replaceState' does not exist on type '(row: DashboardRecord, reset?: boolean) => Promise<void>'. (ts)\n  onDestroy(() => {alive=false;capabilityRead?.abort();listRead?.abort();detailRead?.abort();historyRead?.abort();writeRead?.abort();});\n  function dashboardUrl(id?:string) {const url=new URL(location.href);url.searchParams.set(\"workspace\",membership.id);if(id)url.searchParams.set(\"dashboard\",id);else url.searchParams.delete(\"dashboard\");history.replaceState({},\"\",url);}\n  function closePreview() {preview=null;dashboardUrl();}\n\n====================================\nsvelte-check found 1 error and 0 warnings in 1 file\n"
+    }
+  ],
+  "public_library_review": {
+    "method": "official GitHub REST repository and latest release endpoints, reviewed 2026-12-02",
+    "repository": "https://github.com/gosnmp/gosnmp",
+    "repository_api": "https://api.github.com/repos/gosnmp/gosnmp",
+    "archived": false,
+    "pushed_at": "2026-12-01T21:33:02Z",
+    "release": "v1.47.0",
+    "release_published_at": "2026-10-23T20:29:58Z",
+    "release_url": "https://github.com/gosnmp/gosnmp/releases/tag/v1.47.0",
+    "release_note_summary": "SNMPv3 authentication bypass and remote panic fixes; engine-discovery REPORT engine-ID validation.",
+    "security_advisory": "https://github.com/gosnmp/gosnmp/security/advisories/GHSA-w96x-5v55-24xx",
+    "license_api_spdx_id": "NOASSERTION",
+    "decision": "No dependency selected or changed. Review actual pinned license and read-only adapter/compatibility before adoption."
+  },
+  "limitations": [
+    "No application code, API contract, migration, runtime or dependency changed for Phase 1.",
+    "Test event counts include subtests and skips; not all are independent top-level cases.",
+    "20 installed SQL/recovery test events skipped: these prerequisites are not established by this run.",
+    "No races, full suite, browsers, installed SQL/device/worker, capacity or production checks executed.",
+    "Source hashes identify inspected files; not a complete compiled dependency manifest.",
+    "Concurrent source/task work preserved."
+  ],
+  "frontend_follow_up": {
+    "command": [
+      "npm",
+      "--prefix",
+      "frontend",
+      "run",
+      "check"
+    ],
+    "reason": "Concurrent dashboard source changed after failed baseline; this recheck applies to the corrected input, not a repetition on unchanged source.",
+    "exit_code": 0,
+    "elapsed_seconds": 3.32,
+    "dashboard_sha256": "fd7bdaef7f5b07dd9d888a327cf9edf46ba5eda2347ae62f3579d93bdb822bcc",
+    "dashboard_unchanged_during_check": true,
+    "log_sha256": "be2f30c0acb8a7310b133deb050f7f9e24475d49543f7f892b5557a4b0689086",
+    "diagnostic": "\n> aether-atlas-console@0.1.0 check\n> node scripts/check-svelte-runes.mjs && svelte-check --tsconfig ./tsconfig.json\n\nSvelte 5 runes gate: 28 active components, zero compatibility syntax or compiler warnings.\nLoading svelte-check in workspace: /mnt/5fd8cca6-5445-4736-8ab8-89110437bce8/Docx/NOC/frontend\nGetting Svelte diagnostics...\n\nsvelte-check found 0 errors and 0 warnings\n"
+  },
+  "supplemental_sources": {
+    "backend/internal/platform/linkmap.go": "aa5fc2576ff5bd3f50895196805b2e6828e058c6dfded65d38c987908353d501"
+  },
+  "missing_sources_note": "The original manifest guessed linkclaims.go; subsequent exact file search found and inspected linkmap.go, pinned under supplemental_sources. No implementation change."
+}

@@ -1,5 +1,20 @@
 # AETHER ATLAS — project task status
 
+## UI-015 — Phase 3 Dashboard Directory and Saved Dashboards — 2 December 2026
+
+| Field | Current outcome |
+| --- | --- |
+| Implementation | `IMPLEMENTED` for the bounded `dashboards` and `custom_dashboards` frontend batch. The full Phase 3/full directive remains `IN_PROGRESS`. |
+| Verification | `PARTIAL` overall; frontend/compiler/unit/build and fixture-browser/visual scope `PASSED`: zero Svelte diagnostics, 79 unit cases, production build and31 focused Chromium cases with zero skips/failures. A selected Go dashboard contract test could not execute because package compilation stopped at a concurrent Sentinel test error (`sentinel_live_test.go:359`, undefined `sentinelVMWriteBoundary`). |
+| Qualification | `UNQUALIFIED` for installed identity/RLS/store persistence and production dashboard operation; fixture browser evidence does not certify them. |
+| Blocker | `NONE` for the frontend batch. Backend package compilation currently blocks selected Go contract execution; no unrelated Sentinel source was changed. |
+| Evidence | [Plan](docs/plans/AETHER-ATLAS-PHASE3-DASHBOARDS.md), [verification report](docs/AETHER_ATLAS_VERIFICATION_REPORT.md#phase-3-dashboard-directory-and-saved-dashboards), [31-case Chromium results/captures](artifacts/verification/saved-dashboards-20261202/). Source: `frontend/src-svelte/DashboardsWorkspace.svelte`, `DashboardEditor.svelte`, `DashboardPreview.svelte`, `dashboards.ts`; backend contract inspected in `backend/internal/platform/dashboards.go` and `shared_views.go`; OpenAPI paths in `api/openapi.json`. |
+| Next action | Continue Phase 3 with server-paged, filterable alert triage on the existing bounded queue contract, then incident/response workflow depth. Rerun selected Go dashboard contracts after the concurrent test-package compile repair. |
+
+No backend/API/schema/storage/dependency or operating-service change was made in this batch. A Svelte shadowing/parser issue in dashboard URL updates was reproduced and corrected to use the browser History API explicitly and a build-compatible default parameter; final compiler/build/browser evidence is after that correction. Existing worktree changes remain preserved.
+
+## DB-AUD-008 — dependency cancellation and authority review — 2 December 2026
+
 ## DB-AUD-008 — dependency cancellation and authority review — 2 December 2026
 
 | Field | Current outcome |
@@ -3954,3 +3969,79 @@ work on synchronized `master`; local documentation remains uncommitted.
 - Next action: source-qualified historical review and independent activation of
   eligible rules; full explorer parity and replacement acceptance stay within
   the separately authorized migration work.
+
+## NET-ANIE-001 — Network Intelligence Engine — 2 December 2026
+
+- Scope: the complete user-supplied eight-phase ANIE specification and technology
+  recommendations. Existing assets/interfaces/VLANs/discovery/SNMP/topology and
+  Telegraf remain authoritative; no duplicate service/store/graph API. Single
+  engineer, no delegation. Production and live-device operations not performed.
+- Implementation: `IN_PROGRESS` overall. Phase 1 repository audit `IMPLEMENTED`;
+  phases 2–8 remain open, including all device/interface/physical/logical/routing/
+  telemetry/change/dependency/scheduling/worker and active Svelte requirements.
+- Verification: `PARTIAL` overall. Audit baseline: 44 network-package plus30
+  platform test/subtest pass events,20 installed SQL/recovery skips,0 Go failures.
+  Initial Svelte check FAILED on pre-existing dashboard history shadowing;
+  concurrent correction independently rechecked PASSED/0 errors/0 warnings. No
+  race/full-suite/browser/non-owner SQL/vendor/capacity or production acceptance.
+- Qualification: `UNQUALIFIED` for ANIE; audit documentation `NOT_APPLICABLE`.
+- Blocker: `NONE` for safe implementation. Actual estate/device/production
+  qualification will require its specific approved environment and targets.
+- Evidence: [repository audit](docs/reports/NETWORK_ENGINE_AUDIT.md),
+  [full phased plan and acceptance](docs/plans/NETWORK-INTELLIGENCE-ENGINE.md),
+  [source hashes, commands, named skips and retained failure/follow-up](docs/reports/evidence/anie-audit-20261202.json).
+  Concurrent HEAD2b4dc3f→dfc83e8 retained identical audited inputs; unrelated
+  source/records preserved. No product code/schema/API/dependency change in Phase1.
+- Next executable action: Phase2 controlled SNMP regressions and fixes for the
+  whole-run deadline, current authority before outbound requests and exact
+  target→observer attribution. Then continue the complete foundation/remaining
+  phases; this first correction does not complete or narrow the full objective.
+
+## LOG-SEARCH-001 — analytics window parameter rejection — 2 December 2026
+
+- Implementation: `IMPLEMENTED` — the active Log Intelligence dashboard sends
+  `window=24h` to volume/source analytics. Analytics now accepts bounded
+  relative windows (`15m`, `1h`, `6h`, `24h`, `7d`, `31d`) through an
+  endpoint-specific parser while retaining shared unknown/repeated parameter
+  validation. Search/export/pattern endpoints keep their documented contract.
+- Verification: `PASSED` — focused platform regression confirms the dashboard
+  `24h` request becomes a 24-hour backend range; duplicate, unsupported, mixed
+  and unknown fields return400; event search rejects the analytics-only field.
+- Qualification: `UNQUALIFIED` for installed stores and production.
+- Blocker: `NONE`; next action is normal release verification for the active
+  console/backend pair.
+- Evidence: `backend/internal/platform/logs_analytics.go`,
+  `backend/internal/platform/logs_analytics_test.go`,
+  `docs/log-intelligence/SEARCH.md`; Go1.26.10 focused test passed. No
+  migration, service operation or production change.
+
+### NET-ANIE-001 Phase2 increment — bounded SNMP execution — 2 December 2026
+
+- Implementation: `IMPLEMENTED` for whole-collection deadline propagation,
+  cancellation-interrupted UDP reads, current authority before every datagram
+  (including v3 discovery/retries), and rejecting unbound multi-target LLDP
+  acquisition. Historical plans stay readable; endpoint-only multi-agent
+  behavior remains. Full Phase2 and ANIE stay `IN_PROGRESS`.
+- Verification: scoped `PASSED` with declared installed skips. Before correction,
+  all3 new regressions FAILED:1s budget took1.804336477s/eight datagrams; revocation
+  after first datagram still allowed eight; multi-target LLDP proposals/historical
+  new runs were accepted. Final race scope:51 network-package+36 platform pass
+  events,20 named installed SQL/recovery skips,0 failures. Scoped vet and backend
+  build pass. Checked source identities unchanged. Earlier frontend baseline
+  failure and concurrent-source follow-up remain separately retained.
+- Qualification: `UNQUALIFIED`; controlled loopback/scripted v2/v3 agents and
+  memory-backed API authority do not qualify non-owner SQL, real vendors,
+  sustained polling, worker/scheduler recovery, estate or production.
+- Blocker: `NONE` for continued implementation. No migration/dependency/new
+  endpoint/service/device write/credential change/production operation.
+- Evidence: [ADR-059](docs/decisions/NETWORK_DISCOVERY_EXECUTION_FENCES.md),
+  [executed correction and compatibility](docs/reports/NETWORK_DISCOVERY_EXECUTION_FENCES.md),
+  [commands, failures, source hashes and named skips](docs/reports/evidence/anie-execution-20261202.json).
+  Existing OpenAPI helper regenerated only3 SnmpConfig description locations;
+  current discovery guide now accurately identifies Svelte/API-only controls.
+- Next executable action: inspect pinned SNMP library/license/security and v3
+  engine-discovery validation; choose the single read-only transport extension
+  and credential workspace/site/target plus stable asset/interface bindings.
+  Continue durable jobs/schedules, system/interface acquisition and every later
+  phase of the complete plan. The one-observer guard is temporary protection,
+  not completion of multi-device identity or the foundation.

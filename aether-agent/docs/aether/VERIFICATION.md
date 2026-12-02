@@ -16,7 +16,7 @@ license, module path and every imported file are preserved.
 
 New command surface: `version`, `collectors list`, `validate`, `run`, `status`,
 `help`. It is a developer foundation, not an enrolled fleet member or installer.
-Enrollment, remote policy/config/rollback, secure central transport, agent-side
+Enrollment, remote policy/config/rollback, production-qualified central transport, agent-side
 approved discovery/topology/inventory and signed upgrades/packaging remain open.
 Non-Linux private-state execution deliberately fails until platform support is
 implemented; Windows compilation alone will not qualify service/ACL behavior.
@@ -159,13 +159,12 @@ reimplemented. Final normal/race/core/native-process checks include this fix.
   linter execution is NOT_RUN; no linter configuration was weakened.
 - Public commit content is identified, but standalone fork Git ancestry/remote,
   signed release/tag verification and actual distribution publication remain.
-- Existing HTTP output follows default redirects, accepts any2xx, can drop
-  configured nonretryable failures and reads successful bodies without a byte
-  cap. Current NOC metric ingress acknowledges with exactly204 after its final
-  transaction. [Stage4 finding](TELEMETRY_CONTRACT.md#stage4-security-finding-from-inspected-code)
-  defines the next secure adapter/hook work; no alternate wire protocol or new
-  database is justified. Do not commission generic HTTP behavior as completed
-  Aether managed delivery.
+- The generic upstream HTTP output follows its existing redirect/any2xx/drop
+  policy. The separate Aether metric output enforces the narrower current
+  ingress acknowledgement contract, but has no actual NOC/VictoriaMetrics or
+  durable-WAL outage/restart qualification. [Stage4 component status](TELEMETRY_CONTRACT.md#stage4-metric-output-component)
+  documents the boundary; no alternate wire protocol or new database is
+  justified.
 - Native WAL is reusable but experimental/unbounded; full disk can lose/corrupt
   data. Existing storage/repair/host fencing must be adapted and proven with this
   exact runtime, rather than automatically bypassed or deleting queued originals.
@@ -179,14 +178,14 @@ reimplemented. Final normal/race/core/native-process checks include this fix.
   secret-redaction and a universal shutdown bound are not proven. Local native
   command has no automatic runtime restart or remote administration listener.
 
-Next executable action remains within the authorized goal: implement Stage4 exact
-existing-protocol
-authenticated delivery with redirect/proxy/ack/response limits, measured ack
-clock, backpressure/jitter and actual disposable TLS/backend/WAL outage/restart
-tests before network-intelligence and central-management adapters. Finish the
-whole-module/OS compatibility and installed gates as separately recorded work. Preserve the
-full scope and current source/evidence; no further user approval is needed for
-ordinary safe development. Production activation remains separately authorized.
+Next executable action remains within the authorized goal: qualify Stage4 against
+a disposable instance of the actual backend contract, then exercise native
+Telegraf WAL outage/restart and ambiguous replay under the existing host/disk
+guard. Continue to network intelligence and central management after that gate.
+Finish whole-module/OS compatibility and installed gates as separately recorded
+work. Preserve the full scope and current source/evidence; no further user
+approval is needed for ordinary safe development. Production activation remains
+separately authorized.
 
 
 ## Final documentation and source checks
@@ -199,3 +198,46 @@ scoped Git whitespace checks and final artifact identity are checked in
 new source/design/evidence, the precise parent-record contributions and local
 ignored build artifacts. No generated catalogue or unrelated application file
 was edited by this increment.
+
+## Stage4 component follow-through — 2 December 2026
+
+Source review found that the current tree already contains an Aether-only metric
+output in `internal/aether/transport`: it uses the current Telegraf JSON ingress,
+requires authenticated verified TLS, disables redirects and proxy forwarding,
+bounds serialized requests/responses and HTTP time, accepts only empty204, and
+returns delivery errors for Telegraf's existing queue/WAL retry. Component tests
+exercise exact JSON timestamps/204, redirect refusal, refused and wrong-success
+responses, bounded bodies, retry/backoff/recovery, invalid metrics, untrusted CA
+and request timeout. This supersedes the earlier description that this adapter
+was still to be implemented; it does not establish backend/WAL/production
+qualification.
+
+One lifecycle gap was fixed: `supervisor.Run` now reads a prior schema1 health
+record after acquiring the runtime lease, validates that it belongs to the same
+persistent producer UUID, and carries the last confirmed export timestamp into
+the new process health record. Missing first-run health remains valid. Malformed
+or foreign health evidence is preserved and startup fails closed. A regression
+runs two actual supervisor lifecycles against the same private store and proves
+the acknowledged timestamp survives a restart with no new acknowledgement.
+
+Verification after this change:
+
+| Command / scope | Result |
+| --- | --- |
+| `go test -p 2 -count=1 ./internal/aether/supervisor ./internal/aether/telegraf` using Go1.27.0, local writable `GOCACHE`/`TMPDIR` | PASS; both packages |
+| `go test -p 1 -count=1 ./models -run 'TestDiskBufferNonEmptyCloseKeepsMetrics|TestDiskBufferTrackingOnOutputOutage'` | PASS; existing Telegraf WAL close/reopen and output-outage tracking cases; does not prove Aether runtime-level restart/replay |
+| `go test -p 1 -timeout=60s -count=1 ./internal/aether/transport` outside the sandbox for local TLS binding | PASS; package completed in1.598s |
+| `go test -race -p 1 -count=1 ./internal/aether/supervisor` | PASS |
+| `go vet -p 2 ./internal/aether/supervisor ./internal/aether/transport ./internal/aether/telegraf` | PASS |
+| `go test -p 2 -tags 'custom inputs.file outputs.file parsers.influx serializers.influx' -count=1 ./cmd/aether-agent` | PASS; command package |
+| Restricted-plugin `go build` plus `aether-agent-stage4 collectors list` | PASS; registry reports outputs `aether` and `file`, input `file`; this does not verify the full plugin registry |
+| Combined CLI/supervisor/transport/runtime test attempt | FAILED as a whole: loopback binding was blocked in sandbox and all-plugin CLI compilation exhausted `/tmp`; the isolated loopback-enabled transport rerun passed. CLI package was not re-run. |
+| Initial loopback-enabled transport attempt | FAILED after60s because the timeout fixture waited only for `Request.Context`, which the server did not observe while the handler performed no I/O. The fixture now exits after a bounded1.5s; the final transport suite passes. |
+
+The Aether output's per-process attempts, failure counts, status and backoff
+remain in memory. Only the last confirmed export time is retained in lifecycle
+health. No operator-exported production configuration, real NOC/VictoriaMetrics
+path, mTLS enrollment, Telegraf disk-WAL outage/restart replay, full-disk or
+ambiguous-replay behavior was exercised. The next Stage4 acceptance is a
+disposable actual-backend contract run plus native WAL outage/restart under the
+existing host/disk guard; Stage5 discovery remains after that gate.

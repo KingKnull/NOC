@@ -115,3 +115,19 @@ builds are not substitutes for the final default Linux binary.
 | --- | --- | --- |
 | `build/aether/aether-agent` | Final default Linux binary; full compiled registries | `df4c4febbd0d55edee582c560654c4f5442e6a0b070238c99b928c4c49a16fdc` |
 | `build/aether/aether-agent-fixture` | Retained historical restricted-plugin fixture binary | `74264f6c4d4bdbaa40bc84a9d7ab9649eee5d858fb2411dfca7e26f24ade97a4` |
+| `build/aether/aether-agent-stage4` | Current restricted-plugin CLI registry check; not a release artifact | `cbdc4c2622bdefd62815f51ec1110a77ef0aa178dd19ac223ea36babe0294ff3` |
+
+## Stage4 follow-through in the current session
+
+The following files were changed after the original AGENT-FORK-001 file
+inventory above. Existing `internal/aether/transport` source was inspected and
+tested; it was not modified in this follow-through.
+
+| File | Change |
+| --- | --- |
+| `internal/aether/supervisor/supervisor.go` | Preserve and validate the prior producer-bound last confirmed export time across process restart |
+| `internal/aether/supervisor/supervisor_test.go` | Add two-lifecycle restart regression for retained acknowledgement time |
+| `internal/aether/transport/output_test.go` | Bound timeout-test server handler duration so fixture cleanup is deterministic |
+| `docs/aether/TELEMETRY_CONTRACT.md` | Replace stale planned-transport finding with current component implementation and qualification limits |
+| `docs/aether/VERIFICATION.md` | Record Stage4 source review, change, exact tests and remaining integration gate |
+| `docs/aether/CHANGED_FILES.md` | Record this follow-through |

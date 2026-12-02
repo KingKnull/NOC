@@ -54,6 +54,13 @@ The separately authorized `/events/{id}/original` endpoint retrieves the encrypt
 
 The analytics backend computes total events, average events per second over the selected window, critical/warning events, top sources, hosts, severities, categories, applications, source/destination IPs, and a volume timeline from stored events. Each group counts unique event IDs so retry duplicates do not inflate rates or thresholds. Top lists contain up to 20 entries and are intentionally top lists rather than a complete inventory.
 
+Analytics endpoints also accept one relative `window`: `15m`, `1h`, `6h`,
+`24h`, `7d`, or `31d`. The window ends at the request's `to` boundary (current
+UTC time by default) and cannot be combined with `from`. Explicit `from`/`to`
+boundaries remain available for repeatable requests. This parameter is
+analytics-only; event search continues to reject it. Unknown and repeated
+parameters are rejected independently by each endpoint.
+
 Volume buckets are UTC time buckets. The analytics backend accepts bucket durations from one minute through one day and at most 500 intervals; the current operator handler selects one minute. Large windows that exceed that handler's bucket budget fail visibly rather than returning a sampled timeline. Empty buckets have no stored events; the console may render them as zero within a successfully completed covered window. An unavailable backend never becomes an empty successful chart.
 
 Collector/source counters and storage health are separate operational metadata, not log-event-derived totals. The API marks bounded source enumeration incomplete when its source budget is exceeded.

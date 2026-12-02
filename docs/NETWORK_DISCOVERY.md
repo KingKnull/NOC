@@ -4,12 +4,21 @@ This native Go slice performs finite, independently approved central address
 probes and feeds the existing inventory review workflow. It uses actual TCP
 connections, optional IPv4 ICMP echoes and optional reverse DNS. It does not
 identify device hardware, establish health, infer absence or qualify monitoring
-coverage. NET-001 remains partial; SNMP, LLDP/CDP, ARP/MAC and vendor discovery,
-topology/link history and installed estate acceptance remain outstanding.
+coverage. NET-001 remains partial. Separate governed SNMP/neighbor/ARP-FDB and
+source-history implementations exist; their current limits and the remaining
+ANIE work are described in the [network-engine audit](reports/NETWORK_ENGINE_AUDIT.md).
+Complete device/interface/vendor discovery and installed estate acceptance
+remain outstanding.
 
-The operator console exposes discovery under Integrations/connectors. Existing
-assets are adopted through inventory review; discovery does not silently create
-or reconfigure assets. The actual frontend remains React/TypeScript.
+Existing assets are adopted through inventory review; discovery does not
+silently create or reconfigure assets. The active console is Svelte5/TypeScript;
+its collector/candidate views do not currently expose the older discovery/SNMP
+plan forms. The approved workflow below is implemented through the API. Active
+Svelte controls remain in the [ANIE plan](plans/NETWORK-INTELLIGENCE-ENGINE.md).
+
+For the separate existing SNMP path, the [2 December execution correction](reports/NETWORK_DISCOVERY_EXECUTION_FENCES.md)
+documents one run-wide budget, per-datagram authority checks and the current
+single-observer LLDP constraint. These do not change address-probe semantics.
 
 ## Immutable approved scope
 
@@ -147,23 +156,21 @@ command. A missing opt-in skips the test and is not installed verification.
 This test does not certify OIDC/real identity-provider behavior, production
 network permissions, SNMP/topology, HA or supported-estate acceptance.
 
-From the repository root, the direct SSR regression invocation runs the four
-discovery cases and avoids this environment's Node test-runner file-only
-reporting:
+For the active Svelte console, run the current type/runes check from the
+repository root:
 
 ```sh
-node frontend/tests/discovery.test.mjs
 npm --prefix frontend run check
-node scripts/smoke-discovery-browser.mjs
 ```
 
-The console validates workspace/plan/connector/hash/address/protocol/clock
-bindings, duplicates, completed target/probe counts, truthful positive totals,
-DNS state and escaped observed names. These are component/type checks; a
-production API-backed browser/operator acceptance run is still required.
-The browser runner mounts the actual component against labeled offline fetch
-fixtures and checks form submission, independent approval controls, request
-serialization, cancellation/stale state, duplicate-action protection and
-responsive evidence. It does not run a real scan or qualify production identity.
-`scripts/discovery_openapi.py` supplies implemented schemas/routes to the existing
-OpenAPI generator; planned topology/SNMP endpoints are excluded.
+The archived React discovery/approval component and former SSR/browser checks
+do not qualify the active console. Dedicated Svelte discovery/SNMP controls and
+their API-backed browser acceptance remain open in the ANIE plan. Do not claim
+that the current collector/candidate tables implement those forms. The
+[ANIE audit](reports/NETWORK_ENGINE_AUDIT.md) retains the actual frontend check
+failure, concurrent correction and changed-source follow-up result.
+
+`scripts/discovery_openapi.py` supplies address-discovery schemas/routes to the
+existing OpenAPI generator; separate topology and SNMP modules extend that same
+contract. For the current remote SNMP execution regressions, actual commands and
+limits, see the [execution report](reports/NETWORK_DISCOVERY_EXECUTION_FENCES.md).

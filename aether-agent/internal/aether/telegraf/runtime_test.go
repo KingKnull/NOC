@@ -2,10 +2,17 @@ package telegraf
 
 import (
 	"context"
+	"encoding/json"
+	"encoding/pem"
 	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -13,6 +20,7 @@ import (
 	_ "github.com/influxdata/telegraf/plugins/inputs/file"
 	_ "github.com/influxdata/telegraf/plugins/outputs/file"
 	_ "github.com/influxdata/telegraf/plugins/parsers/influx"
+	_ "github.com/influxdata/telegraf/plugins/processors/override"
 	_ "github.com/influxdata/telegraf/plugins/serializers/influx"
 )
 
@@ -163,5 +171,164 @@ func TestHealthSnapshotPreservesNativeTimingWindows(t *testing.T) {
 	latest := runner.Stats()
 	if latest.Inputs[0].DurationNS == nil || *latest.Inputs[0].DurationNS != 30 || latest.Outputs[0].DurationNS == nil || *latest.Outputs[0].DurationNS != 300 {
 		t.Fatalf("health did not retain the measured last durations: %+v", latest)
+	}
+}
+
+func TestAetherWALReplaysQueuedMetricAfterRuntimeRestart(t *testing.T) {
+	dir := t.TempDir()
+	input := filepath.Join(dir, "metric.influx")
+	buffer := filepath.Join(dir, "wal")
+	caPath := filepath.Join(dir, "noc-ca.pem")
+	const timestamp = int64(1700000000123456789)
+	const token = "fixture-bearer-credential-not-production"
+	const path = "/api/v1/ingest/11111111-1111-4111-8111-111111111111/telegraf"
+	if err := os.WriteFile(input, []byte(fmt.Sprintf("aether_fixture value=42i %d\n", timestamp)), 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	var available atomic.Bool
+	var accepted atomic.Int32
+	var receivedMu sync.Mutex
+	var received [][]int64
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost || r.URL.Path != path || r.Header.Get("Authorization") != "Bearer "+token {
+			http.Error(w, "fixture request did not match the NOC contract", http.StatusBadRequest)
+			return
+		}
+		body, err := io.ReadAll(io.LimitReader(r.Body, 256*1024+1))
+		if err != nil || len(body) > 256*1024 {
+			http.Error(w, "invalid fixture body", http.StatusBadRequest)
+			return
+		}
+		var batch struct {
+			Metrics []struct {
+				Timestamp int64 `json:"timestamp"`
+			} `json:"metrics"`
+		}
+		if err := json.Unmarshal(body, &batch); err != nil {
+			http.Error(w, "invalid fixture JSON", http.StatusBadRequest)
+			return
+		}
+		times := make([]int64, 0, len(batch.Metrics))
+		for _, metric := range batch.Metrics {
+			times = append(times, metric.Timestamp)
+		}
+		receivedMu.Lock()
+		received = append(received, times)
+		receivedMu.Unlock()
+		if !available.Load() {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+		accepted.Add(1)
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer server.Close()
+	if err := os.WriteFile(caPath, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: server.Certificate().Raw}), 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	configData := []byte(fmt.Sprintf(`[agent]
+ interval = "200ms"
+ precision = "1ns"
+ flush_interval = "20ms"
+ round_interval = false
+ metric_batch_size = 10
+ buffer_strategy = "disk_write_through"
+ buffer_directory = %q
+ buffer_disk_sync = true
+
+[[inputs.file]]
+ files = [%q]
+ data_format = "influx"
+
+[[processors.override]]
+ [processors.override.tags]
+  noc_config_revision = "%s"
+
+[[outputs.aether]]
+ url = %q
+ token = %q
+ tls_ca = %q
+ timeout = "1s"
+ compression = "identity"
+`, buffer, input, strings.Repeat("a", 64), server.URL+path, token, caPath))
+	if err := Validate(configData); err != nil {
+		t.Fatal(err)
+	}
+
+	start := func() (*Runtime, context.CancelFunc, <-chan error) {
+		t.Helper()
+		runner, err := New(configData)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ctx, cancel := context.WithCancel(context.Background())
+		done := make(chan error, 1)
+		go func() { done <- runner.Run(ctx) }()
+		return runner, cancel, done
+	}
+	stop := func(cancel context.CancelFunc, done <-chan error) {
+		t.Helper()
+		cancel()
+		select {
+		case err := <-done:
+			if err != nil {
+				t.Fatal(err)
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatal("Telegraf runtime did not stop")
+		}
+	}
+	await := func(condition func() bool, message string) {
+		t.Helper()
+		deadline := time.NewTimer(5 * time.Second)
+		defer deadline.Stop()
+		ticker := time.NewTicker(10 * time.Millisecond)
+		defer ticker.Stop()
+		for {
+			if condition() {
+				return
+			}
+			select {
+			case <-deadline.C:
+				t.Fatal(message)
+			case <-ticker.C:
+			}
+		}
+	}
+
+	first, cancelFirst, doneFirst := start()
+	await(func() bool {
+		stats := first.Stats()
+		return len(stats.Outputs) == 1 && stats.Outputs[0].QueuedMetrics > 0 && stats.Outputs[0].WireAttempts > 0
+	}, "first runtime did not retain a metric after the backend refusal")
+	if first.Stats().Outputs[0].LastAcknowledgedAt != nil {
+		t.Fatal("503 response was reported as an acknowledgement")
+	}
+	if err := os.WriteFile(input, nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	stop(cancelFirst, doneFirst)
+
+	receivedMu.Lock()
+	if len(received) == 0 || len(received[0]) == 0 || received[0][0] != timestamp {
+		receivedMu.Unlock()
+		t.Fatalf("outage request did not contain the expected original timestamp: %v", received)
+	}
+	receivedMu.Unlock()
+	available.Store(true)
+
+	second, cancelSecond, doneSecond := start()
+	await(func() bool {
+		stats := second.Stats()
+		return len(stats.Outputs) == 1 && stats.Outputs[0].QueuedMetrics == 0 && stats.Outputs[0].LastAcknowledgedAt != nil
+	}, "restarted runtime did not replay and acknowledge the WAL metric")
+	stop(cancelSecond, doneSecond)
+
+	receivedMu.Lock()
+	defer receivedMu.Unlock()
+	if len(received) < 2 || len(received[len(received)-1]) != 1 || received[len(received)-1][0] != timestamp || accepted.Load() == 0 {
+		t.Fatalf("restart did not replay the original metric exactly as queued: requests=%v accepted=%d", received, accepted.Load())
 	}
 }

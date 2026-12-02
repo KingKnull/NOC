@@ -23,17 +23,18 @@ def add_snmp_api(contract):
             "schema_version": {"const": 1},
             "tables": {**array({"enum": ["lldp", "arp", "fdb"]}, 3, 1), "uniqueItems": True,
                        "description": "Immutable fact families for the plan; absent means single-table lldp. Proposals state the set explicitly."},
-            "targets": {**array(text(64), 4, 1), "uniqueItems": True},
+            "targets": {**array(text(64), 4, 1), "uniqueItems": True,
+                        "description": "Literal IP:port endpoints with explicit ports. New proposals and new runs containing LLDP require exactly one target for the approved observer; historical multi-target records remain readable. Endpoint-only ARP/FDB plans retain up to four targets."},
             "credential_ref": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,31}$"},
             "connector_id": uuid,
             "profile_hash": digest,
             "timeout_ms": integer(100, 5000),
             "retries": integer(0, 1),
-            "budget_seconds": integer(1, 60),
+            "budget_seconds": {**integer(1, 60), "description": "One wall deadline for the entire collection across all agents, families, walks, current-authority checks and retries. Per-request and per-walk limits cannot extend it."},
             "max_rows": integer(1, 100),
             "max_response_bytes": integer(512, 65535),
         }),
-        "description": "Read-only LLDP neighbor collection. Targets are literal IP:port endpoints (port optional, default 161); hostnames, zones, IPv4-mapped IPv6, unspecified, multicast and duplicates are rejected. The credential_ref names an operator-provisioned NOC_SNMP_CREDENTIALS profile; secret material is never accepted here. connector_id/profile_hash pin the governed topology destination whose LocalChassis identifies the observer. One response budget per agent: at most max_rows contract-valid rows overall and max_response_bytes per response; the retained result states rows_expected/rows_acquired/rows_published and an explicit truncation_reason when cut. Only GET/GETNEXT/GETBULK are issued; SET/write PDUs are refused in both directions.",
+        "description": "Read-only LLDP/ARP/FDB collection. Targets are literal IP:port endpoints with required explicit ports; hostnames, zones, IPv4-mapped IPv6, unspecified, multicast and duplicates are rejected. LLDP proposals/runs require one target per approved observer until separate per-target observer bindings exist; historical multi-target plans remain readable but new neighbor runs return snmp_observer_binding_required before creating a run. Endpoint-only plans retain up to four agents. The credential_ref names an operator-provisioned NOC_SNMP_CREDENTIALS profile; secret material is never accepted here. connector_id/profile_hash pin the governed topology destination whose LocalChassis identifies the observer. One collection deadline spans all agents/families/walks and retries; current plan/run authority is checked before every datagram, including v3 discovery/retries, and again before publication. Cancellation interrupts active reads. max_rows bounds retained contract-valid rows overall and max_response_bytes bounds each response; the retained result states rows_expected/rows_acquired/rows_published and explicit truncation when cut. Only GET/GETNEXT/GETBULK are issued; SET/write PDUs are refused in both directions.",
     }
     schemas["SnmpProposal"] = obj({"name": text(128), "site": text(128), "reason": text(512), "validity_minutes": integer(1, 1440), "config": ref("SnmpConfig")})
     schemas["SnmpReason"] = obj({"reason": text(512)})

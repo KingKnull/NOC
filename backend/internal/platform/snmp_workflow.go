@@ -32,6 +32,7 @@ const snmpCredentialLimit = 16
 
 var errSNMPInput = errors.New("invalid bounded SNMP plan")
 var errSNMPBudget = errors.New("snmp retained-record budget exceeded")
+var errSNMPObserverBinding = errors.New("snmp neighbor targets require distinct observer bindings")
 
 var snmpRefPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,31}$`)
 
@@ -211,6 +212,18 @@ func (c snmpPlanConfig) tables() []string {
 	return c.Tables
 }
 
+// A profile identifies one observer, not an arbitrary set of devices. Keep
+// legacy configs readable while refusing new ambiguous neighbor acquisition.
+// Endpoint-only plans retain their separately namespaced multi-agent evidence.
+func (c snmpPlanConfig) observerBinding() error {
+	for _, table := range c.tables() {
+		if table == "lldp" && len(c.Targets) != 1 {
+			return errSNMPObserverBinding
+		}
+	}
+	return nil
+}
+
 var digestRe = regexp.MustCompile(`^[a-f0-9]{64}$`)
 
 func snmpConfig(row Object) (snmpPlanConfig, error) {
@@ -228,7 +241,9 @@ func snmpConfig(row Object) (snmpPlanConfig, error) {
 }
 
 func snmpFailure(w http.ResponseWriter, err error) {
-	if errors.Is(err, errSNMPInput) {
+	if errors.Is(err, errSNMPObserverBinding) {
+		problem(w, 400, "snmp_observer_binding_required", "An LLDP plan must have exactly one agent for its approved observer. Use separate plans for different devices.")
+	} else if errors.Is(err, errSNMPInput) {
 		problem(w, 400, "invalid_snmp_plan", "Supply a bounded literal-agent SNMP plan referencing a provisioned credential profile and review reason.")
 	} else if errors.Is(err, errSNMPBudget) {
 		problem(w, 422, "snmp_capacity", "Retained SNMP capacity is reached. Existing plans and runs are preserved.")
@@ -398,6 +413,10 @@ func (s *Server) snmpPropose(w http.ResponseWriter, r *http.Request) {
 		snmpFailure(w, errSNMPInput)
 		return
 	}
+	if err := body.Config.observerBinding(); err != nil {
+		snmpFailure(w, err)
+		return
+	}
 	if _, ok := s.snmpSecrets[body.Config.CredentialRef]; !ok {
 		snmpFailure(w, errSNMPInput)
 		return
@@ -560,6 +579,9 @@ func (t *Tx) snmpRunAuthority(ctx context.Context, p Principal, plan, run Object
 	if err != nil {
 		return ErrConflict
 	}
+	if err := config.observerBinding(); err != nil {
+		return err
+	}
 	if _, _, err := t.snmpDestination(ctx, config.ConnectorID, config.ProfileHash); err != nil {
 		return ErrConflict
 	}
@@ -620,6 +642,7 @@ type snmpRunConfig struct {
 	MaxRows          int
 	MaxResponseBytes int
 	LocalChassis     topology.Identity
+	Authorize        func(context.Context) error
 }
 
 type snmpCollectFunc func(ctx context.Context, config snmpRunConfig) snmpCollection
@@ -649,7 +672,7 @@ func engineConfig(rc snmpRunConfig, agent string) (snmp.Config, func()) {
 			add(snmp.IfNameColumn(), snmp.FdbPortIfIndexColumn())
 		}
 	}
-	cfg := snmp.Config{Agents: []string{agent}, OIDs: oids, TimeoutMS: rc.TimeoutMS, Retries: rc.Retries, BudgetSeconds: rc.BudgetSeconds, MaxRows: rc.MaxRows, MaxResponseBytes: rc.MaxResponseBytes}
+	cfg := snmp.Config{Agents: []string{agent}, OIDs: oids, TimeoutMS: rc.TimeoutMS, Retries: rc.Retries, BudgetSeconds: rc.BudgetSeconds, MaxRows: rc.MaxRows, MaxResponseBytes: rc.MaxResponseBytes, Authorize: rc.Authorize}
 	zero := func() {}
 	if rc.Secret.Kind == "v2c" {
 		cfg.Community = rc.Secret.Community
@@ -667,11 +690,22 @@ func engineConfig(rc snmpRunConfig, agent string) (snmp.Config, func()) {
 // never coerced. Working credential copies are zeroized per agent.
 func collectSNMPLive(ctx context.Context, rc snmpRunConfig) snmpCollection {
 	collection := snmpCollection{StartedAt: time.Now().UTC(), LocalChassis: rc.LocalChassis}
-	deadline := collection.StartedAt.Add(time.Duration(rc.BudgetSeconds) * time.Second)
+	ctx, cancel := context.WithDeadline(ctx, collection.StartedAt.Add(time.Duration(rc.BudgetSeconds)*time.Second))
+	defer cancel()
+	if rc.Authorize != nil {
+		authorize := rc.Authorize
+		rc.Authorize = func(ctx context.Context) error {
+			err := authorize(ctx)
+			if err != nil {
+				cancel() // failed/unavailable authority stops all later agents
+			}
+			return err
+		}
+	}
 	for _, agent := range rc.Targets {
 		result := snmpAgentResult{Agent: agent, State: "collected"}
-		if ctx.Err() != nil || time.Now().UTC().After(deadline) {
-			result.State, result.Error = "failed", "collection budget exhausted"
+		if ctx.Err() != nil {
+			result.State, result.Error = "failed", "collection canceled or budget exhausted"
 			collection.Agents = append(collection.Agents, result)
 			continue
 		}
@@ -1149,6 +1183,19 @@ func (s *Server) snmpRun(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rc := snmpRunConfig{Targets: config.Targets, Tables: config.tables(), Secret: secret, TimeoutMS: config.TimeoutMS, Retries: config.Retries, BudgetSeconds: config.BudgetSeconds, MaxRows: config.MaxRows, MaxResponseBytes: config.MaxResponseBytes, LocalChassis: localChassis}
+	rc.Authorize = func(ctx context.Context) error {
+		return s.Store.With(ctx, m.ID, func(t *Tx) error {
+			currentPlan, err := t.discoveryGet(ctx, "snmp_plans", r.PathValue("id"))
+			if err != nil {
+				return err
+			}
+			currentRun, err := t.discoveryGet(ctx, "snmp_runs", Str(run, "id"))
+			if err != nil {
+				return err
+			}
+			return t.snmpRunAuthority(ctx, p, currentPlan, currentRun)
+		})
+	}
 	collection := s.collectSNMP(r.Context(), rc)
 	secret.zero()
 	// Retain the result even after the browser disconnects. A short

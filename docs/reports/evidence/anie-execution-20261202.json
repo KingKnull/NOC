@@ -1,0 +1,1100 @@
+{
+  "task": "NET-ANIE-001",
+  "increment": "Phase 2 execution fences only; full foundation/ANIE remain IN_PROGRESS/PARTIAL/UNQUALIFIED",
+  "date": "2026-12-02",
+  "git_head": "dfc83e8d3fb43d544a41091247217f0d1b7c4cc5",
+  "decision": "ADR-059 docs/decisions/NETWORK_DISCOVERY_EXECUTION_FENCES.md",
+  "pre_fix": {
+    "command": [
+      "go",
+      "test",
+      "./internal/platform",
+      "-run",
+      "^TestSNMP(CollectionSharesDeadline|RequestsRecheck|MultiTarget)",
+      "-count=1",
+      "-json"
+    ],
+    "exit_code": 1,
+    "failures": 3,
+    "log_sha256": "bfc463b3a10622c203dda8470095e8026fd8c42c80441ddf291b40aa1d653ccb",
+    "cached_log": ".cache/anie-audit-20261202/execution-before.log",
+    "diagnostics": [
+      "snmp_execution_test.go:31: one-second collection exceeded its shared budget: elapsed=1.804336477s requests=8",
+      "snmp_execution_test.go:84: revocation must stop the next datagram: requests=8 run={\"actor\":\"Local Operator\",\"completed_at\":\"2026-12-02T17:27:27.093898585Z\",\"config_hash\":\"824fc34de8dbf87c0589b623bc84889c661adb6747fd609500a167be2e71071a\",\"connector_id\":\"a4c044cd-38c8-4a9c-a718-f39f44ae8e29\",\"created_at\":\"2026-12-02T17:27:27.090135426Z\",\"id\":\"5f560cb0-b55d-4b52-90da-39497353ece1\",\"lease_until\":\"2026",
+      "snmp_execution_test.go:124: tables=[lldp] want=400 got=201 {\"config\":{\"budget_seconds\":30,\"connector_id\":\"acdf3865-a2e1-4646-a856-fae664525d3b\",\"credential_ref\":\"test-v2c\",\"max_response_bytes\":8192,\"max_rows\":100,\"profile_hash\":\"4620cbb0946d0158a27affa29ce7610429f68646e5ff5270375a513bfcba8d67\",\"retries\":1,\"schema_version\":1,\"tables\":[\"lldp\"],\"targets\":[\"192.0.2.10:161\",\"192.0.2.11:161\"],\"timeout_m",
+      "snmp_execution_test.go:124: tables=[lldp arp] want=400 got=201 {\"config\":{\"budget_seconds\":30,\"connector_id\":\"acdf3865-a2e1-4646-a856-fae664525d3b\",\"credential_ref\":\"test-v2c\",\"max_response_bytes\":8192,\"max_rows\":100,\"profile_hash\":\"4620cbb0946d0158a27affa29ce7610429f68646e5ff5270375a513bfcba8d67\",\"retries\":1,\"schema_version\":1,\"tables\":[\"lldp\",\"arp\"],\"targets\":[\"192.0.2.10:161\",\"192.0.2.11:161\"],",
+      "snmp_execution_test.go:153: unsupported historical scope executed: called=true status=200 body={\"actor\":\"Local Operator\",\"completed_at\":\"2026-12-02T17:27:27.202119824Z\",\"config_hash\":\"3f32702f3af43b25280a59bcfc14f12ca849e71429ccea65e7c9d76e4c7066b6\",\"connector_id\":\"acdf3865-a2e1-4646-a856-fae664525d3b\",\"created_at\":\"2026-12-02T17:27:27.201134797Z\",\"id\":\"d4679bd2-7a03-45e5-b02b-295f4bf6789d\",\"lease"
+    ],
+    "initial_invocation_error": "An earlier backend-cwd shell precheck returned127 because rg was not on that shell PATH; no tests ran in that attempt. Corrected explicit-root/Python command produced the retained three genuine regression failures."
+  },
+  "initial_post_fix": {
+    "command": [
+      "go",
+      "test",
+      "./internal/platform",
+      "-run",
+      "^TestSNMP(CollectionSharesDeadline|RequestsRecheck|MultiTarget)",
+      "-count=1",
+      "-json"
+    ],
+    "exit_code": 0,
+    "pass_events": 3,
+    "log_sha256": "83c46f341b54763d3469d28ac9249b87c0a18a3e9100c4d0d130f4fbb69c9bf5"
+  },
+  "commands": [
+    {
+      "name": "race-network",
+      "command": [
+        "/home/maverick/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.26.10.linux-amd64/bin/go",
+        "test",
+        "-race",
+        "./internal/snmp",
+        "./internal/discovery",
+        "./internal/topology",
+        "./internal/endpoint",
+        "-count=1",
+        "-json"
+      ],
+      "cwd": "backend",
+      "exit_code": 0,
+      "elapsed_seconds": 7.085,
+      "cached_log": ".cache/anie-execution-20261202/race-network.log",
+      "log_sha256": "7bd0dc6e216b304495e6e411824a55f1b8a723e2b64964daa5ec4b0c4ba6c270",
+      "test_events": {
+        "pass": 51
+      },
+      "events": [
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/discovery",
+          "Test": "TestExactTargetBoundsAndNoDNSDestinationResolution"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/endpoint",
+          "Test": "TestJoinScopesBindingsPerAgentAndKeepsCrossAgentAmbiguity"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/endpoint",
+          "Test": "TestJoinPreservesMultiInterfaceAmbiguityExactly"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/endpoint",
+          "Test": "TestJoinAgesEvidenceAndStaleCannotClaimRecentPresence"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/endpoint",
+          "Test": "TestJoinIdentityPairAndProvenanceSurvive"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/endpoint",
+          "Test": "TestJoinFailsClosedOnInvalidOrDuplicateEvidence"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/endpoint",
+          "Test": "TestJoinIsDeterministicAcrossInputOrder"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/topology",
+          "Test": "TestReconcileTypedReciprocityAndStaleConflicts"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/endpoint",
+          "Test": "TestGroupByAggregatesBindingsAcrossInterfacesAndAgents"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/topology",
+          "Test": "TestReconcileParallelLinksCyclesAndAmbiguity"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/topology",
+          "Test": "TestReconcileParallelLinksBetweenSameAssets"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/topology",
+          "Test": "TestFreshnessPreservesMissingAndZeroTTL"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/topology",
+          "Test": "TestIdentityNeverGuessesPortIndexOrChassis"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/discovery",
+          "Test": "TestNativeTCPLoopbackConnectRefuseAndCancel"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/topology",
+          "Test": "TestBatchBoundsAliasesDuplicateRowsAndClocks"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/snmp",
+          "Test": "TestLoopbackV2cWalkAcquiresLLDPIdentities"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/discovery",
+          "Test": "TestCancellationBoundsWorkersAndDenialPreventsNetwork"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/discovery",
+          "Test": "TestICMPCapabilityIsExplicit"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/snmp",
+          "Test": "TestLoopbackV3AuthPrivWalk"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/snmp",
+          "Test": "TestLoopbackV3WrongPassphraseRejected"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/snmp",
+          "Test": "TestLoopbackAllowlistRefusal"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/snmp",
+          "Test": "TestLoopbackBudgetAndTruncation"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/snmp",
+          "Test": "TestConfigBounds"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/snmp",
+          "Test": "TestAuthorityGateRejectsBeforeRequestOrV3Discovery/v2c"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/snmp",
+          "Test": "TestAuthorityGateRejectsBeforeRequestOrV3Discovery/v3"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/snmp",
+          "Test": "TestAuthorityGateRejectsBeforeRequestOrV3Discovery"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/discovery",
+          "Test": "TestExclusionsAndSharedRateLimiterPreventOutboundStarts"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/snmp",
+          "Test": "TestAuthorityGateRechecksTransportRetry"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/snmp",
+          "Test": "TestAuthorityGateRechecksAfterV3EngineDiscovery"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/snmp",
+          "Test": "TestAuthorityGateCannotSpendDeadlineThenWrite"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/snmp",
+          "Test": "TestCanceledReadInterruptsActiveRequest"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/snmp",
+          "Test": "TestBERIntegerRoundTripMinimal"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/snmp",
+          "Test": "TestBERUintRoundTrip"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/snmp",
+          "Test": "TestBEROIDRoundTrip"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/snmp",
+          "Test": "TestBEROIDStrict"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/snmp",
+          "Test": "TestBERTLVBounds"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/snmp",
+          "Test": "TestPDUWriteRefusal"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/snmp",
+          "Test": "TestPDURoundTrip"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/snmp",
+          "Test": "TestVarbindLimits"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/snmp",
+          "Test": "TestMessageV2cRoundTrip"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/snmp",
+          "Test": "TestDecodeARPValidEntriesBindNetworkAndPhysical"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/snmp",
+          "Test": "TestDecodeARPUnmappedValuesAreNeverCoerced"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/snmp",
+          "Test": "TestDecodeARPRejectsUnexpectedColumnsAndIndexes"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/snmp",
+          "Test": "TestDecodeFDBBindsMacToBridgePort"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/snmp",
+          "Test": "TestDecodeIfNamesBindsInterfaces"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/snmp",
+          "Test": "TestDecodeFdbPortIfIndexBindsBridgePorts"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/snmp",
+          "Test": "TestUSMPassphraseAndLocalization"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/snmp",
+          "Test": "TestUSMAuthTamperRejection"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/snmp",
+          "Test": "TestUSMPrivacyRoundTrip"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/snmp",
+          "Test": "TestFindAuthFieldAndZero"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/snmp",
+          "Test": "TestZeroizeClearsPassphrases"
+        }
+      ]
+    },
+    {
+      "name": "race-platform-network",
+      "command": [
+        "/home/maverick/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.26.10.linux-amd64/bin/go",
+        "test",
+        "-race",
+        "./internal/platform",
+        "-run",
+        "^Test(SNMP|Topology|Discovery|InterfaceEntity|VlanEntity|LinkGraph|LinkClaim|BuildLinkGraph)",
+        "-count=1",
+        "-json"
+      ],
+      "cwd": "backend",
+      "exit_code": 0,
+      "elapsed_seconds": 58.386,
+      "cached_log": ".cache/anie-execution-20261202/race-platform-network.log",
+      "log_sha256": "865120c60c8b3b9ef2f051137a44f1842f37b56ab3a92511ec59ce790231596f",
+      "test_events": {
+        "skip": 20,
+        "pass": 36
+      },
+      "events": [
+        {
+          "Action": "skip",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestDiscoveryInstalledNonOwnerPersistenceScopeAndEvidenceFences"
+        },
+        {
+          "Action": "skip",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestDiscoveryDomainRuntimeIsolationLive"
+        },
+        {
+          "Action": "skip",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestDiscoveryDomainRuntimeReadinessLive"
+        },
+        {
+          "Action": "skip",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestDiscoveryDomainRuntimeUpgradeReplayLive/schema043"
+        },
+        {
+          "Action": "skip",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestDiscoveryDomainRuntimeUpgradeReplayLive/schema044"
+        },
+        {
+          "Action": "skip",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestDiscoveryDomainRuntimeUpgradeReplayLive/schema045"
+        },
+        {
+          "Action": "skip",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestDiscoveryDomainRuntimeUpgradeReplayLive/schema046"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestDiscoveryDomainRuntimeUpgradeReplayLive"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestDiscoveryNewServerRoutesRequireAuthenticationAndCurrentSite"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestDiscoveryApprovalRolesScopeExpiryAndRetryContracts"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestDiscoveryRealTCPToReviewedInventoryPreservesSilenceAndOriginalEvidence"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestInterfaceEntityValidationFailsClosed"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestInterfaceEntityConflictsRepresentDisagreements"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestInterfaceEntityWorkflowVersionsRenamesAndRetracts"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestBuildLinkGraphKeepsClaimAndObservedEdgesDistinct"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestLinkGraphWorkflowServesClaimAndObservedAdjacency"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestLinkClaimValidationFailsClosed"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestLinkClaimConflictsRepresentDisagreements"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestLinkClaimWorkflowPublishesSurfacesConflictsAndRetracts"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestSNMPCollectionSharesDeadlineAcrossColumns"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestSNMPRequestsRecheckRevocationBeforeNextDatagram"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestSNMPMultiTargetNeighborsRequireSeparateObserverBindings"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestSNMPWorkflowGovernanceSecretExclusionAndPublication"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestSNMPWorkflowMidRunRevokeSuppressesAdmissionAndTruncationBoundsRows"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestSNMPLoopbackRealEnginePublishesSourcedRows"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestSNMPSecretBoundsRefuseInvalidProvisioning"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestSNMPWorkflowEndpointTablesPublishBindingsWithoutNeighborInvention"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestSNMPWorkflowEndpointCandidatesJoinAgesAndPreserveAmbiguity"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestSNMPEndpointCandidateRoutingKeepsAdoptionContracts"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestSNMPWorkflowEndpointGroupsAggregateBindingsConservatively"
+        },
+        {
+          "Action": "skip",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestTopologyLiveRestrictedHTTPProfilesOriginalsGraphAndCurrentAuthority"
+        },
+        {
+          "Action": "skip",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestTopologyRecoverySQLIdentityHashParity"
+        },
+        {
+          "Action": "skip",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestTopologyRecoverySQLImportPreservesOriginalsAndRetry"
+        },
+        {
+          "Action": "skip",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestTopologyRecoverySQLNegativeCohortsRollback"
+        },
+        {
+          "Action": "skip",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestTopologyRecoverySQLForgedRuntimeGUCAndConcurrentRetry"
+        },
+        {
+          "Action": "skip",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestTopologyRecoverySQLNewAndOlderGovernance/proposed_existing_false"
+        },
+        {
+          "Action": "skip",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestTopologyRecoverySQLNewAndOlderGovernance/approved_existing_false"
+        },
+        {
+          "Action": "skip",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestTopologyRecoverySQLNewAndOlderGovernance/approved_existing_true"
+        },
+        {
+          "Action": "skip",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestTopologyRecoverySQLNewAndOlderGovernance/revoked_existing_false"
+        },
+        {
+          "Action": "skip",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestTopologyRecoverySQLNewAndOlderGovernance/revoked_existing_true"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestTopologyRecoverySQLNewAndOlderGovernance"
+        },
+        {
+          "Action": "skip",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestTopologyRecoverySQLPostMergeFailureRollback"
+        },
+        {
+          "Action": "skip",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestTopologyRecoverySQLMigrationReplay"
+        },
+        {
+          "Action": "skip",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestTopologySchemaLive"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestTopologyAPIExactWireReceiptsPersistentProjectionAndReadBudget"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestTopologyAPIPagesDetectQueryActorRevisionExpiryAndIgnoreAlertStorms"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestTopologyAPIProfileGovernanceCurrentScopeAndGenericProjection"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestTopologyAPICredentialAndEndpointScopeFenceCurrentPages"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestTopologyAPIObserverSiteFilterPreservesAuthorizedReciprocalWitnesses"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestTopologyAPIValidationFailuresAndConcurrentDuplicateAdmission"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestTopologyHistorySnapshotsPageByDescendingPublicationRevision"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestTopologyHistoryComparePagingKeepsChangedRowsOnContinuation"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestTopologyHistoryFiltersHiddenPublicationOriginsBeforeDisclosure"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestVlanEntityValidationFailsClosed"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestVlanEntityConflictsRepresentDisagreements"
+        },
+        {
+          "Action": "pass",
+          "Package": "noc.local/platform/internal/platform",
+          "Test": "TestVlanEntityWorkflowVersionsRenamesAndRetracts"
+        }
+      ]
+    },
+    {
+      "name": "vet",
+      "command": [
+        "/home/maverick/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.26.10.linux-amd64/bin/go",
+        "vet",
+        "./internal/snmp",
+        "./internal/platform"
+      ],
+      "cwd": "backend",
+      "exit_code": 0,
+      "elapsed_seconds": 1.166,
+      "cached_log": ".cache/anie-execution-20261202/vet.log",
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "test_events": {},
+      "events": []
+    },
+    {
+      "name": "build",
+      "command": [
+        "/home/maverick/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.26.10.linux-amd64/bin/go",
+        "build",
+        "./..."
+      ],
+      "cwd": "backend",
+      "exit_code": 0,
+      "elapsed_seconds": 3.471,
+      "cached_log": ".cache/anie-execution-20261202/build.log",
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "test_events": {},
+      "events": []
+    }
+  ],
+  "api_changed_paths": [
+    "/components/schemas/SnmpConfig/description",
+    "/components/schemas/SnmpConfig/properties/budget_seconds/description",
+    "/components/schemas/SnmpConfig/properties/targets/description"
+  ],
+  "checked_source_sha256": {
+    "backend/internal/snmp/ber_pdu_test.go": "685096554ab20e77ef8cd963f6d2a7a9925841baec2ff45e4520518c8e9a1ab8",
+    "backend/internal/snmp/ber.go": "78919512cb64b71be53bfccc64e8dadd46a211f8e70b20f3fc92a4a8ca894bc0",
+    "backend/internal/snmp/usm.go": "644ad7e89b187cd274e407dd035ec883c34db89576f4d1dcdead5210caa11615",
+    "backend/internal/snmp/pdu.go": "6df1c253d5b14dbe4319b365f689d32d50cd799bdae5e54f41e536d547295f24",
+    "backend/internal/snmp/usm_test.go": "75b5c7eeca8a482b5071cc84fddf40d512d7f1c1af2e85ebd7de570e9764d029",
+    "backend/internal/snmp/agent_test.go": "afe2a13f643a400ef4ae99b9ebd7dba19c10e3b244da60c4031cf53461d18992",
+    "backend/internal/snmp/message.go": "a1695d1feda5b4c2b7e8991805fd06777303a5ce47f2cc6478c36b17dd735c46",
+    "backend/internal/snmp/client.go": "6eaa0cab63636068579f85a59853780ccd0fe899e08c90d56acbe1e68a7d3ab8",
+    "backend/internal/snmp/endpoints_test.go": "8d27b6119442292c25584c81440c50fb9561f5f450dcdaedfe03b731fa3333e6",
+    "backend/internal/snmp/endpoints.go": "9d6942361242d62865a7e898cd4ed5d735addeb698ffa7c9192aff14c2224b45",
+    "backend/internal/snmp/authority_test.go": "f8ce1c9fe658d127af26744edc3b0354f1e67e867a767fdb7359df3fe5cade89",
+    "backend/internal/snmp/lldp.go": "61b5cb357f0bb4157c83b69b5f6e988caf5476cb5d810be29bebdcb7334d3e72",
+    "backend/internal/discovery/discovery.go": "b871c9bdf476b35c51a4b494482ccd7c7d81e135dd927c0ba81bac5317237d39",
+    "backend/internal/discovery/discovery_test.go": "63b42f0ee367d9050eb6bcfe5ff6102d03ee4ecefabe92595483dcadc16e3c2a",
+    "backend/internal/topology/topology.go": "f4b838adbae1878938823694b2bee7ac5d4a6ea6af443e680b4636821b76f93a",
+    "backend/internal/topology/topology_test.go": "3b136ed8de0a7ee0423dc42d0cacd6fa1f7c95c57e465ae63ed4569f953ef80f",
+    "backend/internal/endpoint/reconcile.go": "c8ea5636deffe19bf7d7025dbcdc47fdd791f275151d0f12aab0cedce6a8f425",
+    "backend/internal/endpoint/reconcile_test.go": "5e009b17ad403796e134af3df30feee8fde769168164a8d0888321c98f845b3a",
+    "backend/internal/platform/recovery_live_test.go": "0db94e0cb1b030932423660c12febce280117498ece78b19f9c1530f72eb79bd",
+    "backend/internal/platform/vlanentities_test.go": "16ec61481786ff36701653982f310977ea17612dfa3618b9fd53e8b631a37fa0",
+    "backend/internal/platform/response_context.go": "4cfdae70ec008b671127d26b5a53adebdbaeed468dba39f7e086804026e140bc",
+    "backend/internal/platform/shared_views.go": "d693556f0322b0b331609010cfcfd85dab1c065a4f08b9675e5abae79c938514",
+    "backend/internal/platform/logs_anomaly_snapshot.go": "93d4b4ff7321e0a4f2e3fd01281d8cfd6497921504b8628309e2363b74a1faff",
+    "backend/internal/platform/linkmap.go": "aa5fc2576ff5bd3f50895196805b2e6828e058c6dfded65d38c987908353d501",
+    "backend/internal/platform/recovery_review_test.go": "034748b8a8cf7bef0cb1dc45e8aed2a65c5062337e9c44f63efa53047ff7a993",
+    "backend/internal/platform/callbacks.go": "92670d406846ac94c04ac612fc7859f4b4f955a97eac7f8610974ab961856ce5",
+    "backend/internal/platform/logs_index_batch_live_test.go": "f0859538ac9450c6c68f6879d1d13c241e2f16c5de89254538feb64962227322",
+    "backend/internal/platform/vlanentities.go": "f8858045048dd0b43fb333525a456ec7b6906dca79e70990e90d73debc778dea",
+    "backend/internal/platform/sentinel_source_freshness_test.go": "ff9d3489c6281bfa05ed8471b9d7ab48c143e1b1d898824a32e799140428ad20",
+    "backend/internal/platform/network_installed_test.go": "c8101dc8c6227a94b58f263b6013fdff9ef772ae2369e5f95a49aa715bcf8cae",
+    "backend/internal/platform/topology_ingest.go": "4a7ce731c59f900c88a02bd0b6132cdd9bf194f5e26fd648b743cc9adf546c04",
+    "backend/internal/platform/monitoring_templates_test.go": "8c7ae7c55c4308e80c8204dcd4f3625bab2d43e8ee327d32f65cdcf86c25aad9",
+    "backend/internal/platform/multistore_recovery_live_test.go": "e863a70d46a0b2f9113df3de6f14fbb754012d669970f2723a2db78084e83cf3",
+    "backend/internal/platform/collectors.go": "07bfb02758f68a9461df24d682b3db4cb2a0612b003269c7d4c2f8dbd9b05086",
+    "backend/internal/platform/logs_collector_contract_test.go": "2244e1806b35d89199eeb1ef8b0d90209e3bf2ebdf8aeb867883abbdb83bc896",
+    "backend/internal/platform/sentinel_fim_test.go": "2f29c20c789e97836319c9e50f21ac684b95f3b7ab988b1faacce389380c6b49",
+    "backend/internal/platform/paging_test.go": "343cac106b7ac35281d83795d05fa029c2ffc294ec6f6eb50ebba7ab793d51c1",
+    "backend/internal/platform/dashboards_live_test.go": "de4669a32f39962bf806a0ffe29b4dc0803d272e61ae3d43827f373265bda50e",
+    "backend/internal/platform/oncall_test.go": "cd8ef9696b46783eb882b72ec93125836cf6275b96d8aa9f0cb21a5cd850e8e4",
+    "backend/internal/platform/sentinel_projection.go": "2366eb503d1df5058d70ab015a28ae79b876e5f0f0a72793c8d6a0340b8fdbf7",
+    "backend/internal/platform/sentinel_standalone_live_test.go": "9dffe12b221450bb84a85096ec57babcaef61cd129024251b3f81d27e464c3a5",
+    "backend/internal/platform/telemetry_workload_test.go": "048ae2db68e4f1e80ae71e67f0b79c05f372d5fbfae1e4a46814b61055684160",
+    "backend/internal/platform/store_contention_live_test.go": "580b4a8d68c7c3f6a40f5727d29faf5710d87b7fdcb41480f818a9fb23020aae",
+    "backend/internal/platform/topology_recovery_schema_live_test.go": "d6d8e3af26631d1359a00f0410b1e366939d20a44b73e37df7fa85bf6b748622",
+    "backend/internal/platform/physical_recovery_test.go": "2ed87ccb1896a79b27421444713d0ca2e4a47b655310aecdc3a5c3603d9ee544",
+    "backend/internal/platform/flows_test.go": "092dd511330d7fb71193259ff1bd4554282f37dc0ee9c6bdd0c65c7e42937961",
+    "backend/internal/platform/summary_live_test.go": "13f3c74f0c5b33a790fb52e4d53cad46291d56ab0133d9bd05298646d2f30f45",
+    "backend/internal/platform/quarantine_test.go": "cd7225900cf431b42e446b473c750a9b73fb2f6a71cd993310b44ddd78b90ae5",
+    "backend/internal/platform/logs_explorer_test.go": "f324d432433d85288df47ace44b5f16075a7a5f6b449d39d9c7ca07db006a5db",
+    "backend/internal/platform/query_test.go": "9dda300fc6a3627e4bb849d0f227321a01adf87a0afe1f249cd81a68c7f7f056",
+    "backend/internal/platform/reports_test.go": "cc3aeb5e5a86fee3c1d377c1e9a9da0a4d3a7501d9c830a2d034a6bb9ac38ec6",
+    "backend/internal/platform/incident_closure_reports_test.go": "e1db1a42005e0130737696a85011589492c863a893adf69179e69c38e0bcd1ab",
+    "backend/internal/platform/collectors_test.go": "88083355ee54d43525cfa32085a41224b045d41dc4af9ceb8c109c6e1b84a636",
+    "backend/internal/platform/logs_worker_reliability_test.go": "114bfb01eb5cb078ee58d6d4ab2ebd927ab1ccf227c4f7cdb80c040aeb06c835",
+    "backend/internal/platform/logs_analytics.go": "c4e3777df32754c2aaddd466f1c8755c81fcda1dca01b7e8e9cc7f90c0e63925",
+    "backend/internal/platform/workspaces.go": "f577d74c352056e49ddf54f97e8d6cc2dc65b7a03334c69717fa2b17f4f7cb9d",
+    "backend/internal/platform/metric_condition_validation_test.go": "13b58e7a04e481c68aa8027f527167d440cea73fcfc8f1f6b9d3fda88901f8a0",
+    "backend/internal/platform/sentinel_live_test.go": "6e1d113afc7e2e2493e6695210d38695e36e2dc856fd0a0fcd75f78c97d221f6",
+    "backend/internal/platform/database_policy.go": "d90cbc3e6d598f6767e49807273509dc4639cf4514520a920e18272d01674d2f",
+    "backend/internal/platform/topology_history.go": "c9f311006e6e844a77a5548a8de519505402cf724c41a5b33c52dd71bdaa9084",
+    "backend/internal/platform/physical_original_review.go": "802d644d1d502c7a2fa3f60a20291fe1fd4a57e114deee738593d25b9a08aaae",
+    "backend/internal/platform/summary.go": "1aa2354c5aa1e692972abb88e1a8e62df683aea674c3779523de7b6b87bd7764",
+    "backend/internal/platform/sentinel_renewal.go": "d200e2c3f5559c77a0ec4b96fd5c7cb632f6c7f508e3ec157962ed78b9bb8f74",
+    "backend/internal/platform/logs_anomaly_learning_budget_test.go": "2f103610e7ef812b6da9b856051548319f772329c6e0a05b47e4f0926a4453f9",
+    "backend/internal/platform/metric_condition_validation.go": "f5195e6e9495ef62868018e718302a523c4cf373cb75890bb85841abc7b959b6",
+    "backend/internal/platform/sentinel_pressure_live_test.go": "bbbb7774430b2892f70707e48673999d41aa23183685285d8426c982c2537e50",
+    "backend/internal/platform/coverage_alarms.go": "2287f759c3f33ef8255daef77583fc4963d1ca026d4689f1b5117554365da821",
+    "backend/internal/platform/oncall_replacement_test.go": "32b0ec8e58a38476a7f1ac78682b3ebb66d3999e2ed5038435ccf7b51a83f003",
+    "backend/internal/platform/coverage_history_test.go": "54fe63c1f88de601e2794b2fe7b1ce783109bf46e8b1a44dccdf5fae74c423d4",
+    "backend/internal/platform/actions.go": "bb01d3596e3a4ee7159d106ea8d2a95d4b803e5106fe0725e284aea85943eb32",
+    "backend/internal/platform/queue_order_test.go": "a2c95162d4a4d93554bb3124e74e2f492a07670f8ea2bc952350e5fa677cd730",
+    "backend/internal/platform/oidc_identity_live_test.go": "ae090acc90852810584f653d64456acbd96da71b49e9ca3380c6b0f90aee04fd",
+    "backend/internal/platform/telemetry_capacity_snapshot.go": "31b1816d965562793022a76f0a85aed75c900d78b2f29f7c24da2bf3dcf77ae1",
+    "backend/internal/platform/installation_live_test.go": "1481932efe4af9db7092ab69ba740336dfed038894aa4fce3ac03e0a1e3a1342",
+    "backend/internal/platform/linkmap_test.go": "e0bc2edb40d3513d046e225fe4fbc723d6827722ce5ed1a128391726c77a3792",
+    "backend/internal/platform/sentinel_fair_drain_live_test.go": "2e5fada69093771a3ccc8529c1f5f14cd56642d2cc6e75a23df2a134251e39e9",
+    "backend/internal/platform/evidence_checkpoints.go": "23dc9a7943373ad4028d0bdc86978cc710073a2dbe198643603f0d929305bef2",
+    "backend/internal/platform/discovery.go": "3d7428c13069ec55c37e48bd9ef46a362873549c1febf85fad330acd37d11d93",
+    "backend/internal/platform/logs_limits.go": "08e26564873812085eca098dadf0e17e19116089383114703e3ea404ae03ef92",
+    "backend/internal/platform/sentinel_logs_live_test.go": "17400df77535b73f7c42ce5d5d95fe278569f8d797e0af18d745621252275a40",
+    "backend/internal/platform/dev_reviewer_test.go": "e55b1910162e40107030271966307f2cdb213d312fc824255bb3b55ff06faa06",
+    "backend/internal/platform/collector_host_authority.go": "8bd44f1965ac86076d46aeadf6df32d48d278282baa0222d00bf314f9405455a",
+    "backend/internal/platform/sentinel_operators.go": "cb3baf5c02b5b607f9eaf0298ee208b0c64af9bd60a7b56fb4d5bd3c19b067eb",
+    "backend/internal/platform/acknowledgement_reports.go": "ab6dcc6b13aec8fbdf0c218d5d0e5563912b2daa8904657b5bdbdb5c75f332a7",
+    "backend/internal/platform/oncall_calendar_test.go": "6effb9879beb1fb3862d77cedc8e30bdf0138db989a2c64e236d0646f1e1275b",
+    "backend/internal/platform/installation_capture_test.go": "dd0a9038effbdb2c7a6d888db09c55e615b1e134cf5b6df5c5e8a1b108dcfbc8",
+    "backend/internal/platform/sentinel_fim.go": "6000257d1315e8ef14addbf27f1de29a1e38a5fe3aa227b538cfb01f09e0e8a4",
+    "backend/internal/platform/sentinel_logs.go": "60839286811e5b44d6da44ecccf812df62b764379999b75924e92f1fa63eda9c",
+    "backend/internal/platform/sentinel_cpu_live_test.go": "34cf18209d2bec4edd9232f768871f915ce61e869ba7e8ee3de38955c6121551",
+    "backend/internal/platform/sentinel_typed_capacity_live_test.go": "80d99bd671afcdd453a595f3a757a776499fa0f78090e7566065c1cd162132c7",
+    "backend/internal/platform/logs_work_live_test.go": "0c78dcc19e10e084d1acde65e5d82656cd64a7e3c6d208991fade24c409815d1",
+    "backend/internal/platform/service_context.go": "faaec1458ac2528a79fa57ca74d9656aac273dec723e468f9c6be7ec1a70c70f",
+    "backend/internal/platform/recovery_target.go": "a8858fcd6a470796856b4253cc21026c9a0d6681552fd608f288b79f841a5644",
+    "backend/internal/platform/flows_installed_test.go": "2f27a91c980f6ce089eb8afbfcd7729c8885ef0c9076b85cf9c9cb7e2f72676e",
+    "backend/internal/platform/service_diagnostics.go": "ed5a8fba21770c7f637ec81396a7331145f1921653e1263b7dd03dd16a1e1d33",
+    "backend/internal/platform/monitoring_timeline_test.go": "8bcc1f08713780238525b5ac58a06e66b2820445e0d167f6ec792f83983fe46f",
+    "backend/internal/platform/recovery_evidence.go": "2d0bd7a38d1fe217639a6876be6c8c0d83b49f075ee8ca5f56da7009005d2c5d",
+    "backend/internal/platform/config.go": "5c8a3314a088ede54b7d2c0da6f8c9840ef02a22309c644ab28c7658f2c9409c",
+    "backend/internal/platform/metric_conditions.go": "60c7ae0f40cfdd9e35ece7343b1db01b89fa328c09144ea42d1b92bf2ff527da",
+    "backend/internal/platform/oncall_calendar.go": "8730678e1d956130058cc1423a118b7aad36b90e01fe0cf629e260e8ed1e3d8a",
+    "backend/internal/platform/discovery_runtime_upgrade_live_test.go": "7bc694e46126faad50ae836cafa56da321758d03652bdef437fb71246151dbb8",
+    "backend/internal/platform/linkgraph_test.go": "8171bf631c2ea563ad76f990bab085cab07c82058bc987f2e8fc5ed4a146716f",
+    "backend/internal/platform/monitoring_loop_live_test.go": "d553c312121289b45fd8cfd97c179e60d62fcdbb55ece999264536bbcb139045",
+    "backend/internal/platform/sentinel_transport.go": "166cdfee7dd111b7217c8caf4b4b10abefface3cf37fbe281900d10f7a8ee053",
+    "backend/internal/platform/recovery.go": "9d7fd223b33154b5ea922a7d279fd57cc5e8f8f98217187936e4aa0e00f2bf7d",
+    "backend/internal/platform/sentinel_renewal_recovery_test.go": "d44f1c32062c1efd33114840eb03980669a94695fea5ff1040a07db526ed0f9e",
+    "backend/internal/platform/operator_installed_test.go": "9b9fac7985a5ffeb4ca9962f4bddcd9059a65db29fdd3fa763e728a57efe1964",
+    "backend/internal/platform/topology_profiles.go": "1fd215f0bc5fecf6c53b42e9b3652cb9c0a3a27e3bdfbf5cc30a6601f6c87c8c",
+    "backend/internal/platform/osquery.go": "745b3b35c83e319ed928709b9d5d07d26c35fd45cd83bab9062d6aabf9f1dab6",
+    "backend/internal/platform/quarantine.go": "10baa56177a373174843c870db3d9aca76a465c190a93305e5f3e5f87c76c451",
+    "backend/internal/platform/telemetry_store_response_live_test.go": "248605c5f34f90a788b0191378e0eb8cf6308da1c3b89a3fc8cca540a9b457c9",
+    "backend/internal/platform/dashboards.go": "a4782371a48c81b9fd2e2db7673a5865540d5e686d78f8aef950036b0eed4ca8",
+    "backend/internal/platform/logs_evidence.go": "7e6849456444c22a5eb2747d747133e63bd498a99c00937bb28f8a4cb234a136",
+    "backend/internal/platform/logs_api.go": "799e224d9e5865686cf9f3388276bd901b2d8051e36504dc27776991de1c0b4e",
+    "backend/internal/platform/logs_worker.go": "dc48c8ae56f654dd3195f3fe207a00faab765af571c2668127ff91361e85febf",
+    "backend/internal/platform/logs_test.go": "e1ce9c16e89b960898bad9b615bcf23def4e631de53c4d623d437000b7c0ceb8",
+    "backend/internal/platform/logs_explorer.go": "9058e54e67aa0f3dcb85bbec48524c3245c487caa8d463dd021141a292202bf0",
+    "backend/internal/platform/topology_live_test.go": "5e261273e08f7c2a7e791eae617216fd12a54cf53f623d899d419301ffb463e5",
+    "backend/internal/platform/logs_worker_receipts.go": "cf5c4ebc758c7b57dc44ad809d170c1ef8254f3f558f053ddf3efb7e99f9a533",
+    "backend/internal/platform/logs_work_query.go": "db29fc680f650968e90d6e584019dd4cf1a27dd5dc16ecb4a6f57d988358627f",
+    "backend/internal/platform/telemetry_workload.go": "8033e406cbee4b7882b386348c07c37536cdab43c43f11dfd2c82c7cc986e608",
+    "backend/internal/platform/osquery_agent.go": "7730408e5d50bd2b18f4518d9f2bb3f90dc25461c55ebfcc5e90d6f2e41b3f87",
+    "backend/internal/platform/metric_counter_rate_test.go": "c13244923f24a1b964fb73d0b23b68da67317f78b394ec8b0760da27a782d9a8",
+    "backend/internal/platform/dashboard_contract_test.go": "f8a9901b876100cbb30e7bb019a81ef51754c77bc4863e1670edd978dec17370",
+    "backend/internal/platform/metric_condition_backtest.go": "962db077d873fbd5353011483404c48a24dfe67d02d78e36ce2426c7e75fe153",
+    "backend/internal/platform/inventory_bulk_test.go": "6652c3ca6f705d727e96413b6af7a77cc94321c696cdaf5a7901a1e8b632c938",
+    "backend/internal/platform/collector_commit_live_test.go": "55d506299f8847fcf38861834d2f927524189d9d1200469e3ef8c0c3c3f1a092",
+    "backend/internal/platform/incident_closure_reports.go": "827a14b6eea3ee7ce396e451828b052316726dc1b66de2aa0dde66f014b2ac43",
+    "backend/internal/platform/interfaceentities_test.go": "3c49c7df19993f6cb7efe133cc7ab661a2dc7470ae65ae654412743338d356ca",
+    "backend/internal/platform/metric_condition_replay_live_test.go": "c99f362ae815160102374461f5030aac03048d5dc98538fa2dea9b860df989a8",
+    "backend/internal/platform/logs_anomaly_test.go": "8c590dd9a7c6b25fcad01722a6dc144baaa08ae452b2ddc6d1d34c029efa738a",
+    "backend/internal/platform/oncall_replacement_live_test.go": "d28314bcbc107ebaa6666fad1825269d6b084683e8a909471674b9403faabcd4",
+    "backend/internal/platform/routing_test.go": "cefc13365abe1191c057bb1238aec3c9522d52003935bc408bc970f6278985fc",
+    "backend/internal/platform/callbacks_test.go": "fdeff47454168694a8c74004e63d73ce57304e361ec16a9a37591e8e6ffe4bdc",
+    "backend/internal/platform/mutation_test.go": "56da63df22f35248df2c105b665957aa7efa2c88e8d2be22d6105aa788c2bcb0",
+    "backend/internal/platform/telemetry_store_response_test.go": "be60722b6099518dc4562facde46b013f4133ddaa32ed9b2b41338345aa06f1a",
+    "backend/internal/platform/sentinel_cpu_test.go": "33914b9889f652939acaf56a12eae36cd5d7140e484a56915587d1475c337a51",
+    "backend/internal/platform/sentinel_fim_incidents_test.go": "a248d0a5af6d96533ffb4bca3c35f7fd689f862360dde7876dded4da730c2d16",
+    "backend/internal/platform/osquery_agent_e2e_test.go": "8d1bee459cab6ca6544decb36879dce95b87c75610c0a7e82713ffd7dc57bab6",
+    "backend/internal/platform/summary_test.go": "6fbd942d7f7aa8c658944e1b35eb9308b99214840a80ff7aba6b960a05f4bcd9",
+    "backend/internal/platform/sentinel_software_test.go": "d10fe61a2a0dcccebe0fd097f97cff10387cc4d5639c1f285d28c0cd49a6a4e3",
+    "backend/internal/platform/response_ownership.go": "708fc33a323093c716d687b0fb04fa96a28669a6b6708e05a5462f12b6f9174b",
+    "backend/internal/platform/store.go": "b3c14302cec93e265a14e4e689543f7c3d24f219d73d3a82decbecea241566eb",
+    "backend/internal/platform/zeek_transport.go": "e6f9f327a95306e9b90d8ae6726726bb10b5be5bdc65c3b7f0c8252c6ebc2a50",
+    "backend/internal/platform/server.go": "0c77b8082eb0c54c137c3a657105baf5092ee10d7a0335a3c634d7b4f8fd0dfb",
+    "backend/internal/platform/response_commitments_test.go": "8215718744632abe8fa049586a93b378c01b3ee8d05aa230902e1c5deea593e7",
+    "backend/internal/platform/incident_templates.go": "123e4ef89bb55ef47ff6aa00a6635e8a48af7904805a2469be42a0dd9382a232",
+    "backend/internal/platform/snmp_workflow.go": "c3de9ec15ae02c11d3ad42502c74fa453644c19458ee228aeabf89c6fef5122f",
+    "backend/internal/platform/sentinel_native.go": "4380ec02a59c9411b7ad572cc621b3447834a77bc4fb8bcb05b43c5a4428c68c",
+    "backend/internal/platform/logs_analytics_test.go": "fe51cee82c89842ff18a9edb75722783884960a57dd1cdbb85f4368221569309",
+    "backend/internal/platform/sentinel_configuration_live_test.go": "69c37fd8e35e50ba14c2127069b8e8ac5f375952323add75ff6b8834821412ee",
+    "backend/internal/platform/metrics.go": "64185b3bbc671fc6efbc9eb5a28c92d4f0b5180023f4b88193acec0a4d792ac9",
+    "backend/internal/platform/metric_condition_engine.go": "bdfaa5ef47de732f1dc65a85e0abd7d8c24b83fa96b5e3fab100999fb63e1754",
+    "backend/internal/platform/console_live_test.go": "89f512f3faf3b73ca1cca6d3657543b51bcb6721e2918c4c3499538803da2d28",
+    "backend/internal/platform/sentinel_log_input_status_live_test.go": "b26aef245e1236bce7588a8681ff5f336977256cebe6d21163f9b16c70c9b0c9",
+    "backend/internal/platform/major_incidents_test.go": "9b7843320d49a0f92ca784936cef2b725e35b4961e353adb8cf6e7508a2c2d9c",
+    "backend/internal/platform/logs_collector_contract.go": "791fb26d47513a33a8893f1e2583279c1506c02a4fe65d51353bfcd69ef4d277",
+    "backend/internal/platform/monitoring_templates.go": "cb34ac95e261b7fd88039e326d86746d7513e2c6845a9724bbfe2ceb1619babc",
+    "backend/internal/platform/evidence_topology_test.go": "357d8e0603c82e21fc0d96049b00fbc5595d90a00f1e22d404881c330c045bb6",
+    "backend/internal/platform/physical_original_rows.go": "d1118415d9e0ccb6bec504a5cac4e6ef6afb1aebb084abeec4626f7979056e34",
+    "backend/internal/platform/zeek.go": "4f8592b9bab880560963c298adc60cce188ca03b75ce953367f749c783563aa7",
+    "backend/internal/platform/logs_runtime.go": "08dfc329cb217a7bb5db71bffb8bb0c08df8c601297714aa6028698a3b102f27",
+    "backend/internal/platform/network_findings.go": "0b0213672e5440df64be52ac4db657c18db4bccf83663a5dcdf6ef44aa866f92",
+    "backend/internal/platform/network_investigation_test.go": "526016f6cbdc7a66921004bb4e7c97b453cb2ce31ae5e18600ca608c15291ac4",
+    "backend/internal/platform/retention.go": "d57866ae49aecd00f195f5952d647a93064476bec57f85e2b01e35d1f3c88ced",
+    "backend/internal/platform/linux_collector_evidence_test.go": "707ce650c8498bdcbbd1ee2a9c6d591dfc8700ee1d5fa5b5c6ad8cc3cb22c092",
+    "backend/internal/platform/logs_anomaly.go": "deedd5ac88049131cfd51edb841a94d56da95190147fd8ac70c238d12831ca85",
+    "backend/internal/platform/command_center_test.go": "e5f33e054c8c8fe59ddfcaec70919955fea4ef7995ca8e3856c2be465325263a",
+    "backend/internal/platform/network_real_store_test.go": "620b7b0ead1f15630ae6deb4421342d5a8e3fc8f3da9e48f416c90dbc9a11419",
+    "backend/internal/platform/admin.go": "98b36e3342cd261273a58ce8609d98cf25a189ef11f48d3d8bdec1d54d6af029",
+    "backend/internal/platform/linux_collector_live_test.go": "c0272a61b438f01a025784bf8a791aa8d0df144aa289c189c9e90f9edea3b5a9",
+    "backend/internal/platform/preservation_live_test.go": "731977af38ddf6dbb8b0e4d0f0919e1f7034eb7aed42297e119c3167d0cc2dee",
+    "backend/internal/platform/logs_exports.go": "24aecfe0e9fb53067b94364790168bd733973f25a65fe7973f894261ec22b120",
+    "backend/internal/platform/sentinel_test.go": "45f89125eb8a4810a3f6b15db94c253062e3978c9969928e1f9a79bd29a1c81f",
+    "backend/internal/platform/queue_order.go": "8f4b796396dfd01677b66aca81148477308698d6a411d0f0766e5ef9a3a5ae1d",
+    "backend/internal/platform/preservation_capture.go": "abc2c924fe8923e176a2261b963d536e399d30e8554a3a081ba4a5fa17027c32",
+    "backend/internal/platform/recovery_test.go": "a859d78f5768c8cb7d5137592e783ed97e5e6950daad2538f0515acbd716fd25",
+    "backend/internal/platform/network_index_replay.go": "d2d9b0d4dc77d0457ab2784f4f6ccb78bcc2d628c831d13076e71be9c3db9e11",
+    "backend/internal/platform/major_incidents.go": "45b91022490df2ae86c11c86c43f0380630657614b59227c385d7d0a46d8954b",
+    "backend/internal/platform/problems.go": "0eaca6f78d5724ada2810cf02e047bc222565bb862c8f1e9ed082e01e204e90c",
+    "backend/internal/platform/network_index_replay_test.go": "32574a92f4c5ae6628ff2d90775ef59e0a048c34c4ff8b146769063c5108b6f6",
+    "backend/internal/platform/sentinel_log_accounting.go": "34c68f38dc57b360498b068a4a66fc704458bee3be8f328985b182082c3120f2",
+    "backend/internal/platform/metric_gap_engine.go": "986eff9ce730f0abf9525546abe4e19c14a684bf847808148102052f8c0eec09",
+    "backend/internal/platform/zeek_test.go": "13867fc5a487f4afa576f1b5c0f517e7fe06b94b95564eaf24735ed80524c19d",
+    "backend/internal/platform/physical_topology_originals.go": "3a873e8e341a50a78e39a9a2b9af60549819ff943b184834ef2e5435a05b7ea6",
+    "backend/internal/platform/reports.go": "f140a70eb60925ef823a08e49616db519aeb2846025709960a7325b2b8aa7ea7",
+    "backend/internal/platform/policies_test.go": "14ca373643a4fb977f1f0426eee331b7983e1d6412bcff495ee3bad9d595befc",
+    "backend/internal/platform/metric_condition_replay_binary_test.go": "83aa574fefe9b009b6e6091db9635ddf364ab029fbc9fb0faec0e3d59e9d6bb4",
+    "backend/internal/platform/paging.go": "d1075816c6a3d03137eb598aeea425eccc4ca597fffc8f6927d47f0047248d46",
+    "backend/internal/platform/sentinel_capacity_test.go": "d523f9e79b8b6de066915b57d2cd6afd03dac7a81f09f8f8b95594f223855890",
+    "backend/internal/platform/flows_capacity_live_test.go": "3e866708c073a64e8a6d8729d14cc9f2ee2d9f37f0e28ed5dd68ea53a69ba60e",
+    "backend/internal/platform/sentinel_store.go": "d2686e59890f274e3e7db40541ec1eac19b300f15eac806c721190fa0871baba",
+    "backend/internal/platform/zeek_transport_test.go": "503738186fcaed213e1490fb97ac16331d122aecf613473b3bc71e43faa6ae38",
+    "backend/internal/platform/sentinel_listener_test.go": "eaf5b35f559e54cec3644b8a282f8256d922f112007389e4a3d3370394f90486",
+    "backend/internal/platform/topology_schema_live_test.go": "4b96032ae8176589bc4939148a90e7c8dc7a44b2d31249518563e2987857f283",
+    "backend/internal/platform/logs_rule_controls_test.go": "0ed6b1ec30c0ec9dccf54d8912425c2077ea6abec82f362aa40ab85888d95bc5",
+    "backend/internal/platform/dashboards_test.go": "bbc3e3f6b7f4e807d7809bc751079b71419f0cb8e1586ce88398729ffb799d87",
+    "backend/internal/platform/command_center.go": "12b3be6f845c55c1e8a059de6fd21ae22e147f0a8040e5265153b3d041450d16",
+    "backend/internal/platform/logs_cycle_budget_test.go": "a98e3b57b629646b8f3cc50475a94767d112afc74ab04482b61a42d64caeb6d8",
+    "backend/internal/platform/metric_explorer.go": "7e5b90d2c2158acea08a3779f7d373f4e630136736d77a3c8a6d8270ff666f42",
+    "backend/internal/platform/response_commitments.go": "92b5c0dd27862539aec74b99a5974fca77d8eddd304ee892988a35fb7b69f652",
+    "backend/internal/platform/escalation.go": "72168e2d030ffcebaf244684a5c1cb627464c026a36327265892198e9079e2de",
+    "backend/internal/platform/audience.go": "2dc77969e07209216a428fc2106a594793a36c4c78afaa19af7c3bb48b2cd670",
+    "backend/internal/platform/discovery_test.go": "406897114e7efa81749dfe766487e26bcefac0bb67081237483fc94393fc37ee",
+    "backend/internal/platform/paging_capacity_live_linux_test.go": "c91a84f00552b92abe236131f1b7fc9247e456f90001365646d956fac425636c",
+    "backend/internal/platform/native_neighbor_delivery_test.go": "ab120eacebd772c611eb2cdb61592d52bb2d5dd5b01372073fcea1cc0314dd97",
+    "backend/internal/platform/logs_configuration.go": "dd61fe86589f5ba5de6b585fefd4700224ec9992dd817f40f7212031a5ea813d",
+    "backend/internal/platform/alert_bulk_test.go": "57928847ce21249c577eec3486f21def6cbf71eb86d489b716843d3c22221d2f",
+    "backend/internal/platform/collector_replay.go": "1706048c8f2b4e3c7c7b6fb5f238ea527724b5ff4bc6b735aa3a6d5577cc25b3",
+    "backend/internal/platform/sentinel_log_accounting_test.go": "1125c377721dc511fb796053c11c247ec79235a4755ce3554d857118e7fa0c2d",
+    "backend/internal/platform/snmp_workflow_test.go": "63ea80b30da071ecf838efeda24d310aa29510df98edd3d687371822e338261b",
+    "backend/internal/platform/topology_graph.go": "5279f041a290d97bdd9397c6cc3c951c1c7cc8239e013653d9ad0a5a633ae0f5",
+    "backend/internal/platform/database.go": "77d46a5f3f876a3c0c386e1de8a2d7f82c9c11f773624d45e4c68faa0790734c",
+    "backend/internal/platform/incident_outcome_reports.go": "ca33bbed0a9c4658d7e55c2a925f1a0c75d4d95a6b5273702c282b88d2cb7db5",
+    "backend/internal/platform/metric_counter_rate.go": "4f6c51f755ba14ee1ffdd09374fc6574044614ba9607ec86e2ae432e1de5b977",
+    "backend/internal/platform/snmp_execution_test.go": "ad5912cb9a34b22b709101809f1bc3dc3d918ccf4975a7a4f377e4dd7f71722c",
+    "backend/internal/platform/database_tracer.go": "49c19c6bff6059d74d8c47cbdefb0631b12885e1985dfb1f6b92b0f604d9d4a7",
+    "backend/internal/platform/logs_scheduler_test.go": "eaba8e1746110a8cdf088bc1b86186849564748425f797477535c50c6cf79ec3",
+    "backend/internal/platform/acknowledgement_reports_live_test.go": "49f873e4b3678313055a8fa08678474780f05490048b9b8514b55e7e9779a53f",
+    "backend/internal/platform/idempotency.go": "9ed31159cf86ffe84b5fc8c7f9b6e76b7ec3468f730559f64a8e4234eaf301b0",
+    "backend/internal/platform/retention_test.go": "d2f164aa25db0d48f601a8eb825da958e1fc235abc930caaee6265cbabd89c4d",
+    "backend/internal/platform/sentinel_workspace_live_test.go": "62798862435d2e693a44fc34ee074eb107f6ad61f9994a67f106109b1cdb7f9e",
+    "backend/internal/platform/sentinel_listener.go": "2fec4de2a1ca3b95df9fa74f335ea7781741200b5bc875666e4ec260d495993c",
+    "backend/internal/platform/oncall_replacement.go": "fc9fbb4cfc8ad026f20da10fcac84bf11c70e6afb6c52ba588d1b6e769930cb6",
+    "backend/internal/platform/collector_boundary_live_test.go": "6b35938e552dc3e08ee9b65ce668b632d8c09fc61789f678f19413be350af737",
+    "backend/internal/platform/logs_session_test.go": "bd9a66b85a3875b758e6f1f83345b668a22c8d511d196611c0e86bdfe2ae1f85",
+    "backend/internal/platform/service_diagnostics_test.go": "6ac62b442222b5593623cdcc579ede740ca643f3530ae4fe908b5d192d25e1e4",
+    "backend/internal/platform/interfaceentities.go": "859cb7cf26e69616a1e8109a04b6d3687db9bb68e5f697712517a875bdf9a77a",
+    "backend/internal/platform/alert_bulk.go": "f6fb7bff831597e92bc5b4c7519adb3bb982d467e48657e469e890971f3beac0",
+    "backend/internal/platform/paging_bounds_live_test.go": "c9b973dc6b2c4286393ad3d241ba86e5b85dcc19e995e53101e32e4e038d891e",
+    "backend/internal/platform/coverage.go": "d5ba663faa5923d836be2f6f41a2e06f54742dfbf3c2019a28eccbd82bc64532",
+    "backend/internal/platform/response_context_test.go": "b53d096e48aab2b3fe5f062360133a0e58154d7023012a3073426446700ee896",
+    "backend/internal/platform/incident_outcomes.go": "6e94940896b8c619452fc461ec67f82868aba085008c44f46f3d76f92441b902",
+    "backend/internal/platform/alert_bulk_live_test.go": "7cde50d3f5647b1bfff273aa80f787e99661a806599f9b3ca9a08d96a63ff596",
+    "backend/internal/platform/logs_parser_upgrade_test.go": "34ab73ceb7d3c8fbe773a2dbc61cfffce19a75a2eb23368d7a1a9f90606193e3",
+    "backend/internal/platform/metric_condition_backtest_test.go": "03da6cdfe737ae81769dd5b3f6c990024193c04fbd3ca435fcbc750469f97d78",
+    "backend/internal/platform/workspaces_test.go": "c9436808ecd076eccf06c3c890c1fa9e4319b53c11505bc8d3da8ed8160e165d",
+    "backend/internal/platform/sentinel_software_order_test.go": "3fdbfcc04d15fd2a9519d48399e385bdebf4ab16bf60ffdea8a74bcb63bcb7af",
+    "backend/internal/platform/telemetry_query.go": "77573baa3fe92ebcdfe0654376dce240735fd20c7b61f5357dad73aa78cda3d0",
+    "backend/internal/platform/model.go": "a0f9b36dadd696468211481a20b354fe8fef773d3962b6c264940b7f727311c1",
+    "backend/internal/platform/telemetry_query_test.go": "8f8dcf1a957215aea3e6faddf8f49f131ccfbf27af916fb42ce13d48b0e7ed72",
+    "backend/internal/platform/logs_anomaly_fences_test.go": "35c8fa11dad78a96fc17fd637a6d4a53f9459bd230142048fbb82e7bb05b1fa2",
+    "backend/internal/platform/paging_evidence.go": "1aad4f1a2c639a9ab3bd0a44bb335145180e934f68494547e38394d208f542a0",
+    "backend/internal/platform/topology_history_storage.go": "10a18ed3034992059caf79b91849ce36906e9e51034cfb590ad83e05601a305d",
+    "backend/internal/platform/event_signal_kind_test.go": "dd9e7712e9d3e9c0e18d5b18a08ac4f6f5589e188e591382c1231265081aded0",
+    "backend/internal/platform/health.go": "d1edf9b55c65c03e2d84b97ab61bb9b38435593e5c4b8084f065ca87ed298dd2",
+    "backend/internal/platform/collector_backout.go": "31bbfb85e027cf85b7a74ace9a6fffd07b072824aaabc83719a2a32b2f729f78",
+    "backend/internal/platform/native_capacity_metrics.go": "7aec497d912770fa15cfbc32a570f4596b35218746d8acf5e7d7a24fc357f302",
+    "backend/internal/platform/telemetry_capacity_snapshot_test.go": "d9e8ba99fcc0d40ee5fc67db96eb9fdfce0a1f218213042609b5530330789629",
+    "backend/internal/platform/logs_records.go": "0418231df985d2d2c8af6f8c5f3807dd5d0fae3c5863d35c70f63f0ae98d2e0a",
+    "backend/internal/platform/flows.go": "67ef95279001213d83807076a1bc825d8f7d4c38b3af594f0e465edc85e5c2ea",
+    "backend/internal/platform/sentinel_minimum_bandwidth_live_test.go": "32e90867add2818872b2231673a8d7d28114f6ed6560835ad87c4c08a3920927",
+    "backend/internal/platform/physical_recovery.go": "459c01336b9e019adec9ad13b1856111e8fcee2eabd30efd69bf7661b972bba5",
+    "backend/internal/platform/service_context_test.go": "a46efa7490162cac6dd7f1360f9d64200f4e5193e5a7faa6ccfee231f6b564a3",
+    "backend/internal/platform/sentinel_replay_live_test.go": "43bf57ccc7490ae22d97ff31c592b9c6d334a03f52b5b533f6a3a68ff6eaee54",
+    "backend/internal/platform/collector_repair.go": "3efc9f834d951a30e53f32c01f53c4f9a8b41b32bdf8520babd3a310ce2fcf85",
+    "backend/internal/platform/worker_metrics.go": "6aa371357f87556faada9283c3782918a3d7e92c99b35564d5cfb34dd1a879c0",
+    "backend/internal/platform/collector_admission_test.go": "452f05b6af37000389812ac9ffc0a3c5df067742b5eafcfc58cb69ca6b89328c",
+    "backend/internal/platform/paging_reconciliation_test.go": "67da1d5b6205f97cb6c03fafa34edc3c1ea0c5a97cb049ccea9ab244179f5c55",
+    "backend/internal/platform/sentinel_expiry_live_test.go": "5e304b46e8003b34b18d62aba95a58704c08d4154a5fdec430914ed98d2e43f1",
+    "backend/internal/platform/sentinel_fim_live_test.go": "cbe8a35bf06b84f221e61212cd0d2c7184831c096f6e0775bb00cf435a2a2ccb",
+    "backend/internal/platform/sentinel_records.go": "fec25657684fd274508ef89230e38b4e554eb95e3cc10427f67388b1cffa49e2",
+    "backend/internal/platform/store_postgres.go": "6ace03747543901b2d8825aefefaefe5978c4ccb38979edf8f88e7e216b3b6a9",
+    "backend/internal/platform/sentinel_logs_test.go": "0421b7e4811b6c5cce7cf18a474c8b61babd21ed110b69008cad32c392c5520f",
+    "backend/internal/platform/sentinel_retained_index_live_test.go": "cdfb74eed5464f3d3e423ed02a5263d52c23e2a124a314692dfe7ef443567bb7",
+    "backend/internal/platform/logs_anomaly_cooldown.go": "ac51a4dd0cd730d3d4c40803ea5c149cb617b270643b8f65254aab8d9608b562",
+    "backend/internal/platform/telemetry_store.go": "5a8ca1431cf1f29215dfbcefb970455208eaeb4c52adea2319a6d73258a7d68b",
+    "backend/internal/platform/coverage_test.go": "3ab614719fdf26b05f4183109e7cb8c327effea48c0fea7990aaedc0e36138d5",
+    "backend/internal/platform/aether_collectors_test.go": "deb8967434f9b0b58141a11d404e1c76bf093be6e1e592b4c830d3b597ef829c",
+    "backend/internal/platform/acknowledgement_reports_test.go": "6a302aedbf76d0329d0381d0dcc3d1b18afe451fd98c2aa7cf1502f82561c22b",
+    "backend/internal/platform/collector_backout_test.go": "40618dbe324b9c0620c5b8de3f19b4a7cfd80f537f7bd6b1b1295155c1ab519c",
+    "backend/internal/platform/paging_evidence_test.go": "b9b826fde7a2700cc5c74d3d1205b17c841fb228f22257a5071e6c031c03d599",
+    "backend/internal/platform/recovery_review.go": "7a343f7ffd875e5edced4bf5b819eb8c9b2b0498b5272a1ae6a2727944969399",
+    "backend/internal/platform/problems_test.go": "5bb29d80cd9205b5eae29856a6e0357e4d68cddf70b77955f940f825d05e60e2",
+    "backend/internal/platform/incident_links.go": "321d85f634e158b4340c83b9e4fa1ddf7b7c33e37c26061ffedb4ff9eadff519",
+    "backend/internal/platform/preservation_capture_test.go": "80758ee84f2c2f7efd50776151b971c626d8b2d32f05ca283b22191b7de374ce",
+    "backend/internal/platform/network_metadata.go": "4da42e70e03c223ceae93e4a105e5c5feab29f530814c15036ce34b556fee247",
+    "backend/internal/platform/sentinel_source_freshness.go": "d1aa8f8f1ae33de749bb70ea72510dba3952225b90251e48a168aac3c4ef3e04",
+    "backend/internal/platform/logs_anomaly_pipeline.go": "b842c731a8a008bf4ae89ba8bda8e3288676c1e2b510f8abe68c08801ae806d0",
+    "backend/internal/platform/zeek_correlation_test.go": "ed91669c97cf3d106a2ab9a20a5e6ddc00aa6cb3e7e51b4d4fe7734bf75dc397",
+    "backend/internal/platform/logs_investigation_workflow_test.go": "8d4f3763d2719b86caf789f836454b279d2177068b0ac147cda2ed34a04ac961",
+    "backend/internal/platform/collector_replay_test.go": "b439d6da6593b42e8ba0a64e652db1fa86343ca7b666ff40f019a5334056fb68",
+    "backend/internal/platform/bootstrap.go": "f5d6154e853205e66bb1e92edf601034680b4e9476c026a338cf5f9d33f807c1",
+    "backend/internal/platform/queue_refinements.go": "ce31b3ce890918ea1b3a50874391439d967ccb2431010b41e8256b04754f0088",
+    "backend/internal/platform/collector_encoding.go": "ef46ae3c0dabeb44750c75258255a1d5d197f11789ff91b22a7ba4e9da8a6c9f",
+    "backend/internal/platform/service_diagnostics_installed_test.go": "f6ec54b8ed7d3e9fd43f36694620ceca75e6924d3f6728ed054da7820080a81f",
+    "backend/internal/platform/collector_host_authority_test.go": "e73116b079d5161b7c02f98c13d2d3a7f8ac15a668883b0b7773326748adaca5",
+    "backend/internal/platform/command_estate.go": "8ff741cb5d17665367256b47e42c303397395f0661c9655729ce2d0caf40176a",
+    "backend/internal/platform/collector_reservation_regression_test.go": "af8ceae0c7e9ea851f53852403e3819e019b6944644bd2adc8fbaccf7ccd0e66",
+    "backend/internal/platform/collector_repair_test.go": "3ab3c2b6826117381d5aa99693a1f09b13ee2dd18627a98b77f590166fd225bf",
+    "backend/internal/platform/runtime_grants_restore_live_test.go": "0dbf402d730d1a7e1ba8634b368aa865e579b51023c4676281a957f9423d5f40",
+    "backend/internal/platform/collector_freshness_test.go": "7d089831d4cf88a58d1e94cb34774ca84eea7265c94777159fa0063c958d0064",
+    "backend/internal/platform/sentinel_typed_capacity.go": "fbf8700ede32fbe4c5e31c3549e427e9e84661c7ee4f04d994a3080ac819cc41",
+    "backend/internal/platform/logs_event_relations.go": "8900e6a8ea3118fe815569f2ea21b22ff9a5803eee0524a1f88b2407e9d3e87e",
+    "backend/internal/platform/logs_exports_test.go": "3ebe72e1ea0c0f815af5c9f095318fb0235daf06506b824f18c2b201cd2f973c",
+    "backend/internal/platform/metric_conditions_test.go": "03d0d68a1d29730b30afec6522ac2185550571a043f267a3847c90fec24eac95",
+    "backend/internal/platform/health_challenge_test.go": "e6657ec0bce40f8a58cf44caa5119d74f294f231bcb708ae6b6d7bc56e0fec95",
+    "backend/internal/platform/discovery_live_test.go": "dda8602ca1f17a564d0819d3a321bcd449c10737b72cb4cb2b9c21d808837915",
+    "backend/internal/platform/sentinel_typed_capacity_test.go": "28b290fe4658d74c9be0c94bf2cbab5e4e450138392d5180f47ba3ed0827a3cc",
+    "backend/internal/platform/topology_test.go": "67fcc9d33f226e20e615329c2c2f8b6b827087aff36e0151f0eff3fc285b7eea",
+    "backend/internal/platform/logs_anomaly_live_test.go": "6984d004c5f49ffaf01b088246492ad5130c448226da4d604c6b81114675ef1d",
+    "backend/internal/platform/physical_topology_originals_live_test.go": "3d1036199cab82ec12a1e91e37de88edd7146629e4c084a97a4e01f133b2d67a",
+    "backend/internal/platform/command_estate_test.go": "e89245a90c61f9f038673adcbc7368dc03207e4e1c4f8317efeeee21ca310752",
+    "backend/internal/platform/oidc_transport.go": "f3cc1bbdce2b2b8777a59dbf70d4c916431ac338395d03b559111a00d0ffb532",
+    "backend/internal/platform/logs_collector_live_test.go": "9da95c11715d3d7622e82b5bb4d40dae88c905cca3b5086b0b43a643c68da92b",
+    "backend/internal/platform/monitoring_loop_evidence_test.go": "dc9e8e03cbe19bdc26080b3ef85165165a62cb43209538b91052169f3d020baf",
+    "backend/internal/platform/sentinel_families_pressure_live_test.go": "f227284a2b8c86e09ac23a08198cfc43a7357906929039e900cc59555339b60c",
+    "backend/internal/platform/native_capacity_metrics_test.go": "24e1b7ba15a8f9d752f997514e9d9876d388c23e39c8cd43748ef2632aca6f31",
+    "backend/internal/platform/logs_raw_tls_test.go": "72c3afda2ce641fc9e3de10f24acb19dff15c0349199786b1ab44ebc91e675e0",
+    "backend/internal/platform/platform_test.go": "406f29bc053834475549fa98aed850f69db4592ac224efe2e194818da445d4a0",
+    "backend/internal/platform/osquery_test.go": "82e717c7e9ba98b64343e15b6e33ad57c755164d113dec82512074fcc91a1e23",
+    "backend/internal/platform/logs_ingest.go": "51b4e691ac4586dda7ffb6b2cd7c22afcc919e9580067df06093be737b9e0799",
+    "backend/internal/platform/database_admission_live_test.go": "411726b55505b790f659a090dfe9ac8a89d92bb0dfd3dc3345fda31144472497",
+    "backend/internal/platform/events.go": "6781276ce93aba9d5a96faa35d6f39c1eb8bcfd5935959bd0e43fef6f1972d6e",
+    "backend/internal/platform/monitoring_loop_guards_test.go": "82d7404ef262b6a9d5487121310ae20c22ad71aed7fb174c473ad940a386e900",
+    "backend/internal/platform/alert_rule_health.go": "d6a2b148933bd562f3cde3f7b24700f0b9314685a4da5aa4db8ab246bbd8aa6d",
+    "backend/internal/platform/discovery_runtime_live_test.go": "85ce0a94b310a66b3a74c8ac13633416caa48c3ac4ca2140b62d6988cb002250",
+    "backend/internal/platform/routing.go": "a45d42c1494dbd4221243b55fd0d2cd3031054a069be89a3c21f0fa30b425373",
+    "backend/internal/platform/monitoring_timeline.go": "291b56f9c5675aab6a978ad42814b028632bd3215efd5f11256e42b77d58e16a",
+    "backend/internal/platform/paging_records.go": "2cbbf6a9490af5375f72a6586e25b347640381790faf35f14fe2160b16ba36a9",
+    "backend/internal/platform/sentinel_renewal_test.go": "f3279c91b6bc4973febb148ba9b4bc7b4f0996cce93265956434d29657119407",
+    "backend/internal/platform/sentinel_configuration_test.go": "387a4a8df0ea06f95ffc04c73a45eb6b3f1faf37d03c09b5201a3276528215ea",
+    "backend/internal/platform/oidc_transport_test.go": "8217adb48d52aad84f70e6d10ea1a4ff282c9afc93f7ea55eb33790e00a67c05",
+    "backend/internal/platform/sentinel_body_limits_test.go": "5cb815cf54cbbc4e80b8fec9b70bc0875d4a4905d188de5b63aa747c87c85c83",
+    "backend/internal/platform/linkgraph.go": "bec3ad27fd9ecbe7f8280beda9667dae386ad41d00c2c8cee1ab2f7d9aee6890",
+    "backend/internal/platform/incident_priority_test.go": "d9c63a27a7ba76d2f4587f186263e18c25d6102a07f92e3cccf42726df2db856",
+    "backend/internal/platform/telemetry_capacity_test.go": "31b7f19d913bc9db7573c67a33eec52a38d2a9854a9a36b9f2d579d22b9e16c6",
+    "backend/internal/platform/coverage_alarms_test.go": "aea81e5aa60ecfb0f8e800e211394f4b6afe7d1e143858fc48417136f8e4d103",
+    "backend/internal/platform/collector_freshness.go": "c38470aa3e95f73463e1a57e7b327891a856d21c37e4bbe58645a075d17dda9f",
+    "backend/internal/platform/sentinel_transport_test.go": "78590d39c06d006d5c57c051c0b844978e80f426489f111fe299b8cf26e77f82",
+    "backend/internal/platform/evidence_checkpoints_test.go": "09bd81172e9da948a8971aee3d891f46b0a413a5900b4196968954444fca5202",
+    "backend/internal/platform/incident_closure_live_test.go": "d52be12b2dfd693c8fd0d8a9bada0639d230ccb35518f66b6f72bd659e569772",
+    "backend/internal/platform/monitoring_loop_evidence_fixture_test.go": "d3ce5bae859ccb15dafe721220dfad475481d7fb9a2e546e90a1538e23475f5e",
+    "backend/internal/platform/sentinel_log_input_status_test.go": "afc9889a506de4dc7a8e3c03435bf3ad84382aac27c80a610b2dea23c17c80b3",
+    "backend/internal/platform/sentinel_renewal_recovery.go": "26f6ea82772370d73386409615d209c73436bb9fc37114d5f37ed63cc6b6e236",
+    "backend/internal/platform/collector_backout_retry.go": "dea8c6b519cdfb81eccbe4ab6338a14d317851ebd3ba45bdc0bc297a31fb0725",
+    "backend/internal/platform/logs_credentials.go": "141cab3198fdd092402d133cbb86094a9f018f5146e8cb0f54841a52b3a54884",
+    "backend/internal/platform/paging_query_trace_test.go": "775ae957cf3d950d4227581dd67c4894e8ac30c834d806b0d1aa4ea052d5f45a",
+    "backend/internal/platform/oncall.go": "f96407550d3e1ff13e7a5d96e5da4ae6c2261d719d4961d9c0f472fb53299f1b",
+    "backend/internal/platform/logs_rule_evaluation.go": "02927f5770f464081119dd8eb160b6e9c2bf4ff1088fd3a08080aa78ef700882",
+    "backend/internal/platform/logs_listeners.go": "33c3d783d1c053c190bad5a21d9f746ff9300305d7824cac1479c109c9a56a4a",
+    "backend/internal/platform/paging_reconciliation.go": "7130c93c9dd8ed7a65f78d5fbaf215bd5c767e681c166abe31f349a46d56f41c",
+    "backend/internal/platform/sentinel_log_input_status.go": "dd8ea180b7a143bf365169de487588b18d86805aa02d540890a5f29301803a00",
+    "backend/internal/platform/logs_incidents.go": "b1f77fbbca7257a401293eae5556d4d1803e4931b9b8d385c51e151485591581",
+    "backend/internal/platform/pooled_workspace_isolation_live_test.go": "f164ee7999d72cc1aad1cfa0982b1b6769ed2c34477aed1f817205aa368b1cff",
+    "backend/internal/platform/collector_buffer_test.go": "f64c657169f9aa59924d3a7d46874075e455548d14bf046750d370effd45a260",
+    "backend/internal/platform/coordination_regression_test.go": "5eef50142fcbe93fa06d10dad8b0e8963fc9e8d085345fb3baf6e9ff71d87161",
+    "backend/internal/platform/database_metrics_test.go": "fb7a1e93b57dc20e0d9a13a240a2323881c48547d11f49366aa96b954c4929a9",
+    "backend/internal/platform/database_test.go": "ecc20afc9398929c0022212969dde2ebb70fe82674d1192010a6aac4d9b5120d",
+    "backend/internal/platform/inventory_test.go": "443f6279b58de1a6153fbaab0bc6764a34a092d14e65ca7efb64a49f25cb5b21",
+    "backend/internal/platform/auth.go": "cd20662c83632455026670fb94ce4cc6badbd594422866aa0e10ce3585ae2fc3",
+    "backend/internal/platform/sentinel_fim_health_test.go": "1c7779492db838fc446b19c708a1c0b4055a9e4d5b1ef886c7951485425885e4",
+    "backend/internal/platform/sentinel_runtime.go": "85ed2c2fb74e500b3fca25dc960645a7f16a351905a070fc72eedab90c6e1b12",
+    "backend/internal/platform/logs_work_readiness.go": "b82a7b3854732ca75b555575be2070fa57016545582cd6bca1c2f97ddbcf94eb",
+    "backend/internal/platform/metrics_test.go": "8dffcc17d1a86b31df9f30954505e4fff6cd72021f751985976e822543ec0654",
+    "backend/internal/platform/sentinel_software_live_test.go": "320e82ec41d12df155ecb7e2987bb7194404ff83aad398abafd2ffa9ae444c19",
+    "backend/internal/platform/operational_stream_test.go": "06c88dc3bc92b7029c3d9125fea4254b0d229a6d8bc28c055d6d544d69281bbf",
+    "backend/internal/platform/metric_coverage_test.go": "f583f214d7fb8015fc23bf884fe26ee9250497f21671f8a50fc73edd171baf69",
+    "backend/internal/platform/sentinel_renewal_live_test.go": "40a94bec7ed598966b306dd5b276f5426e1bb7bb0bfbb13512ab668fab6784c7",
+    "backend/internal/platform/policies.go": "6941038c970236e14139c52968d7a629cf659261f01399b2d36f96ad53816fad",
+    "backend/internal/platform/sentinel_software.go": "1e618d9d21971e051024d5ede9bf972d95d49385da2679880f984852c5e9b24a",
+    "backend/internal/platform/metric_coverage.go": "d7de8ea34124c79750983d9a63d341016b17bfe0301f590c6a54ec5c034e920f",
+    "backend/internal/platform/database_metrics.go": "92aa36f7c4e8c7ea35c458aa90217cafca91e80b65d38afbb57875da64e1db2e",
+    "backend/internal/platform/evidence_topology.go": "1d072579cd48b203f6a00e5b79b939fc8d2b3827e18ef73379b322636f9f7487",
+    "backend/internal/platform/inventory.go": "1c1050482367e88d4ae188ec781bbf6eab611eef522bf9676d88c33556c73ba8",
+    "backend/internal/platform/operator_refinements_test.go": "d148dd0a538a9effdfd7bd4e66b2c63df73e0d864f9d34ca5ed81165770fefc3",
+    "backend/internal/platform/logs_work_plans_live_test.go": "f31a0b8c89ebc45f6c7290baf26c3e31c5bbb3825cf9d01a20962138d9851a4f",
+    "backend/internal/platform/paging_reconciliation_live_test.go": "f5de1ff607b543c8c95d62245c57093b02af262b576d0438eb2b447c03fafdf5",
+    "backend/internal/platform/aether_collectors.go": "4603146e28dbff3c56d9d0b7910da914e40242ca5f0030a8c63ab717d7950518",
+    "backend/internal/platform/coverage_history.go": "2126f2769cf5097ddd08c46a8c8d54c6c74a57d435df6ed447b6a7b7a82fdd3e",
+    "backend/internal/platform/sentinel_fim_incidents.go": "b07e21f784a05ea09951980f15ed22428706c322d3921e6c8f4bcbb6da6efddc",
+    "backend/internal/platform/sentinel_recovery_live_test.go": "4c1b833097fbdf0ac87adf72608fe4ab5210e452cd9bc9d2f177555d6d2d7e09",
+    "backend/internal/platform/inventory_bulk.go": "f92232dcce22118f32e3bda3433bec4e120d92e931a03484f9e95f08c5c2c479",
+    "backend/internal/platform/telemetry_capacity.go": "0b70523ddfba8130fafb91c20c4ab54e5811e438b5c6ee2c973742ed0b112498",
+    "backend/internal/platform/runtime_database_admission_test.go": "b4bb5bcc4903dd2ed16c318a6fe718734a835c7f6916ef6d7cccd77262088f53",
+    "backend/internal/platform/topology_storage.go": "e83f008d03281d4b37cd87b26c5748d1ce28eea1d021d18c53741f291a872c4a",
+    "backend/internal/platform/network_investigation.go": "126cc19a0c1c92da87878ae0a7fd69b015909d5735c4b1485a4c4f952c6b7f1e",
+    "backend/internal/platform/installation_capture.go": "bdd448ed3d5dec85980db562c8b43de55faecc39819cdd5613534bbee2c2eff2",
+    "backend/internal/platform/metric_condition_replay_test.go": "ba153c39f63be0a2cc9a933525fd409341a166be5f46ecc4aa05311a99ef92ec",
+    "backend/internal/platform/testdata/schema045_runtime_grants.sql": "c5f6acbb60d4034f5cd90247f4698bdd50d1253f284a1ea2e69cd2e5cb858723",
+    "backend/internal/platform/testdata/schema046_runtime_grants.sql": "c5f6acbb60d4034f5cd90247f4698bdd50d1253f284a1ea2e69cd2e5cb858723",
+    "backend/internal/platform/testdata/schema043_runtime_grants.sql": "65ee051ff31db94c60aaad0bb22af13ce2736d71ee60fc10c6ed9d0e642ee5df",
+    "backend/internal/platform/testdata/schema046_log_work_queries.json": "90cd5386423024e1de70268178e993b50648bb6b83371f8481001aeb7673de88",
+    "backend/internal/platform/testdata/schema044_runtime_grants.sql": "d40572453e92e3200ac7af6a67233e21bc12951c5ac86990a9d513f9189a2cbb",
+    "backend/go.mod": "6e95121cf0de467bd09447cf9a5de5b825eb769676614bf75e83013f8873e45a",
+    "backend/go.sum": "619a913d289a65e8467dfc8a9d667ec9833d7fc10112757a3036157395de7487",
+    "backend/internal/dbschema/schema.go": "77cb12667eabdcf076c176e01f098d639ca6c408a0a01667ad0adf091367ca03",
+    "api/openapi.json": "2f225ebfd8ccc27014b50802096c3138502e4c9503b3387e1f94f5f499aa6f4d",
+    "scripts/snmp_openapi.py": "4543b62bec3dd1abef6f52e6ecbbde17be56edf0476f41e4eb730e31e4e743fc"
+  },
+  "source_changes_during_checks": [],
+  "later_source_drift": [
+    "backend/internal/platform/multistore_recovery_live_test.go",
+    "backend/internal/platform/logs_analytics.go",
+    "backend/internal/platform/logs_analytics_test.go",
+    "api/openapi.json"
+  ],
+  "scoped_files_unchanged_since_checks": {
+    "backend/internal/snmp/ber.go": true,
+    "backend/internal/snmp/client.go": true,
+    "backend/internal/snmp/authority_test.go": true,
+    "backend/internal/platform/snmp_workflow.go": true,
+    "backend/internal/platform/snmp_workflow_test.go": true,
+    "backend/internal/platform/snmp_execution_test.go": true,
+    "scripts/snmp_openapi.py": true,
+    "api/openapi.json": false
+  },
+  "limitations": [
+    "Controlled loopback/scripted SNMP only; not real vendor devices.",
+    "Workflow authority tests use the memory store;20 installed SQL/recovery test events skipped.",
+    "No new installed PostgreSQL/per-datagram authorization/load qualification, migrations, device operations, worker scheduler or production deployment.",
+    "Scoped source/input snapshot only, not a complete Go dependency or binary attestation. Later unrelated work is listed separately rather than silently covered.",
+    "Existing multi-target LLDP history stays readable; new proposals/runs require one observer target until complete per-target identity bindings are implemented. Endpoint-only multi-agent compatibility remains.",
+    "All further ANIE discovery identity/interface/correlation/routing/Telegraf/main-graph/UI/history/worker/schedule/qualification requirements remain active."
+  ],
+  "final_documentation_checks": {
+    "local_links_checked": 20,
+    "missing_links": [],
+    "trailing_whitespace": [],
+    "scoped_git_diff_check_exit": 0,
+    "scoped_SNMP_Go_and_generator_source_still_matches_checked_snapshot": true,
+    "current_SNMP_OpenAPI_schemas_and_paths_match_existing_generator": true,
+    "current_full_openapi_sha256": "a9518ff23ad6a72a25a248a30e041707c1efe40ce1e066bad26a8d0238f04aee",
+    "new_platform_inputs_after_verification": [],
+    "documents_read_back": [
+      "docs/reports/NETWORK_ENGINE_AUDIT.md",
+      "docs/reports/NETWORK_DISCOVERY_EXECUTION_FENCES.md",
+      "docs/plans/NETWORK-INTELLIGENCE-ENGINE.md",
+      "docs/decisions/NETWORK_DISCOVERY_EXECUTION_FENCES.md",
+      "docs/NETWORK_DISCOVERY.md"
+    ],
+    "task_and_ADR_records_present": true,
+    "initial_check_rejected": "Whole api/openapi.json hash changed after verification due to concurrent work. Inspected current contract and verified all SNMP schema/path projections against the existing generator without overwriting other edits. No repeated application test stages."
+  }
+}

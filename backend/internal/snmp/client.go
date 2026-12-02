@@ -25,6 +25,9 @@ type Config struct {
 	BudgetSeconds    int          `json:"budget_seconds"`     // 1–60 wall budget
 	MaxRows          int          `json:"max_rows"`           // 1–256 rows per walk
 	MaxResponseBytes int          `json:"max_response_bytes"` // 512–65535 per datagram
+	// Authorize is an internal current-authority check, never exported or
+	// persisted. It runs before every datagram, including discovery/retries.
+	Authorize func(context.Context) error `json:"-"`
 }
 
 // Validate enforces the finite bounds and the read-only credential posture.
@@ -163,6 +166,14 @@ func (c *Client) writePacket(ctx context.Context, packet []byte) error {
 	if len(packet) > maxMessageBytes {
 		return ErrTooLarge
 	}
+	if c.cfg.Authorize != nil {
+		if err := c.cfg.Authorize(ctx); err != nil {
+			return ErrAuthority // never expose an authority backend's error body
+		}
+	}
+	if err := ctx.Err(); err != nil {
+		return err // authorization may have consumed the remaining run budget
+	}
 	if err := c.conn.SetWriteDeadline(c.deadline(ctx)); err != nil {
 		return err
 	}
@@ -177,11 +188,30 @@ func (c *Client) writePacket(ctx context.Context, packet []byte) error {
 }
 
 func (c *Client) readPacket(ctx context.Context) ([]byte, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	buf := make([]byte, c.cfg.MaxResponseBytes)
 	if err := c.conn.SetReadDeadline(c.deadline(ctx)); err != nil {
 		return nil, err
 	}
+	// A parent cancellation can precede the already-set socket deadline.
+	// Interrupt it and wait for the callback before a later request can set
+	// its own deadline; a late callback must not poison the next operation.
+	interrupted := make(chan struct{})
+	stop := context.AfterFunc(ctx, func() {
+		_ = c.conn.SetReadDeadline(time.Now())
+		close(interrupted)
+	})
+	defer func() {
+		if !stop() {
+			<-interrupted
+		}
+	}()
 	n, err := c.conn.Read(buf)
+	if ctx.Err() != nil {
+		return nil, ctx.Err()
+	}
 	if err != nil {
 		return nil, err
 	}

@@ -1,5 +1,28 @@
 # AETHER ATLAS — project-status index
 
+2 December ANIE Phase2 execution increment:
+[ADR-059/report](reports/NETWORK_DISCOVERY_EXECUTION_FENCES.md) and
+[source/results](reports/evidence/anie-execution-20261202.json) retain3 reproduced
+failures and corrections: one SNMP collection deadline, cancellation/current
+authority before datagrams, and one governed observer per LLDP target. Historical
+reads/endpoint-only multi-agent behavior remain.87 scoped race pass events/20
+installed skips/0 failures, scoped vet/backend build pass, checked inputs stable.
+No migration/service/device/credential/production action. Full foundation/ANIE
+active/IN_PROGRESS/PARTIAL/UNQUALIFIED. Next pinned transport/security/license
+and credential/target/stable identity decisions, durable jobs/schedules and
+system/interface acquisition; [full eight-phase plan](plans/NETWORK-INTELLIGENCE-ENGINE.md).
+
+2 December ANIE repository audit completed:
+[report](reports/NETWORK_ENGINE_AUDIT.md), [full implementation plan](plans/NETWORK-INTELLIGENCE-ENGINE.md)
+and [source/results](reports/evidence/anie-audit-20261202.json) establish reuse of
+existing discovery/SNMP/asset/interface/VLAN/neighbor/history/Telegraf paths and
+remaining gaps.74 scoped Go pass events/20 installed skips; initial dashboard
+type error retained, concurrent correction and source-bound follow-up check pass.
+Phase1 changed documentation only. Full NET-ANIE-001 active/IN_PROGRESS/PARTIAL/
+UNQUALIFIED; next Phase2 whole-run SNMP budget/current authority/observer binding,
+then complete the remaining foundation and all eight phases. No migration,
+service/device/credential/production operation. Concurrent work preserved.
+
 2 December source review of cancellation and authority fences:
 [actual dependency outage plan](plans/DATABASE-DEPENDENCY-OUTAGES.md#bounded-cancellation-and-authority-review--2-december-2026)
 records that canceled native projection can retain its two-minute claim until

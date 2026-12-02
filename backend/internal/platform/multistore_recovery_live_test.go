@@ -27,6 +27,8 @@ import (
 	"noc.local/platform/internal/evidence"
 	"noc.local/platform/internal/logintel"
 	"noc.local/platform/internal/recovery"
+	"noc.local/platform/internal/sentinel"
+	"noc.local/platform/internal/sentinelcontrol"
 )
 
 // Opt-in only. The launcher provides separate private source/target clusters
@@ -149,8 +151,10 @@ func TestMultistoreRecoveryInstalledSQLMetricsLogsOriginalsKeysAndCurrentAuthori
 	check(err)
 	server.Telemetry = vm
 	server.Logs = &LogRuntime{Backend: vl, Journal: journal, Requests: make(chan struct{}, 8)}
+	nativeTrust := sentinelTrust(t)
+	server.Sentinel = nativeTrust.runtime
 	var capture monitoringLoopCapture
-	api := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	apiHandler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !strings.HasSuffix(r.URL.Path, "/telegraf") {
 			server.ServeHTTP(w, r)
 			return
@@ -165,8 +169,8 @@ func TestMultistoreRecoveryInstalledSQLMetricsLogsOriginalsKeysAndCurrentAuthori
 		status := &monitoringLoopWriter{ResponseWriter: w}
 		server.ServeHTTP(status, r)
 		capture.record(raw, status.code)
-	}))
-	defer api.Close()
+	})
+	api := sentinelLogsTLSHost(t, apiHandler, nativeTrust)
 	server.Config.PublicURL = api.URL
 	client := api.Client()
 	client.Timeout = 15 * time.Second
@@ -180,6 +184,61 @@ func TestMultistoreRecoveryInstalledSQLMetricsLogsOriginalsKeysAndCurrentAuthori
 		return monitoringLoopCall(t, ctx, client, api.URL, actor, method, path, body, version, "", expected)
 	}
 	base := func(ws string) string { return "/api/v1/workspaces/" + ws }
+	nativeAsset := call(operator, "POST", base(CoreWorkspace)+"/assets", Object{"name": "Recovery fixture native host", "source_id": "lab:recovery:native-host", "site": "East", "type": "server"}, 0, 201)
+	nativeBase := base(CoreWorkspace) + "/sentinel"
+	nativeProposal := call(operator, "POST", nativeBase+"/enrollments", Object{"site": "East", "asset_id": Str(nativeAsset, "id"), "hostname": "recovery-native-host", "configuration_yaml": sentinelTestManaged}, 0, 201)
+	nativeApproval := call(reviewer, "POST", nativeBase+"/enrollments/"+Str(nativeProposal, "id")+"/approve", Object{}, Num(nativeProposal, "version"), 200)
+	nativeTokenPath := filepath.Join(private, "native-enrollment-token")
+	check(os.WriteFile(nativeTokenPath, []byte(Str(nativeApproval, "enrollment_token")+"\n"), 0600))
+	nativeConfig := sentinelEndpointConfig(t, api, nativeTrust)
+	nativeEnrollment, err := sentinel.Enroll(ctx, nativeConfig, nativeTokenPath, "recovery-native-host")
+	check(err)
+	nativeIdentity, err := sentinel.LoadIdentity(nativeConfig)
+	check(err)
+	defer nativeIdentity.Close()
+	nativeClient, err := sentinel.NewClient(nativeConfig, nativeIdentity)
+	check(err)
+	defer nativeClient.Close()
+	approvedConfig, _, err := nativeClient.Configuration(ctx)
+	check(err)
+	check(nativeClient.AcknowledgeConfiguration(ctx, sentinel.ConfigurationAck{Revision: approvedConfig.Revision, SHA256: approvedConfig.SHA256, State: "applied"}))
+	nativeQueue, err := sentinel.OpenOutbox(sentinel.QueueConfig{Directory: filepath.Join(private, "native-queue"), MaxBytes: 16 << 20, MaxEvents: 10, ReserveBytes: 1 << 20}, nativeEnrollment.AgentID, nativeIdentity.CertificateSHA256)
+	check(err)
+	defer nativeQueue.Close()
+	nativeSample := sentinelLocalSample()
+	nativeSample.ConfigRevision, nativeSample.ConfigSHA256 = approvedConfig.Revision, approvedConfig.SHA256
+	nativePending, err := nativeQueue.Enqueue(ctx, nativeSample)
+	check(err)
+	nativePending, err = nativeQueue.Next()
+	check(err)
+	nativeReceipt, err := nativeClient.Send(ctx, nativePending)
+	check(err)
+	check(nativeQueue.Acknowledge(nativePending, nativeReceipt))
+	nativeRequest := nativePending.Request
+	nativeCanonical, err := sentinel.CanonicalSampleBytes(nativeRequest)
+	check(err)
+	nativeHash := sentinel.PayloadSHA256(nativeCanonical)
+	if nativeReceipt.EventID != nativeRequest.EventID || nativeReceipt.SHA256 != nativeHash || nativeReceipt.State != "accepted" {
+		t.Fatal("actual native recovery fixture receipt differs from its original")
+	}
+	if worked, err := server.ProcessSentinelSamples(ctx, CoreWorkspace, 1); err != nil || worked != 1 {
+		t.Fatal("actual native recovery fixture failed VM projection", worked, err)
+	}
+	var nativeSQL Object
+	check(store.With(ctx, CoreWorkspace, func(tx *Tx) error {
+		var err error
+		nativeSQL, err = tx.sentinelGet(ctx, "sentinel_samples", nativeRequest.EventID)
+		return err
+	}))
+	if Str(nativeSQL, "state") != "indexed" || Num(nativeSQL, "projection_offset") != int64(len(nativeRequest.Sample.Measurements)) {
+		t.Fatal("native source receipt/projection was not settled before backup")
+	}
+	nativeOriginal, err := server.Sentinel.Journal.Get(ctx, CoreWorkspace, nativeEnrollment.AgentID, nativeRequest.EventID, nativeHash)
+	check(err)
+	if !bytes.Equal(nativeOriginal, nativeCanonical) {
+		t.Fatal("native source encrypted original differs from accepted canonical sample")
+	}
+	write("01b-actual-native-sample", Object{"workspace": CoreWorkspace, "site": "East", "agent_id": nativeEnrollment.AgentID, "event_id": nativeRequest.EventID, "sha256": nativeHash, "sequence": nativeRequest.Sample.Sequence, "actual_tls_client": true, "sql_receipt_indexed": true, "exact_encrypted_original": true, "actual_vm_projection": true, "synthetic_client_sample": true, "production_ready": false})
 	ca := filepath.Join(private, "api-ca.pem")
 	check(os.WriteFile(ca, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: api.Certificate().Raw}), 0600))
 	version, err := exec.CommandContext(ctx, "/usr/bin/telegraf", "--version").Output()
@@ -361,14 +420,29 @@ func TestMultistoreRecoveryInstalledSQLMetricsLogsOriginalsKeysAndCurrentAuthori
 	journalBackup := filepath.Join(settings.Evidence, "journal-backup")
 	journalManifest, err := journal.ExportBackup(ctx, journalBackup)
 	check(err)
+	nativeJournalBackup := filepath.Join(settings.Evidence, "native-journal-backup")
+	nativeJournalInventory := multistoreCopySentinelJournal(t, nativeTrust.cfg.JournalDirectory, nativeJournalBackup)
+	nativeStorageKeyPath := nativeTrust.cfg.StorageKeyFile
+	nativeStorageKey, err := recovery.ReadStorageKey(nativeStorageKeyPath)
+	check(err)
+	nativeStorageKeyID := nativeStorageKey.ID()
+	nativeCustodyKeyPath := filepath.Join(custody, "native-sentinel-storage-key")
+	nativeStorageKeyBytes, err := os.ReadFile(nativeStorageKeyPath)
+	check(err)
+	check(os.WriteFile(nativeCustodyKeyPath, nativeStorageKeyBytes, 0600))
+	nativeCustodyBytes, err := os.ReadFile(nativeCustodyKeyPath)
+	check(err)
+	if !bytes.Equal(nativeStorageKeyBytes, nativeCustodyBytes) {
+		t.Fatal("independent native Sentinel key custody copy differs")
+	}
 	storeCapture := helper("capture", "", true)
 	storeManifest, err := os.ReadFile(filepath.Join(settings.Evidence, "store-backup.json"))
 	check(err)
 	storeHash := HashToken(string(storeManifest))
-	write("02-quiesced-boundary", Object{"barrier_at": barrier, "completed_at": Stamp(time.Now()), "store_manifest_sha256": storeHash, "journal_manifest_sha256": journalManifest.ManifestSHA256, "sql_backup_sha256": backup.SHA256, "installation_sha256": installation.SHA256, "preservation_sha256": preservation.SHA256, "storage_sha256": storage.SHA256, "logs": originals, "stores": storeCapture, "source_checkpoint_count": 2, "original_count": len(originals), "production_release": false})
+	write("02-quiesced-boundary", Object{"barrier_at": barrier, "completed_at": Stamp(time.Now()), "store_manifest_sha256": storeHash, "journal_manifest_sha256": journalManifest.ManifestSHA256, "native_journal_inventory": nativeJournalInventory, "native_storage_key_id": nativeStorageKeyID, "native_sample": Object{"workspace": CoreWorkspace, "agent_id": nativeEnrollment.AgentID, "event_id": nativeRequest.EventID, "sha256": nativeHash, "sequence": nativeRequest.Sample.Sequence}, "sql_backup_sha256": backup.SHA256, "installation_sha256": installation.SHA256, "preservation_sha256": preservation.SHA256, "storage_sha256": storage.SHA256, "logs": originals, "stores": storeCapture, "source_checkpoint_count": 2, "original_count": len(originals), "production_release": false})
 	// Separate private custody is actual copied key material. Remove originals
 	// and the plaintext dump; the successful recovery uses only custody copies.
-	for _, path := range []string{logKeyPath, sqlKeyPath} {
+	for _, path := range []string{logKeyPath, sqlKeyPath, nativeStorageKeyPath} {
 		raw, err := os.ReadFile(path)
 		check(err)
 		check(os.WriteFile(filepath.Join(custody, filepath.Base(path)), raw, 0600))
@@ -377,6 +451,8 @@ func TestMultistoreRecoveryInstalledSQLMetricsLogsOriginalsKeysAndCurrentAuthori
 			t.Fatal("missing storage key accepted")
 		}
 	}
+	nativeStorageKey = recovery.StorageKey{}
+	nativeStorageKeyBytes = nil
 	check(os.Remove(filepath.Join(archiveDir, "database.dump")))
 	logDerived = nil
 	logKey = recovery.StorageKey{}
