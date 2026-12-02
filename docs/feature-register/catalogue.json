@@ -56,7 +56,8 @@
     "14 November source increment: REP-006 acknowledgement cohorts and REP-007 separately reviewed restoration/resolution outcomes are now partial implementations with scoped API/console/exports. Full installed qualification remains open; later verification is deferred by user instruction.",
     "14 November shared-view increment: UI-007 now has governed workspace/site definitions and a retained version lifecycle. Current source schema is 022; matching migration/grants/rollout and verification remain deferred.",
     "2 December reconciliation: replaced archived React paths with active Svelte 5 console/test paths and updated NET-003/005/007, TEL-009/010/011/015/023/024, DET-008, UI-008/009/010/021, and REP-025 against verified backend/frontend code; installed and production qualification remain open.",
-    "2 December engineering increment: implemented native SMTP paging transport (PAG-010), VictoriaMetrics hold/floor-enforced telemetry purge endpoint (TEL-006 progress), metric rate-of-change detection (DET-007), service availability interval engine, governed SLO lifecycle, error budgets, and multi-window burn evaluation (INT-009 through INT-012), plus dedicated Svelte 5 SVG charts/workspaces (TimeSeriesChart, ServiceSLOPanel, RetentionWorkspace, ReportsWorkspace, PlatformHealthWorkspace, SnmpDiscoveryWorkspace, TopologyHistoryPanel, LogIntelligence, LogExplorer, P0Workspaces). Installed/live hardware, IdP, relay, and browser acceptance remain unqualified."
+    "2 December engineering increment: implemented native SMTP paging transport (PAG-010), VictoriaMetrics hold/floor-enforced telemetry purge endpoint (TEL-006 progress), metric rate-of-change detection (DET-007), service availability interval engine, governed SLO lifecycle, error budgets, and multi-window burn evaluation (INT-009 through INT-012), plus dedicated Svelte 5 SVG charts/workspaces (TimeSeriesChart, ServiceSLOPanel, RetentionWorkspace, ReportsWorkspace, PlatformHealthWorkspace, SnmpDiscoveryWorkspace, TopologyHistoryPanel, LogIntelligence, LogExplorer, P0Workspaces). Installed/live hardware, IdP, relay, and browser acceptance remain unqualified.",
+    "2 December second engineering increment: added burn-rate alert trigger/recovery (POST /services/{id}/evaluate-burn-alert, INT-012), read-only maintenance blast-radius simulator over approved service links and 1-hop topology (POST /maintenance/simulate-impact, INT-014), deterministic SLA compliance cohort report and CSV export (GET /reports/sla, INT-013), deterministic AI-free causal root-cause ranking (GET /incidents/{id}/root-cause, INT-001/003/004), and explainable suppression projection (GET /suppressions, DET-011) with corresponding OpenAPI specs and Svelte 5 console integrations. Installed/live hardware, periodic burn-scheduler workers, multi-hop transitive simulation, and browser acceptance remain unqualified."
   ],
   "lab_candidate": {
     "status": "Unqualified local authoring/lab candidate",
@@ -1505,7 +1506,7 @@
           "P1",
           "v1",
           "L",
-          "Maintenance/source policy foundations lack complete explainable event suppression.",
+          "GET /suppressions and OperationsWorkspace project active/scheduled maintenance windows and alert routing=maintenance_suppressed reasons while keeping security signals pageable; arbitrary source-policy suppression rules and installed acceptance remain open.",
           "Show exact scope/reason/expiry and retained evidence for each suppression; unknown dependencies cannot hide faults.",
           "Suppression decisions, policy/version/window and operator review."
         ],
@@ -1601,6 +1602,18 @@
         "backend/internal/platform/service_context.go",
         "backend/internal/platform/service_context_test.go",
         "backend/internal/platform/incident_links.go",
+        "backend/internal/platform/service_slos.go",
+        "backend/internal/platform/service_slos_test.go",
+        "backend/internal/platform/maintenance_impact.go",
+        "backend/internal/platform/maintenance_impact_test.go",
+        "backend/internal/platform/correlation.go",
+        "backend/internal/platform/correlation_test.go",
+        "backend/internal/platform/reports.go",
+        "backend/internal/platform/reports_test.go",
+        "frontend/src-svelte/ServiceSLOPanel.svelte",
+        "frontend/src-svelte/ChangeWorkspace.svelte",
+        "frontend/src-svelte/IncidentWorkspace.svelte",
+        "frontend/src-svelte/ReportsWorkspace.svelte",
         "docs/SERVICE_CONTEXT.md",
         "docs/DETECTION_AND_RELIABILITY.md"
       ],
@@ -1615,7 +1628,7 @@
         "Inference must retain provenance/confidence and cannot suppress faults solely on an unqualified dependency.",
         "SLO denominators must retain no-data intervals, policy changes and exclusions without inventing availability."
       ],
-      "api_database": "Current service catalogue/component-link and incident impact/urgency APIs retain manual assessed context. A graph/correlation engine and service interval/SLO/error-budget entities are not implemented.",
+      "api_database": "Service catalogue/component links, governed SLO policies, interval availability/burn-alert evaluation, SLA cohort reporting, maintenance impact simulation, and incident root-cause endpoints exist; background burn scheduling, multi-hop graph correlation policies, and installed qualification remain open.",
       "competitors": [
         "ScienceLogic",
         "BigPanda",
@@ -1625,11 +1638,11 @@
         [
           "INT-001",
           "Cross-device event correlation",
-          "missing",
+          "partial",
           "P1",
           "v1",
           "XL",
-          "No bounded multi-resource correlation engine.",
+          "Deterministic temporal, shared-asset, site, and topology proximity signals feed GET /incidents/{id}/root-cause and IncidentWorkspace; standalone multi-resource alert grouping policies and installed acceptance remain open.",
           "Group declared related faults with retained members, reasons and uncertainty; unrelated critical faults remain visible.",
           "Correlation policies/groups, member occurrence IDs and explainable decisions."
         ],
@@ -1647,22 +1660,22 @@
         [
           "INT-003",
           "Dependency-based correlation",
-          "missing",
+          "partial",
           "P1",
           "v1",
           "XL",
-          "No qualified dependency evaluator for grouping/suppression.",
+          "Visible 1-hop topology links/claims (discoverTopologyNeighbors) and approved asset_service_links power maintenance simulation and causal hypothesis scoring; transitive multi-hop grouping/suppression policies and installed qualification remain open.",
           "Use a versioned verified dependency graph; stale or unverified edges cannot justify hiding failures.",
           "Dependency graph versions, propagation rules and evidence-bound correlation decisions."
         ],
         [
           "INT-004",
           "Root-cause analysis",
-          "missing",
+          "partial",
           "P1",
           "v1",
           "XL",
-          "No evidence-based causal hypothesis evaluation.",
+          "Deterministic, AI-free temporal/topology/dependency hypothesis ranking is implemented in GET /incidents/{id}/root-cause and IncidentWorkspace with explicit candidate-cause and limitation bounds; operator confirmation workflows and metric causality remain open.",
           "Evaluate declared fault cases and distinguish candidate cause from independently confirmed cause.",
           "Causal hypotheses, supporting/contradicting evidence and confidence/review records."
         ],
@@ -1750,7 +1763,7 @@
           "P1",
           "v1",
           "L",
-          "Multi-window slow_burn and fast_burn evaluation (full window + 1h short window) is implemented in GET /services/{id}/availability and ServiceSLOPanel; background alert emission into alerts/paging and installed qualification remain open.",
+          "Multi-window slow_burn and fast_burn evaluation plus POST /services/{id}/evaluate-burn-alert trigger/escalation/recovery (origin=slo_burn) and ServiceSLOPanel action are implemented; periodic unattended scheduler execution across restarts and installed qualification remain open.",
           "Trigger declared multi-window burn alerts with deterministic restart and unknown-input behavior.",
           "Burn-rule versions, window evidence and linked alert occurrences."
         ],
@@ -1761,18 +1774,18 @@
           "P1",
           "v1",
           "XL",
-          "Incident metadata reports do not establish contractual availability or SLA compliance.",
+          "GET /reports/sla (JSON and CSV) and ReportsWorkspace compute deterministic governed service SLA compliance cohorts (compliant/breached/unverifiable), error budgets, and gap disclosures; multi-period contractual reconciliation, signed exclusion approvals, and installed qualification remain open.",
           "Calculate an approved service contract using qualified intervals and explicitly report unverifiable periods.",
           "SLA contract versions, eligibility/exclusions, interval references and compliance results."
         ],
         [
           "INT-014",
           "Maintenance impact simulation",
-          "missing",
+          "partial",
           "P1",
           "v1",
           "L",
-          "No governed dependency simulation of proposed maintenance.",
+          "POST /maintenance/simulate-impact and ChangeWorkspace simulate direct/1-hop impacted services, overlapping maintenance windows, active target alerts, and SLO budget exhaustion read-only; multi-hop transitive graph versions and installed qualification remain open.",
           "Simulate exact graph/version and outage scope without side effects; disclose unsupported/unknown dependencies.",
           "Simulation plans, input graph snapshots and impact result artifacts."
         ],

@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"math/big"
 	"net/http"
+	"sort"
 	"strings"
 	"time"
 	"unicode"
@@ -26,6 +27,7 @@ var reportFields = map[string][]string{
 	"notifications":     {"id", "alert_id", "site", "stage", "ack_state", "acknowledged_by_id", "acknowledged_at", "ack_source"},
 	"assets":            {"id", "name", "site", "state", "connector_id", "source_id", "last_seen", "monitoring_profile"},
 	"connectors":        {"id", "name", "site", "state", "last_seen", "source_time"},
+	"services":          {"id", "name", "site", "criticality", "slo_policy"},
 }
 
 func (t *Tx) reportRows(ctx context.Context, table string, m Membership, site string) ([]Object, error) {
@@ -245,6 +247,9 @@ func reportCSV(report Object, items []Object) ([]byte, error) {
 	if Str(report, "kind") == "outcomes" {
 		fields = []string{"id", "number", "site", "state", "priority", "created_at", "outcome", "measurement_status", "occurred_at", "basis", "proposal_id", "episode_id", "requested_by", "requested_at", "approved_by", "approved_at", "approved_outcome_seconds", "approved_outcome_nanoseconds"}
 	}
+	if Str(report, "kind") == "sla" {
+		fields = []string{"id", "name", "site", "criticality", "component_count", "slo_configured", "slo_policy_name", "target_availability_pct", "unknown_handling", "exclude_maintenance", "compliance_status", "burn_alert_state", "available_seconds", "unavailable_seconds", "unknown_seconds", "excluded_maintenance_seconds", "eligible_seconds", "measured_availability_pct", "remaining_error_budget_seconds"}
+	}
 	var out bytes.Buffer
 	writer := csv.NewWriter(&out)
 	header := append([]string{"report_id", "workspace_id", "as_of", "from", "to"}, fields...)
@@ -274,7 +279,7 @@ func (s *Server) report(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	kind, format, site := r.PathValue("report"), r.URL.Query().Get("format"), r.URL.Query().Get("site")
-	if kind != "incidents" && kind != "coverage" && kind != "acknowledgements" && kind != "outcomes" {
+	if kind != "incidents" && kind != "coverage" && kind != "acknowledgements" && kind != "outcomes" && kind != "sla" {
 		problem(w, 404, "not_found", "The report is unavailable.")
 		return
 	}
@@ -347,6 +352,89 @@ func (s *Server) report(w http.ResponseWriter, r *http.Request) {
 			result["from"], result["to"] = Stamp(from), Stamp(to)
 			result["formula_version"] = "detection-to-first-human-ack-v1"
 			result["measurement_note"] = "Detection cohort [from,to), evaluated at as_of. One sample per alert occurrence uses its retained first-firing timestamp and earliest valid console or exact-site notification human acknowledgement, including escalations; acknowledgement may occur after to. Gateway acceptance and delivery do not count. Unknown detection rows cannot be assigned to the interval and are returned separately; unacknowledged firing and recovered records and invalid evidence remain explicit. Durations are exact decimal seconds/nanosecond strings; the mean is an exact rational number of seconds. Source clocks and local receipt clocks are declared per row. This measures recorded response time, not verified outage duration or availability."
+		} else if kind == "sla" {
+			services, err := t.reportRows(ctx, "services", m, site)
+			if err != nil {
+				return err
+			}
+			sort.Slice(services, func(i, j int) bool {
+				ni, nj := Str(services[i], "name"), Str(services[j], "name")
+				if ni != nj {
+					return ni < nj
+				}
+				return Str(services[i], "id") < Str(services[j], "id")
+			})
+			stats = Object{
+				"cohort_services":                len(services),
+				"with_active_slo":                0,
+				"compliant_services":             0,
+				"breached_services":              0,
+				"insufficient_evidence_services": 0,
+				"no_slo_services":                0,
+				"mean_measured_availability_pct": nil,
+			}
+			items = []Object{}
+			var availSum float64
+			availSamples := 0
+			for _, svc := range services {
+				breakdown, sli, pol, _, meta, err := t.computeServiceSLO(ctx, m, svc, from, to)
+				if err != nil {
+					return err
+				}
+				compliance := "no_slo"
+				if pol != nil {
+					stats["with_active_slo"] = Num(stats, "with_active_slo") + 1
+					if sli["measured_availability_pct"] == nil {
+						compliance = "insufficient_evidence"
+						stats["insufficient_evidence_services"] = Num(stats, "insufficient_evidence_services") + 1
+					} else {
+						pct := numFloat(sli, "measured_availability_pct")
+						availSum += pct
+						availSamples++
+						if pct >= pol.TargetAvailabilityPct {
+							compliance = "compliant"
+							stats["compliant_services"] = Num(stats, "compliant_services") + 1
+						} else {
+							compliance = "breached"
+							stats["breached_services"] = Num(stats, "breached_services") + 1
+						}
+					}
+				} else {
+					stats["no_slo_services"] = Num(stats, "no_slo_services") + 1
+					if sli["measured_availability_pct"] != nil {
+						availSum += numFloat(sli, "measured_availability_pct")
+						availSamples++
+					}
+				}
+				row := Object{
+					"id":                             Str(svc, "id"),
+					"name":                           Str(svc, "name"),
+					"site":                           Str(svc, "site"),
+					"criticality":                    Str(svc, "criticality"),
+					"component_count":                meta["component_count"],
+					"slo_configured":                 pol != nil,
+					"slo_policy_name":                Str(sli, "policy_name"),
+					"target_availability_pct":        sli["target_availability_pct"],
+					"unknown_handling":               Str(sli, "unknown_handling"),
+					"exclude_maintenance":            pol != nil && pol.ExcludeMaintenance,
+					"compliance_status":              compliance,
+					"burn_alert_state":               Str(sli, "burn_alert_state"),
+					"available_seconds":              breakdown.availableSeconds,
+					"unavailable_seconds":            breakdown.unavailableSeconds,
+					"unknown_seconds":                breakdown.unknownSeconds,
+					"excluded_maintenance_seconds":   breakdown.excludedMaintenanceSeconds,
+					"eligible_seconds":               sli["eligible_seconds"],
+					"measured_availability_pct":      sli["measured_availability_pct"],
+					"remaining_error_budget_seconds": sli["remaining_error_budget_seconds"],
+				}
+				items = append(items, row)
+			}
+			if availSamples > 0 {
+				stats["mean_measured_availability_pct"] = availSum / float64(availSamples)
+			}
+			result["from"], result["to"] = Stamp(from), Stamp(to)
+			result["formula_version"] = "service-availability-interval-sla-v1"
+			result["measurement_note"] = "Deterministic service-level interval compliance over [from, to), evaluated at as_of across approved asset_service_links, monitoring observation windows, availability alerts, and approved maintenance exclusions. Unmonitored/stale spans remain unknown_seconds; insufficient evidence never becomes compliant."
 		} else {
 			assets, err := t.reportRows(ctx, "assets", m, site)
 			if err != nil {

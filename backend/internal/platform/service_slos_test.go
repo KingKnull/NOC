@@ -256,3 +256,121 @@ func TestServiceAvailabilityIntervalsBudgetsAndBurnRates(t *testing.T) {
 		t.Fatalf("invalid JSON response: %v", err)
 	}
 }
+
+func TestServiceSLOBurnAlertTriggerAndRecovery(t *testing.T) {
+	f := newFixture(t)
+	now := time.Now().UTC().Add(-2 * time.Hour).Truncate(time.Second)
+	t0 := now
+	f.store.Clock = func() time.Time { return now }
+
+	lead := f.coverage(t)
+	svc := f.approveCatalog(t, f.createService(t, "Tripoli DC"), lead)
+	svcBase := "/api/v1/workspaces/" + CoreWorkspace + "/services/" + Str(svc, "id")
+
+	// Evaluating burn alert without an active SLO must conflict (412).
+	if r := f.keyed(svcBase+"/evaluate-burn-alert", Object{}, Num(svc, "version"), "burn-no-slo"); r.Code != 412 {
+		t.Fatalf("expected 412 without active SLO, got %d", r.Code)
+	}
+
+	_, _ = f.approvedMonitoring(t, `[{"key":"icmp","max_age_seconds":300}]`)
+	link := decodeObject(t, f.do("POST", "/api/v1/workspaces/"+CoreWorkspace+"/asset_service_links", Object{
+		"asset_id": f.asset, "service_id": Str(svc, "id"), "reason": "SLO dependency",
+	}, 0, true))
+	restore := f.asUser(t, lead)
+	_ = f.do("POST", "/api/v1/workspaces/"+CoreWorkspace+"/asset_service_links/"+Str(link, "id")+"/approve", Object{}, Num(link, "version"), true)
+	restore()
+
+	// Recover any fixture-seeded firing alerts on f.asset before t0 so controlled outage drives burn.
+	ctx := context.Background()
+	if err := f.store.With(ctx, CoreWorkspace, func(tx *Tx) error {
+		rows, err := tx.All(ctx, "alerts")
+		if err != nil {
+			return err
+		}
+		for _, al := range rows {
+			if Str(al, "asset_id") == f.asset && Str(al, "state") == "firing" {
+				al["state"], al["recovered_at"], al["observed_at"] = "recovered", Stamp(t0.Add(-5*time.Minute)), Stamp(t0.Add(-5*time.Minute))
+				if err := tx.Put(ctx, "alerts", al, Num(al, "version")); err != nil {
+					return err
+				}
+			}
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	// Fire 30m outage ([t0+10m, t0+40m]) across 90m history so 7d budget (>99.9%) exceeds fast_burn=2.
+	now = t0.Add(10 * time.Minute)
+	evF := f.event("slo-burn-outage", "firing", 1)
+	evF.OccurredAt = now
+	f.apply(t, evF)
+	now = t0.Add(40 * time.Minute)
+	evR := f.event("slo-burn-outage", "recovered", 2)
+	evR.OccurredAt = now
+	f.apply(t, evR)
+	now = t0.Add(60 * time.Minute)
+	if err := f.store.With(ctx, CoreWorkspace, func(tx *Tx) error {
+		asset, err := tx.Get(ctx, "assets", f.asset)
+		if err != nil {
+			return err
+		}
+		asset["last_seen"] = Stamp(now)
+		return tx.Put(ctx, "assets", asset, Num(asset, "version"))
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	// Propose & approve strict 99.99% (1d) SLO -> guaranteed fast_burn -> firing critical alert.
+	pr := decodeObject(t, f.do("POST", svcBase+"/slo-propose", Object{
+		"policy_json": `{"name":"Tight Core SLO","target_availability_pct":99.99,"window_days":1,"exclude_maintenance":true,"unknown_handling":"exclude","fast_burn_threshold":5,"slow_burn_threshold":2,"qualification_evidence":"Synthetic verification"}`,
+		"reason":      "Propose strict SLO",
+	}, Num(decodeObject(t, f.do("GET", svcBase, nil, 0, true)), "version"), true))
+	h := Str(monitoringProfile(pr, "slo_candidate"), "definition_hash")
+	restore = f.asUser(t, lead)
+	ap := decodeObject(t, f.do("POST", svcBase+"/slo-approve", Object{"definition_hash": h, "reason": "Approve strict SLO"}, Num(pr, "version"), true))
+	restore()
+
+	eval1 := f.keyed(svcBase+"/evaluate-burn-alert", Object{}, Num(ap, "version"), "burn-eval-1")
+	if eval1.Code != 200 {
+		t.Fatalf("burn eval failed: %d %s", eval1.Code, eval1.Body.String())
+	}
+	res1 := decodeObject(t, eval1)
+	if Str(res1, "burn_alert_state") != "fast_burn" || Str(res1, "action_taken") != "alert_fired" || Str(res1, "alert_state") != "firing" {
+		t.Fatalf("expected fast_burn alert fired, got %+v", res1)
+	}
+	alertID := Str(res1, "alert_id")
+	var firedAlert Object
+	_ = f.store.With(ctx, CoreWorkspace, func(tx *Tx) error {
+		var err error
+		firedAlert, err = tx.Get(ctx, "alerts", alertID)
+		return err
+	})
+	if Str(firedAlert, "severity") != "critical" || Str(firedAlert, "origin") != "slo_burn" {
+		t.Fatalf("unexpected burn alert record: %+v", firedAlert)
+	}
+
+	// Advance clock by 2 days so outage ages out of 1d window, keep asset fresh -> burn normalizes and alert recovers.
+	now = now.Add(48 * time.Hour)
+	if err := f.store.With(ctx, CoreWorkspace, func(tx *Tx) error {
+		asset, err := tx.Get(ctx, "assets", f.asset)
+		if err != nil {
+			return err
+		}
+		asset["last_seen"] = Stamp(now)
+		mp := monitoringProfile(asset, "monitoring_profile")
+		mp["activated_at"] = Stamp(now.Add(-24 * time.Hour))
+		asset["monitoring_profile"] = mp
+		return tx.Put(ctx, "assets", asset, Num(asset, "version"))
+	}); err != nil {
+		t.Fatal(err)
+	}
+	eval2 := f.keyed(svcBase+"/evaluate-burn-alert", Object{}, Num(ap, "version"), "burn-eval-2")
+	if eval2.Code != 200 {
+		t.Fatalf("recovery burn eval failed: %d %s", eval2.Code, eval2.Body.String())
+	}
+	res2 := decodeObject(t, eval2)
+	if Str(res2, "burn_alert_state") != "normal" || Str(res2, "action_taken") != "alert_recovered" || Str(res2, "alert_state") != "recovered" {
+		t.Fatalf("expected normal burn alert recovery, got %+v", res2)
+	}
+}

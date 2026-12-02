@@ -9,7 +9,7 @@ async function setup(page: Page, role = "admin") {
   await page.route("**/api/v1/me", route => route.fulfill({ json: { id: "fixture-command-user", name: "Fixture command operator", username: "fixture-command", csrf_token: "fixture-csrf", workspaces: ["core", "peer"].map(id => ({ id, name: `Fixture ${id}`, role, sites: null, state: "active" })) } }));
   await page.route("**/api/v1/workspaces/*/snapshot", route => route.fulfill({ json: { workspace_id: new URL(route.request().url()).pathname.split("/")[4], workspace_state: "active", workspace_version: 1, server_time: fixtureTime, counts: { alerts: 0 } } }));
   await page.route("**/api/v1/workspaces/*/command-center", route => { expect(new URL(route.request().url()).search).toBe(""); return route.fulfill({ json: commandFixture(new URL(route.request().url()).pathname.split("/")[4], true) }); });
-  await page.route("**/api/v1/workspaces/*/alerts?*", route => route.fulfill({ json: { items: [], next_cursor: "" } }));
+  await page.route("**/api/v1/workspaces/*/alerts?*", route => route.fulfill({ json: { items: [], sort: "priority", as_of: fixtureTime } }));
 }
 const activeMetric = (page: Page) => page.locator(".attention-metric").filter({ hasText: "Active alerts" });
 const health = (page: Page) => page.locator(".estate-panel").filter({ has: page.getByRole("heading", { name: "Asset availability assessment" }) });
@@ -91,7 +91,7 @@ test("projection polling is bounded, pauses offline or hidden, stops after error
   await page.clock.fastForward(120_000); expect(reads).toBe(3);
   fail = false; await page.getByRole("button", { name: "Retry projection", exact: true }).click(); await loaded(page); expect(reads).toBe(4);
   await page.getByRole("navigation", { name: "Primary navigation", exact: true }).getByRole("button", { name: "Alert queue", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "0 scoped alerts", exact: true })).toBeVisible(); await page.clock.fastForward(120_000); expect(reads).toBe(4);
+  await expect(page.getByRole("heading", { name: "0 alert records on this server page", exact: true })).toBeVisible(); await page.clock.fastForward(120_000); expect(reads).toBe(4);
 });
 
 test("wallboard scale and fullscreen follow real browser state", async ({ page }, testInfo) => {

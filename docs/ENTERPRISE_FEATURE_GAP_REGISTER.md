@@ -4,7 +4,7 @@ Initial catalogue source review: 2026-11-05; latest catalogue update: 2026-12-02
 
 Consolidated inventory of the supplied enterprise gap audit, current source implementations, original F-001–F-045 requirements and AC-01–AC-44 release gates. Optional expansions remain explicit; no production capability or vendor compatibility is certified.
 
-This register contains **311 features**: 64 implemented foundations, 94 partial implementations and 153 missing features. All remain unqualified for their full declared release scope. Architectural gaps are an additional classification, not a fourth mutually exclusive implementation state.
+This register contains **311 features**: 64 implemented foundations, 98 partial implementations and 149 missing features. All remain unqualified for their full declared release scope. Architectural gaps are an additional classification, not a fourth mutually exclusive implementation state.
 
 The [complete JSON](feature-register/enterprise-feature-gap-register.v1.json) and [CSV](feature-register/enterprise-feature-gap-register.v1.csv) contain every requested field for every row: dependencies, security, API/database work, acceptance, milestone, complexity, competitive reference and completion evidence. The [catalogue](feature-register/catalogue.json) is the editable source; regenerate with `python3 scripts/generate-feature-register.py` and verify with `python3 scripts/generate-feature-register.py --check`. The [current validation record](../artifacts/verification/telemetry-workload-021.json) records artifact identities and the limits of these checks. The [initial 5 November validation](../artifacts/verification/enterprise-feature-register-020.json) remains historical evidence for that catalogue snapshot.
 
@@ -45,6 +45,7 @@ The JSON/CSV `gap_kinds` array preserves overlapping classifications: a partial 
 - 14 November shared-view increment: UI-007 now has governed workspace/site definitions and a retained version lifecycle. Current source schema is 022; matching migration/grants/rollout and verification remain deferred.
 - 2 December reconciliation: replaced archived React paths with active Svelte 5 console/test paths and updated NET-003/005/007, TEL-009/010/011/015/023/024, DET-008, UI-008/009/010/021, and REP-025 against verified backend/frontend code; installed and production qualification remain open.
 - 2 December engineering increment: implemented native SMTP paging transport (PAG-010), VictoriaMetrics hold/floor-enforced telemetry purge endpoint (TEL-006 progress), metric rate-of-change detection (DET-007), service availability interval engine, governed SLO lifecycle, error budgets, and multi-window burn evaluation (INT-009 through INT-012), plus dedicated Svelte 5 SVG charts/workspaces (TimeSeriesChart, ServiceSLOPanel, RetentionWorkspace, ReportsWorkspace, PlatformHealthWorkspace, SnmpDiscoveryWorkspace, TopologyHistoryPanel, LogIntelligence, LogExplorer, P0Workspaces). Installed/live hardware, IdP, relay, and browser acceptance remain unqualified.
+- 2 December second engineering increment: added burn-rate alert trigger/recovery (POST /services/{id}/evaluate-burn-alert, INT-012), read-only maintenance blast-radius simulator over approved service links and 1-hop topology (POST /maintenance/simulate-impact, INT-014), deterministic SLA compliance cohort report and CSV export (GET /reports/sla, INT-013), deterministic AI-free causal root-cause ranking (GET /incidents/{id}/root-cause, INT-001/003/004), and explainable suppression projection (GET /suppressions, DET-011) with corresponding OpenAPI specs and Svelte 5 console integrations. Installed/live hardware, periodic burn-scheduler workers, multi-hop transitive simulation, and browser acceptance remain unqualified.
 
 ## Engine boundaries
 
@@ -66,7 +67,7 @@ Counts include the operating-assurance and qualification activities retained in 
 | --- | --- | --- | --- | --- | --- |
 | Discovery | 3 | 8 | 11 | 22 | 4 |
 | Monitoring | 16 | 23 | 47 | 86 | 3 |
-| Intelligence | 5 | 10 | 25 | 40 | 5 |
+| Intelligence | 5 | 14 | 21 | 40 | 5 |
 | Operations | 30 | 22 | 48 | 100 | 4 |
 | Trust | 10 | 31 | 22 | 63 | 0 |
 
@@ -198,7 +199,7 @@ The [current project gap audit](../docs/PROJECT_GAP_AUDIT.md) is the decision vi
 | DET-008 | Counter-rate calculations | partial | Exact rational monotonic uint64 counter-rate derivation (counter_baseline, counter_gap, counter_reset, derived) and backtest exist. Real vendor wrap/reset/discontinuity semantics and installed qualification remain open. | P1 / v1 | M |
 | DET-009 | Compound and enum conditions | missing | No versioned multi-signal Boolean/enum condition evaluator. | P1 / v1 | L |
 | DET-010 | Alert storm control | partial | Bounded worker/dedup controls do not prove storm fairness and operational throughput. | P0 / Production | L |
-| DET-011 | Explainable suppression and maintenance | partial | Maintenance/source policy foundations lack complete explainable event suppression. | P1 / v1 | L |
+| DET-011 | Explainable suppression and maintenance | partial | GET /suppressions and OperationsWorkspace project active/scheduled maintenance windows and alert routing=maintenance_suppressed reasons while keeping security signals pageable; arbitrary source-policy suppression rules and installed acceptance remain open. | P1 / v1 | L |
 | DET-012 | Dynamic thresholds | missing | No governed baseline training/threshold revision. | P2 / v2 | L |
 | DET-013 | Anomaly detection | implemented | Six deterministic log detectors, definition/site-bound baselines and commit fences, alert/feedback/investigation UI and offline held-out cohort validation are implemented and verified with scoped source/store/browser evidence. Reviewed operational accuracy, sustained workload and multi-replica qualification remain open; no ML by ADR-011. | P2 / v2 | XL |
 | DET-014 | Condition proposal, preview and retirement | implemented | Guided authoring, exact validation and bounded historical numeric/gap simulation now exist; native browser, real plugin/units, installed authority/lifecycle and G1 qualification remain open. | P0 / Pilot | M |
@@ -210,10 +211,10 @@ The [current project gap audit](../docs/PROJECT_GAP_AUDIT.md) is the decision vi
 
 | ID | Feature | Implementation | Gap to close | Priority / milestone | Complexity |
 | --- | --- | --- | --- | --- | --- |
-| INT-001 | Cross-device event correlation | missing | No bounded multi-resource correlation engine. | P1 / v1 | XL |
+| INT-001 | Cross-device event correlation | partial | Deterministic temporal, shared-asset, site, and topology proximity signals feed GET /incidents/{id}/root-cause and IncidentWorkspace; standalone multi-resource alert grouping policies and installed acceptance remain open. | P1 / v1 | XL |
 | INT-002 | Manual service catalogue and component links | implemented | Installed ownership/link review and source reconciliation remain unqualified. | P0 / Pilot | M |
-| INT-003 | Dependency-based correlation | missing | No qualified dependency evaluator for grouping/suppression. | P1 / v1 | XL |
-| INT-004 | Root-cause analysis | missing | No evidence-based causal hypothesis evaluation. | P1 / v1 | XL |
+| INT-003 | Dependency-based correlation | partial | Visible 1-hop topology links/claims (discoverTopologyNeighbors) and approved asset_service_links power maintenance simulation and causal hypothesis scoring; transitive multi-hop grouping/suppression policies and installed qualification remain open. | P1 / v1 | XL |
+| INT-004 | Root-cause analysis | partial | Deterministic, AI-free temporal/topology/dependency hypothesis ranking is implemented in GET /incidents/{id}/root-cause and IncidentWorkspace with explicit candidate-cause and limitation bounds; operator confirmation workflows and metric causality remain open. | P1 / v1 | XL |
 | INT-005 | Service dependency intelligence | partial | Manual links exist; functional dependencies, redundancy and automatic service state evaluation are absent. | P1 / v1 | XL |
 | INT-006 | Probable-cause ranking | missing | No measured ranking and operator feedback loop. | P2 / v2 | L |
 | INT-007 | Automatic incident recurrence detection | missing | Problem cohorts exist; automatic recurrence matching is absent. | P2 / v2 | L |
@@ -221,9 +222,9 @@ The [current project gap audit](../docs/PROJECT_GAP_AUDIT.md) is the decision vi
 | INT-009 | Service availability interval engine | implemented | Deterministic interval engine (GET /services/{id}/availability) computes available, unavailable, unknown, and excluded maintenance seconds across approved component bindings; historical ledger replay across restores and installed qualification remain open. | P1 / v1 | XL |
 | INT-010 | SLI and SLO definitions | implemented | Governed ServiceSLOPolicy propose/independent-approve/retire endpoints and ServiceSLOPanel UI enforce versioned objectives, window days, exclusions, and unknown handling; installed qualification remains open. | P1 / v1 | L |
 | INT-011 | Error-budget calculation | implemented | computeSLOBudget calculates allowed, consumed, remaining budget seconds, and null insufficient-evidence percentages with exclude vs count_as_bad denominators; installed qualification remains open. | P1 / v1 | L |
-| INT-012 | Error-budget burn-rate alerts | partial | Multi-window slow_burn and fast_burn evaluation (full window + 1h short window) is implemented in GET /services/{id}/availability and ServiceSLOPanel; background alert emission into alerts/paging and installed qualification remain open. | P1 / v1 | L |
-| INT-013 | Historical SLA and service-level intelligence | partial | Incident metadata reports do not establish contractual availability or SLA compliance. | P1 / v1 | XL |
-| INT-014 | Maintenance impact simulation | missing | No governed dependency simulation of proposed maintenance. | P1 / v1 | L |
+| INT-012 | Error-budget burn-rate alerts | partial | Multi-window slow_burn and fast_burn evaluation plus POST /services/{id}/evaluate-burn-alert trigger/escalation/recovery (origin=slo_burn) and ServiceSLOPanel action are implemented; periodic unattended scheduler execution across restarts and installed qualification remain open. | P1 / v1 | L |
+| INT-013 | Historical SLA and service-level intelligence | partial | GET /reports/sla (JSON and CSV) and ReportsWorkspace compute deterministic governed service SLA compliance cohorts (compliant/breached/unverifiable), error budgets, and gap disclosures; multi-period contractual reconciliation, signed exclusion approvals, and installed qualification remain open. | P1 / v1 | XL |
+| INT-014 | Maintenance impact simulation | partial | POST /maintenance/simulate-impact and ChangeWorkspace simulate direct/1-hop impacted services, overlapping maintenance windows, active target alerts, and SLO budget exhaustion read-only; multi-hop transitive graph versions and installed qualification remain open. | P1 / v1 | L |
 | INT-015 | Independent operational truth model | partial | Several workflows distinguish observations/assessment; uniform API/timeline truth labels remain incomplete. | P0 / Pilot | L |
 
 ### F. Incident, problem, change and NOC workflows

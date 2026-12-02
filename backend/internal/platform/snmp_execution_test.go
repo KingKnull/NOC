@@ -92,6 +92,7 @@ func TestSNMPRequestsRecheckRevocationBeforeNextDatagram(t *testing.T) {
 func snmpExecutionApprovedPlan(t *testing.T, f *topologyFixture, targets []string, key string) Object {
 	t.Helper()
 	base := "/api/v1/workspaces/" + CoreWorkspace + "/snmp/plans"
+	snmpPermitFixtureTargets(f, targets)
 	r := f.keyed(base, snmpPlanBody(f.Profile, targets, "test-v2c", 100), 0, key+"-proposal")
 	if r.Code != 201 {
 		t.Fatal(r.Code, r.Body.String())

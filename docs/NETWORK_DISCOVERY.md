@@ -21,7 +21,9 @@ documents one run-wide budget, per-datagram authority checks and the current
 single-observer LLDP constraint. These do not change address-probe semantics.
 The [current SNMP configuration guide](operations/SNMP_CONFIGURATION.md) and
 [bounded gosnmp transport report](reports/ANIE_SNMP_TRANSPORT.md) describe the
-subsequent runtime/security increment and its remaining credential limitations.
+subsequent runtime/security increment. The [scoped credential follow-up](reports/ANIE_SNMP_CREDENTIALS.md)
+adds exact grants, safe private provisioning, access audit and revision/restart
+fences; persistent rotation governance and the full discovery foundation remain open.
 
 
 ## Immutable approved scope

@@ -153,6 +153,29 @@
     }
   }
 
+  async function evaluateBurnAlert() {
+    if (busyAction || !report) return;
+    busyAction = "evaluate-burn-alert";
+    mutationError = "";
+    mutationNotice = "";
+    try {
+      const res = await request<{ burn_alert_state: string; action_taken: string; alert_state?: string }>(`${base}/evaluate-burn-alert`, {
+        method: "POST",
+        csrf,
+        version: report.service_version,
+        idempotencyKey: `burn-eval-${report.service_id}-${report.service_version}-${Date.now()}`,
+        body: {},
+      });
+      mutationNotice = `Burn check (${res.burn_alert_state}): ${res.action_taken.replaceAll("_", " ")}${res.alert_state ? ` (${res.alert_state})` : ""}.`;
+      await loadAvailability();
+      onUpdated();
+    } catch (cause) {
+      mutationError = cause instanceof Error ? cause.message : "Failed to evaluate burn alert.";
+    } finally {
+      busyAction = "";
+    }
+  }
+
   function pct(sec: number): string {
     return `${((sec / totalSpanSeconds) * 100).toFixed(2)}%`;
   }
@@ -250,11 +273,18 @@
           <strong>Active SLO: {report.slo_policy.policy?.name} ({report.slo_policy.policy?.target_availability_pct}% / {report.slo_policy.policy?.window_days}d)</strong>
           <p class="muted">Hash <code>{report.slo_policy.definition_hash.slice(0, 16)}…</code> · Unknown handling: {report.slo_policy.policy?.unknown_handling}</p>
         </div>
-        {#if canApprove}
-          <button class="button" type="button" disabled={!!busyAction} onclick={() => runSLOAction("slo-retire", String(report?.slo_policy?.definition_hash || ""))}>
-            {busyAction === "slo-retire" ? "Retiring…" : "Retire SLO"}
-          </button>
-        {/if}
+        <div class="gov-actions">
+          {#if canPropose}
+            <button class="button" type="button" disabled={!!busyAction} onclick={evaluateBurnAlert}>
+              {busyAction === "evaluate-burn-alert" ? "Evaluating…" : "Evaluate burn alert"}
+            </button>
+          {/if}
+          {#if canApprove}
+            <button class="button" type="button" disabled={!!busyAction} onclick={() => runSLOAction("slo-retire", String(report?.slo_policy?.definition_hash || ""))}>
+              {busyAction === "slo-retire" ? "Retiring…" : "Retire SLO"}
+            </button>
+          {/if}
+        </div>
       </div>
     {/if}
 

@@ -412,6 +412,39 @@ func computeSLOBudget(policy *ServiceSLOPolicy, b, shortB availabilityBreakdown,
 	return out
 }
 
+func (t *Tx) computeServiceSLO(ctx context.Context, m Membership, service Object, from, to time.Time) (availabilityBreakdown, Object, *ServiceSLOPolicy, Object, Object, error) {
+	var activePolicy *ServiceSLOPolicy
+	rawPolicy := monitoringProfile(service, "slo_policy")
+	if Str(rawPolicy, "state") == "active" {
+		var p ServiceSLOPolicy
+		if json.Unmarshal(Marshal(rawPolicy["policy"]), &p) == nil && p.WindowDays > 0 {
+			activePolicy = &p
+		}
+	}
+	excludeMaint := true
+	if activePolicy != nil {
+		excludeMaint = activePolicy.ExcludeMaintenance
+	}
+	models, truncated, err := t.buildComponentModels(ctx, m, Str(service, "id"), from, to, excludeMaint)
+	if err != nil {
+		return availabilityBreakdown{}, nil, nil, nil, nil, err
+	}
+	breakdown := evaluateIntervalBreakdown(models, from, to)
+	shortFrom := to.Add(-time.Hour)
+	if shortFrom.Before(from) {
+		shortFrom = from
+	}
+	shortBreakdown := evaluateIntervalBreakdown(models, shortFrom, to)
+	sli := computeSLOBudget(activePolicy, breakdown, shortBreakdown, to.Sub(from).Seconds(), to.Sub(shortFrom).Seconds())
+	meta := Object{
+		"component_count":      len(models),
+		"components_truncated": truncated,
+		"slo_policy":           rawPolicy,
+		"slo_candidate":        monitoringProfile(service, "slo_candidate"),
+	}
+	return breakdown, sli, activePolicy, rawPolicy, meta, nil
+}
+
 func (s *Server) serviceAvailability(w http.ResponseWriter, r *http.Request) {
 	_, m, ok := s.scope(w, r, "read")
 	if !ok {
@@ -429,13 +462,11 @@ func (s *Server) serviceAvailability(w http.ResponseWriter, r *http.Request) {
 		if !visible(m, service) {
 			return ErrNotFound
 		}
-		var activePolicy *ServiceSLOPolicy
 		rawPolicy := monitoringProfile(service, "slo_policy")
 		defaultDays := 7
 		if Str(rawPolicy, "state") == "active" {
 			var p ServiceSLOPolicy
 			if json.Unmarshal(Marshal(rawPolicy["policy"]), &p) == nil && p.WindowDays > 0 {
-				activePolicy = &p
 				defaultDays = p.WindowDays
 			}
 		}
@@ -444,21 +475,10 @@ func (s *Server) serviceAvailability(w http.ResponseWriter, r *http.Request) {
 			queryErr = err
 			return err
 		}
-		excludeMaint := true
-		if activePolicy != nil {
-			excludeMaint = activePolicy.ExcludeMaintenance
-		}
-		models, truncated, err := t.buildComponentModels(ctx, m, Str(service, "id"), from, to, excludeMaint)
+		breakdown, sli, _, _, meta, err := t.computeServiceSLO(ctx, m, service, from, to)
 		if err != nil {
 			return err
 		}
-		breakdown := evaluateIntervalBreakdown(models, from, to)
-		shortFrom := to.Add(-time.Hour)
-		if shortFrom.Before(from) {
-			shortFrom = from
-		}
-		shortBreakdown := evaluateIntervalBreakdown(models, shortFrom, to)
-		sli := computeSLOBudget(activePolicy, breakdown, shortBreakdown, to.Sub(from).Seconds(), to.Sub(shortFrom).Seconds())
 		out = Object{
 			"workspace_id":                 m.ID,
 			"service_id":                   Str(service, "id"),
@@ -467,15 +487,15 @@ func (s *Server) serviceAvailability(w http.ResponseWriter, r *http.Request) {
 			"from":                         Stamp(from),
 			"to":                           Stamp(to),
 			"as_of":                        Stamp(t.now),
-			"component_count":              len(models),
-			"components_truncated":         truncated,
+			"component_count":              meta["component_count"],
+			"components_truncated":         meta["components_truncated"],
 			"available_seconds":            breakdown.availableSeconds,
 			"unavailable_seconds":          breakdown.unavailableSeconds,
 			"unknown_seconds":              breakdown.unknownSeconds,
 			"excluded_maintenance_seconds": breakdown.excludedMaintenanceSeconds,
 			"sli":                          sli,
-			"slo_policy":                   rawPolicy,
-			"slo_candidate":                monitoringProfile(service, "slo_candidate"),
+			"slo_policy":                   meta["slo_policy"],
+			"slo_candidate":                meta["slo_candidate"],
 			"measurement_note":             "Availability intervals are derived deterministically from approved component bindings, observed coverage windows, availability alerts, and maintenance exclusions. Unmonitored or stale intervals remain explicitly unknown rather than healthy.",
 		}
 		return nil
@@ -650,4 +670,213 @@ func numFloat(o Object, key string) float64 {
 		return float64(v)
 	}
 	return 0
+}
+
+// serviceEvaluateBurnAlert deterministically triggers or recovers an alert for an
+// active SLO policy based on multi-window error-budget burn rate evaluation (INT-012).
+func (s *Server) serviceEvaluateBurnAlert(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	p, m, ok := s.scope(w, r, "engineer")
+	if !ok || !s.csrf(w, r, p) {
+		return
+	}
+	if r.URL.RawQuery != "" {
+		problem(w, 400, "invalid_request", "Burn-alert evaluation accepts no query parameters.")
+		return
+	}
+	expected, err := strconv.ParseInt(strings.Trim(r.Header.Get("If-Match"), "\""), 10, 64)
+	if err != nil || expected < 1 {
+		problem(w, 428, "version_required", "Supply the current service version in If-Match.")
+		return
+	}
+	key := r.Header.Get("Idempotency-Key")
+	if len(key) > 128 {
+		problem(w, 400, "invalid_request", "Idempotency key is too long.")
+		return
+	}
+	var body Object
+	if err := decode(r, &body); err != nil {
+		problem(w, 400, "invalid_request", err.Error())
+		return
+	}
+	if _, err := cleanFields(body); err != nil {
+		problem(w, 400, "invalid_request", err.Error())
+		return
+	}
+	hash := HashToken(string(Marshal(body)) + r.Header.Get("If-Match"))
+	var result Object
+	err = s.Store.With(ctx, m.ID, func(t *Tx) error {
+		cached, found, err := t.CachedMutation(ctx, p.ID, r.URL.Path, key, hash)
+		if err != nil {
+			return err
+		}
+		if found {
+			result = cached
+			return nil
+		}
+		service, err := t.Get(ctx, "services", r.PathValue("id"))
+		if err != nil {
+			return err
+		}
+		if !serviceManageable(m, service) {
+			return ErrNotFound
+		}
+		if Num(service, "version") != expected {
+			return ErrConflict
+		}
+		rawPolicy := monitoringProfile(service, "slo_policy")
+		if Str(rawPolicy, "state") != "active" {
+			return ErrConflict
+		}
+		var pol ServiceSLOPolicy
+		if json.Unmarshal(Marshal(rawPolicy["policy"]), &pol) != nil || pol.WindowDays < 1 {
+			return ErrConflict
+		}
+		from := t.now.UTC().Add(-time.Duration(pol.WindowDays) * 24 * time.Hour)
+		to := t.now.UTC()
+		_, sli, _, _, _, err := t.computeServiceSLO(ctx, m, service, from, to)
+		if err != nil {
+			return err
+		}
+		burnState := Str(sli, "burn_alert_state")
+		serviceID := Str(service, "id")
+		occID := "noc:slo:burn:" + serviceID
+		existing, findErr := t.Find(ctx, "alerts", Object{"occurrence_id": occID})
+		if findErr != nil && !errors.Is(findErr, ErrNotFound) {
+			return findErr
+		}
+		policies, err := t.All(ctx, "policies")
+		if err != nil {
+			return err
+		}
+		actionTaken := "none"
+		alertID := Str(existing, "id")
+		alertState := Str(existing, "state")
+		switch burnState {
+		case "fast_burn", "slow_burn":
+			sev := "major"
+			if burnState == "fast_burn" {
+				sev = "critical"
+			}
+			ev := Clone(sli)
+			ev["policy_definition_hash"] = Str(rawPolicy, "definition_hash")
+			ev["evaluated_at"] = Stamp(t.now)
+			if errors.Is(findErr, ErrNotFound) {
+				alert := NewObject(t.now, Object{
+					"service_id":       serviceID,
+					"service":          Str(service, "name"),
+					"site":             Str(service, "site"),
+					"condition_key":    occID,
+					"occurrence_id":    occID,
+					"origin":           "slo_burn",
+					"signal_kind":      "availability",
+					"state":            "firing",
+					"state_version":    int64(1),
+					"severity":         sev,
+					"source_severity":  sev,
+					"acknowledged":     false,
+					"owner":            "",
+					"detected_at":      Stamp(t.now),
+					"detection_clock":  "local_evaluation",
+					"observed_at":      Stamp(t.now),
+					"received_at":      Stamp(t.now),
+					"routing":          "active",
+					"summary":          fmt.Sprintf("SLO %s: %s (target %.3g%%)", strings.ReplaceAll(burnState, "_", " "), Str(service, "name"), pol.TargetAvailabilityPct),
+					"timeline":         []any{},
+					"evidence":         ev,
+				})
+				classifyAlert(alert, policies, t.now)
+				if err := t.Put(ctx, "alerts", alert, 0); err != nil {
+					return err
+				}
+				alertID = Str(alert, "id")
+				alertState = "firing"
+				actionTaken = "alert_fired"
+				if Str(alert, "routing") == "active" {
+					notice := notificationIntent(t.now, alert)
+					if err := t.configureNotice(ctx, notice); err != nil {
+						return err
+					}
+					if err := t.Put(ctx, "notifications", notice, 0); err != nil {
+						return err
+					}
+				}
+			} else if Str(existing, "state") == "recovered" {
+				ver := Num(existing, "version")
+				existing["state"], existing["state_version"] = "firing", Num(existing, "state_version")+1
+				existing["severity"], existing["source_severity"] = sev, sev
+				existing["detected_at"], existing["observed_at"], existing["received_at"] = Stamp(t.now), Stamp(t.now), Stamp(t.now)
+				existing["acknowledged"], existing["routing"], existing["evidence"] = false, "active", ev
+				delete(existing, "recovered_at")
+				delete(existing, "recovery_reason")
+				classifyAlert(existing, policies, t.now)
+				if err := t.Put(ctx, "alerts", existing, ver); err != nil {
+					return err
+				}
+				alertState = "firing"
+				actionTaken = "alert_refired"
+				if Str(existing, "routing") == "active" {
+					notice := notificationIntent(t.now, existing)
+					if err := t.configureNotice(ctx, notice); err != nil {
+						return err
+					}
+					if err := t.Put(ctx, "notifications", notice, 0); err != nil {
+						return err
+					}
+				}
+			} else {
+				ver := Num(existing, "version")
+				changed := Str(existing, "severity") != sev
+				existing["severity"], existing["source_severity"], existing["observed_at"], existing["evidence"] = sev, sev, Stamp(t.now), ev
+				if err := t.Put(ctx, "alerts", existing, ver); err != nil {
+					return err
+				}
+				if changed {
+					actionTaken = "alert_escalated"
+				} else {
+					actionTaken = "alert_retained"
+				}
+			}
+		case "normal":
+			if !errors.Is(findErr, ErrNotFound) && Str(existing, "state") == "firing" {
+				ver := Num(existing, "version")
+				existing["state"], existing["state_version"] = "recovered", Num(existing, "state_version")+1
+				existing["recovered_at"], existing["observed_at"], existing["recovery_reason"] = Stamp(t.now), Stamp(t.now), "slo_burn_normalized"
+				existing["evidence"] = Clone(sli)
+				if err := t.Put(ctx, "alerts", existing, ver); err != nil {
+					return err
+				}
+				alertState = "recovered"
+				actionTaken = "alert_recovered"
+			}
+		case "insufficient_evidence":
+			actionTaken = "none_insufficient_evidence"
+		}
+		if err := t.Audit(ctx, p.Name, "service.slo_burn_evaluated", serviceID, Object{
+			"burn_alert_state": burnState,
+			"action_taken":     actionTaken,
+			"alert_id":         alertID,
+		}); err != nil {
+			return err
+		}
+		if err := t.Change(ctx, "services", serviceID, Str(service, "site")); err != nil {
+			return err
+		}
+		result = Object{
+			"workspace_id":     m.ID,
+			"service_id":       serviceID,
+			"burn_alert_state": burnState,
+			"action_taken":     actionTaken,
+			"alert_id":         alertID,
+			"alert_state":      alertState,
+			"sli":              sli,
+			"as_of":            Stamp(t.now),
+		}
+		return t.CacheMutation(ctx, p.ID, r.URL.Path, key, hash, result)
+	})
+	if err != nil {
+		failure(w, err)
+		return
+	}
+	respond(w, 200, result)
 }

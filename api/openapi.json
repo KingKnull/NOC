@@ -1430,7 +1430,7 @@
     "/api/v1/workspaces/{ws}/reports/{report}": {
       "get": {
         "operationId": "operationalReport",
-        "description": "Current authorized metadata report; every request/download is audited. incidents selects an opening cohort [from,to), at most 366 days, then measures creation to latest recorded restoration only for currently resolved/closed records with valid timestamps at as_of. Reopened/missing/invalid samples stay explicit; restoration may occur after to. acknowledgements selects retained detection evidence [from,to) and the earliest exact-site console/gateway human acknowledgement per occurrence, including escalation evidence. Acceptance/delivery are excluded. Unknown detection and open/invalid acknowledgement cohorts remain explicit. Exact nanosecond/decimal seconds strings and rational mean preserve precision; formula_version=detection-to-first-human-ack-v1. outcomes selects an incident opening cohort and measures original opening to independently approved current-episode restoration and resolution separately, with exact rational means and explicit open/unverified/changed/restricted/invalid cohorts. Closure never supplies resolution; formula_version=incident-opening-to-approved-outcomes-v1. coverage records current asset/connector freshness with never-observed, invalid, stale and skewed clocks. No historical service availability is calculated. Fixed field projection excludes narrative/credential bodies. Maximum 2,000 scoped records per collection; oversized scopes fail without partial totals. CSV neutralizes formula-leading cells and contains current records, not a replay of an earlier report. Retained evidence roles can read inactive workspaces. Unknown/repeated parameters are rejected. Incident closure additionally uses formula_version=incident-opening-to-current-closure-v1, summary.closure and RecordedIncidentClosureRow fields. Current closed state, valid closure and latest reopening clocks are required. Closure may occur after to; it measures original opening to latest current closure, separately from restoration and approved outcomes. Exact nanoseconds/decimal seconds and a rational mean use valid closure samples only. Non-current, missing-closure, invalid-closure and invalid-reopening counts partition the cohort with samples. CSV appends reopened_at, closure_measurement_status, recorded_closure_seconds and recorded_closure_nanoseconds; select columns by header. Queue search/status/priority/owner filters do not apply to this report.",
+        "description": "Current authorized metadata report; every request/download is audited. incidents selects an opening cohort [from,to), at most 366 days, then measures creation to latest recorded restoration only for currently resolved/closed records with valid timestamps at as_of. Reopened/missing/invalid samples stay explicit; restoration may occur after to. acknowledgements selects retained detection evidence [from,to) and the earliest exact-site console/gateway human acknowledgement per occurrence, including escalation evidence. Acceptance/delivery are excluded. Unknown detection and open/invalid acknowledgement cohorts remain explicit. Exact nanosecond/decimal seconds strings and rational mean preserve precision; formula_version=detection-to-first-human-ack-v1. outcomes selects an incident opening cohort and measures original opening to independently approved current-episode restoration and resolution separately, with exact rational means and explicit open/unverified/changed/restricted/invalid cohorts. Closure never supplies resolution; formula_version=incident-opening-to-approved-outcomes-v1. coverage records current asset/connector freshness with never-observed, invalid, stale and skewed clocks. sla evaluates deterministic per-service interval availability and active SLO target compliance over [from,to) with explicit unknown_seconds and insufficient_evidence; formula_version=service-availability-interval-sla-v1. Fixed field projection excludes narrative/credential bodies. Maximum 2,000 scoped records per collection; oversized scopes fail without partial totals. CSV neutralizes formula-leading cells and contains current records, not a replay of an earlier report. Retained evidence roles can read inactive workspaces. Unknown/repeated parameters are rejected. Incident closure additionally uses formula_version=incident-opening-to-current-closure-v1, summary.closure and RecordedIncidentClosureRow fields. Current closed state, valid closure and latest reopening clocks are required. Closure may occur after to; it measures original opening to latest current closure, separately from restoration and approved outcomes. Exact nanoseconds/decimal seconds and a rational mean use valid closure samples only. Non-current, missing-closure, invalid-closure and invalid-reopening counts partition the cohort with samples. CSV appends reopened_at, closure_measurement_status, recorded_closure_seconds and recorded_closure_nanoseconds; select columns by header. Queue search/status/priority/owner filters do not apply to this report.",
         "parameters": [
           {
             "name": "ws",
@@ -1450,7 +1450,8 @@
                 "incidents",
                 "acknowledgements",
                 "outcomes",
-                "coverage"
+                "coverage",
+                "sla"
               ]
             }
           },
@@ -1482,7 +1483,7 @@
             "schema": {
               "type": "string",
               "format": "date-time",
-              "description": "Required for incidents, acknowledgements and outcomes"
+              "description": "Required for incidents, acknowledgements, outcomes and sla"
             }
           },
           {
@@ -1492,7 +1493,7 @@
             "schema": {
               "type": "string",
               "format": "date-time",
-              "description": "Required for incidents, acknowledgements and outcomes"
+              "description": "Required for incidents, acknowledgements, outcomes and sla"
             }
           }
         ],
@@ -3552,6 +3553,481 @@
                   }
                 },
                 "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{ws}/services/{id}/evaluate-burn-alert": {
+      "post": {
+        "operationId": "serviceEvaluateBurnAlert",
+        "description": "Engineer-triggered deterministic evaluation of active ServiceSLOPolicy error-budget burn rate; fires/escalates or recovers explicit noc:slo:burn:<service_id> alert and paging intent with service If-Match and CSRF.",
+        "parameters": [
+          {
+            "name": "ws",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^\"?[1-9][0-9]*\"?$"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Current role/scope/origin denies operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource unavailable in current scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Application/dependency failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Idempotency conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Version mismatch or no active SLO policy",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "If-Match required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{ws}/maintenance/simulate-impact": {
+      "post": {
+        "operationId": "simulateMaintenanceImpact",
+        "description": "Read-only deterministic maintenance impact simulation traversing approved asset_service_links, 1-hop visible topology neighbors, SLO remaining error budgets, overlapping maintenance collisions, and active target alerts.",
+        "parameters": [
+          {
+            "name": "ws",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Current role/scope/origin denies operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource unavailable in current scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Application/dependency failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "asset_id",
+                  "starts_at",
+                  "ends_at"
+                ],
+                "properties": {
+                  "asset_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "starts_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "ends_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{ws}/suppressions": {
+      "get": {
+        "operationId": "workspaceSuppressions",
+        "description": "Explainable projection of maintenance-suppressed, policy-suppressed, and retired-detector alerts alongside approved maintenance windows.",
+        "parameters": [
+          {
+            "name": "ws",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Current role/scope/origin denies operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource unavailable in current scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Application/dependency failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{ws}/incidents/{id}/root-cause": {
+      "get": {
+        "operationId": "incidentRootCause",
+        "description": "Deterministic rule/topology/service/temporal hypothesis ranking for an incident (ADR-011; zero ML/AI).",
+        "parameters": [
+          {
+            "name": "ws",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Current role/scope/origin denies operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource unavailable in current scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Application/dependency failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
               }
             }
           }
@@ -36740,7 +37216,7 @@
             "session": []
           }
         ],
-        "description": "List at most 16 provisioned credential references and public kinds. Secrets are never returned; requests never carry them.",
+        "description": "List at most 16 credential references, public kinds and revision pins with an explicit grant for a currently readable site in this workspace. Current membership is rechecked in the transaction; disabled/foreign-site/foreign-workspace references and target grants are not returned. Secrets are never returned; requests never carry them.",
         "parameters": [
           {
             "name": "ws",
@@ -56095,6 +56571,11 @@
             "type": "string",
             "pattern": "^[a-z0-9][a-z0-9-]{0,31}$"
           },
+          "credential_revision": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,31}$",
+            "description": "Non-secret startup profile revision. Required for new proposals/approval/execution; absent only in retained historical plans, which remain readable/revocable."
+          },
           "connector_id": {
             "type": "string",
             "format": "uuid"
@@ -56130,7 +56611,7 @@
             "maximum": 65535
           }
         },
-        "description": "Read-only LLDP/ARP/FDB collection. Targets are literal IP:port endpoints with required explicit ports; hostnames, zones, IPv4-mapped IPv6, unspecified, multicast and duplicates are rejected. LLDP proposals/runs require one target per approved observer until separate per-target observer bindings exist; historical multi-target plans remain readable but new neighbor runs return snmp_observer_binding_required before creating a run. Endpoint-only plans retain up to four agents. The credential_ref names an operator-provisioned NOC_SNMP_CREDENTIALS profile; secret material is never accepted here. connector_id/profile_hash pin the governed topology destination whose LocalChassis identifies the observer. One collection deadline spans all agents/families/walks and retries; current plan/run authority is checked before every datagram, including v3 discovery/retries, and again before publication. Cancellation interrupts active reads. max_rows bounds retained contract-valid rows overall and max_response_bytes bounds each response; the retained result states rows_expected/rows_acquired/rows_published and explicit truncation when cut. Only GET/GETNEXT/GETBULK are issued; SET/write PDUs are refused in both directions."
+        "description": "Exact workspace/site/target credential grants and credential_revision must remain current at proposal, approval, start, every datagram and publication. Legacy profiles without grants are disabled; old revision-less plans remain readable/revocable but cannot execute. Read-only LLDP/ARP/FDB collection. Targets are literal IP:port endpoints with required explicit ports; hostnames, zones, IPv4-mapped IPv6, unspecified, multicast and duplicates are rejected. LLDP proposals/runs require one target per approved observer until separate per-target observer bindings exist; historical multi-target plans remain readable but new neighbor runs return snmp_observer_binding_required before creating a run. Endpoint-only plans retain up to four agents. The credential_ref names an operator-provisioned NOC_SNMP_CREDENTIALS profile; secret material is never accepted here. connector_id/profile_hash pin the governed topology destination whose LocalChassis identifies the observer. One collection deadline spans all agents/families/walks and retries; current plan/run authority is checked before every datagram, including v3 discovery/retries, and again before publication. Cancellation interrupts active reads. max_rows bounds retained contract-valid rows overall and max_response_bytes bounds each response; the retained result states rows_expected/rows_acquired/rows_published and explicit truncation when cut. Only GET/GETNEXT/GETBULK are issued; SET/write PDUs are refused in both directions."
       },
       "SnmpProposal": {
         "type": "object",
@@ -56164,7 +56645,16 @@
             "maximum": 1440
           },
           "config": {
-            "$ref": "#/components/schemas/SnmpConfig"
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SnmpConfig"
+              },
+              {
+                "required": [
+                  "credential_revision"
+                ]
+              }
+            ]
           }
         }
       },
@@ -57120,7 +57610,8 @@
         "additionalProperties": false,
         "required": [
           "credential_ref",
-          "credential_kind"
+          "credential_kind",
+          "credential_revision"
         ],
         "properties": {
           "credential_ref": {
@@ -57132,6 +57623,10 @@
               "v2c",
               "v3-authPriv"
             ]
+          },
+          "credential_revision": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,31}$"
           }
         },
         "description": "Provisioned reference and public kind only. Secret material is never returned."

@@ -26,6 +26,7 @@ def add_snmp_api(contract):
             "targets": {**array(text(64), 4, 1), "uniqueItems": True,
                         "description": "Literal IP:port endpoints with explicit ports. New proposals and new runs containing LLDP require exactly one target for the approved observer; historical multi-target records remain readable. Endpoint-only ARP/FDB plans retain up to four targets."},
             "credential_ref": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,31}$"},
+            "credential_revision": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,31}$", "description": "Non-secret startup profile revision. Required for new proposals/approval/execution; absent only in retained historical plans, which remain readable/revocable."},
             "connector_id": uuid,
             "profile_hash": digest,
             "timeout_ms": integer(100, 5000),
@@ -34,9 +35,10 @@ def add_snmp_api(contract):
             "max_rows": integer(1, 100),
             "max_response_bytes": integer(512, 65535),
         }),
-        "description": "Read-only LLDP/ARP/FDB collection. Targets are literal IP:port endpoints with required explicit ports; hostnames, zones, IPv4-mapped IPv6, unspecified, multicast and duplicates are rejected. LLDP proposals/runs require one target per approved observer until separate per-target observer bindings exist; historical multi-target plans remain readable but new neighbor runs return snmp_observer_binding_required before creating a run. Endpoint-only plans retain up to four agents. The credential_ref names an operator-provisioned NOC_SNMP_CREDENTIALS profile; secret material is never accepted here. connector_id/profile_hash pin the governed topology destination whose LocalChassis identifies the observer. One collection deadline spans all agents/families/walks and retries; current plan/run authority is checked before every datagram, including v3 discovery/retries, and again before publication. Cancellation interrupts active reads. max_rows bounds retained contract-valid rows overall and max_response_bytes bounds each response; the retained result states rows_expected/rows_acquired/rows_published and explicit truncation when cut. Only GET/GETNEXT/GETBULK are issued; SET/write PDUs are refused in both directions.",
+        "description": "Exact workspace/site/target credential grants and credential_revision must remain current at proposal, approval, start, every datagram and publication. Legacy profiles without grants are disabled; old revision-less plans remain readable/revocable but cannot execute. Read-only LLDP/ARP/FDB collection. Targets are literal IP:port endpoints with required explicit ports; hostnames, zones, IPv4-mapped IPv6, unspecified, multicast and duplicates are rejected. LLDP proposals/runs require one target per approved observer until separate per-target observer bindings exist; historical multi-target plans remain readable but new neighbor runs return snmp_observer_binding_required before creating a run. Endpoint-only plans retain up to four agents. The credential_ref names an operator-provisioned NOC_SNMP_CREDENTIALS profile; secret material is never accepted here. connector_id/profile_hash pin the governed topology destination whose LocalChassis identifies the observer. One collection deadline spans all agents/families/walks and retries; current plan/run authority is checked before every datagram, including v3 discovery/retries, and again before publication. Cancellation interrupts active reads. max_rows bounds retained contract-valid rows overall and max_response_bytes bounds each response; the retained result states rows_expected/rows_acquired/rows_published and explicit truncation when cut. Only GET/GETNEXT/GETBULK are issued; SET/write PDUs are refused in both directions.",
     }
-    schemas["SnmpProposal"] = obj({"name": text(128), "site": text(128), "reason": text(512), "validity_minutes": integer(1, 1440), "config": ref("SnmpConfig")})
+    schemas["SnmpConfig"]["required"].remove("credential_revision")
+    schemas["SnmpProposal"] = obj({"name": text(128), "site": text(128), "reason": text(512), "validity_minutes": integer(1, 1440), "config": {"allOf": [ref("SnmpConfig"), {"required": ["credential_revision"]}]}})
     schemas["SnmpReason"] = obj({"reason": text(512)})
     plan = {
         "id": uuid, "workspace_id": uuid, "version": integer(1, 9223372036854775807),
@@ -143,7 +145,7 @@ def add_snmp_api(contract):
     }
     schemas["SnmpRun"] = {**obj(run, [name for name in run if name not in {"completed_at", "result"}], True),
         "description": "One active bounded run per plan with a retained 60-second lease. Authority (state, expiry, version, connector/profile, binding, lease) is rechecked at start and before admission; mid-run revocation becomes authorization_changed with zero publication. Completed evidence is immutable; 100 retained runs per plan. Same Idempotency-Key returns the original retained run without recollecting."}
-    schemas["SnmpCredential"] = {**obj({"credential_ref": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,31}$"}, "credential_kind": {"enum": ["v2c", "v3-authPriv"]}}),
+    schemas["SnmpCredential"] = {**obj({"credential_ref": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,31}$"}, "credential_kind": {"enum": ["v2c", "v3-authPriv"]}, "credential_revision": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,31}$"}}),
         "description": "Provisioned reference and public kind only. Secret material is never returned."}
     schemas["SnmpCredentialList"] = obj({"credentials": array(ref("SnmpCredential"), 16)})
     schemas["SnmpPlanList"] = obj({"workspace_id": uuid, "items": array(ref("SnmpPlan"), 50), "limit": {"const": 50}, "limitations": text(512)})
@@ -170,7 +172,7 @@ def add_snmp_api(contract):
         return result
 
     base = "/api/v1/workspaces/{ws}/snmp"
-    paths[base + "/credentials"] = {"get": operation("snmpCredentials", "List at most 16 provisioned credential references and public kinds. Secrets are never returned; requests never carry them.", workspace, "SnmpCredentialList")}
+    paths[base + "/credentials"] = {"get": operation("snmpCredentials", "List at most 16 credential references, public kinds and revision pins with an explicit grant for a currently readable site in this workspace. Current membership is rechecked in the transaction; disabled/foreign-site/foreign-workspace references and target grants are not returned. Secrets are never returned; requests never carry them.", workspace, "SnmpCredentialList")}
     paths[base + "/plans"] = {
         "get": operation("snmpPlans", "List at most 50 current-authority visible retained plans; no network work.", workspace, "SnmpPlanList"),
         "post": operation("proposeSnmpPlan", "Current engineer authority for the exact site. Immutable finite targets, credential reference, destination profile, budgets and validity. Idempotent same-body/key proposal; changed content conflicts. No packets sent.", [*workspace, csrf, key], "SnmpPlan", "SnmpProposal", "201"),

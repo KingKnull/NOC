@@ -111,4 +111,13 @@ test("dedicated UI workspaces wire availability SLO, retention purge, reports, a
   assert.match(snmp, /\/snmp\/plans/);
   assert.match(snmp, /\/snmp\/endpoint-groups/);
   assert.match(snmp, /\/inventory_candidates\/bulk-import/);
+
+  assert.match(slo, /evaluate-burn-alert/);
+  assert.match(reports, /sla/);
+  const change = await read("src-svelte/ChangeWorkspace.svelte");
+  assert.match(change, /\/maintenance\/simulate-impact/);
+  const inc = await read("src-svelte/IncidentWorkspace.svelte");
+  assert.match(inc, /\/root-cause/);
+  const ops = await read("src-svelte/OperationsWorkspace.svelte");
+  assert.match(ops, /\/suppressions/);
 });

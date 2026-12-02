@@ -1,5 +1,21 @@
 # AETHER ATLAS — project-status index
 
+2 December ANIE scoped credential foundation:
+[ADR-061/report](reports/ANIE_SNMP_CREDENTIALS.md), [configuration](operations/SNMP_CONFIGURATION.md),
+[security](operations/NETWORK_DISCOVERY_SECURITY.md) and
+[source/results](reports/evidence/anie-snmp-credentials-20261202.json) implement
+exact startup workspace/site/target grants, safe private-file/JSON loading,
+revision pins, access audit/replay and narrow Svelte metadata/read fencing.
+Direct parser21 passes; isolated90 workflow races/22 named skips, vet/build and
+3265 backend passes/135 skips; separate actual restricted PG17.12/schema47/
+HTTPS/loopback race passes, API26/Svelte check/build/frontend87/browser3 pass.
+Adverse fixture/selector/concurrent compile attempts retained. No migration/live
+service/device/credential/production operation. Owned SQL/preview labs stopped;
+zero helper databases/roles. Full Phase2/ANIE IN_PROGRESS/PARTIAL/UNQUALIFIED.
+Next stable asset/interface and durable job/schema/recovery contracts, then
+execution/progress/cancel/schedules/retention/large scopes and acquisition.
+Persistent rotation journals/rolling replicas/vendor/estate gates remain open.
+
 2 December ANIE bounded gosnmp runtime:
 [ADR-060/report](reports/ANIE_SNMP_TRANSPORT.md), [configuration](operations/SNMP_CONFIGURATION.md)
 and [source/results](reports/evidence/anie-snmp-transport-20261202.json) record

@@ -506,3 +506,9 @@ class APIContract(unittest.TestCase):
             op = contract["paths"][f"/api/v1/workspaces/{{ws}}/services/{{id}}/{slo_act}"]["post"]
             self.assertIn("412", op["responses"])
             self.assertTrue(any(p["name"] == "X-CSRF-Token" and p["required"] for p in op["parameters"]))
+        self.assertIn("sla", contract["paths"]["/api/v1/workspaces/{ws}/reports/{report}"]["get"]["parameters"][1]["schema"]["enum"])
+        for get_path in ("/api/v1/workspaces/{ws}/suppressions", "/api/v1/workspaces/{ws}/incidents/{id}/root-cause"):
+            self.assertIn("get", contract["paths"][get_path])
+        for post_path in ("/api/v1/workspaces/{ws}/services/{id}/evaluate-burn-alert", "/api/v1/workspaces/{ws}/maintenance/simulate-impact"):
+            op = contract["paths"][post_path]["post"]
+            self.assertTrue(any(p["name"] == "X-CSRF-Token" and p["required"] for p in op["parameters"]))

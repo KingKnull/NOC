@@ -32,36 +32,116 @@ Provision secret material outside the repository in either:
 - `NOC_SNMP_CREDENTIALS_FILE`, pointing to a deployment-owned private file; or
 - `NOC_SNMP_CREDENTIALS`, containing the protected JSON envelope directly.
 
-Configure only one of these variables. The service loads profiles at startup;
-editing a file does not hot-reload credentials or rotate an active client.
-The deployment owner must provide private directory/file permissions, normally
-0700/0600, and keep the file readable only by the required service account.
+Configure only one variable. Profiles are immutable within a server process and
+loaded at startup. Editing a file does not hot-reload or rotate an active client.
 Do not commit provisioned configuration or credentials to source control.
 
-The existing loader accepts at most16 named profiles in a64KiB envelope.
-Reference names match `[a-z0-9][a-z0-9-]{0,31}`. The current loader requires compact
-single-line JSON without a trailing newline; this is an implementation limitation,
-not a JSON format requirement. Bounded safe file loading, duplicate-key handling,
-explicit workspace/site/target grants and governed rotation are continuing
-foundation work. The current loader does not establish all filesystem trust
-properties simply by successfully reading a file.
+The envelope is at most64KiB, including whitespace, with at most16 named profiles.
+Standard JSON indentation, CRLF and a trailing newline are accepted. Invalid
+UTF-8, recursive duplicate keys (including escaped duplicates), extra documents,
+unknown/case-aliased fields and wrong types fail startup with a fixed safe error.
+Reference and revision names match `[a-z0-9][a-z0-9-]{0,31}`. Revisions are public
+identifiers; never put a password or other secret into a reference/revision.
 
-Illustrative schema only; these are deliberately non-operational example values:
+Illustrative schema only; replace the example identity and values through your
+approved deployment procedure. The documentation address is not a live target:
 
 ```json
-{"edge-read":{"kind":"v3-authPriv","user_name":"EXAMPLE_ONLY_USER","auth_passphrase":"EXAMPLE_ONLY_AUTH_PASSWORD","priv_passphrase":"EXAMPLE_ONLY_PRIV_PASSWORD"}}
+{
+  "edge-read": {
+    "kind": "v3-authPriv",
+    "user_name": "EXAMPLE_ONLY_USER",
+    "auth_passphrase": "EXAMPLE_ONLY_AUTH_PASSWORD",
+    "priv_passphrase": "EXAMPLE_ONLY_PRIV_PASSWORD",
+    "revision": "r20261202-01",
+    "grants": [
+      {
+        "workspace_id": "00000000-0000-4000-8000-000000000000",
+        "site": "Example approved site",
+        "targets": ["192.0.2.10:161"]
+      }
+    ]
+  }
+}
 ```
 
-The v3 username is nonempty and at most64 bytes. Passphrases are8–64
-bytes; embedded NUL/CR/LF are rejected. A v2c entry uses only `kind` and
-`community`, with the same8–64-byte secret bound. Unknown entry fields or
-unsupported credential kinds fail startup rather than silently changing protocol.
+The v3 username is nonempty and at most64 bytes. Passphrases are8–64 bytes;
+embedded NUL/CR/LF are rejected inside values. A v2c profile replaces the three
+v3 fields with `community`, preserving the same8–64-byte secret bound. The
+supported algorithm profile remains SHA-1/AES-128 authPriv.
 
-Profiles are currently installation-wide. Workspace/site/target-specific secret
-grants, credential revision fencing and governed rotation remain incomplete.
-The `/snmp/credentials` read returns names/kinds only, never secret values, but
-it is not a workspace-scoped secret-provider implementation. Manual plan approval
-and a successful poll do not close that remaining credential-isolation work.
+Each profile has1–16 grants, each binding an exact workspace UUID, site and1–64
+canonical literal IP:port targets. Bracket IPv6 endpoints, for example
+`[2001:db8::10]:161`. No wildcard, CIDR, hostname, implicit port, multicast,
+unspecified/mapped address or limited broadcast grant is accepted. Duplicate
+workspace/site grants and targets fail startup. Grant limits supplement plan
+approval; possession of a grant does not authorize arbitrary collection.
+
+Legacy entries lacking both `revision` and `grants` load **disabled**. They cannot
+be listed or used until the deployment owner explicitly provisions grants and a
+revision. Partial grant metadata fails startup. The current-authority
+`GET /snmp/credentials` returns only names/kinds/revisions with a grant for a
+currently readable site in the requested workspace. It never returns secret
+values, private usernames, other workspace/site references or target grants.
+
+### Private file requirements
+
+Linux file provisioning requires an absolute, clean path. Every component is
+opened through a pinned directory descriptor without following symlinks. Keep
+the immediate parent private (normally0700), and the single-link regular file
+private (normally0600 or0400), owned by the service account or root and actually
+readable by the service. Root/service-owned ancestors must not be group/world
+writable, except root-owned sticky ancestors such as `/tmp`; the immediate
+parent must still be private. Executable/special file bits, hardlinks, symlinks,
+FIFOs/devices and public/group permissions are refused. Ordinary projected
+secret-volume symlinks are therefore not directly supported; provision an owned
+private regular file through the deployment's approved mechanism.
+
+The loader checks size before allocation, reads at most64KiB+1, then rechecks
+identity, permissions, ownership, links, size and modification/change timestamps
+on the same descriptor. It does not expose paths, parser diagnostics or file
+contents in errors. These checks do not defend against a malicious trusted
+service owner, root or kernel. Unsupported platforms refuse file provisioning;
+protected environment provisioning remains available. Do not relax permissions
+to make a failed private-file check pass.
+
+### Revision pins, access audit and rotation
+
+New proposals require `config.credential_revision` equal to the currently
+provisioned public revision. That field joins the immutable configuration hash.
+Existing records without the pin remain readable/revocable with their original
+hash, but cannot be newly approved or executed. Profile kind/revision and every
+target's exact workspace/site grant are checked at proposal, approval, start,
+before every datagram and again before publication.
+
+A new run commits `snmp.credential.accessed` with actor/workspace, plan/run,
+reference/revision/kind and target provenance before acquiring its working secret
+and sending packets. Audit/persistence failure prevents collection. Replaying a
+retained run with the same idempotency key performs no additional acquisition,
+access audit or polling. Neither audit nor plan contains secret values.
+
+Rotation is an operator-owned restart procedure, not a hot-reload API:
+
+1. Prepare the replacement private provisioning with new material and a **new,
+   never-reused revision**, or a new reference. Preserve the separately managed
+   secret backup/recovery procedure; never export material through the API.
+2. Through the approved deployment procedure, stop/drain every process holding
+   the old profiles and start the replacement provisioning. Old processes keep
+   old startup grants until stopped; rolling multi-replica revocation is not
+   qualified. No active operating process was restarted during development.
+3. Existing plans pinned to the prior revision fail new approval/execution.
+   Propose a new exact plan with the new revision and obtain independent
+   approval. Preserve/revoke old plans and inspect retained ambiguous runs.
+4. Confirm the new access audit and controlled permitted collection. A rollback
+   must not reactivate revoked grants or downgrade to a binary without these
+   controls; perform the normal security/recovery review first.
+
+Removing a grant/reference disables subsequent starts after the replacement
+process loads it. The application cannot detect an administrator changing secret
+material while reusing its revision, or prevent host-level rollback. Revision
+uniqueness is an explicit deployment contract. A persistent rotation journal,
+online reload and rolling-replica revocation remain future durable-execution work.
+No unkeyed secret digest is published as a purported safe fingerprint.
 
 The API accepts **credential references**, never community strings or passphrases.
 Runtime config/credential JSON serialization excludes secret fields; library
@@ -82,7 +162,7 @@ the currently authorized workspace; UI visibility is not authorization.
    observer; it does not bootstrap new device identity automatically.
 2. An engineer/lead/admin proposes `POST /snmp/plans` with a reason, site,
    `Idempotency-Key`, `schema_version=1`, explicit selected `tables`, literal
-   targets, credential reference, connector/profile hash and finite budgets.
+   targets, credential reference/revision, connector/profile hash and finite budgets.
    Supported families are `lldp`, `arp`, `fdb`.
 3. A different current lead/admin approves that exact plan with
    `POST /snmp/plans/{id}/approve`, an independent reason and exact `If-Match`.

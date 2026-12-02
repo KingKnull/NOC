@@ -49,7 +49,8 @@
     "14 November source increment: REP-006 acknowledgement cohorts and REP-007 separately reviewed restoration/resolution outcomes are now partial implementations with scoped API/console/exports. Full installed qualification remains open; later verification is deferred by user instruction.",
     "14 November shared-view increment: UI-007 now has governed workspace/site definitions and a retained version lifecycle. Current source schema is 022; matching migration/grants/rollout and verification remain deferred.",
     "2 December reconciliation: replaced archived React paths with active Svelte 5 console/test paths and updated NET-003/005/007, TEL-009/010/011/015/023/024, DET-008, UI-008/009/010/021, and REP-025 against verified backend/frontend code; installed and production qualification remain open.",
-    "2 December engineering increment: implemented native SMTP paging transport (PAG-010), VictoriaMetrics hold/floor-enforced telemetry purge endpoint (TEL-006 progress), metric rate-of-change detection (DET-007), service availability interval engine, governed SLO lifecycle, error budgets, and multi-window burn evaluation (INT-009 through INT-012), plus dedicated Svelte 5 SVG charts/workspaces (TimeSeriesChart, ServiceSLOPanel, RetentionWorkspace, ReportsWorkspace, PlatformHealthWorkspace, SnmpDiscoveryWorkspace, TopologyHistoryPanel, LogIntelligence, LogExplorer, P0Workspaces). Installed/live hardware, IdP, relay, and browser acceptance remain unqualified."
+    "2 December engineering increment: implemented native SMTP paging transport (PAG-010), VictoriaMetrics hold/floor-enforced telemetry purge endpoint (TEL-006 progress), metric rate-of-change detection (DET-007), service availability interval engine, governed SLO lifecycle, error budgets, and multi-window burn evaluation (INT-009 through INT-012), plus dedicated Svelte 5 SVG charts/workspaces (TimeSeriesChart, ServiceSLOPanel, RetentionWorkspace, ReportsWorkspace, PlatformHealthWorkspace, SnmpDiscoveryWorkspace, TopologyHistoryPanel, LogIntelligence, LogExplorer, P0Workspaces). Installed/live hardware, IdP, relay, and browser acceptance remain unqualified.",
+    "2 December second engineering increment: added burn-rate alert trigger/recovery (POST /services/{id}/evaluate-burn-alert, INT-012), read-only maintenance blast-radius simulator over approved service links and 1-hop topology (POST /maintenance/simulate-impact, INT-014), deterministic SLA compliance cohort report and CSV export (GET /reports/sla, INT-013), deterministic AI-free causal root-cause ranking (GET /incidents/{id}/root-cause, INT-001/003/004), and explainable suppression projection (GET /suppressions, DET-011) with corresponding OpenAPI specs and Svelte 5 console integrations. Installed/live hardware, periodic burn-scheduler workers, multi-hop transitive simulation, and browser acceptance remain unqualified."
   ],
   "lab_candidate": {
     "status": "Unqualified local authoring/lab candidate",
@@ -10220,7 +10221,7 @@
       "priority": "P1",
       "milestone": "v1",
       "complexity": "L",
-      "missing_functionality": "Maintenance/source policy foundations lack complete explainable event suppression.",
+      "missing_functionality": "GET /suppressions and OperationsWorkspace project active/scheduled maintenance windows and alert routing=maintenance_suppressed reasons while keeping security signals pageable; arbitrary source-policy suppression rules and installed acceptance remain open.",
       "acceptance_criteria": "Show exact scope/reason/expiry and retained evidence for each suppression; unknown dependencies cannot hide faults.",
       "data_requirement": "Suppression decisions, policy/version/window and operator review.",
       "functional_domain": "E1. Deterministic detection and alert policy",
@@ -10845,11 +10846,11 @@
     {
       "id": "INT-001",
       "feature": "Cross-device event correlation",
-      "implementation": "missing",
+      "implementation": "partial",
       "priority": "P1",
       "milestone": "v1",
       "complexity": "XL",
-      "missing_functionality": "No bounded multi-resource correlation engine.",
+      "missing_functionality": "Deterministic temporal, shared-asset, site, and topology proximity signals feed GET /incidents/{id}/root-cause and IncidentWorkspace; standalone multi-resource alert grouping policies and installed acceptance remain open.",
       "acceptance_criteria": "Group declared related faults with retained members, reasons and uncertainty; unrelated critical faults remain visible.",
       "data_requirement": "Correlation policies/groups, member occurrence IDs and explainable decisions.",
       "functional_domain": "E2/F. Correlation, service intelligence and SLOs",
@@ -10858,7 +10859,8 @@
       "architectural_gap": true,
       "gap_kind": "architectural_gap",
       "gap_kinds": [
-        "missing_feature",
+        "partial_implementation",
+        "unqualified_feature",
         "architectural_gap"
       ],
       "technical_dependencies": [
@@ -10877,7 +10879,7 @@
         "SLO denominators must retain no-data intervals, policy changes and exclusions without inventing availability."
       ],
       "api_database_requirements": {
-        "current_foundation": "Current service catalogue/component-link and incident impact/urgency APIs retain manual assessed context. A graph/correlation engine and service interval/SLO/error-budget entities are not implemented.",
+        "current_foundation": "Service catalogue/component links, governed SLO policies, interval availability/burn-alert evaluation, SLA cohort reporting, maintenance impact simulation, and incident root-cause endpoints exist; background burn scheduling, multi-hop graph correlation policies, and installed qualification remain open.",
         "required_for_this_feature": "Correlation policies/groups, member occurrence IDs and explainable decisions."
       },
       "related_requirement_ids": [
@@ -10905,10 +10907,22 @@
         "backend/internal/platform/service_context.go",
         "backend/internal/platform/service_context_test.go",
         "backend/internal/platform/incident_links.go",
+        "backend/internal/platform/service_slos.go",
+        "backend/internal/platform/service_slos_test.go",
+        "backend/internal/platform/maintenance_impact.go",
+        "backend/internal/platform/maintenance_impact_test.go",
+        "backend/internal/platform/correlation.go",
+        "backend/internal/platform/correlation_test.go",
+        "backend/internal/platform/reports.go",
+        "backend/internal/platform/reports_test.go",
+        "frontend/src-svelte/ServiceSLOPanel.svelte",
+        "frontend/src-svelte/ChangeWorkspace.svelte",
+        "frontend/src-svelte/IncidentWorkspace.svelte",
+        "frontend/src-svelte/ReportsWorkspace.svelte",
         "docs/SERVICE_CONTEXT.md",
         "docs/DETECTION_AND_RELIABILITY.md"
       ],
-      "implementation_evidence_note": "No implementation is claimed for this feature; references describe requirements and related foundations.",
+      "implementation_evidence_note": "Source and test references establish the named foundation only; installed acceptance is unproven.",
       "evidence_required_to_complete": [
         "Exact supported installation/device/protocol versions, configuration and named executor/reviewer.",
         "A reproducible trace proving this feature's acceptance criterion: Group declared related faults with retained members, reasons and uncertainty; unrelated critical faults remain visible.",
@@ -10949,7 +10963,7 @@
         "SLO denominators must retain no-data intervals, policy changes and exclusions without inventing availability."
       ],
       "api_database_requirements": {
-        "current_foundation": "Current service catalogue/component-link and incident impact/urgency APIs retain manual assessed context. A graph/correlation engine and service interval/SLO/error-budget entities are not implemented.",
+        "current_foundation": "Service catalogue/component links, governed SLO policies, interval availability/burn-alert evaluation, SLA cohort reporting, maintenance impact simulation, and incident root-cause endpoints exist; background burn scheduling, multi-hop graph correlation policies, and installed qualification remain open.",
         "required_for_this_feature": "Existing service/component links and scoped impact/urgency assessments."
       },
       "related_requirement_ids": [
@@ -10977,6 +10991,18 @@
         "backend/internal/platform/service_context.go",
         "backend/internal/platform/service_context_test.go",
         "backend/internal/platform/incident_links.go",
+        "backend/internal/platform/service_slos.go",
+        "backend/internal/platform/service_slos_test.go",
+        "backend/internal/platform/maintenance_impact.go",
+        "backend/internal/platform/maintenance_impact_test.go",
+        "backend/internal/platform/correlation.go",
+        "backend/internal/platform/correlation_test.go",
+        "backend/internal/platform/reports.go",
+        "backend/internal/platform/reports_test.go",
+        "frontend/src-svelte/ServiceSLOPanel.svelte",
+        "frontend/src-svelte/ChangeWorkspace.svelte",
+        "frontend/src-svelte/IncidentWorkspace.svelte",
+        "frontend/src-svelte/ReportsWorkspace.svelte",
         "docs/SERVICE_CONTEXT.md",
         "docs/DETECTION_AND_RELIABILITY.md"
       ],
@@ -10993,11 +11019,11 @@
     {
       "id": "INT-003",
       "feature": "Dependency-based correlation",
-      "implementation": "missing",
+      "implementation": "partial",
       "priority": "P1",
       "milestone": "v1",
       "complexity": "XL",
-      "missing_functionality": "No qualified dependency evaluator for grouping/suppression.",
+      "missing_functionality": "Visible 1-hop topology links/claims (discoverTopologyNeighbors) and approved asset_service_links power maintenance simulation and causal hypothesis scoring; transitive multi-hop grouping/suppression policies and installed qualification remain open.",
       "acceptance_criteria": "Use a versioned verified dependency graph; stale or unverified edges cannot justify hiding failures.",
       "data_requirement": "Dependency graph versions, propagation rules and evidence-bound correlation decisions.",
       "functional_domain": "E2/F. Correlation, service intelligence and SLOs",
@@ -11006,7 +11032,8 @@
       "architectural_gap": true,
       "gap_kind": "architectural_gap",
       "gap_kinds": [
-        "missing_feature",
+        "partial_implementation",
+        "unqualified_feature",
         "architectural_gap"
       ],
       "technical_dependencies": [
@@ -11025,7 +11052,7 @@
         "SLO denominators must retain no-data intervals, policy changes and exclusions without inventing availability."
       ],
       "api_database_requirements": {
-        "current_foundation": "Current service catalogue/component-link and incident impact/urgency APIs retain manual assessed context. A graph/correlation engine and service interval/SLO/error-budget entities are not implemented.",
+        "current_foundation": "Service catalogue/component links, governed SLO policies, interval availability/burn-alert evaluation, SLA cohort reporting, maintenance impact simulation, and incident root-cause endpoints exist; background burn scheduling, multi-hop graph correlation policies, and installed qualification remain open.",
         "required_for_this_feature": "Dependency graph versions, propagation rules and evidence-bound correlation decisions."
       },
       "related_requirement_ids": [
@@ -11053,10 +11080,22 @@
         "backend/internal/platform/service_context.go",
         "backend/internal/platform/service_context_test.go",
         "backend/internal/platform/incident_links.go",
+        "backend/internal/platform/service_slos.go",
+        "backend/internal/platform/service_slos_test.go",
+        "backend/internal/platform/maintenance_impact.go",
+        "backend/internal/platform/maintenance_impact_test.go",
+        "backend/internal/platform/correlation.go",
+        "backend/internal/platform/correlation_test.go",
+        "backend/internal/platform/reports.go",
+        "backend/internal/platform/reports_test.go",
+        "frontend/src-svelte/ServiceSLOPanel.svelte",
+        "frontend/src-svelte/ChangeWorkspace.svelte",
+        "frontend/src-svelte/IncidentWorkspace.svelte",
+        "frontend/src-svelte/ReportsWorkspace.svelte",
         "docs/SERVICE_CONTEXT.md",
         "docs/DETECTION_AND_RELIABILITY.md"
       ],
-      "implementation_evidence_note": "No implementation is claimed for this feature; references describe requirements and related foundations.",
+      "implementation_evidence_note": "Source and test references establish the named foundation only; installed acceptance is unproven.",
       "evidence_required_to_complete": [
         "Exact supported installation/device/protocol versions, configuration and named executor/reviewer.",
         "A reproducible trace proving this feature's acceptance criterion: Use a versioned verified dependency graph; stale or unverified edges cannot justify hiding failures.",
@@ -11069,20 +11108,21 @@
     {
       "id": "INT-004",
       "feature": "Root-cause analysis",
-      "implementation": "missing",
+      "implementation": "partial",
       "priority": "P1",
       "milestone": "v1",
       "complexity": "XL",
-      "missing_functionality": "No evidence-based causal hypothesis evaluation.",
+      "missing_functionality": "Deterministic, AI-free temporal/topology/dependency hypothesis ranking is implemented in GET /incidents/{id}/root-cause and IncidentWorkspace with explicit candidate-cause and limitation bounds; operator confirmation workflows and metric causality remain open.",
       "acceptance_criteria": "Evaluate declared fault cases and distinguish candidate cause from independently confirmed cause.",
       "data_requirement": "Causal hypotheses, supporting/contradicting evidence and confidence/review records.",
       "functional_domain": "E2/F. Correlation, service intelligence and SLOs",
       "engine": "Intelligence",
       "qualification": "unqualified",
       "architectural_gap": false,
-      "gap_kind": "missing_feature",
+      "gap_kind": "partial_implementation",
       "gap_kinds": [
-        "missing_feature"
+        "partial_implementation",
+        "unqualified_feature"
       ],
       "technical_dependencies": [
         "Owned service catalogues and validated component/graph relationships",
@@ -11100,7 +11140,7 @@
         "SLO denominators must retain no-data intervals, policy changes and exclusions without inventing availability."
       ],
       "api_database_requirements": {
-        "current_foundation": "Current service catalogue/component-link and incident impact/urgency APIs retain manual assessed context. A graph/correlation engine and service interval/SLO/error-budget entities are not implemented.",
+        "current_foundation": "Service catalogue/component links, governed SLO policies, interval availability/burn-alert evaluation, SLA cohort reporting, maintenance impact simulation, and incident root-cause endpoints exist; background burn scheduling, multi-hop graph correlation policies, and installed qualification remain open.",
         "required_for_this_feature": "Causal hypotheses, supporting/contradicting evidence and confidence/review records."
       },
       "related_requirement_ids": [
@@ -11128,10 +11168,22 @@
         "backend/internal/platform/service_context.go",
         "backend/internal/platform/service_context_test.go",
         "backend/internal/platform/incident_links.go",
+        "backend/internal/platform/service_slos.go",
+        "backend/internal/platform/service_slos_test.go",
+        "backend/internal/platform/maintenance_impact.go",
+        "backend/internal/platform/maintenance_impact_test.go",
+        "backend/internal/platform/correlation.go",
+        "backend/internal/platform/correlation_test.go",
+        "backend/internal/platform/reports.go",
+        "backend/internal/platform/reports_test.go",
+        "frontend/src-svelte/ServiceSLOPanel.svelte",
+        "frontend/src-svelte/ChangeWorkspace.svelte",
+        "frontend/src-svelte/IncidentWorkspace.svelte",
+        "frontend/src-svelte/ReportsWorkspace.svelte",
         "docs/SERVICE_CONTEXT.md",
         "docs/DETECTION_AND_RELIABILITY.md"
       ],
-      "implementation_evidence_note": "No implementation is claimed for this feature; references describe requirements and related foundations.",
+      "implementation_evidence_note": "Source and test references establish the named foundation only; installed acceptance is unproven.",
       "evidence_required_to_complete": [
         "Exact supported installation/device/protocol versions, configuration and named executor/reviewer.",
         "A reproducible trace proving this feature's acceptance criterion: Evaluate declared fault cases and distinguish candidate cause from independently confirmed cause.",
@@ -11177,7 +11229,7 @@
         "SLO denominators must retain no-data intervals, policy changes and exclusions without inventing availability."
       ],
       "api_database_requirements": {
-        "current_foundation": "Current service catalogue/component-link and incident impact/urgency APIs retain manual assessed context. A graph/correlation engine and service interval/SLO/error-budget entities are not implemented.",
+        "current_foundation": "Service catalogue/component links, governed SLO policies, interval availability/burn-alert evaluation, SLA cohort reporting, maintenance impact simulation, and incident root-cause endpoints exist; background burn scheduling, multi-hop graph correlation policies, and installed qualification remain open.",
         "required_for_this_feature": "Typed dependency rules, graph versions and service evaluation evidence."
       },
       "related_requirement_ids": [
@@ -11205,6 +11257,18 @@
         "backend/internal/platform/service_context.go",
         "backend/internal/platform/service_context_test.go",
         "backend/internal/platform/incident_links.go",
+        "backend/internal/platform/service_slos.go",
+        "backend/internal/platform/service_slos_test.go",
+        "backend/internal/platform/maintenance_impact.go",
+        "backend/internal/platform/maintenance_impact_test.go",
+        "backend/internal/platform/correlation.go",
+        "backend/internal/platform/correlation_test.go",
+        "backend/internal/platform/reports.go",
+        "backend/internal/platform/reports_test.go",
+        "frontend/src-svelte/ServiceSLOPanel.svelte",
+        "frontend/src-svelte/ChangeWorkspace.svelte",
+        "frontend/src-svelte/IncidentWorkspace.svelte",
+        "frontend/src-svelte/ReportsWorkspace.svelte",
         "docs/SERVICE_CONTEXT.md",
         "docs/DETECTION_AND_RELIABILITY.md"
       ],
@@ -11252,7 +11316,7 @@
         "SLO denominators must retain no-data intervals, policy changes and exclusions without inventing availability."
       ],
       "api_database_requirements": {
-        "current_foundation": "Current service catalogue/component-link and incident impact/urgency APIs retain manual assessed context. A graph/correlation engine and service interval/SLO/error-budget entities are not implemented.",
+        "current_foundation": "Service catalogue/component links, governed SLO policies, interval availability/burn-alert evaluation, SLA cohort reporting, maintenance impact simulation, and incident root-cause endpoints exist; background burn scheduling, multi-hop graph correlation policies, and installed qualification remain open.",
         "required_for_this_feature": "Ranking policy/model versions, cohorts, scores and confirmed outcomes."
       },
       "related_requirement_ids": [
@@ -11280,6 +11344,18 @@
         "backend/internal/platform/service_context.go",
         "backend/internal/platform/service_context_test.go",
         "backend/internal/platform/incident_links.go",
+        "backend/internal/platform/service_slos.go",
+        "backend/internal/platform/service_slos_test.go",
+        "backend/internal/platform/maintenance_impact.go",
+        "backend/internal/platform/maintenance_impact_test.go",
+        "backend/internal/platform/correlation.go",
+        "backend/internal/platform/correlation_test.go",
+        "backend/internal/platform/reports.go",
+        "backend/internal/platform/reports_test.go",
+        "frontend/src-svelte/ServiceSLOPanel.svelte",
+        "frontend/src-svelte/ChangeWorkspace.svelte",
+        "frontend/src-svelte/IncidentWorkspace.svelte",
+        "frontend/src-svelte/ReportsWorkspace.svelte",
         "docs/SERVICE_CONTEXT.md",
         "docs/DETECTION_AND_RELIABILITY.md"
       ],
@@ -11327,7 +11403,7 @@
         "SLO denominators must retain no-data intervals, policy changes and exclusions without inventing availability."
       ],
       "api_database_requirements": {
-        "current_foundation": "Current service catalogue/component-link and incident impact/urgency APIs retain manual assessed context. A graph/correlation engine and service interval/SLO/error-budget entities are not implemented.",
+        "current_foundation": "Service catalogue/component links, governed SLO policies, interval availability/burn-alert evaluation, SLA cohort reporting, maintenance impact simulation, and incident root-cause endpoints exist; background burn scheduling, multi-hop graph correlation policies, and installed qualification remain open.",
         "required_for_this_feature": "Recurrence signatures/cohorts, evaluation metrics and operator decisions."
       },
       "related_requirement_ids": [
@@ -11355,6 +11431,18 @@
         "backend/internal/platform/service_context.go",
         "backend/internal/platform/service_context_test.go",
         "backend/internal/platform/incident_links.go",
+        "backend/internal/platform/service_slos.go",
+        "backend/internal/platform/service_slos_test.go",
+        "backend/internal/platform/maintenance_impact.go",
+        "backend/internal/platform/maintenance_impact_test.go",
+        "backend/internal/platform/correlation.go",
+        "backend/internal/platform/correlation_test.go",
+        "backend/internal/platform/reports.go",
+        "backend/internal/platform/reports_test.go",
+        "frontend/src-svelte/ServiceSLOPanel.svelte",
+        "frontend/src-svelte/ChangeWorkspace.svelte",
+        "frontend/src-svelte/IncidentWorkspace.svelte",
+        "frontend/src-svelte/ReportsWorkspace.svelte",
         "docs/SERVICE_CONTEXT.md",
         "docs/DETECTION_AND_RELIABILITY.md"
       ],
@@ -11403,7 +11491,7 @@
         "SLO denominators must retain no-data intervals, policy changes and exclusions without inventing availability."
       ],
       "api_database_requirements": {
-        "current_foundation": "Current service catalogue/component-link and incident impact/urgency APIs retain manual assessed context. A graph/correlation engine and service interval/SLO/error-budget entities are not implemented.",
+        "current_foundation": "Service catalogue/component links, governed SLO policies, interval availability/burn-alert evaluation, SLA cohort reporting, maintenance impact simulation, and incident root-cause endpoints exist; background burn scheduling, multi-hop graph correlation policies, and installed qualification remain open.",
         "required_for_this_feature": "Existing incident assessment plus computed impact snapshots and provenance."
       },
       "related_requirement_ids": [
@@ -11431,6 +11519,18 @@
         "backend/internal/platform/service_context.go",
         "backend/internal/platform/service_context_test.go",
         "backend/internal/platform/incident_links.go",
+        "backend/internal/platform/service_slos.go",
+        "backend/internal/platform/service_slos_test.go",
+        "backend/internal/platform/maintenance_impact.go",
+        "backend/internal/platform/maintenance_impact_test.go",
+        "backend/internal/platform/correlation.go",
+        "backend/internal/platform/correlation_test.go",
+        "backend/internal/platform/reports.go",
+        "backend/internal/platform/reports_test.go",
+        "frontend/src-svelte/ServiceSLOPanel.svelte",
+        "frontend/src-svelte/ChangeWorkspace.svelte",
+        "frontend/src-svelte/IncidentWorkspace.svelte",
+        "frontend/src-svelte/ReportsWorkspace.svelte",
         "docs/SERVICE_CONTEXT.md",
         "docs/DETECTION_AND_RELIABILITY.md"
       ],
@@ -11480,7 +11580,7 @@
         "SLO denominators must retain no-data intervals, policy changes and exclusions without inventing availability."
       ],
       "api_database_requirements": {
-        "current_foundation": "Current service catalogue/component-link and incident impact/urgency APIs retain manual assessed context. A graph/correlation engine and service interval/SLO/error-budget entities are not implemented.",
+        "current_foundation": "Service catalogue/component links, governed SLO policies, interval availability/burn-alert evaluation, SLA cohort reporting, maintenance impact simulation, and incident root-cause endpoints exist; background burn scheduling, multi-hop graph correlation policies, and installed qualification remain open.",
         "required_for_this_feature": "Service interval ledger, evaluation policy and exclusion/provenance records."
       },
       "related_requirement_ids": [
@@ -11508,6 +11608,18 @@
         "backend/internal/platform/service_context.go",
         "backend/internal/platform/service_context_test.go",
         "backend/internal/platform/incident_links.go",
+        "backend/internal/platform/service_slos.go",
+        "backend/internal/platform/service_slos_test.go",
+        "backend/internal/platform/maintenance_impact.go",
+        "backend/internal/platform/maintenance_impact_test.go",
+        "backend/internal/platform/correlation.go",
+        "backend/internal/platform/correlation_test.go",
+        "backend/internal/platform/reports.go",
+        "backend/internal/platform/reports_test.go",
+        "frontend/src-svelte/ServiceSLOPanel.svelte",
+        "frontend/src-svelte/ChangeWorkspace.svelte",
+        "frontend/src-svelte/IncidentWorkspace.svelte",
+        "frontend/src-svelte/ReportsWorkspace.svelte",
         "docs/SERVICE_CONTEXT.md",
         "docs/DETECTION_AND_RELIABILITY.md"
       ],
@@ -11554,7 +11666,7 @@
         "SLO denominators must retain no-data intervals, policy changes and exclusions without inventing availability."
       ],
       "api_database_requirements": {
-        "current_foundation": "Current service catalogue/component-link and incident impact/urgency APIs retain manual assessed context. A graph/correlation engine and service interval/SLO/error-budget entities are not implemented.",
+        "current_foundation": "Service catalogue/component links, governed SLO policies, interval availability/burn-alert evaluation, SLA cohort reporting, maintenance impact simulation, and incident root-cause endpoints exist; background burn scheduling, multi-hop graph correlation policies, and installed qualification remain open.",
         "required_for_this_feature": "SLI formulas, SLO versions, windows and eligible interval references."
       },
       "related_requirement_ids": [
@@ -11582,6 +11694,18 @@
         "backend/internal/platform/service_context.go",
         "backend/internal/platform/service_context_test.go",
         "backend/internal/platform/incident_links.go",
+        "backend/internal/platform/service_slos.go",
+        "backend/internal/platform/service_slos_test.go",
+        "backend/internal/platform/maintenance_impact.go",
+        "backend/internal/platform/maintenance_impact_test.go",
+        "backend/internal/platform/correlation.go",
+        "backend/internal/platform/correlation_test.go",
+        "backend/internal/platform/reports.go",
+        "backend/internal/platform/reports_test.go",
+        "frontend/src-svelte/ServiceSLOPanel.svelte",
+        "frontend/src-svelte/ChangeWorkspace.svelte",
+        "frontend/src-svelte/IncidentWorkspace.svelte",
+        "frontend/src-svelte/ReportsWorkspace.svelte",
         "docs/SERVICE_CONTEXT.md",
         "docs/DETECTION_AND_RELIABILITY.md"
       ],
@@ -11628,7 +11752,7 @@
         "SLO denominators must retain no-data intervals, policy changes and exclusions without inventing availability."
       ],
       "api_database_requirements": {
-        "current_foundation": "Current service catalogue/component-link and incident impact/urgency APIs retain manual assessed context. A graph/correlation engine and service interval/SLO/error-budget entities are not implemented.",
+        "current_foundation": "Service catalogue/component links, governed SLO policies, interval availability/burn-alert evaluation, SLA cohort reporting, maintenance impact simulation, and incident root-cause endpoints exist; background burn scheduling, multi-hop graph correlation policies, and installed qualification remain open.",
         "required_for_this_feature": "Budget periods, consumption entries, exclusions and calculation versions."
       },
       "related_requirement_ids": [
@@ -11656,6 +11780,18 @@
         "backend/internal/platform/service_context.go",
         "backend/internal/platform/service_context_test.go",
         "backend/internal/platform/incident_links.go",
+        "backend/internal/platform/service_slos.go",
+        "backend/internal/platform/service_slos_test.go",
+        "backend/internal/platform/maintenance_impact.go",
+        "backend/internal/platform/maintenance_impact_test.go",
+        "backend/internal/platform/correlation.go",
+        "backend/internal/platform/correlation_test.go",
+        "backend/internal/platform/reports.go",
+        "backend/internal/platform/reports_test.go",
+        "frontend/src-svelte/ServiceSLOPanel.svelte",
+        "frontend/src-svelte/ChangeWorkspace.svelte",
+        "frontend/src-svelte/IncidentWorkspace.svelte",
+        "frontend/src-svelte/ReportsWorkspace.svelte",
         "docs/SERVICE_CONTEXT.md",
         "docs/DETECTION_AND_RELIABILITY.md"
       ],
@@ -11676,7 +11812,7 @@
       "priority": "P1",
       "milestone": "v1",
       "complexity": "L",
-      "missing_functionality": "Multi-window slow_burn and fast_burn evaluation (full window + 1h short window) is implemented in GET /services/{id}/availability and ServiceSLOPanel; background alert emission into alerts/paging and installed qualification remain open.",
+      "missing_functionality": "Multi-window slow_burn and fast_burn evaluation plus POST /services/{id}/evaluate-burn-alert trigger/escalation/recovery (origin=slo_burn) and ServiceSLOPanel action are implemented; periodic unattended scheduler execution across restarts and installed qualification remain open.",
       "acceptance_criteria": "Trigger declared multi-window burn alerts with deterministic restart and unknown-input behavior.",
       "data_requirement": "Burn-rule versions, window evidence and linked alert occurrences.",
       "functional_domain": "E2/F. Correlation, service intelligence and SLOs",
@@ -11704,7 +11840,7 @@
         "SLO denominators must retain no-data intervals, policy changes and exclusions without inventing availability."
       ],
       "api_database_requirements": {
-        "current_foundation": "Current service catalogue/component-link and incident impact/urgency APIs retain manual assessed context. A graph/correlation engine and service interval/SLO/error-budget entities are not implemented.",
+        "current_foundation": "Service catalogue/component links, governed SLO policies, interval availability/burn-alert evaluation, SLA cohort reporting, maintenance impact simulation, and incident root-cause endpoints exist; background burn scheduling, multi-hop graph correlation policies, and installed qualification remain open.",
         "required_for_this_feature": "Burn-rule versions, window evidence and linked alert occurrences."
       },
       "related_requirement_ids": [
@@ -11732,6 +11868,18 @@
         "backend/internal/platform/service_context.go",
         "backend/internal/platform/service_context_test.go",
         "backend/internal/platform/incident_links.go",
+        "backend/internal/platform/service_slos.go",
+        "backend/internal/platform/service_slos_test.go",
+        "backend/internal/platform/maintenance_impact.go",
+        "backend/internal/platform/maintenance_impact_test.go",
+        "backend/internal/platform/correlation.go",
+        "backend/internal/platform/correlation_test.go",
+        "backend/internal/platform/reports.go",
+        "backend/internal/platform/reports_test.go",
+        "frontend/src-svelte/ServiceSLOPanel.svelte",
+        "frontend/src-svelte/ChangeWorkspace.svelte",
+        "frontend/src-svelte/IncidentWorkspace.svelte",
+        "frontend/src-svelte/ReportsWorkspace.svelte",
         "docs/SERVICE_CONTEXT.md",
         "docs/DETECTION_AND_RELIABILITY.md"
       ],
@@ -11752,7 +11900,7 @@
       "priority": "P1",
       "milestone": "v1",
       "complexity": "XL",
-      "missing_functionality": "Incident metadata reports do not establish contractual availability or SLA compliance.",
+      "missing_functionality": "GET /reports/sla (JSON and CSV) and ReportsWorkspace compute deterministic governed service SLA compliance cohorts (compliant/breached/unverifiable), error budgets, and gap disclosures; multi-period contractual reconciliation, signed exclusion approvals, and installed qualification remain open.",
       "acceptance_criteria": "Calculate an approved service contract using qualified intervals and explicitly report unverifiable periods.",
       "data_requirement": "SLA contract versions, eligibility/exclusions, interval references and compliance results.",
       "functional_domain": "E2/F. Correlation, service intelligence and SLOs",
@@ -11781,7 +11929,7 @@
         "SLO denominators must retain no-data intervals, policy changes and exclusions without inventing availability."
       ],
       "api_database_requirements": {
-        "current_foundation": "Current service catalogue/component-link and incident impact/urgency APIs retain manual assessed context. A graph/correlation engine and service interval/SLO/error-budget entities are not implemented.",
+        "current_foundation": "Service catalogue/component links, governed SLO policies, interval availability/burn-alert evaluation, SLA cohort reporting, maintenance impact simulation, and incident root-cause endpoints exist; background burn scheduling, multi-hop graph correlation policies, and installed qualification remain open.",
         "required_for_this_feature": "SLA contract versions, eligibility/exclusions, interval references and compliance results."
       },
       "related_requirement_ids": [
@@ -11809,6 +11957,18 @@
         "backend/internal/platform/service_context.go",
         "backend/internal/platform/service_context_test.go",
         "backend/internal/platform/incident_links.go",
+        "backend/internal/platform/service_slos.go",
+        "backend/internal/platform/service_slos_test.go",
+        "backend/internal/platform/maintenance_impact.go",
+        "backend/internal/platform/maintenance_impact_test.go",
+        "backend/internal/platform/correlation.go",
+        "backend/internal/platform/correlation_test.go",
+        "backend/internal/platform/reports.go",
+        "backend/internal/platform/reports_test.go",
+        "frontend/src-svelte/ServiceSLOPanel.svelte",
+        "frontend/src-svelte/ChangeWorkspace.svelte",
+        "frontend/src-svelte/IncidentWorkspace.svelte",
+        "frontend/src-svelte/ReportsWorkspace.svelte",
         "docs/SERVICE_CONTEXT.md",
         "docs/DETECTION_AND_RELIABILITY.md"
       ],
@@ -11825,20 +11985,21 @@
     {
       "id": "INT-014",
       "feature": "Maintenance impact simulation",
-      "implementation": "missing",
+      "implementation": "partial",
       "priority": "P1",
       "milestone": "v1",
       "complexity": "L",
-      "missing_functionality": "No governed dependency simulation of proposed maintenance.",
+      "missing_functionality": "POST /maintenance/simulate-impact and ChangeWorkspace simulate direct/1-hop impacted services, overlapping maintenance windows, active target alerts, and SLO budget exhaustion read-only; multi-hop transitive graph versions and installed qualification remain open.",
       "acceptance_criteria": "Simulate exact graph/version and outage scope without side effects; disclose unsupported/unknown dependencies.",
       "data_requirement": "Simulation plans, input graph snapshots and impact result artifacts.",
       "functional_domain": "E2/F. Correlation, service intelligence and SLOs",
       "engine": "Intelligence",
       "qualification": "unqualified",
       "architectural_gap": false,
-      "gap_kind": "missing_feature",
+      "gap_kind": "partial_implementation",
       "gap_kinds": [
-        "missing_feature"
+        "partial_implementation",
+        "unqualified_feature"
       ],
       "technical_dependencies": [
         "Owned service catalogues and validated component/graph relationships",
@@ -11856,7 +12017,7 @@
         "SLO denominators must retain no-data intervals, policy changes and exclusions without inventing availability."
       ],
       "api_database_requirements": {
-        "current_foundation": "Current service catalogue/component-link and incident impact/urgency APIs retain manual assessed context. A graph/correlation engine and service interval/SLO/error-budget entities are not implemented.",
+        "current_foundation": "Service catalogue/component links, governed SLO policies, interval availability/burn-alert evaluation, SLA cohort reporting, maintenance impact simulation, and incident root-cause endpoints exist; background burn scheduling, multi-hop graph correlation policies, and installed qualification remain open.",
         "required_for_this_feature": "Simulation plans, input graph snapshots and impact result artifacts."
       },
       "related_requirement_ids": [
@@ -11884,10 +12045,22 @@
         "backend/internal/platform/service_context.go",
         "backend/internal/platform/service_context_test.go",
         "backend/internal/platform/incident_links.go",
+        "backend/internal/platform/service_slos.go",
+        "backend/internal/platform/service_slos_test.go",
+        "backend/internal/platform/maintenance_impact.go",
+        "backend/internal/platform/maintenance_impact_test.go",
+        "backend/internal/platform/correlation.go",
+        "backend/internal/platform/correlation_test.go",
+        "backend/internal/platform/reports.go",
+        "backend/internal/platform/reports_test.go",
+        "frontend/src-svelte/ServiceSLOPanel.svelte",
+        "frontend/src-svelte/ChangeWorkspace.svelte",
+        "frontend/src-svelte/IncidentWorkspace.svelte",
+        "frontend/src-svelte/ReportsWorkspace.svelte",
         "docs/SERVICE_CONTEXT.md",
         "docs/DETECTION_AND_RELIABILITY.md"
       ],
-      "implementation_evidence_note": "No implementation is claimed for this feature; references describe requirements and related foundations.",
+      "implementation_evidence_note": "Source and test references establish the named foundation only; installed acceptance is unproven.",
       "evidence_required_to_complete": [
         "Exact supported installation/device/protocol versions, configuration and named executor/reviewer.",
         "A reproducible trace proving this feature's acceptance criterion: Simulate exact graph/version and outage scope without side effects; disclose unsupported/unknown dependencies.",
@@ -11929,7 +12102,7 @@
         "SLO denominators must retain no-data intervals, policy changes and exclusions without inventing availability."
       ],
       "api_database_requirements": {
-        "current_foundation": "Current service catalogue/component-link and incident impact/urgency APIs retain manual assessed context. A graph/correlation engine and service interval/SLO/error-budget entities are not implemented.",
+        "current_foundation": "Service catalogue/component links, governed SLO policies, interval availability/burn-alert evaluation, SLA cohort reporting, maintenance impact simulation, and incident root-cause endpoints exist; background burn scheduling, multi-hop graph correlation policies, and installed qualification remain open.",
         "required_for_this_feature": "Evidence provenance/confidence and verification state across incident/service APIs."
       },
       "related_requirement_ids": [
@@ -11957,6 +12130,18 @@
         "backend/internal/platform/service_context.go",
         "backend/internal/platform/service_context_test.go",
         "backend/internal/platform/incident_links.go",
+        "backend/internal/platform/service_slos.go",
+        "backend/internal/platform/service_slos_test.go",
+        "backend/internal/platform/maintenance_impact.go",
+        "backend/internal/platform/maintenance_impact_test.go",
+        "backend/internal/platform/correlation.go",
+        "backend/internal/platform/correlation_test.go",
+        "backend/internal/platform/reports.go",
+        "backend/internal/platform/reports_test.go",
+        "frontend/src-svelte/ServiceSLOPanel.svelte",
+        "frontend/src-svelte/ChangeWorkspace.svelte",
+        "frontend/src-svelte/IncidentWorkspace.svelte",
+        "frontend/src-svelte/ReportsWorkspace.svelte",
         "docs/SERVICE_CONTEXT.md",
         "docs/DETECTION_AND_RELIABILITY.md"
       ],

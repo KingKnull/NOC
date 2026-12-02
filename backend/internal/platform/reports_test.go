@@ -147,3 +147,54 @@ func TestReportRejectsInvalidIntervalsAndOversizeScope(t *testing.T) {
 		t.Fatal("partial report returned as complete", response.Code, response.Body.String())
 	}
 }
+
+func TestReportSLACohortAndCSVExport(t *testing.T) {
+	f := newFixture(t)
+	now := time.Now().UTC().Add(-2 * time.Hour).Truncate(time.Second)
+	t0 := now
+	f.store.Clock = func() time.Time { return now }
+
+	lead := f.coverage(t)
+	svc := f.approveCatalog(t, f.createService(t, "Tripoli DC"), lead)
+	_, _ = f.approvedMonitoring(t, `[{"key":"icmp","max_age_seconds":300}]`)
+	link := decodeObject(t, f.do("POST", "/api/v1/workspaces/"+CoreWorkspace+"/asset_service_links", Object{
+		"asset_id": f.asset, "service_id": Str(svc, "id"), "reason": "SLA dependency",
+	}, 0, true))
+	restore := f.asUser(t, lead)
+	_ = f.do("POST", "/api/v1/workspaces/"+CoreWorkspace+"/asset_service_links/"+Str(link, "id")+"/approve", Object{}, Num(link, "version"), true)
+	restore()
+
+	// Fresh asset across [t0, t0+60m] -> 100% measured availability -> compliant with 99.9% SLO.
+	ctx := context.Background()
+	now = t0.Add(60 * time.Minute)
+	_ = f.store.With(ctx, CoreWorkspace, func(tx *Tx) error {
+		asset, _ := tx.Get(ctx, "assets", f.asset)
+		asset["last_seen"] = Stamp(now)
+		return tx.Put(ctx, "assets", asset, Num(asset, "version"))
+	})
+
+	svcPath := "/api/v1/workspaces/" + CoreWorkspace + "/services/" + Str(svc, "id")
+	pr := decodeObject(t, f.do("POST", svcPath+"/slo-propose", Object{
+		"policy_json": `{"name":"SLA Core","target_availability_pct":99.9,"window_days":7,"exclude_maintenance":true,"unknown_handling":"exclude","fast_burn_threshold":5,"slow_burn_threshold":2,"qualification_evidence":"Synthetic verification"}`,
+		"reason":      "Propose SLA objective",
+	}, Num(svc, "version"), true))
+	h := Str(monitoringProfile(pr, "slo_candidate"), "definition_hash")
+	restore = f.asUser(t, lead)
+	_ = f.do("POST", svcPath+"/slo-approve", Object{"definition_hash": h, "reason": "Approve SLA"}, Num(pr, "version"), true)
+	restore()
+
+	q := "?site=Tripoli%20DC&from=" + Stamp(t0) + "&to=" + Stamp(now)
+	res := f.do("GET", "/api/v1/workspaces/"+CoreWorkspace+"/reports/sla"+q, nil, 0, true)
+	if res.Code != 200 {
+		t.Fatalf("SLA report failed: %d %s", res.Code, res.Body.String())
+	}
+	obj := decodeObject(t, res)
+	summary := monitoringProfile(obj, "summary")
+	if Num(summary, "with_active_slo") < 1 || Num(summary, "compliant_services") < 1 {
+		t.Fatalf("expected compliant SLA service in summary, got %+v", summary)
+	}
+	csvRes := f.do("GET", "/api/v1/workspaces/"+CoreWorkspace+"/reports/sla"+q+"&format=csv", nil, 0, true)
+	if csvRes.Code != 200 || !strings.Contains(csvRes.Body.String(), "compliance_status") || !strings.Contains(csvRes.Body.String(), "compliant") {
+		t.Fatalf("SLA CSV export failed: %d %s", csvRes.Code, csvRes.Body.String())
+	}
+}

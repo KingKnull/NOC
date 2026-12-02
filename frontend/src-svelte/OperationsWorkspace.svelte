@@ -24,6 +24,7 @@
   let selected = $state.raw<Entity | null>(null);
   let related = $state.raw<Entity[]>([]);
   let summary = $state.raw<Record<string, unknown> | null>(null);
+  let suppressions = $state.raw<{ suppressed_count?: number; items?: Entity[]; maintenance_windows?: Entity[]; measurement_note?: string } | null>(null);
   let loading = $state(true);
   let detailLoading = $state(false);
   let error = $state("");
@@ -35,13 +36,15 @@
     loading = true; error = ""; records = []; summary = null;
     try {
       if (route === "response_dashboard") {
-        const [alerts, incidents, notifications] = await Promise.all([
+        const [alerts, incidents, notifications, sup] = await Promise.all([
           request<Page>(`${base}/alerts?limit=100&sort=priority`),
           request<Page>(`${base}/incidents?limit=100&sort=priority`),
           request<Page>(`${base}/notifications?limit=100&sort=updated`),
+          request<{ suppressed_count?: number; items?: Entity[]; maintenance_windows?: Entity[]; measurement_note?: string }>(`${base}/suppressions?limit=50`).catch(() => null),
         ]);
         records = [...(incidents.items || []), ...(alerts.items || [])];
-        summary = { alerts: alerts.items?.length ?? 0, incidents: incidents.items?.length ?? 0, notifications: notifications.items?.length ?? 0 };
+        suppressions = sup;
+        summary = { alerts: alerts.items?.length ?? 0, incidents: incidents.items?.length ?? 0, notifications: notifications.items?.length ?? 0, suppressed: sup?.suppressed_count ?? 0 };
       } else if (route === "topology") {
         // TopologyGraph owns the bounded graph read. Avoid the legacy
         // asset-service relationship projection here. Do not infer dependencies
@@ -90,6 +93,9 @@
   {:else if route === "response_dashboard"}
     <div class="kpi-row"><article class="kpi critical"><span>Incidents</span><strong>{metric("incidents")}</strong><small>Current scoped records</small></article><article class="kpi warning"><span>Alerts</span><strong>{metric("alerts")}</strong><small>Current scoped records</small></article><article class="kpi"><span>Notifications</span><strong>{metric("notifications")}</strong><small>Outbox records returned</small></article></div>
     <section class="panel table-panel"><div class="panel-head"><div><p class="eyebrow">RESPONSE QUEUE</p><h3>Signals requiring coordination</h3></div><button class="button" onclick={load}>Refresh</button></div><div class="table-scroll"><table><thead><tr><th>Record</th><th>Severity</th><th>Owner</th><th>State</th><th>Updated</th></tr></thead><tbody>{#each filtered as row (row.id)}<tr tabindex="0" onclick={() => inspect(row)} onkeydown={(event) => event.key === "Enter" && inspect(row)}><td><strong>{label(row.name || row.summary || row.id)}</strong><small>{label(row.type || row.source_name)}</small></td><td>{label(row.severity)}</td><td>{label(row.owner)}</td><td>{label(row.state || row.status)}</td><td>{formatTime(String(row.updated_at || row.observed_at || ""))}</td></tr>{/each}</tbody></table></div>{#if !filtered.length}<div class="empty"><strong>No response records returned</strong><p>An empty queue is not proof that response readiness is healthy.</p></div>{/if}</section>
+    {#if suppressions}
+      <section class="panel table-panel"><div class="panel-head"><div><p class="eyebrow">EXPLAINABLE SUPPRESSIONS &amp; MAINTENANCE</p><h3>{suppressions.suppressed_count ?? 0} suppressed / policy-routed alert{suppressions.suppressed_count === 1 ? "" : "s"}</h3></div></div>{#if suppressions.items?.length}<div class="table-scroll"><table><thead><tr><th>Alert / Asset</th><th>Reason</th><th>Explanation</th><th>Observed</th></tr></thead><tbody>{#each suppressions.items as item}<tr><td><strong>{label(item.summary || item.alert_id)}</strong><small>{label(item.asset_name)} · {label(item.site)}</small></td><td><span class="state">{label(item.suppression_reason)}</span></td><td>{label(item.explanation)}</td><td>{formatTime(String(item.observed_at || ""))}</td></tr>{/each}</tbody></table></div>{:else}<div class="empty"><strong>No suppressed alerts currently active</strong><p>{label(suppressions.measurement_note)}</p></div>{/if}</section>
+    {/if}
   {:else if route === "topology"}
     <div class="topo-switcher" role="tablist" aria-label="Topology views">
       <button type="button" role="tab" aria-selected={topologyTab === "graph"} class:active={topologyTab === "graph"} onclick={() => topologyTab = "graph"}>Live dependency graph</button>

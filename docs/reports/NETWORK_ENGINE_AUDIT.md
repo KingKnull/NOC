@@ -253,3 +253,13 @@ and adapter/full-suite failures remain retained. Credential workspace/site/
 target grants, safe file loading/rotation and stable inventory identity remain
 next under the same full plan; this does not close the discovery foundation or
 any later ANIE phase.
+
+### 2 December credential continuation
+
+The [ADR-061 credential increment](ANIE_SNMP_CREDENTIALS.md) supersedes A03 only
+for its declared startup workspace/site/target grants, bounded private-file/JSON
+loader, access audit and revision/restart contract. Existing configs/history stay
+readable; old unpinned plans cannot execute. Actual restricted SQL/HTTPS/loopback
+and source/UI checks retain overlay and skipped ownership/recovery limits.
+Stable asset/interface identity, persistent rotation governance, durable workers/
+schedules and full ANIE qualification remain open. No production operation.

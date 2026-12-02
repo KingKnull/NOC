@@ -9,7 +9,7 @@
 
   let { membership }: Props = $props();
 
-  type ReportKind = "incidents" | "outcomes" | "acknowledgements" | "coverage";
+  type ReportKind = "incidents" | "outcomes" | "acknowledgements" | "coverage" | "sla";
   let kind = $state<ReportKind>("incidents");
   let site = $state("");
   const defaultFrom = new Date(Date.now() - 7 * 86400_000).toISOString().slice(0, 19) + "Z";
@@ -62,6 +62,7 @@
         <option value="outcomes">Approved incident outcomes (MTTD/MTTR)</option>
         <option value="acknowledgements">Human alert acknowledgement latency</option>
         <option value="coverage">Monitoring check coverage snapshot</option>
+        <option value="sla">Service SLA compliance cohort</option>
       </select>
     </label>
     {#if kind !== "coverage"}
@@ -85,6 +86,9 @@
       {:else if kind === "acknowledgements"}
         <article class="kpi"><span>Ack samples</span><strong>{String(stats.acknowledged_samples ?? stats.samples ?? 0)}</strong><small>Unacked: {String(stats.unacknowledged ?? 0)}</small></article>
         <article class="kpi"><span>Mean time to ack</span><strong>{stats.mean_seconds !== undefined && stats.mean_seconds !== null ? formatDurationSeconds(Number(stats.mean_seconds)) : "Unmeasured"}</strong><small>As of {formatTime(String(report.as_of || ""))}</small></article>
+      {:else if kind === "sla"}
+        <article class="kpi"><span>Compliant / Breached</span><strong>{String(stats.compliant_services ?? 0)} / {String(stats.breached_services ?? 0)}</strong><small>Active SLOs: {String(stats.with_active_slo ?? 0)} · Unmeasured: {String(stats.insufficient_evidence_services ?? 0)}</small></article>
+        <article class="kpi"><span>Mean availability</span><strong>{typeof stats.mean_measured_availability_pct === "number" ? `${stats.mean_measured_availability_pct.toFixed(2)}%` : "Insufficient evidence"}</strong><small>As of {formatTime(String(report.as_of || ""))}</small></article>
       {:else}
         <article class="kpi"><span>Cohort incidents</span><strong>{String(stats.cohort_incidents ?? items.length)}</strong><small>Restoration samples: {String(stats.restoration_samples ?? 0)}</small></article>
         <article class="kpi"><span>Mean recorded restoration</span><strong>{formatDurationSeconds(stats.mean_recorded_restoration_seconds)}</strong><small>Missing/invalid stayed excluded from mean</small></article>
@@ -99,8 +103,8 @@
             <tr>
               <td><strong>{label(row.summary || row.name || row.asset_name || row.id)}</strong><small>{label(row.id || row.occurrence_id)}</small></td>
               <td>{label(row.site)} · {label(row.kind || row.state)}</td>
-              <td><span class="state">{label(row.measurement_status || row.status || row.state)}</span></td>
-              <td>{row.recorded_restoration_seconds !== undefined && row.recorded_restoration_seconds !== null ? formatDurationSeconds(row.recorded_restoration_seconds) : row.ack_seconds ? `${row.ack_seconds}s` : formatTime(String(row.detected_at || row.created_at || row.last_seen || ""))}</td>
+              <td><span class="state">{label(row.compliance_status || row.measurement_status || row.status || row.state)}</span></td>
+              <td>{row.measured_availability_pct !== undefined && row.measured_availability_pct !== null ? `${Number(row.measured_availability_pct).toFixed(2)}% (unknown ${formatDurationSeconds(row.unknown_seconds)})` : row.recorded_restoration_seconds !== undefined && row.recorded_restoration_seconds !== null ? formatDurationSeconds(row.recorded_restoration_seconds) : row.ack_seconds ? `${row.ack_seconds}s` : formatTime(String(row.detected_at || row.created_at || row.last_seen || ""))}</td>
             </tr>
           {/each}
         </tbody></table>

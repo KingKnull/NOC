@@ -1135,3 +1135,15 @@ run budgets, validate exact response version/IDs/security/engine/context and
 strict MIB/datagram bounds, retain independent legacy codec fixtures and no
 write API/fallback engine. No schema/new endpoint/service or production action.
 Full ANIE credential/identity/durable execution and remaining phases stay open.
+
+## ADR-061 — scoped SNMP credential grants and restart rotation
+
+Date:2 December2026. Controlled NET-ANIE-001 Phase2 development.
+[Decision and migration/rotation contract](decisions/ANIE_SNMP_CREDENTIAL_GRANTS.md).
+Use startup-provisioned exact workspace/site/target grants and immutable plan
+revision pins, current checks at proposal/approval/start/every datagram/publication,
+transactional credential-access audit and bounded duplicate-safe private-file
+loading. Legacy profiles are disabled until explicitly granted; retained plans
+stay readable/revocable. Rotation requires a new revision, restart and fresh
+independent plan approval. No new secret store/table/service or live operation.
+Durable jobs, persistent rotation journal and stable device identity remain open.

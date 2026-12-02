@@ -14,7 +14,9 @@
 
   let tab = $state<"candidates" | "plans" | "groups">("candidates");
   let plans = $state.raw<Entity[]>([]);
-  let creds = $state.raw<Array<{ credential_ref: string; credential_kind: string }>>([]);
+  type CredentialReference = { credential_ref: string; credential_kind: string; credential_revision?: string };
+  let creds = $state.raw<CredentialReference[]>([]);
+  let loadGeneration = 0;
   let groups = $state.raw<Entity[]>([]);
   let loading = $state(false);
   let error = $state("");
@@ -27,27 +29,37 @@
   let canApprove = $derived(["lead", "admin"].includes(membership.role));
 
   async function loadSnmp() {
+    const requestBase = base;
+    const generation = ++loadGeneration;
     loading = true;
+    plans = [];
+    creds = [];
+    groups = [];
     error = "";
     try {
       const [planRes, credRes, grpRes] = await Promise.all([
-        request<{ items?: Entity[] }>(`${base}/snmp/plans`),
-        request<{ credentials?: Array<{ credential_ref: string; credential_kind: string }> }>(`${base}/snmp/credentials`),
-        request<{ items?: Entity[] }>(`${base}/snmp/endpoint-groups`),
+        request<{ items?: Entity[] }>(`${requestBase}/snmp/plans`),
+        request<{ credentials?: CredentialReference[] }>(`${requestBase}/snmp/credentials`),
+        request<{ items?: Entity[] }>(`${requestBase}/snmp/endpoint-groups`),
       ]);
+      if (generation !== loadGeneration || requestBase !== base) return;
       plans = planRes.items || [];
       creds = credRes.credentials || [];
       groups = grpRes.items || [];
     } catch (cause) {
-      error = cause instanceof Error ? cause.message : "SNMP discovery read unavailable.";
+      if (generation === loadGeneration && requestBase === base) {
+        error = cause instanceof Error ? cause.message : "SNMP discovery read unavailable.";
+      }
     } finally {
-      loading = false;
+      if (generation === loadGeneration && requestBase === base) loading = false;
     }
   }
 
   $effect(() => {
-    const dep = `${membership.id}:${tab}`;
+    const dep = JSON.stringify([membership.id, membership.role, membership.sites, tab]);
     if (dep && tab !== "candidates") untrack(() => void loadSnmp());
+    else untrack(() => { plans = []; creds = []; groups = []; loading = false; });
+    return () => { loadGeneration += 1; };
   });
 
   function toggleSelect(id: string) {
@@ -144,8 +156,8 @@
     <div class="loading-panel" aria-busy="true"><div class="spinner"></div><strong>Reading SNMP discovery state…</strong></div>
   {:else if tab === "plans"}
     <div class="panel cred-note">
-      <strong>Provisioned out-of-band SNMP credentials ({creds.length}):</strong>
-      {#if creds.length}{creds.map((c) => `${c.credential_ref} (${c.credential_kind})`).join(", ")}{:else}None configured (secrets never enter the API).{/if}
+      <strong>SNMP credential references granted for this scope ({creds.length}):</strong>
+      {#if creds.length}{creds.map((c) => `${c.credential_ref} (${c.credential_kind}, ${c.credential_revision || "revision unavailable"})`).join(", ")}{:else}No credential references are granted for your current workspace and site scope.{/if}
     </div>
     {#if plans.length}
       <div class="panel table-scroll"><table><thead><tr><th>Plan</th><th>Site</th><th>State</th><th>Expires</th><th>Actions</th></tr></thead><tbody>

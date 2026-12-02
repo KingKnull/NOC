@@ -7,6 +7,12 @@
   let { rows = [], base = "", onOpen = () => undefined }: Props = $props();
   let selected = $state.raw<Entity | null>(null);
   let coordination = $state.raw<IncidentCoordination | null>(null);
+  type RootCauseResult = {
+    scoring_model?: string;
+    limitations?: string;
+    items?: Array<{ alert_id: string; asset_name?: string; site?: string; severity?: string; state?: string; summary?: string; score: number; factors?: string[] }>;
+  };
+  let rootCause = $state.raw<RootCauseResult | null>(null);
   let loading = $state(false);
   let error = $state("");
   let cursor = $state("");
@@ -22,13 +28,18 @@
     read?.abort();
     const controller = new AbortController(), scope = base; read = controller;
     coordination = null; error = ""; loading = true; cursor = pageCursor; history = trail;
+    if (!pageCursor) rootCause = null;
     try {
       const params = pageCursor ? `?${new URLSearchParams({ before_version: pageCursor })}` : "";
-      const value = await request<unknown>(`${scope}/incidents/${encodeURIComponent(row.id)}/coordination${params}`, { signal: controller.signal, cache: "no-store" });
+      const [value, rcValue] = await Promise.all([
+        request<unknown>(`${scope}/incidents/${encodeURIComponent(row.id)}/coordination${params}`, { signal: controller.signal, cache: "no-store" }),
+        !pageCursor ? request<RootCauseResult>(`${scope}/incidents/${encodeURIComponent(row.id)}/root-cause`, { signal: controller.signal, cache: "no-store" }).catch(() => null) : Promise.resolve(rootCause),
+      ]);
       if (controller.signal.aborted || base !== scope || selected?.id !== row.id || selected.version !== row.version) return;
       const result = parseIncidentCoordination(value, row);
       if (pageCursor && revision !== null && result.incident_version !== revision) throw new Error("The incident changed while paging. Refresh coordination to read the current revision.");
       coordination = result; revision = result.incident_version;
+      if (!pageCursor) rootCause = rcValue;
     } catch (cause) {
       if (!controller.signal.aborted && base === scope) error = cause instanceof Error ? cause.message : "Incident coordination is unavailable.";
     } finally { if (!controller.signal.aborted && base === scope) loading = false; }
@@ -74,6 +85,25 @@
             {#if coordination.items.length}
               <div class="decision-list">{#each coordination.items as entry (entry.id)}<article><strong>{entry.action.replaceAll("-", " ")}</strong><span>{label(entry.body || entry.evidence || entry.reason)}</span><small>{entry.author} · {formatTime(entry.at)} · revision {entry.incident_version}</small></article>{/each}</div>
             {:else}<div class="empty"><strong>No coordination entries returned on this page</strong><p>Only entries authorized for the current audience are returned.</p></div>{/if}
+          </section>
+        {/if}
+        {#if rootCause}
+          <section class="coordination-section" aria-label="Deterministic root-cause hypotheses">
+            <h4>Causal hypotheses ({label(rootCause.scoring_model)})</h4>
+            {#if rootCause.items?.length}
+              <div class="decision-list">
+                {#each rootCause.items as cand (cand.alert_id)}
+                  <article>
+                    <strong>{label(cand.summary || cand.alert_id)} · score {cand.score}</strong>
+                    <span>{label(cand.asset_name)} ({label(cand.site)}) · {label(cand.severity)} / {label(cand.state)}</span>
+                    <small>{cand.factors?.length ? cand.factors.join(", ").replaceAll("_", " ") : "Rule correlation"}</small>
+                  </article>
+                {/each}
+              </div>
+            {:else}
+              <div class="empty"><strong>No candidate upstream or service-shared hypotheses matched</strong></div>
+            {/if}
+            <p class="measurement-note">{label(rootCause.limitations)}</p>
           </section>
         {/if}
         <nav class="detail-pagination" aria-label="Coordination history pages">

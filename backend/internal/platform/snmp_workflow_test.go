@@ -339,7 +339,9 @@ func (a *miniAgent) successor(oid string) (miniEntry, bool) {
 
 // --- workflow tests ---
 
-const snmpTestSecrets = `{"test-v2c":{"kind":"v2c","community":"community-secret-99"},"test-v3":{"kind":"v3-authPriv","user_name":"mon-user","auth_passphrase":"auth-secret-99","priv_passphrase":"priv-secret-99"}}`
+const snmpTestGrant = `"revision":"r1","grants":[{"workspace_id":"` + CoreWorkspace + `","site":"Tripoli DC","targets":["192.0.2.10:161","192.0.2.11:161","192.0.2.12:161"]}]`
+
+const snmpTestSecrets = `{"test-v2c":{"kind":"v2c","community":"community-secret-99",` + snmpTestGrant + `},"test-v3":{"kind":"v3-authPriv","user_name":"mon-user","auth_passphrase":"auth-secret-99","priv_passphrase":"priv-secret-99",` + snmpTestGrant + `}}`
 
 func snmpEnv(t *testing.T) {
 	t.Helper()
@@ -349,7 +351,7 @@ func snmpEnv(t *testing.T) {
 
 func snmpPlanBody(profile Object, targets []string, ref string, maxRows int) Object {
 	return Object{"name": "Approved LLDP scope", "site": "Tripoli DC", "reason": "Test-only bounded neighbor acquisition", "validity_minutes": 60,
-		"config": Object{"schema_version": 1, "tables": []string{"lldp"}, "targets": targets, "credential_ref": ref, "connector_id": Str(profile, "connector_id"), "profile_hash": Str(profile, "profile_hash"), "timeout_ms": 2500, "retries": 1, "budget_seconds": 30, "max_rows": maxRows, "max_response_bytes": 8192}}
+		"config": Object{"schema_version": 1, "tables": []string{"lldp"}, "targets": targets, "credential_ref": ref, "credential_revision": "r1", "connector_id": Str(profile, "connector_id"), "profile_hash": Str(profile, "profile_hash"), "timeout_ms": 2500, "retries": 1, "budget_seconds": 30, "max_rows": maxRows, "max_response_bytes": 8192}}
 }
 
 func snmpNoSecrets(t *testing.T, label, body string) {
@@ -610,6 +612,7 @@ func TestSNMPLoopbackRealEnginePublishesSourcedRows(t *testing.T) {
 	f := newTopologyFixture(t)
 	community := "community-secret-99"
 	agent := startMiniAgent(t, community)
+	snmpPermitFixtureTargets(f, []string{agent.addr()})
 	base := "/api/v1/workspaces/" + CoreWorkspace + "/snmp"
 	planBody := snmpPlanBody(f.Profile, []string{agent.addr()}, "test-v2c", 100)
 	r := f.keyed(base+"/plans", planBody, 0, "propose-loop")

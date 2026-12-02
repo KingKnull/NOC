@@ -132,11 +132,12 @@ module/notice identities and any later drift are in the evidence JSON.
 ## Remaining work
 
 The engine pin is scoped to one approved client acquisition. It is not persistent
-asset identity or address-reassignment protection. Credential references are
-still installation-wide; safe bounded private-file loading, explicit workspace/
-site/target grants, revision/rotation/access audit and stable asset/interface
-bindings remain next. The current loader's compact-JSON limitation is documented
-in the operator guide and is not silently described as a complete secret store.
+asset identity or address-reassignment protection. At the transport snapshot, credential references were installation-wide and
+safe loading, explicit grants, revision/access audit remained next. These gaps
+are now superseded for the declared startup behavior by the
+[ADR-061 credential increment](ANIE_SNMP_CREDENTIALS.md). Persistent rotation
+journals/rolling revocation and stable asset/interface bindings remain open;
+this later evidence does not change the transport snapshot's original results.
 
 Durable discovery jobs/leases/restarts/progress/cancel, schedules/retention, large
 approved scopes, system/interface acquisition/classification, canonical physical

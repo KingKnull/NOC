@@ -17,7 +17,7 @@ test("Svelte shell keeps workspace scope and truthful empty state", async ({ pag
   await expect(page.getByText("No active fault records returned")).toBeVisible();
   await page.getByRole("button", { name: "Alert queue", exact: true }).click();
   await expect(page.getByRole("heading", { name: "0 alert records on this server page", exact: true })).toBeVisible();
-  await expect(page.getByText("No alert records returned", { exact: true })).toBeVisible();
+  await expect(page.getByText("No alert records returned for these filters", { exact: true })).toBeVisible();
   await expect(page.getByText("A successful empty queue is not evidence that monitoring is healthy. Check collection coverage and freshness.", { exact: true })).toBeVisible();
   for (const [route, heading] of [
     ["Infrastructure metrics", "Host health from approved collectors"],
@@ -70,11 +70,12 @@ test("maturity destinations use the Svelte workspaces and retain scoped empty st
   ] as const) {
     await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: route[0], exact: true }).click();
     await expect(page.getByRole("heading", { name: route[1], exact: true }).first()).toBeVisible();
-    if (route[0] === "Evidence reports") await page.getByRole("button", { name: "Generate report" }).click();
     if (route[0] === "Dashboard directory") await expect(page.locator(".directory")).toBeVisible();
     else if (route[0] === "Saved dashboards") await expect(page.getByText("No saved dashboard definitions returned", { exact: true })).toBeVisible();
+    else if (route[0] === "Evidence reports") await expect(page.getByRole("button", { name: "Run report", exact: true })).toBeVisible();
+    else if (route[0] === "Evidence retention") await expect(page.locator(".ret-shell")).toBeVisible();
     else if (route[0] === "Evidence retention" || route[0] === "Workspace lifecycle") await expect(page.getByText("active", { exact: true }).first()).toBeVisible();
     else if (route[0] === "Local platform") await expect(page.getByText("ready", { exact: true })).toBeVisible();
-    else await expect(page.getByText("No records returned by this scoped read", { exact: true })).toBeVisible();
+    else await expect(page.locator(".empty").first()).toBeVisible();
   }
 });

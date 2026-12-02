@@ -1,5 +1,25 @@
 # AETHER ATLAS implementation and verification status
 
+2 December2026 — **NET-ANIE-001 scoped credential grants and private provisioning.**
+Exact workspace/site/target startup grants, revision pins at all acquisition/
+publication boundaries, transactional access audit and duplicate-safe bounded
+private Linux loader implemented. Legacy profiles disabled; old unpinned plans
+read/revoke only. Svelte granted revision/empty states and late-read fencing
+updated. Direct21 parser passes; isolated90 scoped race passes/22 skips, vet/
+build and3265 backend passes/135 skips. Separate actual restricted PG17.12/
+schema47/HTTPS/loopback race verifies audit rollback/no datagrams, replay,
+restart pin/fresh approval and SQL site/workspace denials. API26 tests, Svelte
+check/private build,87 frontend regressions and3 corrected browser cases pass.
+Initial concurrent compile/new-fixture/selector failures retained; final checked
+inputs stable, earlier race drift only two proven documentation comments.
+No migration/schema/new dependency/store/endpoint or operating credential/device/
+service/production action. Owned test cluster/previews stopped, zero helper SQL
+databases/roles. Full Phase2/ANIE remains IN_PROGRESS/PARTIAL/UNQUALIFIED; next
+stable identity/durable execution contracts then complete foundation/all phases.
+[Report](reports/ANIE_SNMP_CREDENTIALS.md),
+[evidence](reports/evidence/anie-snmp-credentials-20261202.json),
+[configuration/rotation](operations/SNMP_CONFIGURATION.md).
+
 2 December2026 — **NET-ANIE-001 bounded gosnmp runtime.**
 Pinned gosnmp1.47.0 replaces custom runtime protocol processing behind existing
 read-only/budget/current-authority gates. Exact version/IDs/security/engine/

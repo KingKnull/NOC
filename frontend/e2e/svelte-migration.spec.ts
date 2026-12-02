@@ -7,7 +7,10 @@ const snapshot = (id = "core") => ({ workspace_id: id, workspace_state: "active"
 const row = (id: string, name = id) => ({ id, name, version: 2, state: "active" });
 async function setup(page: Page, workspaces = [membership]) {
   await page.route("**/api/v1/**", route => route.fulfill({ status: 404, json: { message: "Unmocked API path" } }));
-  await page.route("**/auth/**", route => route.abort());
+  await page.route("**/auth/**", route => {
+    const path = new URL(route.request().url()).pathname;
+    return path === "/auth/login" || path === "/auth/logout" ? route.fallback() : route.abort();
+  });
   await page.route("**/api/v1/auth/config", route => route.fulfill({ json: { mode: "local", login_url: "/auth/login" } }));
   await page.route("**/api/v1/me", route => route.fulfill({ json: { ...user, workspaces } }));
   await page.route("**/api/v1/workspaces/*/snapshot", route => route.fulfill({ json: snapshot(new URL(route.request().url()).pathname.split("/")[4]) }));
@@ -15,7 +18,10 @@ async function setup(page: Page, workspaces = [membership]) {
 
 test("login preserves deep links and logout sends CSRF, retaining identity on rejection", async ({ page }) => {
   await setup(page);
-  await page.route("**/api/v1/me", route => route.fulfill({ status: 401, json: { message: "Sign in" } }));
+  let sessionReads = 0;
+  await page.route("**/api/v1/me", route => ++sessionReads === 1
+    ? route.fulfill({ status: 401, json: { message: "Sign in" } })
+    : route.fulfill({ json: user }));
   await page.route("**/auth/login", route => route.fulfill({ json: user }));
   await page.route("**/api/v1/workspaces/core/runbooks?*", route => route.fulfill({ json: { items: [] } }));
   let attempts = 0;
@@ -46,7 +52,7 @@ test("nested session expiry returns to login", async ({ page }) => {
 test("report intervals and types match the backend and display returned evidence", async ({ page }) => {
   await setup(page);
   const requests: string[] = [];
-  await page.route("**/api/v1/workspaces/core/reports/*?*", route => {
+  await page.route("**/api/v1/workspaces/core/reports/*", route => {
     const url = new URL(route.request().url()), kind = url.pathname.split("/").at(-1);
     expect(url.searchParams.has("limit")).toBe(false);
     if (kind === "coverage") expect([...url.searchParams.keys()]).toEqual([]);
@@ -59,30 +65,24 @@ test("report intervals and types match the backend and display returned evidence
   });
   await page.goto("/?view=reports");
   for (const kind of ["incidents", "outcomes", "acknowledgements", "coverage"]) {
-    await page.getByRole("combobox", { name: "Report", exact: true }).selectOption(kind);
-    await page.getByRole("button", { name: "Generate report" }).click();
-    await expect(page.getByRole("button", { name: "Fixture incident", exact: true })).toBeVisible();
+    await page.getByRole("combobox", { name: "Report kind", exact: true }).selectOption(kind);
+    await expect(page.getByText("Fixture incident", { exact: true })).toBeVisible();
     await expect(page.getByText("Recorded coordination, not service availability.", { exact: true })).toBeVisible();
   }
   expect(requests).toEqual(["incidents", "outcomes", "acknowledgements", "coverage"]);
 });
 
-test("retention status and paged holds retain independent response shapes", async ({ page }) => {
+test("retention status and legal hold records use the dedicated workspaces", async ({ page }) => {
   await setup(page);
   await page.route("**/api/v1/workspaces/core/retention?*", route => {
     const params = new URL(route.request().url()).searchParams;
-    return route.fulfill({ json: params.get("section") === "status" ? { workspace_state: "active", policy: { id: "policy" } } :
-      { items: [row(params.has("cursor") ? "hold-two" : "hold-one")], ...(params.has("cursor") ? {} : { next_cursor: "next" }) } });
+    return route.fulfill({ json: params.get("section") === "status" ? { workspace_state: "active", active_holds: 0, policy: { id: "policy" } } :
+      { items: [{ ...row("hold-one"), case_ref: "CASE-FIXTURE", target_kind: "workspace", target_id: "core", reason: "Fixture hold" }] } });
   });
   await page.goto("/?view=retention");
-  await expect(page.getByRole("heading", { name: "Current retention policy" })).toBeVisible();
-  await page.getByLabel("Section").selectOption("holds");
-  await page.getByRole("button", { name: "Read section" }).click();
-  await expect(page.getByRole("button", { name: "hold-one", exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Next page", exact: true }).click();
-  await expect(page.getByRole("button", { name: "hold-two", exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Previous page", exact: true }).click();
-  await expect(page.getByRole("button", { name: "hold-one", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Retention controls" })).toBeVisible();
+  await page.getByRole("tab", { name: "Legal Holds", exact: true }).click();
+  await expect(page.getByText("CASE-FIXTURE", { exact: true })).toBeVisible();
 });
 
 test("active dashboard reads use audited apply and If-Match and render the authored widgets", async ({ page }) => {

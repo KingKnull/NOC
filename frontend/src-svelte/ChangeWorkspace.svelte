@@ -21,8 +21,19 @@
     workspaceState,
     initialSnapshot
   }: Props = $props();
+  type ImpactSim = {
+    risk_level: string;
+    direct_service_count: number;
+    adjacent_service_count: number;
+    overlapping_windows: unknown[];
+    open_alerts_on_target: number;
+    risk_factors?: string[];
+    impacted_services?: Array<{ service_id: string; service_name: string; relation: string; criticality: string; would_exhaust_budget_if_counted?: boolean }>;
+    limitations: string;
+  };
   type Submission = { path: string; key: string; expected: string; body?: Record<string, string>; previous?: Entity; site: string };
   let context = $state.raw<Context | null>(null), page = $state.raw<DutyPage | null>(null), selected = $state.raw<Entity | null>(null), asset = $state.raw<Entity | null>(null);
+  let simResult = $state.raw<ImpactSim | null>(null), simBusy = $state(false), simError = $state("");
   let review = $state.raw<{ row: Entity; action: ChangeAction } | null>(null), pending = $state.raw<Submission | null>(null);
   let loading = $state(true), contextLoading = $state(true), detailLoading = $state(false), busy = $state(false), alive = false, denied = $state(false), showDraft = $state(false), reviewed = $state(false);
   let listError = $state(""), contextError = $state(""), detailError = $state(""), actionError = $state(""), notice = $state("");
@@ -108,7 +119,20 @@
     if (!canWrite || busy || pending || blocker(row, action)) return;
     review = { row, action }; reviewed = false; showDraft = false; actionError = "";
   }
-  function openDraft() { if (!canWrite || busy || pending) return; showDraft = !showDraft; review = null; reviewed = false; asset = null; }
+  function openDraft() { if (!canWrite || busy || pending) return; showDraft = !showDraft; review = null; reviewed = false; asset = null; simResult = null; simError = ""; }
+
+  async function runSimulation() {
+    if (!canWrite || simBusy || !asset || !starts || !ends) return;
+    simBusy = true; simError = ""; simResult = null;
+    try {
+      simResult = await request<ImpactSim>(`${base}/maintenance/simulate-impact`, {
+        method: "POST",
+        csrf: user.csrf_token,
+        body: { asset_id: asset.id, starts_at: `${starts}:00Z`, ends_at: `${ends}:00Z` },
+      });
+    } catch (cause) { simError = message(cause); }
+    finally { simBusy = false; }
+  }
 
   async function create() {
     if (!canWrite || busy || pending || !reviewed) return;
@@ -169,7 +193,7 @@
     <fieldset disabled={busy || !!pending}><div class="form-grid" oninput={() => reviewed = false}><label>Name<input bind:value={name} maxlength="256" required /></label>
       {#if route === "handovers"}<label>Incoming shift label<input bind:value={incoming} maxlength="256" placeholder="Descriptive label; not an identity assignment" /></label><label class="full-width-field">Analyst summary and outstanding actions<textarea bind:value={summary} maxlength="16000" rows="5" required></textarea></label>
       {:else}<label>Starts (UTC)<input type="datetime-local" bind:value={starts} required /></label><label>Ends (UTC)<input type="datetime-local" bind:value={ends} required /></label><label class="full-width-field">Change reason<textarea bind:value={reason} maxlength="16000" rows="3" required></textarea></label>{/if}
-    </div>{#if route === "maintenance"}<MaintenanceAssetPicker {base} {membership} site={appliedSite} {busy} onSelect={(next) => { asset = next; reviewed = false; }} />{#if asset}<p class="selected-target">Selected: {label(asset.name)} · {label(asset.site)} · {asset.id}</p>{/if}{/if}
+    </div>{#if route === "maintenance"}<MaintenanceAssetPicker {base} {membership} site={appliedSite} {busy} onSelect={(next) => { asset = next; reviewed = false; simResult = null; simError = ""; }} />{#if asset}<p class="selected-target">Selected: {label(asset.name)} · {label(asset.site)} · {asset.id}</p><div class="sim-controls"><button class="button" type="button" disabled={simBusy || !starts || !ends} onclick={runSimulation}>{simBusy ? "Simulating…" : "Simulate impact"}</button></div>{/if}{#if simError}<p class="notice error" role="alert">{simError}</p>{/if}{#if simResult}<section class="panel sim-panel" aria-label="Maintenance impact simulation"><div class="sim-head"><strong>Predicted blast radius</strong><span class="state">{simResult.risk_level} risk</span></div><p class="muted">{simResult.direct_service_count} direct services · {simResult.adjacent_service_count} adjacent services · {simResult.overlapping_windows.length} overlapping windows · {simResult.open_alerts_on_target} active target alerts</p>{#if simResult.risk_factors?.length}<div class="sim-factors">{#each simResult.risk_factors as factor}<span class="state">{factor.replaceAll("_", " ")}</span>{/each}</div>{/if}{#if simResult.impacted_services?.length}<ul class="sim-list">{#each simResult.impacted_services as svc (svc.service_id)}<li><strong>{svc.service_name}</strong> ({svc.relation.replaceAll("_", " ")}, {svc.criticality}){#if svc.would_exhaust_budget_if_counted} · <span class="warn-text">Would exhaust SLO budget</span>{/if}</li>{/each}</ul>{/if}<p class="muted">{simResult.limitations}</p></section>{/if}{/if}
     <p>{route === "handovers" ? "At creation, Atlas captures permitted incidents, alerts, maintenance, problems and commitments. The selected site is a label; it does not narrow that membership-scoped packet. Acceptance records the signed-in incoming analyst, independently of the descriptive shift label." : "The asset determines the site. The interval must end in the future and span at most seven days. A different current lead or administrator must approve the proposal; creating it does not suppress routing."}</p>
     <label class="review-check"><input type="checkbox" bind:checked={reviewed} required /> {route === "handovers" ? "I reviewed the summary and membership-scoped capture boundary." : "I reviewed the exact target, site, UTC bounds and change reason."}</label><button class="button primary" disabled={!reviewed || (route === "maintenance" && !asset)}>{busy ? "Recording…" : route === "handovers" ? "Capture handover" : "Submit maintenance proposal"}</button></fieldset>
   </form>{/if}
@@ -197,7 +221,13 @@
   label { display: grid; gap: 8px; color: var(--muted); font-size: 12px; min-width: 0; }input, select, textarea { min-width: 0; width: 100%; padding: 10px; border: 1px solid var(--border); color: var(--text); background: var(--elevated); border-radius: 5px; font: inherit; }button { min-height: 38px; }button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, summary:focus-visible { outline: 2px solid var(--color-brand-primary); outline-offset: 3px; }.scope-bar { display: flex; align-items: end; gap: 12px; padding: 16px; }.scope-bar .search { flex: 1; }.scope-bar label { min-width: 150px; }.change-workspace > .notice { flex-wrap: wrap; }
   .context-summary, .record-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; padding: 20px; }.context-summary span, dt, .expiry-rail span { display: block; color: var(--muted); font-size: 12px; }.context-summary strong { display: block; margin-top: 8px; font-size: 16px; }.context-note { color: var(--muted); font-size: 12px; line-height: 1.65; padding: 0 20px 18px; margin: 0; }.context-panel > p { padding: 20px; }.context-panel > details > summary { margin: 0 20px 20px; font-size: 13px; cursor: pointer; }
   .preparation, .calendar-panel { padding: 20px; }.preparation fieldset { padding: 0; border: 0; min-width: 0; }.form-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }.full-width-field { grid-column: 1 / -1; }.review-check { display: flex; align-items: start; gap: 10px; line-height: 1.65; margin: 18px 0; }.review-check input { width: 18px; flex-shrink: 0; accent-color: var(--color-brand-primary); }.selected-target { overflow-wrap: anywhere; }
-  .window-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }.window-day { padding: 12px; min-width: 0; border: 1px solid var(--border); border-radius: 5px; display: grid; align-content: start; gap: 12px; }.window-day > strong { font-size: 11px; }.calendar-record { border: 1px solid var(--border); border-left: 2px solid var(--color-severity-medium); color: var(--text); background: var(--elevated); border-radius: 4px; padding: 8px; display: grid; gap: 6px; font-size: 11px; text-align: left; overflow-wrap: anywhere; }.calendar-record span, .calendar-record small { color: var(--muted); }.table-panel tbody tr { cursor: default; }.record-link { border: 0; background: transparent; color: var(--text); text-align: left; padding: 4px 0; text-decoration: underline; text-underline-offset: 4px; }.chosen { background: var(--elevated); }.page-controls, .action-controls { display: flex; flex-wrap: wrap; gap: 12px; }.selected-record > header { padding: 20px; border-bottom: 1px solid var(--border); }.selected-record > header h3 { margin: 8px 0; overflow-wrap: anywhere; }.selected-record > header p:last-child { color: var(--muted); font-size: 12px; }.analyst-summary { padding: 0 20px; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.65; }.record-facts { margin: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); }dd { margin: 6px 0 0; font-size: 13px; overflow-wrap: anywhere; }.expiry-rail { padding: 20px; border-left: 3px solid var(--color-severity-medium); background: var(--elevated); display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }.expiry-rail strong { display: block; font-size: 18px; margin-top: 8px; overflow-wrap: anywhere; }.routing-evidence, .action-controls, .action-review { padding: 20px; border-top: 1px solid var(--border); }.routing-evidence p, .action-controls p, .action-review p { color: var(--muted); font-size: 12px; line-height: 1.65; }.routing-evidence > div { padding: 12px 0; border-top: 1px solid var(--border); display: grid; gap: 6px; font-size: 13px; }.routing-evidence span { color: var(--muted); }.selected-record > .notice { margin: 20px; }
+  .window-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }.window-day { padding: 12px; min-width: 0; border: 1px solid var(--border); border-radius: 5px; display: grid; align-content: start; gap: 12px; }.window-day > strong { font-size: 11px; }.calendar-record { border: 1px solid var(--border); border-left: 2px solid var(--color-severity-medium); color: var(--text); background: var(--elevated); border-radius: 4px; padding: 8px; display: grid; gap: 6px; font-size: 11px; text-align: left; overflow-wrap: anywhere; }.calendar-record span, .calendar-record small { color: var(--muted); }.table-panel tbody tr { cursor: default; }.record-link { border: 0; background: transparent; color: var(--text); text-align: left; padding: 4px 0; text-decoration: underline; text-underline-offset: 4px; }.chosen { background: var(--elevated); }.page-controls, .action-controls { display: flex; flex-wrap: wrap; gap: 12px; }.selected-record > header { padding: 20px; border-bottom: 1px solid var(--border); }.selected-record > header h3 { margin: 8px 0; overflow-wrap: anywhere; }.selected-record > header p:last-child { color: var(--muted); font-size: 12px; }.analyst-summary { padding: 0 20px; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.65; }.record-facts { margin: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); }dd { margin: 6px 0 0; font-size: 13px; overflow-wrap: anywhere; }.expiry-rail { padding: 20px; border-left: 3px solid var(--color-severity-medium); background: var(--elevated); display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }.expiry-rail strong { display: block; font-size: 18px; margin-top: 8px; overflow-wrap: anywhere; }.routing-evidence, .action-controls, .action-review { padding: 20px; border-top: 1px solid var(--border); }.routing-evidence p, .action-controls p, .action-review p { color: var(--muted); font-size: 12px; line-height: 1.65; }.routing-evidence > div { padding: 12px 0; border-top: 1px solid var(--border); display: grid; gap: 6px; font-size: 13px; }.routing-evidence span { color: var(--muted); }  .selected-record > .notice { margin: 20px; }
+  .sim-controls { margin-top: 10px; display: flex; gap: 10px; }
+  .sim-panel { margin: 14px 0; padding: 16px; display: grid; gap: 10px; background: var(--elevated); }
+  .sim-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+  .sim-factors { display: flex; flex-wrap: wrap; gap: 8px; }
+  .sim-list { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 13px; }
+  .warn-text { color: var(--color-severity-critical, #d9534f); font-weight: 600; }
   @media (max-width: 1000px) { .window-days { grid-template-columns: repeat(2, minmax(0, 1fr)); }.form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   @media (max-width: 600px) { .workspace-heading, .scope-bar, .section-heading { flex-direction: column; align-items: stretch; }.context-summary, .record-facts, .expiry-rail, .window-days, .form-grid { grid-template-columns: 1fr; }.preparation, .calendar-panel { padding: 14px; } }
 </style>

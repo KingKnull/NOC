@@ -3,17 +3,15 @@ package platform
 // Approved bounded read-only SNMP neighbor acquisition workflow (ADR-042).
 // Secrets never enter this module's API, store, audit or response surfaces:
 // plans reference operator-provisioned credential profiles by name only and
-// working copies are zeroized after use.
+// working references are cleared after use.
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net"
 	"net/http"
 	"net/netip"
-	"os"
 	"regexp"
 	"sort"
 	"strconv"
@@ -36,131 +34,29 @@ var errSNMPObserverBinding = errors.New("snmp neighbor targets require distinct 
 
 var snmpRefPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,31}$`)
 
-// snmpSecret is one zeroizable working copy of a provisioned profile.
-type snmpSecret struct {
-	Kind        string
-	Community   string
-	Credentials *snmp.Credentials
-}
-
-func (s *snmpSecret) zero() {
-	s.Community = ""
-	if s.Credentials != nil {
-		s.Credentials.Zeroize()
-		s.Credentials = nil
-	}
-}
-
-// snmpSecrets maps provisioned credential references to their material.
-type snmpSecrets map[string]snmpSecret
-
-func snmpSecretsFromEnv() (snmpSecrets, error) {
-	raw := ""
-	if path := strings.TrimSpace(os.Getenv("NOC_SNMP_CREDENTIALS_FILE")); path != "" {
-		if strings.TrimSpace(os.Getenv("NOC_SNMP_CREDENTIALS")) != "" {
-			return nil, fmt.Errorf("set either NOC_SNMP_CREDENTIALS or NOC_SNMP_CREDENTIALS_FILE")
-		}
-		data, err := os.ReadFile(path)
-		if err != nil || len(data) > 64*1024 {
-			return nil, fmt.Errorf("cannot read NOC_SNMP_CREDENTIALS_FILE")
-		}
-		raw = string(data)
-	} else {
-		raw = os.Getenv("NOC_SNMP_CREDENTIALS")
-	}
-	return parseSNMPSecrets(raw)
-}
-
-func parseSNMPSecrets(raw string) (snmpSecrets, error) {
-	secrets := snmpSecrets{}
-	if strings.TrimSpace(raw) == "" {
-		return secrets, nil
-	}
-	if len(raw) > 64*1024 || strings.ContainsAny(raw, "\x00\r\n") {
-		return nil, fmt.Errorf("invalid NOC_SNMP_CREDENTIALS envelope")
-	}
-	var envelope map[string]Object
-	if json.Unmarshal([]byte(raw), &envelope) != nil || len(envelope) == 0 || len(envelope) > snmpCredentialLimit {
-		return nil, fmt.Errorf("invalid NOC_SNMP_CREDENTIALS envelope")
-	}
-	for ref, entry := range envelope {
-		if !snmpRefPattern.MatchString(ref) {
-			return nil, fmt.Errorf("invalid NOC_SNMP_CREDENTIALS reference")
-		}
-		kind := Str(entry, "kind")
-		secret := snmpSecret{Kind: kind}
-		allowed := map[string]bool{"kind": true}
-		switch kind {
-		case "v2c":
-			allowed["community"] = true
-			community := Str(entry, "community")
-			if !validSNMPSecret(community) {
-				return nil, fmt.Errorf("invalid NOC_SNMP_CREDENTIALS community")
-			}
-			secret.Community = community
-		case "v3-authPriv":
-			for _, key := range []string{"user_name", "auth_passphrase", "priv_passphrase"} {
-				allowed[key] = true
-			}
-			user := Str(entry, "user_name")
-			auth := Str(entry, "auth_passphrase")
-			priv := Str(entry, "priv_passphrase")
-			if user == "" || len(user) > 64 || strings.ContainsAny(user, "\x00\r\n") || !validSNMPSecret(auth) || !validSNMPSecret(priv) {
-				return nil, fmt.Errorf("invalid NOC_SNMP_CREDENTIALS v3 credentials")
-			}
-			secret.Credentials = &snmp.Credentials{UserName: user, AuthPassphrase: auth, PrivPassphrase: priv}
-		default:
-			return nil, fmt.Errorf("invalid NOC_SNMP_CREDENTIALS kind")
-		}
-		for key := range entry {
-			if !allowed[key] {
-				return nil, fmt.Errorf("invalid NOC_SNMP_CREDENTIALS entry")
-			}
-		}
-		secrets[ref] = secret
-	}
-	return secrets, nil
-}
-
-func validSNMPSecret(value string) bool {
-	return len(value) >= 8 && len(value) <= 64 && !strings.ContainsAny(value, "\x00\r\n")
-}
-
-// workingCopy returns an independent zeroizable copy of one provisioned
-// profile. The caller must call zero() when collection ends.
-func (s snmpSecrets) workingCopy(ref string) (snmpSecret, bool) {
-	secret, ok := s[ref]
-	if !ok {
-		return snmpSecret{}, false
-	}
-	out := snmpSecret{Kind: secret.Kind}
-	if secret.Kind == "v2c" {
-		out.Community = strings.Clone(secret.Community)
-	} else if secret.Credentials != nil {
-		out.Credentials = &snmp.Credentials{UserName: secret.Credentials.UserName, AuthPassphrase: strings.Clone(secret.Credentials.AuthPassphrase), PrivPassphrase: strings.Clone(secret.Credentials.PrivPassphrase)}
-	}
-	return out, true
-}
-
 // snmpPlanConfig is the stored immutable plan configuration. No secret
 // material can appear in it: Credentials live only in provisioned profiles
 // referenced by CredentialRef.
 type snmpPlanConfig struct {
-	SchemaVersion    int      `json:"schema_version"`
-	Targets          []string `json:"targets"`
-	Tables           []string `json:"tables,omitempty"`
-	CredentialRef    string   `json:"credential_ref"`
-	ConnectorID      string   `json:"connector_id"`
-	ProfileHash      string   `json:"profile_hash"`
-	TimeoutMS        int      `json:"timeout_ms"`
-	Retries          int      `json:"retries"`
-	BudgetSeconds    int      `json:"budget_seconds"`
-	MaxRows          int      `json:"max_rows"`
-	MaxResponseBytes int      `json:"max_response_bytes"`
+	SchemaVersion      int      `json:"schema_version"`
+	Targets            []string `json:"targets"`
+	Tables             []string `json:"tables,omitempty"`
+	CredentialRef      string   `json:"credential_ref"`
+	CredentialRevision string   `json:"credential_revision,omitempty"`
+	ConnectorID        string   `json:"connector_id"`
+	ProfileHash        string   `json:"profile_hash"`
+	TimeoutMS          int      `json:"timeout_ms"`
+	Retries            int      `json:"retries"`
+	BudgetSeconds      int      `json:"budget_seconds"`
+	MaxRows            int      `json:"max_rows"`
+	MaxResponseBytes   int      `json:"max_response_bytes"`
 }
 
 func (c snmpPlanConfig) validate() error {
 	if c.SchemaVersion != 1 || len(c.Targets) < 1 || len(c.Targets) > 4 {
+		return errSNMPInput
+	}
+	if c.CredentialRevision != "" && !snmpRefPattern.MatchString(c.CredentialRevision) {
 		return errSNMPInput
 	}
 	if !snmpRefPattern.MatchString(c.CredentialRef) || !validID.MatchString(c.ConnectorID) || !digestRe.MatchString(c.ProfileHash) {
@@ -266,16 +162,34 @@ func (s *Server) registerSnmpRoutes() {
 	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/snmp/endpoint-groups", s.snmpEndpointGroups)
 }
 
-// snmpCredentials lists provisioned references and kinds only. Secret
+// snmpCredentials lists currently granted references, kinds and revisions. Secret
 // material never crosses this surface.
 func (s *Server) snmpCredentials(w http.ResponseWriter, r *http.Request) {
-	if _, _, ok := s.scope(w, r, "read"); !ok {
+	p, m, ok := s.scope(w, r, "read")
+	if !ok {
 		return
 	}
 	items := []Object{}
-	for ref, secret := range s.snmpSecrets {
-		items = append(items, Object{"credential_ref": ref, "credential_kind": secret.Kind})
+	err := s.Store.With(r.Context(), m.ID, func(t *Tx) error {
+		current, err := t.discoveryAuthority(r.Context(), p, nil, "read")
+		if err != nil {
+			return err
+		}
+		for ref, secret := range s.snmpSecrets {
+			for _, grant := range secret.Grants {
+				if secret.Revision != "" && grant.WorkspaceID == t.WS && visible(current, Object{"site": grant.Site}) {
+					items = append(items, Object{"credential_ref": ref, "credential_kind": secret.Kind, "credential_revision": secret.Revision})
+					break
+				}
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		snmpFailure(w, err)
+		return
 	}
+	sort.Slice(items, func(i, j int) bool { return Str(items[i], "credential_ref") < Str(items[j], "credential_ref") })
 	respond(w, 200, Object{"credentials": items})
 }
 
@@ -417,10 +331,6 @@ func (s *Server) snmpPropose(w http.ResponseWriter, r *http.Request) {
 		snmpFailure(w, err)
 		return
 	}
-	if _, ok := s.snmpSecrets[body.Config.CredentialRef]; !ok {
-		snmpFailure(w, errSNMPInput)
-		return
-	}
 	key := r.Header.Get("Idempotency-Key")
 	if key == "" || len(key) > 128 {
 		snmpFailure(w, errSNMPInput)
@@ -431,6 +341,10 @@ func (s *Server) snmpPropose(w http.ResponseWriter, r *http.Request) {
 	err := s.Store.With(r.Context(), m.ID, func(t *Tx) error {
 		if _, err := t.discoveryAuthority(r.Context(), p, Object{"site": body.Site}, "engineer"); err != nil {
 			return err
+		}
+		secret, provisioned := s.snmpSecrets[body.Config.CredentialRef]
+		if !provisioned || !secret.permits(t.WS, body.Site, body.Config.CredentialRevision, body.Config.Targets) {
+			return errSNMPInput
 		}
 		_, d, err := t.snmpDestination(r.Context(), body.Config.ConnectorID, body.Config.ProfileHash)
 		if err != nil {
@@ -520,8 +434,8 @@ func (s *Server) snmpTransition(w http.ResponseWriter, r *http.Request, approve 
 			if err != nil {
 				return errSNMPInput
 			}
-			if _, ok := s.snmpSecrets[config.CredentialRef]; !ok {
-				return errSNMPInput
+			if err := s.snmpCredentialAuthority(t, row, config); err != nil {
+				return err
 			}
 			if _, _, err := t.snmpDestination(r.Context(), config.ConnectorID, config.ProfileHash); err != nil {
 				return ErrConflict
@@ -1116,15 +1030,8 @@ func (s *Server) snmpRun(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("If-Match") != fmt.Sprint(Num(plan, "version")) {
 			return ErrConflict
 		}
-		if err = t.snmpRunAuthority(r.Context(), p, plan, nil); err != nil {
+		if err = s.snmpCurrentRunAuthority(r.Context(), t, p, plan, nil); err != nil {
 			return err
-		}
-		planConfig, err := snmpConfig(plan)
-		if err != nil {
-			return err
-		}
-		if _, ok := s.snmpSecrets[planConfig.CredentialRef]; !ok {
-			return errSNMPInput
 		}
 		allRuns, err := t.discoveryRows(r.Context(), "snmp_runs")
 		if err != nil {
@@ -1167,6 +1074,9 @@ func (s *Server) snmpRun(w http.ResponseWriter, r *http.Request) {
 		if err = t.Audit(r.Context(), p.Name, "snmp.started", Str(run, "id"), Object{"plan_id": plan["id"], "config_hash": plan["config_hash"], "reason": body.Reason}); err != nil {
 			return err
 		}
+		if err = t.Audit(r.Context(), p.Name, "snmp.credential.accessed", Str(run, "id"), Object{"plan_id": plan["id"], "credential_ref": config.CredentialRef, "credential_revision": config.CredentialRevision, "credential_kind": plan["credential_kind"], "targets": config.Targets}); err != nil {
+			return err
+		}
 		return t.CacheMutation(r.Context(), p.ID, r.URL.Path, key, hash, Object{"id": run["id"]})
 	})
 	if err != nil {
@@ -1182,6 +1092,7 @@ func (s *Server) snmpRun(w http.ResponseWriter, r *http.Request) {
 		snmpFailure(w, errSNMPInput)
 		return
 	}
+	defer secret.zero()
 	rc := snmpRunConfig{Targets: config.Targets, Tables: config.tables(), Secret: secret, TimeoutMS: config.TimeoutMS, Retries: config.Retries, BudgetSeconds: config.BudgetSeconds, MaxRows: config.MaxRows, MaxResponseBytes: config.MaxResponseBytes, LocalChassis: localChassis}
 	rc.Authorize = func(ctx context.Context) error {
 		return s.Store.With(ctx, m.ID, func(t *Tx) error {
@@ -1193,7 +1104,7 @@ func (s *Server) snmpRun(w http.ResponseWriter, r *http.Request) {
 			if err != nil {
 				return err
 			}
-			return t.snmpRunAuthority(ctx, p, currentPlan, currentRun)
+			return s.snmpCurrentRunAuthority(ctx, t, p, currentPlan, currentRun)
 		})
 	}
 	collection := s.collectSNMP(r.Context(), rc)
@@ -1212,7 +1123,7 @@ func (s *Server) snmpRun(w http.ResponseWriter, r *http.Request) {
 			return err
 		}
 		result, state := snmpAssembleResult(plan, collection)
-		if t.snmpRunAuthority(commitCtx, p, plan, current) != nil {
+		if s.snmpCurrentRunAuthority(commitCtx, t, p, plan, current) != nil {
 			state = "authorization_changed"
 			result.fields["state"] = state
 			delete(result.fields, "batch")

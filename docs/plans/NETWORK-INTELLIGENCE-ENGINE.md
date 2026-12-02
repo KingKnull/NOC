@@ -71,6 +71,14 @@ read-only response boundary are now implemented and checked; see the
 selection and this transport increment do not need repeating. The complete
 credential/identity/durable-execution foundation remains open.
 
+The subsequent [ADR-061 credential increment](../reports/ANIE_SNMP_CREDENTIALS.md)
+implements exact startup workspace/site/target grants, bounded private-file/
+duplicate-safe JSON loading, access audit, revision pins/restart rotation and
+scoped Svelte metadata/read fencing. No migration or new secret store. Persistent
+rotation journals/rolling replicas and stable identity/durable execution remain
+open; do not repeat completed transport or credential stages without a changed
+input or new failure.
+
 Execute in this order, with source/current-worktree rechecks before each write:
 
 - Reproduce A01 (whole-run timeout), A02 (per-agent observer attribution) and
@@ -258,16 +266,19 @@ required delivery or verification remains open.
 
 ## Next executable action
 
-The ADR-059 execution correction and ADR-060 bounded gosnmp runtime are
-implemented with retained adverse baselines, scoped races, backend verification
-and notice packaging. Do not rerun the completed audit/transport stages without
-changed inputs or a new failure.
+ADR-059 execution correction, ADR-060 bounded gosnmp and ADR-061 scoped startup
+credentials/private provisioning/access audit/revision pins are implemented with
+retained adverse attempts, scoped races, actual disposable SQL/HTTPS/loopback,
+backend checks and narrow active-console verification. This does not complete
+Phase2 or ANIE. Do not rerun completed audit/library/transport/credential stages
+without changed inputs or a new failure.
 
-Next implement explicit workspace/site/target credential grants and bounded
-private-file loading with duplicate-key rejection, correct JSON whitespace
-handling, safe access audit and revision/rotation fencing. Define the related
-current-authority and stable asset/interface identity contracts before extending
-acquisition. Continue durable jobs/claims/cancellation/progress, recurring
-schedules/retention and large approved scopes, system/interface discovery, then
-all later phases. Full Phase2 and ANIE remain open; the transport's per-client
-engine pin is not persistent device identity or credential isolation.
+Next define stable asset/interface identity and durable execution/schema/recovery
+contracts against existing assets/inventory review/interface entities and current
+schema47. Preserve historical label-based entities while adding explicit asset
+bindings and conflict/manual-resolution semantics; neither management IP nor a
+per-client SNMP engine pin is hardware identity. Inspect current migrations and
+recovery fences before recording the next ADR. Implement durable jobs/claims/
+restarts/cancellation/progress, retention/schedules/large approved scopes and
+system/interface acquisition, then every later phase. Persistent rotation journal,
+rolling-replica revocation and actual vendor/estate/capacity gates remain open.

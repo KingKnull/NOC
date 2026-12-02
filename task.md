@@ -4085,3 +4085,43 @@ work on synchronized `master`; local documentation remains uncommitted.
   revision/rotation; define stable asset/interface bindings, then durable
   jobs/schedules/retention/large scopes and system/interface acquisition.
   Transport pinning is per acquisition, not persistent device identity.
+
+### NET-ANIE-001 Phase2 increment — scoped credential grants and provisioning — 2 December 2026
+
+- Implementation: `IMPLEMENTED` for ADR-061's exact workspace/site/target startup
+  grants; safe64KiB private no-follow Linux file/duplicate-safe JSON loading;
+  current scoped metadata listing; immutable credential revision checks at
+  proposal/approval/start/every datagram/publication; transactional access audit,
+  replay without re-acquisition and restart/new-revision/fresh-approval rotation.
+  Active Svelte metadata/empty states and late-read fencing updated. Legacy
+  profiles load disabled; historical unpinned plans stay readable/revocable.
+  Full Phase2/ANIE remain `IN_PROGRESS`.
+- Verification: scoped `PASSED`. Direct current-worktree parser21 passes.
+  Isolated basecfccf3a/nine-file overlay:90 scoped race passes/22 named skips,
+  vet/build pass, full backend3265 pass/135 skips/0 failures. Separate actual
+  PG17.12/schema47 restricted runtime/HTTPS/loopback race1 pass/0 skips verifies
+  audit failure rollback/no datagrams, safe replay and restart pin/fresh approval,
+  current SQL site/workspace denials. API26 tests, Svelte check/build,87 frontend
+  regressions and3 corrected production-build browser cases pass. Initial
+  concurrent compile blocks, new fixture compile/audit/private-temp errors and
+  browser selector failures are retained. Source pins stable; race-to-final
+  source drift is proven two documentation comments only. Skips are not passes.
+- Qualification: `UNQUALIFIED` for actual vendors/estate, root-only foreign-owner
+  chown, persistent rotation journal/rolling replicas, sustained capacity and
+  production. Actual controlled SQL/HTTPS/scripted UDP only; other installed
+  network/recovery skips remain open. Full ANIE verification remains `PARTIAL`.
+- Blocker: `NONE` for development. No migration/schema-version/dependency/new
+  store/endpoint, operating service/device/credential/firewall or production
+  operation. Owned cluster/preview processes stopped; zero helper SQL databases/
+  runtime roles remain. Concurrent source/catalogue/frontend work preserved.
+- Evidence: [ADR-061](docs/decisions/ANIE_SNMP_CREDENTIAL_GRANTS.md),
+  [implementation/results/limits](docs/reports/ANIE_SNMP_CREDENTIALS.md),
+  [source/commands/adverse attempts/skips/overlay and cleanup](docs/reports/evidence/anie-snmp-credentials-20261202.json),
+  [configuration/rotation](docs/operations/SNMP_CONFIGURATION.md) and
+  [security](docs/operations/NETWORK_DISCOVERY_SECURITY.md).
+- Next executable action: define stable asset/interface and durable job/schema/
+  recovery contracts against existing assets, inventory review, interface entities
+  and schema47; then durable execution/progress/cancel/retention/schedules/large
+  scopes and system/interface acquisition, followed by all later ANIE phases.
+  Revision reuse by a trusted administrator cannot be detected; old startup
+  processes must all stop/drain during rotation. No full-engine completion claim.
