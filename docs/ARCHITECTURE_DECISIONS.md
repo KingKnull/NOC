@@ -1124,3 +1124,14 @@ unbound multi-target LLDP proposals/runs fail before collection while historical
 reads and endpoint-only four-agent plans remain. Full multi-device bindings,
 durable scheduling, identity/interface discovery and qualification stay open.
 No migration, new service, dependency or production operation.
+
+## ADR-060 — bounded gosnmp transport for ANIE
+
+Date:2 December2026. Controlled development under NET-ANIE-001 Phase2.
+[Decision, license, compatibility and verification](decisions/ANIE_SNMP_TRANSPORT.md).
+Replace the custom runtime transport with one private pinned gosnmp1.47.0
+instance behind the existing read-only client. Preserve ADR-059 authority and
+run budgets, validate exact response version/IDs/security/engine/context and
+strict MIB/datagram bounds, retain independent legacy codec fixtures and no
+write API/fallback engine. No schema/new endpoint/service or production action.
+Full ANIE credential/identity/durable execution and remaining phases stay open.

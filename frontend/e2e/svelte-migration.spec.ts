@@ -156,9 +156,14 @@ test("empty collectors terminate loading and flow refinements use exact supporte
 
 async function triageFixture(page: Page) {
   await setup(page);
-  await page.route("**/api/v1/workspaces/core/alerts?*", route => route.fulfill({ json: { items: [row("one", "First alert"), row("two", "Second alert")] } }));
+  const asOf = "2026-11-21T00:00:00Z";
+  const items = [
+    { ...row("71000000-0000-4000-8000-000000000001", "First alert"), site: "Tripoli DC", severity: "critical", queue_order: { sort: "priority", ack_deadline_at: "", deadline_status: "not_scheduled", basis: "original_stage_zero_notification", as_of: asOf } },
+    { ...row("71000000-0000-4000-8000-000000000002", "Second alert"), site: "Tripoli DC", severity: "major", queue_order: { sort: "priority", ack_deadline_at: "", deadline_status: "not_scheduled", basis: "original_stage_zero_notification", as_of: asOf } },
+  ];
+  await page.route("**/api/v1/workspaces/core/alerts?*", route => route.fulfill({ json: { items, sort: "priority", as_of: asOf } }));
   await page.goto("/?view=alerts");
-  await page.getByRole("checkbox", { name: "Select all visible alerts" }).check();
+  await page.getByRole("checkbox", { name: "Select all alerts on this page" }).check();
   await page.getByLabel("Reason", { exact: true }).fill("Reviewed fixture alerts");
 }
 function resultFor(body: { items: { id: string; version: number }[]; operation: string }, replayed = false) {
@@ -174,7 +179,7 @@ test("bulk triage reports conflicts without false success", async ({ page }) => 
   });
   await page.getByRole("button", { name: "Apply to selected" }).click();
   await expect(page.getByRole("status")).toHaveText("1 recorded · 1 conflicts · 0 unavailable");
-  await expect(page.getByRole("region", { name: "Bulk triage results" })).toContainText("two · conflict");
+  await expect(page.getByRole("region", { name: "Bulk triage results" })).toContainText("71000000-0000-4000-8000-000000000002 · conflict");
 });
 
 test("lost triage replies retain exact request identity across reload", async ({ page }) => {

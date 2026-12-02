@@ -2,8 +2,10 @@ package snmp
 
 import (
 	"context"
+	"fmt"
 	"net"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -178,7 +180,7 @@ func (a *testAgent) handleV3(packet []byte, v3 v3Message, pduPayload []byte, pee
 		if err != nil {
 			return testReq{}, false
 		}
-		vars := []Varbind{{OID: mustOID("1.3.6.1.6.3.15.1.1.1.0"), Tag: tagCounter32, Uint: 1}}
+		vars := []Varbind{{OID: mustOID("1.3.6.1.6.3.15.1.1.4.0"), Tag: tagCounter32, Uint: 1, Bytes: []byte{1}}}
 		respPDU := appendIntBER(nil, tagInteger, req.reqID)
 		respPDU = appendIntBER(respPDU, tagInteger, 0)
 		respPDU = appendIntBER(respPDU, tagInteger, 0)
@@ -295,7 +297,7 @@ func (a *testAgent) lookup(oid string) (Varbind, bool) {
 
 func (a *testAgent) successor(oid string) Varbind {
 	for _, e := range a.mib {
-		if e.oid > oid {
+		if agentOIDKey(e.oid) > agentOIDKey(oid) {
 			v := e.value
 			v.OID = mustOID(e.oid)
 			return v
@@ -323,8 +325,19 @@ func cannedLLDPMib() []mibEntry {
 		{mibOid(LocalPortColumn(), "10"), Varbind{OID: mustOID("1.0.8802.1.1.2.1.3.7.1.3.10"), Tag: tagOctetString, Bytes: []byte("eth10")}},
 		{mibOid(LocalPortColumn(), "20"), Varbind{OID: mustOID("1.0.8802.1.1.2.1.3.7.1.3.20"), Tag: tagOctetString, Bytes: []byte("eth20")}},
 	}
-	sort.Slice(entries, func(i, j int) bool { return entries[i].oid < entries[j].oid })
+	sort.Slice(entries, func(i, j int) bool { return agentOIDKey(entries[i].oid) < agentOIDKey(entries[j].oid) })
 	return entries
+}
+
+// A fixed-width decimal arc key independently orders the fixture's MIB in
+// numeric SNMP OID order. Lexical text ordering incorrectly puts arc10 before4.
+func agentOIDKey(oid string) string {
+	var key strings.Builder
+	for _, arc := range strings.Split(oid, ".") {
+		n, _ := strconv.ParseUint(arc, 10, 32)
+		fmt.Fprintf(&key, "%010d.", n)
+	}
+	return key.String()
 }
 
 func mibOid(column OID, index string) string {
@@ -414,9 +427,8 @@ func TestLoopbackV3AuthPrivWalk(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer c.Close()
-	if err := c.discoverEngine(ctx); err != nil {
-		t.Fatal(err)
-	}
+	// The read-only adapter performs standard engine discovery before its
+	// first authPriv request; no test-only production handshake is needed.
 	res, err := c.Walk(ctx, lldpRemSubtree)
 	if err != nil {
 		t.Fatal(err)

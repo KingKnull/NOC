@@ -228,6 +228,8 @@ Verification after this change:
 | `go test -p 1 -count=1 ./models -run 'TestDiskBufferNonEmptyCloseKeepsMetrics|TestDiskBufferTrackingOnOutputOutage'` | PASS; existing Telegraf WAL close/reopen and output-outage tracking cases; does not prove Aether runtime-level restart/replay |
 | `go test -p 1 -timeout=60s -count=1 ./internal/aether/transport` outside the sandbox for local TLS binding | PASS; package completed in1.598s |
 | `go test -race -p 1 -count=1 ./internal/aether/supervisor` | PASS |
+| `go test -p 1 -timeout=45s -count=1 -run '^TestAetherWALReplaysQueuedMetricAfterRuntimeRestart$' ./internal/aether/telegraf` outside the sandbox for local TLS binding | PASS; actual runtime closes/reopens Telegraf disk WAL after HTTP503, then replays the same nanosecond timestamp and receives empty204 |
+| `go test -race -p 1 -timeout=90s -count=1 ./internal/aether/telegraf` outside the sandbox | PASS; runtime package including the WAL outage/restart test |
 | `go vet -p 2 ./internal/aether/supervisor ./internal/aether/transport ./internal/aether/telegraf` | PASS |
 | `go test -p 2 -tags 'custom inputs.file outputs.file parsers.influx serializers.influx' -count=1 ./cmd/aether-agent` | PASS; command package |
 | Restricted-plugin `go build` plus `aether-agent-stage4 collectors list` | PASS; registry reports outputs `aether` and `file`, input `file`; this does not verify the full plugin registry |
@@ -236,8 +238,11 @@ Verification after this change:
 
 The Aether output's per-process attempts, failure counts, status and backoff
 remain in memory. Only the last confirmed export time is retained in lifecycle
-health. No operator-exported production configuration, real NOC/VictoriaMetrics
-path, mTLS enrollment, Telegraf disk-WAL outage/restart replay, full-disk or
-ambiguous-replay behavior was exercised. The next Stage4 acceptance is a
-disposable actual-backend contract run plus native WAL outage/restart under the
-existing host/disk guard; Stage5 discovery remains after that gate.
+health. The new WAL test uses an isolated local TLS contract fixture and two
+runtime lifecycles in one test process; it proves Telegraf WAL close/reopen and
+replay, not an OS process restart or actual NOC implementation. No
+operator-exported production configuration, real NOC/VictoriaMetrics path, mTLS
+enrollment, full-disk or ambiguous server-commit/client-timeout replay was
+exercised. The next Stage4 acceptance is a disposable actual-backend contract
+run and process-level WAL outage/restart under the existing host/disk guard;
+Stage5 discovery remains after that gate.

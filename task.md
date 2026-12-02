@@ -4004,16 +4004,20 @@ work on synchronized `master`; local documentation remains uncommitted.
   relative windows (`15m`, `1h`, `6h`, `24h`, `7d`, `31d`) through an
   endpoint-specific parser while retaining shared unknown/repeated parameter
   validation. Search/export/pattern endpoints keep their documented contract.
-- Verification: `PASSED` — focused platform regression confirms the dashboard
-  `24h` request becomes a 24-hour backend range; duplicate, unsupported, mixed
-  and unknown fields return400; event search rejects the analytics-only field.
+- Verification: `PASSED` — focused platform regression confirms relative and
+  explicit-end `24h` requests become the expected backend ranges; duplicate,
+  unsupported, mixed and unknown fields return400; event search rejects the
+  analytics-only field. The current workspace has an unrelated concurrent
+  Sentinel test compile error, so the final focused run used a temporary Go
+  test overlay with that one test file at HEAD; no workspace file was changed.
+  The broader `TestLog` scope passed before that concurrent edit landed.
 - Qualification: `UNQUALIFIED` for installed stores and production.
 - Blocker: `NONE`; next action is normal release verification for the active
   console/backend pair.
 - Evidence: `backend/internal/platform/logs_analytics.go`,
   `backend/internal/platform/logs_analytics_test.go`,
-  `docs/log-intelligence/SEARCH.md`; Go1.26.10 focused test passed. No
-  migration, service operation or production change.
+  `docs/log-intelligence/SEARCH.md`, `api/openapi.json`; Go1.26.10 focused test
+  passed. No migration, service operation or production change.
 
 ### NET-ANIE-001 Phase2 increment — bounded SNMP execution — 2 December 2026
 

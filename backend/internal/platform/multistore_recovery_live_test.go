@@ -207,9 +207,9 @@ func TestMultistoreRecoveryInstalledSQLMetricsLogsOriginalsKeysAndCurrentAuthori
 	defer nativeQueue.Close()
 	nativeSample := sentinelLocalSample()
 	nativeSample.ConfigRevision, nativeSample.ConfigSHA256 = approvedConfig.Revision, approvedConfig.SHA256
-	nativePending, err := nativeQueue.Enqueue(ctx, nativeSample)
+	_, err = nativeQueue.Enqueue(ctx, nativeSample)
 	check(err)
-	nativePending, err = nativeQueue.Next()
+	nativePending, err := nativeQueue.Next()
 	check(err)
 	nativeReceipt, err := nativeClient.Send(ctx, nativePending)
 	check(err)
@@ -555,6 +555,35 @@ func TestMultistoreRecoveryInstalledSQLMetricsLogsOriginalsKeysAndCurrentAuthori
 	check(err)
 	recoveredDerived, err := recoveredLog.DeriveKey("noc/log-journal/v1")
 	check(err)
+	recoveredNativeKey, err := recovery.ReadStorageKey(nativeCustodyKeyPath)
+	check(err)
+	if recoveredNativeKey.ID() != nativeStorageKeyID {
+		t.Fatal("independently recovered native storage key identity differs")
+	}
+	recoveredNativeDerived, err := recoveredNativeKey.DeriveKey("noc/sentinel-sample-journal/v1")
+	check(err)
+	targetNativeJournalDirectory := filepath.Join(private, "target-native-journal")
+	if got := multistoreCopySentinelJournal(t, nativeJournalBackup, targetNativeJournalDirectory); !bytes.Equal(Marshal(got), Marshal(nativeJournalInventory)) {
+		t.Fatal("restored native journal inventory differs from the quiesced backup")
+	}
+	targetNativeJournal, err := sentinelcontrol.NewJournal(targetNativeJournalDirectory, recoveredNativeDerived, 16<<20, 100)
+	check(err)
+	restoredNativeOriginal, err := targetNativeJournal.Get(ctx, CoreWorkspace, nativeEnrollment.AgentID, nativeRequest.EventID, nativeHash)
+	check(err)
+	if !bytes.Equal(restoredNativeOriginal, nativeCanonical) {
+		t.Fatal("restored native Sentinel original differs from accepted canonical bytes")
+	}
+	wrongNativeDerived, err := wrongKey.DeriveKey("noc/sentinel-sample-journal/v1")
+	check(err)
+	wrongNativeDirectory := filepath.Join(private, "wrong-native-journal")
+	if got := multistoreCopySentinelJournal(t, nativeJournalBackup, wrongNativeDirectory); !bytes.Equal(Marshal(got), Marshal(nativeJournalInventory)) {
+		t.Fatal("wrong-key native negative control changed backup bytes")
+	}
+	wrongNativeJournal, err := sentinelcontrol.NewJournal(wrongNativeDirectory, wrongNativeDerived, 16<<20, 100)
+	check(err)
+	if _, err = wrongNativeJournal.Get(ctx, CoreWorkspace, nativeEnrollment.AgentID, nativeRequest.EventID, nativeHash); err == nil {
+		t.Fatal("wrong native Sentinel storage key accepted encrypted original")
+	}
 	targetJournalOptions := journalOptions
 	targetJournalOptions.Directory = restoredJournalDir
 	targetJournalOptions.Key = recoveredDerived
@@ -594,11 +623,18 @@ func TestMultistoreRecoveryInstalledSQLMetricsLogsOriginalsKeysAndCurrentAuthori
 	if !inspection.CurrentSnapshotVerified || inspection.ReleaseSupported {
 		t.Fatal("full pre-quarantine SQL verification missing")
 	}
-	write("03-actual-new-target-restores", Object{"inspection": inspection, "stores": storeRestore, "recovered_sql_key_id": recoveredSQL.ID(), "recovered_log_key_id": recoveredLog.ID(), "original_key_files_removed": true, "source_plaintext_dump_removed": true, "wrong_sql_key_rejected": true, "wrong_journal_key_rejected": true, "untrusted_journal_and_store_digests_rejected": true})
+	write("03-actual-new-target-restores", Object{"inspection": inspection, "stores": storeRestore, "recovered_sql_key_id": recoveredSQL.ID(), "recovered_log_key_id": recoveredLog.ID(), "recovered_native_key_id": recoveredNativeKey.ID(), "native_original_restored": true, "native_key_restored_from_separate_custody": true, "original_key_files_removed": true, "source_plaintext_dump_removed": true, "wrong_sql_key_rejected": true, "wrong_journal_key_rejected": true, "wrong_native_key_rejected": true, "untrusted_journal_and_store_digests_rejected": true})
 	write("artifact-integrity-negatives", Object{"altered_sql_ciphertext_rejected": true, "altered_journal_ciphertext_rejected": true, "altered_vendor_backup_file_rejected": true})
 	target, err := pgx.Connect(ctx, targetDSN)
 	check(err)
 	defer target.Close(context.Background())
+	var restoredNativeSQL []byte
+	check(target.QueryRow(ctx, "SELECT data FROM sentinel_samples WHERE workspace_id=$1 AND id=$2", CoreWorkspace, nativeRequest.EventID).Scan(&restoredNativeSQL))
+	var restoredNativeReceipt Object
+	check(json.Unmarshal(restoredNativeSQL, &restoredNativeReceipt))
+	if Str(restoredNativeReceipt, "sha256") != nativeHash || Str(restoredNativeReceipt, "agent_id") != nativeEnrollment.AgentID || Str(restoredNativeReceipt, "state") != "indexed" || Num(restoredNativeReceipt, "projection_offset") != int64(len(nativeRequest.Sample.Measurements)) {
+		t.Fatal("restored native SQL receipt does not match its encrypted original/projection")
+	}
 	// Real changed SQL content must fail the complete restore verifier even
 	// though all record IDs still exist. Restore the exact bytes, then recheck.
 	var oldData []byte
@@ -686,6 +722,7 @@ func TestMultistoreRecoveryInstalledSQLMetricsLogsOriginalsKeysAndCurrentAuthori
 	restoredAuth := NewAuth(restoredStore)
 	restoredServer, err := NewServer(ctx, Config{Dev: true, AuthMode: "local", PublicURL: "https://127.0.0.1"}, restoredStore, restoredAuth)
 	check(err)
+	restoredServer.Sentinel = &SentinelRuntime{Authority: nativeTrust.runtime.Authority, Journal: targetNativeJournal}
 	restoredServer.Logs = &LogRuntime{Backend: targetVL, Journal: targetJournal, Requests: make(chan struct{}, 8)}
 	restoredAPI := httptest.NewTLSServer(restoredServer)
 	defer restoredAPI.Close()
@@ -788,4 +825,67 @@ func TestMultistoreRecoveryInstalledSQLMetricsLogsOriginalsKeysAndCurrentAuthori
 		t.Fatal("restored sessions or credentials survived quarantine")
 	}
 	write("05-current-authority-holds-and-release-fence", Object{"reconciliations": reconciliations, "stale_source_checkpoint_rejected": true, "missing_quarantine_rejected": true, "current_role_site_restriction": true, "revoked_membership_inactive": true, "restored_sessions_remaining": sessions, "active_credentials_remaining": credentials, "backed_up_session_cannot_bypass_quarantine": true, "full_product_release_supported": false})
+}
+
+func multistoreSentinelJournalInventory(t *testing.T, directory string) Object {
+	t.Helper()
+	info, err := os.Lstat(directory)
+	if err != nil || !info.IsDir() || info.Mode().Perm() != 0700 {
+		t.Fatal("private native Sentinel journal directory required", err)
+	}
+	entries, err := os.ReadDir(directory)
+	if err != nil {
+		t.Fatal("native Sentinel journal inventory unavailable", err)
+	}
+	files := Object{}
+	for _, entry := range entries {
+		if entry.Name() == ".lock" {
+			continue
+		}
+		if len(entry.Name()) != 68 || !strings.HasSuffix(entry.Name(), ".enc") {
+			t.Fatal("unrecognized native Sentinel journal backup entry", entry.Name())
+		}
+		for _, char := range strings.TrimSuffix(entry.Name(), ".enc") {
+			if !strings.ContainsRune("0123456789abcdef", char) {
+				t.Fatal("invalid native Sentinel journal ciphertext name")
+			}
+		}
+		fileInfo, err := entry.Info()
+		if err != nil || !fileInfo.Mode().IsRegular() || fileInfo.Mode().Perm() != 0600 {
+			t.Fatal("unsafe native Sentinel journal ciphertext", err)
+		}
+		raw, err := os.ReadFile(filepath.Join(directory, entry.Name()))
+		if err != nil {
+			t.Fatal("native Sentinel ciphertext read failed", err)
+		}
+		files[entry.Name()] = Object{"bytes": len(raw), "sha256": HashToken(string(raw))}
+	}
+	if len(files) == 0 {
+		t.Fatal("native Sentinel original backup is empty")
+	}
+	return files
+}
+
+func multistoreCopySentinelJournal(t *testing.T, source, destination string) Object {
+	t.Helper()
+	if !filepath.IsAbs(source) || !filepath.IsAbs(destination) || filepath.Clean(source) != source || filepath.Clean(destination) != destination {
+		t.Fatal("absolute cleaned native Sentinel journal paths required")
+	}
+	manifest := multistoreSentinelJournalInventory(t, source)
+	if err := os.Mkdir(destination, 0700); err != nil {
+		t.Fatal("exclusive private native Sentinel backup directory creation failed", err)
+	}
+	for name := range manifest {
+		raw, err := os.ReadFile(filepath.Join(source, name))
+		if err != nil {
+			t.Fatal("native Sentinel source ciphertext changed during copy", err)
+		}
+		if err = os.WriteFile(filepath.Join(destination, name), raw, 0600); err != nil {
+			t.Fatal("private native Sentinel ciphertext copy failed", err)
+		}
+	}
+	if copied := multistoreSentinelJournalInventory(t, destination); !bytes.Equal(Marshal(copied), Marshal(manifest)) {
+		t.Fatal("native Sentinel journal copy differs from the verified byte inventory")
+	}
+	return manifest
 }

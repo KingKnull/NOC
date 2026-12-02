@@ -6,8 +6,9 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
-	"noc.local/platform/internal/logintel"
 	"time"
+
+	"noc.local/platform/internal/logintel"
 )
 
 type logAnalyticsBackend interface {

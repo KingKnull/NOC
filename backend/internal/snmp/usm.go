@@ -18,10 +18,10 @@ type Credentials struct {
 	PrivPassphrase string
 }
 
-// Zeroize overwrites the passphrase buffers. Idempotent.
+// Zeroize clears owned passphrase references. Go immutable strings and runtime
+// copies cannot be guaranteed overwritten. The runtime client also clears its
+// owned writable localized-key buffers. Idempotent.
 func (c *Credentials) Zeroize() {
-	zeroBytes([]byte(c.AuthPassphrase))
-	zeroBytes([]byte(c.PrivPassphrase))
 	c.AuthPassphrase = ""
 	c.PrivPassphrase = ""
 }

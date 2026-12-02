@@ -2,15 +2,19 @@ package snmp
 
 import (
 	"context"
-	"crypto/rand"
-	"crypto/subtle"
-	"encoding/binary"
 	"errors"
 	"fmt"
+	"io"
+	"log"
 	"net"
+	"net/netip"
+	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
+
+	"github.com/gosnmp/gosnmp"
 )
 
 // Config is the finite, explicitly approved acquisition budget (ADR-041).
@@ -40,6 +44,11 @@ func (c Config) Validate() error {
 		host, port, err := net.SplitHostPort(a)
 		if err != nil || host == "" || port == "" {
 			return errors.New("snmp: agents must be explicit host:port endpoints")
+		}
+		address, parseErr := netip.ParseAddr(host)
+		p, portErr := strconv.Atoi(port)
+		if parseErr != nil || address.Zone() != "" || address.Is4In6() || address.IsUnspecified() || address.IsMulticast() || portErr != nil || p < 1 || p > 65535 {
+			return errors.New("snmp: agents require literal unicast addresses and valid explicit ports")
 		}
 		if seen[a] {
 			return errors.New("snmp: duplicate agent")
@@ -87,68 +96,97 @@ type WalkResult struct {
 	Complete  bool          `json:"complete"`  // end of subtree reached within budget
 }
 
-// Client performs bounded read-only acquisitions over real UDP. State is
-// guarded for reuse; one Client serves one agent of one approved Config.
+// Client exposes only bounded read-only operations. A private gosnmp instance
+// handles the runtime protocol; the connected-UDP boundary enforces authority,
+// request/response bindings and evidence limits (ADR-060). One operation at a
+// time is admitted per target. The legacy codec remains for guards/fixtures.
 type Client struct {
-	cfg  Config
-	conn net.Conn
-
-	mu       sync.Mutex
-	msgID    int32
-	reqID    int32
-	engineID []byte
-	boots    int64
-	engTime  int64
-	engKnown bool
+	cfg       Config
+	conn      net.Conn
+	runtime   *gosnmp.GoSNMP
+	mu        sync.Mutex
+	closed    atomic.Bool
+	closeOnce sync.Once
+	closeErr  error
+	life      context.Context
+	cancel    context.CancelFunc
+	request   Request
+	expected  wireRequest
+	engineID  []byte
+	wireErr   error
+	sends     int
 }
 
-// Open validates the config and dials one approved agent.
 func Open(ctx context.Context, cfg Config, agent string) (*Client, error) {
 	if err := cfg.Validate(); err != nil {
 		return nil, err
 	}
 	found := false
-	for _, a := range cfg.Agents {
-		if a == agent {
-			found = true
-			break
-		}
+	for _, approved := range cfg.Agents {
+		found = found || approved == agent
 	}
 	if !found {
 		return nil, errors.New("snmp: agent is not in the approved list")
 	}
-	var d net.Dialer
-	conn, err := d.DialContext(ctx, "udp", agent)
-	if err != nil {
-		return nil, err
+	host, port, _ := net.SplitHostPort(agent)
+	p, _ := strconv.Atoi(port)
+	life, cancel := context.WithCancel(ctx)
+	runtime := &gosnmp.GoSNMP{
+		Target: host, Port: uint16(p), Transport: "udp", Context: life,
+		Version: gosnmp.Version2c, Community: cfg.Community,
+		Timeout: time.Duration(cfg.TimeoutMS) * time.Millisecond,
+		Retries: 0, MaxOids: maxVarbinds, MaxRepetitions: maxWalkRepetitions,
+		Logger: gosnmp.NewLogger(log.New(io.Discard, "", 0)),
 	}
-	seed := make([]byte, 8)
-	if _, err := rand.Read(seed); err != nil {
-		conn.Close()
-		return nil, err
+	if cfg.Credentials != nil {
+		runtime.Version, runtime.Community = gosnmp.Version3, ""
+		runtime.MsgFlags, runtime.SecurityModel = gosnmp.AuthPriv, gosnmp.UserSecurityModel
+		runtime.SecurityParameters = &gosnmp.UsmSecurityParameters{
+			UserName:               cfg.Credentials.UserName,
+			AuthenticationProtocol: gosnmp.SHA, PrivacyProtocol: gosnmp.AES,
+			AuthenticationPassphrase: cfg.Credentials.AuthPassphrase,
+			PrivacyPassphrase:        cfg.Credentials.PrivPassphrase,
+		}
 	}
-	c := &Client{cfg: cfg, conn: conn, msgID: int32(binary.BigEndian.Uint32(seed[:4]) | 1), reqID: int32(binary.BigEndian.Uint32(seed[4:]) | 1)}
+	if err := runtime.Connect(); err != nil {
+		cancel()
+		return nil, ErrProtocol
+	}
+	c := &Client{cfg: cfg, conn: runtime.Conn, runtime: runtime, life: life, cancel: cancel}
+	runtime.Conn = &boundedConn{Conn: c.conn, client: c}
 	return c, nil
 }
 
-// Close zeroizes credentials and closes the socket.
+// Close interrupts I/O/authorization, waits for the active operation and clears
+// owned key buffers/references. Go immutable strings/runtime copies cannot be
+// guaranteed overwritten. Close is idempotent and safe during an active read.
 func (c *Client) Close() error {
-	if c.cfg.Credentials != nil {
-		c.cfg.Credentials.Zeroize()
-	}
-	return c.conn.Close()
+	c.closeOnce.Do(func() {
+		c.closed.Store(true)
+		c.cancel()
+		c.closeErr = c.conn.Close()
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		if credentials, ok := c.runtime.SecurityParameters.(*gosnmp.UsmSecurityParameters); ok {
+			zeroBytes(credentials.SecretKey)
+			zeroBytes(credentials.PrivacyKey)
+			credentials.AuthenticationPassphrase, credentials.PrivacyPassphrase = "", ""
+			credentials.SecretKey, credentials.PrivacyKey = nil, nil
+		}
+		if c.cfg.Credentials != nil {
+			c.cfg.Credentials.Zeroize()
+		}
+		c.cfg.Community, c.runtime.Community = "", ""
+		c.runtime.Conn = nil
+		c.expected = wireRequest{}
+	})
+	return c.closeErr
 }
 
-func (c *Client) nextIDs() (int64, int64) {
-	c.msgID++
-	c.reqID++
-	if c.msgID <= 0 {
-		c.msgID = 1
-	}
-	if c.reqID <= 0 {
-		c.reqID = 1
-	}
-	return int64(c.msgID), int64(c.reqID)
+func (c *Client) operationContext(parent context.Context) (context.Context, context.CancelFunc) {
+	ctx, cancel := context.WithTimeout(parent, time.Duration(c.cfg.BudgetSeconds)*time.Second)
+	stop := context.AfterFunc(c.life, cancel)
+	return ctx, func() { stop(); cancel() }
 }
 
 func (c *Client) deadline(ctx context.Context) time.Time {
@@ -191,8 +229,12 @@ func (c *Client) readPacket(ctx context.Context) ([]byte, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	buf := make([]byte, c.cfg.MaxResponseBytes)
-	if err := c.conn.SetReadDeadline(c.deadline(ctx)); err != nil {
+	buf := make([]byte, c.cfg.MaxResponseBytes+1)
+	deadline := c.deadline(ctx)
+	if !c.expected.deadline.IsZero() && c.expected.deadline.Before(deadline) {
+		deadline = c.expected.deadline
+	}
+	if err := c.conn.SetReadDeadline(deadline); err != nil {
 		return nil, err
 	}
 	// A parent cancellation can precede the already-set socket deadline.
@@ -215,246 +257,77 @@ func (c *Client) readPacket(ctx context.Context) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+	if n > c.cfg.MaxResponseBytes {
+		return nil, ErrTooLarge
+	}
 	return buf[:n], nil
 }
 
-// exchange sends one read-only request and decodes its response within the
-// per-request timeout, transport retry and report-retry budgets.
-// Authentication failures are never retried.
+// exchange keeps transport retries in the existing explicit budget. Library
+// retries are disabled; discovery/time-window resends are separately wire-capped.
 func (c *Client) exchange(ctx context.Context, req Request) (Response, error) {
-	var lastErr error
-	transports, reports := c.cfg.Retries, 2
-	for {
-		resp, err := c.exchangeOnce(ctx, req)
+	if _, err := req.encodePDU(1); err != nil {
+		return Response{}, err
+	}
+	c.request, c.sends = req, 0
+	for attempt := 0; attempt <= c.cfg.Retries; attempt++ {
+		response, err := c.exchangeOnce(ctx, req)
 		if err == nil {
-			return resp, nil
-		}
-		lastErr = err
-		switch {
-		case errors.Is(err, errReportRetry) && reports > 0:
-			reports--
-		case isTransient(err) && transports > 0:
-			transports--
-		default:
-			return Response{}, lastErr
+			return response, nil
 		}
 		if ctx.Err() != nil {
-			return Response{}, lastErr
+			return Response{}, ctx.Err()
+		}
+		var transient net.Error
+		if !errors.As(err, &transient) || attempt == c.cfg.Retries {
+			return Response{}, err
 		}
 	}
-}
-
-var errReportRetry = errors.New("snmp: engine time drift report; retrying with refreshed time")
-
-func isTransient(err error) bool {
-	var ne net.Error
-	return errors.As(err, &ne)
+	return Response{}, ErrProtocol
 }
 
 func (c *Client) exchangeOnce(ctx context.Context, req Request) (Response, error) {
-	if c.cfg.Credentials != nil {
-		if err := c.discoverEngine(ctx); err != nil {
-			return Response{}, err
-		}
+	c.runtime.Context, c.wireErr = ctx, nil
+	oids := make([]string, len(req.vars))
+	for i, variable := range req.vars {
+		oids[i] = string(variable.OID)
 	}
-	msgID, reqID := c.nextIDs()
-	pdu, err := req.encodePDU(int32(reqID))
-	if err != nil {
-		return Response{}, err
-	}
-	var packet []byte
-	if c.cfg.Credentials == nil {
-		packet = encodeV2c(c.cfg.Community, pdu)
-	} else {
-		packet, err = c.sealV3(msgID, pdu)
-		if err != nil {
-			return Response{}, err
-		}
-	}
-	if err := c.writePacket(ctx, packet); err != nil {
-		return Response{}, err
-	}
-	data, err := c.readPacket(ctx)
-	if err != nil {
-		return Response{}, err
-	}
-	resp, err := c.decodeResponse(ctx, data, msgID, reqID)
-	if err != nil {
-		return Response{}, err
-	}
-	if resp.Report {
-		if retry := c.absorbReport(resp); retry {
-			return Response{}, errReportRetry
-		}
-		return Response{}, ErrUnexpected
-	}
-	return resp, nil
-}
-
-// sealV3 wraps a request PDU in an authenticated, encrypted v3 message using
-// the discovered authoritative engine identity (authPriv only).
-func (c *Client) sealV3(msgID int64, pdu []byte) ([]byte, error) {
-	creds := c.cfg.Credentials
-	c.mu.Lock()
-	engineID, boots, engTime := c.engineID, c.boots, c.engTime
-	c.mu.Unlock()
-
-	authKey := localizeKey(passphraseToKey(creds.AuthPassphrase), engineID)
-	privKey := localizeKey(passphraseToKey(creds.PrivPassphrase), engineID)
-	defer zeroBytes(authKey)
-	defer zeroBytes(privKey)
-
-	salt := make([]byte, privSaltLen)
-	if _, err := rand.Read(salt); err != nil {
-		return nil, err
-	}
-	scoped := encodeScoped(engineID, nil, pdu)
-	crypted, err := privEncryptAES128(privKey, boots, engTime, salt, scoped)
-	if err != nil {
-		return nil, err
-	}
-	usm := encodeUSM(usmFields{
-		engineID:  engineID,
-		boots:     boots,
-		time:      engTime,
-		userName:  []byte(creds.UserName),
-		authParam: make([]byte, authParamLen),
-		privParam: salt,
-	})
-	packet := encodeV3(msgID, msgFlagAuth|msgFlagPriv|msgFlagReportable, usm, appendTLV(nil, tagOctetString, crypted))
-	digest := authDigest(authKey, packet)
-	off := findAuthField(packet)
-	if off < 0 {
-		return nil, ErrProtocol
-	}
-	copy(packet[off:off+authParamLen], digest)
-	return packet, nil
-}
-
-// decodeResponse authenticates before trusting any v3 fields, then decodes.
-// The v2c path compares the community in constant time.
-func (c *Client) decodeResponse(ctx context.Context, data []byte, msgID, reqID int64) (Response, error) {
-	version, community, v3, pduPayload, err := decodeMessage(data)
-	if err != nil {
-		return Response{}, err
-	}
-	switch version {
-	case versionV2c:
-		if subtle.ConstantTimeCompare([]byte(community), []byte(c.cfg.Community)) != 1 {
-			return Response{}, ErrAuth
-		}
-		_, resp, err := parsePDU(pduPayload)
-		if err != nil {
-			return Response{}, err
-		}
-		if resp.RequestID != reqID {
-			return Response{}, ErrUnexpected
-		}
-		return resp, nil
-	case versionV3:
-		creds := c.cfg.Credentials
-		if creds == nil {
-			return Response{}, ErrAuth
-		}
-		if v3.flags&msgFlagAuth == 0 || len(v3.authParam) != authParamLen {
-			return Response{}, ErrAuth // unauthenticated v3 is refused
-		}
-		authKey := localizeKey(passphraseToKey(creds.AuthPassphrase), v3.engineID)
-		defer zeroBytes(authKey)
-		zeroed := zeroAuthParams(data)
-		if !authVerify(authKey, zeroed, v3.authParam) {
-			return Response{}, ErrAuth
-		}
-		privKey := localizeKey(passphraseToKey(creds.PrivPassphrase), v3.engineID)
-		defer zeroBytes(privKey)
-		payload := v3.scoped
-		if v3.flags&msgFlagPriv != 0 {
-			if v3.crypted == nil {
-				return Response{}, ErrProtocol
-			}
-			plain, err := privDecryptAES128(privKey, v3.boots, v3.time, v3.privParam, v3.crypted)
-			if err != nil {
-				return Response{}, err
-			}
-			payload = plain
-		}
-		pduTLV, err := parseScoped(payload)
-		if err != nil {
-			return Response{}, err
-		}
-		_, resp, err := parsePDU(pduTLV)
-		if err != nil {
-			return Response{}, err
-		}
-		if resp.Report {
-			return resp, nil // caller handles reports
-		}
-		if resp.RequestID != reqID {
-			return Response{}, ErrUnexpected
-		}
-		c.mu.Lock()
-		if v3.boots != c.boots || v3.time != c.engTime {
-			c.boots, c.engTime = v3.boots, v3.time
-		}
-		c.mu.Unlock()
-		return resp, nil
+	var packet *gosnmp.SnmpPacket
+	var err error
+	switch req.kind {
+	case pduGetRequest:
+		packet, err = c.runtime.Get(oids)
+	case pduGetNextRequest:
+		packet, err = c.runtime.GetNext(oids)
+	case pduGetBulkRequest:
+		packet, err = c.runtime.GetBulk(oids, uint8(req.nonRepeaters), req.maxRepetitions)
 	default:
-		return Response{}, ErrProtocol
+		return Response{}, ErrWritePDU
 	}
-}
-
-// absorbReport handles a v3 REPORT after successful authentication. Engine
-// time drift reports trigger one caller retry; everything else fails closed.
-func (c *Client) absorbReport(resp Response) bool {
-	if !resp.Report || len(resp.Varbinds) == 0 {
-		return false
-	}
-	oid := string(resp.Varbinds[0].OID)
-	if oid == "1.3.6.1.6.3.15.1.1.4.0" { // usmStatsNotInTimeWindows.0
-		return true
-	}
-	return false
-}
-
-// discoverEngine performs the bounded authoritative-engine handshake once.
-func (c *Client) discoverEngine(ctx context.Context) error {
-	c.mu.Lock()
-	known := c.engKnown
-	c.mu.Unlock()
-	if known {
-		return nil
-	}
-	msgID, reqID := c.nextIDs()
-	pdu, err := (&Request{kind: pduGetRequest, vars: []Varbind{{OID: mustOID("1.3.6.1.2.1.1.1.0"), Tag: tagNull}}}).encodePDU(int32(reqID))
 	if err != nil {
-		return err
+		if c.wireErr != nil {
+			return Response{}, c.wireErr
+		}
+		if ctx.Err() != nil {
+			return Response{}, ctx.Err()
+		}
+		if c.cfg.Credentials != nil {
+			return Response{}, ErrAuth
+		}
+		return Response{}, ErrProtocol // no library packet/secret/panic diagnostics
 	}
-	packet := encodeV3(msgID, msgFlagReportable, encodeUSM(usmFields{userName: []byte(c.cfg.Credentials.UserName)}), encodeScoped(nil, nil, pdu))
-	if err := c.writePacket(ctx, packet); err != nil {
-		return err
-	}
-	data, err := c.readPacket(ctx)
-	if err != nil {
-		return err
-	}
-	_, _, v3, _, err := decodeMessage(data)
-	if err != nil {
-		return err
-	}
-	if len(v3.engineID) == 0 {
-		return ErrProtocol
-	}
-	c.mu.Lock()
-	c.engineID = append([]byte(nil), v3.engineID...)
-	c.boots = v3.boots
-	c.engTime = v3.time
-	c.engKnown = true
-	c.mu.Unlock()
-	return nil
+	return c.boundResponse(packet)
 }
 
 // Get acquires allowlisted OIDs with one read-only GET.
 func (c *Client) Get(ctx context.Context, oids ...OID) (Response, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.closed.Load() {
+		return Response{}, net.ErrClosed
+	}
+	ctx, cancel := c.operationContext(ctx)
+	defer cancel()
 	if len(oids) < 1 || len(oids) > maxVarbinds {
 		return Response{}, ErrBudget
 	}
@@ -478,6 +351,13 @@ func (c *Client) Get(ctx context.Context, oids ...OID) (Response, error) {
 // Roots must be allowlisted entries or their descendants; parents of
 // allowlisted entries are not walkable.
 func (c *Client) Walk(ctx context.Context, root OID) (WalkResult, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.closed.Load() {
+		return WalkResult{}, net.ErrClosed
+	}
+	ctx, stop := c.operationContext(ctx)
+	defer stop()
 	res := WalkResult{Agent: c.conn.RemoteAddr().String(), Root: string(root)}
 	allowed := false
 	for _, o := range c.cfg.OIDs {
@@ -511,6 +391,9 @@ func (c *Client) Walk(ctx context.Context, root OID) (WalkResult, error) {
 			case tagExceptionNoSuchObject, tagExceptionNoSuchInstance, tagExceptionEndOfMibView:
 				res.Complete = true
 				return res, nil
+			}
+			if !oidAfter(vb.OID, cursor) {
+				return res, ErrProtocol
 			}
 			if !strings.HasPrefix(string(vb.OID), string(root)+".") {
 				res.Complete = true

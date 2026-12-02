@@ -52,6 +52,6 @@ test("filter validation enforces supported values, current sites and UTF-8 query
     { ...filters, acknowledged: "maybe" },
     { ...filters, severity: "emergency" },
     { ...filters, site: "Benghazi" },
-    { ...filters, q: "م".repeat(86) },
+    { ...filters, q: "م".repeat(129) },
   ]) assert.throws(() => queue.validateAlertFilters(value, ["Tripoli DC"]));
 });

@@ -18,7 +18,7 @@ type Obj = Record<string, unknown>;
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const clock = (value: unknown): value is string => typeof value === "string" && value.length > 0 && value.length <= 80 && Number.isFinite(Date.parse(value));
 const object = (value: unknown): value is Obj => !!value && typeof value === "object" && !Array.isArray(value);
-const require = (condition: unknown, message: string): asserts condition => { if (!condition) throw new Error(message); };
+const require: (condition: unknown, message: string) => asserts condition = (condition, message) => { if (!condition) throw new Error(message); };
 
 export function parseAlertQueuePage(value: unknown, filters: AlertQueueFilters, sites: string[] | null): AlertQueuePage {
   require(object(value) && Array.isArray(value.items) && value.items.length <= alertPageSize && value.sort === filters.sort && clock(value.as_of), "The alert page is incomplete or does not match the applied sort.");
@@ -29,7 +29,8 @@ export function parseAlertQueuePage(value: unknown, filters: AlertQueueFilters, 
   const items = value.items.map((row): Entity => {
     require(object(row) && typeof row.id === "string" && uuid.test(row.id) && Number.isSafeInteger(row.version) && Number(row.version) > 0 && !seen.has(row.id), "The alert page contains a missing, duplicate or invalid record identity.");
     seen.add(row.id);
-    require(!sites?.length || typeof row.site !== "string" || row.site === "" || sites.includes(row.site), "The alert page exceeds the selected workspace site scope.");
+    require(typeof row.site !== "string" || row.site === "" || !sites?.length || sites.includes(row.site), "The alert page exceeds the selected workspace site scope.");
+    require(!filters.site || row.site === filters.site, "The alert page does not match the applied site filter.");
     const order = row.queue_order;
     require(object(order) && order.sort === filters.sort && order.as_of === value.as_of && order.basis === "original_stage_zero_notification" && ["scheduled", "overdue", "untrusted", "not_scheduled", "not_applicable"].includes(String(order.deadline_status)) && typeof order.ack_deadline_at === "string", "An alert is missing its current queue-order evidence.");
     return row as Entity;

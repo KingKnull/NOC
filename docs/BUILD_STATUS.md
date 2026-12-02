@@ -3717,8 +3717,11 @@ the strict event-search parser, causing the entire dashboard load to fail.
 Analytics now validates its bounded relative window separately, preserving
 unknown/repeated parameter rejection and the search API contract. Focused
 platform regression passed for valid, duplicate, unsupported, mixed and unknown
-parameters plus rejection on event search. No migration, service operation or
-production change; installed/production qualification remains open. See
+parameters plus rejection on event search. The latest focused run used a
+temporary Go test overlay because an unrelated concurrent Sentinel test edit
+currently blocks ordinary platform-package compilation; the workspace file was
+preserved. No migration, service operation or production change; installed/
+production qualification remains open. See
 [`LOG-SEARCH-001`](../task.md#log-search-001--analytics-window-parameter-rejection--2-december-2026).
 21 November 2026 — **UI-015 Svelte migration completion increment.** The active
 Vite graph now dispatches every audited navigation destination to a specialized
