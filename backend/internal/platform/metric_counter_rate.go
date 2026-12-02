@@ -56,6 +56,9 @@ func metricPointFloat(point conditionPoint) *float64 {
 	if point.counterRate != nil && point.counterRate.Status != "derived" {
 		return nil
 	}
+	if point.rateOfChange != nil && point.rateOfChange.Status != "derived" {
+		return nil
+	}
 	value := point.value
 	return &value
 }
@@ -64,6 +67,10 @@ func metricPointEvidence(point conditionPoint) Object {
 	result := Object{"value": point.value, "sampled_at": Stamp(point.at)}
 	if point.counterRate != nil {
 		result["counter_rate"] = *point.counterRate
+		result["value"] = metricPointFloat(point)
+	}
+	if point.rateOfChange != nil {
+		result["rate_of_change"] = *point.rateOfChange
 		result["value"] = metricPointFloat(point)
 	}
 	return result

@@ -809,7 +809,7 @@ func (s *Server) retentionRead(w http.ResponseWriter, r *http.Request) {
 			if err != nil {
 				return err
 			}
-			result = Object{"workspace_state": Str(ws, "state"), "retention_until": Str(ws, "retention_until"), "policy": policy, "as_of": Stamp(t.now), "enforced_cleanup": "inventory_payload_compaction", "other_evidence": "retained", "workspace_removal": "unimplemented", "restore_ledger_reapplication": "isolated_checkpoint_workflow", "recovery_release": "unimplemented"}
+			result = Object{"workspace_state": Str(ws, "state"), "retention_until": Str(ws, "retention_until"), "policy": policy, "as_of": Stamp(t.now), "enforced_cleanup": "inventory_payload_compaction", "telemetry_retention": s.telemetryRetentionState(), "other_evidence": "retained", "workspace_removal": "unimplemented", "restore_ledger_reapplication": "isolated_checkpoint_workflow", "recovery_release": "unimplemented"}
 			return nil
 		}
 		var rows []Object

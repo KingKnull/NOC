@@ -30,9 +30,10 @@ type MetricConditionRule struct {
 	FireSeconds     int                      `json:"fire_seconds"`
 	RecoverySeconds int                      `json:"recovery_seconds"`
 	MaxAgeSeconds   int                      `json:"max_age_seconds"`
-	Severity        string                   `json:"severity"`
-	GapAlarm        *MetricGapAlarmPolicy    `json:"gap_alarm,omitempty"`
-	CounterRate     *MetricCounterRatePolicy `json:"counter_rate,omitempty"`
+	Severity        string                    `json:"severity"`
+	GapAlarm        *MetricGapAlarmPolicy     `json:"gap_alarm,omitempty"`
+	CounterRate     *MetricCounterRatePolicy  `json:"counter_rate,omitempty"`
+	RateOfChange    *MetricRateOfChangePolicy `json:"rate_of_change,omitempty"`
 }
 
 func conditionIdentityTag(key string) bool {
@@ -64,7 +65,7 @@ func parseMetricConditions(text, template string) ([]MetricConditionRule, error)
 		if json.Unmarshal(entry, &fields) != nil || fields == nil {
 			return nil, fmt.Errorf("invalid condition rule")
 		}
-		allowed := map[string]bool{"gap_alarm": true, "counter_rate": true}
+		allowed := map[string]bool{"gap_alarm": true, "counter_rate": true, "rate_of_change": true}
 		for _, key := range []string{"key", "name", "measurement", "field", "identity_tags", "unit", "direction", "fire_threshold", "clear_threshold", "fire_seconds", "recovery_seconds", "max_age_seconds", "severity"} {
 			allowed[key] = true
 			if raw, ok := fields[key]; !ok || string(raw) == "null" {
@@ -103,6 +104,19 @@ func parseMetricConditions(text, template string) ([]MetricConditionRule, error)
 				return nil, fmt.Errorf("invalid explicit monotonic counter rate policy or negative rate thresholds")
 			}
 			rule.CounterRate = policy
+		}
+		if raw, supplied := fields["rate_of_change"]; supplied {
+			if rule.CounterRate != nil {
+				return nil, fmt.Errorf("rate_of_change cannot be combined with counter_rate on the same rule")
+			}
+			policy, err := parseMetricRateOfChange(raw)
+			if err != nil {
+				return nil, err
+			}
+			if policy.Mode == "absolute" && (rule.FireThreshold < 0 || rule.ClearThreshold < 0) {
+				return nil, fmt.Errorf("absolute rate_of_change requires nonnegative thresholds")
+			}
+			rule.RateOfChange = policy
 		}
 		seen[rule.Key] = true
 		rules = append(rules, rule)
@@ -290,11 +304,13 @@ func metricState(raw any) Object {
 }
 
 type conditionPoint struct {
-	at          time.Time
-	value       float64
-	identity    string
-	uncertain   string
-	counterRate *metricCounterRateEvidence
+	at           time.Time
+	value        float64
+	rawValue     float64
+	identity     string
+	uncertain    string
+	counterRate  *metricCounterRateEvidence
+	rateOfChange *metricRateOfChangeEvidence
 }
 
 func conditionPoints(batch TelegrafBatch, rule MetricConditionRule) ([]conditionPoint, error) {
@@ -327,8 +343,18 @@ func conditionPoints(batch TelegrafBatch, rule MetricConditionRule) ([]condition
 		if string(Marshal(tags)) != string(Marshal(rule.IdentityTags)) {
 			continue
 		}
-		point := conditionPoint{at: time.Unix(0, metric.Timestamp).UTC(), value: value}
+		point := conditionPoint{at: time.Unix(0, metric.Timestamp).UTC(), value: value, rawValue: value}
 		point.identity = HashToken(string(Marshal(Object{"sampled_at": Stamp(point.at), "value": value, "tags": tags, "measurement": metric.Name, "field": rule.Field})))
+		if rule.RateOfChange != nil {
+			point.value = 0 // No rate exists until a second fresh ordered sample arrives.
+			point.rateOfChange = &metricRateOfChangeEvidence{
+				Status:       "not_evaluated",
+				UnitSeconds:  rule.RateOfChange.UnitSeconds,
+				Mode:         rule.RateOfChange.Mode,
+				CurrentValue: floatPtr(value),
+				To:           Stamp(point.at),
+			}
+		}
 		if rule.CounterRate != nil {
 			counter, valid := metricCounterToken(raw)
 			point.value = 0 // No rate exists until a trusted interval is derived.

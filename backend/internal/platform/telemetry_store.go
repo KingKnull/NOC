@@ -24,6 +24,12 @@ type TelemetryStore interface {
 	Query(context.Context, string, time.Time, time.Time, int) (json.RawMessage, error)
 }
 
+// TelemetryRetentionStore optionally deletes workspace-scoped time-series data
+// after retention floor and legal-hold checks have been verified in PostgreSQL.
+type TelemetryRetentionStore interface {
+	DeleteWorkspaceSeries(context.Context, string) error
+}
+
 // VictoriaMetrics remains on a private management network. The operator never
 // receives the store password or an unrestricted query endpoint.
 type VictoriaMetrics struct {
@@ -119,4 +125,30 @@ func (v *VictoriaMetrics) Query(ctx context.Context, selector string, start, end
 		return nil, fmt.Errorf("telemetry query failed")
 	}
 	return json.RawMessage(body), nil
+}
+
+func (v *VictoriaMetrics) DeleteWorkspaceSeries(ctx context.Context, workspaceID string) error {
+	if !validID.MatchString(workspaceID) {
+		return fmt.Errorf("invalid workspace scope for telemetry deletion")
+	}
+	form := url.Values{"match[]": {fmt.Sprintf(`{workspace_id="%s"}`, workspaceID)}}
+	request, err := http.NewRequestWithContext(ctx, "POST", v.URL+"/api/v1/admin/tsdb/delete_series", strings.NewReader(form.Encode()))
+	if err != nil {
+		return fmt.Errorf("invalid telemetry deletion request")
+	}
+	request.SetBasicAuth("noc", v.Password)
+	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	response, err := v.Client.Do(request)
+	if err != nil {
+		return fmt.Errorf("telemetry store unavailable for retention purge")
+	}
+	defer response.Body.Close()
+	n, readErr := io.Copy(io.Discard, io.LimitReader(response.Body, 4097))
+	if readErr != nil || n > 4096 {
+		return fmt.Errorf("telemetry store retention response invalid")
+	}
+	if response.StatusCode != http.StatusOK && response.StatusCode != http.StatusNoContent {
+		return fmt.Errorf("telemetry store rejected retention purge")
+	}
+	return nil
 }

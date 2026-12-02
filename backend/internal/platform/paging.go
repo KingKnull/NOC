@@ -17,11 +17,40 @@ import (
 type PageTransport interface {
 	Send(context.Context, Object) error
 }
+type routeNamedTransport interface {
+	RouteName() string
+}
+type channelRouteNamedTransport interface {
+	RouteNameForChannel(string) string
+}
 type WebhookPager struct {
 	URL, Token string
 	Client     *http.Client
 }
 type ChannelPager struct{ Primary, Fallback PageTransport }
+
+func (p *WebhookPager) RouteName() string { return "local_webhook" }
+
+func (p *ChannelPager) RouteNameForChannel(channel string) string {
+	transport := p.Primary
+	if channel == "fallback" {
+		transport = p.Fallback
+	}
+	if named, ok := transport.(routeNamedTransport); ok {
+		return named.RouteName()
+	}
+	return "local_webhook"
+}
+
+func pagingRouteName(pager PageTransport, channel string) string {
+	if byChannel, ok := pager.(channelRouteNamedTransport); ok {
+		return byChannel.RouteNameForChannel(channel)
+	}
+	if named, ok := pager.(routeNamedTransport); ok {
+		return named.RouteName()
+	}
+	return "local_webhook"
+}
 
 func (p *ChannelPager) Send(ctx context.Context, notice Object) error {
 	transport := p.Primary
@@ -162,7 +191,7 @@ func (s *Store) DispatchOne(ctx context.Context, ws, owner string, pager PageTra
 			notice["lease_until"] = Stamp(t.now.Add(30 * time.Second))
 			notice["generation"] = Num(notice, "generation") + 1
 			notice["attempts"] = Num(notice, "attempts") + 1
-			notice["route"] = "local_webhook"
+			notice["route"] = pagingRouteName(pager, Str(notice, "channel"))
 			if err = t.Put(ctx, "notifications", notice, Num(notice, "version")); err != nil {
 				return false, err
 			}

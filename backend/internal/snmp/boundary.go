@@ -76,7 +76,14 @@ func (c *Client) guardRequest(raw []byte) error {
 	// path, never by its unauthenticated SnmpDecodePacket helper.
 	// The library decryptor modifies its input in place. Inspect a private
 	// copy so validation cannot replace the ciphertext that will be sent.
-	packet, err := c.runtime.SnmpDecodePacket(append([]byte(nil), raw...))
+	// SnmpDecodePacket also initializes security parameters. Keep that work
+	// on a disconnected inspector so it cannot reset the live sender's salt
+	// counter or other request state. This is not a second polling transport.
+	inspector := &gosnmp.GoSNMP{Version: c.runtime.Version, MsgFlags: c.runtime.MsgFlags, SecurityModel: c.runtime.SecurityModel, Logger: c.runtime.Logger}
+	if c.runtime.SecurityParameters != nil {
+		inspector.SecurityParameters = c.runtime.SecurityParameters.Copy()
+	}
+	packet, err := inspector.SnmpDecodePacket(append([]byte(nil), raw...))
 	if err != nil {
 		return ErrProtocol
 	}

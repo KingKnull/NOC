@@ -13,9 +13,9 @@ import (
 // zeroized by Close; protected transport and storage of target credentials is
 // a separate queued item (ADR-041).
 type Credentials struct {
-	UserName       string
-	AuthPassphrase string
-	PrivPassphrase string
+	UserName       string `json:"-"`
+	AuthPassphrase string `json:"-"`
+	PrivPassphrase string `json:"-"`
 }
 
 // Zeroize clears owned passphrase references. Go immutable strings and runtime

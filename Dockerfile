@@ -20,6 +20,7 @@ FROM debian:trixie-slim AS runtime
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates postgresql-client-17 gnupg && rm -rf /var/lib/apt/lists/*
 RUN groupadd --gid 10001 noc && useradd --uid 10001 --gid noc --home-dir /nonexistent --no-create-home --shell /usr/sbin/nologin noc
 COPY --from=backend /out/ /usr/local/bin/
+COPY --from=backend /src/backend/third_party/licenses/ /usr/share/licenses/aether-atlas/
 COPY --from=console /src/frontend/dist/ /opt/noc/console/
 USER 10001:10001
 ENV NOC_ADDR=0.0.0.0:8728 NOC_FRONTEND_DIR=/opt/noc/console NOC_AUTH_MODE=oidc

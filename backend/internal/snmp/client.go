@@ -21,7 +21,7 @@ import (
 // Every field is bounded; a zero budget is invalid rather than unlimited.
 type Config struct {
 	Agents           []string     `json:"agents"`             // 1–4 "host:port" endpoints
-	Community        string       `json:"community"`          // SNMPv2c (mutually exclusive with Credentials)
+	Community        string       `json:"-"`                  // runtime secret, never exported
 	Credentials      *Credentials `json:"-"`                  // SNMPv3 authPriv only
 	OIDs             []string     `json:"oids"`               // 1–32 allowlisted request OIDs
 	TimeoutMS        int          `json:"timeout_ms"`         // 100–5000 per request

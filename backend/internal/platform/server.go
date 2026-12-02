@@ -219,6 +219,7 @@ func NewServer(ctx context.Context, cfg Config, store *Store, auth *Auth) (*Serv
 	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/retention", s.retentionRead)
 	s.mux.HandleFunc("POST /api/v1/workspaces/{ws}/retention/checkpoints", s.captureEvidenceCheckpoint)
 	s.mux.HandleFunc("GET /api/v1/workspaces/{ws}/retention/checkpoints/{id}", s.evidenceCheckpoint)
+	s.mux.HandleFunc("POST /api/v1/workspaces/{ws}/retention/telemetry-purge", s.retentionTelemetryPurge)
 	s.mux.HandleFunc("POST /api/v1/workspaces/{ws}/retention/{section}", s.retentionMutation)
 	s.mux.HandleFunc("POST /api/v1/workspaces/{ws}/retention/{section}/{id}/{action}", s.retentionMutation)
 	s.mux.HandleFunc("POST /api/v1/workspaces/{ws}/connectors/{id}/collector-repair-authority", s.collectorHostAuthority)

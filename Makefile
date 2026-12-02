@@ -8,7 +8,7 @@ SENSOR_VERSION ?= development
 NODE ?= node
 COMPOSE = docker compose --env-file .local/deployment/compose.env -f deployment/compose.yaml
 
-.PHONY: dev forwarder-status install check test build configure images up redeploy migrate down schema-test verify
+.PHONY: dev forwarder-status install check test build licenses configure images up redeploy migrate down schema-test verify
 dev:
 	npm run dev
 forwarder-status:
@@ -24,7 +24,10 @@ test:
 	python3 -m unittest discover -s tests/integration -v
 schema-test:
 	python3 -m unittest discover -s tests/integration -v
-build:
+licenses:
+	mkdir -p bin/licenses
+	cp backend/third_party/licenses/*.txt bin/licenses/
+build: licenses
 	mkdir -p bin
 	cd backend && $(GO) build -buildvcs=false -trimpath -o ../bin/noc-api ./cmd/noc-api
 	cd backend && $(GO) build -buildvcs=false -trimpath -o ../bin/noc-worker ./cmd/noc-worker
