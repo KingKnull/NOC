@@ -1,0 +1,2 @@
+# Aether packaging: preserve the exact original CRLF fixture from SOURCE_BASELINE.json.
+openweathermap_5d.xml -text -eol

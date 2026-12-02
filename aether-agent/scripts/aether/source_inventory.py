@@ -11,6 +11,8 @@ import sys
 ROOT = Path(__file__).resolve().parents[2]
 DEST = ROOT / "docs/aether"
 EXTENSIONS = ("docs/aether/", "scripts/aether/", "internal/aether/", "cmd/aether-agent/")
+# Additive Git metadata preserves the original XML bytes against upstream LF conversion.
+AETHER_GIT_METADATA = ("plugins/parsers/xpath/testcases/.gitattributes",)
 
 
 def originals():
@@ -18,7 +20,7 @@ def originals():
         relative = path.relative_to(ROOT).as_posix()
         if any(part in (".git", "build") for part in path.relative_to(ROOT).parts):
             continue
-        if relative.startswith(EXTENSIONS) or relative in ("Makefile.aether",):
+        if relative.startswith(EXTENSIONS) or relative in ("Makefile.aether",) + AETHER_GIT_METADATA:
             continue
         if relative.startswith("etc/aether-agent"):
             continue
