@@ -7,6 +7,8 @@ import (
 )
 
 // LoadSecretEnv allows Compose/systemd credentials without command-line secrets.
+// SNMP credentials deliberately bypass this generic file-to-environment loader:
+// their dedicated owner enforces bounded private files and exclusive sources.
 func LoadSecretEnv() error {
 	if path := os.Getenv("NOC_DEV_REVIEWER_PASSWORD_FILE"); path != "" {
 		if os.Getenv("NOC_DEV_REVIEWER_PASSWORD") != "" {
@@ -24,7 +26,7 @@ func LoadSecretEnv() error {
 			return err
 		}
 	}
-	for _, key := range []string{"NOC_DATABASE_URL", "NOC_MIGRATION_URL", "NOC_RUNTIME_PASSWORD", "NOC_OIDC_CLIENT_SECRET", "NOC_PAGING_TOKEN", "NOC_FALLBACK_PAGING_TOKEN", "NOC_PAGING_SMTP_PASSWORD", "NOC_FALLBACK_PAGING_SMTP_PASSWORD", "NOC_PAGING_CALLBACK_TOKEN", "NOC_FALLBACK_PAGING_CALLBACK_TOKEN", "NOC_BACKUP_URL", "NOC_RECOVERY_URL", "NOC_REFERENCE_URL", "NOC_METRICS_TOKEN", "NOC_TELEMETRY_PASSWORD", "NOC_LOGS_PASSWORD", "NOC_SNMP_CREDENTIALS"} {
+	for _, key := range []string{"NOC_DATABASE_URL", "NOC_MIGRATION_URL", "NOC_RUNTIME_PASSWORD", "NOC_OIDC_CLIENT_SECRET", "NOC_PAGING_TOKEN", "NOC_FALLBACK_PAGING_TOKEN", "NOC_PAGING_SMTP_PASSWORD", "NOC_FALLBACK_PAGING_SMTP_PASSWORD", "NOC_PAGING_CALLBACK_TOKEN", "NOC_FALLBACK_PAGING_CALLBACK_TOKEN", "NOC_BACKUP_URL", "NOC_RECOVERY_URL", "NOC_REFERENCE_URL", "NOC_METRICS_TOKEN", "NOC_TELEMETRY_PASSWORD", "NOC_LOGS_PASSWORD"} {
 		path := os.Getenv(key + "_FILE")
 		if path == "" {
 			continue

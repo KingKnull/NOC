@@ -62,6 +62,12 @@ func TestSNMPCredentialPrivateFileBoundaries(t *testing.T) {
 	}
 	t.Setenv("NOC_SNMP_CREDENTIALS_FILE", fifo)
 	start := time.Now()
+	if err := LoadSecretEnv(); err != nil {
+		t.Fatal("generic startup must not open a SNMP FIFO", err)
+	}
+	if os.Getenv("NOC_SNMP_CREDENTIALS") != "" {
+		t.Fatal("generic startup copied SNMP data")
+	}
 	if _, err := snmpSecretsFromEnv(); err == nil {
 		t.Fatal("FIFO accepted")
 	}

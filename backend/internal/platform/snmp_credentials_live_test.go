@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -43,9 +44,20 @@ func TestSNMPCredentialLiveAuditRollbackRotationAndIsolation(t *testing.T) {
 	agent := startMiniAgentWithHook(t, "community-secret-99", func() { datagrams.Add(1) })
 	snmpEnv(t)
 	provision := strings.ReplaceAll(snmpTestSecrets, "192.0.2.10:161", agent.addr())
-	t.Setenv("NOC_SNMP_CREDENTIALS", provision)
+	credentialFile := filepath.Join(snmpPrivateFixtureDir(t), "credentials.json")
+	if err := os.WriteFile(credentialFile, []byte(provision), 0600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("NOC_SNMP_CREDENTIALS", "")
+	t.Setenv("NOC_SNMP_CREDENTIALS_FILE", credentialFile)
 	auth := NewAuth(store)
 	startServer := func() (*Server, *httptest.Server, *http.Client) {
+		if err := LoadSecretEnv(); err != nil {
+			t.Fatal("executable secret bootstrap", err)
+		}
+		if os.Getenv("NOC_SNMP_CREDENTIALS") != "" {
+			t.Fatal("SNMP file copied into environment")
+		}
 		s, err := NewServer(ctx, Config{Dev: true, AuthMode: "local", PublicURL: "https://127.0.0.1"}, store, auth)
 		if err != nil {
 			t.Fatal(err)
@@ -129,7 +141,9 @@ func TestSNMPCredentialLiveAuditRollbackRotationAndIsolation(t *testing.T) {
 	// denied; a new exact plan and independent approval restores authorized use.
 	client.CloseIdleConnections()
 	api.Close()
-	t.Setenv("NOC_SNMP_CREDENTIALS", strings.ReplaceAll(provision, `"r1"`, `"r2"`))
+	if err := os.WriteFile(credentialFile, []byte(strings.ReplaceAll(provision, `"r1"`, `"r2"`)), 0600); err != nil {
+		t.Fatal(err)
+	}
 	_, api, client = startServer()
 	detail := call(requester, "GET", base+"/snmp/plans/"+Str(plan, "id"), nil, 0, 200)
 	current := monitoringProfile(detail, "plan")

@@ -18,7 +18,7 @@ func TestSNMPCredentialExecutableBootstrapDelegatesPrivateFiles(t *testing.T) {
 			raw := snmpTestSecrets + "\n"
 			mode := os.FileMode(0600)
 			if name == "above-generic-limit" {
-				raw += strings.Repeat(" ", 12*1024)
+				raw = "{" + strings.Repeat(" ", 12*1024) + raw[1:]
 			}
 			if name == "public" {
 				mode = 0644
